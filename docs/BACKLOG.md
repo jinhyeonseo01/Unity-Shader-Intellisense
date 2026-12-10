@@ -6,6 +6,7 @@
 
 | 작업 | 내용 |
 |---|---|
+| Unity 6.7 패키지 마이그레이션 | Unity 6.7이 나왔다. `Packages/`를 지금의 6000.6.11f1(URP·Core 17.6.0)에서 Unity 6.7 에디터 내장 패키지로 갈아탄다. 절차는 `docs/guides/UNITY_PACKAGE_UPDATE.md`를 따른다. 이 문서의 알려진 한계에 적힌 지원 버전도 함께 고친다 |
 | 디퍼드용 워크스페이스 템플릿 | Lit처럼 디퍼드 렌더링의 `UniversalGBuffer` Pass(GBuffer 출력)까지 갖춘 `.shader` 템플릿을 추가한다. Unlit도 GBuffer Pass를 갖춘 판을 만든다. 지금 템플릿(URP Unlit, Simple Lit 등)에는 GBuffer Pass가 없다 |
 | 빈 Assets의 New Template 버튼 | 빈 `Assets`에서 처음 시작할 때 보이는 **New Shader** 버튼(`workspace.empty.newShader`) 옆에 템플릿을 고르는 **New Template** 버튼을 둔다. 지금은 우클릭 메뉴의 New from Template으로만 고를 수 있다 |
 | 모바일: 스크롤 뒤 자판이 열림 | 편집기를 눌러 드래그로 스크롤하고 손을 떼면, 스크롤만 했는데도 매번 화면 자판이 열린다. 드래그한 터치는 커서를 놓지 않고 자판도 열지 않아야 한다. 탭만 커서를 놓고 자판을 연다 |
