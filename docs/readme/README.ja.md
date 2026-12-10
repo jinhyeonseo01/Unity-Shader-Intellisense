@@ -94,7 +94,7 @@ Unity Shader Web IDE は URP・Core・Built-in シェーダーソースのすべ
 | Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `<CORE>/…` |
 | Built-in CGIncludes(旧来の `.cginc`) | Unity 6000.6.11f1 | `<BUILTIN>/…` |
 
-新しい Unity LTS が出たら、ソースとインデックスは並べて置かず新しいバージョンに置き換えます。
+新しい Unity バージョンが出たら、ソースとインデックスは並べて置かず新しいバージョンに置き換えます。
 
 ## ショートカット
 

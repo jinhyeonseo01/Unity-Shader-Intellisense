@@ -94,7 +94,7 @@ The site shows one Unity version at a time, taken unmodified from the editor's b
 | Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `<CORE>/…` |
 | Built-in CGIncludes (legacy `.cginc`) | Unity 6000.6.11f1 | `<BUILTIN>/…` |
 
-When a new Unity LTS ships, the sources and the index are replaced rather than kept side by side.
+When a new Unity version ships, the sources and the index are replaced rather than kept side by side.
 
 ## Keyboard shortcuts
 

@@ -94,7 +94,7 @@ Unity Shader Web IDE 预先索引了 URP、Core 和 Built-in 着色器源码中�
 | Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `<CORE>/…` |
 | Built-in CGIncludes（旧式 `.cginc`） | Unity 6000.6.11f1 | `<BUILTIN>/…` |
 
-新的 Unity LTS 发布后，源码和索引会直接替换为新版本，而不是并存。
+新的 Unity 版本发布后，源码和索引会直接替换为新版本，而不是并存。
 
 ## 快捷键
 

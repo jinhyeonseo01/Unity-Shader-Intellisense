@@ -11,7 +11,7 @@
 | Unity 6.7 패키지 마이그레이션 | `Packages/`를 6000.6.11f1(URP·Core 17.6.0)에서 Unity 6.7로 갈아탄다 | 2026-12-10 |
 | 그래프: 중복 include 선 | 전체 구조에서 중복 include 선을 배치와 떼어 덧그리고, "간접 선"이라는 이름을 "중복 선"으로 바로잡는다 | 2026-12-10 |
 | 그래프: include 순서 표시 | 실제로 펼쳐지는 include 줄과 경로를 선의 표시로 보인다. 위 항목 다음에 한다 | 2026-12-10 |
-| 디퍼드용 워크스페이스 템플릿 | `UniversalGBuffer` Pass를 갖춘 `.shader` 템플릿 | 2026-12-10 |
+| 디퍼드용 워크스페이스 템플릿 | Forward와 `UniversalGBuffer` Pass를 갖춘 Lit·Unlit 템플릿, 한 파일 판과 Pass 분리 판 | 2026-12-10 |
 | 빈 Assets의 New Template 버튼 | 빈 워크스페이스 안내의 **New Shader** 옆에 템플릿 고르기 버튼 | 2026-12-10 |
 | 모바일: 스크롤 뒤 자판이 열림 | 드래그로 스크롤하고 손을 떼면 자판이 열린다 | 2026-12-10 |
 | 모바일: 핀치 확대 단계 | 두 손가락 확대·축소가 끊겨 바뀐다 | 2026-12-10 |
@@ -20,9 +20,7 @@
 
 #### Unity 6.7 패키지 마이그레이션
 
-Unity 6.7이 나왔다. `Packages/`를 지금의 6000.6.11f1(URP·Core 17.6.0)에서 Unity 6.7 에디터 내장 패키지로 갈아탄다. 절차(에디터 설치, `tools/sync-unity-packages.mjs`, Unity 실측 데이터 재측정, 색인 재생성, `pnpm verify`)는 모두 `docs/guides/UNITY_PACKAGE_UPDATE.md`에 있다. 끝나면 이 문서 "알려진 한계"의 지원 버전과 가이드의 "갱신 기록"을 고친다.
-
-확인 필요: 그 가이드와 "알려진 한계"는 "새 **LTS**가 나오면 갈아탄다"고 쓴다. 6.7이 LTS가 아니라면 정책 문구를 "최신 버전 하나"로 맞출지 먼저 정한다(지금 쓰는 6000.6도 기준이 같다).
+Unity 6.7이 나왔다. `Packages/`를 지금의 6000.6.11f1(URP·Core 17.6.0)에서 Unity 6.7 에디터 내장 패키지로 갈아탄다. 절차(에디터 설치, `tools/sync-unity-packages.mjs`, Unity 실측 데이터 재측정, 색인 재생성, `pnpm verify`)는 모두 `docs/guides/UNITY_PACKAGE_UPDATE.md`에 있다. 끝나면 이 문서 "알려진 한계"의 지원 버전과 가이드의 "갱신 기록"을 고친다. 정책은 LTS가 아니라 최신 Unity 버전 하나다(2026-12-10 결정).
 
 #### 그래프: 중복 include 선
 
@@ -69,9 +67,14 @@ include guard가 있으면 파일은 처음 만난 줄에서만 펼쳐지고 뒤
 
 #### 디퍼드용 워크스페이스 템플릿
 
-디퍼드 렌더링에서 쓰는 `UniversalGBuffer` Pass(GBuffer 출력)를 갖춘 `.shader` 템플릿을 더한다. 템플릿 정의는 `src/scripts/shader-ide/workspace/file-templates.ts`. 지금 `.shader` 템플릿은 URP Unlit, Simple Lit, Fullscreen Blit, UGUI Image, Particles Unlit이고 어느 것에도 GBuffer Pass가 없다. 본보기는 URP 원본이다: `<URP>/Shaders/Lit.shader`(`"LightMode" = "UniversalGBuffer"` Pass)와 `LitGBufferPass.hlsl`, `Unlit.shader`의 GBuffer Pass와 `UnlitGBufferPass.hlsl`(`SimpleLitGBufferPass.hlsl`도 있다). 템플릿 이름은 UI 문구라 10개 언어.
+디퍼드 렌더링에서 쓰는 `UniversalGBuffer` Pass(GBuffer 출력)를 갖춘 `.shader` 템플릿을 더한다. 템플릿 정의는 `src/scripts/shader-ide/workspace/file-templates.ts`. 지금 `.shader` 템플릿은 URP Unlit, Simple Lit, Fullscreen Blit, UGUI Image, Particles Unlit이고 어느 것에도 GBuffer Pass가 없고, Lit 템플릿은 없다.
 
-확인 필요: "Lit처럼 GBuffer까지 갖춘 템플릿"이 새 Lit 템플릿을 뜻하는지, 기존 템플릿(Unlit, Simple Lit)에 GBuffer Pass를 더한 판을 뜻하는지. 처음 기록은 "Lit처럼 … 템플릿을 추가하고, Unlit도 GBuffer Pass를 갖춘 판을 만든다"였다.
+만들 것(2026-12-10 결정): **Lit**(새로)과 **Unlit** 각각 두 판.
+
+- **한 파일 판**: 한 `.shader` 안에 Forward Pass(`UniversalForward`)와 GBuffer Pass(`UniversalGBuffer`)를 함께 둔다. 처음 보는 사람이 한 파일에서 두 Pass를 비교한다.
+- **Pass 분리 판**: URP 원본처럼 `.shader`는 Pass 선언만 갖고, 각 Pass의 코드는 따로 된 `.hlsl`(예: `…ForwardPass.hlsl`, `…GBufferPass.hlsl`)을 include한다. 지금 템플릿은 파일 하나만 만든다(`defaultFileName` 하나). 그래서 템플릿 하나가 여러 파일을 만들 수 있게 해야 한다. 만든 파일끼리 include 경로가 맞아야 하고, 이름이 겹칠 때의 처리도 정한다.
+
+본보기는 URP 원본이다: `<URP>/Shaders/Lit.shader`(`"LightMode" = "UniversalGBuffer"` Pass)와 `LitForwardPass.hlsl`·`LitGBufferPass.hlsl`, `Unlit.shader`의 GBuffer Pass와 `UnlitForwardPass.hlsl`·`UnlitGBufferPass.hlsl`. 템플릿 이름은 UI 문구라 10개 언어.
 
 #### 빈 Assets의 New Template 버튼
 
@@ -83,7 +86,9 @@ include guard가 있으면 파일은 처음 만난 줄에서만 펼쳐지고 뒤
 
 터치 처리는 `src/scripts/shader-ide/bootstrap/editor-touch-gestures.ts`가 맡는다(커밋 `65c0cc80`, 2026-12-10 01:44: 드래그는 스크롤, 제자리에서 뗀 탭만 커서와 포커스). 이 증상은 그 커밋 **뒤에** 기록됐으므로 그 처리로 막히지 않은 경로가 있다. 예를 들어 Monaco의 숨은 textarea가 터치 끝에 포커스를 받는지, 브라우저가 보내는 click이 막히는지를 본다.
 
-확인 필요: 재현한 기기와 브라우저(iOS Safari, Android Chrome 등).
+재현(2026-12-10, 갤럭시 Android 휴대폰의 Chrome): 코드를 한 번 탭해 자판을 연 뒤 자판을 닫는다. 그 뒤로는 드래그로 스크롤하고 손을 뗄 때마다 자판이 다시 열리고, 그 상태가 계속된다. 처음부터 그런 것이 아니라, 한 번 자판을 열고 닫은 뒤에 생긴다.
+
+추정 원인(확인 안 함): 자판을 닫아도(뒤로 버튼 등) Monaco의 입력 textarea에 포커스가 남는다. 포커스가 남은 입력 요소에서는 Android Chrome이 다음 터치 끝에 자판을 다시 띄운다. 확인할 것: 자판을 닫은 뒤 `document.activeElement`가 무엇인지, 드래그가 시작될 때 그 포커스를 놓는지(blur) 또는 textarea의 `inputmode`를 잠시 바꾸는지. 탭으로 커서를 놓는 동작은 그대로 둔다.
 
 #### 모바일: 핀치 확대 단계
 
@@ -103,7 +108,7 @@ include guard가 있으면 파일은 처음 만난 줄에서만 펼쳐지고 뒤
 
 ## 2. 사람 작업
 
-- 검색엔진에 `sitemap-index.xml` 제출. Google Search Console은 2026-12-09에 제출했다. 2026-12-10 배포에서 영어가 루트로, 한국어가 `/ko/`로 옮겨졌으므로 다시 제출한다. Bing·네이버는 확인 필요.
+- 검색엔진에 `sitemap-index.xml` 다시 제출. Google Search Console·Bing·네이버에는 2026-12-09에 제출했다. 2026-12-10 배포에서 영어가 루트로, 한국어가 `/ko/`로 옮겨졌으므로 세 곳 모두 다시 제출한다.
 - `docs/reviews/definition-sample-2026-11-21.md`의 판정 열 채우기(정의 이동 정확도 표본: 목표 정확 ≥ 95%, 오답 ≤ 1%).
 
 ## 3. 알려진 한계
@@ -113,4 +118,4 @@ include guard가 있으면 파일은 처음 만난 줄에서만 펼쳐지고 뒤
 - `Lit.shader`를 키워드와 함께 처음 볼 때 약 750ms(워커가 패키지 파일을 처음 적재하는 비용). 허용했다(2026-11-26). 1초를 넘으면 다시 본다.
 - 워크스페이스 충돌 사본(두 탭이 같은 파일을 동시에 고침)은 fixture로만 확인했다. 브라우저에서는 번갈아 고치는 경우만 봤다.
 - `navigator.storage.persist()`는 쓰지 않는다(Firefox가 권한 창을 띄운다). 넣는다면 사용자가 처음 저장할 때 한 번.
-- 지원 Unity 버전은 최신 하나(지금 6000.6.11f1, URP·Core 17.6.0). 새 LTS는 `docs/guides/UNITY_PACKAGE_UPDATE.md`로 갈아탄다.
+- 지원 Unity 버전은 최신 하나(지금 6000.6.11f1, URP·Core 17.6.0). 새 버전이 나오면 `docs/guides/UNITY_PACKAGE_UPDATE.md`로 갈아탄다.
