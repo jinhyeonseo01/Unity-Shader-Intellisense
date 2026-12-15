@@ -3,19 +3,20 @@
 //
 //   1. ensure-index           builds Index v6 only if its inputs changed; the
 //                             next steps read it
-//   2. test:core              analysis-core unit and golden tests
-//   3. check:index            determinism (current index vs one new build),
+//   2. test:core              engine unit and golden tests (libs/engine/tests)
+//   3. test:site              site state tests (apps/site/tests)
+//   4. check:index            determinism (current index vs one new build),
 //                             file count, duplicate ids, golden lookups
-//   4. check:file-view --profiles
+//   5. check:file-view --profiles
 //                             index vs runtime analysis, default profile and
 //                             every single-keyword profile (includes the plain
 //                             check:file-view)
-//   5. check:runtime          viewer runtime fixtures
-//   6. build                  site build; its prebuild finds the index current
-//   7. check:site             astro check, SEO/indexability, IDE layout,
+//   6. check:runtime          viewer runtime fixtures
+//   7. build                  site build; its prebuild finds the index current
+//   8. check:site             astro check, SEO/indexability, IDE layout,
 //                             Cloudflare Pages limits (reads dist/)
 //
-// The heavy steps (1, 3, 4) spread their analyses over CPU cores
+// The heavy steps (1, 4, 5) spread their analyses over CPU cores
 // (tools/_lib/parallel-tasks.mjs, `TASK_THREADS`).
 
 import { nodeCheck, pnpmScript, runCommandSuite } from "./_lib/run-command-suite.mjs";
@@ -27,6 +28,7 @@ runCommandSuite({
   commands: [
     nodeCheck("tools/ensure-index.mjs"),
     pnpmScript("test:core"),
+    pnpmScript("test:site"),
     pnpmScript("check:index"),
     pnpmScript("check:file-view", "--profiles"),
     pnpmScript("check:runtime"),

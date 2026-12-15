@@ -5,7 +5,7 @@ import {
   presetSelection,
   type RenderingEnvironmentState,
 } from "./rendering-environment-state";
-import { toggleKeyword } from "../../../analysis-core/profile/keyword-selection";
+import { toggleKeyword } from "@clerin/shader-engine/profile/keyword-selection";
 import { indexKeywordCatalog } from "./index-v6-bridge";
 import {
   DEFAULT_HIGHLIGHT_MACRO_PRESET_ID,

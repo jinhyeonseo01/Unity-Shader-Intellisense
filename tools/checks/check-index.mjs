@@ -20,7 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { ensureIndex, repoRoot, runBuildIndex } from "../_lib/index-build.mjs";
-const { packageLineWith } = await import(pathToFileURL(path.join(repoRoot, "src/lib/package-lines.ts")).href);
+const { packageLineWith } = await import(pathToFileURL(path.join(repoRoot, "tools/_lib/package-lines.ts")).href);
 
 const errors = [];
 const digest = (dir) => {
@@ -45,8 +45,8 @@ const db = digest(b);
 if (da !== db) errors.push(`non-deterministic output: ${da} != ${db}`);
 
 const manifest = JSON.parse(fs.readFileSync(path.join(a, "manifest.json"), "utf8"));
-const { PACKAGE_SOURCE_DIRS } = await import(pathToFileURL(path.join(repoRoot, "src/analysis-core/preprocess/include-resolver.ts")).href);
-const { rowInProfile, unitKey } = await import(pathToFileURL(path.join(repoRoot, "src/analysis-core/index-client/chunk.ts")).href);
+const { PACKAGE_SOURCE_DIRS } = await import(pathToFileURL(path.join(repoRoot, "libs/engine/src/preprocess/include-resolver.ts")).href);
+const { rowInProfile, unitKey } = await import(pathToFileURL(path.join(repoRoot, "libs/engine/src/index-client/chunk.ts")).href);
 let shaderFiles = 0;
 for (const dir of Object.values(PACKAGE_SOURCE_DIRS)) {
   const walk = (d) => {
@@ -62,7 +62,7 @@ if (manifest.files.length !== shaderFiles) errors.push(`manifest files ${manifes
 // The start page's files are named by hand, so a package update can remove one or
 // leave only a stub that warns and includes its *.deprecated.hlsl; either way the
 // entry needs a replacement in quick-start.ts.
-const { QUICK_START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "src/scripts/shader-ide/bootstrap/quick-start.ts")).href);
+const { QUICK_START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "apps/site/src/scripts/shader-ide/bootstrap/quick-start.ts")).href);
 const manifestIds = new Set(manifest.files.map((f) => f.fileId));
 for (const [, ids] of QUICK_START_TOPICS) {
   for (const id of ids) {

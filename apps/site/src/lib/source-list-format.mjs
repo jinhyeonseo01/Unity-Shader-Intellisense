@@ -1,6 +1,6 @@
 // Labels shared by the source list pages (folder pages, /ide/files/, /symbols/).
 
-import { BUILTIN_INCLUDE_ROOT, fileIdRoot, PACKAGES_PREFIX } from "../analysis-core/preprocess/include-resolver.ts";
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot, PACKAGES_PREFIX } from "@clerin/shader-engine/preprocess/include-resolver";
 
 const TYPE_LABELS = {
   shader: "ShaderLab",

@@ -25,7 +25,7 @@ import { resolveViewerWorkbenchPageMode } from "../state/workbench-state";
 import { isQuickStartTabId, QUICK_START_TAB_ID } from "./quick-start";
 import { IDE_FILE_INDEX_ROUTE_PATH, isIdeSymbolRoutePath, parsePackageRoutePath } from "../../../lib/ide-file-routes.mjs";
 import { packageLabelOf } from "../../../lib/source-list-format.mjs";
-import { fileIdRoot } from "../../../analysis-core/preprocess/include-resolver";
+import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { RuntimeState, ViewerNavigationEntry } from "./runtime-state";
 import type { WorkspaceRuntimeController } from "./workspace-runtime-controller";
 import { traceRuntime } from "../runtime-trace";

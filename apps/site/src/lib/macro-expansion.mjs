@@ -4,14 +4,15 @@
 // (`standaloneSegments`, d3d fragment, no keywords). The result shows what a
 // use of the macro turns into once the macros in its body are expanded too.
 
-import { SourceFile } from "../analysis-core/text/source-file.ts";
-import { preprocess } from "../analysis-core/preprocess/preprocessor.ts";
-import { standaloneDefines, standaloneSegments } from "../analysis-core/unit/unity-pass-unit.ts";
-import { createPackageSourceFiles } from "./package-source-files.mjs";
+import path from "node:path";
+import { SourceFile } from "@clerin/shader-engine/text/source-file";
+import { preprocess } from "@clerin/shader-engine/preprocess/preprocessor";
+import { standaloneDefines, standaloneSegments } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { createPackageSourceFiles } from "../../../../tools/_lib/package-source-files.mjs";
 
 const SYNTHETIC_ID = "<symbol-page>/macro-expansion.hlsl";
 const EXPANSION_CHAR_LIMIT = 1200;
-const { load, resolveInclude } = createPackageSourceFiles(); // builds run from the repo root
+const { load, resolveInclude } = createPackageSourceFiles(path.resolve("../..")); // the site builds in apps/site
 
 const NO_SPACE_BEFORE = new Set([",", ";", ")", "]", ".", "##"]);
 const NO_SPACE_AFTER = new Set(["(", "[", ".", "!", "~", "##"]);

@@ -2,8 +2,8 @@
 // order, Unity labels) and which of them an environment keyword comes from.
 // The environment tab draws them (highlight-preprocess-ui-environment.ts); the
 // keyword list shows the sources (highlight-preprocess-ui-macros.ts).
-import { DEFAULT_UNITY_PLATFORM, type UnitySettings } from "../../../analysis-core/unit/unity-pass-unit";
-import type { RenderingEnvironmentSettings, SceneAssumptions } from "../../../analysis-core/profile/rendering-environment";
+import { DEFAULT_UNITY_PLATFORM, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
+import type { RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
 import type { HighlightTextFn } from "./highlight-preprocess-ui";
 import { environmentKeywords, type RenderingEnvironmentState } from "./rendering-environment-state";
 import type { RuntimeState } from "./runtime-state";

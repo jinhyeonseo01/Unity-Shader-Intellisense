@@ -3,11 +3,11 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseShaderLab } from "../../src/analysis-core/shaderlab/shaderlab-parser.ts";
-import { ANALYSIS_HOST_FILE_IDS, analysisHostIncludes, isAnalysisHost } from "../../src/analysis-core/unit/builtin-hosts.ts";
-import { buildHostIndex, defaultHost } from "../../src/analysis-core/unit/host-bridge.ts";
-import { WorkspaceAnalyzer } from "../../src/analysis-core/unit/workspace-analyzer.ts";
-import { createPackageSourceFiles } from "../../src/lib/package-source-files.mjs";
+import { parseShaderLab } from "../src/shaderlab/shaderlab-parser.ts";
+import { ANALYSIS_HOST_FILE_IDS, analysisHostIncludes, isAnalysisHost } from "../src/unit/builtin-hosts.ts";
+import { buildHostIndex, defaultHost } from "../src/unit/host-bridge.ts";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer.ts";
+import { createPackageSourceFiles } from "../../../tools/_lib/package-source-files.mjs";
 
 const { load, resolveInclude } = createPackageSourceFiles();
 const index = buildHostIndex({ shaderFileIds: [...ANALYSIS_HOST_FILE_IDS], loadFile: load, resolveInclude });

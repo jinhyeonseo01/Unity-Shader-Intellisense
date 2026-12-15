@@ -600,7 +600,7 @@ async function collectFromPackages(unityProjectRoot, catalog) {
 }
 
 // The viewer bundles this file (language/catalog.ts).
-const CATALOG_PATH = ["src", "scripts", "shader-ide", "language", "unity-language-catalog.json"];
+const CATALOG_PATH = ["apps", "site", "src", "scripts", "shader-ide", "language", "unity-language-catalog.json"];
 
 export async function collectUnityLanguageCatalog({ repoRoot, unityProjectRoot, versionDir }) {
   const catalog = createDefaultCatalog(versionDir);

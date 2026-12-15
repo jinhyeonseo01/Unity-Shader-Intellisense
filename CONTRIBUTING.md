@@ -42,7 +42,7 @@ The first `pnpm dev` builds the shader index from `Packages/`. It takes a few mi
 - One pull request fixes one issue.
 - Change only what the issue needs: no unrelated refactoring, formatting, renaming or reordering.
 - No new dependencies unless they were agreed on in the issue.
-- Do not edit `Packages/` (Unity's sources), `public/generated/`, `release/` or `dist/` (generated).
+- Do not edit `Packages/` (Unity's sources), `apps/site/public/generated/`, `release/` or `dist/` (generated).
 - Follow the conventions in [AGENTS.md](AGENTS.md): naming and layout of the code around you, no compatibility layers, English comments that explain *why*, UI text in all 10 locales.
 
 A large pull request may be closed with a request to split it.
@@ -50,8 +50,9 @@ A large pull request may be closed with a request to split it.
 ## 5. Check before you push
 
 ```bash
-npx tsc --noEmit -p .       # always
+pnpm typecheck              # always
 pnpm test:core              # analyzer or index generator changed
+pnpm test:site              # IDE state code changed
 pnpm check:i18n             # UI text changed
 pnpm build                  # pages, styles or the site changed
 ```
@@ -69,7 +70,7 @@ AI tools are welcome, under the same rules as everyone else:
 
 ## 7. Translations
 
-The site has 10 languages. English is the source; the other locales are in `src/i18n/<locale>/` (`ui.ts` for the IDE, `site.ts` for build-time text) and the help pages in `src/scripts/shader-ide/docs/content/<locale>/`. Keep the terms used in the rest of that locale. `pnpm check:i18n` lists missing keys.
+The site has 10 languages. English is the source; the other locales are in `apps/site/src/i18n/<locale>/` (`ui.ts` for the IDE, `site.ts` for build-time text) and the help pages in `apps/site/src/scripts/shader-ide/docs/content/<locale>/`. Keep the terms used in the rest of that locale. `pnpm check:i18n` lists missing keys.
 
 ## 8. Review and merge
 

@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { preprocess } from "../../src/analysis-core/preprocess/preprocessor";
-import { UnitServices } from "../../src/analysis-core/services/services";
-import { WorkspaceAnalyzer } from "../../src/analysis-core/unit/workspace-analyzer";
-import { PACKAGE_SOURCE_DIRS as DIRS } from "../../src/analysis-core/preprocess/include-resolver";
-import { completionsAt } from "../../src/analysis-core/language-service/completion";
+import { SourceFile } from "../src/text/source-file";
+import { preprocess } from "../src/preprocess/preprocessor";
+import { UnitServices } from "../src/services/services";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
+import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
+import { completionsAt } from "../src/language-service/completion";
 
 const FILE = "c.hlsl";
 

@@ -2,7 +2,7 @@
 // (`/urp/ShaderLibrary/Lighting.hlsl/`). The page is built with them, and the
 // IDE sets the same title when it shows a file at that address without
 // loading the page, so one address always has one title.
-import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "../analysis-core/preprocess/include-resolver";
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import { countOf, packageLabelOf } from "./source-list-format.mjs";
 import { SITE_NAME } from "./site-config";
 import { SEO_DESCRIPTION_BUDGET, appendWhileFits, shortenSeoText, withSiteName } from "./seo";

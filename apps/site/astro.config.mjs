@@ -71,7 +71,7 @@ function resolveSitemapAlternateLinks(pageUrl) {
 // lastmod is the sync date.
 const PACKAGE_SYNCED_AT = (() => {
   try {
-    const source = JSON.parse(fs.readFileSync(new URL("./Packages/UNITY_PACKAGE_SOURCE.json", import.meta.url), "utf8"));
+    const source = JSON.parse(fs.readFileSync(new URL("../../Packages/UNITY_PACKAGE_SOURCE.json", import.meta.url), "utf8"));
     return typeof source.syncedAt === "string" ? source.syncedAt : undefined;
   } catch {
     return undefined;
@@ -100,6 +100,9 @@ const sitemapChunks = Object.fromEntries(Object.entries(SITEMAP_CHUNK_KINDS)
 export default defineConfig({
   site: siteUrl,
   output: "static",
+  // The build goes to dist/ at the repository root, where Cloudflare Pages
+  // looks for it, next to the Pages Functions in functions/.
+  outDir: "../../dist",
   integrations: [sitemap({
     filter: includeInSitemap,
     serialize: serializeSitemapItem,

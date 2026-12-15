@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WorkspaceAnalyzer } from "../../src/analysis-core/unit/workspace-analyzer";
-import { PackageUnits } from "../../src/analysis-core/unit/package-units";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
+import { PackageUnits } from "../src/unit/package-units";
 
 const pass = (name: string, tags: string, includes: string[], marker: string) => [
   "        Pass",

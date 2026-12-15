@@ -14,13 +14,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { hasIdeFileRoute, toIdeFileRoutePath, toIdeSymbolRoutePath } from "./ide-file-routes.mjs";
 import { DEFAULT_GENERATED_ROOT, readIndexV6 } from "./index-v6.mjs";
-import { rowInProfile } from "../analysis-core/index-client/chunk.ts";
+import { rowInProfile } from "@clerin/shader-engine/index-client/chunk";
 import { expandMacrosOfFile } from "./macro-expansion.mjs";
 
 // 1-3 sentence descriptions of core symbols, name -> text. Only
 // text checked against the definition code goes in (docs/reviews/symbol-descriptions-*).
-const DESCRIPTIONS_PATH = path.resolve("src/data/symbol-descriptions.json"); // builds run from the repo root
-const readDescriptions = () => (fs.existsSync(DESCRIPTIONS_PATH) ? JSON.parse(fs.readFileSync(DESCRIPTIONS_PATH, "utf8")) : {});
+import DESCRIPTIONS from "@clerin/shader-engine/data/symbol-descriptions.json" with { type: "json" };
 
 const PAGE_KINDS = new Set(["function", "struct", "macro"]);
 // Include guards: `FOO_INCLUDED`, `FOO_HLSL`, `__FOO_HLSL__`, `__ACES__`.
@@ -240,7 +239,7 @@ function collectSymbolPages(generatedRoot) {
     byFoldedName.set(key, [...(byFoldedName.get(key) ?? []), name]);
   }
 
-  const descriptions = readDescriptions();
+  const descriptions = DESCRIPTIONS;
   const pages = [];
   for (const spellings of byFoldedName.values()) {
     const uses = spellings.reduce((n, s) => n + (useCount.get(s) ?? 0), 0);

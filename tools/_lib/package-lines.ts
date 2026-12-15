@@ -5,7 +5,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { PACKAGE_SOURCE_DIRS } from "../analysis-core/preprocess/include-resolver";
+import { PACKAGE_SOURCE_DIRS } from "../../libs/engine/src/preprocess/include-resolver";
 
 const cache = new Map<string, string[]>();
 

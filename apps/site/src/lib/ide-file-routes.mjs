@@ -4,7 +4,7 @@
 // Old /ide/files/<scope>/... pages are dropped (no 301: they were never in search results).
 // /ide/files/ itself stays the list of every file page.
 
-import { fileIdRoot } from "../analysis-core/preprocess/include-resolver.ts";
+import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 
 export const IDE_FILE_INDEX_ROUTE_PATH = "/ide/files/";
 

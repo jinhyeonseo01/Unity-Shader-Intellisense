@@ -1,6 +1,6 @@
 import type { languages } from "monaco-editor";
 import type { UnityLanguageCatalog } from "./catalog";
-import { intrinsicNames } from "../../../analysis-core/types/builtins";
+import { intrinsicNames } from "@clerin/shader-engine/types/builtins";
 
 type MonacoLike = typeof import("monaco-editor");
 
@@ -358,7 +358,7 @@ export function registerShaderLanguages(
       { token: "number", foreground: VSC_DARK_PLUS.number },
       { token: "number.float", foreground: VSC_DARK_PLUS.number },
       { token: "number.hex", foreground: VSC_DARK_PLUS.number },
-      // Semantic token types (analysis-core SEMANTIC_LEGEND). Monaco's standalone
+      // Semantic token types (the engine's SEMANTIC_LEGEND). Monaco's standalone
       // theme styles semantic tokens from these rules alone ("type.modifier"
       // matching); it does not read VS Code's `semanticTokenColors`.
       { token: "type", foreground: VSC_DARK_PLUS.type },

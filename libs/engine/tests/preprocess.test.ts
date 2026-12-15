@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { fileTokens, lex } from "../../src/analysis-core/lexer/lexer";
-import { evaluateExpression } from "../../src/analysis-core/preprocess/expr-eval";
-import { preprocess, type PreprocessResult } from "../../src/analysis-core/preprocess/preprocessor";
-import { createIncludeResolver, fileIdRoot, isPackageFileId } from "../../src/analysis-core/preprocess/include-resolver";
-import { bindMacros } from "../../src/analysis-core/bind/binder";
+import { SourceFile } from "../src/text/source-file";
+import { fileTokens, lex } from "../src/lexer/lexer";
+import { evaluateExpression } from "../src/preprocess/expr-eval";
+import { preprocess, type PreprocessResult } from "../src/preprocess/preprocessor";
+import { createIncludeResolver, fileIdRoot, isPackageFileId } from "../src/preprocess/include-resolver";
+import { bindMacros } from "../src/bind/binder";
 
 function run(files: Record<string, string>, root: string, predefined: Record<string, string> = {}): PreprocessResult {
   const sources = new Map(Object.entries(files).map(([id, text]) => [id, new SourceFile(id, text)]));
@@ -232,7 +232,7 @@ test("built-in CGIncludes resolve through <BUILTIN> and are expanded", () => {
 });
 
 test("a CGPROGRAM pass gets Unity's implicit CGIncludes; an HLSLPROGRAM pass does not", async () => {
-  const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const shader = (block: string) => `Shader "X" { SubShader { Pass {\n${block}PROGRAM\nfixed4 c;\nEND${block}\n} } }\n`;
   const sources: Record<string, string> = {
     "Packages/com.unity.render-pipelines.universal/Cg.shader": shader("CG"),
@@ -255,7 +255,7 @@ test("a CGPROGRAM pass gets Unity's implicit CGIncludes; an HLSLPROGRAM pass doe
 });
 
 test("a .cginc analyzed alone gets the CGPROGRAM prologue; other files do not", async () => {
-  const { standaloneSegments } = await import("../../src/analysis-core/unit/unity-pass-unit");
+  const { standaloneSegments } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "<BUILTIN>/UnityCG.cginc": "fixed4 c;\n",
     "Packages/com.unity.render-pipelines.universal/A.hlsl": "fixed4 c;\n",
@@ -383,7 +383,7 @@ test("dropped macro arguments: arguments a macro called by the body drops", () =
 });
 
 test("stage-specific keyword pragmas declare `<KEYWORD>_KEYWORD_DECLARED` only in their stage (R11 step 6)", async () => {
-  const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "Packages/com.unity.render-pipelines.universal/Stage.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM
@@ -420,7 +420,7 @@ ENDHLSL
 });
 
 test("pragmas in branches another platform takes count on every platform (R11, DotsTargetProbe)", async () => {
-  const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "Packages/com.unity.render-pipelines.universal/Union.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM
@@ -461,7 +461,7 @@ ENDHLSL
 });
 
 test("a group with no requested keyword gets its first option, as Unity picks a variant", async () => {
-  const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "Packages/com.unity.render-pipelines.universal/Default.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM
@@ -511,7 +511,7 @@ ENDHLSL
 });
 
 test("Shader Graph preview defines apply in any pass when enabled, declared or not (7c)", async () => {
-  const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "Packages/com.unity.render-pipelines.universal/Graph.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM

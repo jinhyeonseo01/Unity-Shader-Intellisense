@@ -5,7 +5,7 @@
 // Pure functions over plain data: no DOM, the same input gives the same output.
 
 import { comparePackageOrder } from "../../lib/package-order.mjs";
-import { passListLabel } from "../../analysis-core/shaderlab/shaderlab-outline";
+import { passListLabel } from "@clerin/shader-engine/shaderlab/shaderlab-outline";
 import type { ReferenceGraphManifest } from "./types";
 
 /** Columns the neighbourhood opens at first: three on the includes side, two on the includers side. */

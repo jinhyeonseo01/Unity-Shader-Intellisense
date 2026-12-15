@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   collectWorkspaceIncludeEdges,
   createWorkspaceIncludeResolver,
-} from "../../src/scripts/shader-ide/state/workspace-include-edges";
+} from "../src/scripts/shader-ide/state/workspace-include-edges";
 
 const packageFiles = new Set([
   "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl",

@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { WorkspaceAnalyzer } from "../../src/analysis-core/unit/workspace-analyzer";
-import { PACKAGE_SOURCE_DIRS as DIRS } from "../../src/analysis-core/preprocess/include-resolver";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
+import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
 let fetches = 0;
 const fetchSource = async (fileId: string) => {
   fetches += 1;
@@ -182,9 +182,9 @@ test("standalone .hlsl under INSTANCING_ON: the instancing cbuffers parse, the f
 });
 
 test("macros that are off: keyword symbols, unit definitions, package declaration sites; unknown names stay unresolved", async () => {
-  const { macroDeclarationTable, scanMacroDeclarations } = await import("../../src/analysis-core/profile/macro-declarations");
-  const { fileViewFromUnits } = await import("../../src/analysis-core/services/file-view");
-  const { SourceFile } = await import("../../src/analysis-core/text/source-file");
+  const { macroDeclarationTable, scanMacroDeclarations } = await import("../src/profile/macro-declarations");
+  const { fileViewFromUnits } = await import("../src/services/file-view");
+  const { SourceFile } = await import("../src/text/source-file");
   const lib = new SourceFile("Packages/com.unity.render-pipelines.core/Lib.hlsl", "#if defined(A) && defined(B)\n#define BOTH_ON 1\n#endif\n#ifdef BOTH_ON\n#endif\n");
   const table = macroDeclarationTable(scanMacroDeclarations([lib]));
   assert.deepEqual([...table.keys()], ["BOTH_ON"]); // only names some condition tests
@@ -229,7 +229,7 @@ test("macros that are off: keyword symbols, unit definitions, package declaratio
 });
 
 test("names of an #elif after the taken branch get tokens and hover", async () => {
-  const { fileViewFromUnits } = await import("../../src/analysis-core/services/file-view");
+  const { fileViewFromUnits } = await import("../src/services/file-view");
   const shader = [
     'Shader "T" { SubShader { Pass {',
     "HLSLPROGRAM",
@@ -253,9 +253,9 @@ test("names of an #elif after the taken branch get tokens and hover", async () =
 });
 
 test("a .shader's file view shows shared code as the chosen pass compiles it, by default a Forward pass", async () => {
-  const { fileViewFromUnits } = await import("../../src/analysis-core/services/file-view");
-  const { lineOwner } = await import("../../src/analysis-core/unit/package-units");
-  const { SourceFile } = await import("../../src/analysis-core/text/source-file");
+  const { fileViewFromUnits } = await import("../src/services/file-view");
+  const { lineOwner } = await import("../src/unit/package-units");
+  const { SourceFile } = await import("../src/text/source-file");
   const shader = [
     'Shader "T" { SubShader {', // 1
     "HLSLINCLUDE", // 2
@@ -312,7 +312,7 @@ test("a .shader's file view shows shared code as the chosen pass compiles it, by
 });
 
 test("dropped macro arguments: the file view's inactive spans follow the profile", async () => {
-  const { fileViewFromUnits } = await import("../../src/analysis-core/services/file-view");
+  const { fileViewFromUnits } = await import("../src/services/file-view");
   const shader = [
     'Shader "T" { SubShader { Pass {',
     "HLSLPROGRAM",

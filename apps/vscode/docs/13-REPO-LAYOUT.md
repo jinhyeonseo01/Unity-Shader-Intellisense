@@ -29,7 +29,7 @@
 ## 3. 구조
 
 ```
-packages/
+libs/
   engine/            분석 코어(언어 서비스, 프로젝트 모델, 프로필 포함), 테스트, 생성 표, 심볼 설명, 언어 카탈로그
   language-server/   LSP 어댑터, 스케줄러, 프로젝트 문맥. VS Code 밖 에디터용으로 npm에도 낸다
   include-graph/     그래프(6단계 전에 사이트에서 옮긴다)
@@ -42,16 +42,22 @@ tools/               색인 생성, 오라클, 엔진 검사, 패키지 동기�
 docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 ```
 
-지금 경로에서 옮기는 것:
+라이브러리 폴더 이름은 `libs/`다. 처음에는 `packages/`로 정했지만, Windows와 macOS는 파일 이름의 대소문자를 가리지 않아 `packages/`가 Unity 소스 폴더 `Packages/`와 같은 폴더가 된다(0h에서 바꿨다, 12 §1 D12). 패키지 이름은 `@clerin/shader-engine`, `@clerin/shader-site`이고, 앞으로 `@clerin/shader-language-server` 식으로 붙인다.
 
-| 지금 | 바뀐 뒤 |
+재배치(0h, 2026-12-16)에서 옮긴 것:
+
+| 재배치 전 | 재배치 뒤 |
 |---|---|
-| `src/analysis-core/`, `tests/analysis-core/` | `packages/engine/` |
-| `src/data/symbol-descriptions.json` | `packages/engine/`(확장 호버도 쓴다) |
-| 나머지 `src/`, `public/`, Astro 설정 | `apps/site/` |
-| `src/scripts/reference-graph/` | 재배치 때는 `apps/site/`, 6단계 전에 `packages/include-graph/`로(데이터 소스, 테마, 문구를 밖에서 받게 바꾸며) |
+| `src/analysis-core/`, `tests/analysis-core/` | `libs/engine/src/`, `libs/engine/tests/` |
+| `src/data/symbol-descriptions.json` | `libs/engine/data/`(확장 호버도 쓴다) |
+| `src/lib/package-source-files.mjs`, `src/lib/package-lines.ts` | `tools/_lib/`(저장소의 `Packages/`를 디스크에서 읽는 도구용이다. 엔진은 `ProjectHost`로만 읽는다) |
+| `tests/analysis-core/workspace-include-edges.test.ts`, `rendering-environment.test.ts`의 사이트 상태 부분 | `apps/site/tests/`(`pnpm test:site`) |
+| 나머지 `src/`, `public/`, Astro 설정, 사이트 `tsconfig` | `apps/site/` |
+| `src/scripts/reference-graph/` | 재배치 때는 `apps/site/`, 6단계 전에 `libs/include-graph/`로(데이터 소스, 테마, 문구를 밖에서 받게 바꾸며) |
 | `vscode-extension/` | `apps/vscode/docs/` |
-| `Packages/`, `tools/`, `release/`, `docs/` | 그대로 루트 |
+| `Packages/`, `tools/`, `release/`, `docs/`, `functions/` | 그대로 루트. 빌드 결과 `dist/`도 루트에 나온다(Cloudflare 설정을 바꾸지 않으려고) |
+
+언어 카탈로그(`unity-language-catalog.json`)는 아직 사이트의 Monarch 문법 옆에 있다. 엔진이나 TextMate 문법이 쓰기 시작할 때(1단계) 엔진으로 옮긴다.
 
 ## 4. 경계 규칙
 
@@ -59,21 +65,21 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 - 패키지마다 `package.json`과 `tsconfig`가 따로다. pnpm은 `package.json`에 적지 않은 패키지를 해석하지 않으므로, 의존 방향은 각 `package.json`이 정한다.
 - 의존 방향: `engine` ← `language-server` ← `vscode`, `engine` ← `site`, `include-graph` ← `site`·`vscode`. 거꾸로 가지 않는다. `engine`은 다른 패키지를 쓰지 않는다.
-- 엔진은 `exports`에 공개 API만 적는다. 다른 패키지는 패키지 이름으로만 가져오고, 엔진 내부 파일을 경로로 가져오지 않는다.
+- 엔진은 `exports`에 공개 API만 적는다. 다른 패키지는 패키지 이름으로만 가져오고, 엔진 내부 파일을 경로로 가져오지 않는다. 0h에서는 사이트가 쓰던 모듈 23개를 그대로 `exports`에 적었다(모듈 단위, `@clerin/shader-engine/<폴더>/<모듈>`). 언어 서버가 생기면 두 사용처가 함께 쓰는 진입점으로 줄인다. 도구(`tools/`)와 엔진 테스트는 패키지가 아니라 저장소 경로로 엔진을 읽는다.
 - 엔진의 `tsconfig`에는 DOM과 VS Code 타입이 없다. 엔진이 화면 코드에 기대면 타입 검사가 깨진다.
 - 저장소 안의 의존은 `workspace:*`다. 엔진을 npm에 낼 필요가 없다. 언어 서버를 npm에 낼 때는 엔진을 번들에 넣어 낸다.
-- 폴더마다 규칙이 다르면 그 폴더에 `AGENTS.md`를 둔다(예: `packages/engine/`의 "분석기 변경에는 테스트").
+- 폴더마다 규칙이 다르면 그 폴더에 `AGENTS.md`를 둔다(예: `libs/engine/`의 "분석기 변경에는 테스트").
 
 ## 5. 검사
 
 - CI는 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다(12 §1 D11). 외부 PR은 머지 전에 직접 돌려 본다.
-- 루트 `pnpm verify`가 모든 패키지를 검사한다. 바뀐 곳만 돌릴 수 있게 패키지별 스크립트(예: `verify:site`, `verify:vscode`)도 둔다. `packages/engine/`, `Packages/`, `tools/`가 바뀌면 전부 돌린다(엔진은 사이트와 확장 둘 다 쓴다).
+- 루트 `pnpm verify`가 모든 패키지를 검사한다. 바뀐 곳만 돌릴 수 있게 패키지별 스크립트(예: `verify:site`, `verify:vscode`)도 둔다. `libs/engine/`, `Packages/`, `tools/`가 바뀌면 전부 돌린다(엔진은 사이트와 확장 둘 다 쓴다).
 
 | 자원 | 둘 곳 | 비고 |
 |---|---|---|
-| 엔진 단위·골든·오라클 테스트 | `packages/engine/`, `tools/` | 지금 것을 옮긴다 |
-| 사이트 화면·빌드 검사 | `apps/site/` | 지금 그대로 |
-| 언어 서버 단위 테스트 | `packages/language-server/` | 작은 가짜 `ProjectHost`(메모리 파일) |
+| 엔진 단위·골든·오라클 테스트 | `libs/engine/tests/`, `tools/` | 0h에서 옮겼다 |
+| 사이트 화면·빌드 검사 | `apps/site/tests/`, `tools/checks/` | 상태 테스트는 0h에서 옮겼다. 빌드·화면 검사는 `tools/checks/`에 남았다 |
+| 언어 서버 단위 테스트 | `libs/language-server/` | 작은 가짜 `ProjectHost`(메모리 파일) |
 | fixture Unity 프로젝트 | `apps/vscode/fixtures/` | 직접 쓴 셰이더만 담은 작은 프로젝트 여러 개(embedded·local 패키지, `Library/` 없음, 멀티 루트 등 04의 경우마다) |
 | URP·Core 사본이 필요한 통합 테스트 | 테스트가 만든다 | 루트 `Packages/`를 임시 폴더에 PackageCache 모양으로 놓는다. 따로 받을 필요가 없다 |
 | VS Code e2e | `apps/vscode/` | `@vscode/test-electron`으로 fixture 프로젝트를 열어 정의·호버·완성·진단·흐리게 확인 |
@@ -84,7 +90,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ### 6.1 사이트
 
-- 지금처럼 `production`에 push하면 Cloudflare Pages가 배포한다. 빌드 명령만 `apps/site`를 빌드하도록 바꾼다(저장소 루트에서 빌드하므로 루트의 `Packages/`, `release/`를 그대로 읽는다). 색인 배포 방식(`release/`, `pnpm release:index`)도 그대로다.
+- 지금처럼 `production`에 push하면 Cloudflare Pages가 배포한다. Cloudflare 설정은 바꾸지 않았다: 루트 `pnpm run build`가 `apps/site`의 빌드를 부르고, 결과는 루트 `dist/`에 나온다(`docs/guides/DEPLOYMENT.md` §5). 저장소 루트에서 빌드하므로 루트의 `Packages/`, `release/`를 그대로 읽는다. 색인 배포 방식(`release/`, `pnpm release:index`)도 그대로다.
 - 태그는 지금처럼 `vX.Y.Z`.
 - **Cloudflare Pages 파일 수 한도(무료 2만 개)는 사이트 빌드 결과(`dist`)만 센다.** 엔진·언어 서버·확장 코드와 `Packages/`는 올라가지 않으므로 모노레포로 바꿔도 늘지 않는다. 2026-12-15 빌드는 6,186개(31%)이고, 그중 심볼 페이지 3,921개, 색인 1,231개다. 늘어날 수 있는 것은 색인 형식 변경(0단계의 v6), 사이트가 보이는 패키지 추가, 사이트의 Unity 버전 추가다. 사이트는 최신 Unity 하나만 보이므로(`docs/guides/UNITY_PACKAGE_UPDATE.md`) 버전으로 늘지는 않는다. `check:cf-pages-limits`가 계속 지킨다.
 
@@ -108,11 +114,11 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ## 8. 재배치 체크리스트
 
-0단계가 끝난 `main`에서 시작한다.
+0단계가 끝난 `main`에서 시작한다. 0h(2026-12-16)에서 1~6을 했다. 7은 확장에 보일 것이 생길 때(1단계 끝) 한다. 지금 README에는 저장소 구조 표에 계획 문서 한 줄만 있다.
 
 1. pnpm workspace(`pnpm-workspace.yaml`)와 패키지마다 `package.json`, `tsconfig`를 만든다. 엔진의 `exports`를 정한다.
 2. §3 표대로 옮긴다. 파일 이동만 하는 커밋과 import 경로·설정을 고치는 커밋을 나눈다(기록을 따라가기 쉽게).
-3. 사이트의 상대 경로 import(`../analysis-core/...`)를 엔진 패키지 이름으로 바꾼다.
+3. 사이트의 상대 경로 import(`../analysis-core/...`)를 엔진 패키지 이름(`@clerin/shader-engine/...`)으로 바꾼다.
 4. 루트 스크립트(`pnpm dev`, `pnpm build`, `pnpm verify`, `test:core` 등)와 Cloudflare 빌드 명령을 고친다. `pnpm verify`와 `check:cf-pages-limits`가 통과하고, 빌드한 사이트의 페이지 목록(`dist`의 HTML 경로)이 재배치 전과 같아야 한다(11 0h).
 5. `AGENTS.md`의 저장소 구조 표와 명령, `docs/architecture/`의 경로, `docs/guides/DEPLOYMENT.md`를 고친다.
 6. `vscode-extension/`을 `apps/vscode/docs/`로 옮기고, 이 문서들의 지금 경로(`src/...`)를 새 경로로 바꾼다.

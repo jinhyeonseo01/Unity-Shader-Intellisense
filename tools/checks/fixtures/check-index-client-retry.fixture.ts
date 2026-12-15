@@ -1,6 +1,6 @@
 // IndexClient caches: a loaded file is fetched once; a failed
 // load is not kept, so the viewer's retry fetches it again.
-import { IndexClient } from "../../../src/analysis-core/index-client/index-client";
+import { IndexClient } from "../../../libs/engine/src/index-client/index-client";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);

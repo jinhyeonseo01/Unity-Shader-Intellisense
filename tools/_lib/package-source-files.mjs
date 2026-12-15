@@ -1,13 +1,13 @@
-// Package shader sources on disk (`Packages/`) as analysis-core SourceFiles,
+// Package shader sources on disk (`Packages/`) as engine SourceFiles,
 // for the build tools, checks and build-time pages: `load(fileId)` (cached,
 // null when the file is missing; also serves the built-in analysis hosts) and
 // the include resolver over the same files.
 
 import fs from "node:fs";
 import path from "node:path";
-import { SourceFile } from "../analysis-core/text/source-file.ts";
-import { createIncludeResolver, PACKAGE_SOURCE_DIRS } from "../analysis-core/preprocess/include-resolver.ts";
-import { analysisHostSource } from "../analysis-core/unit/builtin-hosts.ts";
+import { SourceFile } from "../../libs/engine/src/text/source-file.ts";
+import { createIncludeResolver, PACKAGE_SOURCE_DIRS } from "../../libs/engine/src/preprocess/include-resolver.ts";
+import { analysisHostSource } from "../../libs/engine/src/unit/builtin-hosts.ts";
 
 export function createPackageSourceFiles(repoRoot = path.resolve(".")) {
   const cache = new Map();

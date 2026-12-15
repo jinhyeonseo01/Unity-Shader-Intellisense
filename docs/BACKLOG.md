@@ -16,7 +16,7 @@
 
 편집기를 눌러 드래그로 스크롤하고 손을 떼면, 스크롤만 했는데도 매번 화면 자판이 열린다. 드래그한 터치는 커서를 놓지 않고 자판도 열지 않아야 한다. 탭만 커서를 놓고 자판을 연다.
 
-터치 처리는 `src/scripts/shader-ide/bootstrap/editor-touch-gestures.ts`가 맡는다(커밋 `65c0cc80`, 2026-12-10 01:44: 드래그는 스크롤, 제자리에서 뗀 탭만 커서와 포커스). 이 증상은 그 커밋 **뒤에** 기록됐으므로 그 처리로 막히지 않은 경로가 있다. 예를 들어 Monaco의 숨은 textarea가 터치 끝에 포커스를 받는지, 브라우저가 보내는 click이 막히는지를 본다.
+터치 처리는 `apps/site/src/scripts/shader-ide/bootstrap/editor-touch-gestures.ts`가 맡는다(커밋 `65c0cc80`, 2026-12-10 01:44: 드래그는 스크롤, 제자리에서 뗀 탭만 커서와 포커스). 이 증상은 그 커밋 **뒤에** 기록됐으므로 그 처리로 막히지 않은 경로가 있다. 예를 들어 Monaco의 숨은 textarea가 터치 끝에 포커스를 받는지, 브라우저가 보내는 click이 막히는지를 본다.
 
 재현(2026-12-10, 갤럭시 Android 휴대폰의 Chrome): 코드를 한 번 탭해 자판을 연 뒤 자판을 닫는다. 그 뒤로는 드래그로 스크롤하고 손을 뗄 때마다 자판이 다시 열리고, 그 상태가 계속된다. 처음부터 그런 것이 아니라, 한 번 자판을 열고 닫은 뒤에 생긴다.
 
@@ -30,7 +30,7 @@
 
 | 기능 | 시작할 때 | 추가 |
 |---|---|---|
-| 완전한 ShaderLab 파서 | Properties hover·자동 완성, 머티리얼 속성과 HLSL 변수 연결, 렌더 상태 검사 같은 기능을 넣기로 할 때. 지금은 구조 스캐너(`src/analysis-core/shaderlab/shaderlab-structure.ts`)와 Monarch 문법뿐이다. VS Code 확장 계획은 이것을 확장의 0단계(코어 준비)에 넣었다(`vscode-extension/docs/07-SHADERLAB-PARSER.md`) | 2026-12-09 |
+| 완전한 ShaderLab 파서 | Properties hover·자동 완성, 머티리얼 속성과 HLSL 변수 연결, 렌더 상태 검사 같은 기능을 넣기로 할 때. 지금은 구조 스캐너(`libs/engine/src/shaderlab/shaderlab-structure.ts`)와 Monarch 문법뿐이다. VS Code 확장 계획은 이것을 확장의 0단계(코어 준비)에 넣었다(`vscode-extension/docs/07-SHADERLAB-PARSER.md`) | 2026-12-09 |
 
 ## 2. 사람 작업
 

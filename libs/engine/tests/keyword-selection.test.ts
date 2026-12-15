@@ -1,7 +1,7 @@
 // Keyword toggles: one option per keyword group.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createKeywordCatalog, toggleKeyword } from "../../src/analysis-core/profile/keyword-selection";
+import { createKeywordCatalog, toggleKeyword } from "../src/profile/keyword-selection";
 
 const catalog = createKeywordCatalog([
   ["_DBUFFER_MRT1", ["multi_compile_fragment"], 8, ["_DBUFFER_MRT2", "_DBUFFER_MRT3"]],

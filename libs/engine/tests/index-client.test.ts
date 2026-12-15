@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { IndexClient, rowInProfile } from "../../src/analysis-core/index-client/index-client";
-import { unitKey } from "../../src/analysis-core/index-client/chunk";
-import { fileViewFromIndexUnit } from "../../src/analysis-core/services/file-view";
-import { ensureIndex, INDEX_INPUTS } from "../../tools/_lib/index-build.mjs";
-import { packageLineWith as lineWith } from "../../src/lib/package-lines";
+import { IndexClient, rowInProfile } from "../src/index-client/index-client";
+import { unitKey } from "../src/index-client/chunk";
+import { fileViewFromIndexUnit } from "../src/services/file-view";
+import { ensureIndex, INDEX_INPUTS } from "../../../tools/_lib/index-build.mjs";
+import { packageLineWith as lineWith } from "../../../tools/_lib/package-lines";
 
 // The stamp only covers INDEX_INPUTS, so every local module the generator
 // loads must be one of them (or under one): a missing one would leave a stale
@@ -15,7 +15,7 @@ test("index inputs cover the generator's local modules", () => {
   const covered = (rel: string) => INDEX_INPUTS.some((input: string) => rel === input || rel.startsWith(`${input}/`));
   const seen = new Set<string>();
   const visit = (rel: string) => {
-    if (seen.has(rel) || rel.startsWith("src/analysis-core/")) return;
+    if (seen.has(rel) || rel.startsWith("libs/engine/src/")) return;
     seen.add(rel);
     assert.ok(covered(rel), `${rel} is loaded by build-index but not in INDEX_INPUTS`);
     const text = fs.readFileSync(rel, "utf8");
@@ -28,7 +28,7 @@ test("index inputs cover the generator's local modules", () => {
     for (const specifier of specifiers) visit(specifier.replace(/\\/g, "/"));
   };
   visit("tools/build-index.mjs");
-  assert.ok(seen.has("tools/_lib/parallel-tasks.mjs") && seen.has("src/lib/package-source-files.mjs"), [...seen].join(", "));
+  assert.ok(seen.has("tools/_lib/parallel-tasks.mjs") && seen.has("tools/_lib/package-source-files.mjs"), [...seen].join(", "));
 });
 
 // The current index: built from the current inputs, or built now when they

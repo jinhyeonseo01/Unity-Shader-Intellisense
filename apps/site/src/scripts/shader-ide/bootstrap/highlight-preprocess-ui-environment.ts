@@ -3,7 +3,7 @@
 // names are Unity's inspector labels (English in the editor too); the scene
 // assumptions and the frame are this tool's own words, so they are translated.
 // Rules: rendering-environment.ts; evidence: docs/reviews/urp-settings-keywords-2026-12-01.md.
-import { UNITY_PLATFORM_IDS, unityPlatformSource } from "../../../analysis-core/unit/unity-pass-unit";
+import { UNITY_PLATFORM_IDS, unityPlatformSource } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { HighlightPreprocessUiCallbacks, HighlightTextFn } from "./highlight-preprocess-ui";
 import { createHighlightSettingsSwitch } from "./highlight-preprocess-ui-macros";
 import { createSelectorRow } from "./highlight-selector-row";

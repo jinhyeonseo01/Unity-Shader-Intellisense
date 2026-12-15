@@ -1,25 +1,25 @@
 // Translation check. English is the complete source; every
 // other locale may leave entries out (they fall back to English), so missing
 // entries are counted, not failed. Fails on:
-//   - a locale folder (src/i18n/<code>/, help docs content/<code>/) that the
-//     registry does not list, or a registry locale without src/i18n/<code>/
+//   - a locale folder (apps/site/src/i18n/<code>/, help docs content/<code>/) that the
+//     registry does not list, or a registry locale without apps/site/src/i18n/<code>/
 //   - a key or doc that English does not have
 //   - an empty value
 //   - {placeholder} names that differ from English
 //   - a help doc whose section/order differ from English, or with an empty
 //     title/summary
-//   - an /images/... path in a help doc that is not in public/
+//   - an /images/... path in a help doc that is not in apps/site/public/
 import "../_lib/ts-register.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { LOCALES, FALLBACK_LOCALE_CODE } from "../../src/lib/locale-codes.mjs";
+import { LOCALES, FALLBACK_LOCALE_CODE } from "../../apps/site/src/lib/locale-codes.mjs";
 import { resolveRepoRootFromTool } from "../_lib/tool-paths.mjs";
 
 const repoRoot = resolveRepoRootFromTool(import.meta.url);
-const I18N_DIR = path.join(repoRoot, "src/i18n");
-const DOCS_DIR = path.join(repoRoot, "src/scripts/shader-ide/docs/content");
-const PUBLIC_DIR = path.join(repoRoot, "public");
+const I18N_DIR = path.join(repoRoot, "apps/site/src/i18n");
+const DOCS_DIR = path.join(repoRoot, "apps/site/src/scripts/shader-ide/docs/content");
+const PUBLIC_DIR = path.join(repoRoot, "apps", "site", "public");
 const CODES = LOCALES.map((locale) => locale.code);
 const errors = [];
 const missingByLocale = new Map(CODES.map((code) => [code, 0]));
@@ -70,7 +70,7 @@ async function loadModule(code, name) {
 }
 
 async function checkTextFiles() {
-  checkFolders("src/i18n", I18N_DIR, { required: true });
+  checkFolders("apps/site/src/i18n", I18N_DIR, { required: true });
   const enUi = await loadModule(FALLBACK_LOCALE_CODE, "ui");
   const enSite = await loadModule(FALLBACK_LOCALE_CODE, "site");
   for (const code of CODES) {

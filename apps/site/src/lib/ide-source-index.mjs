@@ -1,5 +1,5 @@
 import { comparePackageOrder } from "./package-order.mjs";
-import { fileIdRoot } from "../analysis-core/preprocess/include-resolver.ts";
+import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import fs from "node:fs";
 import { folderTrailOf, hasIdeFileRoute, toIdeFileRoutePath, toIdeFolderRoutePath } from "./ide-file-routes.mjs";
 import { resolveViewerPageContext } from "./viewer-page";

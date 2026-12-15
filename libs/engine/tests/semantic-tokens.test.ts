@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { ensureIndex } from "../../tools/_lib/index-build.mjs";
-import { unitKey } from "../../src/analysis-core/index-client/chunk";
-import { encodeSemanticTokens, symbolKindFromId, tokenTypeFor } from "../../src/analysis-core/services/semantic-tokens";
-import { fileViewFromIndexUnit, inactiveRegionTokens, inactiveSpanAt, kindsOfResolvedNames, ROLE_CODE } from "../../src/analysis-core/services/file-view";
-import { packageLineWith as lineWith } from "../../src/lib/package-lines";
+import { ensureIndex } from "../../../tools/_lib/index-build.mjs";
+import { unitKey } from "../src/index-client/chunk";
+import { encodeSemanticTokens, symbolKindFromId, tokenTypeFor } from "../src/services/semantic-tokens";
+import { fileViewFromIndexUnit, inactiveRegionTokens, inactiveSpanAt, kindsOfResolvedNames, ROLE_CODE } from "../src/services/file-view";
+import { packageLineWith as lineWith } from "../../../tools/_lib/package-lines";
 
 test("symbol id -> kind -> token type", () => {
   assert.equal(symbolKindFromId("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl#function:InitializeStandardLitSurfaceData(float2,struct x)"), "function");

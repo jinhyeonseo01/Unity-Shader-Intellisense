@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { WorkspaceAnalyzer } from "../../src/analysis-core/unit/workspace-analyzer";
-import { PACKAGE_SOURCE_DIRS as DIRS } from "../../src/analysis-core/preprocess/include-resolver";
-import { signatureHelp, type SignatureHelp } from "../../src/analysis-core/services/signature-help";
-import { intrinsicNames } from "../../src/analysis-core/types/builtins";
-import { intrinsicSignatures } from "../../src/analysis-core/types/builtin-signatures";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
+import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
+import { signatureHelp, type SignatureHelp } from "../src/services/signature-help";
+import { intrinsicNames } from "../src/types/builtins";
+import { intrinsicSignatures } from "../src/types/builtin-signatures";
 
 const fetchSource = async (fileId: string) => {
   const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));

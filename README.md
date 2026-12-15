@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://uslearn.clerindev.com/">
-  <img src="public/images/og-card.jpg" alt="Unity Shader Web IDE: read Unity's shader source in the browser, the way the compiler sees it" width="820" />
+  <img src="apps/site/public/images/og-card.jpg" alt="Unity Shader Web IDE: read Unity's shader source in the browser, the way the compiler sees it" width="820" />
 </a>
 
 <h1>Unity Shader Web IDE</h1>
@@ -48,7 +48,7 @@ Unity Shader Web IDE indexes every symbol of the URP, Core and Built-in shader s
 
 Hover a function, struct, macro or variable for its signature, the comment above it, and the file and line where it is defined. `F12` (or `Ctrl`+click) jumps to the definition, even into another package; `Alt+←` comes back. The outline lists every function, struct and macro of the file.
 
-<img src="public/images/ide-help/editor-hover.webp" alt="Hovering a function shows its signature and where it is defined" width="720" />
+<img src="apps/site/public/images/ide-help/editor-hover.webp" alt="Hovering a function shows its signature and where it is defined" width="720" />
 
 ### See the code your keywords compile
 
@@ -56,25 +56,25 @@ A shader compiles differently for every keyword combination. Pick a material pre
 
 The **rendering environment** works like the URP Asset inspector: choose a platform (D3D11, Vulkan, Metal…), a rendering path (Forward, Forward+, Deferred) and settings such as shadow cascades, SSAO or decals, and the IDE turns on the keywords and defines Unity would.
 
-<img src="public/images/ide-help/inactive-code.webp" alt="#if blocks that do not compile with the current keywords are dimmed" width="720" />
+<img src="apps/site/public/images/ide-help/inactive-code.webp" alt="#if blocks that do not compile with the current keywords are dimmed" width="720" />
 
 ### Trace every include
 
 **Graph** puts one file in the middle: what it includes on the right, what includes it on the left, one column per step. Switch to the **whole structure** view to lay out everything a shader reaches, pick a single pass, or right-click a file and choose **Show paths to this file** to answer "why does this header come in?".
 
-<img src="public/images/ide-help/graph.webp" alt="Include graph centered on Lit.shader" width="720" />
+<img src="apps/site/public/images/ide-help/graph.webp" alt="Include graph centered on Lit.shader" width="720" />
 
 ### Search about 12,000 symbols
 
 **Index** searches every function, macro, variable, struct, constant buffer and field of the URP, Core and Built-in packages, filtered by kind, package and file type. Each result opens the exact line, and key symbols have their own page with a description.
 
-<img src="public/images/ide-help/index.webp" alt="Symbol search results" width="720" />
+<img src="apps/site/public/images/ide-help/index.webp" alt="Symbol search results" width="720" />
 
 ### Write your own shaders in Workspaces
 
 **Workspaces** gives you a virtual `Assets/` folder in the browser. Include the URP headers and you get the same hover, go to definition and keyword analysis, plus completion and parameter hints while you type. Keep several workspaces, start from a URP Unlit template, copy package shaders in, and import or export everything as a ZIP. Files are saved in your browser (IndexedDB); nothing is uploaded.
 
-<img src="public/images/ide-help/workspaces.webp" alt="Editing a shader in Workspaces" width="720" />
+<img src="apps/site/public/images/ide-help/workspaces.webp" alt="Editing a shader in Workspaces" width="720" />
 
 ### And also
 
@@ -141,10 +141,11 @@ pnpm verify     # all checks, about 3 minutes
 
 | Path | What it is |
 |---|---|
-| `src/analysis-core/` | The analyzer in plain TypeScript: lexer → preprocessor (macro expansion, Unity pass rules, injected defines) → parser → binder and types → services (definition, hover, semantic tokens). Shared by the index generator (Node) and the analysis worker (browser) |
+| `libs/engine/` | The analyzer in plain TypeScript: lexer → preprocessor (macro expansion, Unity pass rules, injected defines) → parser → binder and types → services (definition, hover, semantic tokens). Shared by the index generator (Node) and the analysis worker (browser) |
 | `tools/build-index.mjs` | Builds the shader index from `Packages/` |
-| `src/scripts/shader-ide/` | The IDE (Astro + Monaco Editor) |
-| `src/scripts/reference-graph/` | The include graph |
+| `apps/site/src/scripts/shader-ide/` | The IDE (Astro + Monaco Editor) |
+| `apps/site/src/scripts/reference-graph/` | The include graph |
+| `apps/vscode/docs/` | Plan for a VS Code extension built on the same engine (Korean; not released yet) |
 | `Packages/` | Unity shader sources (see [Shader sources](#shader-sources)) |
 
 The developer documentation is written in Korean: start at [docs/README.md](docs/README.md) and [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md).

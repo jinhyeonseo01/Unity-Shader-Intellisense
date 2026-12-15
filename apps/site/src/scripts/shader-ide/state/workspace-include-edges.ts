@@ -1,4 +1,4 @@
-import { createIncludeResolver, INCLUDE_LINE_RE, PROJECT_ASSETS_PREFIX } from "../../../analysis-core/preprocess/include-resolver";
+import { createIncludeResolver, INCLUDE_LINE_RE, PROJECT_ASSETS_PREFIX } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { ViewerManifest } from "../types";
 import type { VirtualWorkspaceFile } from "./virtual-workspace-state";
 

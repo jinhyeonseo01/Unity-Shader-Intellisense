@@ -15,15 +15,17 @@ async function readUtf8(filePath) {
 async function main() {
   const repoRoot = resolveRepoRootFromTool(import.meta.url);
 
-  const cssPath = path.join(repoRoot, "src", "styles", "shader-ide.css");
-  const ideLayoutPath = path.join(repoRoot, "src", "layouts", "IdeLayout.astro");
-  const idePageConfigPath = path.join(repoRoot, "src", "lib", "ide-page-config.ts");
-  const layoutFacadePath = path.join(repoRoot, "src", "scripts", "shader-ide", "ui", "layout.ts");
-  const layoutMarkupPath = path.join(repoRoot, "src", "scripts", "shader-ide", "ui", "layout-markup.ts");
-  const layoutQueryPath = path.join(repoRoot, "src", "scripts", "shader-ide", "ui", "layout-query.ts");
-  const layoutTypesPath = path.join(repoRoot, "src", "scripts", "shader-ide", "ui", "layout-types.ts");
+  const cssPath = path.join(repoRoot, "apps", "site", "src", "styles", "shader-ide.css");
+  const ideLayoutPath = path.join(repoRoot, "apps", "site", "src", "layouts", "IdeLayout.astro");
+  const idePageConfigPath = path.join(repoRoot, "apps", "site", "src", "lib", "ide-page-config.ts");
+  const layoutFacadePath = path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "ui", "layout.ts");
+  const layoutMarkupPath = path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "ui", "layout-markup.ts");
+  const layoutQueryPath = path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "ui", "layout-query.ts");
+  const layoutTypesPath = path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "ui", "layout-types.ts");
   const editorDocumentControllerPath = path.join(
     repoRoot,
+    "apps",
+    "site",
     "src",
     "scripts",
     "shader-ide",
@@ -32,6 +34,8 @@ async function main() {
   );
   const workbenchPagesActionsPath = path.join(
     repoRoot,
+    "apps",
+    "site",
     "src",
     "scripts",
     "shader-ide",
@@ -40,6 +44,8 @@ async function main() {
   );
   const workbenchPagesSurfacePath = path.join(
     repoRoot,
+    "apps",
+    "site",
     "src",
     "scripts",
     "shader-ide",
@@ -48,6 +54,8 @@ async function main() {
   );
   const workbenchStatePath = path.join(
     repoRoot,
+    "apps",
+    "site",
     "src",
     "scripts",
     "shader-ide",

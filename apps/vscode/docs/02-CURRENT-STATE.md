@@ -1,6 +1,6 @@
 # 02. 지금 상태
 
-사이트 저장소 `main`(`91bd1f6a`, 2026-12-15) 기준이다. 경로는 사이트 저장소 기준. 사이트의 구조 문서는 `docs/architecture/`(특히 `OVERVIEW.md`, `ANALYSIS_AND_INDEX.md`, `EDITOR.md`)에 있다.
+사이트 저장소 `main`(`91bd1f6a`, 2026-12-15) 기준이다. 경로도 그때(0f의 논리 경로 ID와 0h의 재배치 전) 것이다. 지금 경로는 13 §3의 표로 바꿔 읽는다. 사이트의 구조 문서는 `docs/architecture/`(특히 `OVERVIEW.md`, `ANALYSIS_AND_INDEX.md`, `EDITOR.md`)에 있다.
 
 ## 1. 층
 

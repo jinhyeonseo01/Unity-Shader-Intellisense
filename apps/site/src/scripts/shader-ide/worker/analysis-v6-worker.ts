@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // Analysis worker: the site's adapter over the engine's language service
-// (analysis-core/language-service). It serves the service package sources and
+// (@clerin/shader-engine/language-service). It serves the service package sources and
 // index data from the Index v6 folder, turns each request into a service
 // call, and reports how far the sources a request waits for have loaded.
 //
@@ -17,12 +17,12 @@
 // While a request runs: { type: "progress", id, done, total } — package sources
 // loaded for it so far (total null when unknown).
 
-import { unitKey } from "../../../analysis-core/index-client/chunk";
-import { LanguageService, type QueryProfile } from "../../../analysis-core/language-service/language-service";
-import type { AnalysisHost, PackageContext } from "../../../analysis-core/unit/package-units";
-import { analysisHostIncludes, isAnalysisHost } from "../../../analysis-core/unit/builtin-hosts";
-import { PROJECT_ASSETS_PREFIX } from "../../../analysis-core/preprocess/include-resolver";
-import { decodeMacroDeclarations, type MacroDeclarationsJson, type MacroDeclarationTable } from "../../../analysis-core/profile/macro-declarations";
+import { unitKey } from "@clerin/shader-engine/index-client/chunk";
+import { LanguageService, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import type { AnalysisHost, PackageContext } from "@clerin/shader-engine/unit/package-units";
+import { analysisHostIncludes, isAnalysisHost } from "@clerin/shader-engine/unit/builtin-hosts";
+import { PROJECT_ASSETS_PREFIX } from "@clerin/shader-engine/preprocess/include-resolver";
+import { decodeMacroDeclarations, type MacroDeclarationsJson, type MacroDeclarationTable } from "@clerin/shader-engine/profile/macro-declarations";
 
 declare const self: DedicatedWorkerGlobalScope;
 

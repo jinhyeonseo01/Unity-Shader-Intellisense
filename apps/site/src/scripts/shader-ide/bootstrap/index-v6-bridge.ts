@@ -8,19 +8,19 @@
 // - Every query goes through it: file views (file-view-controller.ts) and
 //   the position queries below (definition, references, hover, outline).
 
-import type { SignatureHelp } from "../../../analysis-core/services/signature-help";
-import type { TitleSpan } from "../../../analysis-core/services/symbol-title";
-import { isPackageFileId } from "../../../analysis-core/preprocess/include-resolver";
-import { docCommentAbove } from "../../../analysis-core/text/doc-comment";
+import type { SignatureHelp } from "@clerin/shader-engine/services/signature-help";
+import type { TitleSpan } from "@clerin/shader-engine/services/symbol-title";
+import { isPackageFileId } from "@clerin/shader-engine/preprocess/include-resolver";
+import { docCommentAbove } from "@clerin/shader-engine/text/doc-comment";
 import { trackActivity, trackProgress, type ActivityLabel } from "../viewer/activity";
-import { IndexClient, type IndexLocation } from "../../../analysis-core/index-client/index-client";
-import { createKeywordCatalog, type KeywordCatalog } from "../../../analysis-core/profile/keyword-selection";
-import type { FileView, IndexUnitRows } from "../../../analysis-core/services/file-view";
-import { resolveProfile as resolveProfileRule } from "../../../analysis-core/language-service/profile";
-import type { AnalysisHostAnswer, FileViewAnswer, KeywordContext, ReferencesAnswer } from "../../../analysis-core/language-service/language-service";
-import type { CompletionItem } from "../../../analysis-core/language-service/completion";
-import type { OutlineRow } from "../../../analysis-core/language-service/document-symbols";
-import type { SemanticTokenType } from "../../../analysis-core/services/semantic-tokens";
+import { IndexClient, type IndexLocation } from "@clerin/shader-engine/index-client/index-client";
+import { createKeywordCatalog, type KeywordCatalog } from "@clerin/shader-engine/profile/keyword-selection";
+import type { FileView, IndexUnitRows } from "@clerin/shader-engine/services/file-view";
+import { resolveProfile as resolveProfileRule } from "@clerin/shader-engine/language-service/profile";
+import type { AnalysisHostAnswer, FileViewAnswer, KeywordContext, ReferencesAnswer } from "@clerin/shader-engine/language-service/language-service";
+import type { CompletionItem } from "@clerin/shader-engine/language-service/completion";
+import type { OutlineRow } from "@clerin/shader-engine/language-service/document-symbols";
+import type { SemanticTokenType } from "@clerin/shader-engine/services/semantic-tokens";
 import type { ViewerLocation, ViewerManifest, ViewerOutlineItem, ViewerSymbolKind } from "../types";
 import type { ViewerIndexSymbolEntry } from "../ui/symbol-index-page";
 import { toIdeSymbolRoutePath } from "../../../lib/ide-file-routes.mjs";
@@ -290,7 +290,7 @@ export async function indexFileView(fileId: string): Promise<FileView | null> {
   try {
     const unit = await client.unit(fileId);
     if (!unit) return null;
-    const { fileViewFromIndexUnit } = await import("../../../analysis-core/services/file-view");
+    const { fileViewFromIndexUnit } = await import("@clerin/shader-engine/services/file-view");
     return fileViewFromIndexUnit(fileId, unit);
   } catch {
     return null;

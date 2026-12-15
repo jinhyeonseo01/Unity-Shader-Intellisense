@@ -24,10 +24,10 @@
 |---|---|---|---|
 | 언어 서비스 모듈 | 워커와 `index-v5-bridge.ts`의 엔진 로직을 코어로 옮긴다. 워커는 어댑터만 남는다 | 0 | 06 §2 |
 | 논리 경로 파일 ID, `ProjectHost` | 사이트 색인 v6, 사이트 주소(`/urp/...`)는 그대로 두고 경로 규칙을 고친다. 배포용 색인을 다시 만든다 | 0 | 04 §4, 06 §6 |
-| 환경 모델을 코어로 | `rendering-environment.ts` → `analysis-core/profile/` | 0 | 06 §7 |
+| 환경 모델을 코어로 | `rendering-environment.ts` → `libs/engine/src/profile/` | 0 | 06 §7 |
 | 색인 생성 함수 분리 | `tools/build-index.mjs`의 생성 로직을 엔진 함수로 | 3 직전 | 09 §3 |
 | 저장소 재배치(패키지 구조) | 파일 이동, import 경로, 빌드 설정 | 0(0h) | 13 §2, §8 |
-| 그래프를 `packages/include-graph/`로 | 데이터 소스, 테마, 문구를 밖에서 받게 바꿔 사이트와 확장이 같은 코드를 쓴다 | 6 직전 | 10 §5 |
+| 그래프를 `libs/include-graph/`로 | 데이터 소스, 테마, 문구를 밖에서 받게 바꿔 사이트와 확장이 같은 코드를 쓴다 | 6 직전 | 10 §5 |
 
 이 중 **파일 ID 변경만 사이트 사용자에게 부작용이 있다**: 저장된 세션과 분석 설정의 형식이 바뀌어 한 번 초기화된다(옮기는 코드 없음). 사이트도 옮기기로 정했다(12 §1 D4).
 
@@ -71,13 +71,13 @@
 
 0d에서 남긴 것: 02 §4.2의 `Light l = GetMainLight();`(include 없음)는 문장이 깨지지 않고 `Light`가 모르는 타입(`HLSL_UNKNOWN_TYPE`), `GetMainLight`가 미해결(`HLSL_UNRESOLVED`)로 나온다. 어느 파일이 선언하는지 알아야 하는 `HLSL_NOT_INCLUDED`와 include 추가 수정은 프로젝트 색인(09)과 함께 1단계에서 한다.
 
-0f에서 남긴 것: `ProjectHost`(`analysis-core/project/project-host.ts`)는 지금 쓰는 것만 담았다: `fetchSource`, `exists`. 06 §6의 `list`, `packages()`, `unityVersion`은 디스크 호스트(1d)가 처음 쓸 때 더한다. 패키지 루트는 ID 모양(`Packages/<이름>`)에서 나오므로(`fileIdRoot`) include 해석에 패키지 표가 필요 없었다. 색인 파일 이름(`units/<key>`, `sources/<key>`)은 fileId의 base64에서 짧은 해시(`unitKey`)로 바꿨다: 긴 논리 경로가 Windows 경로 한도 260자를 넘기 때문이다. 배포용 색인(`release/index-v6`)은 다음 `pnpm release:index`가 만든다. 그때 쓰지 않게 된 `release/index-v5`를 지운다.
+0f에서 남긴 것: `ProjectHost`(`libs/engine/src/project/project-host.ts`)는 지금 쓰는 것만 담았다: `fetchSource`, `exists`. 06 §6의 `list`, `packages()`, `unityVersion`은 디스크 호스트(1d)가 처음 쓸 때 더한다. 패키지 루트는 ID 모양(`Packages/<이름>`)에서 나오므로(`fileIdRoot`) include 해석에 패키지 표가 필요 없었다. 색인 파일 이름(`units/<key>`, `sources/<key>`)은 fileId의 base64에서 짧은 해시(`unitKey`)로 바꿨다: 긴 논리 경로가 Windows 경로 한도 260자를 넘기 때문이다. 배포용 색인(`release/index-v6`)은 다음 `pnpm release:index`가 만든다. 그때 쓰지 않게 된 `release/index-v5`를 지운다.
 
 ## 1. MVP: 언어 서버와 클라이언트
 
 | 작업 | 문서 | 규모 | 완료 기준 |
 |---|---|---|---|
-| 1a. 확장 뼈대: `apps/vscode`·`packages/language-server` 패키지, 서버 띄우기, 문서 동기화, 출력 채널, 번들과 VSIX 묶기, e2e 시험 틀 | 03 §2, §6, 13 §6.2 | 300~500줄 | VSIX를 설치하면 서버가 뜨고 열린 문서를 받는다. e2e 시험 하나 통과. VSIX에 `node_modules`가 없다(12 R14) |
+| 1a. 확장 뼈대: `apps/vscode`·`libs/language-server` 패키지, 서버 띄우기, 문서 동기화, 출력 채널, 번들과 VSIX 묶기, e2e 시험 틀 | 03 §2, §6, 13 §6.2 | 300~500줄 | VSIX를 설치하면 서버가 뜨고 열린 문서를 받는다. e2e 시험 하나 통과. VSIX에 `node_modules`가 없다(12 R14) |
 | 1b. TextMate 문법과 언어 등록(`.shader`, `.hlsl`, `.cginc`, `.compute` 등) | 03 §7 | 200~400줄(생성기 포함) | 엔진의 언어 카탈로그에서 만든다. `.shader` 안의 HLSL 블록이 HLSL로 칠해진다. 시맨틱 토큰 수정자 `inactive`·`disabled` 등록 |
 | 1c. 프로젝트 인식: Unity 프로젝트 찾기, 버전과 에디터 위치, `packages-lock.json`으로 패키지 위치, `unityShader/projects` | 04 §1~§3 | 400~600줄 | 04의 경우마다 fixture 프로젝트와 단위 테스트(embedded·local 패키지, `Library/` 없음, 멀티 루트, Unity 프로젝트가 아닌 폴더). 오라클 프로젝트에서 Unity가 쓰는 PackageCache 경로와 같다 |
 | 1d. 디스크 `ProjectHost`: 실제 폴더, 열린 버퍼 overlay, 파일 감시, 읽기 전용 패키지 | 04 §4, §5 | 300~500줄 | 저장 안 한 헤더 수정이 그 헤더를 include하는 파일의 분석에 반영된다. 파일 생성·삭제·이름 변경이 반영된다. PackageCache 파일은 읽기 전용으로 열린다 |

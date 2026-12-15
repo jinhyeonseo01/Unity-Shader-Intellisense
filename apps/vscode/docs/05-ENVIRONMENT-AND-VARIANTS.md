@@ -11,7 +11,7 @@
 | 장면 | 포그 모드, 혼합 조명(`LIGHTMAP_SHADOW_MIXING`, `SHADOWS_SHADOWMASK`) | 장면 조명 설정. 장면마다 다르다 |
 | 머티리얼, 오브젝트 | `_NORMALMAP`, `_ALPHATEST_ON`, `LIGHTMAP_ON`, `INSTANCING_ON` | 머티리얼 키워드, 렌더러 상태 |
 
-사이트의 `rendering-environment.ts`가 두 번째 층(URP 설정 → 키워드)을 이미 갖고 있다(근거: 사이트 `docs/reviews/urp-settings-keywords-2026-12-01.md`, 오라클 대조: `docs/reviews/rendering-environment-oracle-2026-12-02.md`). 확장은 이 모델을 analysis-core로 옮기고(06 §7) 입력만 실제 값으로 바꾼다.
+`rendering-environment.ts`(0g에서 사이트에서 엔진 `libs/engine/src/profile/`로 옮겼다)가 두 번째 층(URP 설정 → 키워드)을 이미 갖고 있다(근거: 사이트 `docs/reviews/urp-settings-keywords-2026-12-01.md`, 오라클 대조: `docs/reviews/rendering-environment-oracle-2026-12-02.md`). 확장은 이 모델을 그대로 쓰고(06 §7) 입력만 실제 값으로 바꾼다.
 
 ## 2. 실제 설정 읽기 A: 정적 읽기 (Unity 실행 불필요, MVP)
 

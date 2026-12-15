@@ -5,6 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+// Astro builds and serves the site from apps/site; tools that run from the
+// repository root pass their own root.
 export const DEFAULT_GENERATED_ROOT = path.join(process.cwd(), "public", "generated");
 
 /**

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { docCommentAbove } from "../../src/analysis-core/text/doc-comment";
+import { docCommentAbove } from "../src/text/doc-comment";
 
 const lineOf = (text: string, needle: string) => text.slice(0, text.indexOf(needle)).split("\n").length;
 

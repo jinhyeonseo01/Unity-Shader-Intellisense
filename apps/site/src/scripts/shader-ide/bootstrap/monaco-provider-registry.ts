@@ -8,7 +8,7 @@ import type { StrictNavigationController } from "./strict-navigation-controller"
 import { traceRuntime } from "../runtime-trace";
 import { HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
 import { getViewerText } from "../i18n";
-import { inactiveSpanAt, SEMANTIC_LEGEND, type InactiveSpan } from "../../../analysis-core/services/file-view";
+import { inactiveSpanAt, SEMANTIC_LEGEND, type InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { hoverAt, outlineOf, workspaceCompletions, workspaceSignatureHelp, type CoreHover } from "./index-v6-bridge"; // definition/references: strict-navigation-controller
 import { HOVER_CODE_LANGUAGE, setHoverCodeTypes } from "../language/monaco-languages";
 

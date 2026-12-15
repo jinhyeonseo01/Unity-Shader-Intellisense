@@ -8,7 +8,7 @@ import {
   type HighlightMacroPresetId,
 } from "../highlight-macro-controls";
 import { syncHighlightMacroPresetId } from "./highlight-macro-state";
-import type { KeywordContextGroup } from "../../../analysis-core/language-service/language-service";
+import type { KeywordContextGroup } from "@clerin/shader-engine/language-service/language-service";
 import type { RuntimeState } from "./runtime-state";
 import type {
   HighlightPreprocessUiCallbacks,

@@ -12,7 +12,7 @@ import {
   settingToken,
   type UnityPassKind,
   type UnitySettings,
-} from "../../../analysis-core/unit/unity-pass-unit";
+} from "@clerin/shader-engine/unit/unity-pass-unit";
 import { resolveHighlightPresetMacros, type HighlightMacroPresetId } from "../highlight-macro-controls";
 import {
   DEFAULT_SCENE_ASSUMPTIONS,
@@ -22,7 +22,7 @@ import {
   resolveRenderingKeywords,
   type RenderingEnvironmentSettings,
   type SceneAssumptions,
-} from "../../../analysis-core/profile/rendering-environment";
+} from "@clerin/shader-engine/profile/rendering-environment";
 
 const RENDERING_ENVIRONMENT_STORAGE_KEY = "shader-ide.renderingEnvironment.v1";
 

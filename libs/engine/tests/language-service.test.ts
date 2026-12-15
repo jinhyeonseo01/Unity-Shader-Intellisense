@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LanguageService, type LanguageServiceHost } from "../../src/analysis-core/language-service/language-service";
-import { resolveProfile } from "../../src/analysis-core/language-service/profile";
-import type { PackageContext } from "../../src/analysis-core/unit/package-units";
+import { LanguageService, type LanguageServiceHost } from "../src/language-service/language-service";
+import { resolveProfile } from "../src/language-service/profile";
+import type { PackageContext } from "../src/unit/package-units";
 
 const SHADER = [
   'Shader "Test/Main"',

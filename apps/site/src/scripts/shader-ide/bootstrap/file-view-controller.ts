@@ -1,10 +1,10 @@
-import { isPackageFileId } from "../../../analysis-core/preprocess/include-resolver";
-import { encodeSemanticTokens } from "../../../analysis-core/services/semantic-tokens";
-import { inactiveRegionTokens, kindsOfResolvedNames } from "../../../analysis-core/services/file-view";
+import { isPackageFileId } from "@clerin/shader-engine/preprocess/include-resolver";
+import { encodeSemanticTokens } from "@clerin/shader-engine/services/semantic-tokens";
+import { inactiveRegionTokens, kindsOfResolvedNames } from "@clerin/shader-engine/services/file-view";
 import { indexFileView, indexGlobalNameKinds, indexRowsOfAllProfiles, profileKey, resolveProfile, workerFileView } from "./index-v6-bridge";
 import { getLiveModelForFile, getTrackedModelFileIds, getTrackedModelVersion, toModelUri } from "./model-registry";
 import type { RuntimeState, ViewerAppliedFileView } from "./runtime-state";
-import type { Diagnostic } from "../../../analysis-core/language-service/diagnostics";
+import type { Diagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import { traceRuntime } from "../runtime-trace";
 
 function clamp(value: number, min: number, max: number): number {

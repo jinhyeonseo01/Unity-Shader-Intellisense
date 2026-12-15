@@ -9,7 +9,7 @@
 // Unity's Project window. The package filter leaves them out.
 
 import type { ViewerFileEntry } from "../types";
-import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "../../../analysis-core/preprocess/include-resolver";
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import { PACKAGE_SCOPE_ORDER } from "../../../lib/package-order.mjs";
 import { buildTreeItemContent, createTreeRow, fileGlyphKind, folderGlyphKind } from "./tree/tree-item";
 import { bindTreeKeyboard } from "./tree/tree-keyboard";

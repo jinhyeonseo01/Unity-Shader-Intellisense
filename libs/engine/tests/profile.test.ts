@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { createIncludeResolver, PACKAGE_SOURCE_DIRS } from "../../src/analysis-core/preprocess/include-resolver";
-import { preprocessUnityPass } from "../../src/analysis-core/unit/unity-pass-unit";
-import { parseShaderLab } from "../../src/analysis-core/shaderlab/shaderlab-parser";
-import { parseKeywordGroups } from "../../src/analysis-core/profile/build-profile";
+import { SourceFile } from "../src/text/source-file";
+import { createIncludeResolver, PACKAGE_SOURCE_DIRS } from "../src/preprocess/include-resolver";
+import { preprocessUnityPass } from "../src/unit/unity-pass-unit";
+import { parseShaderLab } from "../src/shaderlab/shaderlab-parser";
+import { parseKeywordGroups } from "../src/profile/build-profile";
 
 const pragma = (text: string, line: number) => ({ fileId: "a.shader", line, text, honored: true });
 

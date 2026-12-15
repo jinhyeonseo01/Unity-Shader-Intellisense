@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { preprocess } from "../../src/analysis-core/preprocess/preprocessor";
-import { parseHlsl } from "../../src/analysis-core/hlsl/parser";
+import { SourceFile } from "../src/text/source-file";
+import { preprocess } from "../src/preprocess/preprocessor";
+import { parseHlsl } from "../src/hlsl/parser";
 
 function parse(text: string) {
   const file = new SourceFile("t.hlsl", text);
@@ -73,7 +73,7 @@ test("namespaces and struct methods (HLSL 2021); recovery keeps going", () => {
 });
 
 test("namespace-qualified types in local declarations and casts", async () => {
-  const { bindUnit } = await import("../../src/analysis-core/bind/binder");
+  const { bindUnit } = await import("../src/bind/binder");
   const file = new SourceFile("t.hlsl", [
     "namespace SphericalHarmonics { struct ScalarL2 { float l0; }; }",
     "namespace UnifiedRT { struct Hit { int instanceID; }; Hit Trace() { Hit h = (Hit)0; return h; } }",

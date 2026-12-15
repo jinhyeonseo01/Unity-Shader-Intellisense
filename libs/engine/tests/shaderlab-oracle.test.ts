@@ -6,8 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { parseShaderLab, type PropertyDecl } from "../../src/analysis-core/shaderlab/shaderlab-parser";
+import { SourceFile } from "../src/text/source-file";
+import { parseShaderLab, type PropertyDecl } from "../src/shaderlab/shaderlab-parser";
 
 type OracleProperty = {
   name: string;

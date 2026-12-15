@@ -1,4 +1,4 @@
-// Every package in package.json is used: imported somewhere in the code, or
+// Every package in a package.json of the workspace is used: imported somewhere in the code, or
 // listed below with how it is used without an import. R10 found 13 packages
 // left behind unnoticed; this keeps that from happening again.
 import fs from "node:fs/promises";
@@ -15,7 +15,12 @@ const USED_WITHOUT_IMPORT = {
   "@types/sanitize-html": "types for sanitize-html",
 };
 
-const SCAN = ["src", "tools", "tests", "astro.config.mjs"];
+// Each workspace package with the code that imports its dependencies.
+const PACKAGES = [
+  { dir: ".", scan: ["tools"] },
+  { dir: "apps/site", scan: ["apps/site/src", "apps/site/tests", "apps/site/astro.config.mjs"] },
+  { dir: "libs/engine", scan: ["libs/engine/src", "libs/engine/tests"] },
+];
 const EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".css"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", ".astro", "unity-project"]);
 
@@ -42,32 +47,37 @@ function packageName(specifier) {
   return specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0];
 }
 
-const pkg = JSON.parse(await fs.readFile(path.join(repoRoot, "package.json"), "utf8"));
-const declared = [...Object.keys(pkg.dependencies || {}), ...Object.keys(pkg.devDependencies || {})];
-
-const files = [];
-for (const target of SCAN) await collectFiles(target, files);
-const imported = new Set();
-for (const file of files) {
-  const source = await fs.readFile(file, "utf8");
-  for (const match of source.matchAll(SPECIFIER)) {
-    const name = packageName(match[1]);
-    if (name) imported.add(name);
-  }
-}
-
 const problems = [];
-for (const name of declared) {
-  if (!imported.has(name) && !(name in USED_WITHOUT_IMPORT)) {
-    problems.push(`${name}: declared in package.json but never imported (remove it, or add it to USED_WITHOUT_IMPORT with how it is used)`);
+const allDeclared = new Set();
+let fileCount = 0;
+for (const { dir, scan } of PACKAGES) {
+  const pkg = JSON.parse(await fs.readFile(path.join(repoRoot, dir, "package.json"), "utf8"));
+  const declared = [...Object.keys(pkg.dependencies || {}), ...Object.keys(pkg.devDependencies || {})];
+  for (const name of declared) allDeclared.add(name);
+
+  const files = [];
+  for (const target of scan) await collectFiles(target, files);
+  fileCount += files.length;
+  const imported = new Set();
+  for (const file of files) {
+    const source = await fs.readFile(file, "utf8");
+    for (const match of source.matchAll(SPECIFIER)) {
+      const name = packageName(match[1]);
+      if (name) imported.add(name);
+    }
+  }
+  for (const name of declared) {
+    if (!imported.has(name) && !(name in USED_WITHOUT_IMPORT)) {
+      problems.push(`${name}: declared in ${path.join(dir, "package.json")} but never imported there (remove it, or add it to USED_WITHOUT_IMPORT with how it is used)`);
+    }
   }
 }
 for (const name of Object.keys(USED_WITHOUT_IMPORT)) {
-  if (!declared.includes(name)) problems.push(`${name}: listed in USED_WITHOUT_IMPORT but not in package.json`);
+  if (!allDeclared.has(name)) problems.push(`${name}: listed in USED_WITHOUT_IMPORT but in no package.json`);
 }
 
 if (problems.length > 0) {
   for (const problem of problems) console.error(`[check-unused-dependencies] ${problem}`);
   process.exit(1);
 }
-console.log(`[check-unused-dependencies] ok packages=${declared.length} files=${files.length}`);
+console.log(`[check-unused-dependencies] ok packages=${allDeclared.size} files=${fileCount}`);

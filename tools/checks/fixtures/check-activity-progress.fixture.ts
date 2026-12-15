@@ -9,7 +9,7 @@ import {
   trackProgress,
   type ActivityRelabel,
   type ActivityReport,
-} from "../../../src/scripts/shader-ide/viewer/activity";
+} from "../../../apps/site/src/scripts/shader-ide/viewer/activity";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);

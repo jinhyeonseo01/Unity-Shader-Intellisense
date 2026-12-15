@@ -18,7 +18,7 @@
 │ LSP 어댑터: 언어 서비스 결과 → LSP 형식(0-based, URI)                     │
 │ 작업 스레드(worker_threads): 프로젝트 색인, 변형 전체 진단                 │
 └──────────────────────────────┬──────────────────────────────────────────┘
-┌ analysis-core (사이트와 공유, 순수 TS) ─────────────────────────────────┐
+┌ engine (사이트와 공유, 순수 TS) ─────────────────────────────────────────┐
 │ language-service/  완성, 진단, 코드 액션, 심볼, 호버, 시그니처, 파일 뷰   │  ← 새로
 │ project/           ProjectHost, 논리 경로, 패키지 표                       │  ← 새로
 │ shaderlab/         ShaderLab CST 파서                                     │  ← 교체(07)
@@ -30,7 +30,7 @@
 ```
 
 원칙:
-- **엔진 규칙은 analysis-core 한 곳에.** 자동 완성, 진단 수집, 아웃라인, 프로필 결정처럼 지금 브라우저 쪽에 있는 엔진 로직을 `language-service/`로 옮긴다(02 §4.5). 사이트 워커와 언어 서버는 같은 모듈의 두 어댑터가 된다.
+- **엔진 규칙은 엔진(`libs/engine`) 한 곳에.** 자동 완성, 진단 수집, 아웃라인, 프로필 결정처럼 지금 브라우저 쪽에 있는 엔진 로직을 `language-service/`로 옮긴다(02 §4.5). 사이트 워커와 언어 서버는 같은 모듈의 두 어댑터가 된다.
 - **프로젝트 인식과 환경 읽기는 서버에.** 그래야 VS Code가 아닌 에디터에서도 같은 결과가 나온다. VS Code 확장에는 UI만 둔다.
 - **표준 LSP를 먼저.** 표준 메서드로 되는 것은 표준으로 하고, Unity 고유 정보(문맥, 키워드, 비활성 영역, 그래프)만 `unityShader/*`로 보낸다.
 
@@ -44,7 +44,7 @@
 
 ## 3. 언어 서비스 API (초안)
 
-analysis-core의 `language-service/`가 내보낼 모양이다. 좌표는 엔진 그대로 1-based 줄·열, UTF-16이다. LSP 어댑터가 경계에서 0-based로 바꾼다.
+엔진의 `language-service/`가 내보낼 모양이다. 좌표는 엔진 그대로 1-based 줄·열, UTF-16이다. LSP 어댑터가 경계에서 0-based로 바꾼다.
 
 ```ts
 interface LanguageService {
@@ -126,7 +126,7 @@ interface LanguageService {
 사이트와 같은 저장소의 패키지로 둔다(저장소 전체 구조는 [13-REPO-LAYOUT.md](13-REPO-LAYOUT.md) §3).
 
 ```
-packages/
+libs/
   engine/              분석 코어(사이트와 함께 쓴다)
   language-server/     vscode-languageserver, 어댑터, 스케줄러, 프로젝트 문맥
   include-graph/       그래프(사이트와 함께 쓴다, 6단계 전에 옮긴다)

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { parseShaderLab } from "../../src/analysis-core/shaderlab/shaderlab-parser";
-import { passListLabel, shaderStructureOutline } from "../../src/analysis-core/shaderlab/shaderlab-outline";
+import { SourceFile } from "../src/text/source-file";
+import { parseShaderLab } from "../src/shaderlab/shaderlab-parser";
+import { passListLabel, shaderStructureOutline } from "../src/shaderlab/shaderlab-outline";
 
 test("ShaderLab: `Pass` inside a Stencil block is the stencil operation, not a pass", () => {
   const text = [

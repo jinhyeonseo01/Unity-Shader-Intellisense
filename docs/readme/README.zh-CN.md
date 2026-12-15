@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://uslearn.clerindev.com/zh-cn/">
-  <img src="../../public/images/og-card.jpg" alt="Unity Shader Web IDE：在浏览器中按编译器的视角阅读 Unity 着色器源码" width="820" />
+  <img src="../../apps/site/public/images/og-card.jpg" alt="Unity Shader Web IDE：在浏览器中按编译器的视角阅读 Unity 着色器源码" width="820" />
 </a>
 
 <h1>Unity Shader Web IDE</h1>
@@ -48,7 +48,7 @@ Unity Shader Web IDE 预先索引了 URP、Core 和 Built-in 着色器源码中�
 
 将鼠标悬停在函数、结构体、宏或变量上，可以看到签名、声明上方的注释，以及定义所在的文件和行。`F12`（或 `Ctrl`+单击）可以跳转到定义，即使它在另一个包里；`Alt+←` 返回。大纲列出文件中所有的函数、结构体和宏。
 
-<img src="../../public/images/ide-help/editor-hover.webp" alt="悬停在函数上会显示签名和定义位置" width="720" />
+<img src="../../apps/site/public/images/ide-help/editor-hover.webp" alt="悬停在函数上会显示签名和定义位置" width="720" />
 
 ### 只突出关键字会编译的代码
 
@@ -56,25 +56,25 @@ Unity Shader Web IDE 预先索引了 URP、Core 和 Built-in 着色器源码中�
 
 **渲染环境**的用法与 URP Asset 检视面板相同：选择平台（D3D11、Vulkan、Metal…）、渲染路径（Forward、Forward+、Deferred）以及阴影级联、SSAO、贴花等设置，IDE 就会打开 Unity 会打开的关键字和 define。
 
-<img src="../../public/images/ide-help/inactive-code.webp" alt="当前关键字不会编译的 #if 块被弱化显示" width="720" />
+<img src="../../apps/site/public/images/ide-help/inactive-code.webp" alt="当前关键字不会编译的 #if 块被弱化显示" width="720" />
 
 ### 追踪每一条 include
 
 **图谱**把一个文件放在中间：右边是它包含的文件，左边是包含它的文件，每一步一列。切换到**整体结构**视图可以排布着色器能到达的所有文件，也可以只看某一个 Pass。右键单击文件并选择**显示到此文件的路径**，就能回答"这个头文件为什么会被引入？"。
 
-<img src="../../public/images/ide-help/graph.webp" alt="以 Lit.shader 为中心的 include 图谱" width="720" />
+<img src="../../apps/site/public/images/ide-help/graph.webp" alt="以 Lit.shader 为中心的 include 图谱" width="720" />
 
 ### 搜索约 12,000 个符号
 
 **索引**可以搜索 URP、Core 和 Built-in 包中的函数、宏、变量、结构体、常量缓冲区和字段，并按种类、包和文件类型筛选。单击结果会打开对应的行，重要符号还有带说明的专属页面。
 
-<img src="../../public/images/ide-help/index.webp" alt="符号搜索结果" width="720" />
+<img src="../../apps/site/public/images/ide-help/index.webp" alt="符号搜索结果" width="720" />
 
 ### 在工作区中编写自己的着色器
 
 **工作区**是浏览器中的虚拟 `Assets/` 文件夹。包含 URP 头文件后，悬停、跳转到定义和关键字分析都照常工作，输入时还有补全和参数提示。可以同时保留多个工作区，从 URP Unlit 模板开始，或把包中的着色器复制进来，并以 ZIP 导入或导出全部内容。文件保存在你的浏览器中（IndexedDB），不会上传到任何地方。
 
-<img src="../../public/images/ide-help/workspaces.webp" alt="在工作区中编辑着色器" width="720" />
+<img src="../../apps/site/public/images/ide-help/workspaces.webp" alt="在工作区中编辑着色器" width="720" />
 
 ### 其他
 
@@ -141,10 +141,11 @@ pnpm verify     # 全部检查，约 3 分钟
 
 | 路径 | 内容 |
 |---|---|
-| `src/analysis-core/` | 纯 TypeScript 分析器：词法分析 → 预处理（宏展开、Unity Pass 规则、注入的 define）→ 语法分析 → 绑定与类型 → 服务（定义、悬停、语义标记）。索引生成器（Node）和分析 Worker（浏览器）共用 |
+| `libs/engine/` | 纯 TypeScript 分析器：词法分析 → 预处理（宏展开、Unity Pass 规则、注入的 define）→ 语法分析 → 绑定与类型 → 服务（定义、悬停、语义标记）。索引生成器（Node）和分析 Worker（浏览器）共用 |
 | `tools/build-index.mjs` | 从 `Packages/` 生成着色器索引 |
-| `src/scripts/shader-ide/` | IDE 界面（Astro + Monaco Editor） |
-| `src/scripts/reference-graph/` | include 图谱 |
+| `apps/site/src/scripts/shader-ide/` | IDE 界面（Astro + Monaco Editor） |
+| `apps/site/src/scripts/reference-graph/` | include 图谱 |
+| `apps/vscode/docs/` | 基于同一引擎的 VS Code 扩展开发计划（韩语，尚未发布） |
 | `Packages/` | Unity 着色器源码（见上方着色器源码表） |
 
 开发文档使用韩语编写，请从 [docs/README.md](../README.md) 和 [docs/architecture/OVERVIEW.md](../architecture/OVERVIEW.md) 开始。

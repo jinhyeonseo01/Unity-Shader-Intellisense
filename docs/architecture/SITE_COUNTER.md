@@ -13,12 +13,12 @@ spec_version: 6
 - Runtime file: `functions/api/site-counter.js`
 - DB schema: `tools/sql/cloudflare-d1-site-counter.sql`
 - UI/runtime surfaces (the IDE topbar is the only counter UI):
-  - `src/scripts/shader-ide/ui/layout-markup.ts` (IDE topbar counter element `data-ide-topbar-counter`)
-  - `src/scripts/shader-ide/ui/layout-query.ts` (`topbarCounterEl`)
-  - `src/scripts/shader-ide/ui/topbar-counter.ts` (IDE topbar counter fetch + formatting + failure fallback)
-  - `src/scripts/shader-ide/bootstrap/startup-flow.ts` (IDE boot-time refresh trigger)
-  - `src/scripts/shader-ide/bootstrap.ts` (composition-root wiring of the refresh helper into startup flow)
-  - `src/styles/shader-ide.css` (IDE topbar counter style)
+  - `apps/site/src/scripts/shader-ide/ui/layout-markup.ts` (IDE topbar counter element `data-ide-topbar-counter`)
+  - `apps/site/src/scripts/shader-ide/ui/layout-query.ts` (`topbarCounterEl`)
+  - `apps/site/src/scripts/shader-ide/ui/topbar-counter.ts` (IDE topbar counter fetch + formatting + failure fallback)
+  - `apps/site/src/scripts/shader-ide/bootstrap/startup-flow.ts` (IDE boot-time refresh trigger)
+  - `apps/site/src/scripts/shader-ide/bootstrap.ts` (composition-root wiring of the refresh helper into startup flow)
+  - `apps/site/src/styles/shader-ide.css` (IDE topbar counter style)
 
 ## 2. Behavior Contract
 
@@ -78,7 +78,7 @@ When policy changes, update these together:
 
 1. `functions/api/site-counter.js`
 2. `tools/sql/cloudflare-d1-site-counter.sql`
-3. `src/scripts/shader-ide/ui/layout-markup.ts`
-4. `src/scripts/shader-ide/ui/topbar-counter.ts`
-5. `src/scripts/shader-ide/bootstrap/startup-flow.ts`
-6. `src/styles/shader-ide.css`
+3. `apps/site/src/scripts/shader-ide/ui/layout-markup.ts`
+4. `apps/site/src/scripts/shader-ide/ui/topbar-counter.ts`
+5. `apps/site/src/scripts/shader-ide/bootstrap/startup-flow.ts`
+6. `apps/site/src/styles/shader-ide.css`

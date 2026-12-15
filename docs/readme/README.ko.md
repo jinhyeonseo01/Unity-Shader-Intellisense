@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://uslearn.clerindev.com/">
-  <img src="../../public/images/og-card.jpg" alt="Unity Shader Web IDE: Unity 셰이더 소스를 컴파일러가 보는 그대로 브라우저에서 읽기" width="820" />
+  <img src="../../apps/site/public/images/og-card.jpg" alt="Unity Shader Web IDE: Unity 셰이더 소스를 컴파일러가 보는 그대로 브라우저에서 읽기" width="820" />
 </a>
 
 <h1>Unity Shader Web IDE</h1>
@@ -48,7 +48,7 @@ Unity Shader Web IDE는 URP·Core·Built-in 셰이더 소스의 모든 심볼을
 
 함수, 구조체, 매크로, 변수에 마우스를 올리면 시그니처, 선언 바로 위의 주석, 정의된 파일과 줄이 보입니다. `F12`(또는 `Ctrl`+클릭)로 다른 패키지에 있는 정의까지 이동하고, `Alt+←`로 돌아옵니다. Outline은 파일의 함수, 구조체, 매크로를 모두 보여 줍니다.
 
-<img src="../../public/images/ide-help/editor-hover.webp" alt="함수에 마우스를 올리면 시그니처와 정의 위치가 보인다" width="720" />
+<img src="../../apps/site/public/images/ide-help/editor-hover.webp" alt="함수에 마우스를 올리면 시그니처와 정의 위치가 보인다" width="720" />
 
 ### 키워드가 컴파일하는 코드만 또렷하게
 
@@ -56,25 +56,25 @@ Unity Shader Web IDE는 URP·Core·Built-in 셰이더 소스의 모든 심볼을
 
 **렌더링 환경**은 URP Asset 인스펙터처럼 동작합니다. 플랫폼(D3D11, Vulkan, Metal…), 렌더링 경로(Forward, Forward+, Deferred), 그림자 캐스케이드·SSAO·데칼 같은 설정을 고르면 Unity가 켜는 키워드와 define을 그대로 켭니다.
 
-<img src="../../public/images/ide-help/inactive-code.webp" alt="지금 키워드로 컴파일되지 않는 #if 블록이 흐리게 보인다" width="720" />
+<img src="../../apps/site/public/images/ide-help/inactive-code.webp" alt="지금 키워드로 컴파일되지 않는 #if 블록이 흐리게 보인다" width="720" />
 
 ### include를 끝까지 추적
 
 **Graph**는 파일 하나를 가운데 두고, 그 파일이 include하는 파일을 오른쪽에, 그 파일을 include하는 파일을 왼쪽에 단계별 열로 보여 줍니다. **전체 구조** 보기로 바꾸면 셰이더가 닿는 모든 파일을 배치하고, Pass 하나만 골라 볼 수도 있습니다. 파일을 우클릭해 **여기까지 경로 보기**를 고르면 "이 헤더는 왜 들어오지?"에 답해 줍니다.
 
-<img src="../../public/images/ide-help/graph.webp" alt="Lit.shader를 가운데 둔 include 그래프" width="720" />
+<img src="../../apps/site/public/images/ide-help/graph.webp" alt="Lit.shader를 가운데 둔 include 그래프" width="720" />
 
 ### 약 12,000개 심볼 검색
 
 **Index**는 URP·Core·Built-in 패키지의 함수, 매크로, 변수, 구조체, 상수 버퍼, 필드를 종류·패키지·파일 형식으로 걸러 찾습니다. 결과를 누르면 정확한 줄이 열리고, 주요 심볼에는 설명이 담긴 전용 페이지가 있습니다.
 
-<img src="../../public/images/ide-help/index.webp" alt="심볼 검색 결과" width="720" />
+<img src="../../apps/site/public/images/ide-help/index.webp" alt="심볼 검색 결과" width="720" />
 
 ### Workspaces에서 직접 셰이더 작성
 
 **Workspaces**는 브라우저 안의 가상 `Assets/` 폴더입니다. URP 헤더를 include하면 hover, 정의로 이동, 키워드 분석이 똑같이 동작하고, 입력하는 동안 자동 완성과 매개변수 힌트가 나옵니다. 워크스페이스를 여러 개 두고, URP Unlit 템플릿으로 시작하거나 패키지 셰이더를 복사해 오고, 전체를 ZIP으로 가져오거나 내보낼 수 있습니다. 파일은 브라우저(IndexedDB)에 저장되고 어디에도 올라가지 않습니다.
 
-<img src="../../public/images/ide-help/workspaces.webp" alt="Workspaces에서 셰이더를 편집하는 화면" width="720" />
+<img src="../../apps/site/public/images/ide-help/workspaces.webp" alt="Workspaces에서 셰이더를 편집하는 화면" width="720" />
 
 ### 그 밖에
 
@@ -141,10 +141,11 @@ pnpm verify     # 전체 검사, 약 3분
 
 | 경로 | 내용 |
 |---|---|
-| `src/analysis-core/` | 순수 TypeScript 분석기: 렉서 → 전처리기(매크로 전개, Unity Pass 규칙, 주입 define) → 파서 → 바인더·타입 → 서비스(정의, hover, 시맨틱 토큰). 색인 생성기(Node)와 분석 워커(브라우저)가 함께 쓴다 |
+| `libs/engine/` | 순수 TypeScript 분석기: 렉서 → 전처리기(매크로 전개, Unity Pass 규칙, 주입 define) → 파서 → 바인더·타입 → 서비스(정의, hover, 시맨틱 토큰). 색인 생성기(Node)와 분석 워커(브라우저)가 함께 쓴다 |
 | `tools/build-index.mjs` | `Packages/`에서 셰이더 색인을 만든다 |
-| `src/scripts/shader-ide/` | IDE 화면(Astro + Monaco Editor) |
-| `src/scripts/reference-graph/` | include 그래프 |
+| `apps/site/src/scripts/shader-ide/` | IDE 화면(Astro + Monaco Editor) |
+| `apps/site/src/scripts/reference-graph/` | include 그래프 |
+| `apps/vscode/docs/` | 같은 엔진으로 만들 VS Code 확장의 개발 계획(아직 출시 전) |
 | `Packages/` | Unity 셰이더 소스(위의 셰이더 소스 표) |
 
 개발 문서는 [docs/README.md](../README.md)와 [docs/architecture/OVERVIEW.md](../architecture/OVERVIEW.md)부터 보면 됩니다.

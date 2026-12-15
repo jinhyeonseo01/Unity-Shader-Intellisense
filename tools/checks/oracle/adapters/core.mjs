@@ -1,4 +1,4 @@
-// Adapter for the new analysis-core preprocessor: builds the same per-pass
+// Adapter for the engine's preprocessor: builds the same per-pass
 // translation unit Unity compiles and reports the lines that produced output
 // tokens. Requires running with --import ./tools/_lib/ts-register.mjs.
 
@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 export async function createAdapter({ repoRoot, readSource }) {
-  const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+  const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
   const { SourceFile } = await core("text/source-file.ts");
   const { createIncludeResolver } = await core("preprocess/include-resolver.ts");
   const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");

@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { preprocess } from "../../src/analysis-core/preprocess/preprocessor";
-import { UnitServices } from "../../src/analysis-core/services/services";
-import { addUnitDiagnostics, type Diagnostic, type TextEdit } from "../../src/analysis-core/language-service/diagnostics";
+import { SourceFile } from "../src/text/source-file";
+import { preprocess } from "../src/preprocess/preprocessor";
+import { UnitServices } from "../src/services/services";
+import { addUnitDiagnostics, type Diagnostic, type TextEdit } from "../src/language-service/diagnostics";
 
 const FILE = "d.hlsl";
 

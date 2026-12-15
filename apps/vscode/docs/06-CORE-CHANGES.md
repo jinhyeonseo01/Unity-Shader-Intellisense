@@ -31,7 +31,7 @@
 
 ## 2. C1 언어 서비스 모듈
 
-- `src/analysis-core/language-service/`를 만들고 03 §3의 API를 구현한다.
+- `libs/engine/src/language-service/`를 만들고 03 §3의 API를 구현한다.
 - 옮길 것: 워커의 자동 완성·진단 수집·아웃라인·키워드 문맥·호스트 질의·결과 캐시, 브리지의 프로필 결정(02 §4.5). 옮긴 뒤 워커는 메시지를 언어 서비스 호출로 바꾸는 어댑터만 남는다.
 - 자동 완성은 옮기면서 다시 쓴다(08 §2). 정규식 멤버 완성은 버린다.
 - 결과 캐시 키는 (파일 ID, 문서 버전, 프로필, 호스트 Pass)다. 지금 워커는 텍스트 전체를 비교한다.
@@ -87,7 +87,7 @@ Lit 단위 하나가 토큰 72,000개이고 토큰마다 위치 객체가 있다
 
 ## 7. C7 환경 모델을 코어로
 
-`src/scripts/shader-ide/rendering-environment.ts`(설정 → 키워드)는 UI가 아니라 규칙이다. `analysis-core/profile/` 아래로 옮기고 URP 버전 축(04 §6)을 더한다. 사이트 패널과 확장의 정적 읽기·브리지가 같은 모델을 채운다. 오라클 검사(`check:environment-oracle`)도 따라간다.
+`rendering-environment.ts`(설정 → 키워드)는 UI가 아니라 규칙이다. 0g에서 사이트에서 엔진(`libs/engine/src/profile/`)으로 옮겼다. 남은 것은 URP 버전 축(04 §6)이다. 사이트 패널과 확장의 정적 읽기·브리지가 같은 모델을 채운다. 오라클 검사(`check:environment-oracle`)도 따라간다.
 
 ## 8. C8 오류에 강한 파싱
 

@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { preprocess } from "../../src/analysis-core/preprocess/preprocessor";
-import { UnitServices } from "../../src/analysis-core/services/services";
-import { parseShaderLab } from "../../src/analysis-core/shaderlab/shaderlab-parser";
+import { SourceFile } from "../src/text/source-file";
+import { preprocess } from "../src/preprocess/preprocessor";
+import { UnitServices } from "../src/services/services";
+import { parseShaderLab } from "../src/shaderlab/shaderlab-parser";
 
 // Code being typed is broken at almost every keystroke. Each test types a
 // declaration one character at a time between others and checks, at every

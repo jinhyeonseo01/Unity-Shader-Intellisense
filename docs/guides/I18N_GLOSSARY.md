@@ -1,6 +1,6 @@
 # 번역 용어집
 
-화면 문구(`src/i18n/<code>/ui.ts`, `site.ts`)와 도움말(`src/scripts/shader-ide/docs/content/<code>/`)을 번역할 때 쓰는 표기입니다. 영어 원문이 기준이고, 아래에 없는 말은 그 언어에서 흔히 쓰는 개발 도구 표기를 따릅니다.
+화면 문구(`apps/site/src/i18n/<code>/ui.ts`, `site.ts`)와 도움말(`apps/site/src/scripts/shader-ide/docs/content/<code>/`)을 번역할 때 쓰는 표기입니다. 영어 원문이 기준이고, 아래에 없는 말은 그 언어에서 흔히 쓰는 개발 도구 표기를 따릅니다.
 
 ## 그대로 두는 말
 

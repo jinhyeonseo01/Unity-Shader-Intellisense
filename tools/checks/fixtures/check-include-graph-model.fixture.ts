@@ -18,13 +18,13 @@ import {
   shaderPasses,
   type IncludeGraph,
   type ShaderStructureRow,
-} from "../../../src/scripts/reference-graph/include-graph-model";
-import type { ReferenceGraphManifest } from "../../../src/scripts/reference-graph/types";
-import { ROW_HEIGHT, layoutNeighborhood, type GraphLayout } from "../../../src/scripts/reference-graph/neighbor-layout";
-import { STRUCTURE_COLLAPSE_LIMIT, layoutStructure } from "../../../src/scripts/reference-graph/structure-layout";
-import { packageLineWith } from "../../../src/lib/package-lines";
+} from "../../../apps/site/src/scripts/reference-graph/include-graph-model";
+import type { ReferenceGraphManifest } from "../../../apps/site/src/scripts/reference-graph/types";
+import { ROW_HEIGHT, layoutNeighborhood, type GraphLayout } from "../../../apps/site/src/scripts/reference-graph/neighbor-layout";
+import { STRUCTURE_COLLAPSE_LIMIT, layoutStructure } from "../../../apps/site/src/scripts/reference-graph/structure-layout";
+import { packageLineWith } from "../../_lib/package-lines";
 
-// The include graph model against the current Index v6 (public/generated/v6,
+// The include graph model against the current Index v6 (apps/site/public/generated/v6,
 // current.json; `pnpm verify` brings it up to date first): measured counts, a `.shader`'s passes, the
 // preprocessing-order tree, and synthetic graphs for cycles and pass heads. The
 // counts are measured for the current packages; include lines are found by their
@@ -40,7 +40,7 @@ function assertEqual<T>(actual: T, expected: T, message: string): void {
   assert(a === e, `${message}: expected ${e}, got ${a}`);
 }
 
-const indexRoot = path.join(process.cwd(), "public", "generated", "v6");
+const indexRoot = path.join(process.cwd(), "apps", "site", "public", "generated", "v6");
 const dataDir = path.join(indexRoot, (JSON.parse(fs.readFileSync(path.join(indexRoot, "current.json"), "utf8")) as { root: string }).root);
 type V6Manifest = {
   files: Array<{ fileId: string; key: string; language: string }>;

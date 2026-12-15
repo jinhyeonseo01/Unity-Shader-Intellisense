@@ -2,12 +2,12 @@ import type {
   ViewerFilePayload,
   ViewerManifest,
 } from "../types";
-import type { FileView } from "../../../analysis-core/services/file-view";
-import type { KeywordContextGroup } from "../../../analysis-core/language-service/language-service";
-import type { Diagnostic } from "../../../analysis-core/language-service/diagnostics";
+import type { FileView } from "@clerin/shader-engine/services/file-view";
+import type { KeywordContextGroup } from "@clerin/shader-engine/language-service/language-service";
+import type { Diagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import type { PassId } from "./index-v6-bridge";
 import type { SideViewController } from "../ui/side-views";
-import type { SemanticToken } from "../../../analysis-core/services/semantic-tokens";
+import type { SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
 import type { UnityLanguageCatalog } from "../language/catalog";
 import type { ViewerLocale } from "../i18n";
 import type { HighlightMacroPresetId } from "../highlight-macro-controls";

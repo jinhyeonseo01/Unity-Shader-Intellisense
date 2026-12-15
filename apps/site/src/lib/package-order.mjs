@@ -2,7 +2,7 @@
 // package next, then Core, then the built-in CGIncludes. Below the scope,
 // lists stay in name order. Display only: the index keeps its own file order.
 
-import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "../analysis-core/preprocess/include-resolver.ts";
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 
 /** Package scopes (file id roots, fileIdRoot) in display order. */
 export const PACKAGE_SCOPE_ORDER = [
