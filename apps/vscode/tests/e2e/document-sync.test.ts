@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { ServerStatus } from "@clerin/shader-language-server/protocol";
+import { activateExtension, workspaceFolder } from "./extension";
 import { test, waitFor } from "./harness";
 
-const EXTENSION_ID = "clerin.shader-intellisense-for-unity";
-
-function fixtureFile(relativePath: string): vscode.Uri {
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  assert.ok(folder, "the fixture project is open");
-  return vscode.Uri.joinPath(folder.uri, relativePath);
-}
+const fixtureFile = (relativePath: string) => vscode.Uri.joinPath(workspaceFolder().uri, relativePath);
 
 const serverStatus = () => vscode.commands.executeCommand<ServerStatus>("unityShader.serverStatus");
 
@@ -24,9 +19,7 @@ test("the server receives the shader files the editor opens, and their edits", a
   assert.equal(shader.languageId, "shaderlab");
 
   // Opening the files activates the extension; this resolves once its server runs.
-  const extension = vscode.extensions.getExtension(EXTENSION_ID);
-  assert.ok(extension, `${EXTENSION_ID} is installed`);
-  await extension.activate();
+  await activateExtension();
 
   await waitFor(
     serverStatus,

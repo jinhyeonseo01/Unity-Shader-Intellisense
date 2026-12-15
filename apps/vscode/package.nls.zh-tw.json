@@ -1,0 +1,3 @@
+{
+  "unityShader.editorPath.description": "Unity 編輯器的安裝資料夾，也就是包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的資料夾。留空時，會在 Unity Hub 的安裝資料夾中尋找與各專案版本相符的編輯器。"
+}

@@ -5,3 +5,33 @@
 export const SERVER_STATUS_REQUEST = "unityShader/serverStatus";
 
 export type ServerStatus = { documents: { uri: string; version: number }[] };
+
+/** Request: the Unity projects in the workspace folders, each once. */
+export const PROJECTS_REQUEST = "unityShader/projects";
+
+export type UnityProject = {
+  /** The folder that holds Assets/, Packages/ and ProjectSettings/. */
+  root: string;
+  /** `m_EditorVersion` in ProjectSettings/ProjectVersion.txt, or null when it has none. */
+  editorVersion: string | null;
+  /** The install folder of that editor, or null when none was found. */
+  editorPath: string | null;
+  /** The packages of Packages/packages-lock.json, or null when there is no readable lock. */
+  packages: UnityPackage[] | null;
+};
+
+export type UnityPackage = {
+  name: string;
+  /** As the lock records it: a version for registry and built-in packages, else a `file:` path or a URL. */
+  version: string;
+  /** The lock's `source`: embedded, local, local-tarball, builtin, registry or git. */
+  source: string;
+  /**
+   * The folder Unity compiles the package from, or null when it is not on disk:
+   * for embedded and local packages the folder the lock names is missing; for
+   * the others Unity has not put it in Library/PackageCache yet.
+   */
+  path: string | null;
+  /** True for packages Unity keeps and overwrites: all but embedded and local ones. */
+  readOnly: boolean;
+};

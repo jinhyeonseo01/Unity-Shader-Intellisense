@@ -1,0 +1,3 @@
+{
+  "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。"
+}

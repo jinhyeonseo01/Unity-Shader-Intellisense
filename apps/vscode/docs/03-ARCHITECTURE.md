@@ -95,7 +95,7 @@ interface LanguageService {
 
 | 메시지 | 방향 | 내용 |
 |---|---|---|
-| `unityShader/projects` | 요청 | 인식한 Unity 프로젝트들: 루트, 에디터 버전, 에디터 경로, 해석한 패키지와 경로·읽기 전용 여부 |
+| `unityShader/projects` | 요청 | 인식한 Unity 프로젝트들: 루트, 에디터 버전, 에디터 경로, 해석한 패키지와 경로·읽기 전용 여부. e2e 시험은 명령 팔레트에 없는 명령 `unityShader.projects`로 묻는다 |
 | `unityShader/context` | 요청 | 파일의 분석 문맥: 호스트 셰이더, Pass와 후보, 플랫폼, 품질 레벨, 키워드 그룹(프로젝트 값과 미리보기 값) |
 | `unityShader/setPreview` | 요청 | 미리보기 바꾸기(호스트 Pass, 플랫폼, 품질 레벨, 머티리얼, 키워드 켬·끔), 되돌리기 |
 | `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간. 클라이언트가 데코레이션으로 흐리게 한다. LSP에 "비활성 영역" 표준이 없다 |

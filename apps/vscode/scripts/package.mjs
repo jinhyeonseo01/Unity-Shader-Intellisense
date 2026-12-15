@@ -11,7 +11,15 @@ const appDir = fileURLToPath(new URL("..", import.meta.url));
 process.chdir(appDir);
 const manifest = JSON.parse(readFileSync(path.join(appDir, "package.json"), "utf8"));
 
-const EXPECTED_FILES = ["LICENSE", "README.md", "dist/extension.js", "dist/server.js", "package.json"];
+// The package.nls files hold the settings' text in the site's languages.
+const EXPECTED_FILES = [
+  "LICENSE",
+  "README.md",
+  "dist/extension.js",
+  "dist/server.js",
+  "package.json",
+  ...["", ".de", ".es", ".fr", ".ja", ".ko", ".pt-br", ".ru", ".zh-cn", ".zh-tw"].map((locale) => `package.nls${locale}.json`),
+].sort();
 
 // The license is the repository's; vsce takes it only from the extension's folder.
 copyFileSync(path.join(appDir, "../../LICENSE"), path.join(appDir, "LICENSE"));

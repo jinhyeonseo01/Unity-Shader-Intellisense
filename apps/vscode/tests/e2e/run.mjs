@@ -1,8 +1,9 @@
 // Runs the e2e tests against the packed VSIX (scripts/package.mjs), not the
 // source folder: it installs the VSIX into a fresh profile of the oldest VS Code
 // the extension supports, as a user would, and runs dist/tests/e2e.js there
-// with the fixture project open. A file the VSIX lacks fails the tests here.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+// with a copy of the fixture project open, which the tests may change. A file
+// the VSIX lacks fails the tests here.
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,8 +24,10 @@ const profile = mkdtempSync(path.join(os.tmpdir(), "unity-shader-e2e-"));
 const installDir = path.join(profile, "installed");
 const emptyExtensionsDir = path.join(profile, "extensions");
 const userDataDir = path.join(profile, "user-data");
-mkdirSync(emptyExtensionsDir);
+const project = path.join(profile, "basic");
 try {
+  mkdirSync(emptyExtensionsDir);
+  cpSync(path.join(appDir, "fixtures", "basic"), project, { recursive: true });
   const vscodeExecutablePath = await downloadAndUnzipVSCode({ version, cachePath });
   await runVSCodeCommand(
     ["--install-extension", cliPath(vsix), `--extensions-dir=${cliPath(installDir)}`, `--user-data-dir=${cliPath(userDataDir)}`],
@@ -39,7 +42,7 @@ try {
     extensionDevelopmentPath: path.join(installDir, installed),
     extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"),
     launchArgs: [
-      path.join(appDir, "fixtures", "basic"),
+      project,
       `--extensions-dir=${emptyExtensionsDir}`,
       `--user-data-dir=${userDataDir}`,
       // A fresh profile would otherwise open the folder in restricted mode, where

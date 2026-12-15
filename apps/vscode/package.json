@@ -22,9 +22,23 @@
     "onLanguage:shaderlab"
   ],
   "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "properties": {
+        "unityShader.editorPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "%unityShader.editorPath.description%"
+        }
+      }
+    }
+  },
   "files": [
     "dist/extension.js",
     "dist/server.js",
+    "package.nls.json",
+    "package.nls.*.json",
     "LICENSE"
   ],
   "scripts": {

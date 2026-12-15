@@ -1,0 +1,3 @@
+{
+  "unityShader.editorPath.description": "A pasta de instalação do editor do Unity, a que contém `Editor` (Windows, Linux) ou `Unity.app` (macOS). Deixe vazio para procurar o editor da versão de cada projeto nas pastas de instalação do Unity Hub."
+}

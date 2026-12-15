@@ -19,15 +19,16 @@
 | Unity 프로젝트가 아닌 폴더 | 단독 모드(§7) |
 
 - **보여 줄 것**: 상태 표시줄 `Unity 6000.7.0f1 · URP 17.7.0`. 누르면 해석한 패키지 목록과 경로(10 §3).
-- **다시 읽을 때**: `ProjectVersion.txt`, `Packages/manifest.json`, `Packages/packages-lock.json`이 바뀌면 패키지 표를 다시 만들고 관련 분석과 캐시를 무효화한다.
+- **다시 읽을 때**: `ProjectVersion.txt`, `Packages/manifest.json`, `Packages/packages-lock.json`, `Library/PackageCache/*/package.json`이 바뀌면 패키지 표를 다시 만들고 관련 분석과 캐시를 무효화한다.
 
 ## 2. Unity 버전과 에디터 위치
 
 - **버전**: `ProjectSettings/ProjectVersion.txt`의 `m_EditorVersion`(예: `6000.7.0f1`).
 - **에디터 설치 폴더** 찾는 순서:
   1. 설정 `unityShader.editorPath`
-  2. Unity Hub 기본 경로(Windows `C:\Program Files\Unity\Hub\Editor\<버전>`, macOS `/Applications/Unity/Hub/Editor/<버전>`)
-  3. Hub에 등록된 추가 설치 경로(**확인 필요**: Hub가 이 경로를 기록하는 파일 위치, OS별)
+  2. Unity Hub 기본 경로(Windows `C:\Program Files\Unity\Hub\Editor\<버전>`, macOS `/Applications/Unity/Hub/Editor/<버전>`, Linux `~/Unity/Hub/Editor/<버전>`)
+  3. Hub 설정에서 고른 설치 폴더의 `<버전>`. Hub는 이 폴더를 설정 폴더의 `secondaryInstallPath.json`에 JSON 문자열로 적는다. Windows(`%APPDATA%\UnityHub`)에서 확인했다(2026-12-16). macOS(`~/Library/Application Support/UnityHub`)와 Linux(`~/.config/UnityHub`)는 Electron 규칙을 따른 것으로 **확인 필요**
+  - Hub에서 "Locate"로 더한 에디터 목록(`editors-v2.json`)은 형식을 확인하지 못해 읽지 않는다. 그런 에디터는 설정으로 지정한다.
 - **에디터가 필요한 곳**은 두 군데뿐이다.
   - 내장 CGIncludes `<에디터>/Editor/Data/Resources/CGIncludes`(macOS는 앱 번들 안, **확인 필요**). Built-in 셰이더와 `UnityCG.cginc` include에 쓴다.
   - 내장 패키지 원본 `<에디터>/Editor/Data/Resources/PackageManager/BuiltInPackages/<패키지>`. §3의 예비 경로로만 쓴다.
@@ -39,8 +40,8 @@
 
 | `source` | 실제 위치 | 비고 |
 |---|---|---|
-| `embedded` | `Packages/<패키지>/` | 가장 우선. Package Manager에서 프로젝트로 가져와 고친 패키지. 편집 가능한 프로젝트 파일 |
-| `local` | `manifest.json`의 `file:` 경로(`Packages/` 기준 상대 경로) | 프로젝트 밖일 수 있다. 편집 가능 |
+| `embedded` | lock의 `file:<폴더>`(`Packages/` 아래. 폴더 이름이 패키지 이름과 다를 수 있다) | 가장 우선. Package Manager에서 프로젝트로 가져와 고친 패키지. 편집 가능한 프로젝트 파일 |
+| `local` | lock의 `file:` 경로(`Packages/` 기준 상대 경로, manifest와 같다) | 프로젝트 밖일 수 있다. 편집 가능 |
 | `local-tarball` | `Library/PackageCache/<패키지>@<해시>/` | 풀린 사본. 읽기 전용 |
 | `builtin`, `registry`, `git` | `Library/PackageCache/<패키지>@<해시>/` | 읽기 전용. Unity가 덮어쓴다 |
 
@@ -49,7 +50,7 @@
 - 그런데도 실제 파일은 `Library/PackageCache/com.unity.render-pipelines.universal@dd3d9560a6c5/`에 풀려 있다. 그 폴더의 `package.json` 버전은 lock과 같았다.
 - 즉 프로젝트가 실제로 컴파일하는 사본은 에디터 폴더가 아니라 PackageCache다.
 
-**폴더 찾는 법**: `Library/PackageCache/<이름>@*`를 찾고, 그 안 `package.json`의 `version`이 lock과 같은 폴더를 고른다. 여럿이면 lock과 버전이 맞는 것만 남긴다.
+**폴더 찾는 법**: `Library/PackageCache/<이름>@<해시>`(엔진 모듈 `com.unity.modules.*`는 `<이름>`)를 찾는다. `builtin`·`registry`는 그 안 `package.json`의 `version`이 lock과 같아야 한다. `git`·`local-tarball`은 lock의 버전이 URL이나 파일 경로라서 이름으로만 고른다. Unity는 패키지마다 폴더를 하나만 두고 버전이 바뀌면 옛 폴더를 지운다(2026-12-16 확인). 그래도 여럿이면 마지막에 풀린 것을 쓴다.
 
 **`Library/`가 없을 때**(클론 직후, Unity로 한 번도 안 연 상태): `builtin` 패키지는 에디터의 `BuiltInPackages`를 예비로 쓰고, 나머지는 "Unity로 프로젝트를 한 번 열어 주세요"라고 안내한다.
 
@@ -60,9 +61,11 @@
 - 편집하려 하면 "Package Manager에서 이 패키지를 프로젝트로 가져오면(embedded) 편집할 수 있다"고 안내한다.
 - 가져온 뒤에는 lock이 바뀌므로 §1의 재읽기로 embedded 사본으로 바뀐다.
 
-**확인 필요**:
-- `embedded`가 같은 이름의 레지스트리 패키지를 대신하는지, `local`과 겹치면 어느 쪽이 이기는지(Unity 문서 기준으로는 embedded가 우선).
-- 위 경우가 lock에 어떻게 기록되는지 실제 프로젝트로 확인한다.
+확인한 것(Unity 6000.7.0f1, 2026-12-16). 임시 프로젝트를 Unity로 열고 각 패키지의 `PackageInfo.resolvedPath`와 대조했다(12 R1).
+- `embedded`는 같은 이름의 레지스트리 패키지와 `local` 패키지(manifest의 `file:`)를 대신한다. lock에는 `"version": "file:<폴더>", "source": "embedded"`로 적힌다.
+- `local`은 `"version": "file:../../LocalPkg"`, `local-tarball`은 `"version": "file:<경로>.tgz"`로 적힌다. tarball은 PackageCache의 `<이름>@<해시>`에 풀린다.
+- 같은 패키지, 같은 버전의 PackageCache 해시는 프로젝트가 달라도 같았다(`com.unity.ext.nunit@f6178be85c6e`).
+- `git` 패키지는 시험하지 않았다.
 
 ## 4. 파일 ID = Unity의 논리 경로
 

@@ -4,7 +4,12 @@
 import * as path from "node:path";
 import { commands, type ExtensionContext } from "vscode";
 import { LanguageClient, TransportKind, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
-import { SERVER_STATUS_REQUEST, type ServerStatus } from "@clerin/shader-language-server/protocol";
+import {
+  PROJECTS_REQUEST,
+  SERVER_STATUS_REQUEST,
+  type ServerStatus,
+  type UnityProject,
+} from "@clerin/shader-language-server/protocol";
 
 let client: LanguageClient | undefined;
 
@@ -21,9 +26,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
   };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
-  // Not in the command palette: the e2e tests ask through it what the server holds.
+  // Not in the command palette: the e2e tests ask through these what the server holds.
   context.subscriptions.push(
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
+    commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),
   );
   await languageClient.start();
 }

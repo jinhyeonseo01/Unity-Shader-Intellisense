@@ -2,6 +2,7 @@
 // and calls run() on. Each test file registers its tests when imported.
 import { runRegisteredTests } from "./harness";
 import "./document-sync.test";
+import "./projects.test";
 
 export function run(): Promise<void> {
   return runRegisteredTests();
