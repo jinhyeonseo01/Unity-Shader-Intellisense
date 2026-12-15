@@ -214,7 +214,8 @@ export type DefinitionNavigationSource =
   | "provider-definition"
   | "editor-keyboard"
   | "editor-mouse-modifier"
-  | "editor-context-menu";
+  | "editor-context-menu"
+  | "hover-link";
 
 export type CreateRuntimeStateArgs = {
   root: HTMLElement;

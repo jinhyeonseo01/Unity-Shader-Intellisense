@@ -44,6 +44,9 @@ export const DEFINITION_NAV_COMMAND_IDS = [
   "editor.action.goToDeclaration",
   "editor.action.openDeclarationToTheSide",
 ] as const;
+// The definition location in a hover is a link that runs this command with the
+// hovered position, so a phone (no F12, no Ctrl+click) can follow it too.
+export const HOVER_GO_TO_DEFINITION_COMMAND_ID = "shaderIde.hoverGoToDefinition";
 export const PROJECT_SYMBOL_HYDRATION_IDLE_TIMEOUT_MS = 3000;
 export const PROJECT_SYMBOL_HYDRATION_DELAY_FALLBACK_MS = 1200;
 export const PREPROCESS_TASK_PRIORITY_BACKGROUND = 10;

@@ -3,7 +3,7 @@ title: Erste Schritte
 summary: Was diese IDE kann und wie der Bildschirm aufgebaut ist
 section: start
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 aliases: [overview]
 ---
 
@@ -28,7 +28,7 @@ Ein Streifen unter der IDE nennt die aktuelle Seite. Klicken Sie darin auf **Ein
 ## Ihre ersten fünf Minuten
 
 1. Öffnen Sie auf dem Tab **Erste Schritte** eine Datei über eine der Themenkarten (Surface-Shader, Beleuchtung und BRDF, Schatten…). Für andere Dateien drücken Sie `/`, um zur Dateisuche zu springen.
-2. Bewegen Sie den Mauszeiger über einen Funktionsnamen, um seine Signatur und den Ort der Definition zu sehen. Drücken Sie `F12` (oder `Ctrl`+Klick), um dorthin zu gehen, und `Alt+←`, um zurückzukehren.
+2. Bewegen Sie den Mauszeiger über einen Funktionsnamen, um seine Signatur und den Ort der Definition zu sehen. Drücken Sie `F12` (oder `Ctrl`+Klick), um dorthin zu gehen, und `Alt+←`, um zurückzukehren. Ein Klick auf den Ort im Hover führt ebenfalls dorthin.
 3. Öffnen Sie bei geöffneter `.hlsl`-Datei den **Analyzer** (eine Lupe) in der linken Leiste. Shader und Pass, die die Datei einbinden, werden automatisch gewählt, und ein Wechsel der Voreinstellung ändert, welche Blöcke abgeblendet werden.
 4. Um Ihre aktuelle Position zu teilen, klicken Sie in der Werkzeugleiste auf **Link kopieren**. Datei und Zeile landen in der Adresse.
 
@@ -49,4 +49,4 @@ Bei 980px Breite oder weniger bekommt der Codebereich so viel Platz wie möglich
 - Bei vielen offenen Tabs wischen Sie die Tableiste seitwärts. Die Zähler-Schaltfläche an ihrem rechten Ende öffnet eine Liste der offenen Tabs, in der Sie zu einem wechseln oder ihn schließen können.
 - Bei Smartphone-Breite (640px oder weniger) schrumpft das Hauptmenü auf eine Schaltfläche mit dem Namen der aktuellen Seite. Tippen Sie darauf, um zu den anderen Seiten zu gelangen.
 - Die Zoom-Schaltflächen schweben unten rechts im Editor. Schmale Bildschirme starten bei 50 %, gehen bis 25 % herunter und merken sich ihren Zoom getrennt von breiten.
-- Auf dem Code scrollt ein Wischen mit dem Finger; die Tastatur bleibt zu. Ein Tippen ohne Bewegung setzt den Cursor und öffnet die Eingabe. Mit zwei Fingern zoomen Sie per Pinch.
+- Auf dem Code scrollt ein Wischen mit dem Finger; die Tastatur bleibt zu. Ein Tippen ohne Bewegung setzt den Cursor und öffnet die Eingabe. Mit zwei Fingern zoomen Sie per Pinch. Halten Sie einen Finger ruhig auf einem Namen, um seinen Hover zu zeigen; tippen Sie auf den Ort darin, um zur Definition zu gehen.
