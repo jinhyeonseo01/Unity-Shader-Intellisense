@@ -8,7 +8,6 @@
 
 | 작업 | 요약 | 추가 |
 |---|---|---|
-| Unity 6.7 패키지 마이그레이션 | `Packages/`를 6000.6.11f1(URP·Core 17.6.0)에서 Unity 6.7로 갈아탄다 | 2026-12-10 |
 | 그래프: 중복 include 선 | 전체 구조에서 중복 include 선을 배치와 떼어 덧그리고, "간접 선"이라는 이름을 "중복 선"으로 바로잡는다 | 2026-12-10 |
 | 그래프: include 순서 표시 | 실제로 펼쳐지는 include 줄과 경로를 선의 표시로 보인다. 위 항목 다음에 한다 | 2026-12-10 |
 | 디퍼드용 워크스페이스 템플릿 | Forward와 `UniversalGBuffer` Pass를 갖춘 Lit·Unlit 템플릿, 한 파일 판과 Pass 분리 판 | 2026-12-10 |
@@ -17,10 +16,6 @@
 | 모바일: 핀치 확대 단계 | 두 손가락 확대·축소가 끊겨 바뀐다 | 2026-12-10 |
 
 ### 작업 상세
-
-#### Unity 6.7 패키지 마이그레이션
-
-Unity 6.7이 나왔다. `Packages/`를 지금의 6000.6.11f1(URP·Core 17.6.0)에서 Unity 6.7 에디터 내장 패키지로 갈아탄다. 절차(에디터 설치, `tools/sync-unity-packages.mjs`, Unity 실측 데이터 재측정, 색인 재생성, `pnpm verify`)는 모두 `docs/guides/UNITY_PACKAGE_UPDATE.md`에 있다. 끝나면 이 문서 "알려진 한계"의 지원 버전과 가이드의 "갱신 기록"을 고친다. 정책은 LTS가 아니라 최신 Unity 버전 하나다(2026-12-10 결정).
 
 #### 그래프: 중복 include 선
 
@@ -118,4 +113,4 @@ include guard가 있으면 파일은 처음 만난 줄에서만 펼쳐지고 뒤
 - `Lit.shader`를 키워드와 함께 처음 볼 때 약 750ms(워커가 패키지 파일을 처음 적재하는 비용). 허용했다(2026-11-26). 1초를 넘으면 다시 본다.
 - 워크스페이스 충돌 사본(두 탭이 같은 파일을 동시에 고침)은 fixture로만 확인했다. 브라우저에서는 번갈아 고치는 경우만 봤다.
 - `navigator.storage.persist()`는 쓰지 않는다(Firefox가 권한 창을 띄운다). 넣는다면 사용자가 처음 저장할 때 한 번.
-- 지원 Unity 버전은 최신 하나(지금 6000.6.11f1, URP·Core 17.6.0). 새 버전이 나오면 `docs/guides/UNITY_PACKAGE_UPDATE.md`로 갈아탄다.
+- 지원 Unity 버전은 최신 하나(지금 6000.7.0f1, URP·Core 17.7.0). 새 버전이 나오면 `docs/guides/UNITY_PACKAGE_UPDATE.md`로 갈아탄다.
