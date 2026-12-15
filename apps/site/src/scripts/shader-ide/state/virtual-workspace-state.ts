@@ -73,8 +73,8 @@ export type VirtualWorkspaceState = {
 
 // Every save reports whether it reached browser storage, so
 // the UI can tell the user their work is not being kept instead of failing
-// silently. W5·W6: saves are asynchronous (IndexedDB), so this listener is the
-// only place the result arrives.
+// silently. Saves are asynchronous (IndexedDB), so this listener is the only
+// place the result arrives.
 type VirtualWorkspaceSaveListener = (saved: boolean) => void;
 const saveListeners = new Set<VirtualWorkspaceSaveListener>();
 
@@ -574,7 +574,7 @@ function hydrateStateFromStoreContents(state: VirtualWorkspaceState, contents: W
 
 // The store connected to a loaded workspace state, and
 // what that store holds as far as this tab knows (`saved`). A save sends only
-// what changed since, and names the revision each workspace had (W4): when
+// what changed since, and names the revision each workspace had: when
 // another tab saved first, the store refuses it, this tab reads the store
 // again and merges (`syncVirtualWorkspaceFromStore`), then saves the result.
 // Kept beside the state rather than in it: the state is plain data that tests
@@ -1018,7 +1018,7 @@ export function duplicateVirtualWorkspace(state: VirtualWorkspaceState, name: st
   return buildWorkspaceSummary(snapshot);
 }
 
-// Where shared contents open (W1, 2026-12-02): never over the user's work. An
+// Where shared contents open: never over the user's work. An
 // empty active workspace takes them; a workspace with exactly these files is
 // switched to (the same link opened again); otherwise a new workspace is made.
 export function openVirtualWorkspaceForSharedFiles(

@@ -2,7 +2,7 @@ import type { LocaleCode } from "../../../lib/locale-core";
 
 export type ViewerHelpLocale = LocaleCode;
 
-/** Documents sidebar groups, in display order (R8, 2026-11-27). */
+/** Documents sidebar groups, in display order. */
 export const VIEWER_HELP_SECTION_IDS = ["start", "reading", "analysis", "workspace", "reference"] as const;
 export type ViewerHelpSectionId = (typeof VIEWER_HELP_SECTION_IDS)[number];
 

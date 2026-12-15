@@ -3529,7 +3529,7 @@
     min-height: 0;
   }
 
-  /* Documents page (R8, 2026-11-27): a centered reading column with a doc
+  /* Documents page: a centered reading column with a doc
    * header (section, updated date, title, summary), an "On this page" rail
    * when there is room, and previous/next links at the end. */
   .shader-code-viewer-root--ide .shader-ide-docs-page {
@@ -4124,7 +4124,7 @@
     padding: 0.2rem 0.22rem 0.42rem;
   }
 
-  /* Documents sidebar (R8): section headings + one compact row per doc. */
+  /* Documents sidebar: section headings + one compact row per doc. */
   .shader-code-viewer-root--ide .shader-ide-docs-group {
     display: grid;
     gap: 0.04rem;

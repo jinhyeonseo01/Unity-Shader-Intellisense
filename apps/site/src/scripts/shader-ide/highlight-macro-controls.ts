@@ -1,4 +1,4 @@
-import { DEFAULT_UNITY_PLATFORM, SHADER_GRAPH_DEFINES, UNITY_SETTING_DEFINES } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { SHADER_GRAPH_DEFINES, UNITY_SETTING_DEFINES } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/rendering-environment";
 export const HIGHLIGHT_EXTERNAL_MACRO_STORAGE_KEY = "shader-ide.highlight.externalMacros.v1";
 // 3: keyword lists hold `#pragma` keywords only (platform defines removed),
@@ -51,11 +51,6 @@ export type HighlightMacroPresetDescriptor = {
   // The pass this preset describes: every material keyword is declared there,
   // at most one keyword per group (`pnpm check:keywords`).
   target: { shader: string; pass: string } | null;
-};
-
-export type HighlightMacroHelperDescriptor = {
-  matchers: readonly string[];
-  macroNames: readonly string[];
 };
 
 export type PersistedHighlightMacroSettings = {
@@ -357,54 +352,6 @@ export const HIGHLIGHT_BUILTIN_MACRO_GROUPS = [
   groupId: HighlightMacroBuiltinGroupId;
   macroNames: readonly string[];
 }>;
-
-export const HIGHLIGHT_INCLUDE_WITH_PRAGMAS_HELPERS = [
-  {
-    matchers: [
-      "probevolumevariants.hlsl",
-    ],
-    macroNames: [
-      "PROBE_VOLUMES_L1",
-      "PROBE_VOLUMES_L2",
-    ],
-  },
-  {
-    matchers: [
-      "renderinglayers.hlsl",
-    ],
-    macroNames: [
-      "_LIGHT_LAYERS",
-      "_WRITE_RENDERING_LAYERS",
-      "_DECAL_LAYERS",
-    ],
-  },
-  {
-    matchers: [
-      "dots.hlsl",
-    ],
-    macroNames: [
-      "DOTS_INSTANCING_ON",
-    ],
-  },
-  {
-    matchers: [
-      "foveatedrenderingkeywords.hlsl",
-    ],
-    macroNames: [
-      "SUPPORTS_FOVEATED_RENDERING_NON_UNIFORM_RASTER",
-      "_FOVEATED_RENDERING_NON_UNIFORM_RASTER",
-    ],
-  },
-  {
-    matchers: [
-      "forwardpluskeyword.deprecated.hlsl",
-    ],
-    macroNames: [
-      "_FORWARD_PLUS",
-      "_CLUSTER_LIGHT_LOOP",
-    ],
-  },
-] as const satisfies readonly HighlightMacroHelperDescriptor[];
 
 export const HIGHLIGHT_BUILTIN_MACRO_NAMES = HIGHLIGHT_BUILTIN_MACRO_GROUPS.flatMap((group) => [...group.macroNames]);
 
