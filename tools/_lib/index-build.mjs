@@ -18,10 +18,10 @@ import { fileURLToPath } from "node:url";
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const INDEX_INPUTS = [
-  "Packages", "src/analysis-core", "src/lib/package-source-files.mjs", "tools/build-index.mjs",
+  "Packages", "libs/engine/src", "tools/_lib/package-source-files.mjs", "tools/build-index.mjs",
   "tools/_lib/index-build.mjs", "tools/_lib/parallel-tasks.mjs", "tools/_lib/ts-register.mjs", "tools/_lib/ts-resolve-hook.mjs",
 ];
-export const INDEX_ROOT = path.join(repoRoot, "public", "generated", "v6");
+export const INDEX_ROOT = path.join(repoRoot, "apps", "site", "public", "generated", "v6");
 const STAMP_PATH = path.join(repoRoot, ".cache", "index-v6-stamp.json");
 
 export function listFiles(target) {

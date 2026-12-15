@@ -17,13 +17,13 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
-const controls = await import(pathToFileURL(path.join(repoRoot, "src", "scripts", "shader-ide", "highlight-macro-controls.ts")).href);
-const envState = await import(pathToFileURL(path.join(repoRoot, "src", "scripts", "shader-ide", "bootstrap", "rendering-environment-state.ts")).href);
+const controls = await import(pathToFileURL(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "highlight-macro-controls.ts")).href);
+const envState = await import(pathToFileURL(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "bootstrap", "rendering-environment-state.ts")).href);
 
 // Shaders whose every pass keyword must be in the lists.
 const MAIN_SHADERS = [
@@ -35,7 +35,7 @@ const MAIN_SHADERS = [
   "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLit.shader",
 ];
 
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const shaders = [];

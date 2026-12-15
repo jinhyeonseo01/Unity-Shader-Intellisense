@@ -1,6 +1,6 @@
 # 탐색기
 
-파일 트리는 두 개다. 코드 화면의 **Files 패널**(패키지 파일, 읽기 위주)과 워크스페이스 화면의 **탐색기**(브라우저 안 `Assets`, 편집). 조작은 다르지만 트리 모델, 줄 모양, 키, 메뉴 항목은 한 코어(`src/scripts/shader-ide/ui/tree/`)를 쓴다. 문서 화면의 목차(`ui/docs-sitemap.ts`)도 같은 목록 요소를 쓴다.
+파일 트리는 두 개다. 코드 화면의 **Files 패널**(패키지 파일, 읽기 위주)과 워크스페이스 화면의 **탐색기**(브라우저 안 `Assets`, 편집). 조작은 다르지만 트리 모델, 줄 모양, 키, 메뉴 항목은 한 코어(`apps/site/src/scripts/shader-ide/ui/tree/`)를 쓴다. 문서 화면의 목차(`ui/docs-sitemap.ts`)도 같은 목록 요소를 쓴다.
 
 ## 1. 트리 공통 코어 `ui/tree/`
 
@@ -15,7 +15,7 @@
 
 ## 2. Files 패널 `ui/files-panel.ts`
 
-- 패키지 → 폴더 → 파일 트리. 패키지 루트(`Packages/<패키지>`, `<BUILTIN>`)가 맨 위 폴더이고, 순서는 URP → URP 설정 → CORE → BUILTIN(`src/lib/package-order.mjs`).
+- 패키지 → 폴더 → 파일 트리. 패키지 루트(`Packages/<패키지>`, `<BUILTIN>`)가 맨 위 폴더이고, 순서는 URP → URP 설정 → CORE → BUILTIN(`apps/site/src/lib/package-order.mjs`).
 - 필터 칩(패키지, 파일 종류), 검색어를 치면 순위를 매긴 평평한 결과 목록(이름 같음 > 이름 시작 > 이름 포함 > 경로 포함). 지금 파일을 트리에서 보여 준다.
 - 파일 우클릭(`viewer/context-menu.ts`): 열기(Graph 페이지 밖에서), 그래프에서 보기, 상대 경로 복사. 폴더 우클릭: 상대 경로 복사, 모두 접기, 이 폴더 모두 펼치기.
 - 펼친 폴더와 필터는 브라우저 세션 동안 저장된다(`shader-ide.files.*`).

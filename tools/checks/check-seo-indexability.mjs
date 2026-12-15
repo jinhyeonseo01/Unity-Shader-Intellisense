@@ -11,11 +11,11 @@ import {
   getSeoRoutePolicy,
   normalizeExactRoutePath,
   normalizeRoutePath,
-} from "../../src/lib/seo-route-policy.mjs";
-import { IDE_SYMBOL_INDEX_ROUTE_PATH, folderTrailOf, hasIdeFileRoute, toIdeFileRoutePath } from "../../src/lib/ide-file-routes.mjs";
-import { buildSymbolPages } from "../../src/lib/symbol-pages.mjs";
-import { readIndexV6 } from "../../src/lib/index-v6.mjs";
-import { LOCALES, getLocaleInfo } from "../../src/lib/locale-codes.mjs";
+} from "../../apps/site/src/lib/seo-route-policy.mjs";
+import { IDE_SYMBOL_INDEX_ROUTE_PATH, folderTrailOf, hasIdeFileRoute, toIdeFileRoutePath } from "../../apps/site/src/lib/ide-file-routes.mjs";
+import { buildSymbolPages } from "../../apps/site/src/lib/symbol-pages.mjs";
+import { readIndexV6 } from "../../apps/site/src/lib/index-v6.mjs";
+import { LOCALES, getLocaleInfo } from "../../apps/site/src/lib/locale-codes.mjs";
 
 const repoRoot = process.cwd();
 const distRoot = path.join(repoRoot, "dist");
@@ -63,7 +63,7 @@ function collectFiles(rootDir, predicate) {
   return out.sort((a, b) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" }));
 }
 
-// One file per chunk (sitemap-symbols-0.xml, ..., sitemap-pages-0.xml for the rest; astro.config.mjs).
+// One file per chunk (sitemap-symbols-0.xml, ..., sitemap-pages-0.xml for the rest; apps/site/astro.config.mjs).
 const SITEMAP_FILE_RE = /^sitemap-(?:([a-z]+)-)?\d+\.xml$/i;
 // Route kinds with their own sitemap chunk; their lastmod is the package sync date.
 const SITEMAP_CHUNK_OF_KIND = { "ide-symbol": "symbols", "ide-file": "sources", "ide-folder": "folders" };
@@ -111,9 +111,9 @@ function collectSitemapEntries() {
   return entries;
 }
 
-// Every Index v6 file with an entry page (src/lib/ide-source-index.mjs).
+// Every Index v6 file with an entry page (apps/site/src/lib/ide-source-index.mjs).
 function collectExpectedIdeFileRoutePaths() {
-  const generatedRoot = path.join(repoRoot, "public", "generated");
+  const generatedRoot = path.join(repoRoot, "apps", "site", "public", "generated");
   if (!pathExists(generatedRoot)) return [];
   return (readIndexV6(generatedRoot)?.manifest.files ?? [])
     .filter((entry) => typeof entry.fileId === "string" && hasIdeFileRoute(entry.fileId))
@@ -125,7 +125,7 @@ function collectExpectedIdeFileRoutePaths() {
 // Folder list pages: every folder holding an entry-page file,
 // mapped to the route paths of its direct subfolders and files.
 function collectExpectedIdeFolderChildren() {
-  const generatedRoot = path.join(repoRoot, "public", "generated");
+  const generatedRoot = path.join(repoRoot, "apps", "site", "public", "generated");
   const children = new Map();
   if (!pathExists(generatedRoot)) return children;
   for (const entry of readIndexV6(generatedRoot)?.manifest.files ?? []) {
@@ -924,13 +924,13 @@ function main() {
   const expectedIdeFileRoutePaths = collectExpectedIdeFileRoutePaths();
   const expectedIdeFolderChildren = collectExpectedIdeFolderChildren();
   checkLegacyRedirects(errors);
-  const symbolPages = buildSymbolPages(path.join(repoRoot, "public", "generated"), { expansions: false });
+  const symbolPages = buildSymbolPages(path.join(repoRoot, "apps", "site", "public", "generated"), { expansions: false });
   const expectedIdeSymbolRoutePaths = symbolPages.map((symbol) => symbol.routePath);
   const noindexIdeSymbolRoutePaths = symbolPages.filter((symbol) => !symbol.indexable).map((symbol) => symbol.routePath);
   // Every reviewed description must reach a page: a misspelled name, or a name
   // the index does not define, would otherwise drop it without a trace.
   const describedPageNames = new Set(symbolPages.filter((symbol) => symbol.description).map((symbol) => symbol.name.toLowerCase()));
-  const descriptions = JSON.parse(fs.readFileSync(path.join(repoRoot, "src", "data", "symbol-descriptions.json"), "utf8"));
+  const descriptions = JSON.parse(fs.readFileSync(path.join(repoRoot, "libs", "engine", "data", "symbol-descriptions.json"), "utf8"));
   for (const name of Object.keys(descriptions)) {
     if (!describedPageNames.has(name.toLowerCase())) errors.push(`symbol description has no symbol page: ${name}`);
   }

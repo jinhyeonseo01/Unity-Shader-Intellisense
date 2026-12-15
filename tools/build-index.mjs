@@ -26,9 +26,9 @@
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/build-index.mjs [--out <dir>] [--parse-errors]
 //
-// Default output: public/generated/v6/<URP version>-<digest>/, named by a
+// Default output: apps/site/public/generated/v6/<URP version>-<digest>/, named by a
 // digest of the output itself (`publishIndex`). A URL there always serves the
-// same bytes, so the site can cache it as immutable (public/_headers);
+// same bytes, so the site can cache it as immutable (apps/site/public/_headers);
 // `current.json` (revalidated) names the folder and the byte sizes of its
 // top-level files (`sizes`: the viewer shows how much of a large one, e.g.
 // search.json, has loaded; a compressed response has no usable length).
@@ -44,7 +44,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isTaskWorker, runTasksInWorkers, serveTasks } from "./_lib/parallel-tasks.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { INCLUDE_LINE_RE, PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
@@ -67,7 +67,7 @@ const inputFingerprint = isTaskWorker() ? null : indexFingerprint();
 
 const source = JSON.parse(fs.readFileSync(path.join(repoRoot, "Packages", "UNITY_PACKAGE_SOURCE.json"), "utf8"));
 const urpVersion = source.packages.find((p) => p.name === "com.unity.render-pipelines.universal").version;
-const v6Root = path.join(repoRoot, "public", "generated", "v6");
+const v6Root = path.join(repoRoot, "apps", "site", "public", "generated", "v6");
 // The build is staged outside the tree a running dev server watches: on
 // Windows a watched folder cannot be renamed, and publishing renames it.
 let outDir = path.join(repoRoot, "node_modules", ".cache", "index-v6-building");
@@ -82,7 +82,7 @@ const listParseErrors = process.argv.includes("--parse-errors");
 
 const DIRS = PACKAGE_SOURCE_DIRS;
 const SHADER_RE = /\.(hlsl|hlsli|cginc|shader|compute)$/i;
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const fileIds = [];

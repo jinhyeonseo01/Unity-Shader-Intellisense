@@ -11,8 +11,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const { WorkspaceAnalyzer } = await import(pathToFileURL(path.join(repoRoot, "src/analysis-core/unit/workspace-analyzer.ts")).href);
-const { PACKAGE_SOURCE_DIRS: DIRS } = await import(pathToFileURL(path.join(repoRoot, "src/analysis-core/preprocess/include-resolver.ts")).href);
+const { WorkspaceAnalyzer } = await import(pathToFileURL(path.join(repoRoot, "libs/engine/src/unit/workspace-analyzer.ts")).href);
+const { PACKAGE_SOURCE_DIRS: DIRS } = await import(pathToFileURL(path.join(repoRoot, "libs/engine/src/preprocess/include-resolver.ts")).href);
 const fetchSource = async (fileId) => {
   const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
   if (!root) return null;

@@ -6,7 +6,7 @@
 // list as given and would preprocess a variant Unity never builds, so the
 // oracles add that first keyword here, read from the pass's own source. The
 // analyzer applies the same rule (effectiveKeywords in
-// src/analysis-core/unit/unity-pass-unit.ts). The keywords belong to the
+// libs/engine/src/unit/unity-pass-unit.ts). The keywords belong to the
 // variant, not to a stage: a set declared for one stage (`_fragment`) is added
 // for every stage, as Unity defines a requested keyword in every stage.
 

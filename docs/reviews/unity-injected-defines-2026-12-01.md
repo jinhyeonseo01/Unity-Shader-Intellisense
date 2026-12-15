@@ -1,11 +1,11 @@
 # Unity가 주입하는 define 재검토 (2026-12-01)
 
-렌더링 환경 작업(R11) 0단계의 결과다. 결과 표는 `src/analysis-core/unit/unity-defines.generated.ts`에 있다.
+렌더링 환경 작업(R11) 0단계의 결과다. 결과 표는 `libs/engine/src/unit/unity-defines.generated.ts`에 있다.
 - 기준: `ide-rebuild/unity-6.6-packages`, 패키지 소스 6000.6.8f1(`Packages/UNITY_PACKAGE_SOURCE.json`)
 - 실측: Unity 6000.6.11f1 배치 모드(6.8은 이 PC에 더 이상 설치되어 있지 않다), `tools/oracle/unity-project`
 - 결과물
   - 실측 fixture: `tools/checks/oracle/unity-defines.json`
-  - 코어용 생성 데이터: `src/analysis-core/unit/unity-defines.generated.ts`(손으로 고치지 않는다)
+  - 코어용 생성 데이터: `libs/engine/src/unit/unity-defines.generated.ts`(손으로 고치지 않는다)
   - 검사: `pnpm check:unity-defines`
     - 전처리 결과로 측정한 프로그램 87개를 코어가 이름·값까지 그대로 다시 만드는지
     - 컴파일 결과로 측정한 프로그램 78개를 코어가 이름까지 그대로 다시 만드는지

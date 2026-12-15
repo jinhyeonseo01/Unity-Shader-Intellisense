@@ -10,7 +10,7 @@ updated: 2026-12-02
 
 ## 1. 먼저 알아둘 것
 
-- **색인(Index v6)은 입력이 바뀔 때만 다시 만든다.** 입력은 `Packages/`, `src/analysis-core/`, `src/lib/package-source-files.mjs`, `tools/build-index.mjs`, 그리고 생성기가 불러오는 `tools/_lib` 파일 4개다(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`). 다시 만들 때는 약 36초가 걸린다.
+- **색인(Index v6)은 입력이 바뀔 때만 다시 만든다.** 입력은 `Packages/`, `libs/engine/src/`, `tools/_lib/package-source-files.mjs`, `tools/build-index.mjs`, 그리고 생성기가 불러오는 `tools/_lib` 파일 4개다(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`). 다시 만들 때는 약 36초가 걸린다.
   - `pnpm build`, `pnpm dev`, `pnpm test:core`, `pnpm check:index`는 색인이 낡았으면 알아서 먼저 만든다.
   - `pnpm check:file-view`는 이미 만들어진 색인을 읽기만 한다. 분석기를 고쳤다면 `node tools/ensure-index.mjs`나 `pnpm test:core`를 먼저 돌린다.
 - **빌드가 필요한 검사가 있다.** `check:site`(SEO·레이아웃·Cloudflare 한도)는 `dist/`를 검사하므로 `pnpm build` 뒤에 돌린다.
@@ -45,13 +45,15 @@ updated: 2026-12-02
 | 명령 | 시간 | 무엇을 잡나 |
 |---|---|---|
 | `pnpm check:runtime` | 6초 | 뷰어 런타임 검사 7개: 모델 수명, 최근 기록, 워크스페이스 템플릿, 워크스페이스 저장(여러 탭 포함), Monaco 기능 포함 여부, 쓰지 않는 의존성, 번역(`check:i18n`) |
-| `pnpm check:i18n` | 1초 | 번역 검사: 레지스트리와 언어 폴더(`src/i18n/<code>/`, 도움말 `content/<code>/`)가 맞는지, 영어에 없는 키·문서, 빈 값, `{자리표시자}` 불일치, 도움말의 section·order·이미지. 빠진 항목(영어로 보이는 것)은 실패가 아니라 언어별 개수로 알린다 |
+| `pnpm check:i18n` | 1초 | 번역 검사: 레지스트리와 언어 폴더(`apps/site/src/i18n/<code>/`, 도움말 `content/<code>/`)가 맞는지, 영어에 없는 키·문서, 빈 값, `{자리표시자}` 불일치, 도움말의 section·order·이미지. 빠진 항목(영어로 보이는 것)은 실패가 아니라 언어별 개수로 알린다 |
 | `pnpm check:perf-core` | 3초 | 분석 코어 성능 표본(첫 분석, 편집 후 재분석, 정의·hover 조회) |
 | `pnpm check:oracle` | 2초 | 활성·비활성 줄 판단을 Unity 전처리 정답 데이터와 대조한다 |
 | `pnpm check:unity-defines` | 1초 | 분석 코어가 넣는 Unity 주입 define을 Unity 실측(`tools/checks/oracle/unity-defines.json`)과 대조한다 |
 | `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
 | `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
-| `pnpm test:core` | 1초 | 분석 코어 단위·골든 테스트. 색인이 낡았으면 처음에 36초가 붙는다(테스트 파일이 동시에 필요로 해도 한 번만 만든다) |
+| `pnpm test:core` | 1초 | 분석 코어 단위·골든 테스트(`libs/engine/tests/`). 색인이 낡았으면 처음에 36초가 붙는다(테스트 파일이 동시에 필요로 해도 한 번만 만든다) |
+| `pnpm test:site` | 1초 미만 | 사이트 상태 테스트(`apps/site/tests/`): 렌더링 환경 상태, 워크스페이스 include 간선 |
+| `pnpm typecheck` | 4초 | 타입 검사 두 번: 엔진만 DOM·Node 타입 없이(`libs/engine/tsconfig.json`), 그리고 저장소 전체(`tsconfig.json`) |
 | `pnpm review:sample` | 1초 | 사람이 검수할 정의·hover 표본표를 만든다. `docs/reviews/`에 파일이 생긴다 |
 | `pnpm check:cf-pages-limits` | 1초 | `dist/` 파일 수·크기를 Cloudflare Pages 한도와 비교한다 |
 | `pnpm check:ide-layout` | 1초 미만 | IDE 화면 레이아웃 구조 |
@@ -63,14 +65,14 @@ updated: 2026-12-02
 
 | 고친 곳 | 돌릴 명령 | 시간 |
 |---|---|---|
-| 분석 코어(`src/analysis-core/`) | `pnpm test:core` → `pnpm check:file-view` | 약 45초(색인 재생성 포함) |
+| 분석 코어(`libs/engine/src/`) | `pnpm test:core` → `pnpm check:file-view` | 약 45초(색인 재생성 포함) |
 | 전처리·키워드·`#if` 처리 | 위 명령 + `pnpm check:oracle` + `pnpm check:file-view --profiles` | 약 2분 |
 | 렌더링 환경·주입 define(`rendering-environment.ts`, `unity-pass-unit.ts`) | 위 명령 + `pnpm check:unity-defines` + `pnpm check:environment-oracle` | 약 3분 |
 | 생성기(`tools/build-index.mjs`) | `pnpm test:core` → `pnpm check:index` | 약 1.2분 |
-| 뷰어·IDE 스크립트(`src/scripts/`) | `pnpm check:runtime` → `pnpm check` | 약 16초 |
+| 뷰어·IDE 스크립트(`apps/site/src/scripts/`) | `pnpm test:site` → `pnpm check:runtime` → `pnpm check` | 약 16초 |
 | 워크스페이스 템플릿(`workspace/file-templates.ts`) | 위 명령 + `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 |
 | ShaderLab 오라클 프로브(`tools/checks/oracle/shaderlab/probes/`) | `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core` | 약 1분 |
-| 페이지·레이아웃·SEO(`src/pages/`, `src/components/`, `src/lib/`) | `pnpm build` → `pnpm check:site` | 약 50초 |
+| 페이지·레이아웃·SEO(`apps/site/src/pages/`, `apps/site/src/components/`, `apps/site/src/lib/`) | `pnpm build` → `pnpm check:site` | 약 50초 |
 | 검사 도구만(`tools/checks/`) | 고친 검사 자체 | 그 검사의 시간 |
 | 문서만 | 없음 | — |
 
@@ -82,31 +84,32 @@ pnpm verify
 
 1. `ensure-index`(낡았으면 생성, 36초)
 2. `test:core`
-3. `check:index`
-4. `check:file-view --profiles`
-5. `check:runtime`
-6. `build`
-7. `check:site`
+3. `test:site`
+4. `check:index`
+5. `check:file-view --profiles`
+6. `check:runtime`
+7. `build`
+8. `check:site`
 
-`verify`에 들어 있지 않은 `check:oracle`, `check:environment-oracle`, `check:unity-defines`, `check:core-preprocess`, `check:host-bridge`, `check:keywords`, `check:perf-core`는 해당 영역을 고쳤을 때만 돌린다(§5).
+`verify`에 들어 있지 않은 `typecheck`(사이트 타입은 `check:site`의 astro check가 본다), `check:oracle`, `check:environment-oracle`, `check:unity-defines`, `check:core-preprocess`, `check:host-bridge`, `check:keywords`, `check:perf-core`는 해당 영역을 고쳤을 때만 돌린다(§5).
 
 ## 4. 빌드
 
 | 상황 | 명령 |
 |---|---|
 | 개발 서버 | `pnpm dev` (색인이 낡았으면 먼저 만든다) |
-| 사이트 빌드 | `pnpm build` (Node 버전 확인 → 색인 확인 → `dist/` 비우기 → astro build) |
+| 사이트 빌드 | `pnpm build` (Node 버전 확인 → 색인 확인 → `dist/` 비우기 → `apps/site`에서 astro build. 결과는 저장소 루트의 `dist/`) |
 | 빌드 결과 미리 보기 | `pnpm preview` |
 | 배포 전 | `pnpm verify` 통과 확인 |
 | 배포 | `main`에서 `pnpm release:index` → `release/index-v6` 커밋 → `production`에 머지 → push (`docs/guides/DEPLOYMENT.md`) |
 | 색인을 처음부터 다시 만들기 | `node tools/ensure-index.mjs --force` (또는 `pnpm build:index`) |
 | Unity 패키지 갱신 뒤 | `docs/guides/UNITY_PACKAGE_UPDATE.md` §3.6 |
-| 도움말 스크린샷 다시 찍기 | `pnpm shots:help` (`pnpm preview` 실행 중. `public/images/ide-help/`) |
-| 공유 미리보기 카드(og:image) 다시 만들기 | `pnpm shots:og` (`pnpm preview` 실행 중. 실제 IDE 화면으로 `public/images/og-card.jpg` 1200×630을 만든다) |
+| 도움말 스크린샷 다시 찍기 | `pnpm shots:help` (`pnpm preview` 실행 중. `apps/site/public/images/ide-help/`) |
+| 공유 미리보기 카드(og:image) 다시 만들기 | `pnpm shots:og` (`pnpm preview` 실행 중. 실제 IDE 화면으로 `apps/site/public/images/og-card.jpg` 1200×630을 만든다) |
 
 - Node 버전은 `package.json`의 `engines.node`를 따르고, 기본 버전은 `.nvmrc`에 고정되어 있다. 범위를 벗어나면 `dev`·`build`·`preview`·`check`가 시작 전에 멈춘다.
 - Cloudflare 쪽 빌드에서는 색인을 만들지 않는다. 배포하는 `dist/`는 항상 로컬에서 빌드한 것이다.
-- `pnpm astro`는 Astro CLI가 아니라 이 명령 안내를 보여 준다. Astro CLI를 직접 쓰려면 `pnpm exec astro <명령>`을 쓴다.
+- `pnpm astro`는 Astro CLI가 아니라 이 명령 안내를 보여 준다. Astro CLI를 직접 쓰려면 사이트 폴더에서 `pnpm -C apps/site exec astro <명령>`을 쓴다.
 
 ## 5. 버그 분석
 
@@ -117,7 +120,7 @@ pnpm verify
 | 패키지 파일의 색·어둡게 표시가 틀리다 | `pnpm check:file-view --filter <경로 일부>` → 키워드를 켰을 때만 틀리면 `pnpm check:file-view --profiles --filter <경로 일부>` |
 | 비활성 영역(`#if`)이 틀리다 | `pnpm check:oracle` (Unity 정답과 줄 단위로 비교하고, 가장 많이 틀린 파일을 보여 준다) → `pnpm check:core-preprocess` |
 | 특정 플랫폼·설정에서만 비활성 영역이 틀리다 | `pnpm check:unity-defines` → `pnpm check:environment-oracle` |
-| 정의 이동·hover·참조가 틀리다 | 해당 테스트만: `node --import ./tools/_lib/ts-register.mjs --test --test-name-pattern="<이름>" tests/analysis-core/<파일>.test.ts` → 헤더 문맥 문제면 `pnpm check:host-bridge` → 표본 검수 `pnpm review:sample` |
+| 정의 이동·hover·참조가 틀리다 | 해당 테스트만: `node --import ./tools/_lib/ts-register.mjs --test --test-name-pattern="<이름>" libs/engine/tests/<파일>.test.ts` → 헤더 문맥 문제면 `pnpm check:host-bridge` → 표본 검수 `pnpm review:sample` |
 | 이름이 해석되지 않는다(미해석) | `pnpm check:host-bridge` → `pnpm build:index --parse-errors` (파싱 실패 위치) |
 | 색인 내용이 이상하다·빌드마다 다르다 | `pnpm check:index` → 따로 출력해서 비교: `pnpm build:index --out <임시 폴더>` |
 | 색인이 낡은 것 같다 | `node tools/ensure-index.mjs --force` |

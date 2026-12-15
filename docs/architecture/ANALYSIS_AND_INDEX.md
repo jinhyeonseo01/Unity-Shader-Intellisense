@@ -1,6 +1,6 @@
 # 분석 코어와 Index v6
 
-`src/analysis-core/`는 HLSL·ShaderLab 소스를 Unity가 컴파일하는 방식대로 분석한다. 순수 TypeScript라 색인 생성기(Node, `tools/build-index.mjs`)와 분석 워커(브라우저, `src/scripts/shader-ide/worker/analysis-v6-worker.ts`)가 같은 코드를 쓴다.
+`libs/engine/src/`는 HLSL·ShaderLab 소스를 Unity가 컴파일하는 방식대로 분석한다. 순수 TypeScript라 색인 생성기(Node, `tools/build-index.mjs`)와 분석 워커(브라우저, `apps/site/src/scripts/shader-ide/worker/analysis-v6-worker.ts`)가 같은 코드를 쓴다.
 
 ## 1. 단계
 
@@ -68,7 +68,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 ## 4. Index v6
 
-`tools/build-index.mjs`가 `Packages/`만 읽어(이전 출력은 읽지 않는다) 결정적으로 만든다. 출력 폴더 이름은 `<URP 버전>-<출력 digest 8자>`라 같은 주소는 늘 같은 바이트다(배포에서 `immutable` 캐시, `public/_headers`). `current.json`(매번 재검증)이 폴더 이름과 큰 파일의 크기(`sizes`, 로딩 진행 표시용)를 가리킨다.
+`tools/build-index.mjs`가 `Packages/`만 읽어(이전 출력은 읽지 않는다) 결정적으로 만든다. 출력 폴더 이름은 `<URP 버전>-<출력 digest 8자>`라 같은 주소는 늘 같은 바이트다(배포에서 `immutable` 캐시, `apps/site/public/_headers`). `current.json`(매번 재검증)이 폴더 이름과 큰 파일의 크기(`sizes`, 로딩 진행 표시용)를 가리킨다.
 
 | 파일 | 내용 |
 |---|---|

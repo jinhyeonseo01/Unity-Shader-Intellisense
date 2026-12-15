@@ -4,3 +4,10 @@
 allowBuilds:
   esbuild: false
   sharp: false
+
+# The site (apps/site) and the analysis engine (libs/engine). The engine is
+# under libs/, not packages/: file names ignore case on Windows and macOS, so
+# packages/ would be Unity's Packages/ folder.
+packages:
+  - apps/*
+  - libs/*

@@ -1,0 +1,143 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { SourceFile } from "../src/text/source-file";
+import { preprocess } from "../src/preprocess/preprocessor";
+import { UnitServices } from "../src/services/services";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
+import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
+import { completionsAt } from "../src/language-service/completion";
+
+const FILE = "c.hlsl";
+
+// The unit of `source` where `|` marks the cursor (the marker is removed).
+function unitAt(source: string): { services: UnitServices; offset: number; line: number; col: number } {
+  const offset = source.indexOf("|");
+  assert.ok(offset >= 0, "no cursor marker");
+  const text = source.slice(0, offset) + source.slice(offset + 1);
+  const file = new SourceFile(FILE, text);
+  const result = preprocess({ segments: [{ file }], resolveInclude: () => null, loadFile: (id) => (id === FILE ? file : null) });
+  return { services: UnitServices.analyze(result), offset, ...file.positionOf(offset) };
+}
+
+const labels = (source: string) => {
+  const { services, line, col } = unitAt(source);
+  return completionsAt(services, FILE, line, col).map((c) => c.label);
+};
+
+const has = (list: string[], ...names: string[]) => names.forEach((n) => assert.ok(list.includes(n), `missing ${n} in [${list.slice(0, 40).join(", ")}...]`));
+const lacks = (list: string[], ...names: string[]) => names.forEach((n) => assert.ok(!list.includes(n), `unexpected ${n}`));
+
+const SCOPES = `float g1;
+void A(float pa) { float la = 1; float g1 = 0; { float inner = 2; | } float after = 3; }
+void B(float pb) { float lb = 0; }
+float g2;`;
+
+test("visibleAt: enclosing scopes up to the cursor, every function, inner names hide outer ones", () => {
+  const { services, offset } = unitAt(SCOPES);
+  const visible = services.visibleAt(FILE, offset);
+  const names = visible.map((s) => s.name);
+  has(names, "inner", "la", "pa", "g1", "A", "B");
+  // Another function's locals, later declarations and the global g1 (hidden by A's g1) are not.
+  lacks(names, "lb", "pb", "after", "g2");
+  assert.equal(visible.filter((s) => s.name === "g1").length, 1);
+  assert.equal(visible.find((s) => s.name === "g1")?.container !== null, true);
+});
+
+const MEMBERS = `struct Inner { float3 dir; float len; };
+struct Outer { Inner inner; float4 color; float Weight() { return color.a; } };
+Outer MakeOuter() { Outer o = (Outer)0; return o; }
+Texture2D _Tex;
+RWTexture2D<float4> _Out;
+void F(Outer a, Outer arr[4], float3x3 m) {
+  CURSOR
+}`;
+const member = (expression: string) => labels(MEMBERS.replace("CURSOR", expression));
+
+test("member completion: the binder's type of the expression before `.`", () => {
+  assert.deepEqual(member("a.inner.|").sort(), ["dir", "len"]);
+  assert.deepEqual(member("arr[1].|").sort(), ["Weight", "color", "inner"]);
+  assert.deepEqual(member("MakeOuter().|").sort(), ["Weight", "color", "inner"]);
+  assert.deepEqual(member("a.color.|").sort(), ["a", "b", "g", "r", "w", "x", "xyzw", "y", "z"]);
+  assert.deepEqual(member("a.inner.di|"), ["dir"]);
+  has(member("_Tex.|"), "Sample", "Load", "GetDimensions");
+  // An RW texture has no Sample.
+  lacks(member("_Out.|"), "Sample");
+  has(member("m.|"), "_m00", "_m22", "_11", "_33");
+  lacks(member("m.|"), "_m33");
+});
+
+test("member completion while typing: the statement after it does not change the object", () => {
+  const list = labels(`struct S { float3 pos; };
+float3 F(S s) {
+  s.|
+  return s.pos;
+}`);
+  assert.deepEqual(list, ["pos"]);
+});
+
+const TYPES = `struct Light2 { float3 color; };
+typedef float3 Color3;
+#define real3 float3
+#define LIGHT_COUNT 4
+float gValue;
+float Helper() { return 1; }
+CURSOR`;
+const typed = (code: string) => labels(TYPES.replace("CURSOR", code));
+
+test("type positions offer type names only", () => {
+  for (const code of ["void F(|", "void F(float a, |", "static |", "void F(in |", "StructuredBuffer<|"]) {
+    const list = typed(code);
+    has(list, "float3", "half4x4", "Texture2D", "Light2", "Color3", "real3");
+    lacks(list, "gValue", "Helper", "saturate", "LIGHT_COUNT");
+  }
+  has(typed("void F(|"), "in", "out", "inout");
+  // A declaration's name is new: nothing to offer.
+  assert.deepEqual(typed("float4 |"), []);
+  assert.deepEqual(typed("Light2 l|"), []);
+});
+
+test("declaration and statement starts", () => {
+  const atFile = typed("|");
+  has(atFile, "float3", "Light2", "real3", "LIGHT_COUNT", "struct", "cbuffer");
+  lacks(atFile, "gValue", "Helper", "saturate", "return");
+  const inBody = typed("void F(float p) { float local = 0; | }");
+  has(inBody, "local", "p", "gValue", "Helper", "saturate", "float3", "Light2", "LIGHT_COUNT", "return", "if");
+  lacks(inBody, "cbuffer");
+  const inExpression = typed("void F(float p) { float local = |; }");
+  has(inExpression, "local", "p", "gValue", "Helper", "saturate", "float3", "true");
+  lacks(inExpression, "return");
+});
+
+test("the nearest names sort first", () => {
+  const { services, line, col } = unitAt(TYPES.replace("CURSOR", "void F(float p) { float local = 0; float x = | }"));
+  const rank = new Map(completionsAt(services, FILE, line, col).map((c) => [c.label, c.sortText]));
+  assert.ok(rank.get("local")! < rank.get("gValue")!);
+  assert.ok(rank.get("gValue")! < rank.get("Helper")!);
+  assert.ok(rank.get("Helper")! < rank.get("float3")!);
+  assert.ok(rank.get("float3")! < rank.get("saturate")!);
+});
+
+test("member completion on a URP call: GetMainLight().", async () => {
+  const fetchSource = async (fileId: string) => {
+    const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
+    if (!root) return null;
+    const abs = path.join(process.cwd(), DIRS[root], fileId.slice(root.length + 1));
+    return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
+  };
+  const source = `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+half4 frag() : SV_Target {
+  half3 c = GetMainLight().|
+  return half4(c, 1);
+}`;
+  const offset = source.indexOf("|");
+  const text = source.slice(0, offset) + source.slice(offset + 1);
+  const analyzer = new WorkspaceAnalyzer({ fetchSource });
+  analyzer.setDocument("<WS>/F.hlsl", text);
+  const analyzed = await analyzer.analyze("<WS>/F.hlsl", 3);
+  assert.ok(analyzed);
+  const list = completionsAt(analyzed!.services, "<WS>/F.hlsl", 3, source.split("\n")[2].indexOf("|") + 1).map((c) => c.label);
+  has(list, "color", "direction", "distanceAttenuation", "shadowAttenuation", "layerMask");
+  lacks(list, "GetMainLight");
+});

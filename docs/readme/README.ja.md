@@ -1,7 +1,7 @@
 <div align="center">
 
 <a href="https://uslearn.clerindev.com/ja/">
-  <img src="../../public/images/og-card.jpg" alt="Unity Shader Web IDE: Unity のシェーダーソースをコンパイラーと同じ見え方でブラウザーで読む" width="820" />
+  <img src="../../apps/site/public/images/og-card.jpg" alt="Unity Shader Web IDE: Unity のシェーダーソースをコンパイラーと同じ見え方でブラウザーで読む" width="820" />
 </a>
 
 <h1>Unity Shader Web IDE</h1>
@@ -48,7 +48,7 @@ Unity Shader Web IDE は URP・Core・Built-in シェーダーソースのすべ
 
 関数・構造体・マクロ・変数にカーソルを合わせると、シグネチャー、宣言の直前のコメント、定義されたファイルと行が表示されます。`F12`(または `Ctrl`+クリック)で別パッケージの定義にもジャンプし、`Alt+←` で戻れます。アウトラインはファイル内の関数・構造体・マクロをすべて一覧にします。
 
-<img src="../../public/images/ide-help/editor-hover.webp" alt="関数にカーソルを合わせるとシグネチャーと定義位置が表示される" width="720" />
+<img src="../../apps/site/public/images/ide-help/editor-hover.webp" alt="関数にカーソルを合わせるとシグネチャーと定義位置が表示される" width="720" />
 
 ### キーワードがコンパイルするコードだけをはっきり
 
@@ -56,25 +56,25 @@ Unity Shader Web IDE は URP・Core・Built-in シェーダーソースのすべ
 
 **レンダリング環境**は URP Asset のインスペクターのように使えます。プラットフォーム(D3D11、Vulkan、Metal…)、レンダリングパス(Forward、Forward+、Deferred)、シャドウカスケード・SSAO・デカールなどの設定を選ぶと、Unity がオンにするキーワードと define をそのままオンにします。
 
-<img src="../../public/images/ide-help/inactive-code.webp" alt="今のキーワードでコンパイルされない #if ブロックが暗く表示される" width="720" />
+<img src="../../apps/site/public/images/ide-help/inactive-code.webp" alt="今のキーワードでコンパイルされない #if ブロックが暗く表示される" width="720" />
 
 ### インクルードを最後までたどる
 
 **グラフ**はファイルをひとつ中央に置き、そのファイルがインクルードするファイルを右に、そのファイルをインクルードするファイルを左に、段階ごとの列で表示します。**全体構造**ビューに切り替えるとシェーダーが到達するすべてのファイルを配置し、Pass をひとつだけ選ぶこともできます。ファイルを右クリックして**ここまでの経路を表示**を選べば、「このヘッダーはなぜ入ってくるのか」がわかります。
 
-<img src="../../public/images/ide-help/graph.webp" alt="Lit.shader を中心にしたインクルードグラフ" width="720" />
+<img src="../../apps/site/public/images/ide-help/graph.webp" alt="Lit.shader を中心にしたインクルードグラフ" width="720" />
 
 ### 約 12,000 のシンボルを検索
 
 **インデックス**は URP・Core・Built-in パッケージの関数・マクロ・変数・構造体・定数バッファー・フィールドを、種類・パッケージ・ファイル形式で絞り込んで検索します。結果をクリックすると該当行が開き、主要なシンボルには説明付きの専用ページがあります。
 
-<img src="../../public/images/ide-help/index.webp" alt="シンボル検索の結果" width="720" />
+<img src="../../apps/site/public/images/ide-help/index.webp" alt="シンボル検索の結果" width="720" />
 
 ### ワークスペースで自分のシェーダーを書く
 
 **ワークスペース**はブラウザー内の仮想 `Assets/` フォルダーです。URP のヘッダーをインクルードすれば、ホバー・定義へのジャンプ・キーワード解析が同じように動き、入力中は補完とパラメーターヒントが出ます。ワークスペースを複数持ち、URP Unlit テンプレートから始めたりパッケージのシェーダーをコピーしたりでき、全体を ZIP でインポート・エクスポートできます。ファイルはブラウザー(IndexedDB)に保存され、どこにもアップロードされません。
 
-<img src="../../public/images/ide-help/workspaces.webp" alt="ワークスペースでシェーダーを編集している画面" width="720" />
+<img src="../../apps/site/public/images/ide-help/workspaces.webp" alt="ワークスペースでシェーダーを編集している画面" width="720" />
 
 ### そのほか
 
@@ -141,10 +141,11 @@ pnpm verify     # すべてのチェック、約 3 分
 
 | パス | 内容 |
 |---|---|
-| `src/analysis-core/` | 純粋な TypeScript の解析器: レキサー → プリプロセッサー(マクロ展開、Unity Pass の規則、注入される define)→ パーサー → バインダー・型 → サービス(定義、ホバー、セマンティックトークン)。インデックス生成(Node)と解析ワーカー(ブラウザー)が共用する |
+| `libs/engine/` | 純粋な TypeScript の解析器: レキサー → プリプロセッサー(マクロ展開、Unity Pass の規則、注入される define)→ パーサー → バインダー・型 → サービス(定義、ホバー、セマンティックトークン)。インデックス生成(Node)と解析ワーカー(ブラウザー)が共用する |
 | `tools/build-index.mjs` | `Packages/` からシェーダーインデックスを作る |
-| `src/scripts/shader-ide/` | IDE 画面(Astro + Monaco Editor) |
-| `src/scripts/reference-graph/` | インクルードグラフ |
+| `apps/site/src/scripts/shader-ide/` | IDE 画面(Astro + Monaco Editor) |
+| `apps/site/src/scripts/reference-graph/` | インクルードグラフ |
+| `apps/vscode/docs/` | 同じエンジンで作る VS Code 拡張機能の開発計画(韓国語、未公開) |
 | `Packages/` | Unity シェーダーソース(上のシェーダーソースの表) |
 
 開発ドキュメントは韓国語です。[docs/README.md](../README.md) と [docs/architecture/OVERVIEW.md](../architecture/OVERVIEW.md) から始めてください。

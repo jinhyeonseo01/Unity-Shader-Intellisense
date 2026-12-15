@@ -38,10 +38,10 @@ if (!unity || !fs.existsSync(unity)) {
 }
 
 const { buildWorkspaceTemplateFiles, listWorkspaceFileTemplates } = await import(
-  pathToFileURL(path.join(repoRoot, "src", "scripts", "shader-ide", "workspace", "file-templates.ts")).href
+  pathToFileURL(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "workspace", "file-templates.ts")).href
 );
 const { PACKAGE_SOURCE_DIRS } = await import(
-  pathToFileURL(path.join(repoRoot, "src", "analysis-core", "preprocess", "include-resolver.ts")).href
+  pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "preprocess", "include-resolver.ts")).href
 );
 
 const NO_DEPRECATED = "Assets/TemplateCheck/NoDeprecated.hlsl";

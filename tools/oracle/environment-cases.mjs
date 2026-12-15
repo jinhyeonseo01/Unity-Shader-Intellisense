@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const outPath = path.join(repoRoot, "tools", "oracle", "unity-project", "OracleOutput", "environment-cases.json");
-const load = (rel) => import(pathToFileURL(path.join(repoRoot, "src", rel)).href);
+const load = (rel) => import(pathToFileURL(path.join(repoRoot, "apps", "site", "src", rel)).href);
 
 const SHADER = "Universal Render Pipeline/Lit";
 // One pass per pass kind (forward, gbuffer, depth-normals, other).
@@ -63,7 +63,7 @@ const SETTING_PLATFORMS = ["d3d11", "vulkan-android"];
 export async function buildEnvironmentCases() {
   const controls = await load("scripts/shader-ide/highlight-macro-controls.ts");
   const envState = await load("scripts/shader-ide/bootstrap/rendering-environment-state.ts");
-  const { splitProfileKeywords } = await load("analysis-core/unit/unity-pass-unit.ts");
+  const { splitProfileKeywords } = await import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "unit", "unity-pass-unit.ts")).href);
 
   const makeCase = (caseId, platform, variation, engine) => {
     const spec = CASES[caseId];

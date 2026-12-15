@@ -1,6 +1,6 @@
 # Graph 페이지
 
-`/ide/graph/`는 파일 하나(초점)를 중심으로 `#include` 관계를 보인다. 코드는 `src/scripts/reference-graph/`, 스타일은 `src/styles/reference-graph.css`. 사용자용 설명은 도움말 `graph.md`(10개 언어).
+`/ide/graph/`는 파일 하나(초점)를 중심으로 `#include` 관계를 보인다. 코드는 `apps/site/src/scripts/reference-graph/`, 스타일은 `apps/site/src/styles/reference-graph.css`. 사용자용 설명은 도움말 `graph.md`(10개 언어).
 
 ## 1. 데이터
 
@@ -61,4 +61,4 @@
 
 `check:runtime`의 `check-include-graph-model.mjs`: 그래프 만들기 시간, 열 수와 파일 수(고정 깊이 2/2), 이행 축약, `expandingLinks`(`UnityCG.cginc` 22번째 줄은 펼침, `UnityShaderUtilities.cginc` → `UnityShaderVariables.cginc`와 `Lighting.hlsl` → `RealtimeLights.hlsl`은 빈 줄), 중복 선이 배치에 끼지 않는지, 겹치지 않는 배치, 기본 깊이에서 폴더로 묶었을 때 첫 화면 칸 수 70개 이하(Lit, Lighting, URP Core.hlsl), 전체 구조 배치 시간.
 
-검사는 지금 색인(`public/generated/v6/current.json`)을 읽는다. 파일 수·링크 수·include 줄처럼 패키지에서 바로 나오는 값은 매니페스트의 include 간선에서 따로 세거나 `packageLineWith`로 찾아 비교하고, 고정 숫자는 배치처럼 따로 셀 수 없는 값에만 둔다. Unity 패키지를 올릴 때 바뀌는 것은 그 몇 개뿐이다.
+검사는 지금 색인(`apps/site/public/generated/v6/current.json`)을 읽는다. 파일 수·링크 수·include 줄처럼 패키지에서 바로 나오는 값은 매니페스트의 include 간선에서 따로 세거나 `packageLineWith`로 찾아 비교하고, 고정 숫자는 배치처럼 따로 셀 수 없는 값에만 둔다. Unity 패키지를 올릴 때 바뀌는 것은 그 몇 개뿐이다.

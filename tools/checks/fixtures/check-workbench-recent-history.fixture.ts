@@ -3,11 +3,11 @@ import {
   parseWorkbenchRecentHistorySnapshot,
   persistWorkbenchRecentHistorySnapshot,
   toWorkbenchRecentHistoryStorageKey,
-} from "../../../src/scripts/shader-ide/state/recent-history-storage";
-import { toWorkbenchSessionStorageKey } from "../../../src/scripts/shader-ide/state/session-storage";
-import { createWorkbenchPagesSessionController } from "../../../src/scripts/shader-ide/bootstrap/workbench-pages-session";
-import type { RuntimeState } from "../../../src/scripts/shader-ide/bootstrap/runtime-state";
-import type { ViewerWorkbenchPageId } from "../../../src/scripts/shader-ide/state/workbench-state";
+} from "../../../apps/site/src/scripts/shader-ide/state/recent-history-storage";
+import { toWorkbenchSessionStorageKey } from "../../../apps/site/src/scripts/shader-ide/state/session-storage";
+import { createWorkbenchPagesSessionController } from "../../../apps/site/src/scripts/shader-ide/bootstrap/workbench-pages-session";
+import type { RuntimeState } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state";
+import type { ViewerWorkbenchPageId } from "../../../apps/site/src/scripts/shader-ide/state/workbench-state";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {

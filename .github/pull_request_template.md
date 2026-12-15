@@ -16,8 +16,9 @@ Closes #
 
 <!-- Commands you ran and what you looked at on the page (file, keywords, browser). -->
 
-- [ ] `npx tsc --noEmit -p .`
+- [ ] `pnpm typecheck`
 - [ ] `pnpm test:core` (analyzer or index generator changed)
+- [ ] `pnpm test:site` (IDE state code changed)
 - [ ] `pnpm check:i18n` (UI text changed)
 - [ ] `pnpm build` (pages, styles or the site changed)
 
@@ -30,6 +31,6 @@ Closes #
 
 - [ ] This pull request does one thing: the issue above, and nothing unrelated.
 - [ ] It follows the conventions in AGENTS.md (style of the surrounding code, no compatibility layers, UI text in all locales).
-- [ ] It does not touch `Packages/`, `public/generated/`, `release/` or `dist/`.
+- [ ] It does not touch `Packages/`, `apps/site/public/generated/`, `release/` or `dist/`.
 - [ ] Docs in `docs/architecture/` or the help pages are updated if behavior changed.
 - [ ] I have read every line of this diff and can explain it.

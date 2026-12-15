@@ -5,7 +5,7 @@
 // inputs than the checkout's is refused, never regenerated there.
 //
 //   release/index-v6/stamp.json    fingerprint of the inputs it was built from
-//   release/index-v6/current.json  as in public/generated/v6
+//   release/index-v6/current.json  as in apps/site/public/generated/v6
 //   release/index-v6/data/         the folder current.json names (kept under one
 //                                  name, so a new release diffs as changed files)
 //

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Preprocesses every shader source in Packages/ with analysis-core under the
+// Preprocesses every shader source in Packages/ with the engine under the
 // default d3d/fragment profile and reports diagnostics.
 //   .shader -> every pass of every subshader;  .hlsl/.compute/... -> the file itself
 //
@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
@@ -57,7 +57,7 @@ const parseUnit = (label, tokens, isPassUnit = false) => {
 
 const SHADER_EXT = /\.(hlsl|shader|compute|cginc|hlsli)$/i;
 
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const fileIds = [];

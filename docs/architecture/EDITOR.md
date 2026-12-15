@@ -1,6 +1,6 @@
 # 편집기와 워크벤치
 
-IDE 화면은 `src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstrap.ts` `mountShaderIde`가 페이지의 루트에 워크벤치를 세운다. 컨트롤러는 `bootstrap/`, DOM은 `ui/`, 상태와 저장은 `state/`에 있다. 런타임 상태는 하나의 `RuntimeState`(`bootstrap/runtime-state*.ts`)이고 컨트롤러가 그것을 받아 일한다.
+IDE 화면은 `apps/site/src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstrap.ts` `mountShaderIde`가 페이지의 루트에 워크벤치를 세운다. 컨트롤러는 `bootstrap/`, DOM은 `ui/`, 상태와 저장은 `state/`에 있다. 런타임 상태는 하나의 `RuntimeState`(`bootstrap/runtime-state*.ts`)이고 컨트롤러가 그것을 받아 일한다.
 
 ## 1. 시작 순서
 
@@ -24,7 +24,7 @@ IDE 화면은 `src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstr
 
 **주소**: 코드 화면에서 패키지 파일은 그 파일의 진입 페이지 경로(`/urp/ShaderLibrary/Lighting.hlsl/`)로 보인다. 진입 페이지는 모든 언어가 함께 쓰므로(방문자의 IDE 언어로 보인다) 모든 언어가 이 경로를 쓰고, 페이지가 없는 워크스페이스 파일만 `?file=<id>`를 쓴다. `line`/`col`은 처음 연 파일에만 붙는다(`bootstrap/workbench-pages-session.ts`).
 
-**제목과 하단 띠**: 문서 제목과 IDE 아래 띠(페이지 소개, 심볼 패널, 전체 소스 패널)는 처음 받은 페이지의 것이다. IDE는 페이지를 새로 받지 않고 주소만 바꾸므로, 주소를 바꿀 때마다 이것들을 주소에 맞춘다(`bootstrap/loaded-page-sync.ts`). 주소가 처음 받은 페이지면 그 페이지의 제목과 띠, 다른 패키지 파일의 주소면 그 파일 진입 페이지와 같은 제목(`src/lib/source-page-seo.ts`)을 쓰고 띠는 숨긴다(띠가 없으면 IDE가 창을 다 채운다). 그 밖의 주소는 사이트 이름. 크롤러는 주소마다 페이지를 새로 받으므로 늘 그 주소의 페이지를 본다.
+**제목과 하단 띠**: 문서 제목과 IDE 아래 띠(페이지 소개, 심볼 패널, 전체 소스 패널)는 처음 받은 페이지의 것이다. IDE는 페이지를 새로 받지 않고 주소만 바꾸므로, 주소를 바꿀 때마다 이것들을 주소에 맞춘다(`bootstrap/loaded-page-sync.ts`). 주소가 처음 받은 페이지면 그 페이지의 제목과 띠, 다른 패키지 파일의 주소면 그 파일 진입 페이지와 같은 제목(`apps/site/src/lib/source-page-seo.ts`)을 쓰고 띠는 숨긴다(띠가 없으면 IDE가 창을 다 채운다). 그 밖의 주소는 사이트 이름. 크롤러는 주소마다 페이지를 새로 받으므로 늘 그 주소의 페이지를 본다.
 
 ## 3. 문서와 모델
 
@@ -79,4 +79,4 @@ provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질
 
 ## 7. 번역
 
-화면 문구는 `src/i18n/<언어>/ui.ts`(`ViewerTextKey`), 빠진 키는 영어로 보인다. `loadUiText(locale)` 전에는 영어. 검사는 `pnpm check:i18n`, 용어는 `docs/guides/I18N_GLOSSARY.md`.
+화면 문구는 `apps/site/src/i18n/<언어>/ui.ts`(`ViewerTextKey`), 빠진 키는 영어로 보인다. `loadUiText(locale)` 전에는 영어. 검사는 `pnpm check:i18n`, 용어는 `docs/guides/I18N_GLOSSARY.md`.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Turns the Unity define probe (DefineProbe.cs) into committed data:
 //   tools/checks/oracle/unity-defines.json          measured facts (fixture for check:unity-defines)
-//   src/analysis-core/unit/unity-defines.generated.ts  the same facts for the analysis core
+//   libs/engine/src/unit/unity-defines.generated.ts    the same facts for the analysis core
 // and classifies the scan candidates (scan-injected-defines.mjs) by what the probe saw.
 //
 //   node tools/oracle/summarize-define-probe.mjs
@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const outDir = path.join(repoRoot, "tools", "oracle", "unity-project", "OracleOutput");
 const fixturePath = path.join(repoRoot, "tools", "checks", "oracle", "unity-defines.json");
-const generatedPath = path.join(repoRoot, "src", "analysis-core", "unit", "unity-defines.generated.ts");
+const generatedPath = path.join(repoRoot, "libs", "engine", "src", "unit", "unity-defines.generated.ts");
 
 // Defines a project or player setting switches (one change at a time in the probe).
 export const SETTING_GROUPS = {
