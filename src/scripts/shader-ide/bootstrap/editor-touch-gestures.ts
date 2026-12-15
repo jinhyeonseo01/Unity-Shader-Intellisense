@@ -10,6 +10,12 @@ import type { RuntimeState } from "./runtime-state";
 // the zoom control. Touch events never reach Monaco, so its own handling
 // cannot focus the editor halfway through a drag. Mouse, pen and wide
 // layouts keep Monaco's own handling.
+//
+// Closing the on-screen keyboard (the back button) leaves the focus in
+// Monaco's text area, and Android Chrome opens the keyboard again when a
+// touch ends while an editable element has the focus. So a drag or pinch
+// that starts while the editor has the focus but the keyboard is closed
+// takes the focus away first; a tap gives it back.
 
 // Movement that still counts as a tap, and how long a tap may be held
 // (a longer press is the browser's context menu).
@@ -19,6 +25,9 @@ const TAP_MAX_DURATION_MS = 500;
 const FLING_DECAY_PER_FRAME = 0.95;
 const FLING_MIN_SPEED_PX_PER_MS = 0.02;
 const FLING_SAMPLE_WINDOW_MS = 100;
+// How much shorter than the window the visible area must be for the
+// on-screen keyboard to count as open.
+const KEYBOARD_MIN_HEIGHT_PX = 120;
 
 // Touches on these stay Monaco's: hovers, the find widget, peek views and
 // the scrollbars handle their own touches.
@@ -86,6 +95,17 @@ export function installEditorTouchGestures(
     flingFrame = window.requestAnimationFrame(step);
   };
 
+  const keyboardOpen = (): boolean => {
+    const viewport = window.visualViewport;
+    return !!viewport && window.innerHeight - viewport.height * viewport.scale > KEYBOARD_MIN_HEIGHT_PX;
+  };
+
+  const releaseFocusWithoutKeyboard = (): void => {
+    if (!state.editor.hasTextFocus() || keyboardOpen()) return;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && container.contains(focused)) focused.blur();
+  };
+
   const placeCursorAndFocus = (clientX: number, clientY: number): void => {
     const position = state.editor.getTargetAtClientPoint(clientX, clientY)?.position;
     if (position) {
@@ -136,6 +156,7 @@ export function installEditorTouchGestures(
     }
     if (event.touches.length >= 2) {
       gesture.mode = "pinch";
+      releaseFocusWithoutKeyboard();
       gesture.pinchStartDistance = touchDistance(event.touches);
       gesture.pinchStartZoom = state.codeZoomPercent;
     }
@@ -157,6 +178,7 @@ export function installEditorTouchGestures(
       if (Math.hypot(touch.clientX - gesture.startX, touch.clientY - gesture.startY) < TAP_SLOP_PX) return;
       // Past the tap distance: a drag, scrolled from where the finger landed.
       gesture.mode = "pan";
+      releaseFocusWithoutKeyboard();
       gesture.lastX = gesture.startX;
       gesture.lastY = gesture.startY;
     }
