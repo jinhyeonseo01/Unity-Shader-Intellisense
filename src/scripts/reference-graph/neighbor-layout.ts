@@ -10,6 +10,7 @@ import {
   groupColumn,
   includersOf,
   includesOf,
+  linkKey,
   type IncludeGraph,
   type Neighborhood,
 } from "./include-graph-model";
@@ -39,10 +40,12 @@ export type LayoutEdge = {
   key: string;
   from: string;
   to: string;
-  /** Every link drawn by this edge is implied (another include brings the file in). */
-  implied: boolean;
-  /** Links this edge stands for (more than one when it reaches a folder group). */
-  count: number;
+  /** Every link drawn by this edge is redundant (another include brings the file in). */
+  redundant: boolean;
+  /** Links this edge stands for (more than one when it reaches a folder group), as linkKey. */
+  links: string[];
+  /** The include line when the edge stands for one link. */
+  line: number | null;
   path: string;
 };
 
@@ -63,7 +66,7 @@ export type GraphLayout = {
 
 export type NeighborLayoutOptions = {
   groupFolders: boolean;
-  showImplied: boolean;
+  showRedundant: boolean;
   /** Folder groups (`groupKey`) shown open, and those listing every file. */
   openGroups: ReadonlySet<string>;
   fullGroups: ReadonlySet<string>;
@@ -181,19 +184,20 @@ export function layoutNeighborhood(graph: IncludeGraph, view: Neighborhood, opti
   const rowByKey = new Map(rows.map((row) => [row.key, row]));
 
   // Edges: one per pair of drawn rows.
-  const byPair = new Map<string, { from: string; to: string; implied: boolean; count: number }>();
+  const byPair = new Map<string, { from: string; to: string; redundant: boolean; links: string[]; line: number | null }>();
   for (const link of view.links) {
-    if (link.implied && !options.showImplied) continue;
+    if (link.redundant && !options.showRedundant) continue;
     const from = rowOfFile.get(link.source);
     const to = rowOfFile.get(link.target);
     if (!from || !to || from === to) continue;
     const key = `${from}\u0000${to}`;
     const edge = byPair.get(key);
     if (edge) {
-      edge.count += 1;
-      edge.implied &&= link.implied;
+      edge.links.push(linkKey(link.source, link.target));
+      edge.redundant &&= link.redundant;
+      edge.line = null;
     } else {
-      byPair.set(key, { from, to, implied: link.implied, count: 1 });
+      byPair.set(key, { from, to, redundant: link.redundant, links: [linkKey(link.source, link.target)], line: link.lines[0] ?? null });
     }
   }
   const edges: LayoutEdge[] = [...byPair].map(([key, edge]) => ({

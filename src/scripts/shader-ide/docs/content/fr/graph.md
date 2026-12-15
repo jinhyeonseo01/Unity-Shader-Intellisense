@@ -3,7 +3,7 @@ title: Graphe — relations d'include
 summary: Voir les relations d'include autour d'un fichier, colonne par colonne
 section: reading
 order: 40
-updated: 2026-12-09
+updated: 2026-12-15
 ---
 
 **Graphe** place un fichier (le focus) au milieu et montre ses relations `#include` : à droite les fichiers qu'il inclut, à gauche ceux qui l'incluent. Servez-vous-en pour voir quels en-têtes un shader apporte, qui utilise un en-tête et pourquoi un fichier entre.
@@ -22,15 +22,16 @@ updated: 2026-12-09
 - `← Inclus par 2` et `Inclut 3 →` dans la barre d'outils changent le nombre d'étapes avec `−` `+` (0–6).
 - Un badge comme `+3` à côté d'un fichier compte les includes pas encore affichés. Cliquez dessus (ou `Espace`) pour ouvrir la colonne suivante de ce fichier ; `−` la referme.
 - Une colonne de plus de 20 fichiers est regroupée par dossier. Cliquez sur un dossier pour afficher 12 fichiers et « N de plus ». **Dossiers** dans la barre d'outils active ou coupe le regroupement ; il est coupé au départ.
-- **Indirects** : dessine aussi, en pointillé, les includes qu'un autre include apporte déjà (lignes qui ne sont pas nécessaires directement). Coupé, il ne reste que les lignes nécessaires.
+- **Redondants** : dessine aussi, en pointillé, les includes directs qu'un autre include apporte également. Coupé, il ne reste que les lignes qu'aucun autre include ne couvre.
+- Côté includes, une ligne d'include qui rencontre un fichier déjà inclus (vide à cause de son include guard) est pâle, de même que son numéro de ligne dans la première colonne. Son info-bulle indique par où le fichier est entré d'abord.
 - Quand le focus est un `.shader`, la barre d'outils propose une liste de passes. Chaque passe est prétraitée à part ; choisissez-en une pour ne voir que ses includes. Les passes apparaissent avec leur nom et leur tag LightMode, par exemple `ForwardLit (UniversalForward)`.
 
 ## Structure entière
 
 - **Structure entière** dans la barre d'outils dispose en couches tous les fichiers que le focus atteint. `Inclus par | Inclut` choisit le côté, `→` `↓` de gauche à droite ou de haut en bas.
-- Les lignes indirectes sont omises au départ (seulement les nécessaires), ce qui garde la structure lisible. **Indirects** les redessine.
+- Les lignes redondantes ne participent pas à la disposition : elles sont dessinées par-dessus, donc **Redondants** les montre toutes sans déplacer de fichier. Même coupé, les includes redondants du focus et du fichier sélectionné sont dessinés, ceux du focus avec leur ligne d'include (`:7`).
 - Le regroupement par dossier est désactivé au départ. Avec **Dossiers**, les fichiers d'un dossier sont dans une boîte. Au-delà de 150 fichiers, les dossiers commencent fermés ; cliquez sur un dossier pour l'ouvrir. La bande à gauche d'une ligne indique son package (URP, Core, Built-in, espace de travail).
-- **Chemins** : clic droit sur un fichier puis **Afficher les chemins vers ce fichier** ne laisse éclairés que les chemins d'include entre le focus et ce fichier — la réponse à « pourquoi ce fichier entre-t-il ? ». **Effacer les chemins** en bas ou `Échap` y met fin.
+- **Chemins** : clic droit sur un fichier puis **Afficher les chemins vers ce fichier** ne laisse éclairés que les chemins d'include entre le focus et ce fichier — la réponse à « pourquoi ce fichier entre-t-il ? ». **Effacer les chemins** en bas ou `Échap` y met fin. Le chemin que le préprocesseur prend réellement en premier est dessiné plus épais.
 
 ## Sélection et menu
 

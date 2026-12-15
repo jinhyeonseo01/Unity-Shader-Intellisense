@@ -130,12 +130,12 @@ function createValidCodeRecentSnapshot() {
     graphSettings: {
       down: 3,
       up: 1,
-      showImplied: false,
+      showRedundant: false,
       groupFolders: true,
       view: "structure",
       structureSide: "up",
       direction: "TB",
-      structureImplied: true,
+      structureRedundant: true,
       structureGroupFolders: true,
     },
     activeHelpDocId: "workspace-files",
@@ -336,7 +336,7 @@ async function main() {
     assert(
       persisted?.graphSelectedFileId === "<A>/Main.hlsl"
         && persisted.graphSettings?.down === 3
-        && persisted.graphSettings?.showImplied === false,
+        && persisted.graphSettings?.showRedundant === false,
       "persisting another page should preserve the already-primed graph root and graph settings",
     );
   }
@@ -387,12 +387,12 @@ async function main() {
         graphSettings: {
           down: 2,
           up: 4,
-          showImplied: "yes",
+          showRedundant: "yes",
           groupFolders: false,
           view: "structure",
           structureSide: "up",
           direction: "TB",
-          structureImplied: true,
+          structureRedundant: true,
           structureGroupFolders: false,
         },
         activeHelpDocId: null,
