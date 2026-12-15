@@ -18,6 +18,7 @@ Unity Shader Web IDE (https://uslearn.clerindev.com) shows Unity's URP, Core and
 | `tools/` | Index generator (`build-index.mjs`), checks (`tools/checks/`), Unity oracle tools |
 | `tests/analysis-core/` | Analyzer tests (`node --test`) |
 | `docs/architecture/` | How the code works now (Korean). Start at `OVERVIEW.md` |
+| `vscode-extension/` | Development plan for the VS Code extension (Korean, no code yet); the extension will live in this repository as a package, and the plan moves to `apps/vscode/docs/` then |
 | `Packages/` | Unity's shader sources, **third-party, never edit** |
 | `public/generated/`, `release/index-v5/`, `dist/` | **Generated, never edit by hand** |
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SourceFile } from "../../src/analysis-core/text/source-file";
-import { lex } from "../../src/analysis-core/lexer/lexer";
+import { fileTokens, lex } from "../../src/analysis-core/lexer/lexer";
 import { evaluateExpression } from "../../src/analysis-core/preprocess/expr-eval";
 import { preprocess, type PreprocessResult } from "../../src/analysis-core/preprocess/preprocessor";
 import { createIncludeResolver, isPackageFileId } from "../../src/analysis-core/preprocess/include-resolver";
@@ -31,6 +31,35 @@ test("a byte order mark at the start of the file is skipped", () => {
   const tokens = lex(file);
   assert.deepEqual(tokens.slice(0, 2).map((t) => [t.text, t.start, t.atLineStart]), [["#", 1, true], ["define", 2, false]]);
   assert.equal(outText(run({ "a.hlsl": file.text }, "a.hlsl")), "int y = 1 ;"); // the directive still starts its line
+});
+
+test("file tokens are lexed once per file object and range", () => {
+  const text = "Shader \"x\" {\nHLSLPROGRAM\n#define A 1\nint a = A;\nENDHLSL\n}";
+  const file = new SourceFile("a.shader", text);
+  const start = text.indexOf("#define");
+  const end = text.indexOf("ENDHLSL");
+  assert.equal(fileTokens(file), fileTokens(file, 0, text.length));
+  assert.equal(fileTokens(file, start, end), fileTokens(file, start, end));
+  assert.deepEqual(fileTokens(file, start, end), lex(file, { start, end }));
+  assert.notEqual(fileTokens(file, start, end), fileTokens(file));
+  // An edit is a new SourceFile, so equal text never reuses another file's tokens.
+  assert.notEqual(fileTokens(new SourceFile("a.shader", text)), fileTokens(file));
+});
+
+test("preprocessing the same files again gives the same result", () => {
+  const sources = new Map([
+    ["main.hlsl", new SourceFile("main.hlsl", "#include \"lib.hlsl\"\n#define TWICE(x) ((x) + (x))\nfloat f = TWICE(ONE);")],
+    ["lib.hlsl", new SourceFile("lib.hlsl", "#pragma once\n#define ONE 1.0\nfloat g = ONE;")],
+  ]);
+  const once = () => preprocess({
+    segments: [{ file: sources.get("main.hlsl")! }],
+    resolveInclude: (literal) => (sources.has(literal) ? literal : null),
+    loadFile: (id) => sources.get(id) ?? null,
+  });
+  const first = once();
+  const second = once();
+  assert.equal(outText(first), "float g = 1.0 ; float f = ( ( 1.0 ) + ( 1.0 ) ) ;");
+  assert.deepEqual(second.tokens, first.tokens);
 });
 
 test("expr: precedence, ternary, comparisons", () => {

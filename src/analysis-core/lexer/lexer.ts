@@ -195,3 +195,28 @@ export function lex(file: SourceFile, options: LexOptions = {}): Token[] {
 
   return tokens;
 }
+
+// A SourceFile's text never changes (an edit makes a new SourceFile), so its
+// tokens stay valid for as long as the file object lives. The preprocessor
+// reads the same unchanged headers in every analysis, every pass of a shader
+// and every include-fetching round; keeping their tokens here lexes each one
+// once. Tokens are shared between those runs, which is safe because nothing
+// writes to a token after lexing (Token's fields are readonly; the
+// preprocessor copies a token before giving it macro state).
+const fileTokenCache = new WeakMap<SourceFile, Map<string, readonly Token[]>>();
+
+/** Tokens of `file` (or of the range `start`..`end`), lexed once per file object and range. */
+export function fileTokens(file: SourceFile, start = 0, end = file.text.length): readonly Token[] {
+  let byRange = fileTokenCache.get(file);
+  if (!byRange) {
+    byRange = new Map();
+    fileTokenCache.set(file, byRange);
+  }
+  const key = `${start}:${end}`;
+  let tokens = byRange.get(key);
+  if (!tokens) {
+    tokens = lex(file, { start, end });
+    byRange.set(key, tokens);
+  }
+  return tokens;
+}
