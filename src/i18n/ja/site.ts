@@ -3,14 +3,14 @@ import { SITE_NAME } from "../../lib/site-config";
 
 export const SITE_TEXT: SiteTextTable = {
   seoTitles: {
-    code: `${SITE_NAME} — Unity 6 URP シェーダーソースと IntelliSense`,
+    code: `${SITE_NAME} — Unity 6 URP シェーダー IntelliSense`,
     edit: `シェーダーワークスペースエディター | ${SITE_NAME}`,
     index: `HLSL シンボルインデックス | ${SITE_NAME}`,
     graph: `インクルードグラフ | ${SITE_NAME}`,
     docs: `ヘルプとガイド | ${SITE_NAME}`,
   },
   seoDescriptions: {
-    code: "Unity 6 URP/Core のシェーダーソースを IntelliSense 付きでブラウザで読めます。定義・参照へのジャンプ、ホバー情報、キーワードバリアントを Unity のコンパイルどおりに表示します。",
+    code: "最新の Unity 6 URP に対応したブラウザのシェーダー IDE。シェーダー IntelliSense で定義・参照へのジャンプ、ホバー情報、キーワードバリアントを Unity のコンパイルどおりに確認できます。",
     edit: "自分の .shader・.hlsl ファイルを Unity 6 URP/Core に対してブラウザで編集できます。同じ IntelliSense、フォルダー、ZIP の入出力、共有リンクに対応します。",
     index: "Unity 6 URP/Core シェーダーの HLSL 関数・構造体・マクロ・変数を検索し、定義位置へ直接ジャンプします。",
     graph: "Unity 6 URP/Core シェーダーファイル間の #include 関係をインタラクティブなグラフでたどります。",

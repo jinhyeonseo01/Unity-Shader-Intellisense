@@ -679,7 +679,7 @@ function checkIdeFileSeoShell(pathname, htmlSource, errors) {
   if (seoDescription.length > 160) {
     errors.push(`IDE file description is longer than 160 characters: ${pathname}`);
   }
-  for (const snippet of [sourceFileName, "Unity", "shader source"]) {
+  for (const snippet of [sourceFileName, "Unity", "shader source", "IntelliSense"]) {
     if (snippet && !seoDescription.includes(snippet)) {
       errors.push(`IDE file description is missing SEO phrase ${snippet}: ${pathname} -> ${seoDescription}`);
     }

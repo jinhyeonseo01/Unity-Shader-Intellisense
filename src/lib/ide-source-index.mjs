@@ -164,12 +164,11 @@ export function getShaderSourceIndex() {
   return sourceIndexCache;
 }
 
-// Version a file comes from: the editor version for built-in CGIncludes, else
-// the render pipeline package version (e.g. "6000.6.8f1", "17.6.0").
-export function versionOfFileId(fileId) {
+// Versions the sources come from (e.g. "17.6.0", "6000.6.8f1"); which one a
+// file uses is `sourceVersionOf` in source-page-seo.ts.
+export function sourceVersions() {
   const v5 = readIndexV5();
-  if (String(fileId).startsWith("<BUILTIN>/")) return v5?.manifest.editorVersion ?? "";
-  return v5?.manifest.packages?.[0]?.version ?? "";
+  return { package: v5?.manifest.packages?.[0]?.version ?? "", editor: v5?.manifest.editorVersion ?? "" };
 }
 
 export function getRepresentativeShaderSourceLinks(limit = 10) {

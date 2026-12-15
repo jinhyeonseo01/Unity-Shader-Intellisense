@@ -32,7 +32,7 @@
   /* Closed source panel: the IDE and the strip fill the window exactly, so the
      page does not scroll and no scrollbar covers the IDE's right edge
      (sub-pixel rounding of rem heights could add one pixel). */
-  .shader-viewer-ide-page:not(:has(.shader-file-source-panel[open])) {
+  .shader-viewer-ide-page:not(:has(.shader-file-source-panel[open]:not([hidden]))) {
     overflow-y: hidden;
   }
 
@@ -43,6 +43,13 @@
     width: 100%;
     height: calc(100dvh - var(--shader-file-source-strip-height));
     min-height: calc(100dvh - var(--shader-file-source-strip-height));
+  }
+
+  /* The strip belongs to the loaded page and hides once the IDE shows another
+     address (loaded-page-sync.ts): the IDE then fills the window. */
+  .shader-viewer-ide-page:not(:has(.shader-file-source-panel:not([hidden]))) .shader-code-viewer-root--fullscreen {
+    height: 100dvh;
+    min-height: 100dvh;
   }
 
   .shader-code-viewer-root--fullscreen {

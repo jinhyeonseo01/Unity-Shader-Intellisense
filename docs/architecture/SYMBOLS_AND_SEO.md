@@ -16,7 +16,7 @@
 
 | 경로 | 페이지 | 만드는 곳 |
 |---|---|---|
-| `/urp/...`, `/core/...`, `/urp-config/...`, `/builtin/...` | 파일: 원문, 이 파일이 정의하는 심볼, include 관계. 폴더: 하위 폴더와 파일 | `src/lib/ide-source-index.mjs`, `ide-file-routes.mjs`, `components/ShaderFilePage.astro`, `ShaderFolderPage.astro`, `IdeFileSourcePanel.astro` |
+| `/urp/...`, `/core/...`, `/urp-config/...`, `/builtin/...` | 파일: 원문, 이 파일이 정의하는 심볼, include 관계. 폴더: 하위 폴더와 파일 | `src/lib/ide-source-index.mjs`, `ide-file-routes.mjs`, `source-page-seo.ts`, `components/ShaderFilePage.astro`, `ShaderFolderPage.astro`, `IdeFileSourcePanel.astro` |
 | `/ide/files/` | 전체 파일 목록 | `pages/ide/files/index.astro`, `layouts/SourceIndexLayout.astro` |
 | `/symbol/<이름>/` | 이름 하나의 모든 정의(패키지·파일 무관, 대소문자 무시): 종류, 시그니처, 정의 위치, 매크로면 전개 결과, 사용처 수, 검수한 설명 | `src/lib/symbol-pages.mjs`, `ide-symbol-seo.ts`, `macro-expansion.mjs`, `components/IdeSymbolPanel.astro` |
 | `/symbols/` | 심볼 목록 | `pages/symbols/index.astro` |
@@ -31,6 +31,8 @@
 - 경로마다 정책(`src/lib/seo-route-policy.mjs` `getSeoRoutePolicy`): 종류, 색인 여부, sitemap 포함, 언어. 소스 페이지(파일·폴더·심볼과 그 목록)는 언어 접두어 없이 하나씩, 영어 사실(경로, 시그니처)로 쓴다. IDE 페이지는 10개 언어와 hreflang, x-default는 기본 언어인 영어(루트)다.
 - 파일·심볼 진입 페이지는 영어 IDE로 빌드한다. 방문자가 다른 언어의 IDE 페이지를 연 적이 있으면(그 언어를 `localStorage`에 기록) 진입 페이지에서 IDE 화면 언어만 그 언어로 바꾼다. 주소와 본문은 그대로이고, 저장소가 없는 크롤러는 늘 영어 페이지를 본다(`state/locale-preference.ts`). 진입 페이지에서 언어를 고르면 같은 주소를 새 언어로 다시 연다. 임베드는 언어를 기록하지도 바꾸지도 않는다.
 - 제목 60자, 설명 160자 안(`src/lib/seo.ts` `withSiteName`, `shortenSeoText`, `appendWhileFits`). 사이트 이름은 들어갈 때만 붙인다. 심볼 설명은 이름으로 시작하고 정의 위치와 패키지를 담는다.
+- 홈(IDE 코드 화면)의 제목과 설명은 "최신 Unity 6 URP용 셰이더 IDE, 셰이더 IntelliSense"를 먼저 말한다(`src/i18n/<언어>/site.ts`의 `seoTitles.code`·`seoDescriptions.code`, 10개 언어).
+- 파일 진입 페이지의 제목과 설명은 `src/lib/source-page-seo.ts` 한 곳에서 만든다. 제목은 `<파일> — <패키지> <버전> <폴더> source`. 설명은 `<파일> — latest Unity <패키지> <버전> shader source in a web IDE with shader IntelliSense.` 뒤에, 들어가는 만큼 기능 문장(긴 것부터 세 가지 중 맞는 것)과 줄·심볼 수를 붙인다. 버전은 Built-in이 에디터 버전, 나머지가 패키지 버전이다(`sourceVersionOf`). `check-seo-indexability`가 파일 이름, "Unity", "shader source", "IntelliSense"를 확인한다.
 - canonical은 자기 경로(운영 도메인). 공유 링크(`?` 뒤)는 canonical이 경로를 가리킨다. `*.pages.dev` 기본 주소도 열어 두고 canonical로 정리한다.
 - 구조화 데이터(`layouts/IdeLayout.astro`): `WebApplication`은 언어별 IDE 홈에만 하나 두고, 루트 홈에는 사이트 이름용 `WebSite`도 둔다. 다른 IDE 페이지는 그 앱의 일부인 `WebPage`이고, 진입 페이지는 `mainEntity`로 `SoftwareSourceCode`를 갖는다. `BreadcrumbList`는 URL을 한 번씩만 쓴다: 파일은 사이트 → Files → 패키지 → 폴더 → 파일, 심볼은 사이트 → Symbols → 이름(소스 목록 페이지와 같은 계층), 작업 화면은 그 언어의 홈 → 화면. 색인하지 않는 페이지는 구조화 데이터를 내지 않는다.
 - sitemap(`astro.config.mjs`, `@astrojs/sitemap`): 경로 종류별로 파일을 나눈다(`sitemap-index.xml` 아래). 소스 페이지의 `lastmod`는 패키지 동기화 날짜(`Packages/UNITY_PACKAGE_SOURCE.json`). `robots.txt`는 빌드 때 만든다. 배포 주소는 `SITE_URL`.

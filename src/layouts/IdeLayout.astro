@@ -32,7 +32,7 @@ import type { ViewerHelpLocale } from "../scripts/shader-ide/docs/help-doc-types
 import { SOURCE_CONTENT_LOCALE } from "../lib/seo-route-policy.mjs";
 import { IDE_FILE_INDEX_ROUTE_PATH, IDE_SYMBOL_INDEX_ROUTE_PATH, folderTrailOf } from "../lib/ide-file-routes.mjs";
 import { symbolPagesByFile } from "../lib/symbol-pages.mjs";
-import { getRepresentativeShaderSourceLinks } from "../lib/ide-source-index.mjs";
+import { getRepresentativeShaderSourceLinks, sourceVersions } from "../lib/ide-source-index.mjs";
 import IdeFileSourcePanel from "../components/IdeFileSourcePanel.astro";
 import IdeSymbolPanel from "../components/IdeSymbolPanel.astro";
 import IdePageIntroPanel from "../components/IdePageIntroPanel.astro";
@@ -439,6 +439,7 @@ function encodeFileIdForAttribute(fileId: string | null | undefined): string | u
           data-ide-embed-mode={rootDataset.embedMode}
           data-locale-routes={rootDataset.localeRoutes}
           data-file-id={encodeFileIdForAttribute(defaultFileId)}
+          data-source-versions={JSON.stringify(sourceVersions())}
           data-initial-auto-open={initialFileAutoOpen ? "true" : undefined}
           data-initial-line={initialLine ? String(initialLine) : undefined}
           data-initial-col={initialCol ? String(initialCol) : undefined}

@@ -24,6 +24,8 @@ IDE 화면은 `src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstr
 
 **주소**: 코드 화면에서 패키지 파일은 그 파일의 진입 페이지 경로(`/urp/ShaderLibrary/Lighting.hlsl/`)로 보인다. 진입 페이지는 모든 언어가 함께 쓰므로(방문자의 IDE 언어로 보인다) 모든 언어가 이 경로를 쓰고, 페이지가 없는 워크스페이스 파일만 `?file=<id>`를 쓴다. `line`/`col`은 처음 연 파일에만 붙는다(`bootstrap/workbench-pages-session.ts`).
 
+**제목과 하단 띠**: 문서 제목과 IDE 아래 띠(페이지 소개, 심볼 패널, 전체 소스 패널)는 처음 받은 페이지의 것이다. IDE는 페이지를 새로 받지 않고 주소만 바꾸므로, 주소를 바꿀 때마다 이것들을 주소에 맞춘다(`bootstrap/loaded-page-sync.ts`). 주소가 처음 받은 페이지면 그 페이지의 제목과 띠, 다른 패키지 파일의 주소면 그 파일 진입 페이지와 같은 제목(`src/lib/source-page-seo.ts`)을 쓰고 띠는 숨긴다(띠가 없으면 IDE가 창을 다 채운다). 그 밖의 주소는 사이트 이름. 크롤러는 주소마다 페이지를 새로 받으므로 늘 그 주소의 페이지를 본다.
+
 ## 3. 문서와 모델
 
 - 편집기는 하나(Monaco)이고 파일마다 모델이 있다(`bootstrap/model-registry.ts`). 모델 URI ↔ fileId 대응, 버전 추적.

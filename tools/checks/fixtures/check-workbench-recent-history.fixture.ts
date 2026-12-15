@@ -50,6 +50,8 @@ function installWindowMocks(): {
     },
   };
   (globalThis as { window: unknown }).window = windowMock;
+  // The session keeps the title and the panels under the IDE in step with the address.
+  (globalThis as { document: unknown }).document = { title: "", querySelectorAll: () => [] };
   return { localStorage, sessionStorage };
 }
 

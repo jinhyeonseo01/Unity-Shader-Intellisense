@@ -41,6 +41,7 @@ import {
 } from "../state/workbench-state";
 import { tryGetModelFileId } from "./model-registry";
 import { normalizeRoutePath } from "./routing";
+import { createLoadedPageSync } from "./loaded-page-sync";
 import { hasIdeFileRoute, parsePackageRoutePath, toIdeFileRoutePath } from "../../../lib/ide-file-routes.mjs";
 import type { RuntimeState, ViewerNavigationEntry } from "./runtime-state";
 import { QUICK_START_TAB_ID } from "./quick-start";
@@ -98,6 +99,8 @@ export function createWorkbenchPagesSessionController(
   state: RuntimeState,
 ): WorkbenchPagesSessionController {
   let persistenceSuspended = false;
+  // Created before the IDE first rewrites the address: it keeps the loaded page's own.
+  const syncLoadedPage = createLoadedPageSync(state.root);
 
   function getActiveWorkbenchRoutePath(): string {
     return state.workbenchPageRoutes[state.workbenchState.activePageId];
@@ -186,6 +189,11 @@ export function createWorkbenchPagesSessionController(
   }
 
   function syncActivePageRoutePath(): void {
+    writeActivePageRoutePath();
+    syncLoadedPage();
+  }
+
+  function writeActivePageRoutePath(): void {
     const before = window.location.href;
     const targetPath = normalizeRoutePath(getActiveWorkbenchRoutePath());
     const currentUrl = new URL(window.location.href);
@@ -230,6 +238,11 @@ export function createWorkbenchPagesSessionController(
   }
 
   function syncActiveFileQueryParam(fileId: string | null): void {
+    writeActiveFileUrl(fileId);
+    syncLoadedPage();
+  }
+
+  function writeActiveFileUrl(fileId: string | null): void {
     const before = window.location.href;
     const currentUrl = new URL(window.location.href);
     const fileRoutePath = fileRoutePathOf(fileId);
