@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Security problems go to [a private report](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/security/advisories/new), not here.
+        Thanks for reporting. Security problems go to [a private report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/security/advisories/new), not here.
         English or Korean is fine.
   - type: input
     id: link

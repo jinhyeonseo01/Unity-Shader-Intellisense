@@ -2,7 +2,7 @@
 export const SITE_NAME = "Unity Shader Web IDE";
 
 /** The source repository, linked from the top bar. */
-export const SITE_REPOSITORY_URL = "https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE";
+export const SITE_REPOSITORY_URL = "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense";
 
 /** Copyright line of the site's own code (see LICENSE and NOTICE). */
 export const SITE_COPYRIGHT = "© 2026 Clerin";

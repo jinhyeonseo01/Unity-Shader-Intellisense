@@ -4,7 +4,7 @@ Instructions for AI coding assistants (and the people using them) working on thi
 
 ## What this project is
 
-Unity Shader Web IDE (https://uslearn.clerindev.com) shows Unity's URP, Core and Built-in shader sources in a browser IDE: go to definition, hover, keyword-dependent dimming of `#if` blocks, an include graph, a symbol index and editable in-browser workspaces. It is a static Astro site with a Monaco editor; the analysis runs in a Web Worker and, ahead of time, in a Node index generator. Both use the same analyzer.
+Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine. The Unity Shader Web IDE (https://uslearn.clerindev.com) shows Unity's URP, Core and Built-in shader sources in a browser IDE: go to definition, hover, keyword-dependent dimming of `#if` blocks, an include graph, a symbol index and editable in-browser workspaces. It is a static Astro site with a Monaco editor; the analysis runs in a Web Worker and, ahead of time, in a Node index generator. Both use the same analyzer. The VS Code extension, Shader IntelliSense for Unity, will run that analyzer in a language server; it is planned in `apps/vscode/docs/` and has no code yet. The README describes it as released, with 🚧 where its release fills in links, IDs and versions.
 
 ## Repository layout
 
