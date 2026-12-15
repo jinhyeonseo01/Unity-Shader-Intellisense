@@ -150,7 +150,8 @@ public static class EnvironmentOracle
             if (passCase == null) continue;
             foreach (var stage in Stages)
             {
-                var result = pass.PreprocessVariant(stage.type, passCase.keywords, compilerPlatform, buildTarget, false);
+                var keywords = VariantKeywords.For(pass, passCase.keywords);
+                var result = pass.PreprocessVariant(stage.type, keywords, compilerPlatform, buildTarget, false);
                 var code = result.PreprocessedCode ?? "";
                 if (code.Length == 0 && result.Success) continue; // e.g. GL fragment: no separate program
                 var rel = Path.Combine(Slug(envCase.id), $"p{pi}-{Slug(pass.Name)}", $"{stage.id}.hlsl");
@@ -166,7 +167,7 @@ public static class EnvironmentOracle
                     stage = stage.id,
                     platform = envCase.platform,
                     profile = envCase.id,
-                    keywords = passCase.keywords,
+                    keywords = keywords,
                     profileTokens = envCase.profileTokens,
                     success = result.Success,
                     messages = string.Join("\n", (result.Messages ?? new ShaderMessage[0]).Select(m => $"{m.severity}: {m.message} ({m.file}:{m.line})")),

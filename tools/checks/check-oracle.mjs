@@ -25,17 +25,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fromRanges } from "../oracle/build-preprocess-oracle.mjs";
+import { fromRanges, PACKAGE_ALIASES } from "../oracle/build-preprocess-oracle.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const defaultOraclePath = path.join(repoRoot, "tools", "checks", "oracle", "preprocess", "oracle.json");
 const thresholdsPath = path.join(repoRoot, "tools", "checks", "thresholds.json");
 
-const PACKAGE_NAMES = {
-  "<URP_CONFIG>": "com.unity.render-pipelines.universal-config",
-  "<URP>": "com.unity.render-pipelines.universal",
-  "<CORE>": "com.unity.render-pipelines.core",
-};
 // Package folders (absolute) the sources are read from: the repo's Packages/,
 // or with --sources <dir> another package folder whose entries may carry an
 // "@hash" suffix (a Unity project's Library/PackageCache), so an oracle can be
@@ -43,7 +38,7 @@ const PACKAGE_NAMES = {
 let packageDirs = packageDirsIn(path.join(repoRoot, "Packages"));
 function packageDirsIn(root) {
   const entries = fs.existsSync(root) ? fs.readdirSync(root) : [];
-  return Object.fromEntries(Object.entries(PACKAGE_NAMES).map(([alias, name]) => {
+  return Object.fromEntries(PACKAGE_ALIASES.map(([name, alias]) => {
     const found = entries.find((entry) => entry === name) ?? entries.find((entry) => entry.startsWith(`${name}@`));
     return [alias, path.join(root, found ?? name)];
   }));

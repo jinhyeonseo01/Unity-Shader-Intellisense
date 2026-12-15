@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "unityVersion": "6000.6.11f1",
-  "unityVersionDefine": "60060011",
-  "exportedAt": "2026-12-01T11:27:33.6415403Z",
-  "extraExportedAt": "2026-12-01T11:34:29.4145926Z",
+  "unityVersion": "6000.7.0f1",
+  "unityVersionDefine": "60070000",
+  "exportedAt": "2026-12-15T05:00:44.4579686Z",
+  "extraExportedAt": "2026-12-15T05:08:26.2413521Z",
   "note": "Measured with tools/oracle DefineProbe.cs (PreprocessVariant; source \"preprocess\") and DefineProbeExtra.cs (compiled programs, source \"compile\"; editor BuiltinShaderDefine sets for the \"inferred\" platforms). base = Default pass, vertex program, shader target 2.5, without target, stage and setting defines.",
   "stageDefines": {
     "vertex": [
@@ -142,6 +142,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -297,6 +299,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -452,6 +456,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -631,6 +637,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -834,6 +842,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_GAMECORE": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -1034,6 +1044,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_GAMECORE": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -1219,6 +1231,8 @@
         ]
       },
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -1371,6 +1385,8 @@
         ]
       },
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -1523,6 +1539,8 @@
         ]
       },
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLES3": "1",
         "SHADER_API_GLES30": "1",
         "SHADER_API_MOBILE": "1",
@@ -1698,6 +1716,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLES3": "1",
         "SHADER_API_MOBILE": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -1873,6 +1893,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLES3": "1",
         "SHADER_API_MOBILE": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -2031,6 +2053,8 @@
         ]
       },
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -2186,6 +2210,8 @@
         ]
       },
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -2334,6 +2360,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "UNITY_ENABLE_REFLECTION_BUFFERS": "1",
@@ -2479,6 +2507,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_METAL": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -2620,6 +2650,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "UNITY_ENABLE_REFLECTION_BUFFERS": "1",
@@ -2765,6 +2797,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
         "UNITY_ENABLE_REFLECTION_BUFFERS": "1",
@@ -2930,6 +2964,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_PS4": "1",
         "SHADER_API_PSSL": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -3109,6 +3145,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_PS5": "1",
         "SHADER_API_PSSL": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -3312,6 +3350,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLCORE": "1",
         "SHADER_API_SWITCH": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -3496,6 +3536,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLCORE": "1",
         "SHADER_API_SWITCH2": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -3656,6 +3698,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "UNITY_ENABLE_REFLECTION_BUFFERS": "1",
@@ -3844,6 +3888,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -4008,6 +4054,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -4191,6 +4239,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -4379,6 +4429,8 @@
       "fragmentMeasured": null,
       "vertexFragmentDiff": null,
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "UNITY_ENABLE_REFLECTION_BUFFERS": "1",
@@ -4544,6 +4596,8 @@
       "fragmentMeasured": "preprocess",
       "vertexFragmentDiff": {},
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -4711,6 +4765,8 @@
         ]
       },
       "base": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_WEBGPU": "1",
         "UNITY_ENABLE_DETAIL_NORMALMAP": "1",
@@ -4849,6 +4905,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -4880,7 +4938,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -4889,6 +4947,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -4920,7 +4980,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -4929,6 +4989,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -4961,7 +5023,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -4970,6 +5032,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5002,7 +5066,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5011,6 +5075,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5046,7 +5112,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5055,6 +5121,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5090,7 +5158,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5099,6 +5167,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5136,7 +5206,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5145,6 +5215,8 @@
       "shaderTarget": 50,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5182,7 +5254,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5191,6 +5263,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5228,7 +5302,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5237,6 +5311,8 @@
       "shaderTarget": 50,
       "stage": "hull",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5274,7 +5350,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5283,6 +5359,8 @@
       "shaderTarget": 50,
       "stage": "domain",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -5320,7 +5398,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5329,6 +5407,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5366,7 +5446,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5375,6 +5455,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5412,7 +5494,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5421,6 +5503,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5459,7 +5543,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5468,6 +5552,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5506,7 +5592,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5515,6 +5601,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5553,7 +5641,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5562,6 +5650,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5600,7 +5690,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5609,6 +5699,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5647,7 +5739,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5656,6 +5748,8 @@
       "shaderTarget": 50,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5694,7 +5788,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5703,6 +5797,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5741,7 +5837,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5750,6 +5846,8 @@
       "shaderTarget": 50,
       "stage": "hull",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5788,7 +5886,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5797,6 +5895,8 @@
       "shaderTarget": 50,
       "stage": "domain",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -5835,7 +5935,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5844,6 +5944,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -5874,7 +5976,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5883,6 +5985,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -5913,7 +6017,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5922,6 +6026,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -5953,7 +6059,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -5962,6 +6068,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -5993,7 +6101,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6002,6 +6110,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6033,7 +6143,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6042,6 +6152,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6073,7 +6185,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6082,6 +6194,8 @@
       "shaderTarget": 50,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6116,7 +6230,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6125,6 +6239,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6159,7 +6275,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6168,6 +6284,8 @@
       "shaderTarget": 50,
       "stage": "hull",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6202,7 +6320,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6211,6 +6329,8 @@
       "shaderTarget": 50,
       "stage": "domain",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6245,7 +6365,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6254,6 +6374,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6288,7 +6410,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6297,6 +6419,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6324,7 +6448,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6333,6 +6457,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6361,7 +6487,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6370,6 +6496,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6401,7 +6529,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6410,6 +6538,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6444,7 +6574,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6453,6 +6583,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6480,7 +6612,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6489,6 +6621,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6517,7 +6651,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6526,6 +6660,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6557,7 +6693,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6566,6 +6702,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6600,7 +6738,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6609,6 +6747,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6639,7 +6779,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6648,6 +6788,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6678,7 +6820,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6687,6 +6829,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6718,7 +6862,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6727,6 +6871,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6758,7 +6904,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6767,6 +6913,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6798,7 +6946,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6807,6 +6955,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6838,7 +6988,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6847,6 +6997,8 @@
       "shaderTarget": 50,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6881,7 +7033,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6890,6 +7042,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6924,7 +7078,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6933,6 +7087,8 @@
       "shaderTarget": 50,
       "stage": "hull",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -6967,7 +7123,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -6976,6 +7132,8 @@
       "shaderTarget": 50,
       "stage": "domain",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7010,7 +7168,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7019,6 +7177,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7053,7 +7213,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7062,6 +7222,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7089,7 +7251,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7098,6 +7260,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7126,7 +7290,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7135,6 +7299,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7166,7 +7332,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7175,6 +7341,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLCORE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7209,7 +7377,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7218,6 +7386,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7247,7 +7417,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7256,6 +7426,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7285,7 +7457,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7294,6 +7466,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7324,7 +7498,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7333,6 +7507,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7363,7 +7539,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7372,6 +7548,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7402,7 +7580,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7411,6 +7589,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7441,7 +7621,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7450,6 +7630,8 @@
       "shaderTarget": 50,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7483,7 +7665,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7492,6 +7674,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7525,7 +7709,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7534,6 +7718,8 @@
       "shaderTarget": 50,
       "stage": "hull",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7567,7 +7753,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7576,6 +7762,8 @@
       "shaderTarget": 50,
       "stage": "domain",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7609,7 +7797,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7618,6 +7806,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_MOBILE": "1",
         "SHADER_API_VULKAN": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7651,7 +7841,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7660,6 +7850,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLES3": "1",
         "SHADER_API_GLES30": "1",
         "SHADER_API_MOBILE": "1",
@@ -7688,7 +7880,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7697,6 +7889,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLES3": "1",
         "SHADER_API_GLES30": "1",
         "SHADER_API_MOBILE": "1",
@@ -7726,7 +7920,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7735,6 +7929,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLES3": "1",
         "SHADER_API_GLES30": "1",
         "SHADER_API_MOBILE": "1",
@@ -7767,7 +7963,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7776,6 +7972,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_GLES3": "1",
         "SHADER_API_GLES30": "1",
         "SHADER_API_MOBILE": "1",
@@ -7811,7 +8009,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7820,6 +8018,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7848,7 +8048,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7857,6 +8057,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7885,7 +8087,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7894,6 +8096,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7923,7 +8127,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7932,6 +8136,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7961,7 +8167,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -7970,6 +8176,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -7999,7 +8207,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8008,6 +8216,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8037,7 +8247,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8046,6 +8256,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8077,7 +8289,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8086,6 +8298,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8117,7 +8331,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8126,6 +8340,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8158,7 +8374,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8167,6 +8383,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8199,7 +8417,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8208,6 +8426,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8240,7 +8460,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8249,6 +8469,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8281,7 +8503,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8290,6 +8512,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8318,7 +8542,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8327,6 +8551,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8355,7 +8581,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8364,6 +8590,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8393,7 +8621,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8402,6 +8630,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8431,7 +8661,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8440,6 +8670,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8469,7 +8701,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8478,6 +8710,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_API_MOBILE": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -8507,7 +8741,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8516,6 +8750,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
         "SHADER_AVAILABLE_COMPUTE": "1",
@@ -8546,7 +8782,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8555,6 +8791,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
         "SHADER_AVAILABLE_COMPUTE": "1",
@@ -8585,7 +8823,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8594,6 +8832,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
         "SHADER_AVAILABLE_COMPUTE": "1",
@@ -8625,7 +8865,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8634,6 +8874,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
         "SHADER_AVAILABLE_COMPUTE": "1",
@@ -8665,7 +8907,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8674,6 +8916,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
         "SHADER_AVAILABLE_COMPUTE": "1",
@@ -8705,7 +8949,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8714,6 +8958,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_METAL": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
         "SHADER_AVAILABLE_COMPUTE": "1",
@@ -8745,7 +8991,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8754,6 +9000,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -8781,7 +9029,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8790,6 +9038,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -8817,7 +9067,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8826,6 +9076,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -8854,7 +9106,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8863,6 +9115,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -8891,7 +9145,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8900,6 +9154,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -8931,7 +9187,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8940,6 +9196,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -8971,7 +9229,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -8980,6 +9238,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -9013,7 +9273,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9022,6 +9282,8 @@
       "shaderTarget": 50,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -9055,7 +9317,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9064,6 +9326,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -9097,7 +9361,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9106,6 +9370,8 @@
       "shaderTarget": 50,
       "stage": "hull",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -9139,7 +9405,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9148,6 +9414,8 @@
       "shaderTarget": 50,
       "stage": "domain",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX11": "1",
@@ -9181,7 +9449,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9190,6 +9458,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9223,7 +9493,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9232,6 +9502,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9265,7 +9537,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9274,6 +9546,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9308,7 +9582,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9317,6 +9591,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9351,7 +9627,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9360,6 +9636,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9394,7 +9672,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9403,6 +9681,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9437,7 +9717,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9446,6 +9726,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9480,7 +9762,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9489,6 +9771,8 @@
       "shaderTarget": 50,
       "stage": "fragment",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9523,7 +9807,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9532,6 +9816,8 @@
       "shaderTarget": 50,
       "stage": "geometry",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9566,7 +9852,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9575,6 +9861,8 @@
       "shaderTarget": 50,
       "stage": "hull",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9609,7 +9897,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9618,6 +9906,8 @@
       "shaderTarget": 50,
       "stage": "domain",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_D3D11": "1",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_DX12": "1",
@@ -9652,7 +9942,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9661,6 +9951,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -9688,7 +9980,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9697,6 +9989,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -9725,7 +10019,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9734,6 +10028,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -9765,7 +10061,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     },
     {
@@ -9774,6 +10070,8 @@
       "shaderTarget": 50,
       "stage": "vertex",
       "defines": {
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING": "(1 << 1)",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS": "(1 << 0)",
         "SHADER_API_DESKTOP": "1",
         "SHADER_API_GLES3": "1",
         "SHADER_AVAILABLE_2DARRAY": "1",
@@ -9808,7 +10106,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60060011"
+        "UNITY_VERSION": "60070000"
       }
     }
   ],
@@ -9822,6 +10120,8 @@
     "FOG_LINEAR_KEYWORD_DECLARED",
     "INSTANCING_ON",
     "INSTANCING_ON_KEYWORD_DECLARED",
+    "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+    "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
     "PROCEDURAL_INSTANCING_ON",
     "PROCEDURAL_INSTANCING_ON_KEYWORD_DECLARED",
     "SHADER_API_D3D11",
@@ -9989,6 +10289,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10024,6 +10326,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10059,6 +10363,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10095,6 +10401,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10131,6 +10439,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10170,6 +10480,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10209,6 +10521,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10248,6 +10562,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10287,6 +10603,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10327,6 +10645,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10367,6 +10687,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10410,6 +10732,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX11",
@@ -10453,6 +10777,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10494,6 +10820,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10535,6 +10863,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10577,6 +10907,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10619,6 +10951,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10661,6 +10995,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10703,6 +11039,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10748,6 +11086,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10793,6 +11133,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10839,6 +11181,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10885,6 +11229,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10931,6 +11277,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_D3D11",
         "SHADER_API_DESKTOP",
         "SHADER_API_DX12",
@@ -10977,6 +11325,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11012,6 +11362,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11047,6 +11399,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11083,6 +11437,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11119,6 +11475,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11158,6 +11516,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11197,6 +11557,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11232,6 +11594,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11267,6 +11631,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11303,6 +11669,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11339,6 +11707,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11378,6 +11748,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLCORE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11417,6 +11789,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_GLES3",
         "SHADER_API_GLES30",
         "SHADER_API_MOBILE",
@@ -11453,6 +11827,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_GLES3",
         "SHADER_API_GLES30",
         "SHADER_API_MOBILE",
@@ -11489,6 +11865,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_GLES3",
         "SHADER_API_GLES30",
         "SHADER_API_MOBILE",
@@ -11526,6 +11904,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_GLES3",
         "SHADER_API_GLES30",
         "SHADER_API_MOBILE",
@@ -11563,6 +11943,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_GLES3",
         "SHADER_API_GLES30",
         "SHADER_API_MOBILE",
@@ -11603,6 +11985,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_GLES3",
         "SHADER_API_GLES30",
         "SHADER_API_MOBILE",
@@ -11643,6 +12027,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11679,6 +12065,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11715,6 +12103,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11752,6 +12142,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11789,6 +12181,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11829,6 +12223,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11869,6 +12265,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11905,6 +12303,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11941,6 +12341,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -11978,6 +12380,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12015,6 +12419,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12055,6 +12461,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_GLES3",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12095,6 +12503,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12131,6 +12541,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12167,6 +12579,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12204,6 +12618,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12241,6 +12657,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12278,6 +12696,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12315,6 +12735,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12354,6 +12776,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12393,6 +12817,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12433,6 +12859,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12473,6 +12901,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12513,6 +12943,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12553,6 +12985,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12589,6 +13023,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12625,6 +13061,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12662,6 +13100,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12699,6 +13139,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12736,6 +13178,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_API_MOBILE",
         "SHADER_AVAILABLE_2DARRAY",
@@ -12773,6 +13217,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
         "SHADER_AVAILABLE_COMPUTE",
@@ -12811,6 +13257,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
         "SHADER_AVAILABLE_COMPUTE",
@@ -12849,6 +13297,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
         "SHADER_AVAILABLE_COMPUTE",
@@ -12888,6 +13338,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
         "SHADER_AVAILABLE_COMPUTE",
@@ -12927,6 +13379,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
         "SHADER_AVAILABLE_COMPUTE",
@@ -12966,6 +13420,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_METAL",
         "SHADER_AVAILABLE_2DARRAY",
         "SHADER_AVAILABLE_COMPUTE",
@@ -13005,6 +13461,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_MOBILE",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13042,6 +13500,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_MOBILE",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13079,6 +13539,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_MOBILE",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13117,6 +13579,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_MOBILE",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13155,6 +13619,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_MOBILE",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13193,6 +13659,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_MOBILE",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13231,6 +13699,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13269,6 +13739,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13307,6 +13779,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13346,6 +13820,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13385,6 +13861,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13424,6 +13902,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13463,6 +13943,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13501,6 +13983,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13539,6 +14023,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13578,6 +14064,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13617,6 +14105,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13656,6 +14146,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_VULKAN",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13695,6 +14187,8 @@
       "shaderTarget": 25,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_WEBGPU",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13733,6 +14227,8 @@
       "shaderTarget": 25,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_WEBGPU",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13771,6 +14267,8 @@
       "shaderTarget": 35,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_WEBGPU",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13810,6 +14308,8 @@
       "shaderTarget": 35,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_WEBGPU",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13849,6 +14349,8 @@
       "shaderTarget": 45,
       "stage": "fragment",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_WEBGPU",
         "SHADER_AVAILABLE_2DARRAY",
@@ -13888,6 +14390,8 @@
       "shaderTarget": 45,
       "stage": "vertex",
       "names": [
+        "KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING",
+        "KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS",
         "SHADER_API_DESKTOP",
         "SHADER_API_WEBGPU",
         "SHADER_AVAILABLE_2DARRAY",

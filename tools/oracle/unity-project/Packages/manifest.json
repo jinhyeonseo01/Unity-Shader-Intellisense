@@ -1,5 +1,8 @@
 {
   "dependencies": {
-    "com.unity.render-pipelines.universal": "17.6.0"
+    "com.unity.render-pipelines.universal": "17.7.0",
+    "com.unity.modules.localizationruntime": "1.0.0",
+    "com.unity.modules.smartstrings": "1.0.0",
+    "com.unity.modules.spritemask": "1.0.0"
   }
 }

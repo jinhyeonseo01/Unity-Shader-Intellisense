@@ -29,7 +29,9 @@ function argValue(name, fallback) {
 const rawRoot = path.join(outputRoot, argValue("--raw", "raw"));
 const outPath = path.resolve(repoRoot, argValue("--out", path.join("tools", "checks", "oracle", "preprocess", "oracle.json")));
 
-const PACKAGE_ALIASES = [
+// Package name -> file id alias, for the packages Unity reports in oracle
+// output. check-oracle.mjs reads the same list.
+export const PACKAGE_ALIASES = [
   ["com.unity.render-pipelines.universal-config", "<URP_CONFIG>"],
   ["com.unity.render-pipelines.universal", "<URP>"],
   ["com.unity.render-pipelines.core", "<CORE>"],
