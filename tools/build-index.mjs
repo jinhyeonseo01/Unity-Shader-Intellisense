@@ -67,8 +67,9 @@ const inputFingerprint = isTaskWorker() ? null : indexFingerprint();
 const source = JSON.parse(fs.readFileSync(path.join(repoRoot, "Packages", "UNITY_PACKAGE_SOURCE.json"), "utf8"));
 const urpVersion = source.packages.find((p) => p.name === "com.unity.render-pipelines.universal").version;
 const v5Root = path.join(repoRoot, "public", "generated", "v5");
-const STAGING = ".building";
-let outDir = path.join(v5Root, STAGING);
+// The build is staged outside the tree a running dev server watches: on
+// Windows a watched folder cannot be renamed, and publishing renames it.
+let outDir = path.join(repoRoot, "node_modules", ".cache", "index-v5-building");
 let defaultOutput = true;
 for (let i = 2; i < process.argv.length; i += 1) {
   if (process.argv[i] === "--out") {

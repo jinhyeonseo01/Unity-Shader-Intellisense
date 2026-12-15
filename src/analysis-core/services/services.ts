@@ -6,7 +6,7 @@ import type { Location, PreprocessResult } from "../preprocess/preprocessor";
 import { symbolTitle, type SymbolTitle, type TitleParam, type TitleSpan } from "./symbol-title";
 import type { TranslationUnitAst } from "../hlsl/ast";
 import type { SourceFile } from "../text/source-file";
-import { bindBodyNames, bindMacros, bindUnit, type BindResult, type BodyNameOccurrence, type BoundSymbol, type MacroSymbol } from "../bind/binder";
+import { bindBodyNames, bindMacros, bindUnit, tokenLocation, visibleSymbols, type BindResult, type BodyNameOccurrence, type BoundSymbol, type MacroSymbol } from "../bind/binder";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseHlsl } from "../hlsl/parser";
 import { typeToString, type Type } from "../types/type";
@@ -72,6 +72,8 @@ export class UnitServices {
   private readonly occurrenceByToken = new Map<number, string>();
   private readonly referencesBySymbol = new Map<string, number[]>();
   private readonly bodyNamesBySymbol = new Map<string, Location[]>();
+  // Each file's tokens in the unit (at their macro invocation when expanded), by position.
+  private readonly tokensByFile = new Map<string, Array<{ start: number; token: number }>>();
 
   constructor(unit: AnalyzedUnit) {
     this.unit = unit;
@@ -140,6 +142,42 @@ export class UnitServices {
     }
     const id = e.token !== undefined ? this.occurrenceByToken.get(e.token) : undefined;
     return { symbol: id ? this.unit.bound.symbols.get(id) : undefined, token: e.token };
+  }
+
+  /**
+   * The unit token just before `offset` in `fileId`: the token before the
+   * first token of the file that starts at or after `offset` (so a word being
+   * typed is its own token before). After the file's last token, or in a file
+   * that put no tokens in the unit, the unit's last token.
+   */
+  tokenBefore(fileId: string, offset: number): number {
+    const list = this.fileTokens(fileId);
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].start < offset) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < list.length ? list[lo].token - 1 : this.unit.result.tokens.length - 1;
+  }
+
+  /** The symbols visible at `offset` (`visibleSymbols`): locals declared before it, then globals. */
+  visibleAt(fileId: string, offset: number): BoundSymbol[] {
+    return visibleSymbols(this.unit.bound, this.tokenBefore(fileId, offset));
+  }
+
+  private fileTokens(fileId: string): Array<{ start: number; token: number }> {
+    if (this.tokensByFile.size === 0) {
+      this.unit.result.tokens.forEach((t, token) => {
+        const location = tokenLocation(t);
+        const list = this.tokensByFile.get(location.fileId) ?? [];
+        list.push({ start: location.start, token });
+        this.tokensByFile.set(location.fileId, list);
+      });
+      for (const list of this.tokensByFile.values()) list.sort((a, b) => a.start - b.start || a.token - b.token);
+    }
+    return this.tokensByFile.get(fileId) ?? [];
   }
 
   /** The value type the binder gave the identifier written at `offset` (a variable, a member, a call's result). */

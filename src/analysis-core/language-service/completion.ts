@@ -1,56 +1,221 @@
-// Completion at a position of an analyzed unit: the members of the name
-// before a `.`, else the unit's names, macros and intrinsics that start with
-// the word before the cursor.
+// Completion at a position of an analyzed unit. What fits there comes from
+// the unit's tokens before the word being typed, not from the line's text:
+// - after `.`: the members of the object's type as the binder typed it, so
+//   `a.b.`, `arr[i].` and `GetMainLight().` work alike;
+// - a type position (after a modifier, in a function declaration's
+//   parameter list, a template argument): type names only;
+// - a declaration's name (after a type): nothing, the name is new;
+// - the start of a declaration at file scope or in a struct: type names,
+//   macros and declaration keywords;
+// - elsewhere: the names visible at the cursor (the binder's scope tree:
+//   another function's locals are not), type names, macros, intrinsics and
+//   keywords.
+// The word typed so far narrows the list only to labels holding its letters
+// in order (any case); the editor matches and ranks, and `sortText` puts the
+// nearest names first.
 
+import { scopeAt, tokenLocation, type BoundSymbol } from "../bind/binder";
 import type { UnitServices } from "../services/services";
-import { typeToString } from "../types/type";
+import { OBJECT_TYPE_RE, parseNumericTypeName, typeToString, type Type } from "../types/type";
 import { intrinsicNames } from "../types/builtins";
 import { methodNames } from "../types/builtin-signatures";
 
-export type CompletionItem = { label: string; kind: string; detail: string };
+export type CompletionItem = { label: string; kind: string; detail: string; sortText: string };
 
-const set4 = (n: number, letters: string) => letters.slice(0, n);
+const SCALAR_TYPES = ["bool", "int", "uint", "half", "float", "double", "min16float", "min10float", "min16int", "min12int", "min16uint"];
+const SIZES = [1, 2, 3, 4];
+const NUMERIC_TYPES = SCALAR_TYPES.flatMap((s) => [s, ...SIZES.map((n) => `${s}${n}`), ...SIZES.flatMap((r) => SIZES.map((c) => `${s}${r}x${c}`))]);
+const OBJECT_TYPES = [
+  "Texture1D", "Texture1DArray", "Texture2D", "Texture2DArray", "Texture3D", "TextureCube", "TextureCubeArray", "Texture2DMS", "Texture2DMSArray",
+  "RWTexture1D", "RWTexture1DArray", "RWTexture2D", "RWTexture2DArray", "RWTexture3D",
+  "Buffer", "RWBuffer", "StructuredBuffer", "RWStructuredBuffer", "ByteAddressBuffer", "RWByteAddressBuffer",
+  "AppendStructuredBuffer", "ConsumeStructuredBuffer", "ConstantBuffer",
+  "SamplerState", "SamplerComparisonState", "sampler", "sampler2D", "sampler3D", "samplerCUBE",
+];
+const OTHER_TYPES = ["void", "vector", "matrix"];
+
+const MODIFIERS = new Set([
+  "in", "out", "inout", "uniform", "static", "const", "extern", "volatile", "precise", "shared", "groupshared",
+  "nointerpolation", "linear", "centroid", "noperspective", "sample", "row_major", "column_major", "inline",
+  "snorm", "unorm", "globallycoherent",
+]);
+const PARAMETER_KEYWORDS = ["in", "out", "inout", "uniform", "const"];
+const DECLARATION_KEYWORDS = ["struct", "cbuffer", "tbuffer", "typedef", "static", "const", "uniform", "groupshared", "inline", "namespace"];
+const STATEMENT_KEYWORDS = ["if", "else", "for", "while", "do", "switch", "case", "default", "return", "break", "continue", "discard", "static", "const", "struct", "typedef"];
+const EXPRESSION_KEYWORDS = ["true", "false"];
+
+// Lower sorts first: the names nearest the cursor, then the unit's, then the language's.
+const RANK = { local: "0", member: "0", method: "1", global: "1", function: "2", userType: "3", typeMacro: "4", builtinType: "5", macro: "6", intrinsic: "7", keyword: "8" };
+
+type Context = "member" | "type" | "parameter" | "name" | "declaration" | "statement" | "expression";
 
 export function completionsAt(services: UnitServices, fileId: string, line: number, col: number): CompletionItem[] {
   const file = services.unit.result.files.get(fileId);
   if (!file) return [];
-  const before = file.lineText(line).slice(0, Math.max(0, col - 1));
-  const cursor = file.offsetOf({ line, col });
-  const symbols = [...services.unit.bound.symbols.values()];
+  const word = /[A-Za-z_][A-Za-z0-9_]*$/.exec(file.lineText(line).slice(0, Math.max(0, col - 1)))?.[0] ?? "";
+  const wordStart = file.offsetOf({ line, col }) - word.length;
+  const tokens = services.unit.result.tokens;
+  const before = services.tokenBefore(fileId, wordStart);
+  const visible = services.visibleAt(fileId, wordStart);
+  const types = typeNames(services, visible);
+
+  // The token before the word answers only when nothing but space lies
+  // between them (code in an inactive `#if` branch has no tokens).
+  const previous = before >= 0 ? tokens[before] : null;
+  const location = previous ? tokenLocation(previous) : null;
+  const adjacent = !!location && location.fileId === fileId && location.end <= wordStart && /^\s*$/.test(file.text.slice(location.end, wordStart));
+  const lastChar = /(\S)\s*$/.exec(file.text.slice(0, wordStart))?.[1] ?? "";
+
   const out = new Map<string, CompletionItem>();
-  const add = (label: string, kind: string, detail: string) => { if (!out.has(label)) out.set(label, { label, kind, detail }); };
-  const member = /([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*([A-Za-z_0-9]*)$/.exec(before);
-  if (member) {
-    // nearest declaration of the object name visible at the cursor
-    const candidates = symbols.filter((s) => s.name === member[1] && s.kind !== "function" && s.kind !== "struct"
-      && (s.location.fileId !== fileId || s.location.start < cursor));
-    const decl = candidates.sort((a, b) => (a.location.fileId === fileId ? 1 : 0) - (b.location.fileId === fileId ? 1 : 0) || a.location.start - b.location.start).pop();
-    let type = decl?.type;
-    while (type && type.k === "array") type = type.elem;
-    if (type?.k === "struct") {
-      for (const s of symbols) {
-        if (s.container === type.symbolId && (s.kind === "field" || s.kind === "function")) add(s.name, s.kind === "field" ? "field" : "method", `${typeToString(s.type)}${s.params ? `(${s.params.labels.join(", ")})` : ""}`);
-      }
-    } else if (type && (type.k === "vector" || type.k === "scalar")) {
-      const n = type.k === "vector" ? type.n : 1;
-      for (const set of ["xyzw", "rgba"]) for (let k = 0; k < n; k += 1) add(set[k], "field", type.base);
-      add(set4(n, "xyzw"), "field", typeToString(type));
-    } else if (type?.k === "object") {
-      // Only the methods this type has (no `Sample` on an RW texture), with the first overload's parameters.
-      for (const { name, first } of methodNames(type)) add(name, "method", `${first.head.split(" ")[0]}(${first.params.join(", ")})`);
+  const add = (label: string, kind: string, detail: string, sortText: string) => {
+    if (!out.has(label) && matches(label, word)) out.set(label, { label, kind, detail, sortText });
+  };
+
+  const context: Context = !adjacent
+    ? (lastChar === "." ? "member" : "expression")
+    : contextOf(services, before, types);
+  if (context === "member") {
+    const objectType = adjacent ? services.unit.bound.memberObjects.get(before) : undefined;
+    if (objectType) addMembers(services, objectType, add);
+    return [...out.values()];
+  }
+  if (context === "name") return [];
+  if (context === "type" || context === "parameter" || context === "declaration") {
+    addTypes(types, add);
+    if (context === "parameter") PARAMETER_KEYWORDS.forEach((k) => add(k, "keyword", "", RANK.keyword));
+    if (context === "declaration") {
+      addMacros(services, add);
+      DECLARATION_KEYWORDS.forEach((k) => add(k, "keyword", "", RANK.keyword));
     }
-    return [...out.values()].filter((c) => c.label.toLowerCase().startsWith(member[2].toLowerCase())).slice(0, 200);
+    return [...out.values()];
   }
-  const prefix = /([A-Za-z_][A-Za-z0-9_]*)$/.exec(before)?.[1] ?? "";
-  const lower = prefix.toLowerCase();
-  for (const s of symbols) {
-    if (!s.name.toLowerCase().startsWith(lower) || s.kind === "field") continue;
-    const local = s.id.includes("@");
-    if (local && (s.location.fileId !== fileId || s.location.start >= cursor)) continue;
-    if (s.kind === "function" && s.container) continue;
-    add(s.name, s.kind, s.kind === "function" ? `${typeToString(s.type)}(${s.params?.labels.join(", ") ?? ""})` : typeToString(s.type));
+  for (const s of visible) {
+    if (s.kind === "struct" || s.kind === "typedef" || s.kind === "cbuffer") continue;
+    const local = s.kind === "parameter" || s.kind === "field" || (s.kind === "variable" && s.container !== null);
+    const rank = local ? RANK.local : s.kind === "function" ? RANK.function : RANK.global;
+    add(s.name, s.kind, s.kind === "function" ? functionDetail(s) : typeToString(s.type), rank);
   }
-  for (const m of services.unit.macros.symbols.values()) if (m.name.toLowerCase().startsWith(lower)) add(m.name, "macro", "#define");
-  for (const n of intrinsicNames()) if (n.toLowerCase().startsWith(lower)) add(n, "function", "intrinsic");
-  return [...out.values()].slice(0, 300);
+  addTypes(types, add);
+  addMacros(services, add);
+  for (const n of intrinsicNames()) add(n, "function", "intrinsic", RANK.intrinsic);
+  (context === "statement" ? STATEMENT_KEYWORDS : []).concat(EXPRESSION_KEYWORDS).forEach((k) => add(k, "keyword", "", RANK.keyword));
+  return [...out.values()];
+}
+
+// The letters of `word` appear in `label` in order, ignoring case.
+function matches(label: string, word: string): boolean {
+  if (!word) return true;
+  const lower = label.toLowerCase();
+  let at = 0;
+  for (const ch of word.toLowerCase()) {
+    at = lower.indexOf(ch, at);
+    if (at < 0) return false;
+    at += 1;
+  }
+  return true;
+}
+
+type TypeNames = { user: BoundSymbol[]; macros: Map<string, string>; all: Set<string> };
+
+// Type names usable at the cursor: the builtin ones, the visible structs and
+// typedefs, and object-like macros that stand for a type (`real3`, `half`).
+function typeNames(services: UnitServices, visible: readonly BoundSymbol[]): TypeNames {
+  const user = visible.filter((s) => s.kind === "struct" || s.kind === "typedef");
+  const all = new Set<string>([...NUMERIC_TYPES, ...OBJECT_TYPES, ...OTHER_TYPES, ...user.map((s) => s.name)]);
+  const isType = (name: string) => all.has(name) || parseNumericTypeName(name) !== null || OBJECT_TYPE_RE.test(name);
+  const macros = new Map<string, string>();
+  // A macro may name another type macro; a few rounds reach every chain.
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const def of services.unit.result.macroDefinitions) {
+      if (def.params !== null || def.body.length !== 1 || macros.has(def.name) || !isType(def.body[0].text)) continue;
+      macros.set(def.name, def.body[0].text);
+      all.add(def.name);
+      changed = true;
+    }
+  }
+  return { user, macros, all };
+}
+
+const isTemplateType = (name: string) => OBJECT_TYPE_RE.test(name) || name === "vector" || name === "matrix";
+
+function contextOf(services: UnitServices, before: number, types: TypeNames): Context {
+  const tokens = services.unit.result.tokens;
+  const text = (i: number) => (i >= 0 ? tokens[i].text : "");
+  const isTypeToken = (i: number) => i >= 0 && (types.all.has(text(i)) || parseNumericTypeName(text(i)) !== null || OBJECT_TYPE_RE.test(text(i)) || text(i) === ">");
+  const t = text(before);
+  if (t === ".") return "member";
+  if (MODIFIERS.has(t)) return "type";
+  if (t === "<" && isTemplateType(text(before - 1))) return "type";
+  if (t === "(" || t === ",") {
+    const open = openParen(services, before);
+    // `Type name(`: a function's parameter list, at file scope (a call is in a body).
+    if (open !== null && tokens[open - 1]?.kind === "identifier" && isTypeToken(open - 2) && scopeAt(services.unit.bound, open) === 0) return "parameter";
+    return "expression";
+  }
+  if (t === "typedef") return "type";
+  if (["struct", "cbuffer", "tbuffer", "namespace"].includes(t)) return "name";
+  if (tokens[before]?.kind === "identifier" && isTypeToken(before)) return "name";
+  const blockStart = t === "{" && !["=", ",", "{"].includes(text(before - 1));
+  if (before < 0 || t === ";" || t === "}" || blockStart) {
+    return scopeAt(services.unit.bound, before) === 0 ? "declaration" : "statement";
+  }
+  return "expression";
+}
+
+// The `(` that the token at `from` is inside of; null past a statement or block boundary.
+function openParen(services: UnitServices, from: number): number | null {
+  const tokens = services.unit.result.tokens;
+  let depth = 0;
+  for (let i = from; i >= 0; i -= 1) {
+    const t = tokens[i].text;
+    if (t === ")") depth += 1;
+    else if (t === "(") {
+      if (depth === 0) return i;
+      depth -= 1;
+    } else if (t === ";" || t === "{" || t === "}") return null;
+  }
+  return null;
+}
+
+type Add = (label: string, kind: string, detail: string, sortText: string) => void;
+
+function functionDetail(s: BoundSymbol): string {
+  return `${typeToString(s.type)}(${s.params?.labels.join(", ") ?? ""})`;
+}
+
+function addMembers(services: UnitServices, type: Type, add: Add): void {
+  if (type.k === "struct") {
+    for (const s of services.unit.bound.symbols.values()) {
+      if (s.container !== type.symbolId) continue;
+      if (s.kind === "field") add(s.name, "field", typeToString(s.type), RANK.member);
+      else if (s.kind === "function") add(s.name, "method", functionDetail(s), RANK.method);
+    }
+  } else if (type.k === "vector" || type.k === "scalar") {
+    const n = type.k === "vector" ? type.n : 1;
+    for (const set of ["xyzw", "rgba"]) for (let k = 0; k < n; k += 1) add(set[k], "field", type.base, RANK.member);
+    add("xyzw".slice(0, n), "field", typeToString(type), RANK.member);
+  } else if (type.k === "matrix") {
+    for (let r = 0; r < type.rows; r += 1) {
+      for (let c = 0; c < type.cols; c += 1) {
+        add(`_m${r}${c}`, "field", type.base, RANK.member);
+        add(`_${r + 1}${c + 1}`, "field", type.base, RANK.member);
+      }
+    }
+  } else if (type.k === "object") {
+    // Only the methods this type has (no `Sample` on an RW texture), with the first overload's parameters.
+    for (const { name, first } of methodNames(type)) add(name, "method", `${first.head.split(" ")[0]}(${first.params.join(", ")})`, RANK.method);
+  }
+}
+
+function addTypes(types: TypeNames, add: Add): void {
+  for (const s of types.user) add(s.name, s.kind, s.kind === "typedef" ? typeToString(s.type) : "struct", RANK.userType);
+  for (const [name, target] of types.macros) add(name, "type", `#define ${name} ${target}`, RANK.typeMacro);
+  for (const name of [...NUMERIC_TYPES, ...OBJECT_TYPES, ...OTHER_TYPES]) add(name, "type", "", RANK.builtinType);
+}
+
+function addMacros(services: UnitServices, add: Add): void {
+  for (const m of services.unit.macros.symbols.values()) {
+    add(m.name, "macro", m.directive ? `#pragma ${m.directive}` : m.functionLike ? `#define ${m.name}(...)` : "#define", RANK.macro);
+  }
 }

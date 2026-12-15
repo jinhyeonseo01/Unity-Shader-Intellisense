@@ -43,7 +43,7 @@ provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질
 | 참조 찾기 | xref 역색인 | 워커 |
 | hover | 첫 줄은 선언 제목(`symbolTitle`). Monaco는 hover 코드 블록을 그 언어의 토크나이저로만 칠하고, 문법은 구조체 이름을 다른 이름과 구별하지 못한다. 그래서 제목과 오버로드 목록은 `hlsl-hover` 코드 블록으로 보낸다. 이 언어(`language/monaco-languages.ts` `HOVER_CODE_LANGUAGE`)는 HLSL 문법 토큰 위에 분석기가 표시한 타입 위치(`titleTypes`, 구조체 이름 포함)를 `type`으로 덮는다. 코드 블록 모양(편집기 글꼴, 배경 없음)과 색은 다른 코드 블록과 같다. 그다음 선언 위 주석(문서 주석), 선언 위치, 프로파일이 건너뛰는 `#define`, builtin 설명, 버려진 매크로 인자의 효과 있는 정의. 함수는 모든 오버로드 | 같음 |
 | 시그니처 도움말 | — | 워커(호출의 오버로드와 이미 쓴 인자 타입) |
-| 자동 완성 | — | 워커(스코프·타입 인식) |
+| 자동 완성 | — | 워커: 위치의 문맥(멤버, 타입 자리, 선언 시작, 식)과 스코프 트리로 고른 후보와 정렬 순서(ANALYSIS_AND_INDEX.md §2) |
 | 아웃라인 | 지금 프로파일의 심볼, `.shader`는 SubShader·Pass 구조 | 같음 |
 | 진단(마커) | — | 파일 뷰의 진단 |
 | 시맨틱 토큰·흐림 | [HIGHLIGHTING.md](HIGHLIGHTING.md) | 같음 |

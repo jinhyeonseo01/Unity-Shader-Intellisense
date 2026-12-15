@@ -23,6 +23,13 @@ const BINARY_PRECEDENCE: Record<string, number> = {
   "<": 7, ">": 7, "<=": 7, ">=": 7, "<<": 8, ">>": 8, "+": 9, "-": 9, "*": 10, "/": 10, "%": 10,
 };
 const ASSIGN_OPS = new Set(["=", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "&=", "|=", "^="]);
+// Words that cannot name a member: after `a.` they start the next statement
+// (the member name is still being typed). Numeric type names (`float3`) cannot
+// either; object type names can (`tex.Texture`).
+const NOT_MEMBER_NAMES = new Set([
+  "return", "if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "discard",
+  "struct", "typedef", "cbuffer", "tbuffer", "static", "const", "uniform", "in", "out", "inout", "true", "false",
+]);
 
 export function isBuiltinTypeName(name: string): boolean {
   return SCALAR_RE.test(name) || OBJECT_RE.test(name);
@@ -301,7 +308,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       }
       break;
     }
-    if (!expect(";")) return null;
+    // Without its `;` (code being typed) the declaration still declares its
+    // names; the next statement starts where it stopped.
+    expect(";");
     return { kind: "VarDecl", modifiers, type, declarators, ...span(first) };
   }
 
@@ -720,14 +729,17 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         const args = parseArgs();
         expr = { kind: "Call", callee: expr, args, ...span(first) };
       } else if (at(".")) {
+        const dotToken = pos;
         pos += 1;
         const nameTok = peek();
-        if (!nameTok || nameTok.kind !== "identifier") {
+        if (!nameTok || nameTok.kind !== "identifier" || NOT_MEMBER_NAMES.has(nameTok.text) || SCALAR_RE.test(nameTok.text)) {
+          // Kept as a member with no name, so the binder still types the
+          // object: completion after `a.` asks for that type.
           error("expected member name");
-          return expr;
+          return { kind: "Member", object: expr, name: "", token: dotToken, dotToken, ...span(first) };
         }
         pos += 1;
-        expr = { kind: "Member", object: expr, name: nameTok.text, token: pos - 1, ...span(first) };
+        expr = { kind: "Member", object: expr, name: nameTok.text, token: pos - 1, dotToken, ...span(first) };
       } else if (at("[")) {
         pos += 1;
         const index = parseExpression();

@@ -61,7 +61,9 @@ export type Expr =
   | (Span & { kind: "Ternary"; cond: Expr; then: Expr; else: Expr })
   | (Span & { kind: "Call"; callee: Expr; args: Expr[] })
   | (Span & { kind: "Constructor"; type: TypeRef; args: Expr[] })
-  | (Span & { kind: "Member"; object: Expr; name: string; token: number })
+  // `dotToken`: the `.`; `token`: the member name, or the `.` when the name is
+  // missing (`name` is then empty: code being typed, `a.` before completion).
+  | (Span & { kind: "Member"; object: Expr; name: string; token: number; dotToken: number })
   | (Span & { kind: "Index"; object: Expr; index: Expr })
   | (Span & { kind: "Cast"; type: TypeRef; operand: Expr })
   | (Span & { kind: "InitList"; items: Expr[] })

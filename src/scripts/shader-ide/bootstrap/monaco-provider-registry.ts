@@ -151,8 +151,8 @@ export function createMonacoProviderRegistry(
             const word = model.getWordUntilPosition(position);
             const range = new state.monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
             const K = state.monaco.languages.CompletionItemKind;
-            const kindOf: Record<string, number> = { function: K.Function, method: K.Method, field: K.Field, variable: K.Variable, parameter: K.Variable, struct: K.Struct, typedef: K.TypeParameter, cbuffer: K.Module, macro: K.Constant };
-            return { suggestions: core.map((c) => ({ label: c.label, kind: kindOf[c.kind] ?? K.Text, detail: c.detail, insertText: c.label, range })) };
+            const kindOf: Record<string, number> = { function: K.Function, method: K.Method, field: K.Field, variable: K.Variable, parameter: K.Variable, struct: K.Struct, typedef: K.TypeParameter, cbuffer: K.Module, macro: K.Constant, type: K.Class, keyword: K.Keyword };
+            return { suggestions: core.map((c) => ({ label: c.label, kind: kindOf[c.kind] ?? K.Text, detail: c.detail, sortText: c.sortText, insertText: c.label, range })) };
           }
           return { suggestions: [] };
         },
