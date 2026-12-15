@@ -24,7 +24,7 @@ import { ROW_HEIGHT, layoutNeighborhood, type GraphLayout } from "../../../src/s
 import { STRUCTURE_COLLAPSE_LIMIT, layoutStructure } from "../../../src/scripts/reference-graph/structure-layout";
 import { packageLineWith } from "../../../src/lib/package-lines";
 
-// The include graph model against the current Index v5 (public/generated/v5,
+// The include graph model against the current Index v6 (public/generated/v6,
 // current.json; `pnpm verify` brings it up to date first): measured counts, a `.shader`'s passes, the
 // preprocessing-order tree, and synthetic graphs for cycles and pass heads. The
 // counts are measured for the current packages; include lines are found by their
@@ -40,25 +40,25 @@ function assertEqual<T>(actual: T, expected: T, message: string): void {
   assert(a === e, `${message}: expected ${e}, got ${a}`);
 }
 
-const indexRoot = path.join(process.cwd(), "public", "generated", "v5");
+const indexRoot = path.join(process.cwd(), "public", "generated", "v6");
 const dataDir = path.join(indexRoot, (JSON.parse(fs.readFileSync(path.join(indexRoot, "current.json"), "utf8")) as { root: string }).root);
-type V5Manifest = {
+type V6Manifest = {
   files: Array<{ fileId: string; key: string; language: string }>;
   includeGraph: Array<[number, number, string, string, number, number]>;
 };
-const v5 = JSON.parse(fs.readFileSync(path.join(dataDir, "manifest.json"), "utf8")) as V5Manifest;
+const v6 = JSON.parse(fs.readFileSync(path.join(dataDir, "manifest.json"), "utf8")) as V6Manifest;
 
-// The viewer's manifest shape (index-v5-bridge `indexIncludeGraph`, bootstrap `loadManifest`).
+// The viewer's manifest shape (index-v6-bridge `indexIncludeGraph`, bootstrap `loadManifest`).
 function viewerManifest(): ReferenceGraphManifest {
   return {
-    files: v5.files.map((file) => ({
+    files: v6.files.map((file) => ({
       fileId: file.fileId,
       fileKey: file.key,
       displayPath: file.fileId,
       language: file.language === "shaderlab" ? "shaderlab" : "hlsl",
     })),
-    includeGraph: v5.includeGraph.map(([from, line, target, literal, col]) => ({
-      sourceFileId: v5.files[from]!.fileId,
+    includeGraph: v6.includeGraph.map(([from, line, target, literal, col]) => ({
+      sourceFileId: v6.files[from]!.fileId,
       target,
       range: { start: { line, col }, end: { line, col: col + literal.length } },
     })),
@@ -66,7 +66,7 @@ function viewerManifest(): ReferenceGraphManifest {
 }
 
 function structureRows(fileId: string): ShaderStructureRow[] {
-  const key = v5.files.find((file) => file.fileId === fileId)!.key;
+  const key = v6.files.find((file) => file.fileId === fileId)!.key;
   const unit = JSON.parse(fs.readFileSync(path.join(dataDir, "units", `${key}.json`), "utf8")) as {
     structure?: Array<[string, string, string, number, number, number, string | null]>;
   };
@@ -75,18 +75,18 @@ function structureRows(fileId: string): ShaderStructureRow[] {
     .map((row) => ({ kind: row[1] as "pass" | "subshader", name: row[2], lightMode: row[6] ?? null, line: row[3] }));
 }
 
-const URP = "<URP>/ShaderLibrary/";
-const LIT = "<URP>/Shaders/Lit.shader";
+const URP = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/";
+const LIT = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
 const LIGHTING = `${URP}Lighting.hlsl`;
 const short = (fileId: string): string => fileId.slice(fileId.lastIndexOf("/") + 1);
 
 // Counts taken straight from the manifest's include edges, without the model, so the
 // checks below follow the packages instead of fixed numbers.
-const fileIds = new Set(v5.files.map((file) => file.fileId));
+const fileIds = new Set(v6.files.map((file) => file.fileId));
 const rawLines = new Map<string, Array<[string, number]>>();
-for (const [from, line, target] of v5.includeGraph) {
+for (const [from, line, target] of v6.includeGraph) {
   if (!fileIds.has(target)) continue;
-  const source = v5.files[from]!.fileId;
+  const source = v6.files[from]!.fileId;
   rawLines.set(source, [...(rawLines.get(source) ?? []), [target, line]]);
 }
 const rawTargets = (fileId: string): Set<string> => new Set((rawLines.get(fileId) ?? []).map(([target]) => target));
@@ -120,7 +120,7 @@ const buildMs = performance.now() - started;
     links += list.length;
     redundant += list.filter((link) => link.redundant).length;
   }
-  assertEqual(graph.files.size, v5.files.length, "files");
+  assertEqual(graph.files.size, v6.files.length, "files");
   assertEqual(links, [...fileIds].reduce((n, fileId) => n + rawTargets(fileId).size, 0), "unique include links");
   assert(redundant > 0 && redundant < links, `redundant links: ${redundant}`);
   for (const list of graph.includes.values()) {
@@ -128,7 +128,7 @@ const buildMs = performance.now() - started;
       assert(list[i - 1]!.lines[0]! <= list[i]!.lines[0]!, `includes of ${list[i]!.source} are in line order`);
     }
   }
-  const core = "<URP>/ShaderLibrary/Core.hlsl";
+  const core = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl";
   assertEqual(includersOf(graph, core).length, [...fileIds].filter((fileId) => rawTargets(fileId).has(core)).length, "Core.hlsl includers");
 }
 
@@ -235,7 +235,7 @@ const buildMs = performance.now() - started;
 // ---- paths: why Random.hlsl is in Lit.shader ----
 {
   // The chain the preprocessor takes: from Random.hlsl up the files that first brought each in.
-  const target = "<CORE>/ShaderLibrary/Random.hlsl";
+  const target = "Packages/com.unity.render-pipelines.core/ShaderLibrary/Random.hlsl";
   const firstAt = new Map<string, string>();
   for (const entries of includeTree(graph, LIT).children.values()) {
     for (const entry of entries) if (entry.first) firstAt.set(entry.fileId, entry.firstAt.parent);
@@ -270,25 +270,25 @@ const buildMs = performance.now() - started;
   const file = (fileId: string) => ({ fileId, fileKey: fileId, displayPath: fileId, language: "hlsl" as const });
   const edge = (sourceFileId: string, target: string, line: number) => ({ sourceFileId, target, range: { start: { line, col: 1 }, end: { line, col: 2 } } });
   const g = buildIncludeGraph({
-    files: ["u", "a", "b", "c", "x"].map((id) => file(`<URP>/${id}.hlsl`)),
+    files: ["u", "a", "b", "c", "x"].map((id) => file(`Packages/com.unity.render-pipelines.universal/${id}.hlsl`)),
     includeGraph: [
-      edge("<URP>/u.hlsl", "<URP>/a.hlsl", 1),
-      edge("<URP>/u.hlsl", "<URP>/b.hlsl", 2),
-      edge("<URP>/u.hlsl", "<URP>/c.hlsl", 3),
-      edge("<URP>/u.hlsl", "<URP>/c.hlsl", 9),
-      edge("<URP>/a.hlsl", "<URP>/b.hlsl", 1),
-      edge("<URP>/b.hlsl", "<URP>/a.hlsl", 1),
-      edge("<URP>/a.hlsl", "<URP>/c.hlsl", 2),
-      edge("<URP>/u.hlsl", "<URP>/missing.hlsl", 4),
+      edge("Packages/com.unity.render-pipelines.universal/u.hlsl", "Packages/com.unity.render-pipelines.universal/a.hlsl", 1),
+      edge("Packages/com.unity.render-pipelines.universal/u.hlsl", "Packages/com.unity.render-pipelines.universal/b.hlsl", 2),
+      edge("Packages/com.unity.render-pipelines.universal/u.hlsl", "Packages/com.unity.render-pipelines.universal/c.hlsl", 3),
+      edge("Packages/com.unity.render-pipelines.universal/u.hlsl", "Packages/com.unity.render-pipelines.universal/c.hlsl", 9),
+      edge("Packages/com.unity.render-pipelines.universal/a.hlsl", "Packages/com.unity.render-pipelines.universal/b.hlsl", 1),
+      edge("Packages/com.unity.render-pipelines.universal/b.hlsl", "Packages/com.unity.render-pipelines.universal/a.hlsl", 1),
+      edge("Packages/com.unity.render-pipelines.universal/a.hlsl", "Packages/com.unity.render-pipelines.universal/c.hlsl", 2),
+      edge("Packages/com.unity.render-pipelines.universal/u.hlsl", "Packages/com.unity.render-pipelines.universal/missing.hlsl", 4),
     ],
   });
-  const redundant = (s: string, t: string) => includesOf(g, `<URP>/${s}.hlsl`).find((link) => link.target === `<URP>/${t}.hlsl`)!.redundant;
+  const redundant = (s: string, t: string) => includesOf(g, `Packages/com.unity.render-pipelines.universal/${s}.hlsl`).find((link) => link.target === `Packages/com.unity.render-pipelines.universal/${t}.hlsl`)!.redundant;
   assert(!redundant("u", "a") && !redundant("u", "b"), "a and b include each other: neither link of u is redundant");
   assert(redundant("u", "c"), "u → c is redundant through a");
-  assertEqual(includesOf(g, "<URP>/u.hlsl").find((link) => link.target === "<URP>/c.hlsl")!.lines, [3, 9], "two lines, one link");
-  assertEqual(includesOf(g, "<URP>/u.hlsl").length, 3, "a target that is not a file is dropped");
-  const view = neighborhood(g, "<URP>/a.hlsl", { down: 6, up: 6 });
-  assertEqual(view.columns.get("<URP>/b.hlsl"), 1, "a file on both sides keeps the includes side");
+  assertEqual(includesOf(g, "Packages/com.unity.render-pipelines.universal/u.hlsl").find((link) => link.target === "Packages/com.unity.render-pipelines.universal/c.hlsl")!.lines, [3, 9], "two lines, one link");
+  assertEqual(includesOf(g, "Packages/com.unity.render-pipelines.universal/u.hlsl").length, 3, "a target that is not a file is dropped");
+  const view = neighborhood(g, "Packages/com.unity.render-pipelines.universal/a.hlsl", { down: 6, up: 6 });
+  assertEqual(view.columns.get("Packages/com.unity.render-pipelines.universal/b.hlsl"), 1, "a file on both sides keeps the includes side");
 
   const passes = shaderPasses([
     { kind: "subshader", name: "SubShader 0", lightMode: null, line: 10 },
@@ -320,7 +320,7 @@ let structureMs = 0;
     }
     return found;
   };
-  for (const name of [LIT, LIGHTING, "<CORE>/ShaderLibrary/Common.hlsl", "<URP>/ShaderLibrary/Core.hlsl"]) {
+  for (const name of [LIT, LIGHTING, "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl", "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"]) {
     const view = neighborhood(graph, name, { down: DEFAULT_INCLUDES_DEPTH, up: DEFAULT_INCLUDERS_DEPTH });
     const layout = layoutNeighborhood(graph, view, { groupFolders: true, showRedundant: true, openGroups: new Set(), fullGroups: new Set(), measure });
     assertEqual(overlaps(layout), [], `${name}: neighbourhood rows do not overlap`);
@@ -367,7 +367,7 @@ let structureMs = 0;
   }
   const forward = layoutStructure(graph, LIT, { ...options, focusLines: new Set(shaderPasses(structureRows(LIT), includesOf(graph, LIT).flatMap((link) => link.lines))[0]!.lines) });
   assert(forward.subgraph.nodes.size < raw.nodes && forward.subgraph.nodes.size > 10, `one Pass draws fewer files (${forward.subgraph.nodes.size})`);
-  const common = layoutStructure(graph, "<CORE>/ShaderLibrary/Common.hlsl", { ...options, side: "up", groupFolders: true });
+  const common = layoutStructure(graph, "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl", { ...options, side: "up", groupFolders: true });
   assert(common.subgraph.nodes.size > STRUCTURE_COLLAPSE_LIMIT && common.collapsed, `Common.hlsl includers start with closed folders (${common.subgraph.nodes.size} files)`);
   assert(common.rows.length < 80, `closed folders keep the rows few (${common.rows.length})`);
 }

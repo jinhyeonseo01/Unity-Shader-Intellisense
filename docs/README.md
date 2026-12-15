@@ -7,7 +7,7 @@
 | 문서 | 내용 |
 |---|---|
 | [architecture/OVERVIEW.md](architecture/OVERVIEW.md) | **구조 개요(시작점)**: 레이어, 디렉터리, 페이지, 저장 |
-| [architecture/ANALYSIS_AND_INDEX.md](architecture/ANALYSIS_AND_INDEX.md) | 분석 코어, Unity Pass 단위, 키워드 프로파일, Index v5 |
+| [architecture/ANALYSIS_AND_INDEX.md](architecture/ANALYSIS_AND_INDEX.md) | 분석 코어, Unity Pass 단위, 키워드 프로파일, Index v6 |
 | [architecture/HIGHLIGHTING.md](architecture/HIGHLIGHTING.md) | 하이라이트, 파일 뷰, 비활성 코드 흐리게 표시 |
 | [architecture/EDITOR.md](architecture/EDITOR.md) | 워크벤치, 편집기 기능, 분석기 패널과 설정 |
 | [architecture/EXPLORERS.md](architecture/EXPLORERS.md) | 파일 트리 코어, Files 패널, 워크스페이스 |
@@ -26,7 +26,7 @@
 
 `public/generated/**`, `dist/**`는 생성 결과물이라 직접 고치지 않는다.
 
-라이선스: 이 프로젝트의 코드와 문서는 Apache-2.0(`LICENSE`, © 2026 Clerin)이다. `Packages/`의 Unity 소스와 그것으로 만든 색인(`release/index-v5/`, `public/generated/`)은 Unity의 조건(Unity Companion License)을 따르며 Apache 범위에서 빠진다. 범위와 저작권 표시는 `NOTICE`에 있다. 새 서드파티 자료를 넣으면 `NOTICE`에 적는다.
+라이선스: 이 프로젝트의 코드와 문서는 Apache-2.0(`LICENSE`, © 2026 Clerin)이다. `Packages/`의 Unity 소스와 그것으로 만든 색인(`release/index-v6/`, `public/generated/`)은 Unity의 조건(Unity Companion License)을 따르며 Apache 범위에서 빠진다. 범위와 저작권 표시는 `NOTICE`에 있다. 새 서드파티 자료를 넣으면 `NOTICE`에 적는다.
 
 ## 로컬 실행
 
@@ -57,15 +57,15 @@ pnpm verify     # 전체 검증 (약 3분)
 ## 구조
 
 - `src/analysis-core/`: 분석 코어(순수 TypeScript). 렉서 → 전처리기(매크로 전개, Unity Pass 규칙, 주입 define) → 파서 → 바인더·타입 → 서비스(정의·참조·hover·시맨틱 토큰). 색인 생성기(Node)와 분석 워커(브라우저)가 같은 코드를 쓴다
-- `tools/build-index.mjs`: `Packages/`에서 Index v5(`public/generated/v5/`)를 만든다. `pnpm dev`·`pnpm build`가 입력이 바뀌었을 때만 다시 만든다(`tools/ensure-index.mjs`)
-- `src/scripts/shader-ide/`: IDE 화면(Monaco). 패키지 파일을 기본 프로파일로 볼 때는 Index v5, 그 밖(키워드 선택, 워크스페이스 파일)은 분석 워커가 답한다
+- `tools/build-index.mjs`: `Packages/`에서 Index v6(`public/generated/v6/`)를 만든다. `pnpm dev`·`pnpm build`가 입력이 바뀌었을 때만 다시 만든다(`tools/ensure-index.mjs`)
+- `src/scripts/shader-ide/`: IDE 화면(Monaco). 패키지 파일을 기본 프로파일로 볼 때는 Index v6, 그 밖(키워드 선택, 워크스페이스 파일)은 분석 워커가 답한다
 - `src/scripts/reference-graph/`: include 그래프 화면
 
 배포 URL은 `SITE_URL` 환경 변수로 지정하고(기본 `https://uslearn.clerindev.com`), `sitemap`과 `robots.txt`는 빌드할 때 생성된다.
 
 ## 브랜치와 배포
 
-`dev`에서 작업하고, 빌드되는 단위마다 `main`에 머지하고(외부 PR도 `main`), 배포할 때만 `production`에 머지해 push한다. `production`에 push하면 Cloudflare Pages가 사이트를 빌드해서 배포한다. 셰이더 색인은 Cloudflare에서 만들지 않고 개발 PC에서 만든 배포용 사본(`release/index-v5/`)을 쓴다. 절차는 [guides/DEPLOYMENT.md](guides/DEPLOYMENT.md).
+`dev`에서 작업하고, 빌드되는 단위마다 `main`에 머지하고(외부 PR도 `main`), 배포할 때만 `production`에 머지해 push한다. `production`에 push하면 Cloudflare Pages가 사이트를 빌드해서 배포한다. 셰이더 색인은 Cloudflare에서 만들지 않고 개발 PC에서 만든 배포용 사본(`release/index-v6/`)을 쓴다. 절차는 [guides/DEPLOYMENT.md](guides/DEPLOYMENT.md).
 
 ## 셰이더 패키지 갱신
 

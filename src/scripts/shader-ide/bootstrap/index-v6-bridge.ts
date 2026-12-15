@@ -2,9 +2,9 @@
 // - One profile per file: the selected keywords and, for a header analyzed in
 //   a host pass, the host chosen in the settings (`resolveProfile`).
 // - One source choice (the language service's `resolveProfile` rule): the
-//   Index v5 files (tools/build-index.mjs) for a package file under the
+//   Index v6 files (tools/build-index.mjs) for a package file under the
 //   default profile, where the index is exact; the analysis worker
-//   (analysis-v5-worker.ts) for any other profile and for workspace files.
+//   (analysis-v6-worker.ts) for any other profile and for workspace files.
 // - Every query goes through it: file views (file-view-controller.ts) and
 //   the position queries below (definition, references, hover, outline).
 
@@ -92,14 +92,14 @@ async function fetchJson(url: string): Promise<unknown> {
   const size = rel !== null ? indexSizes[rel] : undefined;
   if (!size) {
     const response = await fetchIndexFile(url);
-    if (!response.ok) throw new Error(`index v5: ${response.status} ${url}`);
+    if (!response.ok) throw new Error(`index v6: ${response.status} ${url}`);
     return response.json();
   }
   // A large file with a known size: show the bytes read so far ("0.4/1.0 MB · 40%").
   return trackProgress(fetchLabel(url), "bytes", async (report) => {
     const response = await fetch(url);
     noteIndexStatus(url, response);
-    if (!response.ok) throw new Error(`index v5: ${response.status} ${url}`);
+    if (!response.ok) throw new Error(`index v6: ${response.status} ${url}`);
     if (!response.body) return response.json();
     report(0, size);
     const reader = response.body.getReader();
@@ -125,9 +125,9 @@ async function fetchJson(url: string): Promise<unknown> {
 function getClient(): Promise<IndexClient | null> {
   clientPromise ??= (async () => {
     try {
-      const current = (await fetchJson("/generated/v5/current.json")) as { root?: string; sizes?: Record<string, number> };
+      const current = (await fetchJson("/generated/v6/current.json")) as { root?: string; sizes?: Record<string, number> };
       if (!current.root) throw new Error("current.json names no index folder");
-      const base = indexBase ?? `/generated/v5/${current.root}/`; // keep the first folder for the life of the tab
+      const base = indexBase ?? `/generated/v6/${current.root}/`; // keep the first folder for the life of the tab
       if (!indexBase && current.sizes) indexSizes = current.sizes;
       indexBase = base;
       const client = new IndexClient((rel) => fetchJson(`${base}${rel}`));
@@ -281,7 +281,7 @@ export async function referencesAt(fileId: string, text: string, line: number, c
   return [...out.values()];
 }
 
-// File view of a package file from its Index v5 unit: exact for the default
+// File view of a package file from its Index v6 unit: exact for the default
 // profile only (no keywords), the one the index holds.
 export async function indexFileView(fileId: string): Promise<FileView | null> {
   if (!isPackageFileId(fileId)) return null;
@@ -297,7 +297,7 @@ export async function indexFileView(fileId: string): Promise<FileView | null> {
   }
 }
 
-/** A package file's Index v5 rows of every profile (inactive-region tokens). */
+/** A package file's Index v6 rows of every profile (inactive-region tokens). */
 export async function indexRowsOfAllProfiles(fileId: string): Promise<IndexUnitRows | null> {
   if (!isPackageFileId(fileId)) return null;
   const client = await getClient();
@@ -395,7 +395,7 @@ export async function outlineOf(fileId: string, text: string): Promise<ViewerOut
   return rows ? toOutlineItems(rows) : null;
 }
 
-// ---- file list and sources from Index v5 ----
+// ---- file list and sources from Index v6 ----
 export async function indexFileEntries(): Promise<Array<{ fileId: string; key: string; language: "hlsl" | "shaderlab"; lineCount: number }> | null> {
   const client = await getClient();
   if (!client) return null;
@@ -423,7 +423,7 @@ export async function indexSourceText(fileId: string): Promise<string | null> {
   return response.ok ? response.text() : null;
 }
 
-// ---- include graph (graph page, include literal navigation) from Index v5 ----
+// ---- include graph (graph page, include literal navigation) from Index v6 ----
 // Static graph of every #include line, resolved with the preprocessor's rules,
 // in the legacy manifest edge shape.
 export async function indexIncludeGraph(): Promise<ViewerManifest["includeGraph"] | null> {
@@ -451,7 +451,7 @@ export async function indexIncludeGraph(): Promise<ViewerManifest["includeGraph"
   }
 }
 
-// ---- symbol search (Index page) from Index v5 search rows ----
+// ---- symbol search (Index page) from Index v6 search rows ----
 const SEARCH_KIND: Record<string, ViewerSymbolKind> = { ...OUTLINE_KIND, field: "field" };
 const SEARCH_DOMAIN: Record<string, string> = { macro: "macro", struct: "type", typedef: "type" };
 
@@ -514,7 +514,7 @@ export async function indexSearchEntries(): Promise<ViewerIndexSymbolEntry[] | n
 }
 
 // ---- workspace (editable) files: new analysis core in a module worker ----
-const WORKSPACE_FILE_RE = /^virtual:.*\.(hlsl|hlsli|cginc|shader|compute)$/i;
+const WORKSPACE_FILE_RE = /^Assets\/.*\.(hlsl|hlsli|cginc|shader|compute)$/i;
 let worker: Worker | null = null;
 let nextRequestId = 1;
 const pending = new Map<number, (value: unknown) => void>();
@@ -544,7 +544,7 @@ export function onFileViewProgress(fileId: string, listener: FileViewProgress): 
 function workspaceWorker(): Worker | null {
   if (worker) return worker;
   try {
-    const created = new Worker(new URL("../worker/analysis-v5-worker.ts", import.meta.url), { type: "module" });
+    const created = new Worker(new URL("../worker/analysis-v6-worker.ts", import.meta.url), { type: "module" });
     worker = created;
     // The worker reads the same index folder as this thread (current.json is read once).
     void getClient().then(() => created.postMessage({ type: "init", base: indexBase }));

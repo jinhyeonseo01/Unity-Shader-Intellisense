@@ -14,19 +14,19 @@ import { bindMacros, bindUnit, tokenLocation } from "../../src/analysis-core/bin
 import { parseKeywordGroups } from "../../src/analysis-core/profile/build-profile";
 import { packageLineWith as lineWith } from "../../src/lib/package-lines";
 
-const LIT_INPUT = "<URP>/Shaders/LitInput.hlsl";
-const LIT_FORWARD = "<URP>/Shaders/LitForwardPass.hlsl";
-const REALTIME_LIGHTS = "<URP>/ShaderLibrary/RealtimeLights.hlsl";
-const INPUT = "<URP>/ShaderLibrary/Input.hlsl";
-const COMMON = "<CORE>/ShaderLibrary/Common.hlsl";
+const LIT_INPUT = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
+const LIT_FORWARD = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
+const REALTIME_LIGHTS = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl";
+const INPUT = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Input.hlsl";
+const COMMON = "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl";
 
 const DIRS = PACKAGE_SOURCE_DIRS;
 const files = new Map<string, SourceFile | null>();
 const load = (id: string): SourceFile | null => {
   if (files.has(id)) return files.get(id)!;
-  const alias = Object.keys(DIRS).find((a) => id.startsWith(`${a}/`));
-  const abs = alias ? path.join(process.cwd(), DIRS[alias], id.slice(alias.length + 1)) : "";
-  const file = alias && fs.existsSync(abs) ? new SourceFile(id, fs.readFileSync(abs, "utf8")) : null;
+  const root = Object.keys(DIRS).find((a) => id.startsWith(`${a}/`));
+  const abs = root ? path.join(process.cwd(), DIRS[root], id.slice(root.length + 1)) : "";
+  const file = root && fs.existsSync(abs) ? new SourceFile(id, fs.readFileSync(abs, "utf8")) : null;
   files.set(id, file);
   return file;
 };
@@ -34,7 +34,7 @@ const load = (id: string): SourceFile | null => {
 // Lit ForwardLit, fragment, default profile: preprocess + parse + bind.
 const analyzeLitForward = (platform: string, extraDefines: Record<string, string> = {}) => {
   const unit = preprocessUnityPass({
-    file: load("<URP>/Shaders/Lit.shader")!, subShaderIndex: 0, passIndex: 0, platform, stage: "fragment", keywords: [], extraDefines,
+    file: load("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader")!, subShaderIndex: 0, passIndex: 0, platform, stage: "fragment", keywords: [], extraDefines,
     resolveInclude: createIncludeResolver({ exists: (id) => load(id) !== null }), loadFile: load,
   })!;
   const ast = parseHlsl(unit.result.tokens);
@@ -82,7 +82,7 @@ test("golden: texture declared by macro (_BaseMap -> TEXTURE2D(_BaseMap))", () =
 
 test("golden: macro name -> its #define (TEXTURE2D_ARGS)", () => {
   const { macros } = litForward;
-  const file = load("<URP>/ShaderLibrary/Lightmaps.hlsl")!;
+  const file = load("Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lightmaps.hlsl")!;
   const line = lineWith(file.fileId, "TEXTURE2D_ARGS(unity_DynamicLightmap");
   const use = macros.occurrences.find((o) => o.role === "use" && o.location.fileId === file.fileId && file.lineOf(o.location.start) === line
     && file.text.slice(o.location.start, o.location.end) === "TEXTURE2D_ARGS");
@@ -116,7 +116,7 @@ test("golden: overloads by arity/types (GetMainLight)", () => {
   // A prototype of the same signature in RealtimeLights.deprecated.hlsl comes first; the call goes to the definition.
   assert.equal(target(REALTIME_LIGHTS, lineWith(REALTIME_LIGHTS, "= GetMainLight(inputData.shadowCoord, inputData.positionWS, shadowMask,")),
     definition("Light GetMainLight(float4 shadowCoord, float3 positionWS, half4 shadowMask, bool"));
-  const lighting = "<URP>/ShaderLibrary/Lighting.hlsl";
+  const lighting = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl";
   assert.equal(target(lighting, lineWith(lighting, "= GetMainLight(inputData, shadowMask, aoFactor,")),
     definition("Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool"));
 });
@@ -138,7 +138,7 @@ test("golden: object method (SAMPLE_TEXTURE2D -> Texture2D.SampleBias returns fl
 
 test("golden: real alias follows the platform (real3 v2 in CommonLighting.hlsl)", () => {
   const typeOf = (unit: ReturnType<typeof analyzeLitForward>) => {
-    const file = "<CORE>/ShaderLibrary/CommonLighting.hlsl";
+    const file = "Packages/com.unity.render-pipelines.core/ShaderLibrary/CommonLighting.hlsl";
     const o = occurrenceAt(unit, file, lineWith(file, "real3 v2 = v * v;"), "v2", "decl");
     return o ? unit.bound.symbols.get(o.symbolId)!.type.key : null;
   };
@@ -150,7 +150,7 @@ test("golden: real alias follows the platform (real3 v2 in CommonLighting.hlsl)"
 test("golden: include literal -> target file", () => {
   const inc = litForward.result.includes.find((i) => i.fromFileId === LIT_FORWARD && i.line === lineWith(LIT_FORWARD, "ShaderLibrary/Lighting.hlsl\""));
   assert.equal(inc?.literal, "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl");
-  assert.equal(inc?.targetFileId, "<URP>/ShaderLibrary/Lighting.hlsl");
+  assert.equal(inc?.targetFileId, "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl");
 });
 
 test("golden: REAL_IS_HALF branch per platform (Common.hlsl #if REAL_IS_HALF)", () => {
@@ -198,7 +198,7 @@ test("golden: every platform (measured and inferred) preprocesses and parses Lit
   }
   // Consoles: Core's Common.hlsl includes a licensed API header; Core's D3D11.hlsl stands in.
   const ps5 = analyzeLitForward("ps5");
-  assert.ok(ps5.result.includes.some((i) => i.literal === "UnityPlatforms/PS5/ShaderLibrary/API/PSSL.hlsl" && i.targetFileId === "<CORE>/ShaderLibrary/API/D3D11.hlsl"), "ps5 reads the D3D11.hlsl stand-in");
+  assert.ok(ps5.result.includes.some((i) => i.literal === "UnityPlatforms/PS5/ShaderLibrary/API/PSSL.hlsl" && i.targetFileId === "Packages/com.unity.render-pipelines.core/ShaderLibrary/API/D3D11.hlsl"), "ps5 reads the D3D11.hlsl stand-in");
   assert.equal(isInactive(ps5, COMMON, lineWith(COMMON, "ShaderLibrary/API/D3D11.hlsl\"")), true); // the SHADER_API_D3D11 branch is skipped
 });
 

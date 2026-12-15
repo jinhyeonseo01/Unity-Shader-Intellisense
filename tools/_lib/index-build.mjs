@@ -1,11 +1,11 @@
-// Index v5 build state, shared by the generator, `ensure-index`, `check:index`
+// Index v6 build state, shared by the generator, `ensure-index`, `check:index`
 // and the core tests.
 //
 // The index is a pure function of its inputs (`INDEX_INPUTS`: the synced
 // Unity sources, the analyzer, the generator and the tool libraries it
 // loads; not the other tools in tools/_lib, so changing a check or a suite
 // runner does not force a rebuild). `build-index` writes the inputs' fingerprint next to the cache
-// (.cache/index-v5-stamp.json) when it builds the default output, so an index
+// (.cache/index-v6-stamp.json) when it builds the default output, so an index
 // whose stamp matches the current inputs is exactly what a new build would
 // write (`check:index` verifies that builds are deterministic). Tools that
 // need a current index call `ensureIndex()`: no build when the stamp matches.
@@ -21,8 +21,8 @@ export const INDEX_INPUTS = [
   "Packages", "src/analysis-core", "src/lib/package-source-files.mjs", "tools/build-index.mjs",
   "tools/_lib/index-build.mjs", "tools/_lib/parallel-tasks.mjs", "tools/_lib/ts-register.mjs", "tools/_lib/ts-resolve-hook.mjs",
 ];
-export const INDEX_ROOT = path.join(repoRoot, "public", "generated", "v5");
-const STAMP_PATH = path.join(repoRoot, ".cache", "index-v5-stamp.json");
+export const INDEX_ROOT = path.join(repoRoot, "public", "generated", "v6");
+const STAMP_PATH = path.join(repoRoot, ".cache", "index-v6-stamp.json");
 
 export function listFiles(target) {
   const stat = fs.statSync(target, { throwIfNoEntry: false });
@@ -84,7 +84,7 @@ export function runBuildIndex({ out = null, quiet = false } = {}) {
   return (result.stdout ?? "").trim();
 }
 
-const LOCK_PATH = path.join(repoRoot, ".cache", "index-v5-build.lock");
+const LOCK_PATH = path.join(repoRoot, ".cache", "index-v6-build.lock");
 const LOCK_STALE_MS = 15 * 60_000; // a lock left behind by a killed build
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 

@@ -1,5 +1,5 @@
 // Build-time data for the symbol entry pages,
-// read from the Index v5 output only:
+// read from the Index v6 output only:
 //   search.json  rows [name, kind, fileIndex, line, col, detail]
 //   manifest.json files (fileIndex -> fileId)
 //   xref/*.json  symbolId -> occurrences [fileIndex, line, col, role]
@@ -13,7 +13,7 @@ import { comparePackageOrder } from "./package-order.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { hasIdeFileRoute, toIdeFileRoutePath, toIdeSymbolRoutePath } from "./ide-file-routes.mjs";
-import { DEFAULT_GENERATED_ROOT, readIndexV5 } from "./index-v5.mjs";
+import { DEFAULT_GENERATED_ROOT, readIndexV6 } from "./index-v6.mjs";
 import { rowInProfile } from "../analysis-core/index-client/chunk.ts";
 import { expandMacrosOfFile } from "./macro-expansion.mjs";
 
@@ -45,7 +45,7 @@ const INDEXED_MIN_USED_IN_FILES = 3;
 const nameOfSymbolId = (id) => id.replace(/^.*[#/:]([A-Za-z_][A-Za-z0-9_]*)(?:\(.*\))?(?:@\d+)?(?:~\d+)?$/, "$1");
 
 function readSymbolIndex(generatedRoot) {
-  const index = readIndexV5(generatedRoot);
+  const index = readIndexV6(generatedRoot);
   if (!index) return null;
   const xrefDir = path.join(index.dir, "xref");
   const xrefChunks = fs.existsSync(xrefDir)
@@ -204,7 +204,7 @@ function collectSymbolPages(generatedRoot) {
     }
   }
 
-  const sourceLines = new Map(); // fileIndex -> source lines (v5 sources/)
+  const sourceLines = new Map(); // fileIndex -> source lines (v6 sources/)
   const sourceLinesOf = (fileIndex) => {
     if (!sourceLines.has(fileIndex)) {
       const key = files[fileIndex]?.key;

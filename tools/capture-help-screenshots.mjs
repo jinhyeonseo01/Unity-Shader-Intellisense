@@ -26,7 +26,7 @@ function parseArgs(argv) {
   return args;
 }
 
-const LIT_FORWARD = "<URP>/Shaders/LitForwardPass.hlsl";
+const LIT_FORWARD = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
 const prefix = (locale) => {
   const { prefix: localePrefix } = getLocaleInfo(locale);
   return localePrefix ? `/${localePrefix}` : "";
@@ -172,7 +172,7 @@ function seedWorkspace(key, files) {
       id: "sample",
       name: "Toon Sample",
       updatedAt: new Date().toISOString(),
-      lastOpenFileId: `virtual:${shader.path}`,
+      lastOpenFileId: shader.path,
       rootPath: "Assets",
       selectedFolderPath: "Assets/Shaders",
       folders: ["Assets", "Assets/Shaders"],
@@ -323,7 +323,7 @@ const SHOTS = [
     viewport: { width: 1440, height: 860 },
     async run(page, locale) {
       // The neighbourhood of Lit.shader, fitted on load; the first file is selected.
-      await openIde(page, ideUrl(locale, "graph/", fileQuery("<URP>/Shaders/Lit.shader")));
+      await openIde(page, ideUrl(locale, "graph/", fileQuery("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader")));
       await page.waitFor(`document.querySelector('[data-ide-graph-root] .shader-refgraph-node')`);
       await page.sleep(1500);
       return page.evaluate(`__shots.rect('[data-ide-page-graph]')`);

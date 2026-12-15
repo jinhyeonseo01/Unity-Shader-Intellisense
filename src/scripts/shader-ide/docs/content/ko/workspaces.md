@@ -77,7 +77,7 @@ aliases: [workspace-files]
 
 ## 패키지 파일 고쳐 보기 — 워크스페이스로 로컬화
 
-Shaders 페이지의 파일은 읽기 전용입니다. 탭이나 파일 목록에서 우클릭 → **워크스페이스로 로컬화**를 누르면 `Assets/Localized/...` 아래로 복사되고 Workspaces로 이동합니다. 예: `<URP>/Shaders/Lit.shader` → `Assets/Localized/URP/Shaders/Lit.shader`. 원본은 그대로 두고 사본에서 실험합니다.
+Shaders 페이지의 파일은 읽기 전용입니다. 탭이나 파일 목록에서 우클릭 → **워크스페이스로 로컬화**를 누르면 `Assets/Localized/...` 아래로 복사되고 Workspaces로 이동합니다. 예: `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader` → `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`. 원본은 그대로 두고 사본에서 실험합니다.
 
 ## include 경로
 

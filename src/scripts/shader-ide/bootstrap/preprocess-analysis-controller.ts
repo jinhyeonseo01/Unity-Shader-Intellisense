@@ -30,7 +30,7 @@ import {
 import { traceRuntime } from "../runtime-trace";
 import { createFileViewController } from "./file-view-controller";
 import { getLiveModelForFile } from "./model-registry";
-import { keywordContext, onFileViewProgress } from "./index-v5-bridge";
+import { keywordContext, onFileViewProgress } from "./index-v6-bridge";
 import { overridesFromEnabled, persistRenderingEnvironment, type RenderingEnvironmentState } from "./rendering-environment-state";
 import type {
   HighlightAnalysisBusyUiOptions,

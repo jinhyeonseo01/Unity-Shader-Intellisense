@@ -77,7 +77,7 @@ Pass 分離範本會一次把所有檔案並排建立。名稱已被使用時，
 
 ## 修改套件檔案 — 複製到工作區
 
-Shaders 頁面中的檔案是唯讀的。在分頁或清單中的檔案上按右鍵 → **複製到工作區**，會把它複製到 `Assets/Localized/...` 下並切換到工作區。例如 `<URP>/Shaders/Lit.shader` 會變成 `Assets/Localized/URP/Shaders/Lit.shader`。原檔案保持不變，你在複本上做實驗。
+Shaders 頁面中的檔案是唯讀的。在分頁或清單中的檔案上按右鍵 → **複製到工作區**，會把它複製到 `Assets/Localized/...` 下並切換到工作區。例如 `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader` 會變成 `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`。原檔案保持不變，你在複本上做實驗。
 
 ## include 路徑
 

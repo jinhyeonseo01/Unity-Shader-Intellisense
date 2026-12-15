@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // Analysis worker: the site's adapter over the engine's language service
 // (analysis-core/language-service). It serves the service package sources and
-// index data from the Index v5 folder, turns each request into a service
+// index data from the Index v6 folder, turns each request into a service
 // call, and reports how far the sources a request waits for have loaded.
 //
 // Request:  { id, method, fileId, text?, line?, col?, workspace?, keywords?, host? }
@@ -21,6 +21,7 @@ import { unitKey } from "../../../analysis-core/index-client/chunk";
 import { LanguageService, type QueryProfile } from "../../../analysis-core/language-service/language-service";
 import type { AnalysisHost, PackageContext } from "../../../analysis-core/unit/package-units";
 import { analysisHostIncludes, isAnalysisHost } from "../../../analysis-core/unit/builtin-hosts";
+import { PROJECT_ASSETS_PREFIX } from "../../../analysis-core/preprocess/include-resolver";
 import { decodeMacroDeclarations, type MacroDeclarationsJson, type MacroDeclarationTable } from "../../../analysis-core/profile/macro-declarations";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -52,7 +53,7 @@ const fetchIndex = async (url: string): Promise<Response> => {
   return response;
 };
 
-// Package files listed in the v5 manifest; null until loaded (or when it fails).
+// Package files listed in the v6 manifest; null until loaded (or when it fails).
 let packageFiles: Set<string> | null = null;
 // Static include targets of each package file (manifest `includeGraph`).
 const includeTargets = new Map<string, string[]>();
@@ -160,7 +161,7 @@ async function startSourceProgress(req: Request): Promise<void> {
 
 // ---- the language service ----
 
-const isWorkspaceFile = (fileId: string) => fileId.startsWith("virtual:");
+const isWorkspaceFile = (fileId: string) => fileId.startsWith(PROJECT_ASSETS_PREFIX);
 
 const service = new LanguageService({
   ready: () => Promise.all([loadDeclarations(), loadPackageFiles()]).then(() => undefined),

@@ -1,5 +1,5 @@
 import { hasIdeFileRoute } from "./ide-file-routes.mjs";
-import { readIndexV5 } from "./index-v5.mjs";
+import { readIndexV6 } from "./index-v6.mjs";
 
 // Namespace of the IDE's browser storage keys (workspaces, sessions, analyzer
 // links). Not a package version: with one Unity version replaced in place,
@@ -18,9 +18,9 @@ let cached: ViewerPageContext | null = null;
 
 export function resolveViewerPageContext(): ViewerPageContext {
   if (cached) return cached;
-  const index = readIndexV5();
+  const index = readIndexV6();
   if (!index) {
-    throw new Error("Index v5 not found under public/generated/v5. Run `pnpm build:index` first.");
+    throw new Error("Index v6 not found under public/generated/v6. Run `pnpm build:index` first.");
   }
   const files: Array<{ fileId?: unknown }> = index.manifest.files ?? [];
   const first = files.find((file) => typeof file.fileId === "string" && hasIdeFileRoute(file.fileId));

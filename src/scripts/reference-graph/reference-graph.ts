@@ -16,7 +16,7 @@ import type { ReferenceGraphManifest } from "./types";
 
 export type { ReferenceGraphHost } from "./graph-view";
 
-const PREFERRED_FILE = "<URP>/Shaders/Lit.shader";
+const PREFERRED_FILE = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
 
 function initialFocus(graph: IncludeGraph, root: HTMLElement): string | null {
   const query = new URL(window.location.href).searchParams.get("file");

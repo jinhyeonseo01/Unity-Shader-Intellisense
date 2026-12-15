@@ -1,20 +1,21 @@
 import { comparePackageOrder } from "./package-order.mjs";
+import { fileIdRoot } from "../analysis-core/preprocess/include-resolver.ts";
 import fs from "node:fs";
 import { folderTrailOf, hasIdeFileRoute, toIdeFileRoutePath, toIdeFolderRoutePath } from "./ide-file-routes.mjs";
 import { resolveViewerPageContext } from "./viewer-page";
-import { readIndexV5 } from "./index-v5.mjs";
+import { readIndexV6 } from "./index-v6.mjs";
 
 const PREFERRED_FILE_IDS = [
-  "<URP>/Shaders/Lit.shader",
-  "<URP>/Shaders/SimpleLit.shader",
-  "<URP>/Shaders/Unlit.shader",
-  "<URP>/ShaderLibrary/Core.hlsl",
-  "<URP>/ShaderLibrary/Lighting.hlsl",
-  "<URP>/ShaderLibrary/Shadows.hlsl",
-  "<CORE>/ShaderLibrary/Common.hlsl",
-  "<CORE>/ShaderLibrary/Packing.hlsl",
-  "<URP>/Shaders/PostProcessing/UberPost.shader",
-  "<URP>/Shaders/Utils/Fullscreen.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader",
+  "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl",
+  "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl",
+  "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl",
+  "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl",
+  "Packages/com.unity.render-pipelines.core/ShaderLibrary/Packing.hlsl",
+  "Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Utils/Fullscreen.shader",
 ];
 
 let sourceIndexCache = null;
@@ -25,32 +26,29 @@ function getBaseName(displayPath) {
 }
 
 function getScopeLabel(fileId) {
-  const match = /^<([^>]+)>/.exec(String(fileId || ""));
-  return match?.[1] || "SOURCE";
+  return fileIdRoot(String(fileId || "")) || "SOURCE";
 }
 
-function getCategoryLabel(displayPath) {
-  const parts = String(displayPath || "").replace(/\\/g, "/").split("/").filter(Boolean);
-  if (parts[0] && /^<[^>]+>$/.test(parts[0])) {
-    return parts[1] || "Root";
-  }
-  return parts[0] || "Root";
+// The first path segment below the package root.
+function getCategoryLabel(fileId) {
+  const id = String(fileId || "");
+  return id.slice(fileIdRoot(id).length + 1).split("/").filter(Boolean)[0] || "Root";
 }
 
 let fileEntriesCache = null;
 
-// Shader files with entry pages: every Index v5 file with a route (packages and
-// built-in CGIncludes). `sourceFile` is the v5 plain-text source.
+// Shader files with entry pages: every Index v6 file with a route (packages and
+// built-in CGIncludes). `sourceFile` is the v6 plain-text source.
 export function getShaderFileEntries() {
   if (fileEntriesCache) {
     return fileEntriesCache;
   }
-  const v5 = readIndexV5();
-  if (!v5) throw new Error("Index v5 not found. Run `pnpm build:index` first.");
-  const files = v5.manifest.files ?? [];
+  const v6 = readIndexV6();
+  if (!v6) throw new Error("Index v6 not found. Run `pnpm build:index` first.");
+  const files = v6.manifest.files ?? [];
   // static include graph rows: [fromFileIndex, line, targetFileId, literal, col, withPragmas]
   const includesCount = new Map();
-  for (const [fromIndex] of v5.manifest.includeGraph ?? []) includesCount.set(fromIndex, (includesCount.get(fromIndex) ?? 0) + 1);
+  for (const [fromIndex] of v6.manifest.includeGraph ?? []) includesCount.set(fromIndex, (includesCount.get(fromIndex) ?? 0) + 1);
   fileEntriesCache = files.flatMap((file, index) => (hasIdeFileRoute(file.fileId)
     ? [{
       fileId: file.fileId,
@@ -59,7 +57,7 @@ export function getShaderFileEntries() {
       lineCount: Number(file.lineCount || 0),
       symbolCount: Number(file.symbols || 0),
       includesCount: includesCount.get(index) ?? 0,
-      sourceFile: v5.sourcePath(file.key),
+      sourceFile: v6.sourcePath(file.key),
     }]
     : []));
   return fileEntriesCache;
@@ -76,11 +74,13 @@ export function getPackageFolders() {
   const folderOf = (folderId) => {
     let folder = byId.get(folderId);
     if (folder) return folder;
+    // A package root (`Packages/<name>`, `<BUILTIN>`) is the top folder.
+    const root = fileIdRoot(folderId);
     const slash = folderId.lastIndexOf("/");
     folder = {
       folderId,
-      name: slash < 0 ? folderId : folderId.slice(slash + 1),
-      depth: folderId.split("/").length - 1,
+      name: folderId === root ? folderId : folderId.slice(slash + 1),
+      depth: folderId === root ? 0 : folderId.slice(root.length + 1).split("/").length,
       routePath: toIdeFolderRoutePath(folderId),
       trail: folderTrailOf(`${folderId}/_`).slice(0, -1), // ancestors, outermost first
       folders: [],
@@ -88,7 +88,7 @@ export function getPackageFolders() {
       fileCount: 0,
     };
     byId.set(folderId, folder);
-    if (slash >= 0) folderOf(folderId.slice(0, slash)).folders.push(folder);
+    if (folderId !== root) folderOf(folderId.slice(0, slash)).folders.push(folder);
     return folder;
   };
   for (const entry of getShaderFileEntries()) {
@@ -167,8 +167,8 @@ export function getShaderSourceIndex() {
 // Versions the sources come from (e.g. "17.6.0", "6000.6.8f1"); which one a
 // file uses is `sourceVersionOf` in source-page-seo.ts.
 export function sourceVersions() {
-  const v5 = readIndexV5();
-  return { package: v5?.manifest.packages?.[0]?.version ?? "", editor: v5?.manifest.editorVersion ?? "" };
+  const v6 = readIndexV6();
+  return { package: v6?.manifest.packages?.[0]?.version ?? "", editor: v6?.manifest.editorVersion ?? "" };
 }
 
 export function getRepresentativeShaderSourceLinks(limit = 10) {

@@ -77,7 +77,7 @@ La racine `Assets` ne peut être ni déplacée ni supprimée ; la renommer renom
 
 ## Modifier un fichier de paquet — Copier dans l'espace de travail
 
-Les fichiers de la page Shaders sont en lecture seule. Clic droit sur un onglet ou un fichier de la liste → **Copier dans l'espace de travail** le copie sous `Assets/Localized/...` et passe aux espaces de travail. `<URP>/Shaders/Lit.shader`, par exemple, devient `Assets/Localized/URP/Shaders/Lit.shader`. L'original reste tel quel, et vous expérimentez sur la copie.
+Les fichiers de la page Shaders sont en lecture seule. Clic droit sur un onglet ou un fichier de la liste → **Copier dans l'espace de travail** le copie sous `Assets/Localized/...` et passe aux espaces de travail. `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader`, par exemple, devient `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`. L'original reste tel quel, et vous expérimentez sur la copie.
 
 ## Chemins d'include
 

@@ -61,13 +61,13 @@ const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRo
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const fileIds = [];
-for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
+for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
   const walk = (abs, rel) => {
     for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
       const childAbs = path.join(abs, entry.name);
       const childRel = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) walk(childAbs, childRel);
-      else if (SHADER_EXT.test(entry.name)) fileIds.push(`${alias}/${childRel}`);
+      else if (SHADER_EXT.test(entry.name)) fileIds.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");

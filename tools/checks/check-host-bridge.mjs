@@ -24,13 +24,13 @@ const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const shaders = [];
 const headers = [];
-for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
+for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
   const walk = (abs, rel) => {
     for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (e.name.endsWith(".shader")) shaders.push(`${alias}/${childRel}`);
-      else if (/\.(hlsl|cginc|hlsli)$/.test(e.name)) headers.push(`${alias}/${childRel}`);
+      else if (e.name.endsWith(".shader")) shaders.push(`${root}/${childRel}`);
+      else if (/\.(hlsl|cginc|hlsli)$/.test(e.name)) headers.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");

@@ -1,5 +1,5 @@
 import type { MonacoModel } from "./runtime-state-types";
-import { definitionAt, referencesAt } from "./index-v5-bridge";
+import { definitionAt, referencesAt } from "./index-v6-bridge";
 import { traceRuntime } from "../runtime-trace";
 import type { ViewerLocation } from "../types";
 import { getModelFileId } from "./model-registry";
@@ -8,8 +8,8 @@ import type {
   RuntimeState,
 } from "./runtime-state";
 
-// Definitions and references from the new analysis core: the Index v5 for
-// package files, the v5 workspace worker for workspace files.
+// Definitions and references from the new analysis core: the Index v6 for
+// package files, the v6 workspace worker for workspace files.
 export function createStrictNavigationController(
   state: RuntimeState,
   deps: {

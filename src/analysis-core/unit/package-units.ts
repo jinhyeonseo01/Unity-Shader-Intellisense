@@ -1,5 +1,5 @@
 // Units a package file is analyzed in, under any keyword profile, in the same
-// context the Index v5 generator used (its unit's `context`): the default
+// context the Index v6 generator used (its unit's `context`): the default
 // host pass of a header, every pass of a .shader with its own passes, or the
 // file alone. The worker and `check:file-view` share this, so a runtime view
 // and the index view of the default profile come from the same units.
@@ -12,7 +12,7 @@ import { defaultHost, type HostPass } from "./host-bridge";
 import { defaultViewPass, passKey, shaderLineOwners, viewPassOf, type PassId } from "./unity-pass-unit";
 import type { WorkspaceAnalyzer } from "./workspace-analyzer";
 
-/** Analysis context of a package file, as written in its Index v5 unit. */
+/** Analysis context of a package file, as written in its Index v6 unit. */
 export type PackageContext = { kind: string; shader?: string; subShader?: number; pass?: number };
 
 /**

@@ -20,11 +20,11 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 
 ## 2. 대상 패키지
 
-| 패키지 | IDE 별칭 | 가져오는 경로 |
+| 패키지 | 파일 ID 루트 | 가져오는 경로 |
 |---|---|---|
-| `com.unity.render-pipelines.core` | `<CORE>` | `ShaderLibrary/`, `Shaders/`, `Runtime/`의 셰이더 파일만(`Blit.hlsl` 등), 메타 문서 |
-| `com.unity.render-pipelines.universal` | `<URP>` | `ShaderLibrary/`, `Shaders/`, `Runtime/`의 셰이더 파일만, 메타 문서 |
-| `com.unity.render-pipelines.universal-config` | `<URP_CONFIG>` | `Runtime/ShaderConfig.cs.hlsl`(URP가 include하는 셰이더 옵션), 메타 문서 |
+| `com.unity.render-pipelines.core` | `Packages/com.unity.render-pipelines.core` | `ShaderLibrary/`, `Shaders/`, `Runtime/`의 셰이더 파일만(`Blit.hlsl` 등), 메타 문서 |
+| `com.unity.render-pipelines.universal` | `Packages/com.unity.render-pipelines.universal` | `ShaderLibrary/`, `Shaders/`, `Runtime/`의 셰이더 파일만, 메타 문서 |
+| `com.unity.render-pipelines.universal-config` | `Packages/com.unity.render-pipelines.universal-config` | `Runtime/ShaderConfig.cs.hlsl`(URP가 include하는 셰이더 옵션), 메타 문서 |
 | 에디터 내장 CGIncludes (패키지 아님) | `<BUILTIN>` | `Editor/Data/Resources/CGIncludes/`의 `.cginc`·`.hlsl`(`.glslinc` 제외) → `Packages/unity-builtin-cgincludes/` |
 
 패키지를 추가하려면 `tools/sync-unity-packages.mjs`의 `PACKAGES`에 이름을 넣는다. 기본으로 가져오는 경로는 `SYNC_ENTRIES`이고, 패키지별로 `entries`를 지정할 수 있다. 새 패키지를 넣으면 IDE 별칭과 저장소 폴더를 `src/analysis-core/preprocess/include-resolver.ts`(`DEFAULT_PACKAGE_ALIASES`, `PACKAGE_SOURCE_DIRS`)에 추가한다. 생성기·검사 도구·테스트는 `PACKAGE_SOURCE_DIRS`를 읽는다. 디스크의 패키지 파일을 여는 코드는 `src/lib/package-source-files.mjs`(`createPackageSourceFiles`) 하나다. Unity 실측 도구는 Unity가 출력에 적는 패키지 이름으로 파일을 찾으므로 목록이 따로 있다. `tools/oracle/build-preprocess-oracle.mjs`의 `PACKAGE_ALIASES` 하나이고 `check-oracle.mjs`도 이것을 읽는다.
@@ -93,7 +93,7 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
   - 워크스페이스 템플릿: `pnpm oracle:templates --unity <Unity.exe>`. 템플릿을 새 에디터로 컴파일하되 `*.deprecated.hlsl`의 include guard를 미리 정의해 두므로, URP가 지원 중단으로 옮긴 함수를 템플릿이 쓰면 실패한다. 실패하면 URP 원본(`Shaders/LitForwardPass.hlsl` 등)이 같은 일을 지금 어떻게 하는지 보고 `src/scripts/shader-ide/workspace/file-templates.ts`를 고친다. 17.7.0에서는 `SurfaceInput.hlsl`(머티리얼이 `_BaseMap`과 `SampleBaseMap`을 직접 선언한다), 두 단계 포그 API(`ComputeFogFactor`·`MixFog` → `BlendDistanceFog`), 인자 하나짜리 `GetMainLight`·`TransformWorldToShadowCoord`·`NormalizeNormalPerPixel`이 지원 중단되었다
   - ShaderLab: `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core`. 패키지 `.shader`를 새 에디터가 읽은 대로(Properties, SubShader, Pass) 다시 뽑는다. 파서와 어긋나면 새 ShaderLab 문법인지 본다
   - 대조가 문턱(`tools/checks/thresholds.json`)에 못 미치면 문턱을 내리지 않고 원인을 찾는다. 바뀌기 전 버전의 결과와 비교하려면 이전 커밋을 `git worktree add`로 따로 꺼내 같은 검사를 돌린다
-13. 인덱스를 처음부터 다시 생성한다(`pnpm build:index`). 마지막에 찍히는 해석 오류 수(`parse errors in N analyses, M places`)를 이전 버전과 비교한다. 6000.6.11f1은 43개 분석·38곳, 6000.7.0f1은 46개 분석·38곳이었다. 곳 수가 늘면 `--parse-errors`로 새 문법을 확인한다. 언어 카탈로그(키워드 목록)는 `pnpm gen:unity-language-catalog`로 다시 모은다. `pnpm build`는 `tools/ensure-index.mjs`로 `Packages/`·분석기의 지문이 바뀌었을 때만 색인을 다시 만든다. 배포 전에는 `pnpm release:index`로 배포용 색인(`release/index-v5/`)을 갱신해 커밋한다. Cloudflare Pages는 색인을 만들지 않는다(`DEPLOYMENT.md`).
+13. 인덱스를 처음부터 다시 생성한다(`pnpm build:index`). 마지막에 찍히는 해석 오류 수(`parse errors in N analyses, M places`)를 이전 버전과 비교한다. 6000.6.11f1은 43개 분석·38곳, 6000.7.0f1은 46개 분석·38곳이었다. 곳 수가 늘면 `--parse-errors`로 새 문법을 확인한다. 언어 카탈로그(키워드 목록)는 `pnpm gen:unity-language-catalog`로 다시 모은다. `pnpm build`는 `tools/ensure-index.mjs`로 `Packages/`·분석기의 지문이 바뀌었을 때만 색인을 다시 만든다. 배포 전에는 `pnpm release:index`로 배포용 색인(`release/index-v6/`)을 갱신해 커밋한다. Cloudflare Pages는 색인을 만들지 않는다(`DEPLOYMENT.md`).
 14. 생성된 manifest의 파일 수가 실제 셰이더 파일 수와 같은지 확인한다.
     ```powershell
     (Get-ChildItem Packages\*\ShaderLibrary, Packages\*\Shaders -Recurse -File -Include *.hlsl,*.shader,*.compute,*.cginc,*.hlsli).Count

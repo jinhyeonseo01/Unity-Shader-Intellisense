@@ -21,9 +21,9 @@ const SHADER = [
   "}",
 ].join("\n");
 
-const SHADER_ID = "virtual:Assets/Main.shader";
-const LIB_ID = "virtual:Assets/Lib.hlsl";
-const PACKAGE_ID = "<URP>/ShaderLibrary/Pkg.hlsl";
+const SHADER_ID = "Assets/Main.shader";
+const LIB_ID = "Assets/Lib.hlsl";
+const PACKAGE_ID = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Pkg.hlsl";
 
 function service(packages: Record<string, { text: string; context: PackageContext }> = {}) {
   const fetched: string[] = [];
@@ -83,7 +83,7 @@ test("language service: a document's file view carries its diagnostics; a packag
   assert.ok(packageFile && packageFile.tokens.length > 0);
   assert.equal(packageFile?.diagnostics, undefined);
   // A package file the index does not know has no view.
-  assert.equal(await ls.fileView("<URP>/ShaderLibrary/Unknown.hlsl", noProfile), null);
+  assert.equal(await ls.fileView("Packages/com.unity.render-pipelines.universal/ShaderLibrary/Unknown.hlsl", noProfile), null);
 });
 
 test("language service: a .shader document is its own analysis host", async () => {
@@ -100,21 +100,21 @@ test("language service: a .shader document is its own analysis host", async () =
 
 test("profile: the index answers only the profile it holds", () => {
   const none = { keywords: [], hostShader: null, hostPass: null };
-  const header = { context: { kind: "host", shader: "<URP>/Shaders/Lit.shader" } };
+  const header = { context: { kind: "host", shader: "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader" } };
   // A document is always analyzed.
   assert.equal(resolveProfile(LIB_ID, none, null).source, "analysis");
   // A package header under no keywords and its own host: the index.
   assert.deepEqual(resolveProfile(PACKAGE_ID, none, header), { keywords: [], host: null, source: "index" });
   // Keywords (sorted, once each) or another host: an analysis.
   assert.deepEqual(resolveProfile(PACKAGE_ID, { ...none, keywords: ["B", "A", "B"] }, header), { keywords: ["A", "B"], host: null, source: "analysis" });
-  const otherHost = resolveProfile(PACKAGE_ID, { ...none, hostShader: "<URP>/Shaders/SimpleLit.shader" }, header);
-  assert.deepEqual([otherHost.source, otherHost.host], ["analysis", { shader: "<URP>/Shaders/SimpleLit.shader", pass: null }]);
+  const otherHost = resolveProfile(PACKAGE_ID, { ...none, hostShader: "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLit.shader" }, header);
+  assert.deepEqual([otherHost.source, otherHost.host], ["analysis", { shader: "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLit.shader", pass: null }]);
   // Naming the index's own host shader without a pass is the index's own profile.
-  assert.equal(resolveProfile(PACKAGE_ID, { ...none, hostShader: "<URP>/Shaders/Lit.shader" }, header).source, "index");
+  assert.equal(resolveProfile(PACKAGE_ID, { ...none, hostShader: "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader" }, header).source, "index");
   // A file the index analyzed in no context has only the index.
   assert.equal(resolveProfile(PACKAGE_ID, { ...none, keywords: ["A"] }, { context: null }).source, "index");
   // A .shader's chosen view pass is a host of its own.
-  const shader = "<URP>/Shaders/Lit.shader";
+  const shader = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
   const view = resolveProfile(shader, { ...none, hostShader: shader, hostPass: { subShader: 0, pass: 2 } }, { context: { kind: "own-passes" } });
   assert.deepEqual([view.source, view.host], ["analysis", { shader, pass: { subShader: 0, pass: 2 } }]);
 });

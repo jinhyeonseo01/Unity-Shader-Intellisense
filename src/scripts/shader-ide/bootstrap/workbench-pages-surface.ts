@@ -16,14 +16,16 @@ import {
 import { querySymbolIndex } from "../index/symbol-index-query";
 import { hideDocsToc, renderDocsToc, resetDocsTocState } from "../docs/toc";
 import { SHADER_REFGRAPH_STATE_CHANGED_EVENT, dispatchShaderRefGraphSetRoot, type ShaderRefGraphStateChangedDetail } from "../graph/events";
-import { shaderStructureOf } from "./index-v5-bridge";
+import { shaderStructureOf } from "./index-v6-bridge";
 import type { ReferenceGraphManifest } from "../../reference-graph/types";
 import { moveTabFileToEnd, reorderTabFiles } from "../state/tab-strip-state";
 import { SHARE_PAGE_QUERY_PARAM } from "../workspace/share-link";
-import { listVirtualWorkspaceFiles } from "../state/virtual-workspace-state";
+import { isVirtualFileId, listVirtualWorkspaceFiles } from "../state/virtual-workspace-state";
 import { resolveViewerWorkbenchPageMode } from "../state/workbench-state";
 import { isQuickStartTabId, QUICK_START_TAB_ID } from "./quick-start";
 import { IDE_FILE_INDEX_ROUTE_PATH, isIdeSymbolRoutePath, parsePackageRoutePath } from "../../../lib/ide-file-routes.mjs";
+import { packageLabelOf } from "../../../lib/source-list-format.mjs";
+import { fileIdRoot } from "../../../analysis-core/preprocess/include-resolver";
 import type { RuntimeState, ViewerNavigationEntry } from "./runtime-state";
 import type { WorkspaceRuntimeController } from "./workspace-runtime-controller";
 import { traceRuntime } from "../runtime-trace";
@@ -103,8 +105,9 @@ export function createWorkbenchPagesSurfaceController(
     label.textContent = name;
     const folder = document.createElement("span");
     folder.className = "shader-ide-quick-start-folder";
-    // "<URP>/ShaderLibrary" -> "URP · ShaderLibrary"
-    folder.textContent = fileId.slice(0, Math.max(0, slash)).replace(/^<([^>]+)>\/?/, "$1 · ").replace(/ · $/, "");
+    // "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl" -> "URP · ShaderLibrary"
+    const folderPath = fileId.slice(fileIdRoot(fileId).length + 1, Math.max(0, slash));
+    folder.textContent = folderPath ? `${packageLabelOf(fileId)} · ${folderPath}` : packageLabelOf(fileId);
     button.append(badge, label, folder);
     button.addEventListener("click", () => {
       void deps.openFile(state, fileId);
@@ -543,7 +546,7 @@ export function createWorkbenchPagesSurfaceController(
       },
       onContextMenu: (fileId, point) => {
         const hasViewerFile = state.documentState.filesById.has(fileId);
-        const canLocalize = hasViewerFile && !fileId.startsWith("virtual:");
+        const canLocalize = hasViewerFile && !isVirtualFileId(fileId);
         const canCloseCurrentTab = !isQuickStartTabId(fileId) || state.workbenchState.openTabFileIds.length > 1;
         const canCloseAllTabs = state.workbenchState.openTabFileIds.some((tabFileId) => !isQuickStartTabId(tabFileId));
         showContextMenu<ViewerContextActionId>({
@@ -601,7 +604,7 @@ export function createWorkbenchPagesSurfaceController(
     dispatchShaderRefGraphSetRoot(state.layout.graphRootEl, { fileId });
   }
 
-  // The viewer's files and include graph (Index v5, see bootstrap loadManifest) with the
+  // The viewer's files and include graph (Index v6, see bootstrap loadManifest) with the
   // workspace laid over them: its files, and their includes as the analysis worker resolves
   // them (`state.virtualIncludeEdgesBySource`). The graph page is read once per page load.
   function graphManifestWithWorkspace(): ReferenceGraphManifest {

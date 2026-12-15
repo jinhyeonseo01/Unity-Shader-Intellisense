@@ -1,11 +1,11 @@
 ---
-// <CORE> source pages: /core/<path>/ is a file page or a folder list.
+// Packages/com.unity.render-pipelines.core source pages: /core/<path>/ is a file page or a folder list.
 import ShaderFilePage from "../../components/ShaderFilePage.astro";
 import ShaderFolderPage from "../../components/ShaderFolderPage.astro";
 import { getPackageRouteStaticPaths } from "../../lib/ide-source-index.mjs";
 
 export function getStaticPaths() {
-  return getPackageRouteStaticPaths("<CORE>");
+  return getPackageRouteStaticPaths("Packages/com.unity.render-pipelines.core");
 }
 
 const route = Astro.props;

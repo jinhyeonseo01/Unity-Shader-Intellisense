@@ -36,40 +36,41 @@ test("index inputs cover the generator's local modules", () => {
 const out = ensureIndex({ quiet: true }) ?? ""; // "" when there is no index (the next test fails)
 
 const client = new IndexClient(async (rel) => JSON.parse(fs.readFileSync(path.join(out, rel), "utf8")));
-const src = (fileId: string) => {
-  const rel = fileId.startsWith("<URP>/") ? `Packages/com.unity.render-pipelines.universal/${fileId.slice(6)}` : `Packages/com.unity.render-pipelines.core/${fileId.slice(7)}`;
-  return fs.readFileSync(rel, "utf8").replace(/\r\n/g, "\n").split("\n");
-};
+// URP and Core file ids are their paths in the repo.
+const src = (fileId: string) => fs.readFileSync(fileId, "utf8").replace(/\r\n/g, "\n").split("\n");
 const pos = (fileId: string, line: number, word: string) => ({ line, col: src(fileId)[line - 1].indexOf(word) + 2 }); // inside the word
 
 test("index is current", () => assert.ok(out && fs.existsSync(path.join(out, "manifest.json"))));
 
-test("unitKey matches the generator's base64url keys", () => {
-  assert.equal(unitKey("<URP>/Shaders/LitInput.hlsl"), Buffer.from("<URP>/Shaders/LitInput.hlsl").toString("base64url"));
+test("unitKey: 16 hex digits whatever the id's length, and the generator's unit file names", () => {
+  const id = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
+  assert.match(unitKey(id), /^[0-9a-f]{16}$/);
+  assert.notEqual(unitKey(id), unitKey(`${id}x`));
+  assert.ok(fs.existsSync(path.join(out!, "units", `${unitKey(id)}.json`)));
 });
 
 test("definition from the index (no analysis at runtime)", async () => {
-  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
   assert.deepEqual((await client.definition(lit, pos(lit, lineWith(lit, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"))).map((l) => `${l.fileId}:${l.line}`),
     [`${lit}:${lineWith(lit, "TEXTURE2D(_BaseMap);")}`]);
-  const lighting = "<URP>/ShaderLibrary/Lighting.hlsl";
-  const lights = "<URP>/ShaderLibrary/RealtimeLights.hlsl";
+  const lighting = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl";
+  const lights = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl";
   assert.deepEqual((await client.definition(lighting, pos(lighting, lineWith(lighting, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"))).map((l) => `${l.fileId}:${l.line}`),
     [`${lights}:${lineWith(lights, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool")}`]);
 });
 
 test("definition on an include literal opens the target file", async () => {
-  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
   const lines = src(lit);
   const line = lines.findIndex((l) => l.includes('#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"')) + 1;
   assert.ok(line > 0);
   const at = (col: number) => client.definition(lit, { line, col }).then((ls) => ls.map((l) => `${l.fileId}:${l.line}`));
-  assert.deepEqual(await at(lines[line - 1].indexOf("Core.hlsl") + 1), ["<URP>/ShaderLibrary/Core.hlsl:1"]);
+  assert.deepEqual(await at(lines[line - 1].indexOf("Core.hlsl") + 1), ["Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl:1"]);
   assert.deepEqual(await at(1), []);
 });
 
 test("references across files from the xref chunks", async () => {
-  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
   const refs = await client.references(lit, pos(lit, lineWith(lit, "TEXTURE2D(_BaseMap);"), "_BaseMap"));
   const where = refs.map((r) => `${r.fileId}:${r.line}`);
   assert.ok(where.includes(`${lit}:${lineWith(lit, "SAMPLE_TEXTURE2D(_BaseMap")}`), where.slice(0, 10).join(" "));
@@ -77,14 +78,14 @@ test("references across files from the xref chunks", async () => {
 });
 
 test("hover and semantic tokens from the index", async () => {
-  const lighting = "<URP>/ShaderLibrary/Lighting.hlsl";
+  const lighting = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl";
   const h = await client.hover(lighting, pos(lighting, lineWith(lighting, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"));
   // The same title as hover from a unit: parameters with their names.
   assert.equal(h?.title, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows, bool isSurfaceTypeTransparent)");
   // The same types marked as hover from a unit marks them.
   assert.deepEqual(h?.titleTypes.map(([start, length]) => h.title.slice(start, start + length)), ["Light", "InputData", "half4", "AmbientOcclusionFactor", "bool", "bool"]);
-  const unit = await client.unit("<URP>/Shaders/LitInput.hlsl");
-  assert.ok(unit && fileViewFromIndexUnit("<URP>/Shaders/LitInput.hlsl", unit).tokens.length > 20);
+  const unit = await client.unit("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl");
+  assert.ok(unit && fileViewFromIndexUnit("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl", unit).tokens.length > 20);
 });
 
 test("profile masks: rows of single-keyword profiles", () => {
@@ -99,15 +100,15 @@ test("profile masks: rows of single-keyword profiles", () => {
 
 test("keyword profiles: occurrences that only exist with a keyword", async () => {
   // The lightmap UV transform sits in `#if USE_LIGHTMAP_UV_INTERPOLATOR`, which only LIGHTMAP_ON turns on.
-  const forward = "<URP>/Shaders/LitForwardPass.hlsl";
+  const forward = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
   const line = lineWith(forward, "TransformLightmapUV(input.staticLightmapUV.xy, unity_LightmapST)");
   const at = pos(forward, line, "unity_LightmapST");
   const lightmap = await client.profileSelection(["LIGHTMAP_ON"]);
   assert.equal(lightmap.length, 1);
   assert.deepEqual(await client.profileSelection(["NOT_A_KEYWORD"]), []);
   assert.deepEqual(await client.definition(forward, at), []);
-  assert.deepEqual((await client.definition(forward, at, lightmap)).map((l) => l.fileId), ["<URP>/ShaderLibrary/UnityInput.hlsl"]);
-  const where = async (selection: readonly number[]) => (await client.references("<URP>/ShaderLibrary/UnityInput.hlsl", pos("<URP>/ShaderLibrary/UnityInput.hlsl", src("<URP>/ShaderLibrary/UnityInput.hlsl").findIndex((l) => /float4\s+unity_LightmapST\b/.test(l)) + 1, "unity_LightmapST"), selection))
+  assert.deepEqual((await client.definition(forward, at, lightmap)).map((l) => l.fileId), ["Packages/com.unity.render-pipelines.universal/ShaderLibrary/UnityInput.hlsl"]);
+  const where = async (selection: readonly number[]) => (await client.references("Packages/com.unity.render-pipelines.universal/ShaderLibrary/UnityInput.hlsl", pos("Packages/com.unity.render-pipelines.universal/ShaderLibrary/UnityInput.hlsl", src("Packages/com.unity.render-pipelines.universal/ShaderLibrary/UnityInput.hlsl").findIndex((l) => /float4\s+unity_LightmapST\b/.test(l)) + 1, "unity_LightmapST"), selection))
     .map((r) => `${r.fileId}:${r.line}`);
   assert.ok(!(await where([])).includes(`${forward}:${line}`));
   assert.ok((await where(lightmap)).includes(`${forward}:${line}`));

@@ -1,4 +1,4 @@
-import { indexSearchEntries, isIndexUnavailable } from "./index-v5-bridge";
+import { indexSearchEntries, isIndexUnavailable } from "./index-v6-bridge";
 import { clearActivityNotice, setActivityNotice, type ActivityNotice } from "../viewer/activity";
 import { collectIndexKindOptions } from "../index/symbol-index-model";
 import { resetSymbolIndexQueryCache } from "../index/symbol-index-query";
@@ -35,7 +35,7 @@ function applyProjectIndexEntries(
   resetSymbolIndexQueryCache(state.indexQueryCache, entries);
 }
 
-// Loads the Index page's symbol rows from Index v5 once the viewer is idle.
+// Loads the Index page's symbol rows from Index v6 once the viewer is idle.
 export function createProjectSymbolHydrationController(
   state: RuntimeState,
   deps: ProjectSymbolHydrationControllerDeps,
@@ -66,7 +66,7 @@ export function createProjectSymbolHydrationController(
       deps.setStatus(state, deps.text(state, "status.symbol.retrying"));
     }
     try {
-      await installIndexV5Entries();
+      await installIndexV6Entries();
     } finally {
       state.projectSymbolHydrationInFlight = false;
       if (state.projectSymbolsFailed && !isIndexUnavailable()) setActivityNotice(failedNotice);
@@ -74,8 +74,8 @@ export function createProjectSymbolHydrationController(
     }
   }
 
-  // Index page entries from Index v5 (symbol search rows).
-  async function installIndexV5Entries(): Promise<void> {
+  // Index page entries from Index v6 (symbol search rows).
+  async function installIndexV6Entries(): Promise<void> {
     const entries = await indexSearchEntries();
     if (!entries || entries.length === 0) {
       state.projectSymbolsFailed = !state.projectSymbolsReady;
@@ -85,7 +85,7 @@ export function createProjectSymbolHydrationController(
     state.projectSymbolsReady = true;
     state.projectSymbolsFailed = false;
     state.projectSymbolCount = state.projectIndexEntries.length;
-    traceRuntime("bootstrap", "project-index-v5-installed", { entries: state.projectIndexEntries.length });
+    traceRuntime("bootstrap", "project-index-v6-installed", { entries: state.projectIndexEntries.length });
     deps.syncProjectSymbolUiState(state);
     deps.scheduleActiveFileStatusRefresh(state, 0);
   }

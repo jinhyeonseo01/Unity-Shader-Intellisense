@@ -9,7 +9,7 @@ import { traceRuntime } from "../runtime-trace";
 import { HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
 import { getViewerText } from "../i18n";
 import { inactiveSpanAt, SEMANTIC_LEGEND, type InactiveSpan } from "../../../analysis-core/services/file-view";
-import { hoverAt, outlineOf, workspaceCompletions, workspaceSignatureHelp, type CoreHover } from "./index-v5-bridge"; // definition/references: strict-navigation-controller
+import { hoverAt, outlineOf, workspaceCompletions, workspaceSignatureHelp, type CoreHover } from "./index-v6-bridge"; // definition/references: strict-navigation-controller
 import { HOVER_CODE_LANGUAGE, setHoverCodeTypes } from "../language/monaco-languages";
 
 // A source comment shown as markdown: its punctuation literal, its line breaks kept.
@@ -177,7 +177,7 @@ export function createMonacoProviderRegistry(
                   documentation: {
                     value: [
                       ...(sig.doc ? [commentMarkdown(sig.doc)] : []),
-                      ...(sig.source ? [`\`${sig.source.fileId.replace(/^virtual:/, "")}:${sig.source.line}\``] : []),
+                      ...(sig.source ? [`\`${sig.source.fileId}:${sig.source.line}\``] : []),
                       ...(sig.source && !sig.source.inEffect ? [getViewerText(state.locale, "signature.notInEffect")] : []),
                       ...(sig.builtin
                         ? [sig.builtin.object
@@ -201,7 +201,7 @@ export function createMonacoProviderRegistry(
         provideDocumentSymbols: async (model) => {
           const fileId = tryGetModelFileId(model);
           if (!fileId) return [];
-          // The file's profile, from its one source (Index v5 or the worker).
+          // The file's profile, from its one source (Index v6 or the worker).
           const core = await outlineOf(fileId, String(model?.getValue?.() ?? ""));
           const symbols = core ?? [];
           return symbols.map((item: ViewerOutlineItem) => ({

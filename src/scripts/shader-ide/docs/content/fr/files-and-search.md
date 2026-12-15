@@ -24,7 +24,7 @@ Le panneau Fichiers à gauche est une arborescence par paquet : **URP**, **URP C
 - Un clic droit sur un onglet ou sur un fichier de la liste propose :
   - **Ouvrir** : ouvre le fichier dans un onglet de l'éditeur (dans la liste des fichiers).
   - **Afficher dans le graphe** : ouvre la page Graph avec ce fichier comme racine.
-  - **Copier le chemin relatif** : copie l'étiquette du fichier, par exemple `<URP>/ShaderLibrary/Lighting.hlsl`.
+  - **Copier le chemin relatif** : copie l'étiquette du fichier, par exemple `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl`.
   - **Exporter le fichier** : télécharge le fichier.
   - **Copier dans l'espace de travail** : copie un fichier de paquet en lecture seule dans les espaces de travail pour pouvoir le modifier. Voir [Espaces de travail](?doc=workspaces).
   - **Fermer l'onglet actuel**, **Fermer tous les onglets**.

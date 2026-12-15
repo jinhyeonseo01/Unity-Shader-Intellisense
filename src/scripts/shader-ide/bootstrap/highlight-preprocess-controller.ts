@@ -6,7 +6,7 @@ import {
   type RenderingEnvironmentState,
 } from "./rendering-environment-state";
 import { toggleKeyword } from "../../../analysis-core/profile/keyword-selection";
-import { indexKeywordCatalog } from "./index-v5-bridge";
+import { indexKeywordCatalog } from "./index-v6-bridge";
 import {
   DEFAULT_HIGHLIGHT_MACRO_PRESET_ID,
   HIGHLIGHT_MACRO_EXPORT_FILE_NAME,

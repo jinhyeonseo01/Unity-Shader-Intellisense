@@ -4,7 +4,7 @@ Unity Shader Web IDE의 현재 구조를 적은 문서다. 화면별 세부는 �
 
 | 문서 | 내용 |
 |---|---|
-| [ANALYSIS_AND_INDEX.md](ANALYSIS_AND_INDEX.md) | 분석 코어(렉서 → 전처리기 → 파서 → 바인더 → 서비스), Unity Pass 단위, 호스트 브리지, 키워드 프로파일, Index v5 |
+| [ANALYSIS_AND_INDEX.md](ANALYSIS_AND_INDEX.md) | 분석 코어(렉서 → 전처리기 → 파서 → 바인더 → 서비스), Unity Pass 단위, 호스트 브리지, 키워드 프로파일, Index v6 |
 | [HIGHLIGHTING.md](HIGHLIGHTING.md) | 하이라이트 두 층(Monarch, 시맨틱 토큰), 파일 뷰, 비활성 코드 흐리게 표시 |
 | [EDITOR.md](EDITOR.md) | 워크벤치 페이지, 탭, 사이드 뷰, 편집기 기능(정의·참조·hover·시그니처·완성·아웃라인), 분석기 패널과 설정, 저장 |
 | [EXPLORERS.md](EXPLORERS.md) | 파일 트리 공통 코어, Files 패널, 워크스페이스 탐색기와 저장소 |
@@ -21,10 +21,10 @@ Packages/ (Unity 패키지 원본)                    브라우저
    │                                        ┌──────────────────────────────────────┐
    │ tools/build-index.mjs (Node)           │ 메인 스레드                              │
    ▼   analysis-core를 import                │  Monaco 편집기 · Monarch 하이라이트       │
-public/generated/v5/<버전>-<digest>/ ───────▶│  bootstrap/index-v5-bridge.ts           │
-   manifest · units · xref · search ...  fetch│   ├ 패키지 파일 + 기본 프로파일 → Index v5 │
-release/index-v5/ (배포용 사본, git)         │   └ 그 밖(키워드, 워크스페이스) → 워커     │
-                                            │ 분석 워커 worker/analysis-v5-worker.ts  │
+public/generated/v6/<버전>-<digest>/ ───────▶│  bootstrap/index-v6-bridge.ts           │
+   manifest · units · xref · search ...  fetch│   ├ 패키지 파일 + 기본 프로파일 → Index v6 │
+release/index-v6/ (배포용 사본, git)         │   └ 그 밖(키워드, 워크스페이스) → 워커     │
+                                            │ 분석 워커 worker/analysis-v6-worker.ts  │
                                             │   analysis-core 언어 서비스의 어댑터      │
                                             └──────────────────────────────────────┘
 ```
@@ -50,8 +50,8 @@ release/index-v5/ (배포용 사본, git)         │   └ 그 밖(키워드, �
 | `functions/` | Cloudflare Pages Functions(방문자 카운터) |
 | `tools/` | 색인 생성·배포(`build-index.mjs`, `ensure-index.mjs`, `release-index.mjs`), 검사(`checks/`), Unity 오라클(`oracle/`), 패키지 동기화, 스크린샷 |
 | `tests/analysis-core/` | 코어 단위 테스트(`pnpm test:core`) |
-| `release/index-v5/` | 배포용 색인 사본(git). 개발 중에는 낡아 있어도 된다 |
-| `public/generated/v5/` | 개발·빌드용 색인(git에 없음, 입력이 바뀌면 다시 만든다) |
+| `release/index-v6/` | 배포용 색인 사본(git). 개발 중에는 낡아 있어도 된다 |
+| `public/generated/v6/` | 개발·빌드용 색인(git에 없음, 입력이 바뀌면 다시 만든다) |
 
 ## 3. 페이지
 

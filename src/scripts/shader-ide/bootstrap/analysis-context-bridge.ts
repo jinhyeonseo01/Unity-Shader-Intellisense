@@ -11,7 +11,7 @@ import {
   isVirtualFileId,
   listVirtualWorkspaceFiles,
 } from "../state/virtual-workspace-state";
-import { analysisHostChoice, type PassId } from "./index-v5-bridge";
+import { analysisHostChoice, type PassId } from "./index-v6-bridge";
 import { resolveAnalysisBridgeSettings } from "./analysis-bridge-settings";
 import type {
   AnalysisBridgeOption,

@@ -27,24 +27,24 @@ const envState = await import(pathToFileURL(path.join(repoRoot, "src", "scripts"
 
 // Shaders whose every pass keyword must be in the lists.
 const MAIN_SHADERS = [
-  "<URP>/Shaders/Lit.shader",
-  "<URP>/Shaders/ComplexLit.shader",
-  "<URP>/Shaders/SimpleLit.shader",
-  "<URP>/Shaders/BakedLit.shader",
-  "<URP>/Shaders/Unlit.shader",
-  "<URP>/Shaders/Terrain/TerrainLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/ComplexLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/BakedLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLit.shader",
 ];
 
 const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const shaders = [];
-for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
+for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
   const walk = (abs, rel) => {
     for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (e.name.endsWith(".shader")) shaders.push(`${alias}/${childRel}`);
+      else if (e.name.endsWith(".shader")) shaders.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");

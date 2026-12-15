@@ -24,7 +24,7 @@ The Files panel on the left is a tree by package: **URP**, **URP Config**, **Cor
 - Right-click a tab or a file in the list for:
   - **Open**: opens the file in an editor tab (in the file list).
   - **Show in Graph**: opens the Graph page with this file as its root.
-  - **Copy Relative Path**: copies the file label, such as `<URP>/ShaderLibrary/Lighting.hlsl`.
+  - **Copy Relative Path**: copies the file label, such as `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl`.
   - **Export File**: downloads the file.
   - **Localize To Workspace**: copies a read-only package file into Workspaces so you can change it. See [Workspaces](?doc=workspaces).
   - **Close Current Tab**, **Close All Tabs**.

@@ -12,9 +12,9 @@ const cache = new Map<string, string[]>();
 function packageLines(fileId: string): string[] {
   const known = cache.get(fileId);
   if (known) return known;
-  const alias = Object.keys(PACKAGE_SOURCE_DIRS).find((a) => fileId.startsWith(`${a}/`));
-  const abs = alias ? path.join(process.cwd(), PACKAGE_SOURCE_DIRS[alias]!, fileId.slice(alias.length + 1)) : "";
-  if (!alias || !fs.existsSync(abs)) throw new Error(`not a package file: ${fileId}`);
+  const root = Object.keys(PACKAGE_SOURCE_DIRS).find((r) => fileId.startsWith(`${r}/`));
+  const abs = root ? path.join(process.cwd(), PACKAGE_SOURCE_DIRS[root]!, fileId.slice(root.length + 1)) : "";
+  if (!root || !fs.existsSync(abs)) throw new Error(`not a package file: ${fileId}`);
   const lines = fs.readFileSync(abs, "utf8").replace(/\r\n/g, "\n").split("\n");
   cache.set(fileId, lines);
   return lines;

@@ -1,6 +1,6 @@
 // Outline entries for the ShaderLab structure of a .shader file: one per
 // SubShader and per Pass / UsePass, pointing at the keyword. Shared by the
-// Index v5 generator (package files) and the analysis worker (workspace files)
+// Index v6 generator (package files) and the analysis worker (workspace files)
 // so both list the same entries. `passListLabel` is how every list of a
 // shader's passes shows one (Graph, the analyzer's pass selector).
 

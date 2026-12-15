@@ -14,10 +14,10 @@
 
 ## 2. 방식
 
-Cloudflare Pages의 git 연동이 `production` push마다 **사이트만** 빌드해서 배포한다. 셰이더 색인(Index v5)은 개발 PC에서 만들어 `release/index-v5/`에 커밋한다.
+Cloudflare Pages의 git 연동이 `production` push마다 **사이트만** 빌드해서 배포한다. 셰이더 색인(Index v6)은 개발 PC에서 만들어 `release/index-v6/`에 커밋한다.
 
-- Cloudflare 빌드(`CF_PAGES`)의 `prebuild`(`tools/ensure-index.mjs`)는 `release/index-v5`를 `public/generated/v5/`로 복사한다. 지문(`release/index-v5/stamp.json`)이 체크아웃의 색인 입력과 다르면 만들지 않고 실패한다. 빌드가 실패하면 직전 배포가 계속 서비스된다(`tools/_lib/index-release.mjs`).
-- 색인 입력(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`: `Packages/`, 분석 코어, 생성기)이 바뀌지 않았으면 `pnpm release:index`는 아무것도 바꾸지 않는다. 화면 기능만 바꾼 배포에는 필요 없다. 개발 중에는 `release/index-v5`가 낡아 있어도 된다.
+- Cloudflare 빌드(`CF_PAGES`)의 `prebuild`(`tools/ensure-index.mjs`)는 `release/index-v6`를 `public/generated/v6/`로 복사한다. 지문(`release/index-v6/stamp.json`)이 체크아웃의 색인 입력과 다르면 만들지 않고 실패한다. 빌드가 실패하면 직전 배포가 계속 서비스된다(`tools/_lib/index-release.mjs`).
+- 색인 입력(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`: `Packages/`, 분석 코어, 생성기)이 바뀌지 않았으면 `pnpm release:index`는 아무것도 바꾸지 않는다. 화면 기능만 바꾼 배포에는 필요 없다. 개발 중에는 `release/index-v6`가 낡아 있어도 된다.
 - Cloudflare 빌드는 검사를 돌리지 않는다. push 전에 `pnpm verify`를 통과시킨다.
 
 ## 3. 순서
@@ -27,7 +27,7 @@ git checkout main
 pnpm verify                 # 전체 검증(약 3분)
 pnpm release:index          # 색인 입력이 바뀌었을 때만 무언가 바뀐다
 # package.json의 version을 새 버전으로(§7.1)
-git add release/index-v5 package.json && git commit   # "Release vX.Y.Z"
+git add release/index-v6 package.json && git commit   # "Release vX.Y.Z"
 git checkout production && git merge --no-ff main
 git tag -a vX.Y.Z -F <노트 파일>                       # §7.2
 git tag -a unity-<에디터 버전> -F <패키지 노트 파일>    # 셰이더 소스를 바꾼 배포만(§7.3)

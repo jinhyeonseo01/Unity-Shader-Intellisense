@@ -1,5 +1,5 @@
 import { loadMonaco } from "../shared/monaco/monaco-loader";
-import { indexFileEntries, indexIncludeGraph, onIndexProblem, retryIndexLoad, setProfileProvider, setWorkspaceSourceProvider } from "./bootstrap/index-v5-bridge";
+import { indexFileEntries, indexIncludeGraph, onIndexProblem, retryIndexLoad, setProfileProvider, setWorkspaceSourceProvider } from "./bootstrap/index-v6-bridge";
 import { mountActivityView, setActivityNotice } from "./viewer/activity";
 import { profileKeywordTokens } from "./bootstrap/rendering-environment-state";
 import { bindFilesSearchShortcut } from "./ui/files-panel";
@@ -345,11 +345,11 @@ function registerSidePanelViews(state: RuntimeState): void {
   });
 }
 
-// The viewer's file list and include graph, from Index v5. `versionDir` is the
+// The viewer's file list and include graph, from Index v6. `versionDir` is the
 // browser storage namespace (the page's data-viewer-version).
 async function loadManifest(versionDir: string): Promise<ViewerManifest> {
   const [files, includeGraph] = await Promise.all([indexFileEntries(), indexIncludeGraph()]);
-  if (!files) throw new Error("Index v5 is not available (/generated/v5/current.json)");
+  if (!files) throw new Error("Index v6 is not available (/generated/v6/current.json)");
   const known = new Set(files.map((file) => file.fileId));
   return {
     schemaVersion: "4.0",

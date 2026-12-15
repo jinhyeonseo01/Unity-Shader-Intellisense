@@ -71,7 +71,7 @@ export type ViewerSymbol = {
   } | null;
 };
 
-// A file's source as the editor opens it (package files from Index v5,
+// A file's source as the editor opens it (package files from Index v6,
 // workspace files from the workspace).
 export type ViewerFilePayload = {
   fileId: string;

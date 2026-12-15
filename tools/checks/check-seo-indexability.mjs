@@ -14,7 +14,7 @@ import {
 } from "../../src/lib/seo-route-policy.mjs";
 import { IDE_SYMBOL_INDEX_ROUTE_PATH, folderTrailOf, hasIdeFileRoute, toIdeFileRoutePath } from "../../src/lib/ide-file-routes.mjs";
 import { buildSymbolPages } from "../../src/lib/symbol-pages.mjs";
-import { readIndexV5 } from "../../src/lib/index-v5.mjs";
+import { readIndexV6 } from "../../src/lib/index-v6.mjs";
 import { LOCALES, getLocaleInfo } from "../../src/lib/locale-codes.mjs";
 
 const repoRoot = process.cwd();
@@ -111,11 +111,11 @@ function collectSitemapEntries() {
   return entries;
 }
 
-// Every Index v5 file with an entry page (src/lib/ide-source-index.mjs).
+// Every Index v6 file with an entry page (src/lib/ide-source-index.mjs).
 function collectExpectedIdeFileRoutePaths() {
   const generatedRoot = path.join(repoRoot, "public", "generated");
   if (!pathExists(generatedRoot)) return [];
-  return (readIndexV5(generatedRoot)?.manifest.files ?? [])
+  return (readIndexV6(generatedRoot)?.manifest.files ?? [])
     .filter((entry) => typeof entry.fileId === "string" && hasIdeFileRoute(entry.fileId))
     .map((entry) => toIdeFileRoutePath(entry.fileId))
     .filter((routePath) => routePath.length > 0)
@@ -128,7 +128,7 @@ function collectExpectedIdeFolderChildren() {
   const generatedRoot = path.join(repoRoot, "public", "generated");
   const children = new Map();
   if (!pathExists(generatedRoot)) return children;
-  for (const entry of readIndexV5(generatedRoot)?.manifest.files ?? []) {
+  for (const entry of readIndexV6(generatedRoot)?.manifest.files ?? []) {
     if (typeof entry.fileId !== "string" || !hasIdeFileRoute(entry.fileId)) continue;
     const trail = folderTrailOf(entry.fileId);
     trail.forEach((folder, index) => {

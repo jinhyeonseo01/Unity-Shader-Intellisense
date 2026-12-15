@@ -24,7 +24,7 @@ updated: 2026-12-10
 - タブや一覧のファイルを右クリックすると次の操作ができます。
   - **開く**：エディターのタブで開きます（ファイル一覧から）。
   - **グラフで表示**：このファイルをルートにした Graph ページを開きます。
-  - **相対パスをコピー**：`<URP>/ShaderLibrary/Lighting.hlsl` のようなファイルラベルをコピーします。
+  - **相対パスをコピー**：`Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl` のようなファイルラベルをコピーします。
   - **Export File**：ファイルをダウンロードします。
   - **Localize To Workspace**：読み取り専用のパッケージファイルをワークスペースへコピーして、変更できるようにします。[ワークスペース](?doc=workspaces) を参照してください。
   - **現在のタブを閉じる**、**すべてのタブを閉じる**。

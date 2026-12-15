@@ -249,7 +249,7 @@ async function checkTabsNeverOverwriteEachOther(): Promise<void> {
     assert(sourceIn(spy.contents(), "w-a", "Assets/Common.hlsl") === "float common;", "store unchanged by the refused save");
     const result = await syncVirtualWorkspaceFromStore(b);
     assert(result.conflictCopies.length === 0, "different files are no conflict");
-    assert(result.changedFileIds.join() === "virtual:Assets/Main.hlsl", `Main.hlsl reloads in B, got ${result.changedFileIds.join()}`);
+    assert(result.changedFileIds.join() === "Assets/Main.hlsl", `Main.hlsl reloads in B, got ${result.changedFileIds.join()}`);
     await save(b);
     const stored = spy.contents();
     assert(sourceIn(stored, "w-a", "Assets/Main.hlsl") === "float mainFromA;", "A's edit kept");
@@ -288,7 +288,7 @@ async function checkTabsNeverOverwriteEachOther(): Promise<void> {
     await save(b);
     assert(spy.changes.length === commitsBefore, `a sync alone saves nothing, got ${spy.changes.length - commitsBefore} saves`);
     assert(toldA === 0, "the first tab is not told again");
-    assert(b.lastOpenFileId === "virtual:Assets/Common.hlsl", `the second tab keeps its view, got ${b.lastOpenFileId}`);
+    assert(b.lastOpenFileId === "Assets/Common.hlsl", `the second tab keeps its view, got ${b.lastOpenFileId}`);
     assert(getVirtualFileByPath(b, "Assets/Main.hlsl")?.source === "float mainFromA;", "the second tab has the first tab's edit");
     setVirtualWorkspaceLastOpenFileId(b, getVirtualFileByPath(b, "Assets/Main.hlsl")!.fileId);
     await save(b);

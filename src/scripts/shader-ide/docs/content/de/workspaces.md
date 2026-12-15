@@ -77,7 +77,7 @@ Die Wurzel `Assets` lässt sich weder verschieben noch löschen; sie umzubenenne
 
 ## Eine Paketdatei ändern — In Arbeitsbereich kopieren
 
-Dateien auf der Seite „Shaders“ sind schreibgeschützt. Rechtsklick auf einen Tab oder eine Datei in der Liste → **In Arbeitsbereich kopieren** kopiert sie nach `Assets/Localized/...` und wechselt zu den Arbeitsbereichen. Aus `<URP>/Shaders/Lit.shader` wird zum Beispiel `Assets/Localized/URP/Shaders/Lit.shader`. Das Original bleibt unverändert, und Sie experimentieren mit der Kopie.
+Dateien auf der Seite „Shaders“ sind schreibgeschützt. Rechtsklick auf einen Tab oder eine Datei in der Liste → **In Arbeitsbereich kopieren** kopiert sie nach `Assets/Localized/...` und wechselt zu den Arbeitsbereichen. Aus `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader` wird zum Beispiel `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`. Das Original bleibt unverändert, und Sie experimentieren mit der Kopie.
 
 ## Include-Pfade
 

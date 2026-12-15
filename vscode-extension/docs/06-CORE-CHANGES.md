@@ -81,7 +81,7 @@ Lit 단위 하나가 토큰 72,000개이고 토큰마다 위치 객체가 있다
 ## 6. C5 파일 ID와 프로젝트 호스트
 
 - 파일 ID를 Unity 논리 경로로 바꾼다(04 §4). 별칭 `<URP>`, `<CORE>`, `<URP_CONFIG>`와 `virtual:` 접두어를 없앤다. 내장 CGIncludes만 엔진이 정한 접두어를 쓴다.
-- `ProjectHost` 인터페이스: `read(fileId)`, `exists(fileId)`, `list(prefix)`, `packages(): {name, root, readOnly}[]`, `unityVersion`. include 해석기는 이것만 본다.
+- `ProjectHost` 인터페이스: `read(fileId)`, `exists(fileId)`, `list(prefix)`, `packages(): {name, root, readOnly}[]`, `unityVersion`. include 해석기는 이것만 본다. (0f: 지금 쓰는 `fetchSource`·`exists`만 넣었다. 나머지는 1d에서. 11 "0f에서 남긴 것")
 - 사이트 쪽 변경: 색인 형식(`manifest.json`의 `fileId`), 사이트 주소 규칙(`/urp/...` ↔ 논리 경로), 저장된 세션·분석 설정(형식이 바뀌면 버린다. 옮기는 코드 없음). 사이트 색인 버전이 올라간다(v6).
 - `PLATFORM_API_HEADER_STAND_INS`(콘솔 API 헤더 대신 D3D11.hlsl)는 그대로 둔다.
 
