@@ -48,6 +48,6 @@ updated: 2026-12-15
 
 ## Se déplacer
 
-- Faites glisser le vide pour vous déplacer ; zoomez avec la molette ou le pavé tactile. Un double-clic dans le vide ajuste tout.
+- Faites glisser le vide pour vous déplacer ; zoomez avec la molette, le pavé tactile ou deux doigts. Un double-clic dans le vide ajuste tout.
 - À droite de la barre d'outils : `−` `+` zoom, le pourcentage revient à 100 %, ajuster, centrer le focus.
 - La barre du bas dit ce que vous voyez : les includes du focus (combien sont nécessaires directement), ceux qui l'incluent, les fichiers affichés, le fichier sélectionné.

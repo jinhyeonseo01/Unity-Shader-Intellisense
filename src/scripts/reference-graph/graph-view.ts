@@ -2,7 +2,7 @@
 // Two views: the neighbourhood (columns around the focus, `neighbor-layout.ts`) and the whole
 // structure on one side (dagre layers, `structure-layout.ts`, loaded on first use). Rows look
 // like the IDE's file tree, curves are includes.
-// Pointer: drag to pan, wheel to zoom, click to select, double-click to center a file,
+// Pointer: drag to pan, wheel or two-finger pinch to zoom, click to select, double-click to center a file,
 // right-click for its menu. Keyboard on the canvas: arrows move the selection, Enter
 // centers it, Space opens or closes its next column (or folder), Alt+←/→ go through the
 // history, Escape clears the paths, then the selection.
@@ -1027,12 +1027,49 @@ ${t("crumbs.find")}`;
     target instanceof Element ? (target.closest<HTMLElement>(".shader-refgraph-node")?.dataset.key ?? null) : null;
 
   let drag: { id: number; x: number; y: number; vx: number; vy: number; moved: boolean } | null = null;
+  // Two fingers pinch: the graph point under their starting midpoint stays under
+  // their midpoint, as the wheel keeps the point under the mouse. A pinch replaces
+  // the pan of the first finger; the finger left after it does nothing until it lifts.
+  const touchPoints = new Map<number, { x: number; y: number }>();
+  let pinch: { distance: number; scale: number; worldX: number; worldY: number } | null = null;
+  const pinchGeometry = (): { distance: number; x: number; y: number } => {
+    const [a, b] = [...touchPoints.values()] as [{ x: number; y: number }, { x: number; y: number }];
+    const rect = canvas.getBoundingClientRect();
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top };
+  };
   canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch") {
+      touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touchPoints.size === 2) {
+        if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
+        drag = null;
+        canvas.classList.remove("is-panning");
+        const start = pinchGeometry();
+        pinch = {
+          distance: Math.max(1, start.distance),
+          scale: viewport.scale,
+          worldX: (start.x - viewport.x) / viewport.scale,
+          worldY: (start.y - viewport.y) / viewport.scale,
+        };
+        return;
+      }
+      if (touchPoints.size > 2 || pinch) return;
+    }
     if (event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest(".shader-refgraph-badge")) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, vx: viewport.x, vy: viewport.y, moved: false };
   });
   canvas.addEventListener("pointermove", (event) => {
+    if (touchPoints.has(event.pointerId)) touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch) {
+      if (touchPoints.size !== 2) return;
+      const now = pinchGeometry();
+      viewport.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, pinch.scale * now.distance / pinch.distance));
+      viewport.x = now.x - pinch.worldX * viewport.scale;
+      viewport.y = now.y - pinch.worldY * viewport.scale;
+      applyViewport();
+      return;
+    }
     if (!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
@@ -1047,6 +1084,8 @@ ${t("crumbs.find")}`;
     applyViewport();
   });
   const endDrag = (event: PointerEvent): void => {
+    touchPoints.delete(event.pointerId);
+    if (pinch && touchPoints.size === 0) pinch = null;
     if (!drag || drag.id !== event.pointerId) return;
     const moved = drag.moved;
     drag = null;

@@ -48,6 +48,6 @@ updated: 2026-12-15
 
 ## Mover a vista
 
-- Arraste o vazio para mover; aproxime ou afaste com a roda ou o trackpad. Clique duas vezes no vazio para ajustar tudo.
+- Arraste o vazio para mover; aproxime ou afaste com a roda, o trackpad ou dois dedos. Clique duas vezes no vazio para ajustar tudo.
 - À direita da barra de ferramentas: `−` `+` zoom, a porcentagem volta a 100%, ajustar, centralizar o foco.
 - A barra de baixo diz o que você vê: os includes do foco (quantos são necessários diretamente), quem o inclui, os arquivos mostrados, o arquivo selecionado.
