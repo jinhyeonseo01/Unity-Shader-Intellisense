@@ -15,13 +15,15 @@ source → lexer → preprocessor → parser → binder/type checker → service
 | 텍스트 | `text/source-file.ts`, `text/code-lines.ts`, `text/doc-comment.ts` | 오프셋 ↔ 줄·열, 주석·문자열을 지운 줄, 선언 바로 위 주석(문서 주석) |
 | 렉서 | `lexer/lexer.ts`, `lexer/tokens.ts` | 손으로 쓴 HLSL/C 렉서. 줄 이음(`\` 개행)을 처리한다. 전처리기는 `fileTokens`로 파일(또는 `.shader`의 프로그램 범위)마다 한 번만 렉싱한다. `SourceFile`의 텍스트는 바뀌지 않으므로(편집하면 새 `SourceFile`) 토큰을 그 객체에 묶어 두고, 바뀌지 않은 헤더는 다음 분석·다른 Pass·include를 받는 반복에서 그대로 쓴다. 토큰 필드는 읽기 전용이고 전처리기는 토큰을 복사해 매크로 상태를 붙인다 |
 | 전처리기 | `preprocess/preprocessor.ts`, `expr-eval.ts`, `include-resolver.ts` | 토큰 단위 매크로 전개. 모든 토큰이 원본 파일·위치·전개 스택(origin)을 지닌다. `#if` 산술식 평가, 비활성 구간, 버려진 매크로 인자(`DroppedArg`) |
-| 파서 | `hlsl/parser.ts`, `hlsl/ast.ts` | 전처리된 토큰 위의 오류 허용 재귀 하강 파서 |
-| 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. 본문 없는 함수 선언(프로토타입)은 `prototype`으로 표시하고, 같은 시그니처의 정의가 있으면 호출·정의 이동·오버로드 목록(`functionOverloads`)은 정의를 쓴다. URP `*.deprecated.hlsl`이 다른 파일의 함수를 미리 선언하기 때문이다. intrinsic과 객체 메서드는 데이터 표다 |
+| 파서 | `hlsl/parser.ts`, `hlsl/ast.ts` | 전처리된 토큰 위의 오류 허용 재귀 하강 파서. 쓰는 중인 코드도 남긴다: `a.` 뒤에 이름이 없으면 이름이 빈 `Member`(객체의 타입은 그대로 정해진다), `;`가 빠진 변수 선언도 선언으로 둔다 |
+| 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. 본문 없는 함수 선언(프로토타입)은 `prototype`으로 표시하고, 같은 시그니처의 정의가 있으면 호출·정의 이동·오버로드 목록(`functionOverloads`)은 정의를 쓴다. URP `*.deprecated.hlsl`이 다른 파일의 함수를 미리 선언하기 때문이다. intrinsic과 객체 메서드는 데이터 표다. 스코프는 결과에 토큰 범위의 트리(`scopes`)로 남고, `visibleSymbols`가 그 트리로 한 위치에서 보이는 심볼을 준다(아래). `.`마다 앞 객체의 타입도 남는다(`memberObjects`) |
 | ShaderLab | `shaderlab/shaderlab-structure.ts`, `shaderlab-outline.ts` | `.shader`의 SubShader·Pass 범위와 프로그램 블록, 태그 중에서는 Pass의 `LightMode`만 찾는다(Stencil 블록 안의 `Pass`는 Pass가 아니다). Pass 이름은 `Name`, 없으면 `Pass N`, 한 SubShader에서 같은 이름의 n번째는 `#n`. 목록에 보이는 라벨은 `passListLabel` 하나가 만든다. 완전한 ShaderLab 파서는 없다 |
 | 서비스 | `services/services.ts`, `file-view.ts`, `semantic-tokens.ts`, `signature-help.ts`, `argument-type.ts` | 위치 질의(정의·참조·hover), 파일 뷰, 시그니처 도움말, 인자 타입 |
 | 언어 서비스 | `language-service/language-service.ts`, `completion.ts`, `diagnostics.ts`, `document-symbols.ts`, `profile.ts` | 편집기가 부르는 입구(아래 §2 끝). 문서를 받아 파일 ID·1부터 세는 줄·열로 질의에 답한다 |
 
 **심볼 ID**(바인더): 위치를 넣지 않아서 편집해도 같다.
+
+**스코프 트리**(바인더 `scopes`): 파일(0번), 함수(매개변수), 블록, `for`마다 토큰 범위·부모·그 안에서 선언한 심볼이다. 메서드의 스코프는 구조체 필드도 담는다. `visibleSymbols(bound, before)`는 토큰 `before` 바로 뒤에서 보이는 심볼을 안쪽 스코프부터 준다. 값·타입은 그 토큰까지 선언된 것만, 함수는 정의가 뒤에 있어도 보인다(호출이 앞설 수 있다). 안쪽 스코프의 이름은 바깥의 같은 이름을 가린다. `UnitServices.visibleAt(fileId, offset)`은 파일 위치를 유닛 토큰으로 바꿔(`tokenBefore`) 이것을 부른다.
 
 ```text
 <fileId>#<kind>:<name>[(sig)][~n]       전역 심볼(함수, struct, 전역 변수 ...)
@@ -48,6 +50,8 @@ source → lexer → preprocessor → parser → binder/type checker → service
 **워크스페이스 파일**(`unit/workspace-analyzer.ts`): 전처리기는 include를 동기로 읽는데 브라우저에서는 패키지 원문이 네트워크로 온다. 그래서 전처리 → 못 읽은 include 모으기 → 받아 오기를 include 닫힘이 찰 때까지 되풀이한다. `.shader`는 커서가 있는 Pass(없으면 첫 Pass) 하나, `.hlsl`은 플랫폼 define과 함께 혼자 분석한다.
 
 **언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 것을 부를 것이다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 문서 하나가 바뀌면 분석 결과 캐시를 모두 비운다. 어느 단위든 그 문서를 include할 수 있어서다. 질의: 정의, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트.
+
+**자동 완성**(`language-service/completion.ts`): 줄 텍스트가 아니라 쓰는 중인 단어 앞의 유닛 토큰으로 문맥을 정한다. `.` 뒤는 바인더가 정한 앞 객체의 타입(`memberObjects`)의 멤버라서 `a.b.`, `arr[i].`, `GetMainLight().`가 같은 길로 간다(구조체 필드·메서드, 스위즐, 행렬 원소, 그 객체 타입에 있는 메서드만). 타입 자리(수식어 뒤, 파일 스코프 함수 선언의 매개변수 목록, 템플릿 인자)는 타입 이름만: builtin, 보이는 구조체·typedef, 타입을 가리키는 매크로(`real3`). 타입 뒤의 선언 이름 자리는 비운다. 파일 스코프의 선언 시작은 타입·매크로·선언 키워드, 그 밖은 그 위치에서 보이는 심볼(스코프 트리라서 다른 함수의 지역 변수는 없다)·타입·매크로·intrinsic·키워드다. 쓴 글자는 그 글자를 차례로 담은 라벨만 남기고(대소문자 무시) 순위는 편집기가 매긴다. `sortText`는 지역 변수·매개변수·멤버, 전역, 함수, 사용자 타입, 타입 매크로, builtin 타입, 매크로, intrinsic, 키워드 순이다. 비활성 `#if` 구간처럼 토큰이 없는 자리는 식 문맥으로 본다.
 
 ## 3. 키워드 프로파일
 

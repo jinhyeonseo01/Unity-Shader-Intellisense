@@ -8,6 +8,9 @@
 // Scopes: file (globals, functions, structs, cbuffer members) -> function
 // (parameters) -> blocks. Values are visible only after their declaration;
 // functions may be referenced before their definition (resolved at the end).
+// The scopes stay in the result as a tree over token spans, so that a later
+// question ("what is visible here?", `visibleSymbols`) gets the same answer
+// the binder had at that point.
 
 import type { Location, MacroDefinition, PPToken, PreprocessResult } from "../preprocess/preprocessor";
 import type { Block, Decl, Expr, FunctionDecl, Param, Stmt, TranslationUnitAst, TypeRef, VarDecl } from "../hlsl/ast";
@@ -45,6 +48,14 @@ export type Occurrence = { token: number; symbolId: string; role: OccurrenceRole
 
 export type CallResolution = { token: number; symbolId: string | null; candidates: number; ambiguous: boolean; intrinsic: boolean };
 
+/**
+ * A scope over a token span (inclusive): the file (index 0), a function (its
+ * parameters), a block or a `for`. `symbols`: the ids declared in it, in
+ * declaration order; a method's scope also lists its struct's fields.
+ * Scopes are in pre-order, so a scope comes after the one that holds it.
+ */
+export type BindScope = { parent: number | null; first: number; last: number; symbols: string[] };
+
 export type BindResult = {
   symbols: Map<string, BoundSymbol>;
   occurrences: Occurrence[];
@@ -52,6 +63,8 @@ export type BindResult = {
   calls: CallResolution[];
   unresolved: number[]; // identifier tokens with no visible declaration
   globals: ReadonlyMap<string, readonly BoundSymbol[]>; // the file scope at the end of the unit
+  scopes: BindScope[];
+  memberObjects: Map<number, Type>; // each member access's `.` token -> the type of the object before it
 };
 
 export function tokenLocation(token: PPToken): Location {
@@ -103,6 +116,10 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
   const pendingCalls: Array<{ token: number; name: string; args: Type[] }> = [];
   const scopes: Array<Map<string, BoundSymbol[]>> = [new Map()];
   const globals = scopes[0];
+  // The scope tree, and the tree node of each entry of `scopes`.
+  const scopeTree: BindScope[] = [{ parent: null, first: 0, last: Math.max(0, tokens.length - 1), symbols: [] }];
+  const scopeNodes: number[] = [0];
+  const memberObjects = new Map<number, Type>();
   const structFields = new Map<string, Map<string, BoundSymbol>>();
   const structMethods = new Map<string, BoundSymbol[]>();
 
@@ -127,6 +144,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       const list = scope.get(name) ?? [];
       list.push(symbol);
       scope.set(name, list);
+      scopeTree[scopeNodes[scopeNodes.length - 1]].symbols.push(id);
     }
     occurrences.push({ token: declToken, symbolId: id, role: "decl" });
     tokenTypes.set(declToken, type);
@@ -273,6 +291,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
         if (expr.callee.kind === "Ident") return resolveCall(expr.callee.token, expr.callee.name, lookup(expr.callee.name), args);
         if (expr.callee.kind === "Member") {
           const objectType = bindExpr(expr.callee.object);
+          memberObjects.set(expr.callee.dotToken, objectType);
           const method = expr.callee.name;
           if (objectType.k === "struct") {
             const methods = (structMethods.get(objectType.symbolId) ?? []).filter((m) => m.name === method);
@@ -294,8 +313,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
         expr.args.forEach((a) => bindExpr(a));
         return type;
       }
-      case "Member":
-        return memberOf(bindExpr(expr.object, role === "write" ? "write" : "read"), expr.name, expr.token, role === "write" ? "write" : "read");
+      case "Member": {
+        const objectType = bindExpr(expr.object, role === "write" ? "write" : "read");
+        memberObjects.set(expr.dotToken, objectType);
+        return expr.name ? memberOf(objectType, expr.name, expr.token, role === "write" ? "write" : "read") : T.unknown;
+      }
       case "Index": {
         const objectType = bindExpr(expr.object, role === "write" ? "write" : "read");
         bindExpr(expr.index);
@@ -350,12 +372,15 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     }
   };
 
-  const withScope = (fn: () => void) => {
+  const withScope = (span: { first: number; last: number }, fn: () => void) => {
     scopes.push(new Map());
+    scopeTree.push({ parent: scopeNodes[scopeNodes.length - 1], first: span.first, last: span.last, symbols: [] });
+    scopeNodes.push(scopeTree.length - 1);
     try {
       fn();
     } finally {
       scopes.pop();
+      scopeNodes.pop();
     }
   };
 
@@ -363,7 +388,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     if (!stmt) return;
     switch (stmt.kind) {
       case "Block":
-        withScope(() => stmt.statements.forEach((s) => bindStmt(s, fnId)));
+        withScope(stmt, () => stmt.statements.forEach((s) => bindStmt(s, fnId)));
         return;
       case "DeclStmt":
         if (stmt.decl.kind === "VarDecl") bindVarDecl(stmt.decl, "variable", fnId);
@@ -378,7 +403,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
         bindStmt(stmt.else, fnId);
         return;
       case "For":
-        withScope(() => {
+        withScope(stmt, () => {
           bindStmt(stmt.init, fnId);
           bindExpr(stmt.cond);
           bindExpr(stmt.step);
@@ -422,7 +447,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       return;
     }
     const body: Block = fn.body;
-    withScope(() => {
+    withScope(fn, () => {
       fn.params.forEach((p, i) => {
         bindExpr(p.init);
         if (p.name !== null && p.nameToken !== null) declare("parameter", p.name, p.nameToken, symbol.id, p.type.name, paramTypes[i]);
@@ -430,7 +455,12 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       if (container) {
         // struct members are visible inside methods
         const fields = structFields.get(container);
-        if (fields) for (const [name, field] of fields) scopes[scopes.length - 1].set(name, [field]);
+        if (fields) {
+          for (const [name, field] of fields) {
+            scopes[scopes.length - 1].set(name, [field]);
+            scopeTree[scopeNodes[scopeNodes.length - 1]].symbols.push(field.id);
+          }
+        }
       }
       body.statements.forEach((s) => bindStmt(s, symbol.id));
     });
@@ -501,7 +531,41 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
   }
 
   occurrences.sort((a, b) => a.token - b.token);
-  return { symbols, occurrences, tokenTypes, calls, unresolved, globals };
+  return { symbols, occurrences, tokenTypes, calls, unresolved, globals, scopes: scopeTree, memberObjects };
+}
+
+/** The innermost scope holding a position just after token `before` (-1: before the first token). */
+export function scopeAt(bound: BindResult, before: number): number {
+  let found = 0;
+  // Pre-order: the last scope that holds the position is the innermost one.
+  bound.scopes.forEach((s, i) => {
+    if (s.first <= before && before < s.last) found = i;
+  });
+  return found;
+}
+
+/**
+ * The symbols visible at a position just after token `before`, innermost
+ * scope first: values and types declared up to that token, and every
+ * function (a call may come before the definition). A name declared in an
+ * inner scope hides the same name further out; the declarations of one name
+ * in one scope (overloads, `#if` branches) all stay.
+ */
+export function visibleSymbols(bound: BindResult, before: number): BoundSymbol[] {
+  const out: BoundSymbol[] = [];
+  const hidden = new Set<string>();
+  for (let i: number | null = scopeAt(bound, before); i !== null; i = bound.scopes[i].parent) {
+    const names = new Set<string>();
+    for (const id of bound.scopes[i].symbols) {
+      const s = bound.symbols.get(id)!;
+      if (hidden.has(s.name)) continue;
+      if (s.kind !== "function" && s.kind !== "field" && s.declToken > before) continue;
+      names.add(s.name);
+      out.push(s);
+    }
+    names.forEach((name) => hidden.add(name));
+  }
+  return out;
 }
 
 // ---- macros ----
