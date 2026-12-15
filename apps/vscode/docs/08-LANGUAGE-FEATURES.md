@@ -4,24 +4,25 @@
 
 | 사이트(Monaco) | LSP / VS Code | 난이도 | 비고 |
 |---|---|---|---|
-| `registerDefinitionProvider` | `textDocument/definition` | 낮음 | 결과가 실제 파일(04 §4). PackageCache 파일은 읽기 전용으로 열린다 |
+| `registerDefinitionProvider` | `textDocument/definition` | 낮음 | 지금 프로필에서 그 자리가 쓰는 정의(§7). 결과가 실제 파일이고, PackageCache 파일은 읽기 전용으로 열린다(04 §4) |
 | `registerReferenceProvider` | `textDocument/references` | 낮음~중간 | 프로젝트 전체는 프로젝트 색인(09). 준비 전에는 열린 단위만 주고 "색인 중"을 알린다 |
-| `registerHoverProvider` | `textDocument/hover` | 낮음 | 오버로드 펼치기(Monaco `canIncreaseVerbosity`)에 해당하는 VS Code 정식 API가 있는지 **확인 필요**. 없으면 오버로드를 접힌 목록으로 처음부터 보인다. 호버 코드 블록의 "분석기 타입 색칠"(`setHoverCodeTypes`)은 Monaco 전용이라 빠진다 |
+| `registerHoverProvider` | `textDocument/hover` | 낮음 | §8. 오버로드 펼치기(Monaco `canIncreaseVerbosity`)에 해당하는 API는 VS Code 1.91 정식 API에 없다(`@types/vscode` 1.91에 없음). 호버 코드 블록의 "분석기 타입 색칠"(`setHoverCodeTypes`)은 Monaco 전용이라 빠진다 |
 | `registerCompletionItemProvider` | `textDocument/completion` + `completionItem/resolve` | 중간 | 다시 쓴다(§2) |
 | `registerSignatureHelpProvider` | `textDocument/signatureHelp` | 낮음 | 구조가 같다. 색인의 오버로드도 보인다(§3) |
 | `registerDocumentSymbolProvider` | `textDocument/documentSymbol` | 낮음 | ShaderLab 계층(07 §5)으로 빵부스러기까지 |
 | `registerDocumentSemanticTokensProvider` | `textDocument/semanticTokens/full`(+`/delta`) | 낮음 | 엔진이 LSP 형식으로 만든다. 환경이 바뀌면 `workspace/semanticTokens/refresh` |
-| 비활성 영역 흐리게(`deltaDecorations`) | `unityShader/fileView` 알림 + 클라이언트 `TextEditorDecorationType`(`opacity`) | 중간 | LSP에 표준이 없다. C/C++ 확장과 같은 방식 |
+| 비활성 영역 흐리게(`deltaDecorations`) | `unityShader/fileView` 알림 + 클라이언트 `TextEditorDecorationType`(`opacity`) | 중간 | §10. LSP에 표준이 없다. clangd·C/C++ 확장과 같은 방식 |
 | `setModelMarkers` | `textDocument/publishDiagnostics`(또는 pull `textDocument/diagnostic`) | 낮음 | 진단 체계는 06 §5 |
 | Monarch 문법 | TextMate 문법 | 중간 | 03 §7 |
-| 키워드·호스트·환경 선택 UI | 사이드바 뷰, 상태 표시줄, CodeLens | 중간~높음 | 05 §3, 10 |
+| 키워드·호스트·환경 선택 UI | 사이드바 뷰, 상태 표시줄(10). 편집기 안에서는 인레이 힌트와 코드 액션(§9) | 중간~높음 | 05 §3, 10 |
 | include 그래프, 심볼 검색 | Webview 탭, `workspace/symbol`, 트리 뷰 | 중간 | 10 |
+| — (새로) | `textDocument/declaration` | 낮음 | 꺼진 갈래까지 모든 정의와 오버로드(§7) |
 | — (새로) | `textDocument/rename`, `prepareRename` | 중간 | 스코프 트리(06 §4). 패키지 파일 안 심볼은 바꾸지 않는다 |
 | — (새로) | `callHierarchy/*` | 낮음 | 바인더의 호출 occurrence로 |
 | — (새로) | `textDocument/foldingRange` | 낮음 | ShaderLab 블록, `#if` 구간, 함수 |
-| — (새로) | `textDocument/codeAction` | 중간 | §5 |
-| — (새로) | `textDocument/inlayHint` | 낮음 | §6 |
-| — (새로) | `textDocument/codeLens` | 낮음 | 키워드 토글, Pass 요약(05 §3.1) |
+| — (새로) | `textDocument/codeAction` | 중간 | §5, 키워드 켜고 끄기(§9) |
+| — (새로) | `textDocument/inlayHint` | 낮음 | §6, `#pragma` 줄의 지금 값(§9) |
+| — (새로) | `textDocument/codeLens` | 낮음 | Pass 머리의 요약만(05 §3.1). 키워드는 인레이 힌트와 코드 액션(§9) |
 
 ## 2. 자동 완성
 
@@ -29,7 +30,8 @@
 
 - 엔진의 언어 서비스가 만든다(06 §2). 정규식이 아니라 **분석된 단위 + 스코프 트리 + 식 타입**으로 답한다.
 - 서버는 접두어로 너무 많이 거르지 않는다. 후보를 넉넉히 주고(`isIncomplete`로 다시 묻게 하고) 퍼지 일치와 정렬은 VS Code에 맡긴다. 정렬 힌트(`sortText`)만 준다.
-- 문서, 오버로드 전부, include 편집 같은 무거운 것은 `completionItem/resolve`에서 채운다.
+- 문서, 오버로드 전부, include 편집 같은 무거운 것은 `completionItem/resolve`에서 채운다. 문서는 호버(§8)와 같은 마크다운이다.
+- 항목 모양: `label`은 이름, `labelDetails.detail`은 짧은 시그니처(`(float3 n)`), `labelDetails.description`은 출처(`Lighting.hlsl`, 패키지 이름. 지역·매개변수는 없음). 같은 이름이 여럿이어도 목록에서 바로 구별된다.
 - 커서가 꺼진 `#if` 구간에 있으면 커서 기준 프로필로 답한다(05 §3.3).
 - 입력 중 깨진 코드에서도 직전 분석 결과와 지금 텍스트로 답한다. 깨진 문장이 앞 선언을 지우지 않도록 파서를 보강한다(06 §8).
 
@@ -38,7 +40,7 @@
 | 문맥 | 판정 | 후보 |
 |---|---|---|
 | 식별자 | 기본 | 커서에서 보이는 지역·매개변수(스코프 트리), 전역 함수·변수·구조체, 매크로, intrinsic, 타입 이름(`float3`, `half4x4`, `Texture2D`, `SamplerState` ...), HLSL 키워드, include하지 않은 심볼(§3) |
-| 멤버 `식.` | 파서의 빈 Member 노드 | 바인더가 계산한 `식`의 타입으로: 구조체 필드·메서드, 벡터 스위즐(`xyzw`/`rgba`, 성분 수만큼), 객체 메서드(`Sample`, `Load`, `GetDimensions` ... 그 타입에 있는 것만). `a.b.`, `arr[i].`, `GetMainLight().`도 된다 |
+| 멤버 `식.` | 파서의 빈 Member 노드 | 바인더가 계산한 `식`의 타입으로: 구조체 필드·메서드, 벡터 스위즐(한 성분과 앞에서 이어지는 조합 `xy`·`xyz`·`rg`·`rgb` ...만, 성분 수까지. 조합을 전부 내면 수백 개라 목록이 묻힌다), 객체 메서드(`Sample`, `Load`, `GetDimensions` ... 그 타입에 있는 것만). `a.b.`, `arr[i].`, `GetMainLight().`도 된다 |
 | 타입 자리 | 선언 시작, 캐스트, 매개변수 | 타입 이름만(내장 + 구조체 + typedef + 타입 매크로 `real3` 등) |
 | 생성자 `float3(` | — | 시그니처 도움말로 성분 조합(`float3(float2, float)` ...)을 보인다 |
 | 시맨틱 `: ` | 매개변수·필드·함수 뒤 `:` | `SV_POSITION`, `SV_Target[n]`, `SV_Depth`, `SV_VertexID`, `SV_InstanceID`, `SV_IsFrontFace`, `TEXCOORDn`, `NORMAL`, `TANGENT`, `COLOR` ... 스테이지에 맞는 것을 위로 |
@@ -48,14 +50,15 @@
 | `defined(`, `#if ` | 조건 지시문 | 이 단위와 프로젝트가 선언한 키워드, 매크로 |
 | `[` 렌더 상태 값 | ShaderLab | Properties 이름(07 §5) |
 | ShaderLab | ShaderLab CST 위치 | 블록 키워드, 명령, 열거 값, 태그 이름·값, 속성 타입·속성(attribute) |
-| 스니펫 | 빈 줄 | URP Pass 뼈대(ForwardLit, ShadowCaster, DepthOnly, DepthNormals, Meta), `CBUFFER_START(UnityPerMaterial)` 블록, 텍스처·샘플러 쌍. 사이트의 URP 템플릿에서 만든다 |
+| 스니펫 | 빈 줄 | URP Pass 뼈대(ForwardLit, ShadowCaster, DepthOnly, DepthNormals, Meta), `CBUFFER_START(UnityPerMaterial)` 블록, 텍스처·샘플러 쌍. 사이트의 URP 템플릿에서 만든다. ShaderLab 자리에 따라 SubShader 안에서는 Pass 뼈대, Pass 안에서는 `Blend` 프리셋(알파, 미리 곱한 알파, 더하기, 곱하기) |
 
 ## 3. 아직 include하지 않은 심볼과 include 자동 추가
 
 ### 3.1 후보
 
-- 프로젝트 색인(09)이 이름 → 정의 행(파일, 종류, 시그니처, 오버로드, 설명)을 준다. 이 단위에 없는 이름이면 후보에 넣고 `detail`에 "include 추가: `Lighting.hlsl`"을 붙인다. 오버로드가 여럿이면 하나의 항목에 오버로드 수를 보이고, 시그니처 도움말에서 모두 보인다.
-- **이미 include했지만 꺼진 심볼**: 단위의 include 닫힘 안에 있지만 지금 프로필의 `#if`로 빠진 심볼은 include를 넣지 않는다. "`_ADDITIONAL_LIGHTS`일 때만"을 붙이고, 고르면 이름만 넣는다. 어떤 키워드가 켜는지는 색인의 프로필 마스크로 안다(사이트 Index v6와 같은 방식).
+- 프로젝트 색인(09)이 이름 → 정의 행(파일, 종류, 시그니처, 오버로드, 설명)을 준다. 이 단위에 없는 이름이면 후보에 넣고 `labelDetails.description`에 "+ include `Lighting.hlsl`"을 붙인다. 오버로드가 여럿이면 하나의 항목에 오버로드 수를 보이고, 시그니처 도움말에서 모두 보인다.
+- URP만 해도 이런 심볼이 수천 개라 처음부터 섞으면 목록이 묻힌다. 식별자를 두 글자 이상 입력했을 때만 넣고(그 전에는 `isIncomplete`로 다시 묻게 한다), `sortText`로 이 단위에서 보이는 후보들 뒤에 둔다. `unityShader.completion.autoInclude`를 끄면 넣지 않는다.
+- **이미 include했지만 꺼진 심볼**: 단위의 include 닫힘 안에 있지만 지금 프로필의 `#if`로 빠진 심볼은 include를 넣지 않는다. `labelDetails.description`에 "`_ADDITIONAL_LIGHTS`일 때"를 붙이고, 고르면 이름만 넣는다. 취소선(`CompletionItemTag.Deprecated`)은 "쓰면 안 된다"로 읽히므로 쓰지 않는다. 어떤 키워드가 켜는지는 색인의 프로필 마스크로 안다(사이트 Index v6와 같은 방식).
 
 ### 3.2 어느 헤더를 넣나
 
@@ -142,11 +145,79 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 ### 5.3 리팩터링
 
 - 이름 바꾸기: 지역·매개변수·구조체·함수·Properties(HLSL 쪽 같이). 패키지(읽기 전용) 심볼은 거절한다.
+- 진입 함수: `#pragma vertex X`, `#pragma fragment X`(Built-in의 `#pragma surface X`)의 함수 이름을 바꾸면 pragma 줄도 함께 바꾼다.
+- Pass 이름(`Name "ForwardLit"`)을 바꾸면 `UsePass "셰이더/PASS"` 참조도 바꾸고, `UsePass` 쪽은 대문자로 쓴다(Unity가 대문자로 비교한다, 09 §2). 셰이더 이름(`Shader "…"`)을 바꾸면 `Fallback`, `UsePass`, C#의 `Shader.Find`(§11)를 함께 바꾼다.
 - "함수로 추출"은 범위 밖으로 둔다.
 
 ## 6. 그 밖의 표시
 
-- **인레이 힌트**: 매크로 타입의 실제 타입(`real3` → `half3`/`float3`, 지금 프로필 기준), 호출 인자 이름(긴 인자 목록에서만), `#endif` 뒤 짝 `#if` 조건.
-- **호버 보강**: 프로젝트 색인의 심볼 설명(사이트 `symbol-descriptions.json`), 매크로의 지금 프로필 전개 결과, 비활성 줄의 "`<조건>`일 때 컴파일" 문구, 속성 이름의 Properties 정보.
+- **인레이 힌트**: 매크로 타입의 실제 타입(`real3` → `half3`/`float3`, 지금 프로필 기준), 호출 인자 이름(긴 인자 목록에서만), `#endif` 뒤 짝 `#if` 조건, `#pragma` 줄의 지금 키워드 값(§9).
 - **전처리 결과 보기**: 명령 "전처리 결과 열기"가 지금 문맥(Pass, 플랫폼, 키워드)의 전처리 출력을 읽기 전용 가상 문서(`TextDocumentContentProvider`)로 연다. Unity의 "Preprocess only"와 비교할 수 있다.
 - **매크로 펼쳐 보기**: 매크로 호출 위에서 명령으로, 펼친 결과를 peek로.
+
+## 7. 정의와 선언
+
+- **정의로 이동**(F12, `textDocument/definition`): 지금 프로필에서 그 자리가 쓰는 정의 하나. 호출이면 바인더가 고른 오버로드, 매크로면 지금 켜진 `#define`. 맞는 오버로드가 없거나 모호하면 후보 전부.
+- 지금 프로필에 정의가 없으면(꺼진 갈래에만 있으면) 그 정의들을 준다. 이동이 아무 데도 가지 않는 것보다 낫다.
+- **선언으로 이동**(`textDocument/declaration`): 꺼진 갈래의 정의와 오버로드까지 전부. 여럿이면 VS Code가 peek 목록으로 보인다. "이 이름이 갈래마다 어떻게 정의되나"를 볼 때 쓴다.
+- `#pragma vertex X` 같은 진입 함수 이름, `UsePass`·`Fallback`의 셰이더·Pass 이름(07 §5)에서도 정의 이동과 참조가 된다.
+- 결과 파일은 실제 파일이다. 패키지 파일의 읽기 전용 처리는 04 §4.
+
+## 8. 호버
+
+위에서 아래로:
+1. 선언 코드 블록(` ```hlsl `, 확장의 TextMate 문법으로 칠해진다). 호출이면 맞은 오버로드.
+2. 설명 한 문장: 프로젝트 색인의 심볼 설명(사이트 `symbol-descriptions.json`), builtin 설명, 선언 위 주석.
+3. 위치: `RealtimeLights.hlsl:248 · URP 17 · 읽기 전용`. 파일 이름은 그 줄로 가는 링크.
+4. 조건과 전개: 매크로의 지금 프로필 전개, 주입 매크로(`UNITY_VERSION`, `SHADER_API_*`)의 이 프로젝트에서의 값, 프로필이 건너뛰는 `#define`, 버려진 매크로 인자의 효과 있는 정의.
+5. 링크 줄: "선언 N개"(오버로드나 다른 갈래의 정의가 있을 때, §7의 선언으로 이동), 심볼 상세(10 §3).
+
+- **오버로드**: 펼치기 API가 없으므로(§1) 맞은 오버로드 하나만 1에 두고, 나머지는 개수와 앞의 몇 개를 짧은 목록으로 보인다. 전부는 "선언 N개"로.
+- **길이**: 매크로 전개는 10줄까지 보이고, 넘으면 "전처리 결과에서 보기"(§6) 링크.
+- **꺼진 줄 위**: "이 줄은 `defined(_ADDITIONAL_LIGHTS)`일 때 컴파일된다 · [미리보기에서 켜기]". 켜기는 그 줄을 켜는 가장 작은 키워드 조합(05 §3.3)을 쓴다. 조합을 찾지 못하면 조건만 보인다.
+- **키워드 이름 위**(`#pragma` 줄, `#if` 조건): 상태(§9의 다섯 가지), 값을 정한 곳(렌더링 환경, 머티리얼 이름, 브리지, 미리보기), 선언한 `#pragma` 줄, [켜기] 또는 [끄기].
+- **속성 이름 위**: Properties의 표시 이름, 타입, 속성(attribute)(07 §5).
+- **ShaderLab 명령 위**: 명령 설명 한 문장과 Unity 매뉴얼 링크. 프로젝트의 에디터(04 §2)에 로컬 문서가 설치돼 있으면 그 파일을, 없으면 그 Unity 버전의 웹 매뉴얼을 연다(로컬 문서 위치는 12 §4).
+- 명령 링크는 확장의 명령만 실행되게 한다. 클라이언트가 호버 마크다운에 `isTrusted: { enabledCommands: [...] }`를 준다(`vscode-languageclient`의 `markdown.isTrusted`, 1.91 API에 있음).
+
+## 9. 키워드: 편집기 안에서 보기와 바꾸기
+
+JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위 Alt+Enter로 켜고 끄기)과 같은 방식이다. 사이드바와 상태 표시줄의 고르기 UI는 10에서 정한다.
+
+- **인레이 힌트**: `#pragma multi_compile*`, `shader_feature*` 줄 끝에 그 그룹의 지금 값. `◂ _MAIN_LIGHT_SHADOWS_CASCADE`, `_`이면 `◂ 끔`, 키워드 하나짜리 그룹은 `◂ 켬`/`◂ 끔`. 프로젝트 값과 다르면 `· 미리보기`를 붙인다. 힌트를 누르면 그 그룹의 옵션을 QuickPick으로 고른다(인레이 힌트 조각의 `command`, 1.91 API에 있음). `unityShader.inlayHints.keywords`로 끈다.
+- CodeLens를 쓰지 않는 이유: CodeLens는 줄 위에 한 줄을 끼워 넣는다. `Lit.shader`처럼 `#pragma` 줄이 수십 개인 셰이더에서 코드가 밀리고, 값이 바뀔 때마다 줄이 움직인다. 인레이 힌트는 줄 끝에 붙어 코드가 움직이지 않는다.
+- **코드 액션**(Ctrl+.): 키워드 이름 위(`#pragma` 줄, `#if`, `#ifdef`, `defined(...)`)에서 "미리보기에서 `_X` 켜기" 또는 "끄기". 꺼진 구간 안이나 그 `#if` 줄에서는 "이 구간 켜기(+`_X`)"(05 §3.3의 조합). 편집 없이 명령만 가진 코드 액션이다.
+- **모양**: 키워드 이름(`#pragma` 줄, `#if` 조건)에 상태를 보인다. Rider와 같은 구분에 값의 출처를 더했다.
+
+  | 상태 | 뜻 | 모양 |
+  |---|---|---|
+  | 미리보기로 켬 | 사용자가 미리보기에서 켰다 | 굵게 + 밑줄 |
+  | 켬 | 프로젝트 값(렌더링 환경, 머티리얼, 브리지)이 켰다 | 굵게 |
+  | 기본으로 켬 | 그룹에 `_`가 없어 Unity가 그룹의 첫 키워드를 쓴다 | 기울임 |
+  | 꺼짐 | — | 그대로 |
+  | 밀려남 | 켜졌지만 같은 그룹의 다른 키워드에 밀려 쓰이지 않는다 | 취소선 |
+
+  미리보기는 한 그룹에 하나만 켜므로(엔진 `profile/keyword-selection.ts`) 밀려남은 미리보기에서 생기지 않는다. 머티리얼의 `m_ValidKeywords`나 브리지가 준 값이 한 그룹에서 둘 이상을 켤 때만 생긴다. 그 키워드 위의 코드 액션 "충돌하는 키워드 끄기"가 미리보기에서 나머지를 끈다. 둘 이상 켜졌을 때 Unity가 어느 것을 쓰는지는 오라클 프로젝트로 확인한다(12 §4). 호버는 상태와 함께 값을 정한 곳(렌더링 환경, 머티리얼 이름, 미리보기)을 보인다(§8). 시맨틱 토큰으로는 모든 테마에서 굵게·밑줄을 보장할 수 없으므로 `unityShader/fileView`(03 §4)가 키워드 자리와 상태를 보내고 클라이언트가 데코레이션으로 그린다.
+- **꺼진 갈래 힌트**: 지금 프로필에서 꺼진 `#if`, `#elif`, `#else` 줄 끝에 그 갈래를 켜는 키워드를 보인다: `◂ +_ADDITIONAL_LIGHTS`(`requiredKeywords`, 05 §3.3). 누르면 미리보기에서 켠다. 켜는 조합이 없으면(플랫폼 조건 등) 보이지 않는다. 기본은 프로젝트 파일에서만이다(`unityShader.inlayHints.inactiveBranches`: `project`, `all`, `off`). 패키지 파일에는 꺼진 `#if`가 수백 개라 소음이 된다. Rider의 Code Vision 힌트와 같은 일을 줄을 끼워 넣지 않고 한다.
+- **단축키**: Rider가 쓰는 동작은 VS Code에 같은 자리가 있다: 코드 액션(Rider의 Alt+Enter → Ctrl+.), 정의(F12), 참조(Shift+F12), 이름 바꾸기(F2), 호버 열기(Ctrl+K Ctrl+I). 확장은 두 명령에 단축키를 더한다. "키워드 고르기"는 Rider의 Variants 위젯에 해당하고, 지금 셰이더의 키워드 그룹과 옵션을 QuickPick 하나로 고른다. 다른 하나는 "미리보기 되돌리기"다. 셰이더 파일에서만 동작하게 한다(`when: editorLangId == shaderlab || editorLangId == hlsl`). 키 조합은 VS Code 기본 단축키와 겹치지 않는 것으로 4단계에서 정한다(12 §4).
+- **CodeLens**는 Pass 머리에만 둔다: `ForwardLit · UniversalForward · 변형 약 N개`(05 §3.1, §4.2).
+- 미리보기가 바뀌면 서버는 인레이 힌트와 CodeLens도 다시 그리게 한다(`workspace/inlayHint/refresh`, `workspace/codeLens/refresh`).
+
+## 10. 비활성 구간 흐리게
+
+- `unityShader/fileView` 알림(03 §4)의 비활성 줄 범위를 클라이언트가 데코레이션으로 흐리게 그린다. 정도는 `unityShader.inactiveCode.opacity`. 흐리게 대신 배경색을 원하면 `unityShader.inactiveCode.background`를 켠다. 색은 확장이 정의하는 테마 색 `unityShader.inactiveCodeBackground`라서 테마가 바꿀 수 있다.
+- LSP 표준 안인 "진단 + `Unnecessary` 태그"(rust-analyzer의 `inactive-code`)는 쓰지 않는다. 사용자는 그 진단을 끄는 것 말고는 모양을 바꿀 수 없고(`editorUnnecessaryCode.opacity`를 안 쓰는 코드와 함께 쓴다), rust-analyzer 소스에도 "This shouldn't be a diagnostic"라는 주석이 있다. clangd는 17부터 전용 알림(`textDocument/inactiveRegions`)으로 옮겼고, vscode-clangd는 투명도와 배경색 방식을 설정으로 고른다. 같은 길을 간다.
+- 클라이언트가 이 알림을 받는다고 알리지 않으면(초기화 때 `capabilities.experimental.unityShaderFileView`), 서버는 같은 비활성 줄을 Hint 심각도 + `Unnecessary` 태그 진단으로 보낸다. Neovim, Zed 같은 클라이언트도 흐리게를 얻는다(shader-validator가 모든 클라이언트에 쓰는 방식). VS Code 확장은 알리므로 이 진단이 생기지 않는다. clangd도 클라이언트가 전용 알림을 지원하면 비활성 구간을 시맨틱 토큰에서 뺀다.
+
+## 11. C# 파일 안의 셰이더 이름, 키워드, 속성 이름
+
+Rider는 C#의 `Shader.Find("…")`에서 셰이더 이름을 완성하고 그 셰이더로 이동한다. 같은 자리를 키워드와 속성 이름까지 넓힌다. 키워드 이름 오타는 컴파일 오류 없이 "아무 일도 안 일어나는" 흔한 버그다.
+
+| 호출(문자열 인자) | 완성 | 검사 |
+|---|---|---|
+| `Shader.Find("` | 셰이더 이름(09 §2 셰이더 이름 표). 고르면 그 셰이더로 이동도 된다 | 없는 이름 |
+| `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 프로젝트가 선언한 키워드(09 §2 키워드 목록). `Shader.EnableKeyword`(전역)이면 전역 키워드(`_local`이 아닌 것)만 | 어느 셰이더도 선언하지 않은 키워드 |
+| `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | Properties 이름(07 §5) | 어느 셰이더에도 없는 이름 |
+
+- C# 분석은 하지 않는다. 문자열 리터럴 바로 앞의 호출 이름만 본다. 받는 쪽 머티리얼의 셰이더를 모르므로 후보는 프로젝트 전체에서 오고, 검사는 information 심각도로 둔다.
+- 서버는 C# 문서(`csharp`)를 이것만을 위해 받는다. 다른 C# 기능(C# Dev Kit 등)과 겹치지 않는다. `unityShader.csharp.enabled`로 끈다.

@@ -57,8 +57,9 @@
 **모든 패키지가 대상이다.** 사이트는 URP, Core, URP Config 셋만 안다. 확장은 lock에 있는 모든 패키지 중 셰이더 파일(`.shader`, `.hlsl`, `.cginc`, `.compute`, `.raytrace` 등)이 있는 것을 같은 규칙으로 다룬다. Shader Graph 라이브러리(`com.unity.shadergraph/ShaderGraphLibrary/...`), VFX, HDRP, 서드파티가 여기에 든다. 엔진이 분석해 본 적 없는 패키지의 정확도는 따로 확인한다(12 R5).
 
 **읽기 전용 패키지의 UX**:
-- PackageCache 파일을 열면 읽기 전용으로 연다(편집기 표시와 진단 억제).
-- 편집하려 하면 "Package Manager에서 이 패키지를 프로젝트로 가져오면(embedded) 편집할 수 있다"고 안내한다.
+- PackageCache와 에디터 `BuiltInPackages`의 파일은 실제 파일 그대로 연다. 가상 문서(`unity-package:` 같은 스킴)로 열면 git·검색·다른 확장이 보는 경로와 달라진다.
+- 확장이 `contributes.configurationDefaults`로 `files.readonlyInclude`에 두 위치의 glob을 넣어, VS Code가 읽기 전용으로 표시하고 편집을 막는다. 객체 설정이라 사용자가 적은 값과 합쳐진다. 서버는 이 파일들의 진단을 억제한다.
+- 1.91에는 읽기 전용 안내 문구를 바꾸는 API가 없다. "Package Manager에서 이 패키지를 프로젝트로 가져오면(embedded) 편집할 수 있다"는 안내를 어디에 보일지는 10에서 정한다.
 - 가져온 뒤에는 lock이 바뀌므로 §1의 재읽기로 embedded 사본으로 바뀐다.
 
 확인한 것(Unity 6000.7.0f1, 2026-12-16). 임시 프로젝트를 Unity로 열고 각 패키지의 `PackageInfo.resolvedPath`와 대조했다(12 R1).
@@ -100,6 +101,21 @@ LSP 경계에서는 파일 ID ↔ `file://` URI를 서버가 바꾼다. 같은 �
 | 열린 편집 중 버퍼 | 디스크 대신 overlay. 저장 안 한 내용도 그 파일을 include하는 다른 파일 분석에 반영된다 |
 | `.meta` | 무시. GUID → 경로 표(05 §2, 머티리얼 찾기)를 만들 때만 읽는다 |
 | Shader Graph 셰이더 | 디스크에 HLSL이 없다. `Temp/`의 "View Generated Shader" 파일을 열었을 때만 분석한다 |
+
+**파일 역할.** 서버는 파일을 셋으로 나눈다. 한 파일이 둘을 겸할 수 있다(열린 헤더는 열린 파일이면서 호스트의 의존 파일이다). shader-validator의 언어 서버(`server_file_cache.rs`)와 같은 구분이다.
+
+| 역할 | 무엇 | 서버가 하는 일 |
+|---|---|---|
+| 열린 파일 | 편집기가 연 파일(`didOpen`) | 내용은 overlay. 진단, 흐리게, 시맨틱 토큰을 보낸다 |
+| 호스트 | 열린 헤더를 분석할 문맥이 되는 `.shader`의 Pass(05 §3.2) | 열려 있지 않아도 분석한다. 그 결과로 헤더의 진단과 흐리게를 만든다 |
+| 의존 파일 | include로만 들어온 파일 | 디스크에서 읽고 감시한다. 진단은 보내지 않는다 |
+
+**바뀐 파일의 전파.**
+- include 방향은 두 이름으로 부른다. **included**는 이 파일이 include하는 파일(아래), **includer**는 이 파일을 include하는 파일(위)이다. 코드의 함수 이름도 이 방향을 따라 짓는다.
+- 파일이 바뀌면(편집, 디스크 변경, 생성·삭제·이름 변경) 그 파일이 include 닫힘에 든 열린 파일과 호스트를 다시 분석한다. 프로젝트 색인(09) 전에는 열린 파일과 호스트의 include 닫힘에서 찾고, 색인 뒤에는 역 include 그래프(09 §4)를 쓴다.
+- include를 찾지 못하던 파일이 생기면, 그 include가 있는 열린 파일도 다시 분석한다.
+- 다시 분석할 때 전처리 입력(파일 텍스트, 주입 define, 키워드)이 그대로면 앞 결과를 쓴다(06 §3.2의 키).
+- 어느 열린 파일이나 호스트에서도 닿지 않게 된 의존 파일은 캐시에서 뺀다.
 
 ## 6. Unity 버전별 데이터
 
