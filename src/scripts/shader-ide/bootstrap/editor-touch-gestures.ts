@@ -7,8 +7,9 @@ import { normalizeEditorZoomPercent } from "./settings-editor";
 // the first finger on the code focuses the text area and a drag to scroll
 // opens the keyboard. Here the IDE owns touches on the code instead:
 // a drag scrolls (and keeps gliding after a flick), a tap that lifts in place
-// places the cursor and focuses the editor, and two fingers pinch the zoom of
-// the zoom control. During a pinch the code is scaled as a picture under the
+// places the cursor and focuses the editor, a press held in place shows the
+// hover of the word under it (a phone has no mouse to rest on a word), and two
+// fingers pinch the zoom of the zoom control. During a pinch the code is scaled as a picture under the
 // fingers; the zoom is applied once when they lift, because each zoom step
 // changes Monaco's font (half-pixel sizes, whole-pixel line heights) and lays
 // the text out again, which shows as jumps when done on every move. Touch events never reach Monaco, so its own handling
@@ -25,6 +26,9 @@ import { normalizeEditorZoomPercent } from "./settings-editor";
 // (a longer press is the browser's context menu).
 const TAP_SLOP_PX = 10;
 const TAP_MAX_DURATION_MS = 500;
+// A press held this long without moving shows the hover. Shorter than the tap
+// limit, so a press is a tap or a hover, never both.
+const LONG_PRESS_MS = 450;
 // Glide after a flick: speed kept per 16 ms frame, and the speed it stops at.
 const FLING_DECAY_PER_FRAME = 0.95;
 const FLING_MIN_SPEED_PX_PER_MS = 0.02;
@@ -37,8 +41,18 @@ const KEYBOARD_MIN_HEIGHT_PX = 120;
 // the scrollbars handle their own touches.
 const MONACO_OWN_TOUCH_AREAS = ".contentWidgets, .overflowingContentWidgets, .overlayWidgets, .view-zones, .scrollbar, .minimap";
 
+// Monaco's content hover controller. Its public command shows the hover at the
+// cursor, which would move the cursor; this shows it at any range.
+type ContentHoverController = {
+  showContentHover(range: unknown, mode: number, source: number, focus: boolean): void;
+  hideContentHover(): void;
+};
+const CONTENT_HOVER_CONTRIBUTION_ID = "editor.contrib.contentHover";
+const HOVER_START_IMMEDIATE = 1;
+const HOVER_SOURCE_MOUSE = 0;
+
 type TouchGesture = {
-  mode: "tap" | "pan" | "pinch" | "none";
+  mode: "tap" | "pan" | "pinch" | "hover" | "none";
   startedAt: number;
   startX: number;
   startY: number;
@@ -61,6 +75,34 @@ export function installEditorTouchGestures(
   const container = state.layout.editorEl;
   let gesture: TouchGesture | null = null;
   let flingFrame = 0;
+  let longPressTimer = 0;
+  // Android may still send a context menu event for the held press.
+  let suppressContextMenuUntil = 0;
+
+  const hoverController = (): ContentHoverController | null => {
+    const contribution = state.editor.getContribution(CONTENT_HOVER_CONTRIBUTION_ID) as Partial<ContentHoverController> | null;
+    return typeof contribution?.showContentHover === "function" && typeof contribution.hideContentHover === "function"
+      ? contribution as ContentHoverController
+      : null;
+  };
+
+  const cancelLongPress = (): void => {
+    window.clearTimeout(longPressTimer);
+    longPressTimer = 0;
+  };
+
+  // The hover of the word under the point (or of the point itself between words).
+  const showHoverAt = (clientX: number, clientY: number): void => {
+    const position = state.editor.getTargetAtClientPoint(clientX, clientY)?.position;
+    const model = state.editor.getModel();
+    const controller = hoverController();
+    if (!position || !model || !controller) return;
+    const word = model.getWordAtPosition(position);
+    const range = word
+      ? new state.monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn)
+      : new state.monaco.Range(position.lineNumber, position.column, position.lineNumber, position.column);
+    controller.showContentHover(range, HOVER_START_IMMEDIATE, HOVER_SOURCE_MOUSE, false);
+  };
 
   const ownsTouchAt = (target: EventTarget | null): boolean => {
     if (!isNarrowLayout() || !(target instanceof Element)) return false;
@@ -204,7 +246,9 @@ export function installEditorTouchGestures(
     event.preventDefault();
     event.stopPropagation();
     const wasGliding = stopFling();
+    cancelLongPress();
     if (!gesture) {
+      hoverController()?.hideContentHover();
       const touch = event.changedTouches[0]!;
       gesture = {
         // A touch that stops a glide only stops it, as native scrolling does.
@@ -221,6 +265,17 @@ export function installEditorTouchGestures(
         pinchOrigin: { x: touch.clientX, y: touch.clientY },
         pinchMidpoint: { x: touch.clientX, y: touch.clientY },
       };
+      if (gesture.mode === "tap") {
+        const pressed = gesture;
+        longPressTimer = window.setTimeout(() => {
+          longPressTimer = 0;
+          if (gesture !== pressed || pressed.mode !== "tap") return;
+          pressed.mode = "hover";
+          suppressContextMenuUntil = performance.now() + 1000;
+          releaseFocusWithoutKeyboard();
+          showHoverAt(pressed.startX, pressed.startY);
+        }, LONG_PRESS_MS);
+      }
     }
     if (event.touches.length >= 2 && gesture.mode !== "pinch") {
       gesture.mode = "pinch";
@@ -245,11 +300,14 @@ export function installEditorTouchGestures(
       previewPinch(gesture);
       return;
     }
+    // A held press that showed the hover keeps it until the finger lifts.
+    if (gesture.mode === "hover") return;
     const touch = event.touches[0];
     if (!touch) return;
     if (gesture.mode !== "pan") {
       if (Math.hypot(touch.clientX - gesture.startX, touch.clientY - gesture.startY) < TAP_SLOP_PX) return;
       // Past the tap distance: a drag, scrolled from where the finger landed.
+      cancelLongPress();
       gesture.mode = "pan";
       releaseFocusWithoutKeyboard();
       gesture.lastX = gesture.startX;
@@ -268,6 +326,7 @@ export function installEditorTouchGestures(
     event.stopPropagation();
     // A pinch ends when the last finger lifts; the finger left does nothing.
     if (event.touches.length > 0) return;
+    cancelLongPress();
     const finished = gesture;
     gesture = null;
     if (finished.mode === "pinch") {
@@ -281,6 +340,11 @@ export function installEditorTouchGestures(
       startFling(finished.samples);
     }
   };
+  container.addEventListener("contextmenu", (event) => {
+    if (performance.now() > suppressContextMenuUntil || !ownsTouchAt(event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
   container.addEventListener("touchend", finishTouch, true);
   container.addEventListener("touchcancel", finishTouch, true);
 }

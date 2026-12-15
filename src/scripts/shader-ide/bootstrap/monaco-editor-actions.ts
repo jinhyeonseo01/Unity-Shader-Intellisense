@@ -1,4 +1,4 @@
-import { DEFINITION_NAV_COMMAND_IDS } from "./constants";
+import { DEFINITION_NAV_COMMAND_IDS, HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
 import { installEditorTouchGestures } from "./editor-touch-gestures";
 import { defaultEditorZoomPercent, stepEditorZoomPercent } from "./settings-editor";
 import type {
@@ -125,6 +125,12 @@ export function createMonacoEditorActions(
       commandService.__shaderIdeDefinitionBridgeInstalled = true;
     };
     installDefinitionCommandBridge();
+
+    monaco.editor.registerCommand(HOVER_GO_TO_DEFINITION_COMMAND_ID, (_accessor, lineNumber: unknown, column: unknown) => {
+      if (typeof lineNumber !== "number" || typeof column !== "number") return;
+      state.editor.setPosition({ lineNumber, column });
+      runGoToDefinition("hover-link");
+    });
 
     installEditorTouchGestures(state, { setEditorZoomPercent: deps.setEditorZoomPercent });
 

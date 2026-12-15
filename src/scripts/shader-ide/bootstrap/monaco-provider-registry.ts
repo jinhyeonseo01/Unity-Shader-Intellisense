@@ -6,6 +6,7 @@ import type { ModelLifecycleController } from "./model-lifecycle-controller";
 import { getModelFileId, getTrackedModelVersion } from "./model-registry";
 import type { StrictNavigationController } from "./strict-navigation-controller";
 import { traceRuntime } from "../runtime-trace";
+import { HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
 import { getViewerText } from "../i18n";
 import { inactiveSpanAt, SEMANTIC_LEGEND, type InactiveSpan } from "../../../analysis-core/services/file-view";
 import { hoverAt, outlineOf, workspaceCompletions, workspaceSignatureHelp, type CoreHover } from "./index-v5-bridge"; // definition/references: strict-navigation-controller
@@ -117,7 +118,12 @@ export function createMonacoProviderRegistry(
               contents: [
                 code([indexedHover]),
                 ...(indexedHover.doc ? [{ value: commentMarkdown(indexedHover.doc) }] : []),
-                { value: `${indexedHover.kind} · \`${defined}\`` },
+                indexedHover.location
+                  ? {
+                    value: `${indexedHover.kind} · [\`${defined}\`](command:${HOVER_GO_TO_DEFINITION_COMMAND_ID}?${encodeURIComponent(JSON.stringify([position.lineNumber, position.column]))})`,
+                    isTrusted: { enabledCommands: [HOVER_GO_TO_DEFINITION_COMMAND_ID] },
+                  }
+                  : { value: `${indexedHover.kind} · \`${defined}\`` },
                 ...(many ? [{ value: `*${getViewerText(state.locale, "hover.overloads", { count: String(overloads.length) })}*` }] : []),
                 ...(many && level > 0 ? [code(overloads)] : []),
                 ...(indexedHover.off ? [{ value: `*${getViewerText(state.locale, "hover.macroOff")}*` }] : []),

@@ -3,7 +3,7 @@ title: Primeros pasos
 summary: Qué hace este IDE y cómo está organizada la pantalla
 section: start
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 aliases: [overview]
 ---
 
@@ -28,7 +28,7 @@ Una franja bajo el IDE muestra el nombre de la página actual. Pulsa **Mostrar i
 ## Tus primeros cinco minutos
 
 1. En la pestaña **Primeros pasos**, abre un archivo desde una de las tarjetas temáticas (surface shaders, iluminación y BRDF, sombras…). Para otros archivos, pulsa `/` para saltar a la búsqueda de archivos.
-2. Pasa el puntero sobre el nombre de una función para ver su firma y dónde está definida. Pulsa `F12` (o `Ctrl`+clic) para ir allí y `Alt+←` para volver.
+2. Pasa el puntero sobre el nombre de una función para ver su firma y dónde está definida. Pulsa `F12` (o `Ctrl`+clic) para ir allí y `Alt+←` para volver. Hacer clic en la ubicación del hover también lleva allí.
 3. Con un archivo `.hlsl` abierto, abre el **Analizador** (una lupa) en la barra izquierda. El shader y el pase que incluyen el archivo se eligen solos, y cambiar el preajuste cambia qué bloques se atenúan.
 4. Para compartir tu posición actual, haz clic en **Copiar enlace** en la barra de herramientas. El archivo y la línea quedan en la dirección.
 
@@ -49,4 +49,4 @@ Con 980px de ancho o menos, el área de código recibe todo el espacio posible.
 - Con muchas pestañas abiertas, desliza la tira de pestañas hacia los lados. El botón con el número en su extremo derecho abre la lista de pestañas abiertas, donde puedes cambiar a una o cerrarla.
 - Con ancho de teléfono (640px o menos), el menú superior se reduce a un botón con el nombre de la página actual. Tócalo para ir a las demás páginas.
 - Los botones de zoom flotan en la esquina inferior derecha del editor. Las pantallas estrechas empiezan en 50 %, bajan hasta 25 % y guardan su zoom aparte de las anchas.
-- Sobre el código, arrastrar un dedo desplaza la vista sin abrir el teclado. Un toque sin moverse coloca el cursor para escribir. Pellizca con dos dedos para hacer zoom.
+- Sobre el código, arrastrar un dedo desplaza la vista sin abrir el teclado. Un toque sin moverse coloca el cursor para escribir. Pellizca con dos dedos para hacer zoom. Mantén un dedo quieto sobre un nombre para ver su hover; toca la ubicación que muestra para ir a la definición.

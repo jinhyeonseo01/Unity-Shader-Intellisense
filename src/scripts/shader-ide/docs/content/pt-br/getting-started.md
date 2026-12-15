@@ -3,7 +3,7 @@ title: Primeiros passos
 summary: O que este IDE faz e como a tela é organizada
 section: start
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 aliases: [overview]
 ---
 
@@ -28,7 +28,7 @@ Uma faixa abaixo do IDE mostra o nome da página atual. Clique em **Mostrar intr
 ## Seus primeiros cinco minutos
 
 1. Na aba **Primeiros passos**, abra um arquivo a partir de um dos cartões de tema (surface shaders, iluminação e BRDF, sombras…). Para outros arquivos, pressione `/` para ir à pesquisa de arquivos.
-2. Passe o ponteiro sobre o nome de uma função para ver a assinatura e onde ela é definida. Pressione `F12` (ou `Ctrl`+clique) para ir até lá e `Alt+←` para voltar.
+2. Passe o ponteiro sobre o nome de uma função para ver a assinatura e onde ela é definida. Pressione `F12` (ou `Ctrl`+clique) para ir até lá e `Alt+←` para voltar. Clicar no local mostrado no hover também leva até lá.
 3. Com um arquivo `.hlsl` aberto, abra o **Analisador** (uma lupa) na barra à esquerda. O shader e o passe que incluem o arquivo são escolhidos para você, e trocar a predefinição muda quais blocos ficam esmaecidos.
 4. Para compartilhar a posição atual, clique em **Copiar link** na barra de ferramentas. O arquivo e a linha vão para o endereço.
 
@@ -49,4 +49,4 @@ Com 980px de largura ou menos, a área de código ganha o máximo de espaço pos
 - Com muitas abas abertas, deslize a faixa de abas para os lados. O botão com o número na ponta direita abre a lista das abas abertas, onde você pode trocar para uma delas ou fechá-la.
 - Na largura de celular (640px ou menos), o menu superior vira um único botão com o nome da página atual. Toque nele para ir às outras páginas.
 - Os botões de zoom flutuam no canto inferior direito do editor. Telas estreitas começam em 50%, descem até 25% e guardam o zoom separado das telas largas.
-- No código, arrastar um dedo rola a tela sem abrir o teclado. Um toque sem mover posiciona o cursor para digitar. Faça pinça com dois dedos para dar zoom.
+- No código, arrastar um dedo rola a tela sem abrir o teclado. Um toque sem mover posiciona o cursor para digitar. Faça pinça com dois dedos para dar zoom. Segure um dedo parado sobre um nome para ver o hover; toque no local mostrado nele para ir à definição.
