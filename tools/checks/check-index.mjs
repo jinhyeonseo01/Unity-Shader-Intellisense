@@ -6,6 +6,8 @@
 //     the check costs one build when the index is current, and leaves a
 //     current index behind for `pnpm build`
 //   - manifest file count == shader files in Packages/ (incl. the built-in CGIncludes)
+//   - every start-page file (quick-start.ts) is in the index and is not a
+//     stub that only forwards to its *.deprecated.hlsl
 //   - no duplicate symbol ids inside a unit file within one profile (the same
 //     id may name another declaration in another profile, e.g. an #if branch)
 //   - golden lookups answered from the index alone (no analysis at runtime)
@@ -56,6 +58,20 @@ for (const dir of Object.values(PACKAGE_SOURCE_DIRS)) {
   walk(path.join(repoRoot, dir));
 }
 if (manifest.files.length !== shaderFiles) errors.push(`manifest files ${manifest.files.length} != shader files ${shaderFiles}`);
+
+// The start page's files are named by hand, so a package update can remove one or
+// leave only a stub that warns and includes its *.deprecated.hlsl; either way the
+// entry needs a replacement in quick-start.ts.
+const { QUICK_START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "src/scripts/shader-ide/bootstrap/quick-start.ts")).href);
+const manifestIds = new Set(manifest.files.map((f) => f.fileId));
+for (const [, ids] of QUICK_START_TOPICS) {
+  for (const id of ids) {
+    if (!manifestIds.has(id)) { errors.push(`quick start: ${id} is not in the index`); continue; }
+    let stub = false;
+    try { stub = packageLineWith(id, /^\s*#warning\b.*deprecated/i) > 0; } catch { /* no warning line */ }
+    if (stub) errors.push(`quick start: ${id} is a deprecated stub`);
+  }
+}
 
 const unitOf = (fileId) => JSON.parse(fs.readFileSync(path.join(a, "units", `${Buffer.from(fileId).toString("base64url")}.json`), "utf8"));
 const profileBits = (manifest.profiles ?? [{ bit: 0 }]).map((p) => p.bit);
