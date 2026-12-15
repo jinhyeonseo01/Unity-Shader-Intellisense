@@ -3,7 +3,7 @@ title: Getting started
 summary: What this IDE does and how the screen is laid out
 section: start
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 aliases: [overview]
 ---
 
@@ -28,7 +28,7 @@ A strip under the IDE names the current page. Click **Show intro** on it for a s
 ## Your first five minutes
 
 1. On the **Getting Started** tab, open a file from one of the topic cards (surface shaders, lighting and BRDF, shadows…). For other files, press `/` to jump to the file search.
-2. Hover a function name to see its signature and where it is defined. Press `F12` (or `Ctrl`+click) to go there, and `Alt+←` to come back.
+2. Hover a function name to see its signature and where it is defined. Press `F12` (or `Ctrl`+click) to go there, and `Alt+←` to come back. Clicking the location in the hover goes there too.
 3. With an `.hlsl` file open, open the **Analyzer** (a magnifier) on the left rail. The shader and pass that include the file are picked for you, and changing the preset changes which blocks fade out.
 4. To share your current position, click **Copy link** in the toolbar. The file and line go into the address.
 
@@ -49,4 +49,4 @@ At 980px wide or less, the code area gets as much room as possible.
 - With many tabs open, swipe the tab strip sideways. The count button at its right end opens a list of the open tabs, where you can switch to or close one.
 - At phone width (640px or less) the top menu shrinks to one button with the current page's name. Tap it for the other pages.
 - The zoom buttons float at the bottom right of the editor. Narrow screens start at 50%, go down to 25%, and keep their zoom apart from wide screens.
-- On the code, drag a finger to scroll; the keyboard stays closed. Tap without moving to place the cursor and type. Pinch with two fingers to zoom.
+- On the code, drag a finger to scroll; the keyboard stays closed. Tap without moving to place the cursor and type. Pinch with two fingers to zoom. Hold a finger still on a name to show its hover; tap the location in it to go to the definition.

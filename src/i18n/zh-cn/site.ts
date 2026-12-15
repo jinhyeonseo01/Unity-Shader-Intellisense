@@ -3,14 +3,14 @@ import { SITE_NAME } from "../../lib/site-config";
 
 export const SITE_TEXT: SiteTextTable = {
   seoTitles: {
-    code: `${SITE_NAME} — Unity 6 URP Shader 着色器源码与 IntelliSense`,
+    code: `${SITE_NAME} — Unity 6 URP 着色器 IntelliSense`,
     edit: `着色器工作区编辑器 | ${SITE_NAME}`,
     index: `HLSL 符号索引 | ${SITE_NAME}`,
     graph: `Include 图谱 | ${SITE_NAME}`,
     docs: `帮助与指南 | ${SITE_NAME}`,
   },
   seoDescriptions: {
-    code: "在浏览器中借助 IntelliSense 阅读 Unity 6 URP/Core Shader（着色器）源码：跳转到定义、查找引用、悬停信息，并按 Unity 的编译方式解析关键字变体。",
+    code: "面向最新 Unity 6 URP 的浏览器 Shader（着色器）IDE：借助着色器 IntelliSense 跳转到定义、查找引用、查看悬停信息与关键字变体，结果与 Unity 的编译方式一致。",
     edit: "在浏览器中基于 Unity 6 URP/Core 编辑你自己的 .shader 与 .hlsl 文件，提供同样的 IntelliSense、文件夹、ZIP 导入导出与分享链接。",
     index: "搜索 Unity 6 URP/Core 着色器中的 HLSL 函数、结构体、宏与变量，并直接跳转到定义位置。",
     graph: "以交互式图谱追踪 Unity 6 URP/Core 着色器文件之间的 #include 关系。",

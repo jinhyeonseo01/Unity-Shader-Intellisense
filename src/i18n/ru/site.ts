@@ -3,14 +3,14 @@ import { SITE_NAME } from "../../lib/site-config";
 
 export const SITE_TEXT: SiteTextTable = {
   seoTitles: {
-    code: `${SITE_NAME} — исходный код шейдеров Unity 6 URP с IntelliSense`,
+    code: `${SITE_NAME} — IntelliSense для шейдеров Unity 6 URP`,
     edit: `Редактор рабочих областей шейдеров | ${SITE_NAME}`,
     index: `Индекс символов HLSL | ${SITE_NAME}`,
     graph: `Граф включений | ${SITE_NAME}`,
     docs: `Справка и руководства | ${SITE_NAME}`,
   },
   seoDescriptions: {
-    code: "Исходный код шейдеров Unity 6 URP/Core в браузере с IntelliSense: переход к определению, ссылки, подсказки и варианты ключевых слов — так, как их компилирует Unity.",
+    code: "Веб-IDE для шейдеров последней Unity 6 URP: IntelliSense с переходом к определению, ссылками, подсказками и вариантами ключевых слов, как их компилирует Unity.",
     edit: "Редактируйте свои файлы .shader и .hlsl на основе Unity 6 URP/Core прямо в браузере: тот же IntelliSense, папки, импорт и экспорт ZIP и ссылки для обмена.",
     index: "Поиск любой функции, структуры, макроса и переменной HLSL в шейдерах Unity 6 URP/Core с переходом к месту определения.",
     graph: "Связи #include между файлами шейдеров Unity 6 URP/Core в виде интерактивного графа.",

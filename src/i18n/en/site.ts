@@ -6,14 +6,14 @@ import { SITE_NAME } from "../../lib/site-config";
 
 export const SITE_TEXT: SiteText = {
   seoTitles: {
-    code: `${SITE_NAME} — Unity 6 URP Shader Source & IntelliSense`,
+    code: `${SITE_NAME} — Unity 6 URP Shader IntelliSense`,
     edit: `Shader Workspace Editor | ${SITE_NAME}`,
     index: `HLSL Symbol Index | ${SITE_NAME}`,
     graph: `Include Graph | ${SITE_NAME}`,
     docs: `Help & Guides | ${SITE_NAME}`,
   },
   seoDescriptions: {
-    code: "Read Unity 6 URP/Core shader source in the browser with IntelliSense: go to definition, references, hover info and keyword variants, resolved the way Unity compiles them.",
+    code: "Unity shader IDE in the browser for the latest Unity 6 URP: shader IntelliSense with go to definition, references, hover and keyword variants as Unity compiles.",
     edit: "Edit your own .shader and .hlsl files against Unity 6 URP/Core in the browser, with the same IntelliSense, folders, ZIP import and export, and share links.",
     index: "Search every HLSL function, struct, macro and variable in the Unity 6 URP/Core shaders and jump to where it is defined.",
     graph: "Follow the #include relationships between Unity 6 URP/Core shader files as an interactive graph.",

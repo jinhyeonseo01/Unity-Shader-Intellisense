@@ -129,8 +129,10 @@ UNITY_DECLARE_TEX2D(_Texture7);
 // Non-zero skips the texture linear->gamma conversion under _UIE_FORCE_GAMMA (already-gamma source).
 float _SkipGammaConversion;
 
-// 1 on flat panels, where vertex Z is a masking value rather than geometry (see uie_std_vert).
-float _UIEFlatPanel;
+// 1 when drawing into the 0.002-deep orthographic slit of a flat panel or of a nested render tree (filters), where
+// the depth only selects the shape or mask plane and the vertex Z is not geometry (see uie_local_to_clip).
+// 0 when a world-space panel draws through the camera, where Z is real depth.
+float _UIEFlattenDepth;
 
 // This piecewise approximation has a precision better than 0.5 / 255 in gamma space over the [0..255] range
 // i.e. abs(l2g_exact(g2l_approx(value)) - value) < 0.5 / 255
@@ -417,19 +419,18 @@ float3 uie_local_to_world(float4 localVertex, uint transformId, float2 translati
     return mul(toWorldMat, localVertex).xyz;                             // bone -> group
 }
 
-// Element-local vertex to clip space; groupPos receives the group-space position. On a flat panel the depth only
-// selects the shape or mask plane inside a 0.002-deep orthographic slit, so it comes from the IsMask vertex flag
-// and the vertex Z is left to the user. The bone and group matrices may rotate about X/Y, so XY is taken from
-// (x, y, 0) through the whole chain and the masking depth is projected on its own, which the orthographic
-// projection allows. Custom vertex stages must go through this too.
+// Element-local vertex to clip space; groupPos receives the group-space position. When _UIEFlattenDepth is set, the
+// depth comes from the IsMask vertex flag and the vertex Z is left to the user. The bone and group matrices may
+// rotate about X/Y, so XY is taken from (x, y, 0) through the whole chain and the masking depth is projected on its
+// own, which the orthographic projection allows. Custom vertex stages must go through this too.
 float4 uie_local_to_clip(appdata_t v, uint transformId, float2 translation, out float3 groupPos)
 {
     float maskZ = (v.packedIds.z & kUIEVertexFlagIsMask) != 0 ? kUIEMaskZ : kUIEMeshZ;
     float4 localVertex = v.vertex;
-    localVertex.z *= 1.0 - _UIEFlatPanel;
+    localVertex.z *= 1.0 - _UIEFlattenDepth;
     groupPos = uie_local_to_world(localVertex, transformId, translation);
     float4 clipPos = UnityObjectToClipPos(groupPos);
-    clipPos.z = lerp(clipPos.z, (UNITY_MATRIX_P[2][2] * maskZ + UNITY_MATRIX_P[2][3]) * clipPos.w, _UIEFlatPanel);
+    clipPos.z = lerp(clipPos.z, (UNITY_MATRIX_P[2][2] * maskZ + UNITY_MATRIX_P[2][3]) * clipPos.w, _UIEFlattenDepth);
     return clipPos;
 }
 
@@ -550,6 +551,78 @@ float3 sd_to_coverage(float3 sd, float2 uv, float sdfSize, float sdfScale, float
     return saturate(0.5 + 2.0 * sd / (stsr / (sharpness + 1.0f) + softness));   // Screen pixel coverage : center + (1 / sampling radius) * signed distance
 }
 
+// Offset, softness and outline dilate are fractions of the usable atlas padding, as stored by
+// TextUtilities.GetTextCoreSettingsForElement. Extra dilate is -1..1, 0 being no dilation.
+struct SdfTextParams
+{
+    float4 outlineColor;    // premultiplied, as stored in the shader info
+    float4 underlayColor;   // straight, as stored in the shader info
+    float2 underlayOffset;
+    float underlaySoftness;
+    float outlineDilate;
+    float extraDilate;
+    float sharpness;
+    float sdfScale;
+};
+
+static const float k_SdfTextDilateRange = 4.0f;
+static const float k_SdfTextDilateOffset = 1.0f;
+static const float k_SdfTextMaxExtraDilate = k_SdfTextDilateRange - k_SdfTextDilateOffset;
+
+// Applies the same limits to user values as TextUtilities.GetTextCoreSettingsForElement does for the styles.
+SdfTextParams uie_clamp_sdf_text_params(SdfTextParams textParams)
+{
+    textParams.outlineDilate = saturate(textParams.outlineDilate);
+    textParams.underlaySoftness = saturate(textParams.underlaySoftness);
+    float offsetMax = 1.0f - textParams.underlaySoftness;
+    float offsetLength = length(textParams.underlayOffset);
+    if (offsetLength > offsetMax)
+        textParams.underlayOffset *= offsetMax / offsetLength;
+    textParams.extraDilate = clamp(textParams.extraDilate, -1.0f, 1.0f);
+    // sd_to_coverage divides by (sharpness + 1).
+    textParams.sharpness = max(textParams.sharpness, -0.99f);
+    return textParams;
+}
+
+// TextUtilities.GetTextCoreSettingsForElement premultiplies the outline in gamma space, before the linear conversion.
+float4 uie_premultiply_sdf_outline_color(float4 color)
+{
+#if UIE_COLORSPACE_GAMMA
+    color.rgb *= color.a;
+#else
+    color.rgb = uie_gamma_to_linear(uie_linear_to_gamma(color.rgb) * color.a);
+#endif
+    return color;
+}
+
+float4 uie_unpremultiply_sdf_outline_color(float4 color)
+{
+    float alpha = color.a > 0.0f ? color.a : 1.0f;
+#if UIE_COLORSPACE_GAMMA
+    color.rgb /= alpha;
+#else
+    color.rgb = uie_gamma_to_linear(uie_linear_to_gamma(color.rgb) / alpha);
+#endif
+    return color;
+}
+
+// Coverage of the face (x), outline (y) and underlay (z) layers; dilates, offset and softness in SDF texels.
+float3 uie_sdf_text_coverage(float2 uv, half textureSlot, float sdfScale, float sharpness, float2 underlayOffset, float underlaySoftness, float outlineDilate, float extraDilate)
+{
+    float3 dilate = float3(-outlineDilate, outlineDilate, 0);
+    float3 softness = float3(0, 0, underlaySoftness);
+
+    // Distance to Alpha
+    TextureInfo ti = GetTextureInfo(textureSlot);
+    float texelWidth = ti.texelSize.x;
+    float textureHeight = ti.textureSize.y;
+    float4 tex1, tex2;
+    SampleTextureSlot2(textureSlot, uv, uv + underlayOffset * texelWidth, tex1, tex2);
+    float alpha1 = tex1.a;
+    float alpha2 = tex2.a;
+    return sd_to_coverage(float3(alpha1, alpha1, alpha2), uv, textureHeight, sdfScale, dilate + extraDilate, softness, sharpness);
+}
+
 UIE_FRAG_T uie_textcore(float2 uv, half textureSlot, min16uint2 textCoreLoc, float4 vertexColor, float sdfScale, float sharpness, float extraDilate)
 {
     min16uint2 row3Loc = textCoreLoc + min16uint2(0, 3);
@@ -585,6 +658,52 @@ UIE_FRAG_T uie_textcore(float2 uv, half textureSlot, min16uint2 textCoreLoc, flo
     min16uint2 row2Loc = textCoreLoc + min16uint2(0, 2);
     float4 underlayColor = ReadShaderInfo(row2Loc);
     color += underlayColor * ((1 - alpha.x) * (1 - alpha.y) * alpha.z);
+
+    color.rgb /= (color.a > 0.0f ? color.a : 1.0f);
+
+    return color;
+}
+
+// normalizedExtraDilate is the 0..1 vertex value (0.25 = none), see UIRMeshGenerator.ConvertTextVertexToUIRVertex.
+SdfTextParams uie_load_sdf_text_params(min16uint2 textCoreLoc, float sdfScale, float sharpness, float normalizedExtraDilate)
+{
+    SdfTextParams textParams;
+
+    // Row 3: (-underlayOffset.x, underlayOffset.y, underlaySoftness, outlineWidth).
+    min16uint2 row3Loc = textCoreLoc + min16uint2(0, 3);
+    float4 settings = ReadShaderInfo(row3Loc);
+    textParams.underlayOffset = settings.xy;
+    textParams.underlaySoftness = settings.z;
+    textParams.outlineDilate = settings.w;
+    float extraDilateTexels = normalizedExtraDilate * k_SdfTextDilateRange - k_SdfTextDilateOffset;
+    textParams.extraDilate = extraDilateTexels > 0.0f ? extraDilateTexels / k_SdfTextMaxExtraDilate : extraDilateTexels / k_SdfTextDilateOffset;
+    textParams.sharpness = sharpness;
+    textParams.sdfScale = sdfScale;
+
+    min16uint2 row1Loc = textCoreLoc + min16uint2(0, 1);
+    textParams.outlineColor = ReadShaderInfo(row1Loc);
+
+    min16uint2 row2Loc = textCoreLoc + min16uint2(0, 2);
+    textParams.underlayColor = ReadShaderInfo(row2Loc);
+
+    return textParams;
+}
+
+UIE_FRAG_T uie_textcore(float2 uv, half textureSlot, float4 faceColor, SdfTextParams textParams)
+{
+    float padding = textParams.sdfScale - 1.5f;
+    float2 underlayOffset = textParams.underlayOffset * padding;
+    float underlaySoftness = textParams.underlaySoftness * padding;
+    float outlineDilate = textParams.outlineDilate * padding * 0.25f;
+    float extraDilate = textParams.extraDilate * (textParams.extraDilate > 0.0f ? k_SdfTextMaxExtraDilate : k_SdfTextDilateOffset);
+    float3 alpha = uie_sdf_text_coverage(uv, textureSlot, textParams.sdfScale, textParams.sharpness, underlayOffset, underlaySoftness, outlineDilate, extraDilate);
+
+    // Without dilate the outline layer still covers the anti-aliased edge; the built-in path zeroes its color instead.
+    float4 outlineColor = textParams.outlineDilate > 0.0f ? textParams.outlineColor : (float4)0;
+
+    UIE_FRAG_T color = faceColor * alpha.x;
+    color += outlineColor * ((1 - alpha.x) * alpha.y);
+    color += textParams.underlayColor * ((1 - alpha.x) * (1 - alpha.y) * alpha.z);
 
     color.rgb /= (color.a > 0.0f ? color.a : 1.0f);
 
@@ -635,6 +754,21 @@ bool TestType(half type, half constType) // Types are meant to be tested in asce
 bool TestIsArc(half flag)
 {
     return flag > 0.5f / 255;
+}
+
+bool uie_is_text_fragment(float4 typeTexSettings)
+{
+    return (_UIE_RENDER_TYPE_TEXT || _UIE_RENDER_TYPE_ANY) && round(typeTexSettings.x) == k_FragTypeText;
+}
+
+bool uie_is_sdf_text_fragment(float4 typeTexSettings)
+{
+    return uie_is_text_fragment(typeTexSettings) && GetTextureInfo(typeTexSettings.y).sdfScale > 0.0f;
+}
+
+bool uie_is_bitmap_text_fragment(float4 typeTexSettings)
+{
+    return uie_is_text_fragment(typeTexSettings) && !(GetTextureInfo(typeTexSettings.y).sdfScale > 0.0f);
 }
 
 // Texture UV for an element vertex, matching what uie_std_vert writes into uvClip: a dynamically
@@ -718,6 +852,14 @@ half uie_element_opacity(uint4 packedIds)
     float2 translation;
     uie_load_element_info(v, transformId, opacityId, translation);
     return ReadShaderInfo(uie_id_to_texel_opacity(opacityId)).a;
+}
+
+// Location of the text-settings record for an element vertex, matching the textCoreLoc that
+// uie_std_vert resolves for text vertices. packedIds are the UIVertex ids.
+min16uint2 uie_element_textcore_loc(uint4 packedIds)
+{
+    uint colorOrTextCoreId = packedIds.y & 0xFFFFu;
+    return uie_id_to_texel_textcore(colorOrTextCoreId);
 }
 
 v2f uie_std_vert(appdata_t v)
@@ -915,6 +1057,17 @@ struct SdfTextFragInput
     min16uint2 textCoreLoc;
     half opacity;
 };
+
+CommonFragOutput uie_std_frag_sdf_text(SdfTextFragInput input, SdfTextParams textParams)
+{
+    CommonFragOutput output = (CommonFragOutput)0;
+
+    output.color = uie_textcore(input.uv, input.textureSlot, input.tint, textParams);
+    output.color.a *= input.opacity;
+    output.coverage = 1;
+
+    return output;
+}
 
 CommonFragOutput uie_std_frag_sdf_text(SdfTextFragInput input)
 {

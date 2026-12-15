@@ -3,7 +3,7 @@ title: Pour commencer
 summary: Ce que fait cet IDE et comment l'écran est organisé
 section: start
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 aliases: [overview]
 ---
 
@@ -28,7 +28,7 @@ Une bande sous l'IDE indique la page en cours. Cliquez sur **Afficher la présen
 ## Vos cinq premières minutes
 
 1. Dans l'onglet **Pour commencer**, ouvrez un fichier depuis l'une des cartes thématiques (surface shaders, éclairage et BRDF, ombres…). Pour d'autres fichiers, appuyez sur `/` pour passer à la recherche de fichiers.
-2. Survolez un nom de fonction pour voir sa signature et l'endroit où elle est définie. Appuyez sur `F12` (ou `Ctrl`+clic) pour y aller, et sur `Alt+←` pour revenir.
+2. Survolez un nom de fonction pour voir sa signature et l'endroit où elle est définie. Appuyez sur `F12` (ou `Ctrl`+clic) pour y aller, et sur `Alt+←` pour revenir. Cliquer sur l'emplacement dans le survol y mène aussi.
 3. Avec un fichier `.hlsl` ouvert, ouvrez l'**Analyseur** (une loupe) dans la barre de gauche. Le shader et la passe qui incluent le fichier sont choisis pour vous, et changer de préréglage change les blocs qui s'estompent.
 4. Pour partager votre position, cliquez sur **Copier le lien** dans la barre d'outils. Le fichier et la ligne sont ajoutés à l'adresse.
 
@@ -49,4 +49,4 @@ Une bande sous l'IDE indique la page en cours. Cliquez sur **Afficher la présen
 - Avec beaucoup d'onglets ouverts, faites défiler la bande d'onglets latéralement. Le bouton à compteur à son extrémité droite ouvre la liste des onglets ouverts, où vous pouvez passer à l'un d'eux ou le fermer.
 - À la largeur d'un téléphone (640px ou moins), le menu du haut se réduit à un bouton portant le nom de la page courante. Touchez-le pour les autres pages.
 - Les boutons de zoom flottent en bas à droite de l'éditeur. Les écrans étroits commencent à 50 %, descendent jusqu'à 25 % et gardent leur zoom séparément des écrans larges.
-- Sur le code, glisser un doigt fait défiler sans ouvrir le clavier. Un appui sans bouger place le curseur pour saisir. Pincez à deux doigts pour zoomer.
+- Sur le code, glisser un doigt fait défiler sans ouvrir le clavier. Un appui sans bouger place le curseur pour saisir. Pincez à deux doigts pour zoomer. Gardez un doigt immobile sur un nom pour afficher son survol ; touchez l'emplacement qu'il indique pour aller à la définition.

@@ -86,9 +86,9 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 | Раздел | Что содержит |
 |---|---|
 | Ключевые слова этого шейдера | Все ключевые слова, которые объявляют через `#pragma` проходы, анализирующие этот файл. Если ключевое слово есть и в разделе ниже, указано, в каком |
-| URP Asset / Renderer | Основной и дополнительные источники света, тени и мягкие тени, слои освещения и cookie, путь рендеринга (cluster light loop, native render pass, нормали G-buffer), слои рендеринга, LOD cross-fade, вывод альфы |
+| URP Asset / Renderer | Основной и дополнительные источники света, тени и мягкие тени, слои освещения и cookie, путь рендеринга (cluster light loop, native render pass, нормали G-buffer), слои рендеринга, LOD cross-fade, вывод альфы, затухание света, экспозиция |
 | GI / пробы | Probe volumes, вычисление SH, смешивание, box projection и атлас reflection probe, бикубическая выборка карт освещения, смешивание Shadowmask и Subtractive |
-| Renderer Feature | Ключевые слова, которые включает Renderer Feature: экранная окклюзия окружения и irradiance, экранные тени, декали DBuffer, экранные отражения |
+| Renderer Feature | Ключевые слова, которые включает Renderer Feature: экранная окклюзия окружения и irradiance, экранные тени, декали DBuffer, экранные отражения, объёмный туман |
 | Состояние объекта / движка | Ключевые слова, которые движок задаёт для каждой отрисовки: карты освещения на объекте, instancing, режим тумана, стерео XR, проход теней точечных источников, режимы отладки |
 | Материал | Ключевые слова, которые задаёт инспектор материала (Lit, SimpleLit, ComplexLit, Terrain, Particles), например `_NORMALMAP` и `_EMISSION` |
 | Shader Graph | Define, которые Shader Graph записывает в сгенерированные шейдеры: `SHADERGRAPH_PREVIEW` (все превью в редакторе графа) и `SHADERGRAPH_PREVIEW_MAIN` (главное превью). Включите их, чтобы читать файл Custom Function так, как его компилирует превью. Как и настройки Unity, они определены даже без объявления |

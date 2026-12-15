@@ -16,13 +16,15 @@ IDE 화면은 `src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstr
 | 위 탭 | `ui/feature-nav.ts`, `bootstrap/workbench-pages-*.ts`, `state/workbench-state.ts` | Shaders · Workspaces · Index · Graph · Documents · Files. 페이지를 다시 로드하지 않고 화면만 바꾼다. Files는 정적 목록 페이지로 가는 링크 |
 | 왼쪽 막대와 사이드 칸 | `ui/side-views.ts`, `ui/panel-resize.ts` | 뷰(파일, 아웃라인, 분석기, 설정, 그래프 계층 ...)가 아이콘과 요소로 등록한다. 한 번에 하나, 같은 버튼을 다시 누르면 접힌다. 새 도구는 `register` 한 번이면 된다. 너비는 끌어서 바꾸고 저장된다 |
 | 편집기 탭 | `ui/top-tabs.ts`, `state/tab-strip-state.ts` | 끌어서 순서 바꾸기, 가운데 클릭 닫기, 좁은 화면의 "열린 탭" 목록 |
-| 시작하기 | `bootstrap/quick-start.ts` | 주제별로 고른 파일(`TOPICS`). 이 URP 버전에 없는 경로는 빠진다 |
+| 시작하기 | `bootstrap/quick-start.ts` | 주제별로 고른 파일(`QUICK_START_TOPICS`). 이 URP 버전에 없는 경로는 빠진다. `check:index`는 목록의 파일이 없거나 `*.deprecated.hlsl`로 넘기기만 하는 껍데기이면 실패한다 |
 | 진행 표시 | `viewer/activity.ts`, `viewer/loading-status.ts` | 색인 로드·원문 받기·워커 분석을 도구 막대에 "23/125 · 18%" 같은 양과 막대로 보인다. 금방 끝나는 일은 보이지 않는다. 색인 실패는 다시 시도 버튼이 있는 알림 |
 | 아래 막대 | `ui/layout-markup.ts` `shader-ide-footer` | 왼쪽에 저작권 고지(`SITE_COPYRIGHT`, Unity 소스는 © Unity Technologies와 Unity Companion License 링크, `lib/site-config.ts`), 오른쪽에 편집기 확대. 좁은 화면에서는 고지를 숨긴다(확대가 편집기 위에 떠 있다) |
 | 좁은 화면 | `ui/narrow-layout.ts` | 사이드 칸이 편집기 위 서랍이 되고, 막대 버튼은 편집기 도구 막대 왼쪽 끝으로 간다 |
 | 도움말 | `docs/help-docs.ts`, `docs/content/<언어>/*.md`, `ui/docs-sitemap.ts`, `docs/toc.ts` | `content/en`이 원본 목록이고, 번역이 없는 문서는 영어로 보이며 표시가 붙는다. Documents 페이지는 전체를, 다른 페이지는 목차만 싣고 본문은 `/ide-help-docs/<언어>.json`에서 받는다. 스크린샷은 `pnpm shots:help` |
 
 **주소**: 코드 화면에서 패키지 파일은 그 파일의 진입 페이지 경로(`/urp/ShaderLibrary/Lighting.hlsl/`)로 보인다. 진입 페이지는 모든 언어가 함께 쓰므로(방문자의 IDE 언어로 보인다) 모든 언어가 이 경로를 쓰고, 페이지가 없는 워크스페이스 파일만 `?file=<id>`를 쓴다. `line`/`col`은 처음 연 파일에만 붙는다(`bootstrap/workbench-pages-session.ts`).
+
+**제목과 하단 띠**: 문서 제목과 IDE 아래 띠(페이지 소개, 심볼 패널, 전체 소스 패널)는 처음 받은 페이지의 것이다. IDE는 페이지를 새로 받지 않고 주소만 바꾸므로, 주소를 바꿀 때마다 이것들을 주소에 맞춘다(`bootstrap/loaded-page-sync.ts`). 주소가 처음 받은 페이지면 그 페이지의 제목과 띠, 다른 패키지 파일의 주소면 그 파일 진입 페이지와 같은 제목(`src/lib/source-page-seo.ts`)을 쓰고 띠는 숨긴다(띠가 없으면 IDE가 창을 다 채운다). 그 밖의 주소는 사이트 이름. 크롤러는 주소마다 페이지를 새로 받으므로 늘 그 주소의 페이지를 본다.
 
 ## 3. 문서와 모델
 
@@ -47,7 +49,7 @@ provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질
 | 시맨틱 토큰·흐림 | [HIGHLIGHTING.md](HIGHLIGHTING.md) | 같음 |
 
 - Monaco 기본 "정의로 이동" 명령은 IDE 이동으로 돌려 보낸다(`monaco-editor-actions.ts`). 다른 파일이면 탭을 연다. Monaco 빌드에는 참조 검색 액션이 없다.
-- 좁은 화면의 터치(`bootstrap/editor-touch-gestures.ts`): 코드 위 터치는 IDE가 직접 처리하고 Monaco에는 보내지 않는다. Monaco는 user agent로 터치 처리 방식을 고르는데, 어떤 폰에서는 터치가 마우스 누름이 되어 스크롤하려고 끄는 순간 편집기에 포커스가 가고 키보드가 열렸다. 한 손가락으로 끌면(10px 넘게 움직이면) 스크롤만 하고 튕기면 조금 더 미끄러진다. 움직이지 않고 0.5초 안에 떼면 그 자리에 커서를 놓고 포커스(입력 모드). 두 손가락은 확대·축소 버튼과 같은 배율을 벌린 비율만큼 바꾼다. hover·찾기 위젯·peek·스크롤 막대 위 터치, 마우스·펜, 넓은 화면은 Monaco 그대로다.
+- 좁은 화면의 터치(`bootstrap/editor-touch-gestures.ts`): 코드 위 터치는 IDE가 직접 처리하고 Monaco에는 보내지 않는다. Monaco는 user agent로 터치 처리 방식을 고르는데, 어떤 폰에서는 터치가 마우스 누름이 되어 스크롤하려고 끄는 순간 편집기에 포커스가 가고 키보드가 열렸다. 한 손가락으로 끌면(10px 넘게 움직이면) 스크롤만 하고 튕기면 조금 더 미끄러진다. 움직이지 않고 0.5초 안에 떼면 그 자리에 커서를 놓고 포커스(입력 모드). 움직이지 않고 0.45초 누르고 있으면 그 자리 단어의 hover를 연다(Monaco의 `editor.contrib.contentHover` 기여의 `showContentHover`. 공개 명령 `editor.action.showHover`는 커서 자리에 열어서 커서를 옮겨야 한다). 커서와 포커스는 그대로라 키보드가 열리지 않고, 손을 떼도 hover는 남는다. 다음 터치·스크롤이 닫는다. 길게 누른 뒤 Android가 보내는 contextmenu는 1초 동안 막는다. hover의 정의 위치는 `shaderIde.hoverGoToDefinition` 명령 링크(`isTrusted`로 그 명령만 허용)라서, 누르면 hover 자리로 커서를 옮기고 정의로 간다. F12·Ctrl+클릭이 없는 폰에서 정의로 가는 길이고 넓은 화면에서도 같다. 두 손가락은 확대·축소 버튼과 같은 배율을 벌린 비율만큼 바꾼다. 움직이는 동안에는 코드 영역(`.overflow-guard`)을 처음 두 손가락 가운데를 중심으로 CSS `transform`으로만 키우고 가운데점을 따라 옮긴다. 배율은 손을 뗄 때 한 번 정한다. 배율마다 글꼴(0.5px 단위)과 줄 높이(정수 px)가 바뀌어 Monaco가 글자를 다시 배치하므로, 움직일 때마다 정하면 끊겨 보였다. 뗄 때는 처음 가운데 아래 있던 편집기 위치(줄·열과 그 안의 점)를 새 줄 높이·글자 폭으로 다시 찾아 지금 손가락 가운데 아래로 스크롤한다. 줄 바꿈이나 Monaco의 `EditorZoom` 단계가 있어도 같은 코드가 손가락 아래 남는다. 뒤로 버튼으로 키보드를 닫아도 Monaco의 입력 textarea에 포커스가 남고, Android Chrome은 포커스가 남은 입력 요소가 있으면 터치를 뗄 때 키보드를 다시 연다. 그래서 편집기에 포커스가 있는데 키보드가 닫혀 있으면(`visualViewport`가 창보다 120px 넘게 짧지 않으면) 끌기·두 손가락이 시작될 때 포커스를 놓는다. 탭은 다시 포커스를 준다. hover·찾기 위젯·peek·스크롤 막대 위 터치, 마우스·펜, 넓은 화면은 Monaco 그대로다.
 - 워커(`worker/analysis-v5-worker.ts`) 메서드: `fileView`, `keywordContext`, `outline`, `definition`, `references`, `hover`, `signature`, `completion`, 그리고 패키지용 `packageOutline`·`packageDefinition`·`packageReferences`. 요청에 문서 버전이 붙고 낡은 응답은 버린다.
 
 ## 5. 분석기 패널과 설정

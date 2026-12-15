@@ -3,7 +3,7 @@ title: Grafo — relaciones de include
 summary: Ver las relaciones de include alrededor de un archivo, columna a columna
 section: reading
 order: 40
-updated: 2026-12-09
+updated: 2026-12-15
 ---
 
 **Grafo** pone un archivo (el foco) en el centro y muestra sus relaciones `#include`: a la derecha los archivos que incluye, a la izquierda los que lo incluyen. Sirve para ver qué cabeceras trae un shader, quién usa una cabecera y por qué entra un archivo.
@@ -22,15 +22,16 @@ updated: 2026-12-09
 - `← Incluido por 2` e `Incluye 3 →` en la barra de herramientas cambian el número de pasos con `−` `+` (0–6).
 - Una insignia como `+3` junto a un archivo cuenta los includes aún no mostrados. Haz clic (o pulsa `Espacio`) para abrir la siguiente columna de ese archivo; `−` la vuelve a cerrar.
 - Una columna con más de 20 archivos se agrupa por carpetas. Al hacer clic en una carpeta aparecen 12 archivos y «N más». **Carpetas** en la barra de herramientas activa o desactiva el agrupado; al principio está desactivado.
-- **Indirectos**: dibuja también, discontinuos, los includes que otro include ya trae (líneas que no hacen falta directamente). Desactivado, quedan solo las líneas necesarias.
+- **Redundantes**: dibuja también, discontinuos, los includes directos que otro include también trae. Desactivado, quedan solo las líneas que ningún otro include cubre.
+- En el lado de los includes, una línea de include que encuentra un archivo ya incluido (vacía por su include guard) se ve tenue, igual que su número de línea en la primera columna. Su descripción emergente dice por dónde entró primero el archivo.
 - Cuando el foco es un `.shader`, la barra de herramientas muestra una lista de passes. Cada pass se preprocesa por separado; elige uno para ver solo sus includes. Los passes aparecen con su nombre y su etiqueta LightMode, por ejemplo `ForwardLit (UniversalForward)`.
 
 ## Estructura completa
 
 - **Estructura completa** en la barra de herramientas coloca en capas todos los archivos a los que llega el foco. `Incluido por | Incluye` elige el lado, `→` `↓` de izquierda a derecha o de arriba abajo.
-- Al principio se omiten las líneas indirectas (solo las necesarias), lo que mantiene legible la estructura. **Indirectos** las vuelve a dibujar.
+- Las líneas redundantes no participan en la disposición: se dibujan encima, así que **Redundantes** las muestra todas sin mover ningún archivo. Aun desactivado, se dibujan los includes redundantes del foco y del archivo seleccionado, los del foco con su línea de include (`:7`).
 - Al principio la agrupación por carpetas está desactivada. Con **Carpetas**, los archivos de una carpeta van en una caja. Con más de 150 archivos las carpetas empiezan cerradas; haz clic en una para abrirla. La franja a la izquierda de una fila es su paquete (URP, Core, Built-in, espacio de trabajo).
-- **Rutas**: clic derecho en un archivo y **Mostrar rutas hasta este archivo** deja iluminadas solo las rutas de include entre el foco y ese archivo: la respuesta a «¿por qué entra este archivo?». **Borrar rutas** abajo o `Esc` lo termina.
+- **Rutas**: clic derecho en un archivo y **Mostrar rutas hasta este archivo** deja iluminadas solo las rutas de include entre el foco y ese archivo: la respuesta a «¿por qué entra este archivo?». **Borrar rutas** abajo o `Esc` lo termina. La ruta que el preprocesador toma realmente primero se dibuja más gruesa.
 
 ## Selección y menú
 
@@ -47,6 +48,6 @@ updated: 2026-12-09
 
 ## Moverse
 
-- Arrastra el vacío para desplazarte; acerca o aleja con la rueda o el panel táctil. Doble clic en vacío para ajustar todo.
+- Arrastra el vacío para desplazarte; acerca o aleja con la rueda, el panel táctil o dos dedos. Doble clic en vacío para ajustar todo.
 - A la derecha de la barra de herramientas: `−` `+` zoom, el porcentaje vuelve al 100 %, ajustar, centrar el foco.
 - La barra inferior dice lo que ves: los includes del foco (cuántos hacen falta directamente), quién lo incluye, los archivos mostrados, el archivo seleccionado.

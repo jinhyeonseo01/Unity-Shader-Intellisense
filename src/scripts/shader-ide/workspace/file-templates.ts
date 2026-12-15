@@ -5,6 +5,9 @@ export type WorkspaceFileTemplateId =
   | "hlsl-shadergraph-custom-function"
   | "hlsli-shared-include"
   | "shader-urp-unlit"
+  | "shader-urp-unlit-split"
+  | "shader-urp-lit"
+  | "shader-urp-lit-split"
   | "shader-urp-simplelit"
   | "shader-urp-ugui-image"
   | "shader-urp-fullscreen-blit"
@@ -25,6 +28,21 @@ const WORKSPACE_FILE_TEMPLATE_DEFINITIONS: readonly WorkspaceFileTemplateDefinit
     id: "shader-urp-unlit",
     extension: "shader",
     defaultFileName: "NewUnlit.shader",
+  },
+  {
+    id: "shader-urp-unlit-split",
+    extension: "shader",
+    defaultFileName: "CustomUnlit.shader",
+  },
+  {
+    id: "shader-urp-lit",
+    extension: "shader",
+    defaultFileName: "NewLit.shader",
+  },
+  {
+    id: "shader-urp-lit-split",
+    extension: "shader",
+    defaultFileName: "CustomLit.shader",
   },
   {
     id: "shader-urp-simplelit",
@@ -138,402 +156,777 @@ function toShaderPathName(fileName: string, prefix: string): string {
   return `${prefix}/${stem}`;
 }
 
-// Unity 6 / URP 17 unlit baseline, shaped like URP Unlit.shader:
-// - one color pass with texture, tint, alpha clip and fog written out in this file
-// - DepthOnly / DepthNormalsOnly reuse the package passes so depth prepass, SSAO and decals see the object
+const URP = "Packages/com.unity.render-pipelines.universal";
+
+// Indents each non-empty line of a block written from column 0.
+function indentBlock(text: string, depth: number): string {
+  const pad = INDENT.repeat(depth);
+  return text.split("\n").map((line) => (line ? `${pad}${line}` : line)).join("\n");
+}
+
+function guardedInclude(fileName: string, body: string): string {
+  const guard = toIncludeGuard(fileName, "HLSL");
+  return `#ifndef ${guard}\n#define ${guard}\n\n${body}\n#endif // ${guard}\n`;
+}
+
+type ShaderPass = {
+  name: string;
+  /** LightMode; a pass without one is drawn as SRPDefaultUnlit. */
+  lightMode?: string;
+  state?: string;
+  pragmas: string;
+  body: string;
+  /** After the body, like GBufferOutputFormat.hlsl in URP's GBuffer passes. */
+  tail?: string;
+};
+
+type ShaderLayout = {
+  shaderName: string;
+  properties: string;
+  subShaderTags: string;
+  /** HLSLINCLUDE: code every pass of the single-file templates shares. */
+  shared?: string;
+  passes: ShaderPass[];
+  notes: string;
+};
+
+function buildShaderSource(layout: ShaderLayout): string {
+  const pass = (p: ShaderPass): string => {
+    const head = [`Name "${p.name}"`];
+    if (p.lightMode) head.push(`Tags { "LightMode" = "${p.lightMode}" }`);
+    if (p.state) head.push(p.state);
+    const program = [p.pragmas, p.body, p.tail].filter(Boolean).join("\n\n");
+    return `Pass\n{\n${indentBlock(head.join("\n"), 1)}\n\n${INDENT}HLSLPROGRAM\n${indentBlock(program, 1)}\n${INDENT}ENDHLSL\n}`;
+  };
+  const sub = [`Tags { ${layout.subShaderTags} }`];
+  if (layout.shared) sub.push(`HLSLINCLUDE\n${layout.shared}\nENDHLSL`);
+  sub.push(...layout.passes.map(pass));
+  sub.push(layout.notes);
+  return `Shader "${layout.shaderName}"
+{
+${INDENT}Properties
+${INDENT}{
+${indentBlock(layout.properties, 2)}
+${INDENT}}
+
+${INDENT}SubShader
+${INDENT}{
+${indentBlock(sub.join("\n\n"), 2)}
+${INDENT}}
+
+${INDENT}Fallback "Hidden/Universal Render Pipeline/FallbackError"
+}
+`;
+}
+
+// The files of a split template: the .shader keeps the pass declarations and
+// includes, next to it, one input file for the material and one file per pass,
+// like URP Lit.shader with LitInput.hlsl, LitForwardPass.hlsl and LitGBufferPass.hlsl.
+function splitFileName(fileName: string, suffix: string): string {
+  return `${sanitizeWorkspaceStem(trimExtension(fileName))}${suffix}.hlsl`;
+}
+
+const includeLine = (path: string): string => `#include "${path}"`;
+
+// ---------------------------------------------------------------------------
+// Unlit: Forward (SRPDefaultUnlit) + GBuffer, like URP Unlit.shader.
+
+const UNLIT_PROPERTIES = `[MainTexture] _BaseMap("Base Map", 2D) = "white" {}
+[MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
+[Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
+_Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5`;
+
+const UNLIT_INPUT = `${includeLine(`${URP}/ShaderLibrary/Core.hlsl`)}
+
+// The material owns its textures, like URP Shaders/UnlitInput.hlsl: the package
+// passes (DepthOnlyPass.hlsl and the others) call SampleBaseMap below.
+TEXTURE2D(_BaseMap);
+SAMPLER(sampler_BaseMap);
+
+// Every material property except textures goes in UnityPerMaterial (SRP Batcher).
+CBUFFER_START(UnityPerMaterial)
+    float4 _BaseMap_ST;
+    half4 _BaseColor;
+    half _Cutoff;
+CBUFFER_END
+
+half4 SampleBaseMap(float2 uv)
+{
+    return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
+}
+`;
+
+const UNLIT_FORWARD_PASS = `${includeLine(`${URP}/ShaderLibrary/DistanceFog.hlsl`)}
+
+struct Attributes
+{
+    float4 positionOS : POSITION;
+    float2 uv : TEXCOORD0;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+};
+
+struct Varyings
+{
+    float4 positionCS : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
+};
+
+Varyings UnlitForwardVertex(Attributes input)
+{
+    Varyings output = (Varyings)0;
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+    output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+    output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+    return output;
+}
+
+half4 UnlitForwardFragment(Varyings input) : SV_Target
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    half4 texColor = SampleBaseMap(input.uv);
+    half3 color = texColor.rgb * _BaseColor.rgb;
+    half alpha = AlphaDiscard(texColor.a * _BaseColor.a, _Cutoff);
+    // Distance fog from the clip-space position. As in URP UnlitForwardPass.hlsl the
+    // unlit color itself is not scaled by the camera's pre-exposure (_EXPOSURE), only the fog color.
+    color = ClampExposed(BlendDistanceFogExposed(color, input.positionCS, GetPreExposureMultiplier()));
+    return half4(color, alpha);
+}
+`;
+
+const UNLIT_GBUFFER_PASS = `${includeLine(`${URP}/ShaderLibrary/GBufferOutput.hlsl`)}
+
+struct GBufferAttributes
+{
+    float4 positionOS : POSITION;
+    float3 normalOS : NORMAL;
+    float2 uv : TEXCOORD0;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+};
+
+struct GBufferVaryings
+{
+    float4 positionCS : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    half3 normalWS : TEXCOORD1;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
+};
+
+GBufferVaryings UnlitGBufferVertex(GBufferAttributes input)
+{
+    GBufferVaryings output = (GBufferVaryings)0;
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+    output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+    output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+    output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+    return output;
+}
+
+// The color goes in as albedo. The SubShader tag "UniversalMaterialType" = "Unlit"
+// marks these pixels so the deferred lights leave them unlit; fog is added later
+// by the deferred passes, so this pass has none.
+GBufferFragOutput UnlitGBufferFragment(GBufferVaryings input)
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    half4 texColor = SampleBaseMap(input.uv);
+    SurfaceData surfaceData = (SurfaceData)0;
+    surfaceData.albedo = texColor.rgb * _BaseColor.rgb;
+    surfaceData.alpha = AlphaDiscard(texColor.a * _BaseColor.a, _Cutoff);
+    surfaceData.occlusion = 1.0h;
+
+    InputData inputData = (InputData)0;
+    inputData.positionCS = input.positionCS;
+    inputData.normalWS = NormalizeNormalPerPixel(input.normalWS, false);
+    inputData.shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
+    // No baked light (GI) for an unlit surface; receive shadows on.
+    return PackGBuffersSurfaceData(surfaceData, inputData, half3(0.0h, 0.0h, 0.0h), true);
+}
+`;
+
+const UNLIT_FORWARD_PRAGMAS = `#pragma target 2.0
+#pragma vertex UnlitForwardVertex
+#pragma fragment UnlitForwardFragment
+#pragma shader_feature_local_fragment _ALPHATEST_ON
+#pragma multi_compile_fragment _ _EXPOSURE
+#pragma multi_compile_instancing
+#include_with_pragmas "${URP}/ShaderLibrary/Fog.hlsl"`;
+
+// Deferred rendering needs MRT and target 4.5; URP leaves GLES3 and OpenGL Core out of its GBuffer passes.
+const GBUFFER_TARGET_PRAGMAS = `#pragma target 4.5
+#pragma exclude_renderers gles3 glcore`;
+
+const UNLIT_GBUFFER_PRAGMAS = `${GBUFFER_TARGET_PRAGMAS}
+#pragma vertex UnlitGBufferVertex
+#pragma fragment UnlitGBufferFragment
+#pragma shader_feature_local_fragment _ALPHATEST_ON
+#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+#pragma multi_compile_instancing
+#include_with_pragmas "${URP}/ShaderLibrary/RenderingLayers.hlsl"`;
+
+const GBUFFER_FORMAT_TAIL = `#include_with_pragmas "${URP}/ShaderLibrary/GBufferOutputFormat.hlsl"`;
+
+function unlitDepthPasses(inputInclude: string): ShaderPass[] {
+  const body = (pass: string): string => [inputInclude, includeLine(`${URP}/Shaders/${pass}`)].filter(Boolean).join("\n");
+  return [
+    {
+      name: "DepthOnly",
+      lightMode: "DepthOnly",
+      state: "ZWrite On\nColorMask R",
+      pragmas: "#pragma target 2.0\n#pragma vertex DepthOnlyVertex\n#pragma fragment DepthOnlyFragment\n#pragma shader_feature_local _ALPHATEST_ON\n#pragma multi_compile_instancing",
+      body: body("DepthOnlyPass.hlsl"),
+    },
+    {
+      name: "DepthNormalsOnly",
+      lightMode: "DepthNormalsOnly",
+      state: "ZWrite On",
+      pragmas: "#pragma target 2.0\n#pragma vertex DepthNormalsVertex\n#pragma fragment DepthNormalsFragment\n#pragma shader_feature_local _ALPHATEST_ON\n#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT\n#pragma multi_compile_instancing",
+      body: body("UnlitDepthNormalsPass.hlsl"),
+    },
+  ];
+}
+
+const UNLIT_SUBSHADER_TAGS = `"RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "Unlit"`;
+
+const UNLIT_NOTES = `// Next steps:
+// - Transparent: Tags "RenderType" = "Transparent" "Queue" = "Transparent", Blend SrcAlpha OneMinusSrcAlpha, ZWrite Off,
+//   drop the GBuffer and depth passes (transparent objects are drawn forward).
+// - Lighting: start from the "Lit" or "Simple Lit" template instead.
+// - LOD_FADE_CROSSFADE, DOTS.hlsl (GPU Resident Drawer), decals (_DBUFFER) and SSAO: copy the pragmas from URP Unlit.shader.`;
+
+// Unity 6.7 / URP 17.7 unlit, shaped like URP Unlit.shader: the forward pass and the
+// UniversalGBuffer pass the deferred renderer draws instead, both written out here,
+// and the package depth passes so the depth prepass, SSAO and decals see the object.
 function buildUnlitShaderTemplate(fileName: string): string {
-  const shaderName = toShaderPathName(fileName, "Custom");
-  return `Shader "${shaderName}"
+  return buildShaderSource({
+    shaderName: toShaderPathName(fileName, "Custom"),
+    properties: UNLIT_PROPERTIES,
+    subShaderTags: UNLIT_SUBSHADER_TAGS,
+    shared: UNLIT_INPUT,
+    passes: [
+      { name: "Unlit", pragmas: UNLIT_FORWARD_PRAGMAS, body: UNLIT_FORWARD_PASS },
+      { name: "GBuffer", lightMode: "UniversalGBuffer", pragmas: UNLIT_GBUFFER_PRAGMAS, body: UNLIT_GBUFFER_PASS, tail: GBUFFER_FORMAT_TAIL },
+      ...unlitDepthPasses(""),
+    ],
+    notes: UNLIT_NOTES,
+  });
+}
+
+function buildUnlitSplitTemplateFiles(fileName: string): WorkspaceTemplateFile[] {
+  const input = splitFileName(fileName, "Input");
+  const forward = splitFileName(fileName, "ForwardPass");
+  const gbuffer = splitFileName(fileName, "GBufferPass");
+  const shader = buildShaderSource({
+    shaderName: toShaderPathName(fileName, "Custom"),
+    properties: UNLIT_PROPERTIES,
+    subShaderTags: UNLIT_SUBSHADER_TAGS,
+    passes: [
+      { name: "Unlit", pragmas: UNLIT_FORWARD_PRAGMAS, body: `${includeLine(input)}\n${includeLine(forward)}` },
+      { name: "GBuffer", lightMode: "UniversalGBuffer", pragmas: UNLIT_GBUFFER_PRAGMAS, body: `${includeLine(input)}\n${includeLine(gbuffer)}`, tail: GBUFFER_FORMAT_TAIL },
+      ...unlitDepthPasses(includeLine(input)),
+    ],
+    notes: UNLIT_NOTES,
+  });
+  return [
+    { fileName, source: shader },
+    { fileName: input, source: guardedInclude(input, UNLIT_INPUT) },
+    { fileName: forward, source: guardedInclude(forward, UNLIT_FORWARD_PASS) },
+    { fileName: gbuffer, source: guardedInclude(gbuffer, UNLIT_GBUFFER_PASS) },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// Lit (PBR) and Simple Lit (Blinn-Phong): a material input, the vertex stage and
+// InputData both color passes share, and one fragment per pass.
+
+const NORMAL_MAP_INPUT = `// UseNormalMap() and SampleNormal(); the package DepthNormals pass calls UseNormalMap() too.
+${includeLine(`${URP}/Shaders/Utils/NormalMap.hlsl`)}`;
+
+const NORMAL_MAP_FUNCTIONS = `// NormalMap.hlsl declares these two; SampleNormal() calls them when _NORMALMAP is on.
+half4 SampleBumpMap(float2 uv)
 {
-${INDENT}Properties
-${INDENT}{
-${INDENT}${INDENT}[MainTexture] _BaseMap("Base Map", 2D) = "white" {}
-${INDENT}${INDENT}[MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
-${INDENT}${INDENT}[Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
-${INDENT}${INDENT}_Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
-${INDENT}}
+    return SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
+}
 
-${INDENT}SubShader
-${INDENT}{
-${INDENT}${INDENT}Tags { "RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "Unlit" }
+half GetBumpScale()
+{
+    return _BumpScale;
+}`;
 
-${INDENT}${INDENT}HLSLINCLUDE
-${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceInput.hlsl"
+const BASE_MAP_FUNCTION = `half4 SampleBaseMap(float2 uv)
+{
+    return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
+}`;
 
-${INDENT}${INDENT}// Every material property except textures goes in UnityPerMaterial (SRP Batcher).
-${INDENT}${INDENT}CBUFFER_START(UnityPerMaterial)
-${INDENT}${INDENT}${INDENT}float4 _BaseMap_ST;
-${INDENT}${INDENT}${INDENT}half4 _BaseColor;
-${INDENT}${INDENT}${INDENT}half _Cutoff;
-${INDENT}${INDENT}CBUFFER_END
-${INDENT}${INDENT}ENDHLSL
+const LIT_INPUT = `${includeLine(`${URP}/ShaderLibrary/Core.hlsl`)}
+${includeLine(`${URP}/ShaderLibrary/SurfaceData.hlsl`)}
+${NORMAL_MAP_INPUT}
 
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "Unlit"
+// The material owns its textures, like URP Shaders/LitInput.hlsl: the package passes
+// (ShadowCasterPass.hlsl, DepthOnlyPass.hlsl, DepthNormalsPass.hlsl) call SampleBaseMap below.
+TEXTURE2D(_BaseMap);
+SAMPLER(sampler_BaseMap);
+TEXTURE2D(_BumpMap);
+SAMPLER(sampler_BumpMap);
 
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 2.0
-${INDENT}${INDENT}${INDENT}#pragma vertex UnlitVertex
-${INDENT}${INDENT}${INDENT}#pragma fragment UnlitFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local_fragment _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+// Every material property except textures goes in UnityPerMaterial (SRP Batcher).
+CBUFFER_START(UnityPerMaterial)
+    float4 _BaseMap_ST;
+    half4 _BaseColor;
+    half4 _EmissionColor;
+    half _Metallic;
+    half _Smoothness;
+    half _BumpScale;
+    half _Cutoff;
+CBUFFER_END
 
-${INDENT}${INDENT}${INDENT}struct Attributes
-${INDENT}${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}${INDENT}float4 positionOS : POSITION;
-${INDENT}${INDENT}${INDENT}${INDENT}float2 uv : TEXCOORD0;
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_VERTEX_INPUT_INSTANCE_ID
-${INDENT}${INDENT}${INDENT}};
+${BASE_MAP_FUNCTION}
 
-${INDENT}${INDENT}${INDENT}struct Varyings
-${INDENT}${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}${INDENT}float4 positionCS : SV_POSITION;
-${INDENT}${INDENT}${INDENT}${INDENT}float2 uv : TEXCOORD0;
-${INDENT}${INDENT}${INDENT}${INDENT}float3 positionWS : TEXCOORD1;
-${INDENT}${INDENT}${INDENT}${INDENT}half fogFactor : TEXCOORD2;
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_VERTEX_INPUT_INSTANCE_ID
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_VERTEX_OUTPUT_STEREO
-${INDENT}${INDENT}${INDENT}};
+${NORMAL_MAP_FUNCTIONS}
 
-${INDENT}${INDENT}${INDENT}Varyings UnlitVertex(Attributes input)
-${INDENT}${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}${INDENT}Varyings output = (Varyings)0;
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_SETUP_INSTANCE_ID(input);
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_TRANSFER_INSTANCE_ID(input, output);
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-${INDENT}${INDENT}${INDENT}${INDENT}VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
-${INDENT}${INDENT}${INDENT}${INDENT}output.positionCS = positionInputs.positionCS;
-${INDENT}${INDENT}${INDENT}${INDENT}output.positionWS = positionInputs.positionWS;
-${INDENT}${INDENT}${INDENT}${INDENT}output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-${INDENT}${INDENT}${INDENT}${INDENT}output.fogFactor = ComputeFogFactor(positionInputs.positionCS.z);
-${INDENT}${INDENT}${INDENT}${INDENT}return output;
-${INDENT}${INDENT}${INDENT}}
-
-${INDENT}${INDENT}${INDENT}half4 UnlitFragment(Varyings input) : SV_Target
-${INDENT}${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_SETUP_INSTANCE_ID(input);
-${INDENT}${INDENT}${INDENT}${INDENT}UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-${INDENT}${INDENT}${INDENT}${INDENT}half4 texColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
-${INDENT}${INDENT}${INDENT}${INDENT}half3 color = texColor.rgb * _BaseColor.rgb;
-${INDENT}${INDENT}${INDENT}${INDENT}half alpha = AlphaDiscard(texColor.a * _BaseColor.a, _Cutoff);
-${INDENT}${INDENT}${INDENT}${INDENT}color = MixFog(color, InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactor));
-${INDENT}${INDENT}${INDENT}${INDENT}return half4(color, alpha);
-${INDENT}${INDENT}${INDENT}}
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "DepthOnly"
-${INDENT}${INDENT}${INDENT}Tags { "LightMode" = "DepthOnly" }
-${INDENT}${INDENT}${INDENT}ZWrite On
-${INDENT}${INDENT}${INDENT}ColorMask R
-
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 2.0
-${INDENT}${INDENT}${INDENT}#pragma vertex DepthOnlyVertex
-${INDENT}${INDENT}${INDENT}#pragma fragment DepthOnlyFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "DepthNormalsOnly"
-${INDENT}${INDENT}${INDENT}Tags { "LightMode" = "DepthNormalsOnly" }
-${INDENT}${INDENT}${INDENT}ZWrite On
-
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 2.0
-${INDENT}${INDENT}${INDENT}#pragma vertex DepthNormalsVertex
-${INDENT}${INDENT}${INDENT}#pragma fragment DepthNormalsFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/Shaders/UnlitDepthNormalsPass.hlsl"
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-${INDENT}${INDENT}// Next steps:
-${INDENT}${INDENT}// - Transparent: Tags "RenderType" = "Transparent" "Queue" = "Transparent", Blend SrcAlpha OneMinusSrcAlpha, ZWrite Off, drop DepthOnly / DepthNormalsOnly.
-${INDENT}${INDENT}// - Lighting: start from the "Simple Lit" template instead (shadows, additional lights, GI).
-${INDENT}${INDENT}// - LOD_FADE_CROSSFADE, DOTS.hlsl (GPU Resident Drawer) and a UniversalGBuffer pass: copy the pragmas and pass from URP Unlit.shader.
-${INDENT}}
-
-${INDENT}Fallback "Hidden/Universal Render Pipeline/FallbackError"
+// Metallic workflow: InitializeBRDFData derives the specular color from albedo and metallic.
+void InitializeSurface(float2 uv, out SurfaceData surfaceData)
+{
+    surfaceData = (SurfaceData)0;
+    half4 baseColor = SampleBaseMap(uv) * _BaseColor;
+    surfaceData.alpha = AlphaDiscard(baseColor.a, _Cutoff);
+    surfaceData.albedo = baseColor.rgb;
+    surfaceData.metallic = _Metallic;
+    surfaceData.smoothness = _Smoothness;
+    surfaceData.normalTS = SampleNormal(uv, UseNormalMap());
+    surfaceData.occlusion = 1.0h;
+    surfaceData.emission = _EmissionColor.rgb;
 }
 `;
+
+const SIMPLE_LIT_INPUT = `${includeLine(`${URP}/ShaderLibrary/Core.hlsl`)}
+${includeLine(`${URP}/ShaderLibrary/SurfaceData.hlsl`)}
+${NORMAL_MAP_INPUT}
+
+// The material owns its textures, like URP Shaders/SimpleLitInput.hlsl: the package passes
+// (ShadowCasterPass.hlsl, DepthOnlyPass.hlsl, DepthNormalsPass.hlsl) call SampleBaseMap below.
+TEXTURE2D(_BaseMap);
+SAMPLER(sampler_BaseMap);
+TEXTURE2D(_BumpMap);
+SAMPLER(sampler_BumpMap);
+
+// Every material property except textures goes in UnityPerMaterial (SRP Batcher).
+CBUFFER_START(UnityPerMaterial)
+    float4 _BaseMap_ST;
+    half4 _BaseColor;
+    half4 _SpecColor;
+    half _Smoothness;
+    half _BumpScale;
+    half _Cutoff;
+CBUFFER_END
+
+${BASE_MAP_FUNCTION}
+
+${NORMAL_MAP_FUNCTIONS}
+
+void InitializeSurface(float2 uv, out SurfaceData surfaceData)
+{
+    surfaceData = (SurfaceData)0;
+    half4 baseColor = SampleBaseMap(uv) * _BaseColor;
+    surfaceData.alpha = AlphaDiscard(baseColor.a, _Cutoff);
+    surfaceData.albedo = baseColor.rgb;
+    surfaceData.specular = _SpecColor.rgb;
+    surfaceData.smoothness = _Smoothness;
+    surfaceData.normalTS = SampleNormal(uv, UseNormalMap());
+    surfaceData.occlusion = 1.0h;
+}
+`;
+
+// A short form of the vertex stage and InitializeInputData of URP Shaders/LitForwardPass.hlsl:
+// world-space position and normal, the shadow coordinate, the lightmap UV or vertex SH, and
+// the baked light (lightmap, probe volume or ambient probe, whichever the variant has).
+const LIT_PASS_COMMON = `${includeLine(`${URP}/ShaderLibrary/Lighting.hlsl`)}
+
+struct LitAttributes
+{
+    float4 positionOS : POSITION;
+    float3 normalOS : NORMAL;
+    float4 tangentOS : TANGENT;
+    float2 texcoord : TEXCOORD0;
+    float2 staticLightmapUV : TEXCOORD1;
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+};
+
+struct LitVaryings
+{
+    float4 positionCS : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    float3 positionWS : TEXCOORD1;
+    half3 normalWS : TEXCOORD2;
+#if FEATURES_NORMALMAP
+    half4 tangentWS : TEXCOORD3; // w: bitangent sign
+#endif
+#if USE_VERTEX_SHADOW_COORD_INTERPOLATOR
+    float4 shadowCoord : TEXCOORD4;
+#endif
+#if USE_LIGHTMAP_UV_INTERPOLATOR
+    float2 staticLightmapUV : TEXCOORD5;
+#endif
+#if USE_VERTEX_SH_INTERPOLATOR
+    half3 vertexSH : TEXCOORD6;
+#endif
+#ifdef _ADDITIONAL_LIGHTS_VERTEX
+    half3 vertexLight : TEXCOORD7;
+#endif
+    UNITY_VERTEX_INPUT_INSTANCE_ID
+    UNITY_VERTEX_OUTPUT_STEREO
+};
+
+LitVaryings LitVertex(LitAttributes input)
+{
+    LitVaryings output = (LitVaryings)0;
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_TRANSFER_INSTANCE_ID(input, output);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+
+    VertexPositionInputs vertexInput = GetVertexPositionInputs(input.positionOS.xyz);
+    VertexNormalInputs normalInput = GetVertexNormalInputs(input.normalOS, input.tangentOS);
+    output.positionCS = vertexInput.positionCS;
+    output.positionWS = vertexInput.positionWS;
+    output.uv = TRANSFORM_TEX(input.texcoord, _BaseMap);
+    output.normalWS = normalInput.normalWS;
+#if FEATURES_NORMALMAP
+    output.tangentWS = half4(normalInput.tangentWS, input.tangentOS.w * GetOddNegativeScale());
+#endif
+#if USE_VERTEX_SHADOW_COORD_INTERPOLATOR
+    // false: an opaque surface.
+    output.shadowCoord = ShadowCoordInterpolatorAvailable() ? GetShadowCoord(vertexInput, false) : float4(0.0, 0.0, 0.0, 0.0);
+#endif
+#if USE_LIGHTMAP_UV_INTERPOLATOR
+    output.staticLightmapUV = LightmapAvailable() ? TransformLightmapUV(input.staticLightmapUV, unity_LightmapST) : float2(0.0, 0.0);
+#endif
+#if USE_VERTEX_SH_INTERPOLATOR
+    output.vertexSH = LightmapAvailable() ? half3(0.0h, 0.0h, 0.0h)
+        : SampleProbeSHVertex(vertexInput.positionWS, normalInput.normalWS, GetWorldSpaceNormalizeViewDir(vertexInput.positionWS));
+#endif
+#ifdef _ADDITIONAL_LIGHTS_VERTEX
+    output.vertexLight = VertexLighting(vertexInput.positionWS, normalInput.normalWS);
+#endif
+    return output;
 }
 
-// Unity 6 / URP 17 Simple Lit (Blinn-Phong) forward-only baseline:
-// - `UniversalForwardOnly` + `DepthNormalsOnly` so the starter works in both Forward and Deferred renderers
-// - `_CLUSTER_LIGHT_LOOP` instead of the older `_FORWARD_PLUS` keyword
-// - built-in Shadow/Depth/DepthNormals/Meta helper passes so alpha clipping and pass parity stay aligned
+void InitializeLitInputData(LitVaryings input, half3 normalTS, out InputData inputData)
+{
+    inputData = (InputData)0;
+    inputData.positionWS = input.positionWS;
+    inputData.positionCS = input.positionCS;
+    inputData.normalWS = input.normalWS;
+#if FEATURES_NORMALMAP
+    if (UseNormalMap())
+    {
+        half3 bitangentWS = input.tangentWS.w * cross(input.normalWS, input.tangentWS.xyz);
+        inputData.tangentToWorld = half3x3(input.tangentWS.xyz, bitangentWS, input.normalWS);
+        inputData.normalWS = TransformTangentToWorld(normalTS, inputData.tangentToWorld);
+    }
+#endif
+    inputData.normalWS = NormalizeNormalPerPixel(inputData.normalWS, UseNormalMap());
+    inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
+#if USE_VERTEX_SHADOW_COORD_INTERPOLATOR
+    inputData.shadowCoord = ShadowCoordInterpolatorAvailable() ? input.shadowCoord : TransformWorldToShadowCoord(input.positionWS, false);
+#else
+    inputData.shadowCoord = MainLightShadowsAvailable() ? TransformWorldToShadowCoord(input.positionWS, false) : float4(0.0, 0.0, 0.0, 0.0);
+#endif
+#ifdef _ADDITIONAL_LIGHTS_VERTEX
+    inputData.vertexLighting = input.vertexLight;
+#endif
+    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+    inputData.preExposureMultiplier = GetPreExposureMultiplier();
+
+    GIParams giParams = (GIParams)0;
+#if USE_LIGHTMAP_UV_INTERPOLATOR
+    giParams.staticLightmapUV = input.staticLightmapUV;
+#endif
+#if USE_VERTEX_SH_INTERPOLATOR
+    giParams.vertexSH = input.vertexSH;
+#endif
+    giParams.positionWS = inputData.positionWS;
+    giParams.normalWS = inputData.normalWS;
+    giParams.viewDirWS = inputData.viewDirectionWS;
+    giParams.positionSS = input.positionCS.xy;
+    giParams.isSurfaceTypeTransparent = false;
+    InitializeBakedGI(giParams, inputData.bakedGI, inputData.shadowMask);
+}
+`;
+
+const LIT_FORWARD_PASS = `${includeLine(`${URP}/ShaderLibrary/DistanceFog.hlsl`)}
+
+half4 LitForwardFragment(LitVaryings input) : SV_Target
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    SurfaceData surfaceData;
+    InitializeSurface(input.uv, surfaceData);
+    InputData inputData;
+    InitializeLitInputData(input, surfaceData.normalTS, inputData);
+
+    // After surfaceData: specular setup, specular highlights, alpha premultiply, clear coat,
+    // receive shadows, transparent surface, environment reflections.
+    half4 color = UniversalFragmentPBR(inputData, surfaceData, false, true, false, false, true, false, true);
+    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+    color.a = OutputAlpha(color.a, false);
+    return color;
+}
+`;
+
+const SIMPLE_LIT_FORWARD_PASS = `${includeLine(`${URP}/ShaderLibrary/DistanceFog.hlsl`)}
+
+half4 SimpleLitForwardFragment(LitVaryings input) : SV_Target
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    SurfaceData surfaceData;
+    InitializeSurface(input.uv, surfaceData);
+    InputData inputData;
+    InitializeLitInputData(input, surfaceData.normalTS, inputData);
+
+    // After surfaceData: specular highlights, alpha premultiply, receive shadows, transparent surface.
+    half4 color = UniversalFragmentBlinnPhong(inputData, surfaceData, true, false, true, false);
+    color.rgb = ClampExposed(inputData.preExposureMultiplier * BlendDistanceFog(color.rgb, input.positionCS));
+    color.a = OutputAlpha(color.a, false);
+    return color;
+}
+`;
+
+const LIT_GBUFFER_PASS = `${includeLine(`${URP}/ShaderLibrary/GBufferOutput.hlsl`)}
+
+// The GBuffer holds the surface for the deferred lights. What they do not add (baked
+// light, environment reflections and emission) goes in the lighting buffer, as in URP
+// Shaders/LitGBufferPass.hlsl; fog is added later by the deferred passes.
+GBufferFragOutput LitGBufferFragment(LitVaryings input)
+{
+    UNITY_SETUP_INSTANCE_ID(input);
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+    SurfaceData surfaceData;
+    InitializeSurface(input.uv, surfaceData);
+    InputData inputData;
+    InitializeLitInputData(input, surfaceData.normalTS, inputData);
+
+    BRDFData brdfData = InitializeBRDFData(surfaceData, false, false);
+    // Receive shadows, opaque surface.
+    Light mainLight = GetMainLight(inputData.shadowCoord, inputData.positionWS, inputData.shadowMask, true, false);
+    MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
+    half3 gi = GlobalIllumination(brdfData, (BRDFData)0, 0.0, inputData.bakedGI, surfaceData.occlusion, inputData.positionWS,
+        inputData.normalWS, inputData.viewDirectionWS, inputData.normalizedScreenSpaceUV, false, true);
+    half3 lighting = ClampExposed(inputData.preExposureMultiplier * (surfaceData.emission + gi));
+    // Receive shadows, metallic (not specular) setup, specular highlights.
+    return PackGBuffersBRDFData(brdfData, inputData, surfaceData.smoothness, lighting, surfaceData.occlusion, true, false, true);
+}
+`;
+
+// Light the lightmapper bounces off the surface: diffuse and a part of the specular,
+// as in URP Shaders/LitMetaPass.hlsl. (MetaFragment is taken: MetaInput.hlsl defines it as a macro.)
+const LIT_META_PASS = `${includeLine(`${URP}/ShaderLibrary/BRDF.hlsl`)}
+${includeLine(`${URP}/ShaderLibrary/UniversalMetaPass.hlsl`)}
+
+half4 SurfaceMetaFragment(Varyings input) : SV_Target
+{
+    SurfaceData surfaceData;
+    InitializeSurface(input.uv, surfaceData);
+    BRDFData brdfData = InitializeBRDFData(surfaceData, false, false);
+    MetaInput metaInput = (MetaInput)0;
+    metaInput.Albedo = brdfData.diffuse + brdfData.specular * brdfData.roughness * 0.5;
+    metaInput.Emission = surfaceData.emission;
+    return UniversalFragmentMeta(input, metaInput);
+}`;
+
+const SIMPLE_LIT_META_PASS = `${includeLine(`${URP}/ShaderLibrary/UniversalMetaPass.hlsl`)}
+
+half4 SurfaceMetaFragment(Varyings input) : SV_Target
+{
+    SurfaceData surfaceData;
+    InitializeSurface(input.uv, surfaceData);
+    MetaInput metaInput = (MetaInput)0;
+    metaInput.Albedo = surfaceData.albedo;
+    metaInput.Emission = surfaceData.emission;
+    return UniversalFragmentMeta(input, metaInput);
+}`;
+
+// Shadows, lightmaps, probe volumes, fog and exposure; the pragmas of URP Lit.shader
+// that the color passes need for a typical scene.
+const LIT_LIGHTING_PRAGMAS = `#pragma shader_feature_local _NORMALMAP
+#pragma shader_feature_local_fragment _ALPHATEST_ON
+#pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+#pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+#pragma multi_compile _ LIGHTMAP_ON
+#pragma multi_compile _ DIRLIGHTMAP_COMBINED
+#pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
+#pragma multi_compile _ SHADOWS_SHADOWMASK
+#pragma multi_compile _ _EXPOSURE
+#pragma multi_compile_instancing
+#include_with_pragmas "${URP}/ShaderLibrary/ProbeVolumeVariants.hlsl"`;
+
+// Lights the forward pass evaluates itself; the deferred lights do this for the GBuffer pass.
+const FORWARD_LIGHT_PRAGMAS = `#pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX
+#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+#pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+#pragma multi_compile _ _LIGHT_LAYERS
+#include_with_pragmas "${URP}/ShaderLibrary/Fog.hlsl"`;
+
+function litForwardPragmas(fragment: string): string {
+  return `#pragma target 2.0\n#pragma vertex LitVertex\n#pragma fragment ${fragment}\n${LIT_LIGHTING_PRAGMAS}\n${FORWARD_LIGHT_PRAGMAS}`;
+}
+
+const LIT_GBUFFER_PRAGMAS = `${GBUFFER_TARGET_PRAGMAS}
+#pragma vertex LitVertex
+#pragma fragment LitGBufferFragment
+${LIT_LIGHTING_PRAGMAS}
+#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+#include_with_pragmas "${URP}/ShaderLibrary/RenderingLayers.hlsl"`;
+
+// The package passes the depth prepass, shadows, SSAO, decals and the lightmapper use.
+function litUtilityPasses(inputInclude: string, depthNormalsLightMode: string, meta: string): ShaderPass[] {
+  const body = (code: string): string => [inputInclude, code].filter(Boolean).join("\n");
+  return [
+    {
+      name: "ShadowCaster",
+      lightMode: "ShadowCaster",
+      state: "ZWrite On\nZTest LEqual\nColorMask 0",
+      pragmas: "#pragma target 2.0\n#pragma vertex ShadowPassVertex\n#pragma fragment ShadowPassFragment\n#pragma shader_feature_local _ALPHATEST_ON\n#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW\n#pragma multi_compile_instancing",
+      body: body(includeLine(`${URP}/Shaders/ShadowCasterPass.hlsl`)),
+    },
+    {
+      name: "DepthOnly",
+      lightMode: "DepthOnly",
+      state: "ZWrite On\nColorMask R",
+      pragmas: "#pragma target 2.0\n#pragma vertex DepthOnlyVertex\n#pragma fragment DepthOnlyFragment\n#pragma shader_feature_local _ALPHATEST_ON\n#pragma multi_compile_instancing",
+      body: body(includeLine(`${URP}/Shaders/DepthOnlyPass.hlsl`)),
+    },
+    {
+      name: depthNormalsLightMode,
+      lightMode: depthNormalsLightMode,
+      state: "ZWrite On",
+      pragmas: "#pragma target 2.0\n#pragma vertex DepthNormalsVertex\n#pragma fragment DepthNormalsFragment\n#pragma shader_feature_local _NORMALMAP\n#pragma shader_feature_local _ALPHATEST_ON\n#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT\n#pragma multi_compile_instancing",
+      body: body(includeLine(`${URP}/Shaders/DepthNormalsPass.hlsl`)),
+    },
+    {
+      name: "Meta",
+      lightMode: "Meta",
+      state: "Cull Off",
+      pragmas: "#pragma target 2.0\n#pragma vertex UniversalVertexMeta\n#pragma fragment SurfaceMetaFragment\n#pragma shader_feature EDITOR_VISUALIZATION\n#pragma shader_feature_local_fragment _ALPHATEST_ON",
+      body: body(meta),
+    },
+  ];
+}
+
+const LIT_PROPERTIES = `[MainTexture] _BaseMap("Base Map", 2D) = "white" {}
+[MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
+_Metallic("Metallic", Range(0.0, 1.0)) = 0.0
+_Smoothness("Smoothness", Range(0.0, 1.0)) = 0.5
+[Normal] _BumpMap("Normal Map", 2D) = "bump" {}
+_BumpScale("Normal Scale", Float) = 1.0
+[Toggle(_NORMALMAP)] _UseNormalMap("Use Normal Map", Float) = 0
+[HDR] _EmissionColor("Emission Color", Color) = (0, 0, 0, 1)
+[Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
+_Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5`;
+
+const LIT_SUBSHADER_TAGS = `"RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "Lit"`;
+
+const LIT_NOTES = `// Next steps:
+// - Textures for metallic / smoothness / occlusion / emission, specular workflow, clear coat: URP LitInput.hlsl.
+// - Transparent: drop the GBuffer pass (transparent objects are drawn forward) and pass true for the transparent arguments.
+// - DYNAMICLIGHTMAP_ON, LOD_FADE_CROSSFADE, DOTS.hlsl (GPU Resident Drawer), decals (_DBUFFER), MotionVectors:
+//   copy the pragmas and passes from URP Lit.shader.`;
+
+function litColorPasses(forwardBody: string, gbufferBody: string): ShaderPass[] {
+  return [
+    { name: "ForwardLit", lightMode: "UniversalForward", pragmas: litForwardPragmas("LitForwardFragment"), body: forwardBody },
+    { name: "GBuffer", lightMode: "UniversalGBuffer", pragmas: LIT_GBUFFER_PRAGMAS, body: gbufferBody, tail: GBUFFER_FORMAT_TAIL },
+  ];
+}
+
+// Unity 6.7 / URP 17.7 Lit (PBR), shaped like URP Lit.shader: a UniversalForward pass and
+// the UniversalGBuffer pass the deferred renderer draws instead, sharing the vertex stage,
+// plus the package ShadowCaster, depth and DepthNormals passes and a Meta pass.
+function buildLitShaderTemplate(fileName: string): string {
+  return buildShaderSource({
+    shaderName: toShaderPathName(fileName, "Custom"),
+    properties: LIT_PROPERTIES,
+    subShaderTags: LIT_SUBSHADER_TAGS,
+    shared: `${LIT_INPUT}\n${LIT_PASS_COMMON}`,
+    passes: [
+      ...litColorPasses(LIT_FORWARD_PASS, LIT_GBUFFER_PASS),
+      ...litUtilityPasses("", "DepthNormals", LIT_META_PASS),
+    ],
+    notes: LIT_NOTES,
+  });
+}
+
+function buildLitSplitTemplateFiles(fileName: string): WorkspaceTemplateFile[] {
+  const input = splitFileName(fileName, "Input");
+  const common = splitFileName(fileName, "PassCommon");
+  const forward = splitFileName(fileName, "ForwardPass");
+  const gbuffer = splitFileName(fileName, "GBufferPass");
+  const colorPass = (pass: string): string => `${includeLine(input)}\n${includeLine(pass)}`;
+  const shader = buildShaderSource({
+    shaderName: toShaderPathName(fileName, "Custom"),
+    properties: LIT_PROPERTIES,
+    subShaderTags: LIT_SUBSHADER_TAGS,
+    passes: [
+      ...litColorPasses(colorPass(forward), colorPass(gbuffer)),
+      ...litUtilityPasses(includeLine(input), "DepthNormals", LIT_META_PASS),
+    ],
+    notes: LIT_NOTES,
+  });
+  return [
+    { fileName, source: shader },
+    { fileName: input, source: guardedInclude(input, LIT_INPUT) },
+    {
+      fileName: common,
+      source: guardedInclude(common, `// What the ForwardLit and GBuffer passes share.\n${LIT_PASS_COMMON}`),
+    },
+    { fileName: forward, source: guardedInclude(forward, `${includeLine(common)}\n${LIT_FORWARD_PASS}`) },
+    { fileName: gbuffer, source: guardedInclude(gbuffer, `${includeLine(common)}\n${LIT_GBUFFER_PASS}`) },
+  ];
+}
+
+// Unity 6.7 / URP 17.7 Simple Lit (Blinn-Phong), forward only: UniversalForwardOnly and
+// DepthNormalsOnly, so the deferred renderer draws it forward too, plus the package
+// ShadowCaster and depth passes and a Meta pass.
 function buildSimpleLitShaderTemplate(fileName: string): string {
-  const shaderName = toShaderPathName(fileName, "Custom");
-  return `Shader "${shaderName}"
-{
-${INDENT}Properties
-${INDENT}{
-${INDENT}${INDENT}[MainTexture] _BaseMap("Base Map", 2D) = "white" {}
-${INDENT}${INDENT}[MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
-${INDENT}${INDENT}[Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
-${INDENT}${INDENT}_Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
-${INDENT}}
-
-${INDENT}SubShader
-${INDENT}{
-${INDENT}${INDENT}Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" "IgnoreProjector" = "True" }
-${INDENT}${INDENT}LOD 200
-
-${INDENT}${INDENT}HLSLINCLUDE
-${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/SurfaceInput.hlsl"
-
-${INDENT}${INDENT}CBUFFER_START(UnityPerMaterial)
-${INDENT}${INDENT}${INDENT}float4 _BaseMap_ST;
-${INDENT}${INDENT}${INDENT}half4 _BaseColor;
-${INDENT}${INDENT}${INDENT}half _Cutoff;
-${INDENT}${INDENT}CBUFFER_END
-
-${INDENT}${INDENT}struct StarterAttributes
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}float4 positionOS : POSITION;
-${INDENT}${INDENT}${INDENT}float3 normalOS : NORMAL;
-${INDENT}${INDENT}${INDENT}float4 tangentOS : TANGENT;
-${INDENT}${INDENT}${INDENT}float2 uv : TEXCOORD0;
-${INDENT}${INDENT}${INDENT}UNITY_VERTEX_INPUT_INSTANCE_ID
-${INDENT}${INDENT}};
-
-${INDENT}${INDENT}struct StarterVaryings
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}float4 positionCS : SV_POSITION;
-${INDENT}${INDENT}${INDENT}float2 uv : TEXCOORD0;
-${INDENT}${INDENT}${INDENT}float3 positionWS : TEXCOORD1;
-${INDENT}${INDENT}${INDENT}half3 normalWS : TEXCOORD2;
-${INDENT}${INDENT}#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-${INDENT}${INDENT}${INDENT}float4 shadowCoord : TEXCOORD3;
-${INDENT}${INDENT}#endif
-${INDENT}${INDENT}#ifdef _ADDITIONAL_LIGHTS_VERTEX
-${INDENT}${INDENT}${INDENT}half4 fogFactorAndVertexLight : TEXCOORD4;
-${INDENT}${INDENT}#else
-${INDENT}${INDENT}${INDENT}half fogFactor : TEXCOORD4;
-${INDENT}${INDENT}#endif
-${INDENT}${INDENT}${INDENT}UNITY_VERTEX_INPUT_INSTANCE_ID
-${INDENT}${INDENT}${INDENT}UNITY_VERTEX_OUTPUT_STEREO
-${INDENT}${INDENT}};
-
-${INDENT}${INDENT}void InitializeStarterSurfaceData(float2 uv, out SurfaceData surfaceData)
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}surfaceData = (SurfaceData)0;
-${INDENT}${INDENT}${INDENT}half4 albedoAlpha = SampleAlbedoAlpha(uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap));
-${INDENT}${INDENT}${INDENT}surfaceData.alpha = Alpha(albedoAlpha.a, _BaseColor, _Cutoff);
-${INDENT}${INDENT}${INDENT}surfaceData.albedo = AlphaModulate(albedoAlpha.rgb * _BaseColor.rgb, surfaceData.alpha);
-${INDENT}${INDENT}${INDENT}surfaceData.specular = half3(0.08h, 0.08h, 0.08h);
-${INDENT}${INDENT}${INDENT}surfaceData.metallic = 0.0h;
-${INDENT}${INDENT}${INDENT}surfaceData.smoothness = 0.2h;
-${INDENT}${INDENT}${INDENT}surfaceData.normalTS = half3(0.0h, 0.0h, 1.0h);
-${INDENT}${INDENT}${INDENT}surfaceData.emission = half3(0.0h, 0.0h, 0.0h);
-${INDENT}${INDENT}${INDENT}surfaceData.occlusion = 1.0h;
-${INDENT}${INDENT}${INDENT}surfaceData.clearCoatMask = 0.0h;
-${INDENT}${INDENT}${INDENT}surfaceData.clearCoatSmoothness = 0.0h;
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}void InitializeStarterInputData(StarterVaryings input, out InputData inputData)
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}inputData = (InputData)0;
-${INDENT}${INDENT}${INDENT}inputData.positionWS = input.positionWS;
-${INDENT}${INDENT}${INDENT}inputData.normalWS = NormalizeNormalPerPixel(input.normalWS);
-${INDENT}${INDENT}${INDENT}inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
-${INDENT}${INDENT}#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-${INDENT}${INDENT}${INDENT}inputData.shadowCoord = input.shadowCoord;
-${INDENT}${INDENT}#elif defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-${INDENT}${INDENT}${INDENT}inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
-${INDENT}${INDENT}#else
-${INDENT}${INDENT}${INDENT}inputData.shadowCoord = float4(0.0, 0.0, 0.0, 0.0);
-${INDENT}${INDENT}#endif
-${INDENT}${INDENT}#ifdef _ADDITIONAL_LIGHTS_VERTEX
-${INDENT}${INDENT}${INDENT}inputData.vertexLighting = input.fogFactorAndVertexLight.yzw;
-${INDENT}${INDENT}${INDENT}inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactorAndVertexLight.x);
-${INDENT}${INDENT}#else
-${INDENT}${INDENT}${INDENT}inputData.vertexLighting = half3(0.0h, 0.0h, 0.0h);
-${INDENT}${INDENT}${INDENT}inputData.fogCoord = InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactor);
-${INDENT}${INDENT}#endif
-${INDENT}${INDENT}${INDENT}inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
-${INDENT}${INDENT}${INDENT}inputData.shadowMask = half4(1.0h, 1.0h, 1.0h, 1.0h);
-${INDENT}${INDENT}#if !defined(LIGHTMAP_ON) && (defined(PROBE_VOLUMES_L1) || defined(PROBE_VOLUMES_L2))
-${INDENT}${INDENT}${INDENT}// Adaptive Probe Volumes (ProbeVolumeVariants.hlsl below), per pixel like SimpleLit.
-${INDENT}${INDENT}${INDENT}inputData.bakedGI = SampleProbeVolumePixel(half3(0.0h, 0.0h, 0.0h), GetAbsolutePositionWS(inputData.positionWS),
-${INDENT}${INDENT}${INDENT}${INDENT}inputData.normalWS, inputData.viewDirectionWS, input.positionCS.xy);
-${INDENT}${INDENT}#else
-${INDENT}${INDENT}${INDENT}inputData.bakedGI = SampleSH(inputData.normalWS);
-${INDENT}${INDENT}#endif
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}StarterVaryings ForwardVertex(StarterAttributes input)
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}StarterVaryings output = (StarterVaryings)0;
-${INDENT}${INDENT}${INDENT}UNITY_SETUP_INSTANCE_ID(input);
-${INDENT}${INDENT}${INDENT}UNITY_TRANSFER_INSTANCE_ID(input, output);
-${INDENT}${INDENT}${INDENT}UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
-${INDENT}${INDENT}${INDENT}VertexPositionInputs positionInputs = GetVertexPositionInputs(input.positionOS.xyz);
-${INDENT}${INDENT}${INDENT}VertexNormalInputs normalInputs = GetVertexNormalInputs(input.normalOS, input.tangentOS);
-${INDENT}${INDENT}${INDENT}output.positionCS = positionInputs.positionCS;
-${INDENT}${INDENT}${INDENT}output.positionWS = positionInputs.positionWS;
-${INDENT}${INDENT}${INDENT}output.normalWS = NormalizeNormalPerVertex(normalInputs.normalWS);
-${INDENT}${INDENT}${INDENT}output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-${INDENT}${INDENT}#if defined(REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR)
-${INDENT}${INDENT}${INDENT}output.shadowCoord = GetShadowCoord(positionInputs);
-${INDENT}${INDENT}#endif
-${INDENT}${INDENT}#ifdef _ADDITIONAL_LIGHTS_VERTEX
-${INDENT}${INDENT}${INDENT}output.fogFactorAndVertexLight = half4(
-${INDENT}${INDENT}${INDENT}${INDENT}ComputeFogFactor(positionInputs.positionCS.z),
-${INDENT}${INDENT}${INDENT}${INDENT}VertexLighting(positionInputs.positionWS, normalInputs.normalWS)
-${INDENT}${INDENT}${INDENT});
-${INDENT}${INDENT}#else
-${INDENT}${INDENT}${INDENT}output.fogFactor = ComputeFogFactor(positionInputs.positionCS.z);
-${INDENT}${INDENT}#endif
-${INDENT}${INDENT}${INDENT}return output;
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}half4 ForwardFragment(StarterVaryings input) : SV_Target
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}UNITY_SETUP_INSTANCE_ID(input);
-${INDENT}${INDENT}${INDENT}UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-${INDENT}${INDENT}${INDENT}SurfaceData surfaceData;
-${INDENT}${INDENT}${INDENT}InitializeStarterSurfaceData(input.uv, surfaceData);
-${INDENT}${INDENT}${INDENT}InputData inputData;
-${INDENT}${INDENT}${INDENT}InitializeStarterInputData(input, inputData);
-${INDENT}${INDENT}${INDENT}// For PBR (like URP Lit) call UniversalFragmentPBR(inputData, surfaceData) and fill metallic / smoothness / occlusion.
-${INDENT}${INDENT}${INDENT}half4 color = UniversalFragmentBlinnPhong(inputData, surfaceData);
-${INDENT}${INDENT}${INDENT}color.rgb = MixFog(color.rgb, inputData.fogCoord);
-${INDENT}${INDENT}${INDENT}return color;
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}ENDHLSL
-
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "ForwardLit"
-${INDENT}${INDENT}${INDENT}Tags { "LightMode" = "UniversalForwardOnly" }
-${INDENT}${INDENT}${INDENT}Cull Back
-${INDENT}${INDENT}${INDENT}ZWrite On
-${INDENT}${INDENT}${INDENT}ZTest LEqual
-
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 3.0
-${INDENT}${INDENT}${INDENT}#pragma vertex ForwardVertex
-${INDENT}${INDENT}${INDENT}#pragma fragment ForwardFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local_fragment _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-${INDENT}${INDENT}${INDENT}#pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-${INDENT}${INDENT}${INDENT}#pragma multi_compile _ _CLUSTER_LIGHT_LOOP
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-${INDENT}${INDENT}${INDENT}#pragma multi_compile _ _LIGHT_LAYERS
-${INDENT}${INDENT}${INDENT}#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
-${INDENT}${INDENT}${INDENT}#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "ShadowCaster"
-${INDENT}${INDENT}${INDENT}Tags { "LightMode" = "ShadowCaster" }
-${INDENT}${INDENT}${INDENT}Cull Back
-${INDENT}${INDENT}${INDENT}ZWrite On
-${INDENT}${INDENT}${INDENT}ZTest LEqual
-${INDENT}${INDENT}${INDENT}ColorMask 0
-
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 3.0
-${INDENT}${INDENT}${INDENT}#pragma vertex ShadowPassVertex
-${INDENT}${INDENT}${INDENT}#pragma fragment ShadowPassFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
-${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/Shaders/ShadowCasterPass.hlsl"
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "DepthOnly"
-${INDENT}${INDENT}${INDENT}Tags { "LightMode" = "DepthOnly" }
-${INDENT}${INDENT}${INDENT}Cull Back
-${INDENT}${INDENT}${INDENT}ZWrite On
-${INDENT}${INDENT}${INDENT}ColorMask 0
-
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 3.0
-${INDENT}${INDENT}${INDENT}#pragma vertex DepthOnlyVertex
-${INDENT}${INDENT}${INDENT}#pragma fragment DepthOnlyFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/Shaders/DepthOnlyPass.hlsl"
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "DepthNormalsOnly"
-${INDENT}${INDENT}${INDENT}Tags { "LightMode" = "DepthNormalsOnly" }
-${INDENT}${INDENT}${INDENT}Cull Back
-${INDENT}${INDENT}${INDENT}ZWrite On
-
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 3.0
-${INDENT}${INDENT}${INDENT}#pragma vertex DepthNormalsVertex
-${INDENT}${INDENT}${INDENT}#pragma fragment DepthNormalsFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/Shaders/DepthNormalsPass.hlsl"
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-
-${INDENT}${INDENT}Pass
-${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}Name "Meta"
-${INDENT}${INDENT}${INDENT}Tags { "LightMode" = "Meta" }
-${INDENT}${INDENT}${INDENT}Cull Off
-
-${INDENT}${INDENT}${INDENT}HLSLPROGRAM
-${INDENT}${INDENT}${INDENT}#pragma target 3.0
-${INDENT}${INDENT}${INDENT}#pragma vertex UniversalVertexMeta
-${INDENT}${INDENT}${INDENT}#pragma fragment StarterMetaFragment
-${INDENT}${INDENT}${INDENT}#pragma shader_feature EDITOR_VISUALIZATION
-${INDENT}${INDENT}${INDENT}#pragma shader_feature_local_fragment _ALPHATEST_ON
-${INDENT}${INDENT}${INDENT}#pragma multi_compile_instancing
-${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/UniversalMetaPass.hlsl"
-${INDENT}${INDENT}${INDENT}half4 StarterMetaFragment(Varyings input) : SV_Target
-${INDENT}${INDENT}${INDENT}{
-${INDENT}${INDENT}${INDENT}${INDENT}half4 albedoAlpha = SampleAlbedoAlpha(input.uv, TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap));
-${INDENT}${INDENT}${INDENT}${INDENT}half alpha = Alpha(albedoAlpha.a, _BaseColor, _Cutoff);
-${INDENT}${INDENT}${INDENT}${INDENT}MetaInput metaInput = (MetaInput)0;
-${INDENT}${INDENT}${INDENT}${INDENT}metaInput.Albedo = AlphaModulate(albedoAlpha.rgb * _BaseColor.rgb, alpha);
-${INDENT}${INDENT}${INDENT}${INDENT}metaInput.Emission = half3(0.0h, 0.0h, 0.0h);
-${INDENT}${INDENT}${INDENT}${INDENT}return UniversalFragmentMeta(input, metaInput);
-${INDENT}${INDENT}${INDENT}}
-${INDENT}${INDENT}${INDENT}ENDHLSL
-${INDENT}${INDENT}}
-${INDENT}${INDENT}// Optional Unity 6 / URP 17 extensions per project feature:
-${INDENT}${INDENT}// - Add a UniversalGBuffer pass and switch this forward pass to UniversalForward if you need a real deferred path.
-${INDENT}${INDENT}// - Add MotionVectors / XRMotionVectors only when TAA, XR, or motion-vector consumers matter.
-${INDENT}${INDENT}// - Add Universal2D only for the 2D Renderer.
-${INDENT}${INDENT}// - Lightmaps (LIGHTMAP_ON, DIRLIGHTMAP_COMBINED, ...), LOD_FADE_CROSSFADE and DOTS.hlsl (GPU Resident Drawer): copy the pragmas from URP Lit.shader into every pass when you need them.
-${INDENT}}
-
-${INDENT}Fallback "Hidden/Universal Render Pipeline/FallbackError"
-}
-`;
+  return buildShaderSource({
+    shaderName: toShaderPathName(fileName, "Custom"),
+    properties: `[MainTexture] _BaseMap("Base Map", 2D) = "white" {}
+[MainColor] _BaseColor("Base Color", Color) = (1, 1, 1, 1)
+_SpecColor("Specular Color", Color) = (0.2, 0.2, 0.2, 1)
+_Smoothness("Smoothness", Range(0.0, 1.0)) = 0.5
+[Normal] _BumpMap("Normal Map", 2D) = "bump" {}
+_BumpScale("Normal Scale", Float) = 1.0
+[Toggle(_NORMALMAP)] _UseNormalMap("Use Normal Map", Float) = 0
+[Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
+_Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5`,
+    subShaderTags: `"RenderType" = "Opaque" "Queue" = "Geometry" "RenderPipeline" = "UniversalPipeline" "UniversalMaterialType" = "SimpleLit"`,
+    shared: `${SIMPLE_LIT_INPUT}\n${LIT_PASS_COMMON}`,
+    passes: [
+      {
+        name: "ForwardLit",
+        lightMode: "UniversalForwardOnly",
+        pragmas: litForwardPragmas("SimpleLitForwardFragment"),
+        body: SIMPLE_LIT_FORWARD_PASS,
+      },
+      ...litUtilityPasses("", "DepthNormalsOnly", SIMPLE_LIT_META_PASS),
+    ],
+    notes: `// Next steps:
+// - PBR and a GBuffer pass: start from the "Lit" template instead.
+// - Specular / gloss and emission maps: URP SimpleLitInput.hlsl.
+// - DYNAMICLIGHTMAP_ON, LOD_FADE_CROSSFADE, DOTS.hlsl (GPU Resident Drawer), decals (_DBUFFER), MotionVectors:
+//   copy the pragmas and passes from URP SimpleLit.shader.`,
+  });
 }
 
 function buildUguiImageShaderTemplate(fileName: string): string {
@@ -762,6 +1155,7 @@ ${INDENT}${INDENT}${INDENT}#pragma shader_feature_local _SOFTPARTICLES_ON
 ${INDENT}${INDENT}${INDENT}#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
 
 ${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DistanceFog.hlsl"
 ${INDENT}${INDENT}${INDENT}// _CameraDepthTexture: turn on Depth Texture in the URP Asset (or on the camera) for soft particles.
 ${INDENT}${INDENT}${INDENT}#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
@@ -788,7 +1182,6 @@ ${INDENT}${INDENT}${INDENT}${INDENT}float4 positionCS : SV_POSITION;
 ${INDENT}${INDENT}${INDENT}${INDENT}half4 color : COLOR;
 ${INDENT}${INDENT}${INDENT}${INDENT}float2 uv : TEXCOORD0;
 ${INDENT}${INDENT}${INDENT}${INDENT}float4 positionNDC : TEXCOORD1;
-${INDENT}${INDENT}${INDENT}${INDENT}half fogFactor : TEXCOORD2;
 ${INDENT}${INDENT}${INDENT}${INDENT}UNITY_VERTEX_OUTPUT_STEREO
 ${INDENT}${INDENT}${INDENT}};
 
@@ -802,7 +1195,6 @@ ${INDENT}${INDENT}${INDENT}${INDENT}output.positionCS = positionInputs.positionC
 ${INDENT}${INDENT}${INDENT}${INDENT}output.positionNDC = positionInputs.positionNDC;
 ${INDENT}${INDENT}${INDENT}${INDENT}output.color = input.color;
 ${INDENT}${INDENT}${INDENT}${INDENT}output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
-${INDENT}${INDENT}${INDENT}${INDENT}output.fogFactor = ComputeFogFactor(positionInputs.positionCS.z);
 ${INDENT}${INDENT}${INDENT}${INDENT}return output;
 ${INDENT}${INDENT}${INDENT}}
 
@@ -825,7 +1217,7 @@ ${INDENT}${INDENT}${INDENT}${INDENT}UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(inp
 ${INDENT}${INDENT}${INDENT}${INDENT}half4 color = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor * input.color;
 ${INDENT}${INDENT}${INDENT}${INDENT}color.a *= SoftParticleFade(input.positionNDC);
 ${INDENT}${INDENT}${INDENT}${INDENT}// Fog toward the fog color suits alpha blending; for additive particles fade toward black instead.
-${INDENT}${INDENT}${INDENT}${INDENT}color.rgb = MixFog(color.rgb, input.fogFactor);
+${INDENT}${INDENT}${INDENT}${INDENT}color.rgb = BlendDistanceFog(color.rgb, input.positionCS);
 ${INDENT}${INDENT}${INDENT}${INDENT}return color;
 ${INDENT}${INDENT}${INDENT}}
 ${INDENT}${INDENT}${INDENT}ENDHLSL
@@ -864,7 +1256,7 @@ function buildHlslTemplate(fileName: string): string {
 #define ${guard}
 
 // ${fileName}
-// Unity 6 / URP 17 helper include for forward-only custom shaders.
+// Unity 6.7 / URP 17.7 helper include for forward-only custom shaders.
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -877,8 +1269,9 @@ ${INDENT}half3 albedo;
 
 inline half3 ${stem}EvaluateMainLight(${stem}Surface surface)
 {
-${INDENT}half3 normalWS = NormalizeNormalPerPixel(surface.normalWS);
-${INDENT}Light mainLight = GetMainLight(TransformWorldToShadowCoord(surface.positionWS));
+${INDENT}half3 normalWS = NormalizeNormalPerPixel(surface.normalWS, false);
+${INDENT}// false / true / false: opaque shadow coordinate, receive shadows, opaque surface.
+${INDENT}Light mainLight = GetMainLight(TransformWorldToShadowCoord(surface.positionWS, false), true, false);
 ${INDENT}half ndl = saturate(dot(normalWS, mainLight.direction));
 ${INDENT}half3 indirect = SampleSH(normalWS) * surface.albedo;
 ${INDENT}half3 direct = surface.albedo * mainLight.color * (ndl * mainLight.shadowAttenuation);
@@ -1064,13 +1457,30 @@ function resolveWorkspaceFileTemplateDefinition(
   return defaultTemplateId ? (WORKSPACE_FILE_TEMPLATE_BY_ID.get(defaultTemplateId) || null) : null;
 }
 
+/** A file a template makes. The first is the file that was named; the rest sit next to it. */
+export type WorkspaceTemplateFile = { fileName: string; source: string };
+
 // Create extension-aware starter source so new virtual files open with
-// immediately usable Unity shader syntax instead of empty buffers.
-export function buildWorkspaceFileTemplate(fileName: string, templateId?: WorkspaceFileTemplateId): string {
+// immediately usable Unity shader syntax instead of empty buffers. Most templates
+// are one file; the split-pass templates add the .hlsl files their .shader includes.
+export function buildWorkspaceTemplateFiles(fileName: string, templateId?: WorkspaceFileTemplateId): WorkspaceTemplateFile[] {
   const template = resolveWorkspaceFileTemplateDefinition(fileName, templateId);
+  switch (template?.id) {
+    case "shader-urp-unlit-split":
+      return buildUnlitSplitTemplateFiles(fileName);
+    case "shader-urp-lit-split":
+      return buildLitSplitTemplateFiles(fileName);
+    default:
+      return [{ fileName, source: buildSingleFileSource(template, fileName) }];
+  }
+}
+
+function buildSingleFileSource(template: WorkspaceFileTemplateDefinition | null, fileName: string): string {
   switch (template?.id) {
     case "shader-urp-unlit":
       return buildUnlitShaderTemplate(fileName);
+    case "shader-urp-lit":
+      return buildLitShaderTemplate(fileName);
     case "shader-urp-simplelit":
       return buildSimpleLitShaderTemplate(fileName);
     case "shader-urp-ugui-image":

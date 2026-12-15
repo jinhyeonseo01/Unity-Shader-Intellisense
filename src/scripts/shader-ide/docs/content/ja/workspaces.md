@@ -3,7 +3,7 @@ title: ワークスペース
 summary: ブラウザ内の仮想 Assets フォルダーでシェーダーを書いて変更する
 section: workspace
 order: 10
-updated: 2026-12-09
+updated: 2026-12-15
 aliases: [workspace-files]
 ---
 
@@ -27,14 +27,17 @@ aliases: [workspace-files]
 - **ワークスペース名を変更**、`Assets` 行で `F2`、またはその右クリックメニューの **名前を変更...**: 名前ボタンの位置で新しい名前を入力します。`Enter` で保存、`Esc` で取り消し。
 - **ワークスペースを削除**: 先に確認します。ワークスペースは必ず 1 つ以上残ります。
 
-空のワークスペースでは `Assets` 行の下に **新しいシェーダー** と **ZIP をインポート…** が表示され、**ワークスペースへ取り込む** でパッケージのシェーダーをコピーできることも案内されます。
+空のワークスペースでは `Assets` 行の下に **新しいシェーダー**、**新しいテンプレート**（テンプレート一覧）、**ZIP をインポート…** が表示され、**ワークスペースへ取り込む** でパッケージのシェーダーをコピーできることも案内されます。
 
 ## ファイルテンプレート
 
 | テンプレート | 最初の内容 |
 |---|---|
-| `.shader`（URP Unlit） | `.shader` の既定値。URP Unlit.shader の構成に沿ったアンリットシェーダー（テクスチャ、カラー、アルファクリップ、フォグ、DepthOnly と DepthNormalsOnly の Pass） |
-| `.shader`（URP Simple Lit・Blinn-Phong） | 影、追加ライト、プローブ GI を受けるライティングシェーダーと、ShadowCaster、DepthOnly、DepthNormalsOnly、Meta の Pass |
+| `.shader`（URP Unlit） | `.shader` の既定値。URP Unlit.shader の構成に沿ったアンリットシェーダー（フォワード Pass のテクスチャ、カラー、アルファクリップ、フォグ、ディファードレンダラーが描く GBuffer Pass、DepthOnly と DepthNormalsOnly の Pass） |
+| `.shader`（URP Unlit・Pass 分割） | 同じシェーダーを URP のように分割した版。`.shader` が Pass を宣言し、`<名前>Input.hlsl`、`<名前>ForwardPass.hlsl`、`<名前>GBufferPass.hlsl` を include |
+| `.shader`（URP Lit・PBR） | URP Lit.shader の構成に沿った PBR シェーダー。頂点ステージを共有するフォワードと GBuffer の Pass、ノーマルマップ、影、ライトマップ、プローブ GI と ShadowCaster、DepthOnly、DepthNormals、Meta の Pass |
+| `.shader`（URP Lit・Pass 分割） | 同じシェーダーを URP のように分割した版。`<名前>Input.hlsl`、`<名前>PassCommon.hlsl`（共有する頂点ステージ）、`<名前>ForwardPass.hlsl`、`<名前>GBufferPass.hlsl` |
+| `.shader`（URP Simple Lit・Blinn-Phong） | ノーマルマップ、影、追加ライト、ライトマップ、プローブ GI を受ける forward-only のライティングシェーダーと、ShadowCaster、DepthOnly、DepthNormalsOnly、Meta の Pass |
 | `.shader`（uGUI Image / Canvas UI） | Mask のステンシル、`UNITY_UI_CLIP_RECT`、`UNITY_UI_ALPHACLIP` を扱う UI シェーダー |
 | `.shader`（URP Fullscreen Blit / PostFX） | Core の `Blit.hlsl`（`Vert`、`_BlitTexture`）を使うフルスクリーンエフェクト |
 | `.shader`（URP Particles Unlit） | 頂点カラー、ブレンドモード、フォグ、ソフトパーティクルをファイル内に直接書いたパーティクルシェーダー |
@@ -46,6 +49,8 @@ aliases: [workspace-files]
 | `.txt` | 空のファイル |
 
 保存できるのは `.shader`、`.urtshader`、`.hlsl`、`.hlsli`、`.cginc`、`.compute`、`.txt` ファイルで、これらの拡張子がない名前には `.hlsl` が付きます。**新しいファイル** は入力した拡張子の既定のテンプレートで始まります。右クリックメニューの **テンプレートから新規作成** は上のどのテンプレートからでも始められ、テンプレートのファイル名が変更しやすいよう選択されています。
+
+Pass 分割テンプレートはすべてのファイルを並べて一度に作ります。名前が使われていれば、グループのすべてのファイルに同じ番号が付き（`CustomLit_1.shader`、`CustomLit_1Input.hlsl`、…）、include もその名前に合わせます。
 
 ## ファイルツリーの操作
 

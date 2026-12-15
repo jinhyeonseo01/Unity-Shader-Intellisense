@@ -1,10 +1,8 @@
 ---
 // Entry page of one package source file: the IDE opens the file.
 import IdeLayout from "../layouts/IdeLayout.astro";
-import { SITE_NAME } from "../lib/site-config";
-import { versionOfFileId } from "../lib/ide-source-index.mjs";
-import { countOf, packageLabelOf } from "../lib/source-list-format.mjs";
-import { SEO_DESCRIPTION_BUDGET, appendWhileFits, shortenSeoText, withSiteName } from "../lib/seo";
+import { sourceVersions } from "../lib/ide-source-index.mjs";
+import { sourcePageDescription, sourcePageTitle } from "../lib/source-page-seo";
 import { SOURCE_CONTENT_LOCALE } from "../lib/seo-route-policy.mjs";
 
 export type ShaderFilePageFile = {
@@ -23,19 +21,10 @@ interface Props {
 }
 
 const { file } = Astro.props;
-const fileName = file.displayPath.slice(file.displayPath.lastIndexOf("/") + 1);
 const languageLabel = file.language === "shaderlab" ? "ShaderLab / HLSL" : "HLSL";
-// Searches name the file with its package and folder ("URP Lighting.hlsl", "ShaderLibrary/Lighting.hlsl").
-const version = versionOfFileId(file.fileId);
-const segments = file.fileId.split("/");
-const folderName = segments.length > 2 ? segments.at(-2) : "";
-const folderPath = file.displayPath.slice(0, file.displayPath.lastIndexOf("/"));
-const seoTitle = withSiteName(`${fileName} — ${packageLabelOf(file.fileId)} ${version}${folderName ? ` ${folderName}` : ""} source`, SITE_NAME);
-const seoDescription = appendWhileFits(
-  shortenSeoText(`${fileName}: Unity ${packageLabelOf(file.fileId)} ${version} shader source in ${folderPath}, `
-    + `${countOf(file.lineCount, "line")} of ${languageLabel} with ${countOf(file.symbolCount, "symbol")}.`, SEO_DESCRIPTION_BUDGET),
-  ["With go-to-definition, references and hover info.", `Open it in the ${SITE_NAME}.`],
-);
+const versions = sourceVersions();
+const seoTitle = sourcePageTitle(file.fileId, versions);
+const seoDescription = sourcePageDescription(file, versions);
 ---
 
 <IdeLayout

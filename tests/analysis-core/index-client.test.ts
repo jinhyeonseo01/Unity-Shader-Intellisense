@@ -6,6 +6,7 @@ import { IndexClient, rowInProfile } from "../../src/analysis-core/index-client/
 import { unitKey } from "../../src/analysis-core/index-client/chunk";
 import { fileViewFromIndexUnit } from "../../src/analysis-core/services/file-view";
 import { ensureIndex, INDEX_INPUTS } from "../../tools/_lib/index-build.mjs";
+import { packageLineWith as lineWith } from "../../src/lib/package-lines";
 
 // The stamp only covers INDEX_INPUTS, so every local module the generator
 // loads must be one of them (or under one): a missing one would leave a stale
@@ -49,9 +50,12 @@ test("unitKey matches the generator's base64url keys", () => {
 
 test("definition from the index (no analysis at runtime)", async () => {
   const lit = "<URP>/Shaders/LitInput.hlsl";
-  assert.deepEqual((await client.definition(lit, pos(lit, 250, "_BaseMap"))).map((l) => `${l.fileId}:${l.line}`), ["<URP>/ShaderLibrary/SurfaceInput.hlsl:10"]);
+  assert.deepEqual((await client.definition(lit, pos(lit, lineWith(lit, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"))).map((l) => `${l.fileId}:${l.line}`),
+    [`${lit}:${lineWith(lit, "TEXTURE2D(_BaseMap);")}`]);
   const lighting = "<URP>/ShaderLibrary/Lighting.hlsl";
-  assert.deepEqual((await client.definition(lighting, pos(lighting, 336, "GetMainLight"))).map((l) => `${l.fileId}:${l.line}`), ["<URP>/ShaderLibrary/RealtimeLights.hlsl:141"]);
+  const lights = "<URP>/ShaderLibrary/RealtimeLights.hlsl";
+  assert.deepEqual((await client.definition(lighting, pos(lighting, lineWith(lighting, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"))).map((l) => `${l.fileId}:${l.line}`),
+    [`${lights}:${lineWith(lights, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool")}`]);
 });
 
 test("definition on an include literal opens the target file", async () => {
@@ -65,19 +69,20 @@ test("definition on an include literal opens the target file", async () => {
 });
 
 test("references across files from the xref chunks", async () => {
-  const refs = await client.references("<URP>/ShaderLibrary/SurfaceInput.hlsl", pos("<URP>/ShaderLibrary/SurfaceInput.hlsl", 10, "_BaseMap"));
+  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const refs = await client.references(lit, pos(lit, lineWith(lit, "TEXTURE2D(_BaseMap);"), "_BaseMap"));
   const where = refs.map((r) => `${r.fileId}:${r.line}`);
-  assert.ok(where.includes("<URP>/Shaders/LitInput.hlsl:250"), where.slice(0, 10).join(" "));
+  assert.ok(where.includes(`${lit}:${lineWith(lit, "SAMPLE_TEXTURE2D(_BaseMap")}`), where.slice(0, 10).join(" "));
   assert.ok(refs.length >= 2);
 });
 
 test("hover and semantic tokens from the index", async () => {
   const lighting = "<URP>/ShaderLibrary/Lighting.hlsl";
-  const h = await client.hover(lighting, pos(lighting, 336, "GetMainLight"));
+  const h = await client.hover(lighting, pos(lighting, lineWith(lighting, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"));
   // The same title as hover from a unit: parameters with their names.
-  assert.equal(h?.title, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor)");
+  assert.equal(h?.title, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows, bool isSurfaceTypeTransparent)");
   // The same types marked as hover from a unit marks them.
-  assert.deepEqual(h?.titleTypes.map(([start, length]) => h.title.slice(start, start + length)), ["Light", "InputData", "half4", "AmbientOcclusionFactor"]);
+  assert.deepEqual(h?.titleTypes.map(([start, length]) => h.title.slice(start, start + length)), ["Light", "InputData", "half4", "AmbientOcclusionFactor", "bool", "bool"]);
   const unit = await client.unit("<URP>/Shaders/LitInput.hlsl");
   assert.ok(unit && fileViewFromIndexUnit("<URP>/Shaders/LitInput.hlsl", unit).tokens.length > 20);
 });
@@ -93,9 +98,10 @@ test("profile masks: rows of single-keyword profiles", () => {
 });
 
 test("keyword profiles: occurrences that only exist with a keyword", async () => {
-  // OUTPUT_LIGHTMAP_UV(input.staticLightmapUV, unity_LightmapST, ...) expands its arguments only with LIGHTMAP_ON.
+  // The lightmap UV transform sits in `#if USE_LIGHTMAP_UV_INTERPOLATOR`, which only LIGHTMAP_ON turns on.
   const forward = "<URP>/Shaders/LitForwardPass.hlsl";
-  const at = pos(forward, 200, "unity_LightmapST");
+  const line = lineWith(forward, "TransformLightmapUV(input.staticLightmapUV.xy, unity_LightmapST)");
+  const at = pos(forward, line, "unity_LightmapST");
   const lightmap = await client.profileSelection(["LIGHTMAP_ON"]);
   assert.equal(lightmap.length, 1);
   assert.deepEqual(await client.profileSelection(["NOT_A_KEYWORD"]), []);
@@ -103,7 +109,7 @@ test("keyword profiles: occurrences that only exist with a keyword", async () =>
   assert.deepEqual((await client.definition(forward, at, lightmap)).map((l) => l.fileId), ["<URP>/ShaderLibrary/UnityInput.hlsl"]);
   const where = async (selection: readonly number[]) => (await client.references("<URP>/ShaderLibrary/UnityInput.hlsl", pos("<URP>/ShaderLibrary/UnityInput.hlsl", src("<URP>/ShaderLibrary/UnityInput.hlsl").findIndex((l) => /float4\s+unity_LightmapST\b/.test(l)) + 1, "unity_LightmapST"), selection))
     .map((r) => `${r.fileId}:${r.line}`);
-  assert.ok(!(await where([])).includes(`${forward}:200`));
-  assert.ok((await where(lightmap)).includes(`${forward}:200`));
+  assert.ok(!(await where([])).includes(`${forward}:${line}`));
+  assert.ok((await where(lightmap)).includes(`${forward}:${line}`));
 });
 

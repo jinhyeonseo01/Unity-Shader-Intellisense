@@ -3,7 +3,7 @@ title: 工作區
 summary: 在瀏覽器中的虛擬 Assets 資料夾裡撰寫和修改著色器
 section: workspace
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 aliases: [workspace-files]
 ---
 
@@ -27,14 +27,17 @@ aliases: [workspace-files]
 - **重新命名工作區**、在 `Assets` 列按 `F2`，或其右鍵選單中的 **重新命名...**：在名稱按鈕的位置輸入新名稱。`Enter` 儲存，`Esc` 取消。
 - **刪除工作區**：會先確認。至少保留一個工作區。
 
-空的工作區會在 `Assets` 列下方顯示 **新增著色器** 與 **匯入 ZIP…**，並提示可以用 **複製到工作區** 把套件中的著色器複製進來。
+空的工作區會在 `Assets` 列下方顯示 **新增著色器**、**新增範本**（範本清單）與 **匯入 ZIP…**，並提示可以用 **複製到工作區** 把套件中的著色器複製進來。
 
 ## 檔案範本
 
 | 範本 | 起始內容 |
 |---|---|
-| `.shader`（URP Unlit） | `.shader` 的預設範本。依 URP Unlit.shader 結構撰寫的無光照著色器（紋理、顏色、Alpha 裁切、霧、DepthOnly 與 DepthNormalsOnly Pass） |
-| `.shader`（URP Simple Lit，Blinn-Phong） | 接收陰影、附加光源和探針 GI 的光照著色器，附 ShadowCaster、DepthOnly、DepthNormalsOnly 和 Meta Pass |
+| `.shader`（URP Unlit） | `.shader` 的預設範本。依 URP Unlit.shader 結構撰寫的無光照著色器（前向 Pass 中的紋理、顏色、Alpha 裁切、霧，延遲渲染器繪製的 GBuffer Pass，DepthOnly 與 DepthNormalsOnly Pass） |
+| `.shader`（URP Unlit，Pass 分離） | 像 URP 一樣拆分的同一著色器：`.shader` 宣告各 Pass，並 include `<名稱>Input.hlsl`、`<名稱>ForwardPass.hlsl` 與 `<名稱>GBufferPass.hlsl` |
+| `.shader`（URP Lit，PBR） | 依 URP Lit.shader 結構撰寫的 PBR 著色器：共用頂點階段的前向與 GBuffer Pass、法線貼圖、陰影、光照貼圖與探針 GI，附 ShadowCaster、DepthOnly、DepthNormals 和 Meta Pass |
+| `.shader`（URP Lit，Pass 分離） | 像 URP 一樣拆分的同一著色器：`<名稱>Input.hlsl`、`<名稱>PassCommon.hlsl`（共用的頂點階段）、`<名稱>ForwardPass.hlsl` 與 `<名稱>GBufferPass.hlsl` |
+| `.shader`（URP Simple Lit，Blinn-Phong） | 具備法線貼圖、陰影、附加光源、光照貼圖與探針 GI 的 forward-only 光照著色器，附 ShadowCaster、DepthOnly、DepthNormalsOnly 和 Meta Pass |
 | `.shader`（uGUI Image / Canvas UI） | 處理 Mask 模板、`UNITY_UI_CLIP_RECT` 和 `UNITY_UI_ALPHACLIP` 的 UI 著色器 |
 | `.shader`（URP Fullscreen Blit / PostFX） | 使用 Core `Blit.hlsl`（`Vert`、`_BlitTexture`）的全螢幕效果 |
 | `.shader`（URP Particles Unlit） | 在檔案內直接寫出頂點顏色、混合模式、霧與軟粒子的粒子著色器 |
@@ -46,6 +49,8 @@ aliases: [workspace-files]
 | `.txt` | 空檔案 |
 
 可以儲存 `.shader`、`.urtshader`、`.hlsl`、`.hlsli`、`.cginc`、`.compute` 和 `.txt` 檔案，名稱中沒有這些副檔名時會加上 `.hlsl`。**新增檔案** 使用你輸入的副檔名的預設範本。右鍵選單中的 **從範本新增** 可以從上面任一範本開始，範本的檔案名稱會被選取，方便直接修改。
+
+Pass 分離範本會一次把所有檔案並排建立。名稱已被使用時，群組內所有檔案都使用同一個編號（`CustomLit_1.shader`、`CustomLit_1Input.hlsl`、…），include 也隨之改名。
 
 ## 操作檔案樹
 

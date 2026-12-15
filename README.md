@@ -19,8 +19,8 @@ Go to definition across packages, see which <code>#if</code> blocks your keyword
 
 <p>
   <a href="https://uslearn.clerindev.com/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fuslearn.clerindev.com&label=uslearn.clerindev.com" /></a>
-  <img alt="Unity 6000.6" src="https://img.shields.io/badge/Unity-6000.6.11f1-000000?logo=unity&logoColor=white" />
-  <img alt="URP and Core 17.6.0" src="https://img.shields.io/badge/URP%20%C2%B7%20Core-17.6.0-2f6fb0" />
+  <img alt="Unity 6000.7" src="https://img.shields.io/badge/Unity-6000.7.0f1-000000?logo=unity&logoColor=white" />
+  <img alt="URP and Core 17.7.0" src="https://img.shields.io/badge/URP%20%C2%B7%20Core-17.7.0-2f6fb0" />
   <img alt="10 languages" src="https://img.shields.io/badge/UI-10%20languages-6f42c1" />
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue" /></a>
 </p>
@@ -89,12 +89,12 @@ The site shows one Unity version at a time, taken unmodified from the editor's b
 
 | Package | Version | Path in the IDE |
 |---|---|---|
-| Universal RP (`com.unity.render-pipelines.universal`) | 17.6.0 | `<URP>/…` |
-| URP Config (`com.unity.render-pipelines.universal-config`) | 17.6.0 | `<URP_CONFIG>/…` |
-| Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `<CORE>/…` |
-| Built-in CGIncludes (legacy `.cginc`) | Unity 6000.6.11f1 | `<BUILTIN>/…` |
+| Universal RP (`com.unity.render-pipelines.universal`) | 17.7.0 | `<URP>/…` |
+| URP Config (`com.unity.render-pipelines.universal-config`) | 17.7.0 | `<URP_CONFIG>/…` |
+| Core RP (`com.unity.render-pipelines.core`) | 17.7.0 | `<CORE>/…` |
+| Built-in CGIncludes (legacy `.cginc`) | Unity 6000.7.0f1 | `<BUILTIN>/…` |
 
-When a new Unity LTS ships, the sources and the index are replaced rather than kept side by side.
+When a new Unity version ships, the sources and the index are replaced rather than kept side by side.
 
 ## Keyboard shortcuts
 

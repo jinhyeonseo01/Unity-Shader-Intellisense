@@ -3,7 +3,7 @@ title: Arbeitsbereiche
 summary: Shader in einem virtuellen Assets-Ordner im Browser schreiben und ändern
 section: workspace
 order: 10
-updated: 2026-12-09
+updated: 2026-12-15
 aliases: [workspace-files]
 ---
 
@@ -27,14 +27,17 @@ Der Name des Arbeitsbereichs rechts in der Zeile `Assets` öffnet das Arbeitsber
 - **Arbeitsbereich umbenennen**, `F2` in der Zeile `Assets` oder **Umbenennen...** in ihrem Kontextmenü: Der neue Name wird an der Stelle der Schaltfläche getippt. `Enter` speichert, `Esc` bricht ab.
 - **Arbeitsbereich löschen** fragt zuerst. Mindestens ein Arbeitsbereich bleibt immer.
 
-Ein leerer Arbeitsbereich zeigt unter der Zeile `Assets` **Neuer Shader** und **ZIP importieren…** und erinnert daran, dass **In Arbeitsbereich kopieren** Paket-Shader hereinholt.
+Ein leerer Arbeitsbereich zeigt unter der Zeile `Assets` **Neuer Shader**, **Neue Vorlage** (die Vorlagenliste) und **ZIP importieren…** und erinnert daran, dass **In Arbeitsbereich kopieren** Paket-Shader hereinholt.
 
 ## Dateivorlagen
 
 | Vorlage | Beginnt mit |
 |---|---|
-| `.shader` (URP Unlit) | Der Standard für `.shader`. Ein unbeleuchteter Shader nach dem Vorbild von URP Unlit.shader: Textur, Farbe, Alpha Clip, Nebel sowie DepthOnly- und DepthNormalsOnly-Passes |
-| `.shader` (URP Simple Lit, Blinn-Phong) | Ein beleuchteter Shader mit Schatten, zusätzlichen Lichtern und Probe-GI, dazu ShadowCaster-, DepthOnly-, DepthNormalsOnly- und Meta-Passes |
+| `.shader` (URP Unlit) | Der Standard für `.shader`. Ein unbeleuchteter Shader nach dem Vorbild von URP Unlit.shader: Textur, Farbe, Alpha Clip und Nebel in einem Forward-Pass, der GBuffer-Pass, den der Deferred-Renderer zeichnet, sowie DepthOnly- und DepthNormalsOnly-Passes |
+| `.shader` (URP Unlit, getrennte Passes) | Derselbe Shader, aufgeteilt wie in URP: Die `.shader` deklariert die Passes und bindet `<Name>Input.hlsl`, `<Name>ForwardPass.hlsl` und `<Name>GBufferPass.hlsl` ein |
+| `.shader` (URP Lit, PBR) | Ein PBR-Shader nach dem Vorbild von URP Lit.shader: Forward- und GBuffer-Pass mit gemeinsamer Vertex-Stufe, Normal Map, Schatten, Lightmaps und Probe-GI, dazu ShadowCaster-, DepthOnly-, DepthNormals- und Meta-Passes |
+| `.shader` (URP Lit, getrennte Passes) | Derselbe Shader, aufgeteilt wie in URP: `<Name>Input.hlsl`, `<Name>PassCommon.hlsl` (die gemeinsame Vertex-Stufe), `<Name>ForwardPass.hlsl` und `<Name>GBufferPass.hlsl` |
+| `.shader` (URP Simple Lit, Blinn-Phong) | Ein reiner Forward-Shader mit Beleuchtung, Normal Map, Schatten, zusätzlichen Lichtern, Lightmaps und Probe-GI, dazu ShadowCaster-, DepthOnly-, DepthNormalsOnly- und Meta-Passes |
 | `.shader` (uGUI Image / Canvas UI) | Ein UI-Shader, der den Mask-Stencil, `UNITY_UI_CLIP_RECT` und `UNITY_UI_ALPHACLIP` behandelt |
 | `.shader` (URP Fullscreen Blit / PostFX) | Ein Vollbildeffekt auf Basis von `Blit.hlsl` aus Core (`Vert`, `_BlitTexture`) |
 | `.shader` (URP Particles Unlit) | Ein vollständig in der Datei ausgeschriebener Partikel-Shader: Vertexfarbe, Blend-Modus, Nebel und weiche Partikel |
@@ -46,6 +49,8 @@ Ein leerer Arbeitsbereich zeigt unter der Zeile `Assets` **Neuer Shader** und **
 | `.txt` | Eine leere Datei |
 
 Speichern können Sie Dateien vom Typ `.shader`, `.urtshader`, `.hlsl`, `.hlsli`, `.cginc`, `.compute` und `.txt`; ein Name ohne eine dieser Endungen erhält `.hlsl`. **Neue Datei** beginnt mit der Standardvorlage der eingegebenen Endung. **Neu aus Vorlage** im Kontextmenü beginnt mit einer beliebigen Vorlage von oben, deren Dateiname zum Ändern markiert ist.
+
+Die Vorlagen mit getrennten Passes legen alle ihre Dateien auf einmal nebeneinander an. Ist ein Name vergeben, bekommt jede Datei der Gruppe dieselbe Nummer (`CustomLit_1.shader`, `CustomLit_1Input.hlsl`, …), und die Includes folgen ihr.
 
 ## Mit dem Dateibaum arbeiten
 

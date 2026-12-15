@@ -1,8 +1,8 @@
 ---
 title: Unity 셰이더 패키지 갱신 절차
 status: active
-updated: 2026-12-10
-current: Unity 6000.6.11f1 / URP·Core 17.6.0
+updated: 2026-12-15
+current: Unity 6000.7.0f1 / URP·Core 17.7.0
 ---
 
 # Unity 셰이더 패키지 갱신 절차
@@ -13,7 +13,7 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 
 - **원본은 Unity 에디터에 내장된 패키지다.** Unity 6부터 URP와 Core는 에디터 설치본에 같이 들어 있다(`Editor/Data/Resources/PackageManager/BuiltInPackages/`). 패키지 레지스트리나 GitHub에서 따로 받지 않는다.
 - **셰이더 소스만 가져온다.** 가져오는 경로는 `ShaderLibrary/`, `Shaders/`, `package.json`, 라이선스, CHANGELOG이다. C# 런타임·에디터 코드, 테스트, 샘플, `.meta` 파일은 가져오지 않는다.
-- **버전은 하나만 둔다.** 사이트는 최신 Unity 버전 하나의 소스만 보이고 색인한다. 새 버전(LTS)이 나오면 이 절차로 갈아타며, 이전 버전 페이지를 따로 남기지 않는다. 버전마다 거의 같은 페이지가 생기면 Cloudflare Pages 무료 플랜의 파일 수 한도(2만 개)와 검색엔진 중복 콘텐츠 문제가 함께 생긴다(2026-12-02 결정)
+- **버전은 하나만 둔다.** 사이트는 최신 Unity 버전 하나의 소스만 보이고 색인한다. LTS를 기다리지 않고 새 버전이 나오면 이 절차로 갈아타며, 이전 버전 페이지를 따로 남기지 않는다. 버전마다 거의 같은 페이지가 생기면 Cloudflare Pages 무료 플랜의 파일 수 한도(2만 개)와 검색엔진 중복 콘텐츠 문제가 함께 생긴다(2026-12-02 결정)
 - **덮어쓰지 않고 교체한다.** 패키지 폴더를 지우고 다시 복사한다. 삭제된 파일이 남지 않게 하기 위해서다.
 - **출처를 기록한다.** 에디터 버전, 패키지 버전, sha1, 파일 수를 `Packages/UNITY_PACKAGE_SOURCE.json`에 남긴다.
 - **생성 데이터는 원본에서만 만든다.** 패키지를 교체한 뒤에는 이전 생성 결과를 입력으로 쓰지 않고 `Packages/`에서 처음부터 다시 생성한다.
@@ -27,7 +27,7 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 | `com.unity.render-pipelines.universal-config` | `<URP_CONFIG>` | `Runtime/ShaderConfig.cs.hlsl`(URP가 include하는 셰이더 옵션), 메타 문서 |
 | 에디터 내장 CGIncludes (패키지 아님) | `<BUILTIN>` | `Editor/Data/Resources/CGIncludes/`의 `.cginc`·`.hlsl`(`.glslinc` 제외) → `Packages/unity-builtin-cgincludes/` |
 
-패키지를 추가하려면 `tools/sync-unity-packages.mjs`의 `PACKAGES`에 이름을 넣는다. 기본으로 가져오는 경로는 `SYNC_ENTRIES`이고, 패키지별로 `entries`를 지정할 수 있다. 새 패키지를 넣으면 IDE 별칭과 저장소 폴더를 `src/analysis-core/preprocess/include-resolver.ts`(`DEFAULT_PACKAGE_ALIASES`, `PACKAGE_SOURCE_DIRS`)에 추가한다. 생성기·검사 도구·테스트는 `PACKAGE_SOURCE_DIRS`를 읽는다. 디스크의 패키지 파일을 여는 코드는 `src/lib/package-source-files.mjs`(`createPackageSourceFiles`) 하나다. 정답 기준 도구(`tools/checks/check-oracle.mjs`, `tools/oracle/build-preprocess-oracle.mjs`)는 따로 목록을 갖고 있으니 함께 고친다.
+패키지를 추가하려면 `tools/sync-unity-packages.mjs`의 `PACKAGES`에 이름을 넣는다. 기본으로 가져오는 경로는 `SYNC_ENTRIES`이고, 패키지별로 `entries`를 지정할 수 있다. 새 패키지를 넣으면 IDE 별칭과 저장소 폴더를 `src/analysis-core/preprocess/include-resolver.ts`(`DEFAULT_PACKAGE_ALIASES`, `PACKAGE_SOURCE_DIRS`)에 추가한다. 생성기·검사 도구·테스트는 `PACKAGE_SOURCE_DIRS`를 읽는다. 디스크의 패키지 파일을 여는 코드는 `src/lib/package-source-files.mjs`(`createPackageSourceFiles`) 하나다. Unity 실측 도구는 Unity가 출력에 적는 패키지 이름으로 파일을 찾으므로 목록이 따로 있다. `tools/oracle/build-preprocess-oracle.mjs`의 `PACKAGE_ALIASES` 하나이고 `check-oracle.mjs`도 이것을 읽는다.
 
 **`<BUILTIN>`도 패키지 파일처럼 분석하고 페이지를 만든다**(2026-11-26. 그전에는 연결 전용이었다). 일부 패키지 셰이더(Core·URP 폴백 셰이더, SpeedTree 입력)가 `UnityCG.cginc`, `SpeedTreeWind.cginc` 등을 include하고, CGPROGRAM 패스는 Unity가 `HLSLSupport.cginc`·`UnityShaderVariables.cginc`·`UnityShaderUtilities.cginc`를 자동으로 include하므로 가져온다.
 - include 해석: 패키지·상대 경로에서 못 찾은 이름을 `<BUILTIN>`에서 찾는다(Unity의 CGIncludes 검색 경로와 같음)
@@ -38,7 +38,7 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 ## 3. 절차
 
 ### 3.1 새 에디터 설치
-1. Unity Hub로 대상 버전을 설치한다(예: `6000.6.11f1`). 모듈은 추가하지 않아도 된다.
+1. Unity Hub로 대상 버전을 설치한다(예: `6000.7.0f1`). 모듈은 추가하지 않아도 된다.
 2. 설치 경로를 확인한다. 현재 PC의 Hub 설치 경로는 `D:\Files\Unity\Unity Editor\`이다(`%APPDATA%\UnityHub\secondaryInstallPath.json`에 적혀 있다).
 3. 내장 패키지 버전을 확인한다.
    ```powershell
@@ -68,22 +68,31 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
    ```powershell
    git diff --ignore-cr-at-eol --stat -- Packages
    ```
-10. CHANGELOG(`Packages/com.unity.render-pipelines.universal/CHANGELOG.md`)에서 셰이더 관련 항목을 훑어본다. 새 키워드, 이름이 바뀐 함수, 새 플랫폼 분기(예: 17.6.0의 `UNITY_PLATFORM_META_QUEST`)를 메모한다.
+10. CHANGELOG(`Packages/com.unity.render-pipelines.universal/CHANGELOG.md`)에서 셰이더 관련 항목을 훑어본다. 새 키워드, 이름이 바뀐 함수, 새 플랫폼 분기(예: 17.6.0의 `UNITY_PLATFORM_META_QUEST`)를 메모한다. CHANGELOG에 없는 큰 구조 변경도 있다(17.7.0: `*.deprecated.hlsl`·`*Features.hlsl` 분리, `USE_*_INTERPOLATOR` 플래그, `_`가 없는 키워드 집합). `git diff --ignore-cr-at-eol --stat`에서 많이 바뀐 파일을 직접 읽는다.
 
 ### 3.5 버전에 묶인 값 갱신
 11. 다음 항목을 새 버전 기준으로 고친다.
-    - 색인 폴더 이름은 생성기가 URP `package.json`의 버전과 내용 해시로 정한다(고칠 것 없음)
+    - `tools/oracle/unity-project/Packages/manifest.json`의 `com.unity.render-pipelines.universal` 버전을 새 패키지 버전으로 바꾼다. Unity 실측(3.6)보다 먼저 한다. 에디터 내장 패키지와 버전이 다르면 Unity가 프로젝트를 열 때 패키지를 못 찾는다
+    - `README.md`의 버전 배지와 패키지 표. 저장소에서 손으로 고치는 버전 표기는 이것뿐이다
+    - 키워드 목록·프리셋(`highlight-macro-controls.ts`): 새로 생긴 키워드나 없어진 키워드를 반영한다. `pnpm check:keywords`가 어긋난 곳을 알려 준다. 없어진 키워드는 지운다(옛 이름을 남기지 않는다)
+    - 심볼 설명(`src/data/symbol-descriptions.json`): 새 버전에서 페이지가 없어진 이름은 지운다. `pnpm check:site`(`check:seo-indexability`)가 "symbol description has no symbol page"로 알려 준다. 함수가 지워졌거나, 정의가 기본 프로파일에서 비활성인 분기로 옮겨진 경우다(17.7.0의 `_MIXED_LIGHTING_SUBTRACTIVE`)
+    - 렌더링 환경(`rendering-environment.ts`): 새 전역 키워드가 URP 설정이나 Renderer Feature에서 켜지면 규칙과 근거(C# 파일)를 더하고 `RENDERING_ENVIRONMENT_KEYWORDS`, 설정 컨트롤(`rendering-environment-controls.ts`), 환경 실측 사례(`environment-cases.mjs`)에 넣는다. 켜는 곳은 에디터의 `BuiltInPackages/com.unity.render-pipelines.universal/Runtime`에서 `ShaderGlobalKeywords.<이름>`과 `SetKeyword`로 찾는다
+12. 다음은 버전마다 고치지 않는다. 고칠 일이 생기면 그 코드를 버전에서 떼어 낸다.
+    - 색인 폴더 이름(생성기가 URP `package.json`의 버전과 내용 해시로 정한다), 사이트에 보이는 에디터·패키지 버전(색인 manifest에서 읽는다), `UNITY_SOURCE_EDITOR_VERSION`(실측 define 표의 `unityVersion`)
+    - 테스트와 검사 도구의 패키지 줄 번호. 줄 번호를 적지 않고 그 줄의 글자로 찾는다(`src/lib/package-lines.ts`의 `packageLineWith`). 코드가 옮겨지기만 했으면 그대로 통과하고, 글자가 없어졌으면 어느 글자를 못 찾았는지 알려 준다. 새 테스트도 패키지 줄은 이렇게 가리킨다
+    - 테스트 이름과 주석에 패키지 버전을 적지 않는다. 버전이 적힌 것은 다음 갱신 때 틀린 말이 된다
     - 워크스페이스 템플릿 문구는 "Unity 6 / URP 17"처럼 주 버전만 적는다. 주 버전이 바뀔 때만 고친다(`src/i18n/*/ui.ts`, `workspace/file-templates.ts`)
-    - 키워드 목록·프리셋(`highlight-macro-controls.ts`): 새로 생긴 키워드나 없어진 키워드를 반영한다. `pnpm check:keywords`가 어긋난 곳을 알려 준다
-    - 골든 테스트(`tests/analysis-core/golden.test.ts`)의 파일 줄 번호. `pnpm test:core`가 실패한 곳을 알려 준다
-12. builtin 데이터(intrinsic, 객체 메서드)는 Unity 버전이 아니라 HLSL/DXC 버전에 묶여 있으므로 보통 바꾸지 않는다.
+    - builtin 데이터(intrinsic, 객체 메서드)는 Unity 버전이 아니라 HLSL/DXC 버전에 묶여 있다
 
 ### 3.6 재생성과 검증
-- Unity 실측 데이터를 새 에디터로 다시 뽑는다. 모두 `tools/oracle/unity-project`를 배치 실행하고, 실행 뒤에는 `git checkout -- tools/oracle/unity-project/Assets/UniversalRenderPipelineGlobalSettings.asset`으로 Unity가 고친 설정 파일을 되돌린다
+- Unity 실측 데이터를 새 에디터로 다시 뽑는다. 모두 `tools/oracle/unity-project`를 배치 실행하고, 실행 뒤에는 `git checkout -- tools/oracle/unity-project/Assets/UniversalRenderPipelineGlobalSettings.asset`으로 Unity가 고친 설정 파일을 되돌린다. 새 에디터로 처음 열 때 Unity가 프로젝트 에셋을 올리는 변경(예: `DefaultVolumeProfile.asset`)은 커밋한다. 아래 순서대로 한다
+  - 주입 define: `DefineProbe.Run`·`DefineProbe.RunExtra` → `node tools/oracle/summarize-define-probe.mjs` → `pnpm check:unity-defines`(절차와 근거: `docs/reviews/unity-injected-defines-2026-12-01.md`). 먼저 하는 까닭: Unity가 새로 넣는 define이 있으면 분석기가 그 값을 알아야 나머지 대조가 맞는다. 17.7.0은 `KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS`·`KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING`을 새로 넣었고 `<키워드>_KEYWORD_DECLARED`의 값이 플래그 비트(`(1 << 0)`)가 되었다. 이 값을 모르면 `#if (X_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_...)` 구간이 모두 비활성으로 잘못 나온다
   - 전처리 정답: `-executeMethod OracleExport.Run` → `pnpm oracle:build` → `pnpm check:oracle`
-  - 주입 define: `DefineProbe.Run`·`DefineProbe.RunExtra` → `node tools/oracle/summarize-define-probe.mjs` → `pnpm check:unity-defines`(절차와 근거: `docs/reviews/unity-injected-defines-2026-12-01.md`)
-  - 렌더링 환경 정답: `environment-cases.mjs` → `EnvironmentOracle.Run` → `pnpm check:environment-oracle`(명령 전체: `docs/reviews/rendering-environment-oracle-2026-12-02.md` "다시 돌리기")
-13. 인덱스를 처음부터 다시 생성한다(`pnpm build:index`). 언어 카탈로그(키워드 목록)는 `pnpm gen:unity-language-catalog`로 다시 모은다. `pnpm build`는 `tools/ensure-index.mjs`로 `Packages/`·분석기의 지문이 바뀌었을 때만 색인을 다시 만든다. 배포 전에는 `pnpm release:index`로 배포용 색인(`release/index-v5/`)을 갱신해 커밋한다. Cloudflare Pages는 색인을 만들지 않는다(`docs/plans/IDE_INTELLISENSE_REBUILD_PLAN.md` §9 "배포").
+  - 렌더링 환경 정답: `environment-cases.mjs` → `EnvironmentOracle.Run` → `pnpm check:environment-oracle`(명령 전체: `docs/reviews/rendering-environment-oracle-2026-12-02.md` "다시 돌리기"). 3.5에서 환경 모델을 고쳤으면 사례를 다시 만들고 다시 잰다
+  - 두 정답 도구는 Unity의 `PreprocessVariant`에 넘길 키워드에 `_` 없는 키워드 집합의 첫 키워드를 더한다(`Assets/Editor/VariantKeywords.cs`). Unity는 그런 집합에 키워드가 하나도 없는 변형을 만들지 않지만 `PreprocessVariant`는 받은 목록을 그대로 쓰기 때문이다. 한 파일만 크게 어긋나면(`worst`) 먼저 그 파일의 `#pragma` 집합과 요청 키워드를 본다
+  - 워크스페이스 템플릿: `pnpm oracle:templates --unity <Unity.exe>`. 템플릿을 새 에디터로 컴파일하되 `*.deprecated.hlsl`의 include guard를 미리 정의해 두므로, URP가 지원 중단으로 옮긴 함수를 템플릿이 쓰면 실패한다. 실패하면 URP 원본(`Shaders/LitForwardPass.hlsl` 등)이 같은 일을 지금 어떻게 하는지 보고 `src/scripts/shader-ide/workspace/file-templates.ts`를 고친다. 17.7.0에서는 `SurfaceInput.hlsl`(머티리얼이 `_BaseMap`과 `SampleBaseMap`을 직접 선언한다), 두 단계 포그 API(`ComputeFogFactor`·`MixFog` → `BlendDistanceFog`), 인자 하나짜리 `GetMainLight`·`TransformWorldToShadowCoord`·`NormalizeNormalPerPixel`이 지원 중단되었다
+  - 대조가 문턱(`tools/checks/thresholds.json`)에 못 미치면 문턱을 내리지 않고 원인을 찾는다. 바뀌기 전 버전의 결과와 비교하려면 이전 커밋을 `git worktree add`로 따로 꺼내 같은 검사를 돌린다
+13. 인덱스를 처음부터 다시 생성한다(`pnpm build:index`). 마지막에 찍히는 해석 오류 수(`parse errors in N analyses, M places`)를 이전 버전과 비교한다. 6000.6.11f1은 43개 분석·38곳, 6000.7.0f1은 46개 분석·38곳이었다. 곳 수가 늘면 `--parse-errors`로 새 문법을 확인한다. 언어 카탈로그(키워드 목록)는 `pnpm gen:unity-language-catalog`로 다시 모은다. `pnpm build`는 `tools/ensure-index.mjs`로 `Packages/`·분석기의 지문이 바뀌었을 때만 색인을 다시 만든다. 배포 전에는 `pnpm release:index`로 배포용 색인(`release/index-v5/`)을 갱신해 커밋한다. Cloudflare Pages는 색인을 만들지 않는다(`DEPLOYMENT.md`).
 14. 생성된 manifest의 파일 수가 실제 셰이더 파일 수와 같은지 확인한다.
     ```powershell
     (Get-ChildItem Packages\*\ShaderLibrary, Packages\*\Shaders -Recurse -File -Include *.hlsl,*.shader,*.compute,*.cginc,*.hlsli).Count
@@ -103,6 +112,9 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 |---|---|
 | `BuiltInPackages 폴더가 없습니다` | `--editor`에 에디터 루트(버전 폴더)를 넘겨야 한다. `.../Editor/Data`가 아니다 |
 | 줄바꿈 경고(LF→CRLF)가 많이 나온다 | 에디터 원본은 LF이고 저장소는 `* text=auto`다. 커밋 시 정규화되므로 무시해도 된다 |
+| Unity 배치 실행이 패키지를 못 찾거나 컴파일 오류로 끝난다 | 오라클 프로젝트의 `Packages/manifest.json` URP 버전이 에디터 내장 버전과 다르다(3.5). 로그(`-logFile`)에서 `error CS`를 찾는다 |
+| `check:oracle`이 `_KEYWORD_DECLARED`가 들어간 `#if`에서 어긋난다 | 주입 define 표가 이전 에디터 것이다. DefineProbe부터 다시 돌린다(3.6) |
+| `pnpm test:core`가 "has no line with ..."로 실패한다 | 테스트가 가리킨 패키지 코드가 바뀌었다. 새 코드에서 같은 뜻의 줄을 찾아 글자를 고친다. 동작이 바뀌었으면 테스트의 기대값도 고친다 |
 | 패키지 버전이 같은데 내용이 바뀌었다 | 같은 패키지 버전이라도 에디터 패치 버전마다 sha1이 다를 수 있다. `UNITY_PACKAGE_SOURCE.json`의 sha1로 구분한다 |
 
 ## 5. 갱신 기록
@@ -112,3 +124,4 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 | 2026-11-21 | 6000.6.8f1 | 17.6.0 / 17.6.0 | 294 (`.hlsl` 218, `.shader` 75, `.compute` 2) | 17.5.0에서 갱신. 추가 파일: URP 10개, Core 3개, 삭제 없음. C# 런타임·에디터·테스트·샘플과 `.meta`는 저장소에서 제거 |
 | 2026-11-25 | 6000.6.8f1 | 17.6.0 / 17.6.0 | + `<BUILTIN>` 57 (`.cginc` 56, `.hlsl` 1) | 에디터 내장 CGIncludes를 연결 전용으로 추가. 패키지 내용 변화 없음 |
 | 2026-12-02 | 6000.6.11f1 | 17.6.0 / 17.6.0 | 295 (ShaderLibrary·Shaders 기준), Core 파일 235 | 같은 패키지 버전, 내용 변경 8개: Core `ProbeVolume.hlsl`(include 한 줄, `GetIndexData`), `PathTracing.hlsl`·`TraceRayPathTracing.hlsl`·`ProbeOcclusionLightIndexMapping.compute`, URP `Clustering.hlsl`(식 두 줄), `SpeedTree7Billboard.shader`·`TerrainDetailLit.shader`·`WavingGrassBillboard.shader`(GBuffer 패스에 `RenderingLayers.hlsl`·`GBufferOutputFormat.hlsl` include). 추가: Core `Runtime/Upscaling/AlphaUpscale.compute`. 0단계 oracle(`OracleExport`)도 같은 에디터로 다시 뽑았다 |
+| 2026-12-15 | 6000.7.0f1 | 17.7.0 / 17.7.0 | 353 (ShaderLibrary·Shaders 기준: `.hlsl` 277, `.shader` 73, `.compute` 3), Core 파일 237, 색인 597 | 17.6.0에서 갱신. 추가 84, 삭제 8(Core SurfaceCache 3, URP Shadow2D 셰이더 5), 내용 변경 213. URP 구조 변경: 함수 원형과 하위 호환 래퍼를 `*.deprecated.hlsl`로, 기능 스위치를 `*Features.hlsl`·`Shaders/Utils/*.hlsl`로 나눴다. 새 키워드: `_FOG_ANALYTIC`·`_FOG_VOLUMETRIC`(`_` 없는 집합), `_VOLUMETRIC_FOG`, `_EXPOSURE`, `_LIGHT_FALLOFF_QUADRATIC`, `_TRANSPARENT_RECEIVE_FOG`. 없어진 키워드: `_MIXED_LIGHTING_SUBTRACTIVE`, `_SCREENSPACEREFLECTIONSCONTRIBUTETRANSPARENT_OFF`, `LOD_FADE_PERCENTAGE`. 심볼 설명 4개 삭제(`PatchCounterSet`, `SetUpSpriteInstanceProperties`, `USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA`, `_MIXED_LIGHTING_SUBTRACTIVE`). 새 주입 define `KEYWORD_TYPE_FLAG_*`. 분석기: 함수 원형과 정의를 구별(`prototype`). 오라클: 전처리 조건부 줄 100%, 렌더링 환경 100% |

@@ -26,15 +26,28 @@ test("PC template on D3D11 matches the review's template table", () => {
   assert.deepEqual(keywords(PC_TEMPLATE_SETTINGS, "d3d11"), [
     "_ADDITIONAL_LIGHT_SHADOWS", "_CLUSTER_LIGHT_LOOP", "_LIGHT_LAYERS", "_MAIN_LIGHT_SHADOWS_CASCADE",
     "_REFLECTION_PROBE_ATLAS", "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION",
-    "_SCREEN_SPACE_OCCLUSION", "_SHADOWS_SOFT",
-  ]);
+    "_SCREEN_SPACE_OCCLUSION", "_SHADOWS_SOFT", "_EXPOSURE",
+  ].sort());
 });
 
 test("Mobile template on Android: Forward, no atlas, SH per vertex", () => {
   assert.deepEqual(keywords(MOBILE_TEMPLATE_SETTINGS, "vulkan-android"), [
     "EVALUATE_SH_VERTEX", "_ADDITIONAL_LIGHTS", "_LIGHT_LAYERS", "_MAIN_LIGHT_SHADOWS",
-    "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION",
-  ]);
+    "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION", "_EXPOSURE",
+  ].sort());
+});
+
+test("a Fog volume picks the fog mode keyword; exposure and falloff follow Graphics settings", () => {
+  const scene = (fogVolume: "none" | "analytic" | "volumetric") => ({ ...DEFAULT_SCENE_ASSUMPTIONS, fogVolume });
+  const fog = (volumetricFog: boolean, fogVolume: "none" | "analytic" | "volumetric") =>
+    [...resolveRenderingKeywords({ settings: { ...PC_TEMPLATE_SETTINGS, volumetricFog }, scene: scene(fogVolume) }, "d3d11")]
+      .filter((k) => /FOG/.test(k)).sort();
+  assert.deepEqual(fog(false, "volumetric"), []);
+  assert.deepEqual(fog(true, "none"), []);
+  assert.deepEqual(fog(true, "analytic"), ["_FOG_ANALYTIC", "_VOLUMETRIC_FOG"]);
+  assert.deepEqual(fog(true, "volumetric"), ["_FOG_VOLUMETRIC", "_VOLUMETRIC_FOG"]);
+  const other = keywords({ ...PC_TEMPLATE_SETTINGS, exposure: false, lightFalloff: "quadratic" }, "d3d11");
+  assert.ok(!other.includes("_EXPOSURE") && other.includes("_LIGHT_FALLOFF_QUADRATIC"));
 });
 
 test("atlas needs a clustered path; deferred always enables the render pass keyword", () => {

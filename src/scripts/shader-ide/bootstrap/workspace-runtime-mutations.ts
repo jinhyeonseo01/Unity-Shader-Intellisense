@@ -2,7 +2,7 @@ import { copyTreeRelativePath } from "./tree-copy-path";
 import {
   copyVirtualFile,
   copyVirtualFolder,
-  createVirtualFile,
+  createVirtualFileGroup,
   createVirtualFolder,
   deleteVirtualFile,
   deleteVirtualFolder,
@@ -27,7 +27,7 @@ import {
   type WorkspaceDialogApi,
 } from "../workspace/file-prompts";
 import {
-  buildWorkspaceFileTemplate,
+  buildWorkspaceTemplateFiles,
   listWorkspaceFileTemplates,
   type WorkspaceFileTemplateId,
 } from "../workspace/file-templates";
@@ -263,14 +263,15 @@ export function createWorkspaceRuntimeMutationsController(
 
     if (edit.kind === "create-file") {
       const fileName = resolveVirtualEntryName("file", name);
-      const source = buildWorkspaceFileTemplate(fileName, edit.templateId ?? undefined);
-      const created = createVirtualFile(state.virtualWorkspace, edit.parentPath, fileName, source);
+      const created = createVirtualFileGroup(state.virtualWorkspace, edit.parentPath, fileName,
+        (mainName) => buildWorkspaceTemplateFiles(mainName, edit.templateId ?? undefined));
       if (!created.ok) return failed("status.workspace.createFile.failed", created.reason);
-      const key = toWorkspaceFileSelectionKey(created.file.fileId);
+      const main = created.files[0]!;
+      const key = toWorkspaceFileSelectionKey(main.fileId);
       selectEntry(key);
       await deps.finalizeWorkspaceMutation({
-        syncOptions: { preferredOpenFileId: created.file.fileId },
-        statusText: deps.text(state, "status.workspace.createFile.created", { path: created.file.path }),
+        syncOptions: { preferredOpenFileId: main.fileId },
+        statusText: deps.text(state, "status.workspace.createFile.created", { path: main.path }),
       });
       if (refocus) deps.focusWorkspaceEntry(key);
       return;

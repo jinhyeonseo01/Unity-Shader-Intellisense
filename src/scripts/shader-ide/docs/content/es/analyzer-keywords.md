@@ -86,9 +86,9 @@ Debajo del preajuste de material activas y desactivas palabras clave una a una. 
 | Sección | Qué contiene |
 |---|---|
 | Palabras clave de este shader | Todas las palabras clave que los pases que analizan este archivo declaran con `#pragma`. Las que también están en una sección de abajo indican cuál |
-| URP Asset / Renderer | Luz principal y luces adicionales, sombras y sombras suaves, light layers y cookies, la ruta de renderizado (cluster light loop, native render pass, normales del G-buffer), rendering layers, LOD cross-fade, salida alfa |
+| URP Asset / Renderer | Luz principal y luces adicionales, sombras y sombras suaves, light layers y cookies, la ruta de renderizado (cluster light loop, native render pass, normales del G-buffer), rendering layers, LOD cross-fade, salida alfa, atenuación de la luz, exposición |
 | GI / Sondas | Probe volumes, evaluación SH, mezcla, box projection y atlas de reflection probes, muestreo bicúbico de lightmaps, mezcla Shadowmask y Subtractive |
-| Renderer Features | Palabras clave que activa una Renderer Feature: oclusión ambiental e irradiancia en espacio de pantalla, sombras en espacio de pantalla, calcomanías DBuffer, reflejos en espacio de pantalla |
+| Renderer Features | Palabras clave que activa una Renderer Feature: oclusión ambiental e irradiancia en espacio de pantalla, sombras en espacio de pantalla, calcomanías DBuffer, reflejos en espacio de pantalla, niebla volumétrica |
 | Estado del objeto / motor | Palabras clave que el motor fija en cada draw: lightmaps en el objeto, instancing, modo de niebla, estéreo XR, el pase de sombras de luces puntuales, vistas de depuración |
 | Material | Palabras clave que fija el inspector del material (Lit, SimpleLit, ComplexLit, Terrain, Particles), como `_NORMALMAP` y `_EMISSION` |
 | Shader Graph | Defines que Shader Graph escribe en los shaders que genera: `SHADERGRAPH_PREVIEW` (todas las vistas previas del editor de grafos) y `SHADERGRAPH_PREVIEW_MAIN` (la vista previa principal). Actívalos para leer un archivo Custom Function tal como lo compila una vista previa. Como los ajustes de Unity, están definidos aunque no haya declaración |

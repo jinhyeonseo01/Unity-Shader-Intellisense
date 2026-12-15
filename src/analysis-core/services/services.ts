@@ -42,6 +42,21 @@ export type HoverInfo = {
 };
 
 /** A function's parameters as its title shows them (labels and where their types are). */
+/**
+ * The functions named `name`, one per parameter list: a prototype and its
+ * definition are one, and the definition stands for both (its parameter names).
+ */
+export function functionOverloads(symbols: Iterable<BoundSymbol>, name: string): BoundSymbol[] {
+  const byKey = new Map<string, BoundSymbol>();
+  for (const s of symbols) {
+    if (s.kind !== "function" || s.name !== name || !s.params) continue;
+    const key = s.params.types.map((t) => t.key).join(",");
+    const known = byKey.get(key);
+    if (!known || (known.prototype && !s.prototype)) byKey.set(key, s);
+  }
+  return [...byKey.values()];
+}
+
 export function titleParams(s: BoundSymbol): TitleParam[] {
   return (s.params?.labels ?? []).map((label, i) => [label, ...s.params!.labelTypes[i]]);
 }
@@ -215,15 +230,10 @@ export class UnitServices {
     return file ? docCommentAbove(file.text, file.lineOf(location.start)) : null;
   }
 
-  /** Titles of the functions named `name`, one per parameter list (a prototype and its definition are one). */
+  /** Titles of the functions named `name`, one per parameter list (`functionOverloads`). */
   overloadsOf(name: string): SymbolTitle[] {
     const titles = new Map<string, SymbolTitle>();
-    const seen = new Set<string>();
-    for (const s of this.unit.bound.symbols.values()) {
-      if (s.kind !== "function" || s.name !== name || !s.params) continue;
-      const key = s.params.types.map((t) => t.key).join(",");
-      if (seen.has(key)) continue;
-      seen.add(key);
+    for (const s of functionOverloads(this.unit.bound.symbols.values(), name)) {
       const title = functionTitle(s);
       if (!titles.has(title.text)) titles.set(title.text, title);
     }

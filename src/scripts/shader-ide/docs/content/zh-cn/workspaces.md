@@ -3,7 +3,7 @@ title: 工作区
 summary: 在浏览器中的虚拟 Assets 文件夹里编写和修改着色器
 section: workspace
 order: 10
-updated: 2026-12-10
+updated: 2026-12-15
 aliases: [workspace-files]
 ---
 
@@ -27,14 +27,17 @@ aliases: [workspace-files]
 - **重命名工作区**、在 `Assets` 行按 `F2`，或其右键菜单中的 **重命名...**：在名称按钮的位置输入新名称。`Enter` 保存，`Esc` 取消。
 - **删除工作区**：会先确认。至少保留一个工作区。
 
-空工作区会在 `Assets` 行下方显示 **新建着色器** 和 **导入 ZIP…**，并提示可以用 **复制到工作区** 把包里的着色器复制进来。
+空工作区会在 `Assets` 行下方显示 **新建着色器**、**新建模板**（模板列表）和 **导入 ZIP…**，并提示可以用 **复制到工作区** 把包里的着色器复制进来。
 
 ## 文件模板
 
 | 模板 | 起始内容 |
 |---|---|
-| `.shader`（URP Unlit） | `.shader` 的默认模板。按 URP Unlit.shader 结构编写的无光照着色器（纹理、颜色、Alpha 裁剪、雾效、DepthOnly 与 DepthNormalsOnly Pass） |
-| `.shader`（URP Simple Lit，Blinn-Phong） | 接收阴影、附加光源和探针 GI 的光照着色器，带 ShadowCaster、DepthOnly、DepthNormalsOnly 和 Meta Pass |
+| `.shader`（URP Unlit） | `.shader` 的默认模板。按 URP Unlit.shader 结构编写的无光照着色器（前向 Pass 中的纹理、颜色、Alpha 裁剪、雾效，延迟渲染器绘制的 GBuffer Pass，DepthOnly 与 DepthNormalsOnly Pass） |
+| `.shader`（URP Unlit，Pass 分离） | 像 URP 一样拆分的同一着色器：`.shader` 声明各 Pass，并 include `<名称>Input.hlsl`、`<名称>ForwardPass.hlsl` 和 `<名称>GBufferPass.hlsl` |
+| `.shader`（URP Lit，PBR） | 按 URP Lit.shader 结构编写的 PBR 着色器：共用顶点阶段的前向与 GBuffer Pass、法线贴图、阴影、光照贴图和探针 GI，带 ShadowCaster、DepthOnly、DepthNormals 和 Meta Pass |
+| `.shader`（URP Lit，Pass 分离） | 像 URP 一样拆分的同一着色器：`<名称>Input.hlsl`、`<名称>PassCommon.hlsl`（共用的顶点阶段）、`<名称>ForwardPass.hlsl` 和 `<名称>GBufferPass.hlsl` |
+| `.shader`（URP Simple Lit，Blinn-Phong） | 带法线贴图、阴影、附加光源、光照贴图和探针 GI 的 forward-only 光照着色器，带 ShadowCaster、DepthOnly、DepthNormalsOnly 和 Meta Pass |
 | `.shader`（uGUI Image / Canvas UI） | 处理 Mask 模板、`UNITY_UI_CLIP_RECT` 和 `UNITY_UI_ALPHACLIP` 的 UI 着色器 |
 | `.shader`（URP Fullscreen Blit / PostFX） | 使用 Core `Blit.hlsl`（`Vert`、`_BlitTexture`）的全屏效果 |
 | `.shader`（URP Particles Unlit） | 在文件内直接写出顶点颜色、混合模式、雾效与软粒子的粒子着色器 |
@@ -46,6 +49,8 @@ aliases: [workspace-files]
 | `.txt` | 空文件 |
 
 可以保存 `.shader`、`.urtshader`、`.hlsl`、`.hlsli`、`.cginc`、`.compute` 和 `.txt` 文件，名称中没有这些扩展名时会加上 `.hlsl`。**新建文件** 使用你输入的扩展名的默认模板。右键菜单中的 **从模板新建** 可以从上面任一模板开始，模板的文件名会被选中，方便直接修改。
+
+Pass 分离模板会一次把所有文件并排创建。名称已被占用时，组内所有文件都使用同一个编号（`CustomLit_1.shader`、`CustomLit_1Input.hlsl`、…），include 也随之改名。
 
 ## 操作文件树
 

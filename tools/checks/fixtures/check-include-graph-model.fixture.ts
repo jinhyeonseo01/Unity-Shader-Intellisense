@@ -7,10 +7,12 @@ import {
   buildIncludeGraph,
   closure,
   columnFiles,
+  expandingLinks,
   groupColumn,
   includeTree,
   includesOf,
   includersOf,
+  linkKey,
   neighborhood,
   pathsBetween,
   shaderPasses,
@@ -20,10 +22,13 @@ import {
 import type { ReferenceGraphManifest } from "../../../src/scripts/reference-graph/types";
 import { ROW_HEIGHT, layoutNeighborhood, type GraphLayout } from "../../../src/scripts/reference-graph/neighbor-layout";
 import { STRUCTURE_COLLAPSE_LIMIT, layoutStructure } from "../../../src/scripts/reference-graph/structure-layout";
+import { packageLineWith } from "../../../src/lib/package-lines";
 
-// The include graph model against the committed
-// Index v5 (release/index-v5): measured counts, a `.shader`'s passes, the
-// preprocessing-order tree, and synthetic graphs for cycles and pass heads.
+// The include graph model against the current Index v5 (public/generated/v5,
+// current.json; `pnpm verify` brings it up to date first): measured counts, a `.shader`'s passes, the
+// preprocessing-order tree, and synthetic graphs for cycles and pass heads. The
+// counts are measured for the current packages; include lines are found by their
+// text (packageLineWith).
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -35,8 +40,8 @@ function assertEqual<T>(actual: T, expected: T, message: string): void {
   assert(a === e, `${message}: expected ${e}, got ${a}`);
 }
 
-const repoRoot = process.cwd();
-const dataDir = path.join(repoRoot, "release", "index-v5", "data");
+const indexRoot = path.join(process.cwd(), "public", "generated", "v5");
+const dataDir = path.join(indexRoot, (JSON.parse(fs.readFileSync(path.join(indexRoot, "current.json"), "utf8")) as { root: string }).root);
 type V5Manifest = {
   files: Array<{ fileId: string; key: string; language: string }>;
   includeGraph: Array<[number, number, string, string, number, number]>;
@@ -75,6 +80,34 @@ const LIT = "<URP>/Shaders/Lit.shader";
 const LIGHTING = `${URP}Lighting.hlsl`;
 const short = (fileId: string): string => fileId.slice(fileId.lastIndexOf("/") + 1);
 
+// Counts taken straight from the manifest's include edges, without the model, so the
+// checks below follow the packages instead of fixed numbers.
+const fileIds = new Set(v5.files.map((file) => file.fileId));
+const rawLines = new Map<string, Array<[string, number]>>();
+for (const [from, line, target] of v5.includeGraph) {
+  if (!fileIds.has(target)) continue;
+  const source = v5.files[from]!.fileId;
+  rawLines.set(source, [...(rawLines.get(source) ?? []), [target, line]]);
+}
+const rawTargets = (fileId: string): Set<string> => new Set((rawLines.get(fileId) ?? []).map(([target]) => target));
+const rawReach = (start: string): Set<string> => {
+  const seen = new Set([start]);
+  const queue = [start];
+  for (let head = 0; head < queue.length; head += 1) {
+    for (const target of rawTargets(queue[head]!)) if (!seen.has(target)) seen.add(target), queue.push(target);
+  }
+  return seen;
+};
+// u → v is redundant when another include w of u reaches v (the packages have no cycles).
+const rawRedundant = (u: string, v: string): boolean => [...rawTargets(u)].some((w) => w !== v && rawReach(w).has(v));
+const rawClosure = (root: string) => {
+  const nodes = rawReach(root);
+  const links = [...nodes].flatMap((u) => [...rawTargets(u)].filter((v) => nodes.has(v)).map((v) => [u, v] as const));
+  return { nodes: nodes.size, links: links.length, reduced: links.filter(([u, v]) => !rawRedundant(u, v)).length };
+};
+const rawIncludes = (fileId: string): Array<[string, number]> =>
+  (rawLines.get(fileId) ?? []).map(([target, line]): [string, number] => [short(target), line]).sort((a, b) => a[1] - b[1]);
+
 const started = performance.now();
 const graph = buildIncludeGraph(viewerManifest());
 const buildMs = performance.now() - started;
@@ -82,53 +115,49 @@ const buildMs = performance.now() - started;
 // ---- whole graph ----
 {
   let links = 0;
-  let implied = 0;
+  let redundant = 0;
   for (const list of graph.includes.values()) {
     links += list.length;
-    implied += list.filter((link) => link.implied).length;
+    redundant += list.filter((link) => link.redundant).length;
   }
   assertEqual(graph.files.size, v5.files.length, "files");
-  assertEqual(links, 1198, "unique include links");
-  assert(implied > 0 && implied < links, `implied links: ${implied}`);
+  assertEqual(links, [...fileIds].reduce((n, fileId) => n + rawTargets(fileId).size, 0), "unique include links");
+  assert(redundant > 0 && redundant < links, `redundant links: ${redundant}`);
   for (const list of graph.includes.values()) {
     for (let i = 1; i < list.length; i += 1) {
       assert(list[i - 1]!.lines[0]! <= list[i]!.lines[0]!, `includes of ${list[i]!.source} are in line order`);
     }
   }
-  assertEqual(includersOf(graph, "<URP>/ShaderLibrary/Core.hlsl").length, 90, "Core.hlsl includers");
+  const core = "<URP>/ShaderLibrary/Core.hlsl";
+  assertEqual(includersOf(graph, core).length, [...fileIds].filter((fileId) => rawTargets(fileId).has(core)).length, "Core.hlsl includers");
 }
 
 // ---- Lit.shader closure ----
 {
   const all = closure(graph, LIT, "down", false);
   const reduced = closure(graph, LIT, "down", true);
-  assertEqual(all.nodes.size, 99, "Lit.shader closure files");
-  assertEqual(all.links.length, 175, "Lit.shader closure links");
-  assertEqual(reduced.links.length, 137, "Lit.shader closure links without implied ones");
-  assertEqual(closure(graph, LIGHTING, "down", false).nodes.size - 1, 71, "Lighting.hlsl closure");
+  const raw = rawClosure(LIT);
+  assertEqual(all.nodes.size, raw.nodes, "Lit.shader closure files");
+  assertEqual(all.links.length, raw.links, "Lit.shader closure links");
+  assertEqual(reduced.links.length, raw.reduced, "Lit.shader closure links without redundant ones");
+  assertEqual(closure(graph, LIGHTING, "down", false).nodes.size, rawReach(LIGHTING).size, "Lighting.hlsl closure");
 }
 
-// ---- Lighting.hlsl: direct includes, implied links, includer folders ----
+// ---- Lighting.hlsl: direct includes, redundant links, includer folders ----
 {
-  assertEqual(includesOf(graph, LIGHTING).map((link) => [short(link.target), link.lines[0]]), [
-    ["BRDF.hlsl", 4],
-    ["Debugging3D.hlsl", 5],
-    ["GlobalIllumination.hlsl", 6],
-    ["RealtimeLights.hlsl", 7],
-    ["AmbientOcclusion.hlsl", 8],
-    ["DBuffer.hlsl", 9],
-  ], "Lighting.hlsl includes");
+  assertEqual(includesOf(graph, LIGHTING).map((link) => [short(link.target), link.lines[0]]), rawIncludes(LIGHTING), "Lighting.hlsl includes in line order");
   assertEqual(
-    includesOf(graph, LIGHTING).filter((link) => !link.implied).map((link) => short(link.target)),
-    ["Debugging3D.hlsl", "DBuffer.hlsl"],
+    includesOf(graph, LIGHTING).filter((link) => !link.redundant).map((link) => short(link.target)),
+    rawIncludes(LIGHTING).map(([name]) => name).filter((name) => !rawRedundant(LIGHTING, `${[...rawTargets(LIGHTING)].find((t) => short(t) === name)}`)),
     "Lighting.hlsl includes no other include brings in",
   );
   const includers = includersOf(graph, LIGHTING).map((link) => link.source);
-  assertEqual(includers.length, 28, "Lighting.hlsl includers");
+  assertEqual(includers.length, [...fileIds].filter((fileId) => rawTargets(fileId).has(LIGHTING)).length, "Lighting.hlsl includers");
+  assert(includers.length > FOLDER_GROUP_LIMIT, "Lighting.hlsl has more includers than the folder limit");
   const groups = groupColumn(graph, includers);
-  assert(groups.every((item) => item.type === "folder"), "28 includers > limit: folder groups");
-  assertEqual(groups.length, 7, "Lighting.hlsl includer folders");
-  assertEqual(groups.reduce((n, item) => n + (item.type === "folder" ? item.fileIds.length : 0), 0), 28, "grouped includers");
+  assert(groups.every((item) => item.type === "folder"), "includers > limit: folder groups");
+  assertEqual(groups.length, new Set(includers.map((fileId) => graph.files.get(fileId)!.folder)).size, "Lighting.hlsl includer folders");
+  assertEqual(groups.reduce((n, item) => n + (item.type === "folder" ? item.fileIds.length : 0), 0), includers.length, "grouped includers");
   assertEqual(groupColumn(graph, includers.slice(0, FOLDER_GROUP_LIMIT)).length, FOLDER_GROUP_LIMIT, "limit: still files");
 }
 
@@ -136,23 +165,24 @@ const buildMs = performance.now() - started;
 {
   const depth = { down: 2, up: 2 };
   const lit = neighborhood(graph, LIT, depth);
-  assertEqual(lit.columns.size - 1, 31, "Lit.shader: files within 2 columns");
-  assertEqual(columnFiles(graph, lit, 1).length, 15, "Lit.shader column 1");
-  assertEqual(columnFiles(graph, lit, 2).length, 16, "Lit.shader column 2");
+  assertEqual(lit.columns.size - 1, 45, "Lit.shader: files within 2 columns");
+  assertEqual(columnFiles(graph, lit, 1).length, rawTargets(LIT).size, "Lit.shader column 1: its includes");
+  assertEqual(columnFiles(graph, lit, 2).length, 30, "Lit.shader column 2");
   assert(lit.links.every((link) => lit.columns.has(link.source) && lit.columns.has(link.target)), "links between visible files");
 
   const lighting = neighborhood(graph, LIGHTING, depth);
   const down = [...lighting.columns.values()].filter((c) => c > 0).length;
   const up = [...lighting.columns.values()].filter((c) => c < 0).length;
-  assertEqual([down, up], [23, 54], "Lighting.hlsl: includes / includers within 2 columns");
-  assertEqual(columnFiles(graph, lighting, 1).map(short), [
-    "BRDF.hlsl", "Debugging3D.hlsl", "GlobalIllumination.hlsl", "RealtimeLights.hlsl", "AmbientOcclusion.hlsl", "DBuffer.hlsl",
-  ], "Lighting.hlsl column 1 in line order");
+  assertEqual([down, up], [41, 52], "Lighting.hlsl: includes / includers within 2 columns");
+  assertEqual(columnFiles(graph, lighting, 1).map(short), rawIncludes(LIGHTING).map(([name]) => name), "Lighting.hlsl column 1 in line order");
 
   const one = neighborhood(graph, LIGHTING, { down: 1, up: 0 });
-  assertEqual(one.hiddenDown.get(`${URP}RealtimeLights.hlsl`), 4, "RealtimeLights.hlsl: +4 (AmbientOcclusion is visible)");
-  const opened = neighborhood(graph, LIGHTING, { down: 1, up: 0, expandedDown: new Set([`${URP}RealtimeLights.hlsl`]) });
-  assertEqual(columnFiles(graph, opened, 2).map(short), ["Clustering.hlsl", "Input.hlsl", "Shadows.hlsl", "LightCookie.hlsl"], "opened RealtimeLights.hlsl (folder, then name)");
+  const realtime = `${URP}RealtimeLights.hlsl`;
+  assertEqual(one.hiddenDown.get(realtime), [...rawTargets(realtime)].filter((fileId) => !one.columns.has(fileId)).length, "RealtimeLights.hlsl: +N for its includes not yet visible");
+  const opened = neighborhood(graph, LIGHTING, { down: 1, up: 0, expandedDown: new Set([realtime]) });
+  assertEqual(columnFiles(graph, opened, 2).map(short), [
+    "Clustering.hlsl", "DeclareExposureTexture.hlsl", "Input.hlsl", "Light.hlsl", "Lightmaps.hlsl", "RealtimeLights.deprecated.hlsl", "Shadows.hlsl", "VolumetricFog.hlsl", "LightCookie.hlsl",
+  ], "opened RealtimeLights.hlsl (folder, then name)");
   assertEqual(opened.columns.get(`${URP}AmbientOcclusion.hlsl`), 1, "an opened file keeps a visible file's column");
   assertEqual(opened.hiddenDown.get(`${URP}RealtimeLights.hlsl`), undefined, "opened: no badge");
 }
@@ -166,11 +196,11 @@ const buildMs = performance.now() - started;
   ], "Lit.shader passes");
   assertEqual(passes.reduce((n, pass) => n + pass.lines.length, 0), litLines.length, "every include line in one pass");
   const forward = passes[0]!;
-  assertEqual(forward.lines, [163, 164, 179, 180, 186, 188, 189], "ForwardLit include lines");
+  // ForwardLit is the first pass: each of its includes is the file's first include line.
+  const forwardIncludes = ["FoveatedRenderingKeywords.hlsl", "RenderingLayers.hlsl", "Fog.hlsl", "ProbeVolumeVariants.hlsl", "DOTS.hlsl", "LitInput.hlsl", "LitForwardPass.hlsl"];
+  assertEqual(forward.lines, forwardIncludes.map((name) => packageLineWith(LIT, `/${name}"`)), "ForwardLit include lines");
   const view = neighborhood(graph, LIT, { down: 1, up: 0, focusLines: new Set(forward.lines) });
-  assertEqual(columnFiles(graph, view, 1).map(short), [
-    "FoveatedRenderingKeywords.hlsl", "RenderingLayers.hlsl", "Fog.hlsl", "ProbeVolumeVariants.hlsl", "DOTS.hlsl", "LitInput.hlsl", "LitForwardPass.hlsl",
-  ], "Lit.shader ForwardLit column 1");
+  assertEqual(columnFiles(graph, view, 1).map(short), forwardIncludes, "Lit.shader ForwardLit column 1");
 
   // Each pass is its own preprocessing: LitInput.hlsl is a first inclusion in every pass.
   for (const pass of passes) {
@@ -183,32 +213,40 @@ const buildMs = performance.now() - started;
 // ---- preprocessing-order tree ----
 {
   const tree = includeTree(graph, LIGHTING);
-  assertEqual(tree.children.get(LIGHTING)!.map((entry) => [short(entry.fileId), entry.line, entry.first]), [
-    ["BRDF.hlsl", 4, true],
-    ["Debugging3D.hlsl", 5, true],
-    ["GlobalIllumination.hlsl", 6, false],
-    ["RealtimeLights.hlsl", 7, false],
-    ["AmbientOcclusion.hlsl", 8, false],
-    ["DBuffer.hlsl", 9, true],
-  ], "Lighting.hlsl tree: guards make lines 6–8 empty");
-  const gi = tree.children.get(LIGHTING)![2]!;
+  const empty = new Set(["GlobalIllumination.hlsl", "RealtimeLights.hlsl", "AmbientOcclusion.hlsl", "Macros.hlsl"]);
+  assertEqual(tree.children.get(LIGHTING)!.map((entry) => [short(entry.fileId), entry.line, entry.first]),
+    rawIncludes(LIGHTING).map(([name, line]) => [name, line, !empty.has(name)]), "Lighting.hlsl tree: guards make four include lines empty");
+  const gi = tree.children.get(LIGHTING)!.find((entry) => short(entry.fileId) === "GlobalIllumination.hlsl")!;
   assert(gi.firstAt.parent !== LIGHTING, "GlobalIllumination.hlsl first comes in below Debugging3D.hlsl");
   const firsts = [...tree.children.values()].flat().filter((entry) => entry.first).length;
-  assertEqual(firsts, 71, "every file of the closure is first included once");
+  assertEqual(firsts, rawReach(LIGHTING).size - 1, "every file of the closure is first included once");
+
+  // The links whose include line expands the file: what the graph marks as not empty.
+  const expanding = expandingLinks(tree);
+  assert(!expanding.has(linkKey(LIGHTING, `${URP}RealtimeLights.hlsl`)), "Lighting.hlsl → RealtimeLights.hlsl is an empty line");
+  assert(expanding.has(linkKey(LIGHTING, `${URP}BRDF.hlsl`)), "Lighting.hlsl → BRDF.hlsl expands");
+  const cg = "<BUILTIN>/UnityCG.cginc";
+  const cgExpanding = expandingLinks(includeTree(graph, cg));
+  assert(cgExpanding.has(linkKey(cg, "<BUILTIN>/UnityShaderVariables.cginc")), "UnityCG.cginc expands UnityShaderVariables.cginc although the link is redundant");
+  assert(!cgExpanding.has(linkKey("<BUILTIN>/UnityShaderUtilities.cginc", "<BUILTIN>/UnityShaderVariables.cginc")), "UnityShaderUtilities.cginc meets UnityShaderVariables.cginc already in");
+  assert(includesOf(graph, cg).find((link) => link.target === "<BUILTIN>/UnityShaderVariables.cginc")!.redundant, "UnityCG.cginc → UnityShaderVariables.cginc is redundant");
 }
 
-// ---- paths: why Random.hlsl is in Lit.shader (a 17-step chain) ----
+// ---- paths: why Random.hlsl is in Lit.shader ----
 {
-  const chain = [
-    LIT, "<URP>/Shaders/LitMetaPass.hlsl", `${URP}UniversalMetaPass.hlsl`, `${URP}MetaInput.hlsl`, LIGHTING,
-    `${URP}Debug/Debugging3D.hlsl`, `${URP}GlobalIllumination.hlsl`, `${URP}RealtimeLights.hlsl`, `${URP}Shadows.hlsl`,
-    `${URP}Core.hlsl`, `${URP}ShaderVariablesFunctions.hlsl`, `${URP}Debug/DebuggingCommon.hlsl`,
-    "<CORE>/ShaderLibrary/DebugMipmapStreaming.hlsl", "<CORE>/ShaderLibrary/Debug.hlsl", "<CORE>/ShaderLibrary/Color.hlsl",
-    "<CORE>/ShaderLibrary/ACES.hlsl", "<CORE>/ShaderLibrary/Common.hlsl", "<CORE>/ShaderLibrary/Random.hlsl",
-  ];
+  // The chain the preprocessor takes: from Random.hlsl up the files that first brought each in.
+  const target = "<CORE>/ShaderLibrary/Random.hlsl";
+  const firstAt = new Map<string, string>();
+  for (const entries of includeTree(graph, LIT).children.values()) {
+    for (const entry of entries) if (entry.first) firstAt.set(entry.fileId, entry.firstAt.parent);
+  }
+  const chain = [target];
+  while (chain[0] !== LIT && firstAt.has(chain[0]!)) chain.unshift(firstAt.get(chain[0]!)!);
+  assert(chain[0] === LIT && chain.length > 2, `Random.hlsl comes into Lit.shader through other files (${chain.length})`);
   for (const reduced of [false, true]) {
-    const paths = pathsBetween(graph, LIT, chain[chain.length - 1]!, reduced);
+    const paths = pathsBetween(graph, LIT, target, reduced);
     for (const fileId of chain) assert(paths.nodes.has(fileId), `path to Random.hlsl passes ${short(fileId)}`);
+    if (reduced) continue;
     for (let i = 1; i < chain.length; i += 1) {
       assert(paths.links.some((link) => link.source === chain[i - 1] && link.target === chain[i]), `path link ${short(chain[i - 1]!)} → ${short(chain[i]!)}`);
     }
@@ -222,7 +260,7 @@ const buildMs = performance.now() - started;
   const snapshot = (g: IncludeGraph): string => JSON.stringify({
     view: [...neighborhood(g, LIGHTING, { down: 3, up: 3 }).columns],
     tree: [...includeTree(g, LIT).children],
-    implied: [...g.includes.values()].flat().filter((link) => link.implied).map((link) => `${link.source}>${link.target}`),
+    redundant: [...g.includes.values()].flat().filter((link) => link.redundant).map((link) => `${link.source}>${link.target}`),
   });
   assertEqual(snapshot(again), snapshot(graph), "same input, same output");
 }
@@ -244,9 +282,9 @@ const buildMs = performance.now() - started;
       edge("<URP>/u.hlsl", "<URP>/missing.hlsl", 4),
     ],
   });
-  const implied = (s: string, t: string) => includesOf(g, `<URP>/${s}.hlsl`).find((link) => link.target === `<URP>/${t}.hlsl`)!.implied;
-  assert(!implied("u", "a") && !implied("u", "b"), "a and b include each other: neither link of u is implied");
-  assert(implied("u", "c"), "u → c is implied through a");
+  const redundant = (s: string, t: string) => includesOf(g, `<URP>/${s}.hlsl`).find((link) => link.target === `<URP>/${t}.hlsl`)!.redundant;
+  assert(!redundant("u", "a") && !redundant("u", "b"), "a and b include each other: neither link of u is redundant");
+  assert(redundant("u", "c"), "u → c is redundant through a");
   assertEqual(includesOf(g, "<URP>/u.hlsl").find((link) => link.target === "<URP>/c.hlsl")!.lines, [3, 9], "two lines, one link");
   assertEqual(includesOf(g, "<URP>/u.hlsl").length, 3, "a target that is not a file is dropped");
   const view = neighborhood(g, "<URP>/a.hlsl", { down: 6, up: 6 });
@@ -284,22 +322,34 @@ let structureMs = 0;
   };
   for (const name of [LIT, LIGHTING, "<CORE>/ShaderLibrary/Common.hlsl", "<URP>/ShaderLibrary/Core.hlsl"]) {
     const view = neighborhood(graph, name, { down: DEFAULT_INCLUDES_DEPTH, up: DEFAULT_INCLUDERS_DEPTH });
-    const layout = layoutNeighborhood(graph, view, { groupFolders: true, showImplied: true, openGroups: new Set(), fullGroups: new Set(), measure });
+    const layout = layoutNeighborhood(graph, view, { groupFolders: true, showRedundant: true, openGroups: new Set(), fullGroups: new Set(), measure });
     assertEqual(overlaps(layout), [], `${name}: neighbourhood rows do not overlap`);
     // With folders grouped the first view stays small: at most 70 cells (three include
     // columns open Core.hlsl with 62).
     if (!name.includes("Common")) assert(layout.rows.length <= 70, `${name}: at most 70 cells at first (${layout.rows.length})`);
   }
 
-  const options = { side: "down" as const, direction: "LR" as const, showImplied: false, groupFolders: false, openFolders: new Set<string>(), measure };
+  const options = { side: "down" as const, direction: "LR" as const, groupFolders: false, openFolders: new Set<string>(), measure };
   // The first layout pays for warming up; the 16 ms budget is about the next ones.
   const lit = layoutStructure(graph, LIT, options);
   const started = performance.now();
   for (let i = 0; i < 5; i += 1) layoutStructure(graph, LIT, options);
   structureMs = (performance.now() - started) / 5;
-  assertEqual([lit.subgraph.nodes.size, lit.subgraph.links.length], [99, 137], "Lit structure: 99 files, 137 links reduced");
+  const raw = rawClosure(LIT);
+  assertEqual([lit.subgraph.nodes.size, lit.subgraph.links.length], [raw.nodes, raw.links], "Lit structure: the closure's files and links");
+  assertEqual(lit.edges.filter((edge) => !edge.redundant).length, raw.reduced, "Lit structure: the reduction is laid out, the rest drawn over it");
   assertEqual(overlaps(lit), [], "Lit structure rows do not overlap");
-  assertEqual(layoutStructure(graph, LIT, { ...options, showImplied: true }).subgraph.links.length, 175, "Lit structure with implied links: 175");
+  // Redundant links take no part in the layout (it has no option for them): they are
+  // drawn afterwards. Every edge leaves its source's right border and enters its
+  // target's left border at mid-height, whatever bend points dagre made.
+  assert(lit.edges.some((edge) => edge.redundant), "Lit structure has redundant links to draw over the layout");
+  const mid = ROW_HEIGHT / 2;
+  for (const edge of lit.edges) {
+    const from = lit.rowByKey.get(edge.from)!;
+    const to = lit.rowByKey.get(edge.to)!;
+    assert(edge.path.startsWith(`M${from.x + from.width},${from.y + mid} `), `${edge.key}: leaves the right border`);
+    assert(edge.path.endsWith(` ${to.x},${to.y + mid}`), `${edge.key}: enters the left border`);
+  }
   const tb = layoutStructure(graph, LIT, { ...options, direction: "TB", groupFolders: true });
   assertEqual(overlaps(tb), [], "Lit structure, top to bottom with folder boxes: rows do not overlap");
   assert(tb.boxes.length > 0, "folder boxes are drawn");
@@ -316,7 +366,7 @@ let structureMs = 0;
     }
   }
   const forward = layoutStructure(graph, LIT, { ...options, focusLines: new Set(shaderPasses(structureRows(LIT), includesOf(graph, LIT).flatMap((link) => link.lines))[0]!.lines) });
-  assert(forward.subgraph.nodes.size < 99 && forward.subgraph.nodes.size > 10, `one Pass draws fewer files (${forward.subgraph.nodes.size})`);
+  assert(forward.subgraph.nodes.size < raw.nodes && forward.subgraph.nodes.size > 10, `one Pass draws fewer files (${forward.subgraph.nodes.size})`);
   const common = layoutStructure(graph, "<CORE>/ShaderLibrary/Common.hlsl", { ...options, side: "up", groupFolders: true });
   assert(common.subgraph.nodes.size > STRUCTURE_COLLAPSE_LIMIT && common.collapsed, `Common.hlsl includers start with closed folders (${common.subgraph.nodes.size} files)`);
   assert(common.rows.length < 80, `closed folders keep the rows few (${common.rows.length})`);

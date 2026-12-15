@@ -2,7 +2,7 @@
 // Two views: the neighbourhood (columns around the focus, `neighbor-layout.ts`) and the whole
 // structure on one side (dagre layers, `structure-layout.ts`, loaded on first use). Rows look
 // like the IDE's file tree, curves are includes.
-// Pointer: drag to pan, wheel to zoom, click to select, double-click to center a file,
+// Pointer: drag to pan, wheel or two-finger pinch to zoom, click to select, double-click to center a file,
 // right-click for its menu. Keyboard on the canvas: arrows move the selection, Enter
 // centers it, Space opens or closes its next column (or folder), Alt+←/→ go through the
 // history, Escape clears the paths, then the selection.
@@ -20,8 +20,11 @@ import {
 import {
   FOLDER_GROUP_LIMIT,
   MAX_NEIGHBOR_DEPTH,
+  expandingLinks,
+  includeTree,
   includersOf,
   includesOf,
+  linkKey,
   neighborhood,
   pathsBetween,
   shaderPasses,
@@ -202,7 +205,7 @@ export function mountGraphView(
     el.setAttribute("aria-label", label);
     return el;
   };
-  const impliedToggle = toggle(t("toggle.implied"), t("toggle.implied.title"));
+  const redundantToggle = toggle(t("toggle.redundant"), t("toggle.redundant.title"));
   const groupsToggle = toggle(t("toggle.groups"), t("toggle.groups.title", { limit: FOLDER_GROUP_LIMIT }));
 
   const zoomOut = button("shader-refgraph-tool", t("zoom.out"), icon(Minus));
@@ -216,7 +219,7 @@ export function mountGraphView(
 
   toolbar.append(
     backButton, forwardButton, crumbs, spacer, viewSwitch.el, passSelect,
-    upStepper.el, downStepper.el, sideSwitch.el, directionSwitch.el, impliedToggle, groupsToggle, zoomGroup,
+    upStepper.el, downStepper.el, sideSwitch.el, directionSwitch.el, redundantToggle, groupsToggle, zoomGroup,
   );
 
   const canvas = document.createElement("div");
@@ -396,7 +399,6 @@ export function mountGraphView(
       void structureClient.layout(focus, {
         side: settings.structureSide,
         direction: settings.direction,
-        showImplied: settings.structureImplied,
         groupFolders: settings.structureGroupFolders,
         focusLines: settings.structureSide === "down" ? focusLines() : undefined,
         openFolders: new Set([...openGroups].filter((key) => key.startsWith("s|")).map((key) => key.slice(2))),
@@ -421,7 +423,7 @@ export function mountGraphView(
     });
     layout = layoutNeighborhood(graph, view, {
       groupFolders: settings.groupFolders,
-      showImplied: settings.showImplied,
+      showRedundant: settings.showRedundant,
       openGroups,
       fullGroups,
       measure,
@@ -431,10 +433,27 @@ export function mountGraphView(
     draw(recenter, view.columns, view.hiddenDown, view.hiddenUp);
   }
 
+  // How the preprocessor expands the focus (include guards assumed): the links whose
+  // include line brings their file in, and where each file comes in first.
+  function expansionOf(): { expanding: Set<string>; firstAt: Map<string, { parent: string; line: number }> } {
+    const tree = includeTree(graph, focus, focusLines());
+    const firstAt = new Map<string, { parent: string; line: number }>();
+    for (const entries of tree.children.values()) {
+      for (const entry of entries) if (!firstAt.has(entry.fileId)) firstAt.set(entry.fileId, entry.firstAt);
+    }
+    return { expanding: expandingLinks(tree), firstAt };
+  }
+  let expansion: ReturnType<typeof expansionOf> = { expanding: new Set(), firstAt: new Map() };
+
   function draw(recenter: Recenter, columns: Map<string, number> | null, hiddenDown: Map<string, number>, hiddenUp: Map<string, number>): void {
     if (!layout) return;
     if (selected && !layout.rowByKey.has(selected)) selected = null;
     syncTree();
+    expansion = expansionOf();
+    // The include order only reads from the focus outwards: the includes side.
+    const includesSide = (fromKey: string): boolean => settings.view === "structure"
+      ? settings.structureSide === "down"
+      : (layout!.rowByKey.get(fromKey)?.column ?? -1) >= 0;
 
     // Folder boxes (structure view).
     boxesLayer.replaceChildren(...layout.boxes.map((box) => {
@@ -450,16 +469,49 @@ export function mountGraphView(
       return el;
     }));
 
-    // Edges.
+    // Edges: redundant ones first, under the rest. An include line that only meets a file
+    // already brought in (empty under its guard) is faint, with where the file came in.
     edgesGroup.replaceChildren();
-    for (const edge of layout.edges) {
+    for (const edge of [...layout.edges].sort((a, b) => Number(b.redundant) - Number(a.redundant))) {
       const path = document.createElementNS(SVG_NS, "path");
       path.setAttribute("d", edge.path);
       path.setAttribute("marker-end", `url(#${markerId})`);
-      path.setAttribute("class", `shader-refgraph-edge${edge.implied ? " is-implied" : ""}`);
+      path.setAttribute("class", "shader-refgraph-edge");
+      path.classList.toggle("is-redundant", edge.redundant);
       path.dataset.from = edge.from;
       path.dataset.to = edge.to;
+      path.dataset.links = edge.links.join("\u0001");
+      if (edge.redundant) path.dataset.redundant = "1";
+      if (includesSide(edge.from) && !edge.links.some((key) => expansion.expanding.has(key))) {
+        path.classList.add("is-empty");
+        const target = edge.links[0]!.split("\u0000")[1]!;
+        const at = expansion.firstAt.get(target);
+        if (at) {
+          const title = document.createElementNS(SVG_NS, "title");
+          title.textContent = t("tree.again", { file: fileName(at.parent), line: at.line });
+          path.appendChild(title);
+        }
+      }
       edgesGroup.appendChild(path);
+      // The include line at the end of a structure-view redundant link from the focus,
+      // as the neighbourhood view numbers its first column.
+      if (settings.view === "structure" && edge.redundant && edge.from === focus && edge.line) {
+        const to = layout.rowByKey.get(edge.to)!;
+        const label = document.createElementNS(SVG_NS, "text");
+        label.setAttribute("class", "shader-refgraph-edge-line");
+        if (settings.direction === "LR") {
+          label.setAttribute("x", String(to.x - 10));
+          label.setAttribute("y", String(to.y + ROW_HEIGHT / 2 - 5));
+          label.setAttribute("text-anchor", "end");
+        } else {
+          label.setAttribute("x", String(to.x + to.width / 2 + 6));
+          label.setAttribute("y", String(to.y - 6));
+        }
+        label.textContent = `:${edge.line}`;
+        label.dataset.from = edge.from;
+        label.dataset.redundant = "1";
+        edgesGroup.appendChild(label);
+      }
     }
 
     // Rows, kept by key so a file that stays slides to its new place.
@@ -492,6 +544,7 @@ export function mountGraphView(
     applyPaths();
     applySelection();
     syncToolbar();
+    applyRedundant();
 
     if (recenter === "focus") centerFocus();
     else if (recenter === "auto") {
@@ -514,6 +567,9 @@ export function mountGraphView(
       el.classList.toggle("is-in-group", row.inGroup);
       el.title = file.displayPath;
       el.append(buildTreeItemContent(file.name, fileGlyphKind(file.name), row.line ? `:${row.line}` : ""));
+      // Column +1 numbers the focus's include lines; one that meets a file already in is empty.
+      el.classList.toggle("is-empty-include", settings.view === "neighbors" && row.column === 1 && !!row.line
+        && !expansion.expanding.has(linkKey(focus, row.fileId)));
       if (settings.view !== "neighbors") return;
       const opened = row.column > 0 && expandedDown.has(row.fileId);
       const openedUp = row.column < 0 && expandedUp.has(row.fileId);
@@ -575,11 +631,35 @@ export function mountGraphView(
 
   // ---- paths (structure view) ----
   function pathsFor(target: string): Subgraph | null {
-    const reduced = !settings.structureImplied;
     const found = settings.structureSide === "down"
-      ? pathsBetween(graph, focus, target, reduced)
-      : pathsBetween(graph, target, focus, reduced);
+      ? pathsBetween(graph, focus, target, false)
+      : pathsBetween(graph, target, focus, false);
     return found.nodes.size > 0 ? found : null;
+  }
+
+  // The path the preprocessor actually takes to the target: from the target up the
+  // files that first brought each one in, to the focus (includes side only).
+  function firstPathLinks(target: string): Set<string> {
+    const links = new Set<string>();
+    if (settings.structureSide !== "down") return links;
+    for (let fileId = target, guard = 0; fileId !== focus && guard < graph.files.size; guard += 1) {
+      const at = expansion.firstAt.get(fileId);
+      if (!at) break;
+      links.add(linkKey(at.parent, fileId));
+      fileId = at.parent;
+    }
+    return links;
+  }
+
+  // Structure view: redundant links are drawn when the toggle is on, and always for the
+  // focus and the selected file (their own include lines).
+  function applyRedundant(): void {
+    const structure = settings.view === "structure";
+    for (const el of edgesGroup.querySelectorAll<SVGElement>("[data-redundant]")) {
+      const from = el.dataset.from;
+      const on = !structure || settings.structureRedundant || from === focus || (!!selected && from === selected);
+      el.classList.toggle("is-off", !on);
+    }
   }
 
   function applyPaths(): void {
@@ -589,8 +669,10 @@ export function mountGraphView(
     if (on) for (const fileId of pathGraph!.nodes) rows.add(layout!.rowOfFile.get(fileId) ?? "");
     for (const [key, el] of rowElements) el.classList.toggle("is-path", rows.has(key));
     const pairs = new Set(on ? pathGraph!.links.map((link) => `${layout!.rowOfFile.get(link.source)}\u0000${layout!.rowOfFile.get(link.target)}`) : []);
+    const first = on && pathTarget ? firstPathLinks(pathTarget) : new Set<string>();
     for (const path of edgesGroup.querySelectorAll<SVGPathElement>("path")) {
       path.classList.toggle("is-path", pairs.has(`${path.dataset.from}\u0000${path.dataset.to}`));
+      path.classList.toggle("is-first-path", on && (path.dataset.links ?? "").split("\u0001").some((key) => first.has(key)));
     }
     clearPathButton.hidden = !on;
   }
@@ -629,6 +711,7 @@ export function mountGraphView(
       for (const path of edgesGroup.querySelectorAll("path")) path.classList.remove("is-active");
     }
     canvas.classList.toggle("has-selection", !!selected);
+    applyRedundant();
     for (const [key, el] of rowElements) {
       el.classList.toggle("is-selected", key === selected);
       el.classList.toggle("is-linked", linked.has(key));
@@ -680,7 +763,7 @@ ${t("crumbs.find")}`;
     downStepper.more.disabled = settings.down >= MAX_NEIGHBOR_DEPTH;
     // A Pass narrows the includes side only.
     passSelect.disabled = structure && settings.structureSide === "up";
-    impliedToggle.setAttribute("aria-pressed", String(structure ? settings.structureImplied : settings.showImplied));
+    redundantToggle.setAttribute("aria-pressed", String(structure ? settings.structureRedundant : settings.showRedundant));
     groupsToggle.setAttribute("aria-pressed", String(structure ? settings.structureGroupFolders : settings.groupFolders));
     canvas.dataset.view = settings.view;
     canvas.setAttribute("aria-label", t("canvas.aria", { file: file.name }));
@@ -704,7 +787,7 @@ ${t("crumbs.find")}`;
       summary = t("status.summary", {
         file: fileName(focus),
         includes: includes.length,
-        needed: includes.filter((link) => !link.implied).length,
+        needed: includes.filter((link) => !link.redundant).length,
         includers: includersOf(graph, focus).length,
         visible: layout ? layout.rowOfFile.size : 0,
       });
@@ -914,9 +997,17 @@ ${t("crumbs.find")}`;
   upStepper.more.addEventListener("click", () => changeSettings({ up: settings.up + 1 }));
   downStepper.less.addEventListener("click", () => changeSettings({ down: settings.down - 1 }));
   downStepper.more.addEventListener("click", () => changeSettings({ down: settings.down + 1 }));
-  impliedToggle.addEventListener("click", () => changeSettings(settings.view === "structure"
-    ? { structureImplied: !settings.structureImplied }
-    : { showImplied: !settings.showImplied }));
+  // The structure layout leaves redundant links out, so its toggle only shows them.
+  redundantToggle.addEventListener("click", () => {
+    if (settings.view !== "structure") {
+      changeSettings({ showRedundant: !settings.showRedundant });
+      return;
+    }
+    settings.structureRedundant = !settings.structureRedundant;
+    applyRedundant();
+    syncToolbar();
+    syncOutward();
+  });
   groupsToggle.addEventListener("click", () => changeSettings(settings.view === "structure"
     ? { structureGroupFolders: !settings.structureGroupFolders }
     : { groupFolders: !settings.groupFolders }));
@@ -936,12 +1027,49 @@ ${t("crumbs.find")}`;
     target instanceof Element ? (target.closest<HTMLElement>(".shader-refgraph-node")?.dataset.key ?? null) : null;
 
   let drag: { id: number; x: number; y: number; vx: number; vy: number; moved: boolean } | null = null;
+  // Two fingers pinch: the graph point under their starting midpoint stays under
+  // their midpoint, as the wheel keeps the point under the mouse. A pinch replaces
+  // the pan of the first finger; the finger left after it does nothing until it lifts.
+  const touchPoints = new Map<number, { x: number; y: number }>();
+  let pinch: { distance: number; scale: number; worldX: number; worldY: number } | null = null;
+  const pinchGeometry = (): { distance: number; x: number; y: number } => {
+    const [a, b] = [...touchPoints.values()] as [{ x: number; y: number }, { x: number; y: number }];
+    const rect = canvas.getBoundingClientRect();
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2 - rect.left, y: (a.y + b.y) / 2 - rect.top };
+  };
   canvas.addEventListener("pointerdown", (event) => {
+    if (event.pointerType === "touch") {
+      touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touchPoints.size === 2) {
+        if (drag && canvas.hasPointerCapture(drag.id)) canvas.releasePointerCapture(drag.id);
+        drag = null;
+        canvas.classList.remove("is-panning");
+        const start = pinchGeometry();
+        pinch = {
+          distance: Math.max(1, start.distance),
+          scale: viewport.scale,
+          worldX: (start.x - viewport.x) / viewport.scale,
+          worldY: (start.y - viewport.y) / viewport.scale,
+        };
+        return;
+      }
+      if (touchPoints.size > 2 || pinch) return;
+    }
     if (event.button !== 0) return;
     if (event.target instanceof Element && event.target.closest(".shader-refgraph-badge")) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, vx: viewport.x, vy: viewport.y, moved: false };
   });
   canvas.addEventListener("pointermove", (event) => {
+    if (touchPoints.has(event.pointerId)) touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch) {
+      if (touchPoints.size !== 2) return;
+      const now = pinchGeometry();
+      viewport.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, pinch.scale * now.distance / pinch.distance));
+      viewport.x = now.x - pinch.worldX * viewport.scale;
+      viewport.y = now.y - pinch.worldY * viewport.scale;
+      applyViewport();
+      return;
+    }
     if (!drag || drag.id !== event.pointerId) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
@@ -956,6 +1084,8 @@ ${t("crumbs.find")}`;
     applyViewport();
   });
   const endDrag = (event: PointerEvent): void => {
+    touchPoints.delete(event.pointerId);
+    if (pinch && touchPoints.size === 0) pinch = null;
     if (!drag || drag.id !== event.pointerId) return;
     const moved = drag.moved;
     drag = null;

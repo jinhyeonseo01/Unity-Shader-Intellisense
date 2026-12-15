@@ -11,3 +11,5 @@
 *.sln
 /Assets/DefineProbeGenerated/
 /Assets/DefineProbeGenerated.meta
+/Assets/TemplateCheck/
+/Assets/TemplateCheck.meta

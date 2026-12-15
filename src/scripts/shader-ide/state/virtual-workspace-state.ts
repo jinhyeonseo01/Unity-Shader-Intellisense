@@ -1295,6 +1295,32 @@ export function createVirtualFile(
   return { ok: true, file };
 }
 
+/**
+ * Creates files that name each other, such as a template's .shader and the .hlsl
+ * files it includes. `build` gives the group's files for a main file name (the main
+ * file first). When a name is taken, the main name takes the first `_N` suffix at
+ * which every file of the group is free, so the includes between them stay right.
+ */
+export function createVirtualFileGroup(
+  state: VirtualWorkspaceState,
+  parentPath: string,
+  rawMainName: string,
+  build: (mainName: string) => ReadonlyArray<{ fileName: string; source: string }>,
+): { ok: true; files: VirtualWorkspaceFile[] } | { ok: false; reason: string } {
+  const baseName = normalizeSegment(String(rawMainName || "").trim());
+  if (!baseName) return { ok: false, reason: "File name is empty." };
+  const parent = normalizeFolderPath(parentPath || state.selectedFolderPath || state.rootPath);
+  if (!state.folders.has(parent)) return { ok: false, reason: "Parent folder does not exist." };
+  const { stem, ext } = splitFilename(baseName);
+  for (let i = 0; i <= 9999; i += 1) {
+    const group = build(i === 0 ? `${stem || "untitled"}${ext}` : `${stem || "untitled"}_${i}${ext}`)
+      .map((file) => ({ path: normalizeFilePath(`${parent}/${normalizeSegment(file.fileName)}`), source: file.source }));
+    if (group.some((file) => fileExistsAtPath(state, file.path))) continue;
+    return { ok: true, files: group.map((file) => createFileRecord(state, file.path, file.source)) };
+  }
+  return { ok: false, reason: "No free file name." };
+}
+
 export function renameVirtualFile(
   state: VirtualWorkspaceState,
   fileId: string,
