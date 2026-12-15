@@ -19,6 +19,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 | 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. 본문 없는 함수 선언(프로토타입)은 `prototype`으로 표시하고, 같은 시그니처의 정의가 있으면 호출·정의 이동·오버로드 목록(`functionOverloads`)은 정의를 쓴다. URP `*.deprecated.hlsl`이 다른 파일의 함수를 미리 선언하기 때문이다. intrinsic과 객체 메서드는 데이터 표다 |
 | ShaderLab | `shaderlab/shaderlab-structure.ts`, `shaderlab-outline.ts` | `.shader`의 SubShader·Pass 범위와 프로그램 블록, 태그 중에서는 Pass의 `LightMode`만 찾는다(Stencil 블록 안의 `Pass`는 Pass가 아니다). Pass 이름은 `Name`, 없으면 `Pass N`, 한 SubShader에서 같은 이름의 n번째는 `#n`. 목록에 보이는 라벨은 `passListLabel` 하나가 만든다. 완전한 ShaderLab 파서는 없다 |
 | 서비스 | `services/services.ts`, `file-view.ts`, `semantic-tokens.ts`, `signature-help.ts`, `argument-type.ts` | 위치 질의(정의·참조·hover), 파일 뷰, 시그니처 도움말, 인자 타입 |
+| 언어 서비스 | `language-service/language-service.ts`, `completion.ts`, `diagnostics.ts`, `document-symbols.ts`, `profile.ts` | 편집기가 부르는 입구(아래 §2 끝). 문서를 받아 파일 ID·1부터 세는 줄·열로 질의에 답한다 |
 
 **심볼 ID**(바인더): 위치를 넣지 않아서 편집해도 같다.
 
@@ -46,9 +47,11 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 **워크스페이스 파일**(`unit/workspace-analyzer.ts`): 전처리기는 include를 동기로 읽는데 브라우저에서는 패키지 원문이 네트워크로 온다. 그래서 전처리 → 못 읽은 include 모으기 → 받아 오기를 include 닫힘이 찰 때까지 되풀이한다. `.shader`는 커서가 있는 Pass(없으면 첫 Pass) 하나, `.hlsl`은 플랫폼 define과 함께 혼자 분석한다.
 
+**언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 것을 부를 것이다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 문서 하나가 바뀌면 분석 결과 캐시를 모두 비운다. 어느 단위든 그 문서를 include할 수 있어서다. 질의: 정의, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트.
+
 ## 3. 키워드 프로파일
 
-프로파일 = **선택한 키워드 + 분석 문맥(호스트 `.shader`·Pass)**. 프로파일과 출처는 `bootstrap/index-v5-bridge.ts` `resolveProfile()` 한 곳에서 정한다.
+프로파일 = **선택한 키워드 + 분석 문맥(호스트 `.shader`·Pass)**. 프로파일과 출처(색인 또는 분석)의 규칙은 `language-service/profile.ts` `resolveProfile()` 한 곳에 있다: 색인은 패키지 파일마다 한 프로파일(키워드 없음, 색인 문맥)만 담으므로, 질의의 프로파일이 정확히 그것일 때만 색인이 답한다. 사이트에서는 `bootstrap/index-v5-bridge.ts` `resolveProfile()`이 색인 unit의 문맥을 읽어 이 규칙을 부른다.
 
 - 키워드 그룹은 `#pragma`에서 읽는다(`profile/build-profile.ts`). 한 그룹은 한 번에 하나만 켜진다(`profile/keyword-selection.ts` `toggleKeyword`, 배타 관계는 `keywords.json`의 `exclusive`).
 - 색인은 프로파일 비트로 변형을 담는다: 비트 0 = 키워드 없음(기본 변형), 비트 k = 키워드 k 하나만 켬. 생성기는 Pass 단위마다 키워드 없이 한 번, 선언한 키워드마다 한 번씩 분석한다.

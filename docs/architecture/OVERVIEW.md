@@ -25,7 +25,7 @@ public/generated/v5/<버전>-<digest>/ ───────▶│  bootstrap/in
    manifest · units · xref · search ...  fetch│   ├ 패키지 파일 + 기본 프로파일 → Index v5 │
 release/index-v5/ (배포용 사본, git)         │   └ 그 밖(키워드, 워크스페이스) → 워커     │
                                             │ 분석 워커 worker/analysis-v5-worker.ts  │
-                                            │   analysis-core를 import (같은 코드)     │
+                                            │   analysis-core 언어 서비스의 어댑터      │
                                             └──────────────────────────────────────┘
 ```
 
@@ -38,7 +38,7 @@ release/index-v5/ (배포용 사본, git)         │   └ 그 밖(키워드, �
 | 경로 | 내용 |
 |---|---|
 | `Packages/` | Unity 내장 셰이더 패키지(URP, Core, universal-config)와 출처 기록 `UNITY_PACKAGE_SOURCE.json`. 내장 CGIncludes는 `<BUILTIN>` |
-| `src/analysis-core/` | 분석 코어. `text/` `lexer/` `preprocess/` `hlsl/` `bind/` `types/` `shaderlab/` `profile/` `unit/` `services/` `index-client/` |
+| `src/analysis-core/` | 분석 코어. `text/` `lexer/` `preprocess/` `hlsl/` `bind/` `types/` `shaderlab/` `profile/` `unit/` `services/` `language-service/` `index-client/` |
 | `src/scripts/shader-ide/` | IDE 화면. `bootstrap.ts`(마운트), `bootstrap/`(컨트롤러), `ui/`(DOM), `state/`(상태·저장), `workspace/`(워크스페이스 기능), `viewer/`(진행 표시·메뉴), `language/`(Monarch·카탈로그), `worker/`(분석 워커), `docs/`(도움말) |
 | `src/scripts/reference-graph/` | Graph 페이지 |
 | `src/scripts/shared/` | IDE와 Graph가 함께 쓰는 것: 우클릭 메뉴, lucide 아이콘, Monaco 로더, fetch, 클립보드 |

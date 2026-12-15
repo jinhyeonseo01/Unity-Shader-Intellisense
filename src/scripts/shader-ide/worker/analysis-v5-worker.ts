@@ -1,44 +1,27 @@
 /// <reference lib="webworker" />
-// Analysis worker for editable workspace files, running the new
-// analysis core (WorkspaceAnalyzer). Package include sources are fetched from
-// the Index v5 `sources/` folder; workspace sources come from the editor.
+// Analysis worker: the site's adapter over the engine's language service
+// (analysis-core/language-service). It serves the service package sources and
+// index data from the Index v5 folder, turns each request into a service
+// call, and reports how far the sources a request waits for have loaded.
 //
-// Request:  { id, method, fileId, text?, line?, col?, workspace?, keywords? }
-//           Workspace files, at a position: "definition" | "references" | "hover" | "signature" | "completion".
-//           Workspace files, whole file: "outline" (diagnostics come with "fileView").
-//           Any file, whole file: "fileView" (semantic tokens, inactive ranges and spans of
-//           one profile; a .shader merges every pass).
-//           Package files: "packageDefinition" | "packageHover" | "packageReferences" | "packageOutline".
-//           Any file: "keywordContext" (keywords declared by the file's units).
-//           Package header: "analysisHost" (the passes of the host shader that include it,
-//           the auto pass and the pass it is analyzed in; false when no host pass analyzes it).
-//           `workspace` is the current [fileId, text] list of all workspace files, so that
-//           includes between workspace files resolve and edits invalidate dependents.
-//           `keywords` is the selected keyword profile (default: none); `host` the host shader
-//           and pass a package header is analyzed in, when it is not the index's own.
+// Request:  { id, method, fileId, text?, line?, col?, workspace?, keywords?, host? }
+//           At a position: "definition" | "references" | "hover" | "signature" | "completion".
+//           Whole file: "outline" | "fileView" (semantic tokens, inactive ranges and spans of
+//           one profile; a workspace file's view carries its diagnostics) | "keywordContext"
+//           (keywords declared by the file's units) | "analysisHost" (the passes a header or
+//           .shader can be analyzed in; false when no host pass analyzes it).
+//           `text` is a workspace file's editor text; `workspace` the current [fileId, text]
+//           list of all workspace files, so that includes between them resolve and edits
+//           invalidate dependents. `keywords` and `host` are the file's resolved profile.
 // Response: { id, ok, result } — positions are 1-based lines/columns.
 // While a request runs: { type: "progress", id, done, total } — package sources
 // loaded for it so far (total null when unknown).
 
-import { WorkspaceAnalyzer } from "../../../analysis-core/unit/workspace-analyzer";
 import { unitKey } from "../../../analysis-core/index-client/chunk";
-import type { UnitServices } from "../../../analysis-core/services/services";
-import type { Location } from "../../../analysis-core/preprocess/preprocessor";
-import { typeToString } from "../../../analysis-core/types/type";
-import { intrinsicNames } from "../../../analysis-core/types/builtins";
-import { methodNames } from "../../../analysis-core/types/builtin-signatures";
-import { SourceFile } from "../../../analysis-core/text/source-file";
-import { scanShaderStructure } from "../../../analysis-core/shaderlab/shaderlab-structure";
-import { shaderStructureOutline } from "../../../analysis-core/shaderlab/shaderlab-outline";
-import { parseKeywordGroups, type KeywordGroup } from "../../../analysis-core/profile/build-profile";
-import { PackageUnits, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../../../analysis-core/unit/package-units";
-import { passKey, type PassId } from "../../../analysis-core/unit/unity-pass-unit";
+import { LanguageService, type QueryProfile } from "../../../analysis-core/language-service/language-service";
+import type { AnalysisHost, PackageContext } from "../../../analysis-core/unit/package-units";
 import { analysisHostIncludes, isAnalysisHost } from "../../../analysis-core/unit/builtin-hosts";
-import { fileViewFromUnits, type FileView } from "../../../analysis-core/services/file-view";
-import { signatureHelp } from "../../../analysis-core/services/signature-help";
 import { decodeMacroDeclarations, type MacroDeclarationsJson, type MacroDeclarationTable } from "../../../analysis-core/profile/macro-declarations";
-
-const set4 = (n: number, letters: string) => letters.slice(0, n);
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -93,6 +76,35 @@ const loadPackageFiles = () => {
   return packageFilesPromise;
 };
 
+// Macro declaration sites of the package sources, the table the index was
+// built with; loaded before the first analysis so every analysis resolves
+// names that are off the same way.
+let declarations: MacroDeclarationTable | null = null;
+let declarationsPromise: Promise<void> | null = null;
+const loadDeclarations = () => {
+  declarationsPromise ??= base()
+    .then((root) => (root ? fetchIndex(`${root}macro-declarations.json`) : null))
+    .then((r) => (r?.ok ? r.json() : null))
+    .then((json: MacroDeclarationsJson | null) => {
+      if (json) declarations = decodeMacroDeclarations(json);
+    })
+    .catch(() => undefined);
+  return declarationsPromise;
+};
+
+// The analysis context of a package file's index unit.
+const contextCache = new Map<string, Promise<PackageContext | null>>();
+function unitContextOf(fileId: string): Promise<PackageContext | null> {
+  if (!contextCache.has(fileId)) {
+    contextCache.set(fileId, base()
+      .then((root) => (root ? fetchIndex(`${root}units/${unitKey(fileId)}.json`) : null))
+      .then((r) => (r?.ok ? r.json() : null))
+      .then((u: { context?: PackageContext } | null) => u?.context ?? null)
+      .catch(() => null));
+  }
+  return contextCache.get(fileId)!;
+}
+
 // ---- progress of source loading ----
 // A request waits mostly for package sources, fetched one include round after
 // another. Each request in flight counts the sources it still needs; for a
@@ -132,7 +144,7 @@ function includeClosure(roots: string[]): Set<string> {
 async function startSourceProgress(req: Request): Promise<void> {
   const progress: SourceProgress = { done: 0, pending: null, total: null };
   progressByRequest.set(req.id, progress);
-  if (req.fileId.startsWith("virtual:")) return;
+  if (isWorkspaceFile(req.fileId)) return;
   await loadPackageFiles();
   const context = await unitContextOf(req.fileId);
   if (!progressByRequest.has(req.id)) return; // already answered
@@ -146,37 +158,18 @@ async function startSourceProgress(req: Request): Promise<void> {
   postProgress(req.id, progress);
 }
 
-// Macro declaration sites of the package sources, the table the
-// index was built with; loaded before the first analysis so every analysis
-// resolves names that are off the same way. Also gives the position of a site
-// in a file the unit did not load.
-let declarations: MacroDeclarationTable | null = null;
-const declarationPositions = new Map<string, { line: number; col: number }>();
-let declarationsPromise: Promise<void> | null = null;
-const loadDeclarations = () => {
-  declarationsPromise ??= base()
-    .then((root) => (root ? fetchIndex(`${root}macro-declarations.json`) : null))
-    .then((r) => (r?.ok ? r.json() : null))
-    .then((json: MacroDeclarationsJson | null) => {
-      if (!json) return;
-      declarations = decodeMacroDeclarations(json);
-      for (const sites of declarations.values()) for (const d of sites) declarationPositions.set(`${d.fileId}:${d.start}`, { line: d.line, col: d.col });
-    })
-    .catch(() => undefined);
-  return declarationsPromise;
-};
+// ---- the language service ----
 
-// Workspace files as last reported by the editor (null: never reported).
-let workspaceTexts: Map<string, string> | null = null;
+const isWorkspaceFile = (fileId: string) => fileId.startsWith("virtual:");
 
-const analyzer = new WorkspaceAnalyzer({
+const service = new LanguageService({
+  ready: () => Promise.all([loadDeclarations(), loadPackageFiles()]).then(() => undefined),
   declarations: () => declarations,
-  exists: (fileId) => {
-    if (fileId.startsWith("virtual:")) return workspaceTexts ? workspaceTexts.has(fileId) : true;
-    return packageFiles ? packageFiles.has(fileId) : true;
-  },
+  // Workspace files are the service's documents; only package files are asked about.
+  exists: (fileId) => !isWorkspaceFile(fileId) && (packageFiles ? packageFiles.has(fileId) : true),
+  packageContext: (fileId) => (isWorkspaceFile(fileId) ? Promise.resolve(null) : unitContextOf(fileId)),
   fetchSource: async (fileId) => {
-    if (fileId.startsWith("virtual:")) return null; // workspace files arrive through setDocument
+    if (isWorkspaceFile(fileId)) return null;
     const root = await base();
     if (!root) return null;
     try {
@@ -188,373 +181,50 @@ const analyzer = new WorkspaceAnalyzer({
   },
 });
 
-// Analysis results by unit: `fileId` for .hlsl, `fileId@<pass program start line>` for .shader.
-const cache = new Map<string, { text: string; services: UnitServices }>();
+// Workspace files as last given to the service, with the version it has them at.
+const documents = new Map<string, { text: string; version: number }>();
+let nextVersion = 1;
 
-// .shader pass programs (each is its own translation unit), by file text.
-type PassProgram = { key: string; startLine: number };
-const passCache = new Map<string, { text: string; passes: PassProgram[] }>();
-function shaderPasses(fileId: string, text: string): PassProgram[] {
-  const cached = passCache.get(fileId);
-  if (cached?.text === text) return cached.passes;
-  const passes = scanShaderStructure(new SourceFile(fileId, text)).subShaders
-    .flatMap((sub) => sub.passes.flatMap((pass) => (pass.program ? [{ key: passKey({ subShader: sub.index, pass: pass.index }), startLine: pass.program.startLine }] : [])));
-  passCache.set(fileId, { text, passes });
-  return passes;
+function setText(fileId: string, text: string): void {
+  if (documents.get(fileId)?.text === text) return;
+  const version = nextVersion++;
+  documents.set(fileId, { text, version });
+  service.setDocument(fileId, text, version);
 }
-
-// The pass that owns `line` under the view pass (`lineOwner`), as its program start line.
-function unitLineOf(fileId: string, text: string | undefined, line: number, view: PassId | null): number {
-  if (!fileId.endsWith(".shader") || text === undefined) return line;
-  const owner = lineOwner(new SourceFile(fileId, text), line, view);
-  return shaderPasses(fileId, text).find((p) => p.key === owner)?.startLine ?? line;
-}
-
-// The pass a .shader's shared code shows as: the host the request names for the file itself.
-const viewOf = (req: Request): PassId | null => (req.host?.shader === req.fileId ? req.host.pass : null);
 
 // Apply the editor's workspace snapshot. The requested file's own text comes
-// with the request (it may be newer than the snapshot). Any change drops all
-// cached results, since any unit may include the changed file.
-function syncWorkspace(files: Array<[string, string]>, requestFileId: string): void {
-  const next = new Map(files);
-  let changed = workspaceTexts === null;
-  for (const [fileId, text] of next) {
-    if (fileId === requestFileId || workspaceTexts?.get(fileId) === text) continue;
-    analyzer.setDocument(fileId, text);
-    changed = true;
+// with the request (it may be newer than the snapshot).
+function syncDocuments(req: Request): void {
+  const own = isWorkspaceFile(req.fileId) && req.text !== undefined ? req.text : null;
+  if (!req.workspace) {
+    if (own !== null) setText(req.fileId, own);
+    return;
   }
-  for (const fileId of workspaceTexts?.keys() ?? []) {
+  const next = new Map(req.workspace);
+  if (own !== null) next.set(req.fileId, own);
+  for (const [fileId, text] of next) setText(fileId, text);
+  for (const fileId of [...documents.keys()]) {
     if (next.has(fileId)) continue;
-    analyzer.removeDocument(fileId);
-    changed = true;
-  }
-  workspaceTexts = next;
-  if (changed) cache.clear();
-}
-
-async function servicesFor(fileId: string, text: string | undefined, line: number, keywords: string[] = [], view: PassId | null = null): Promise<UnitServices | null> {
-  const unitLine = unitLineOf(fileId, text, line, view);
-  const key = `${fileId.endsWith(".shader") ? `${fileId}@${unitLine}` : fileId}|${keywords.join(",")}`;
-  const cached = cache.get(key);
-  if (cached && text !== undefined && cached.text === text) return cached.services;
-  if (text !== undefined) analyzer.setDocument(fileId, text);
-  await loadPackageFiles();
-  const analyzed = await analyzer.analyze(fileId, unitLine, { keywords });
-  if (!analyzed) return null;
-  cache.set(key, { text: text ?? "", services: analyzed.services });
-  return analyzed.services;
-}
-
-// Every unit of a file: one per .shader pass, else the file itself.
-async function allUnits(fileId: string, text: string | undefined, line: number, keywords: string[] = []): Promise<UnitServices[]> {
-  const passes = fileId.endsWith(".shader") && text !== undefined ? shaderPasses(fileId, text) : [{ startLine: line }];
-  const out: UnitServices[] = [];
-  for (const pass of passes) {
-    const services = await servicesFor(fileId, text, pass.startLine, keywords);
-    if (services) out.push(services);
-  }
-  return out;
-}
-
-function toPosition(services: UnitServices, loc: Location) {
-  const file = services.unit.result.files.get(loc.fileId);
-  if (!file) {
-    // A macro declaration site in a file the unit did not load.
-    const site = declarationPositions.get(`${loc.fileId}:${loc.start}`);
-    if (site) return { fileId: loc.fileId, line: site.line, col: site.col, length: Math.max(1, loc.end - loc.start) };
-    // Include targets the unit did not load open at their top.
-    return loc.start === 0 && loc.end === 0 ? { fileId: loc.fileId, line: 1, col: 1, length: 1 } : null;
-  }
-  const start = file.positionOf(loc.start);
-  return { fileId: loc.fileId, line: start.line, col: start.col, length: Math.max(1, loc.end - loc.start) };
-}
-
-function offsetOf(services: UnitServices, fileId: string, line: number, col: number): number | null {
-  const file = services.unit.result.files.get(fileId);
-  return file ? file.offsetOf({ line, col }) : null;
-}
-
-type OutlineRow = { symbolId: string; kind: string; name: string; line: number; col: number; length: number };
-
-// Top-level declarations of `fileId` in one analyzed unit (container-less
-// symbols and the file's own macros), keyed by position so that same-named
-// functions of different passes stay separate.
-function collectTopLevel(services: UnitServices, fileId: string, out: Map<string, OutlineRow>): void {
-  const file = services.unit.result.files.get(fileId);
-  if (!file) return;
-  const add = (symbolId: string, kind: string, name: string, loc: Location) => {
-    const p = file.positionOf(loc.start);
-    const key = `${p.line}:${p.col}`;
-    if (!out.has(key)) out.set(key, { symbolId, kind, name, line: p.line, col: p.col, length: loc.end - loc.start });
-  };
-  for (const s of services.unit.bound.symbols.values()) {
-    if (s.container === null && s.location.fileId === fileId) add(s.id, s.kind, s.name, s.location);
-  }
-  for (const m of services.unit.macros.symbols.values()) {
-    if (!m.predefined && m.location.fileId === fileId) add(m.id, "macro", m.name, m.location);
+    documents.delete(fileId);
+    service.removeDocument(fileId);
   }
 }
 
-const sortRows = (rows: OutlineRow[]) => rows.sort((a, b) => a.line - b.line || a.col - b.col);
-
-// .shader outline: SubShader / Pass structure plus the HLSL declarations of
-// every pass (each pass is its own translation unit).
-async function shaderOutline(fileId: string, text: string, keywords: string[]): Promise<OutlineRow[]> {
-  const source = new SourceFile(fileId, text);
-  const structure = scanShaderStructure(source);
-  const out = new Map<string, OutlineRow>();
-  for (const row of shaderStructureOutline(source, structure)) out.set(`${row.line}:${row.kind}`, row);
-  for (const sub of structure.subShaders) {
-    for (const pass of sub.passes) {
-      if (!pass.program) continue;
-      const services = await servicesFor(fileId, text, pass.program.startLine, keywords);
-      if (services) collectTopLevel(services, fileId, out);
-    }
+function handle(req: Request): Promise<unknown> {
+  const at = { line: req.line ?? 1, col: req.col ?? 1 };
+  const profile: QueryProfile = { keywords: req.keywords ?? [], host: req.host ?? null };
+  switch (req.method) {
+    case "definition": return service.definition(req.fileId, at, profile);
+    case "references": return service.references(req.fileId, at, profile);
+    case "hover": return service.hover(req.fileId, at, profile);
+    case "signature": return service.signatureHelp(req.fileId, at, profile);
+    case "completion": return service.completion(req.fileId, at, profile);
+    case "outline": return service.documentSymbols(req.fileId, profile);
+    case "fileView": return service.fileView(req.fileId, profile);
+    case "keywordContext": return service.keywordContext(req.fileId, profile);
+    case "analysisHost": return service.analysisHost(req.fileId, profile);
+    default: return Promise.resolve(null);
   }
-  return sortRows([...out.values()]);
-}
-
-// ---- package files under a keyword profile ----
-// The index holds the default profile only; for another keyword selection a
-// package file is re-analyzed in the same context the index used (its host
-// pass, its own passes, or standalone).
-const contextCache = new Map<string, Promise<PackageContext | null>>();
-function unitContextOf(fileId: string): Promise<PackageContext | null> {
-  if (!contextCache.has(fileId)) {
-    contextCache.set(fileId, base()
-      .then((root) => (root ? fetchIndex(`${root}units/${unitKey(fileId)}.json`) : null))
-      .then((r) => (r?.ok ? r.json() : null))
-      .then((u: { context?: PackageContext } | null) => u?.context ?? null)
-      .catch(() => null));
-  }
-  return contextCache.get(fileId)!;
-}
-
-// Units of a package file under a keyword set, in the context the index used
-// (shared with check:file-view). Null context: unknown file.
-const packageUnits = new PackageUnits(analyzer);
-async function packageUnitsFor(fileId: string, keywords: string[], host: AnalysisHost | null, line?: number): Promise<UnitServices[] | null> {
-  const context = await unitContextOf(fileId);
-  if (!context) return null;
-  await loadPackageFiles();
-  return packageUnits.unitsFor(fileId, context, keywords, line, host);
-}
-
-// File view: one profile's semantic tokens and inactive ranges,
-// from every unit of the file. Package files: the units of their index
-// context. Workspace files: every pass of a .shader, else the file.
-async function fileView(req: Request, keywords: string[]): Promise<(FileView & { diagnostics?: DiagnosticRow[] }) | null> {
-  if (!req.fileId.startsWith("virtual:")) {
-    const units = await packageUnitsFor(req.fileId, keywords, req.host ?? null);
-    return units ? fileViewFromUnits(units, req.fileId, viewOf(req)) : null;
-  }
-  // Workspace files also carry their diagnostics, so markers
-  // come from the same analysis, document version and profile as the tokens.
-  const units = await allUnits(req.fileId, req.text, req.line ?? 1, keywords);
-  const diagnostics: DiagnosticRow[] = [];
-  const seen = new Set<string>();
-  for (const services of units) collectDiagnostics(services, req.fileId, diagnostics, seen);
-  return { ...fileViewFromUnits(units, req.fileId, viewOf(req)), diagnostics };
-}
-
-// Position queries and outline of a package file under a profile other than
-// the index's (the index answers the default profile).
-async function packageQuery(req: Request, keywords: string[]): Promise<unknown> {
-  const line = req.line ?? 1;
-  const host = req.host ?? null;
-  if (req.method === "packageOutline") {
-    const units = (await packageUnitsFor(req.fileId, keywords, host)) ?? [];
-    const out = new Map<string, OutlineRow>();
-    if (req.fileId.endsWith(".shader")) {
-      const text = await analyzer.sourceText(req.fileId);
-      if (text !== null) {
-        const source = new SourceFile(req.fileId, text);
-        for (const row of shaderStructureOutline(source, scanShaderStructure(source))) out.set(`${row.line}:${row.kind}`, row);
-      }
-    }
-    for (const services of units) collectTopLevel(services, req.fileId, out);
-    return sortRows([...out.values()]);
-  }
-  const services = (await packageUnitsFor(req.fileId, keywords, host, line))?.[0];
-  if (!services) return null;
-  const offset = offsetOf(services, req.fileId, line, req.col ?? 1);
-  if (offset === null) return null;
-  if (req.method === "packageDefinition") {
-    return services.definition(req.fileId, offset).map((l) => toPosition(services, l)).filter(Boolean);
-  }
-  if (req.method === "packageReferences") {
-    const locations = services.references(req.fileId, offset).map((l) => toPosition(services, l)).filter(Boolean);
-    return { locations, unitFiles: [...services.unit.result.files.keys()] };
-  }
-  const h = services.hover(req.fileId, offset);
-  return h ? { ...h, location: h.location ? toPosition(services, h.location) : null } : null;
-}
-
-// Keywords the file's units declare (`#pragma multi_compile*/shader_feature*/
-// dynamic_branch*`), and the files declaring them: the analyzer's "current
-// context" section. `groups` keeps each declaration (one choice per group);
-// passes that repeat a declaration give it once. Package files use their index
-// context, workspace files every pass.
-type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
-async function keywordContext(req: Request, keywords: string[]): Promise<{ keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] }> {
-  let units: UnitServices[] = [];
-  if (req.fileId.startsWith("virtual:")) {
-    units = await allUnits(req.fileId, req.text, req.line ?? 1, keywords);
-  } else {
-    units = (await packageUnitsFor(req.fileId, keywords, req.host ?? null)) ?? [];
-  }
-  const names = new Set<string>();
-  const sources = new Set<string>();
-  const groups = new Map<string, KeywordContextGroup>();
-  for (const services of units) {
-    for (const group of parseKeywordGroups(services.unit.result.pragmas)) {
-      const options = group.options.filter((o) => o !== "_");
-      if (options.length === 0) continue;
-      options.forEach((o) => names.add(o));
-      sources.add(group.fileId);
-      const key = `${group.directive} ${group.options.join(" ")}`;
-      if (!groups.has(key)) {
-        groups.set(key, { kind: group.kind, directive: group.directive, options: group.options, fileId: group.fileId, line: group.line });
-      }
-    }
-  }
-  return { keywords: [...names].sort(), sourceFileIds: [...sources].sort(), groups: [...groups.values()] };
-}
-
-type DiagnosticRow = { severity: string; code: string; message: string; line: number; col: number; endLine: number; endCol: number };
-
-// Same projection as the index (semantic-tokens.ts): [line, col, length, symbolId, role]
-function collectDiagnostics(services: UnitServices, fileId: string, out: DiagnosticRow[], seen: Set<string>): void {
-  const file = services.unit.result.files.get(fileId);
-  if (!file) return;
-  const tokens = services.unit.result.tokens;
-  const add = (key: string, row: DiagnosticRow) => {
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(row);
-  };
-  for (const i of services.unit.bound.unresolved) {
-    const t = tokens[i];
-    if (t.fileId !== fileId) continue;
-    const p = file.positionOf(t.start);
-    add(`${t.start}`, { severity: "warning", code: "CORE_UNRESOLVED", message: `'${t.text}' is not declared in this unit.`, line: p.line, col: p.col, endLine: p.line, endCol: p.col + (t.end - t.start) });
-  }
-  for (const e of services.unit.ast.errors) {
-    const t = tokens[e.token];
-    if (!t || t.fileId !== fileId) continue;
-    const p = file.positionOf(t.start);
-    add(`${t.start}`, { severity: "warning", code: "CORE_PARSE", message: e.message, line: p.line, col: p.col, endLine: p.line, endCol: p.col + Math.max(1, t.end - t.start) });
-  }
-  for (const d of services.unit.result.diagnostics) {
-    if (d.fileId !== fileId) continue;
-    const a = file.positionOf(d.start);
-    const b = file.positionOf(Math.max(d.start + 1, d.end));
-    add(`${d.start}:${d.message}`, { severity: d.severity, code: "CORE_PREPROCESS", message: d.message, line: a.line, col: a.col, endLine: b.line, endCol: b.col });
-  }
-}
-
-// The host choice of a package header: its index host shader unless another
-// was chosen, that shader's passes that include it, and the pass in use. A
-// .shader (package or workspace) is its own host: its passes with a program,
-// the one its shared code shows as.
-async function analysisHost(req: Request): Promise<unknown> {
-  if (req.fileId.endsWith(".shader")) {
-    const text = req.fileId.startsWith("virtual:") ? (workspaceTexts?.get(req.fileId) ?? null) : await analyzer.sourceText(req.fileId);
-    if (text === null) return false;
-    const { choices, auto, active } = shaderViewPass(new SourceFile(req.fileId, text), viewOf(req));
-    return choices.length ? { indexShader: req.fileId, shader: req.fileId, choices, auto, active } : false;
-  }
-  if (req.fileId.startsWith("virtual:")) return false;
-  const context = await unitContextOf(req.fileId);
-  if (context?.kind !== "host" || context.shader === undefined) return false;
-  await loadPackageFiles();
-  const shader = req.host?.shader ?? context.shader;
-  const { choices, auto, active } = await packageUnits.hostPass(req.fileId, { shader, pass: req.host?.pass ?? null });
-  const id = (c: { subShader: number; pass: number } | null) => (c ? { subShader: c.subShader, pass: c.pass } : null);
-  return {
-    indexShader: context.shader,
-    shader,
-    choices: choices.map((c) => ({ subShader: c.subShader, pass: c.pass, label: c.label })),
-    auto: id(auto),
-    active: id(active),
-  };
-}
-
-async function handle(req: Request): Promise<unknown> {
-  const line = req.line ?? 1;
-  const keywords = [...new Set(req.keywords ?? [])].sort();
-  await loadDeclarations();
-  if (req.method === "analysisHost") return analysisHost(req);
-  if (req.method === "fileView") return fileView(req, keywords);
-  if (req.method.startsWith("package")) return packageQuery(req, keywords);
-  if (req.method === "keywordContext") return keywordContext(req, keywords);
-  if (req.method === "outline" && req.fileId.endsWith(".shader") && req.text !== undefined) {
-    return shaderOutline(req.fileId, req.text, keywords);
-  }
-  const services = await servicesFor(req.fileId, req.text, line, keywords, viewOf(req));
-  if (!services) return null;
-  if (req.method === "signature") {
-    const file = services.unit.result.files.get(req.fileId);
-    return file ? signatureHelp(services, req.fileId, file.offsetOf({ line, col: req.col ?? 1 })) : null;
-  }
-  if (req.method === "completion") {
-    const file = services.unit.result.files.get(req.fileId);
-    if (!file) return [];
-    const before = file.lineText(line).slice(0, Math.max(0, (req.col ?? 1) - 1));
-    const cursor = file.offsetOf({ line, col: req.col ?? 1 });
-    const symbols = [...services.unit.bound.symbols.values()];
-    const out = new Map<string, { label: string; kind: string; detail: string }>();
-    const add = (label: string, kind: string, detail: string) => { if (!out.has(label)) out.set(label, { label, kind, detail }); };
-    const member = /([A-Za-z_][A-Za-z0-9_]*)\s*\.\s*([A-Za-z_0-9]*)$/.exec(before);
-    if (member) {
-      // nearest declaration of the object name visible at the cursor
-      const candidates = symbols.filter((s) => s.name === member[1] && s.kind !== "function" && s.kind !== "struct"
-        && (s.location.fileId !== req.fileId || s.location.start < cursor));
-      const decl = candidates.sort((a, b) => (a.location.fileId === req.fileId ? 1 : 0) - (b.location.fileId === req.fileId ? 1 : 0) || a.location.start - b.location.start).pop();
-      let type = decl?.type;
-      while (type && type.k === "array") type = type.elem;
-      if (type?.k === "struct") {
-        for (const s of symbols) {
-          if (s.container === type.symbolId && (s.kind === "field" || s.kind === "function")) add(s.name, s.kind === "field" ? "field" : "method", `${typeToString(s.type)}${s.params ? `(${s.params.labels.join(", ")})` : ""}`);
-        }
-      } else if (type && (type.k === "vector" || type.k === "scalar")) {
-        const n = type.k === "vector" ? type.n : 1;
-        for (const set of ["xyzw", "rgba"]) for (let k = 0; k < n; k += 1) add(set[k], "field", type.base);
-        add(set4(n, "xyzw"), "field", typeToString(type));
-      } else if (type?.k === "object") {
-        // Only the methods this type has (no `Sample` on an RW texture), with the first overload's parameters.
-        for (const { name, first } of methodNames(type)) add(name, "method", `${first.head.split(" ")[0]}(${first.params.join(", ")})`);
-      }
-      return [...out.values()].filter((c) => c.label.toLowerCase().startsWith(member[2].toLowerCase())).slice(0, 200);
-    }
-    const prefix = /([A-Za-z_][A-Za-z0-9_]*)$/.exec(before)?.[1] ?? "";
-    const lower = prefix.toLowerCase();
-    for (const s of symbols) {
-      if (!s.name.toLowerCase().startsWith(lower) || s.kind === "field") continue;
-      const local = s.id.includes("@");
-      if (local && (s.location.fileId !== req.fileId || s.location.start >= cursor)) continue;
-      if (s.kind === "function" && s.container) continue;
-      add(s.name, s.kind, s.kind === "function" ? `${typeToString(s.type)}(${s.params?.labels.join(", ") ?? ""})` : typeToString(s.type));
-    }
-    for (const m of services.unit.macros.symbols.values()) if (m.name.toLowerCase().startsWith(lower)) add(m.name, "macro", "#define");
-    for (const n of intrinsicNames()) if (n.toLowerCase().startsWith(lower)) add(n, "function", "intrinsic");
-    return [...out.values()].slice(0, 300);
-  }
-  if (req.method === "outline") {
-    const out = new Map<string, OutlineRow>();
-    collectTopLevel(services, req.fileId, out);
-    return sortRows([...out.values()]);
-  }
-  const offset = offsetOf(services, req.fileId, line, req.col ?? 1);
-  if (offset === null) return null;
-  if (req.method === "definition") return services.definition(req.fileId, offset).map((l) => toPosition(services, l)).filter(Boolean);
-  if (req.method === "references") return services.references(req.fileId, offset).map((l) => toPosition(services, l)).filter(Boolean);
-  if (req.method === "hover") {
-    const h = services.hover(req.fileId, offset);
-    return h ? { ...h, location: h.location ? toPosition(services, h.location) : null } : null;
-  }
-  return null;
 }
 
 self.addEventListener("message", (event: MessageEvent<Request | { type: "init"; base: string | null }>) => {
@@ -563,7 +233,7 @@ self.addEventListener("message", (event: MessageEvent<Request | { type: "init"; 
     return;
   }
   const req = event.data;
-  if (req.workspace) syncWorkspace(req.workspace, req.fileId);
+  syncDocuments(req);
   void startSourceProgress(req).catch(() => undefined);
   handle(req)
     .then((result) => self.postMessage({ id: req.id, ok: true, result }))
