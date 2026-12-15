@@ -327,7 +327,7 @@ export function createWorkbenchPagesSurfaceController(
   }
 
   // Pages other than Documents embed only the doc index; bodies are fetched
-  // once from the catalog JSON the first time a doc is shown (R8).
+  // once from the catalog JSON the first time a doc is shown.
   const loadHelpDocContent = createHelpDocContentLoader(
     state.layout.shellEl.closest<HTMLElement>("[data-shader-ide-root]")?.dataset.helpCatalogUrl || "",
     state.locale,

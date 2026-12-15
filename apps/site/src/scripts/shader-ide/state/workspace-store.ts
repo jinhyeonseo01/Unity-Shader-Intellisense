@@ -10,7 +10,7 @@
 // - Data a store cannot read is copied to a backup, never overwritten.
 // - Data of an older format is brought up to the current one when the store
 //   opens it and saved again in the current format (workspace-format.ts).
-// - W4: every workspace has a revision. A commit names the revision it was
+// - Every workspace has a revision. A commit names the revision it was
 //   based on; when another tab saved in between, the store refuses the commit
 //   (`WorkspaceConflictError`) instead of overwriting that tab's work.
 //

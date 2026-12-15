@@ -3,7 +3,7 @@ import { getViewerHelpCatalog, VIEWER_HELP_LOCALES } from "../../scripts/shader-
 import type { ViewerHelpLocale } from "../../scripts/shader-ide/docs/help-doc-types";
 
 // Full help catalog (bodies included) per locale. Pages other than Documents
-// embed only the index and fetch this the first time a doc is opened (R8).
+// embed only the index and fetch this the first time a doc is opened.
 export const getStaticPaths: GetStaticPaths = () => VIEWER_HELP_LOCALES.map((locale) => ({ params: { locale } }));
 
 export const GET: APIRoute = async ({ params }) => {

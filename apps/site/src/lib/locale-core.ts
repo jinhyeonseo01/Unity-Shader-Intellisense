@@ -8,7 +8,6 @@ import {
 
 export { LOCALES, SUPPORTED_LOCALE_CODES, getLocaleInfo };
 export type LocaleCode = (typeof SUPPORTED_LOCALE_CODES)[number];
-export type LocaleInfo = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE_CODE: LocaleCode = DEFAULT_LOCALE;
 export const FALLBACK_LOCALE_CODE: LocaleCode = FALLBACK_LOCALE;

@@ -1,4 +1,4 @@
-// Captures the IDE help-doc screenshots (R8, 2026-11-27).
+// Captures the IDE help-doc screenshots.
 //
 //   pnpm build && pnpm preview          (or any running site)
 //   pnpm shots:help                      all shots
