@@ -9,7 +9,7 @@ import { SEMANTIC_TOKEN_MODIFIERS, SEMANTIC_TOKEN_TYPES, tokenTypeFor, type Sema
 import { codeLines } from "../text/code-lines";
 import type { DroppedArg } from "../preprocess/preprocessor";
 import type { SourceFile } from "../text/source-file";
-import { scanShaderStructure } from "../shaderlab/shaderlab-structure";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { passKey, shaderLineOwners, type PassId } from "../unit/unity-pass-unit";
 
 /** The one semantic token legend; the editor registers it as is. */
@@ -140,7 +140,7 @@ export function fileViewFromUnits(units: readonly UnitServices[], fileId: string
     const file = services.unit.result.files.get(fileId);
     if (!file) continue;
     const pass = fileId.endsWith(".shader") ? services.unit.pass : null;
-    if (pass) owners ??= shaderLineOwners(scanShaderStructure(file), view);
+    if (pass) owners ??= shaderLineOwners(parseShaderLab(file), view);
     const own = pass ? passKey(pass) : null;
     const owned = (line: number) => own === null || (owners?.get(line) ?? own) === own;
     const tokens = services.unit.result.tokens;

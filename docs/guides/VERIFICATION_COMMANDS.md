@@ -50,6 +50,7 @@ updated: 2026-12-02
 | `pnpm check:oracle` | 2초 | 활성·비활성 줄 판단을 Unity 전처리 정답 데이터와 대조한다 |
 | `pnpm check:unity-defines` | 1초 | 분석 코어가 넣는 Unity 주입 define을 Unity 실측(`tools/checks/oracle/unity-defines.json`)과 대조한다 |
 | `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
+| `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm test:core` | 1초 | 분석 코어 단위·골든 테스트. 색인이 낡았으면 처음에 36초가 붙는다(테스트 파일이 동시에 필요로 해도 한 번만 만든다) |
 | `pnpm review:sample` | 1초 | 사람이 검수할 정의·hover 표본표를 만든다. `docs/reviews/`에 파일이 생긴다 |
 | `pnpm check:cf-pages-limits` | 1초 | `dist/` 파일 수·크기를 Cloudflare Pages 한도와 비교한다 |
@@ -68,6 +69,7 @@ updated: 2026-12-02
 | 생성기(`tools/build-index.mjs`) | `pnpm test:core` → `pnpm check:index` | 약 1.2분 |
 | 뷰어·IDE 스크립트(`src/scripts/`) | `pnpm check:runtime` → `pnpm check` | 약 16초 |
 | 워크스페이스 템플릿(`workspace/file-templates.ts`) | 위 명령 + `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 |
+| ShaderLab 오라클 프로브(`tools/checks/oracle/shaderlab/probes/`) | `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core` | 약 1분 |
 | 페이지·레이아웃·SEO(`src/pages/`, `src/components/`, `src/lib/`) | `pnpm build` → `pnpm check:site` | 약 50초 |
 | 검사 도구만(`tools/checks/`) | 고친 검사 자체 | 그 검사의 시간 |
 | 문서만 | 없음 | — |

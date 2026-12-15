@@ -3,7 +3,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { scanShaderStructure } from "../../src/analysis-core/shaderlab/shaderlab-structure.ts";
+import { parseShaderLab } from "../../src/analysis-core/shaderlab/shaderlab-parser.ts";
 import { ANALYSIS_HOST_FILE_IDS, analysisHostIncludes, isAnalysisHost } from "../../src/analysis-core/unit/builtin-hosts.ts";
 import { buildHostIndex, defaultHost } from "../../src/analysis-core/unit/host-bridge.ts";
 import { WorkspaceAnalyzer } from "../../src/analysis-core/unit/workspace-analyzer.ts";
@@ -14,7 +14,7 @@ const index = buildHostIndex({ shaderFileIds: [...ANALYSIS_HOST_FILE_IDS], loadF
 
 test("every analysis host include exists and every host has program passes", () => {
   for (const fileId of ANALYSIS_HOST_FILE_IDS) {
-    const passes = scanShaderStructure(load(fileId)!).subShaders.flatMap((sub) => sub.passes);
+    const passes = parseShaderLab(load(fileId)!).subShaders.flatMap((sub) => sub.passes);
     assert.ok(passes.length > 0 && passes.every((pass) => pass.program), fileId);
     for (const include of analysisHostIncludes(fileId)) {
       assert.ok(load(include), `${fileId} includes ${include}`);

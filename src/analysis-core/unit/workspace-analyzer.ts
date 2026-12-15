@@ -10,7 +10,7 @@ import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { SourceFile } from "../text/source-file";
 import { preprocess, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver, DEFAULT_PACKAGE_ALIASES, type PackageAlias } from "../preprocess/include-resolver";
-import { scanShaderStructure } from "../shaderlab/shaderlab-structure";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords, standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
@@ -119,7 +119,7 @@ export class WorkspaceAnalyzer {
 
     const runOnce = (): { result: PreprocessResult; passName: string | null; pass: { subShader: number; pass: number } | null } | null => {
       if (fileId.endsWith(".shader")) {
-        const structure = scanShaderStructure(file);
+        const structure = parseShaderLab(file);
         let target: { sub: number; pass: number; name: string | null } | null = null;
         for (const sub of structure.subShaders) {
           for (const pass of sub.passes) {

@@ -5,7 +5,7 @@ import path from "node:path";
 import { SourceFile } from "../../src/analysis-core/text/source-file";
 import { createIncludeResolver, PACKAGE_SOURCE_DIRS } from "../../src/analysis-core/preprocess/include-resolver";
 import { preprocessUnityPass } from "../../src/analysis-core/unit/unity-pass-unit";
-import { scanShaderStructure } from "../../src/analysis-core/shaderlab/shaderlab-structure";
+import { parseShaderLab } from "../../src/analysis-core/shaderlab/shaderlab-parser";
 import { parseKeywordGroups } from "../../src/analysis-core/profile/build-profile";
 
 const pragma = (text: string, line: number) => ({ fileId: "a.shader", line, text, honored: true });
@@ -39,7 +39,7 @@ test("Lit ForwardLit pass: real keyword groups from the URP package", () => {
     return fs.existsSync(abs) ? new SourceFile(id, fs.readFileSync(abs, "utf8")) : null;
   };
   const file = load("<URP>/Shaders/Lit.shader")!;
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   assert.equal(structure.name, "Universal Render Pipeline/Lit");
   const unit = preprocessUnityPass({
     file, structure, subShaderIndex: 0, passIndex: 0, platform: "d3d", stage: "fragment", keywords: [],

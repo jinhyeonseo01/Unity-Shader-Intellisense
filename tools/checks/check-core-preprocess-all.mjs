@@ -13,7 +13,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass, standaloneSegments, standaloneDefines } = await core("unit/unity-pass-unit.ts");
 const { parseHlsl } = await core("hlsl/parser.ts");
 const { bindUnit } = await core("bind/binder.ts");
@@ -87,7 +87,7 @@ const record = (fileId, label, diagnostics) => {
 for (const fileId of fileIds.sort()) {
   const file = load(fileId);
   if (fileId.endsWith(".shader")) {
-    const structure = scanShaderStructure(file);
+    const structure = parseShaderLab(file);
     structure.subShaders.forEach((sub) => sub.passes.forEach((pass) => {
       if (!pass.program) return;
       const unit = preprocessUnityPass({

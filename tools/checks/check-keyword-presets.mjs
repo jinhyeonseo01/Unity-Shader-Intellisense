@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
 const controls = await import(pathToFileURL(path.join(repoRoot, "src", "scripts", "shader-ide", "highlight-macro-controls.ts")).href);
@@ -53,7 +53,7 @@ for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
 const passes = []; // { shader, name, groups }
 for (const shader of shaders.sort()) {
   const file = load(shader);
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   for (const sub of structure.subShaders) {
     for (const pass of sub.passes) {
       if (!pass.program) continue;
