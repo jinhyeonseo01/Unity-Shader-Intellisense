@@ -74,7 +74,7 @@ The site has 10 languages. English is the source; the other locales are in `apps
 
 ## 8. Review and merge
 
-The maintainer reviews pull requests against `main` and squash-merges them. Your change reaches the site with the next deploy, when `main` is merged into `production`. The maintainer refreshes the released shader index (`release/index-v5/`) at deploy time, so you never need to commit it.
+The maintainer reviews pull requests against `main` and squash-merges them. Your change reaches the site with the next deploy, when `main` is merged into `production`. The maintainer refreshes the released shader index (`release/index-v6/`) at deploy time, so you never need to commit it.
 
 ## License
 

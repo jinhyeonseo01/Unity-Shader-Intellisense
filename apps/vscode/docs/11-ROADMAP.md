@@ -22,7 +22,7 @@
 
 | 항목 | 사이트에서 고칠 곳 | 시기 | 문서 |
 |---|---|---|---|
-| 언어 서비스 모듈 | 워커와 `index-v5-bridge.ts`의 엔진 로직을 코어로 옮긴다. 워커는 어댑터만 남는다 | 0 | 06 §2 |
+| 언어 서비스 모듈 | 워커와 `index-v6-bridge.ts`의 엔진 로직을 코어로 옮긴다. 워커는 어댑터만 남는다 | 0 | 06 §2 |
 | 논리 경로 파일 ID, `ProjectHost` | 사이트 색인 v6, 사이트 주소(`/urp/...`)는 그대로 두고 경로 규칙을 고친다. 배포용 색인을 다시 만든다 | 0 | 04 §4, 06 §6 |
 | 환경 모델을 코어로 | `rendering-environment.ts` → `libs/engine/src/profile/` | 0 | 06 §7 |
 | 색인 생성 함수 분리 | `tools/build-index.mjs`의 생성 로직을 엔진 함수로 | 3 직전 | 09 §3 |
@@ -38,7 +38,7 @@
 | 증분 분석(접두 스냅숏), 취소, 캐시 상한 | 2 | 워크스페이스 편집이 저절로 빨라진다 |
 | 자동 완성 나머지 문맥(시맨틱, 전처리기, `#include` 경로, `#pragma`, ShaderLab, 스니펫) | 2 | 워크스페이스 완성에 저절로 보인다 |
 | 이름 바꾸기, 호출 계층, 접기, 인레이 힌트, 전처리 결과 | 2, 6 | Monaco provider를 붙일지 선택 |
-| include하지 않은 심볼 완성, 진입 헤더 표 | 3 | Index v5에 표를 더하면 워크스페이스에서도 된다(선택) |
+| include하지 않은 심볼 완성, 진입 헤더 표 | 3 | Index v6에 표를 더하면 워크스페이스에서도 된다(선택) |
 | 셰이더 이름 표(`UsePass`·`Fallback` 이동), 검색 행의 시그니처 | 3 | 선택 |
 | Properties ↔ HLSL, SRP Batcher, 토글 키워드 검사 | 4 | 워크스페이스 진단으로 저절로 보인다 |
 | Unity 버전 축(주입 define 표 여러 벌, URP 필드 대응표) | 5 | 지금처럼 최신 하나 |
@@ -71,7 +71,7 @@
 
 0d에서 남긴 것: 02 §4.2의 `Light l = GetMainLight();`(include 없음)는 문장이 깨지지 않고 `Light`가 모르는 타입(`HLSL_UNKNOWN_TYPE`), `GetMainLight`가 미해결(`HLSL_UNRESOLVED`)로 나온다. 어느 파일이 선언하는지 알아야 하는 `HLSL_NOT_INCLUDED`와 include 추가 수정은 프로젝트 색인(09)과 함께 1단계에서 한다.
 
-0f에서 남긴 것: `ProjectHost`(`libs/engine/src/project/project-host.ts`)는 지금 쓰는 것만 담았다: `fetchSource`, `exists`. 06 §6의 `list`, `packages()`, `unityVersion`은 디스크 호스트(1d)가 처음 쓸 때 더한다. 패키지 루트는 ID 모양(`Packages/<이름>`)에서 나오므로(`fileIdRoot`) include 해석에 패키지 표가 필요 없었다. 색인 파일 이름(`units/<key>`, `sources/<key>`)은 fileId의 base64에서 짧은 해시(`unitKey`)로 바꿨다: 긴 논리 경로가 Windows 경로 한도 260자를 넘기 때문이다. 배포용 색인(`release/index-v6`)은 다음 `pnpm release:index`가 만든다. 그때 쓰지 않게 된 `release/index-v5`를 지운다.
+0f에서 남긴 것: `ProjectHost`(`libs/engine/src/project/project-host.ts`)는 지금 쓰는 것만 담았다: `fetchSource`, `exists`. 06 §6의 `list`, `packages()`, `unityVersion`은 디스크 호스트(1d)가 처음 쓸 때 더한다. 패키지 루트는 ID 모양(`Packages/<이름>`)에서 나오므로(`fileIdRoot`) include 해석에 패키지 표가 필요 없었다. 색인 파일 이름(`units/<key>`, `sources/<key>`)은 fileId의 base64에서 짧은 해시(`unitKey`)로 바꿨다: 긴 논리 경로가 Windows 경로 한도 260자를 넘기 때문이다. 배포용 색인(`release/index-v6`)은 다음 `pnpm release:index`가 만든다. 그때 쓰지 않게 된 `release/index-v5`를 `git rm`으로 지운다(`.gitattributes`는 `release/index-v*/**`를 모두 바이트 그대로 둔다).
 
 ## 1. MVP: 언어 서버와 클라이언트
 

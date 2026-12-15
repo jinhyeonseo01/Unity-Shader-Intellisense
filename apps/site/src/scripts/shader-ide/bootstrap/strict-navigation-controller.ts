@@ -8,7 +8,7 @@ import type {
   RuntimeState,
 } from "./runtime-state";
 
-// Definitions and references from the new analysis core: the Index v6 for
+// Definitions and references from the analysis engine: the Index v6 for
 // package files, the v6 workspace worker for workspace files.
 export function createStrictNavigationController(
   state: RuntimeState,

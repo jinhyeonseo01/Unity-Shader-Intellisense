@@ -102,7 +102,7 @@ for (const preset of controls.HIGHLIGHT_MACRO_PRESETS) {
     if (UNITY_IMPLICIT_KEYWORDS.includes(name)) continue;
     if (!pass.groups.some((g) => g.options.includes(name))) failures.push(`preset ${preset.presetId}: ${name} is not declared by ${preset.target.pass}`);
   }
-  // The effective set adds the default rendering environment (R11); its
+  // The effective set adds the default rendering environment; its
   // keywords may be undeclared by the pass (ignored there) but not conflict.
   const effective = [...envState.presetSelection(envState.createDefaultRenderingEnvironment(), preset.presetId).enabledMacros];
   for (const group of pass.groups) {

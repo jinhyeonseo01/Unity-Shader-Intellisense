@@ -26,11 +26,7 @@
 
 ### 보류한 기능
 
-지금은 하지 않기로 한 것과 시작할 조건.
-
-| 기능 | 시작할 때 | 추가 |
-|---|---|---|
-| 완전한 ShaderLab 파서 | Properties hover·자동 완성, 머티리얼 속성과 HLSL 변수 연결, 렌더 상태 검사 같은 기능을 넣기로 할 때. 지금은 구조 스캐너(`libs/engine/src/shaderlab/shaderlab-structure.ts`)와 Monarch 문법뿐이다. VS Code 확장 계획은 이것을 확장의 0단계(코어 준비)에 넣었다(`vscode-extension/docs/07-SHADERLAB-PARSER.md`) | 2026-12-09 |
+지금은 하지 않기로 한 것과 시작할 조건. 지금은 없다.
 
 ## 2. 사람 작업
 

@@ -1,6 +1,6 @@
 // Every package in a package.json of the workspace is used: imported somewhere in the code, or
-// listed below with how it is used without an import. R10 found 13 packages
-// left behind unnoticed; this keeps that from happening again.
+// listed below with how it is used without an import, so packages nothing
+// uses any more do not stay behind unnoticed.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { resolveRepoRootFromTool } from "../_lib/tool-paths.mjs";

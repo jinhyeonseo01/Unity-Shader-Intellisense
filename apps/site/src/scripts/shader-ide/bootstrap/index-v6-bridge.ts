@@ -1,4 +1,4 @@
-// Viewer side of the new analysis core.
+// Viewer side of the analysis engine.
 // - One profile per file: the selected keywords and, for a header analyzed in
 //   a host pass, the host chosen in the settings (`resolveProfile`).
 // - One source choice (the language service's `resolveProfile` rule): the
@@ -513,7 +513,7 @@ export async function indexSearchEntries(): Promise<ViewerIndexSymbolEntry[] | n
   }
 }
 
-// ---- workspace (editable) files: new analysis core in a module worker ----
+// ---- workspace (editable) files: the analysis engine in a module worker ----
 const WORKSPACE_FILE_RE = /^Assets\/.*\.(hlsl|hlsli|cginc|shader|compute)$/i;
 let worker: Worker | null = null;
 let nextRequestId = 1;

@@ -1,5 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
-# Generated index released for the Pages build: bytes as built, no text diffs.
-release/index-v5/** -text -diff linguist-generated
+# Generated index released for the Pages build: bytes as built, no text diffs
+# (every index version, so a release commit never normalizes line endings).
+release/index-v*/** -text -diff linguist-generated

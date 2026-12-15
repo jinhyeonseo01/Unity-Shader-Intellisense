@@ -53,7 +53,7 @@ test("keyword presets hold material keywords; environment presets hold URP setti
   assert.equal(detectHighlightMacroPresetId(applied.enabledMacros), "lit-default");
 });
 
-test("each environment keyword names the settings that turned it on (R11 leftovers)", async () => {
+test("each environment keyword names the settings that turned it on", async () => {
   const { environmentKeywordSources } = await import("../src/scripts/shader-ide/bootstrap/rendering-environment-controls");
   const names = (sources: ReturnType<typeof environmentKeywordSources>, keyword: string) =>
     (sources.get(keyword) ?? []).map((s) => (s.kind === "control" ? s.control.key : s.kind));
