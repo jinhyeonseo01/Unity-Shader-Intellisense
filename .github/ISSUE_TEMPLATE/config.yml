@@ -1,11 +1,11 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question or idea
-    url: https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/discussions
+    url: https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions
     about: Ask how something works or share an idea in Discussions.
   - name: User Guide
     url: https://uslearn.clerindev.com/en/ide/docs/
     about: How each screen works, shortcuts and troubleshooting.
   - name: Security problem
-    url: https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/security/advisories/new
+    url: https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/security/advisories/new
     about: Report a vulnerability privately. Please do not open a public issue.

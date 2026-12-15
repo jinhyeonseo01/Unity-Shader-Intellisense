@@ -2,9 +2,9 @@
 
 열려 있는 Unity 프로젝트를 이해하는 셰이더 편집 확장 "Shader IntelliSense for Unity"(게시자 `clerin`)의 개발 계획 문서 묶음이다. 작성 2026-12-15. 확장은 사이트와 같은 이 저장소에 패키지로 들어온다. 이 폴더는 0단계가 끝나 저장소를 패키지 구조로 재배치할 때 `apps/vscode/docs/`로 옮긴다([docs/13-REPO-LAYOUT.md](docs/13-REPO-LAYOUT.md)).
 
-- 지금 상태: **계획 단계**. 확장 코드는 아직 없다.
-- 기준 코드: 이 저장소 [Unity-Shader-Web-IDE](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE)의 `main`(`91bd1f6a`, Unity 6000.7.0f1, URP·Core 17.7.0).
-- 문서 안의 `src/...`, `tools/...`, `docs/...` 경로는 모두 **재배치 전 이 저장소 기준**이다. 문서에서 "사이트 저장소"는 이 저장소를 말한다. 이 폴더 안의 문서끼리는 상대 링크로 잇는다.
+- 지금 상태: **0단계(엔진 준비) 끝**(2026-12-16). 확장 코드는 1단계부터 `apps/vscode/`에 쓴다.
+- 기준 코드: 이 저장소 [Unity-Shader-Intellisense](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense)(그때 이름 `Unity-Shader-Web-IDE`)의 `main`(`91bd1f6a`, Unity 6000.7.0f1, URP·Core 17.7.0).
+- 문서 안의 경로는 재배치(0h) 뒤 이 저장소 기준이다. 02만 작성 당시 경로 그대로이고, 13 §3의 표로 바꿔 읽는다. 문서에서 "사이트 저장소"는 이 저장소를 말한다. 이 폴더 안의 문서끼리는 상대 링크로 잇는다.
 - 앞선 이식 검토 보고서(2026-12-11, `docs/VSCODE_EXTENSION_PORT.md`)의 내용은 모두 이 묶음으로 옮기고 고쳤다. 그 파일은 지웠다(git 기록에 있다).
 
 ## 한 줄 결론

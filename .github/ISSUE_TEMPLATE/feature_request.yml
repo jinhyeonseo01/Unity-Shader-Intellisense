@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Please wait for the `accepted` label before you start a pull request: a change nobody agreed on may be closed.
-        For open-ended ideas or questions, [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/discussions) may fit better. English or Korean is fine.
+        For open-ended ideas or questions, [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) may fit better. English or Korean is fine.
   - type: textarea
     id: problem
     attributes:

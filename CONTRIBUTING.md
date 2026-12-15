@@ -1,4 +1,4 @@
-# Contributing to Unity Shader Web IDE
+# Contributing to Unity Shader IntelliSense
 
 Thanks for helping. Bug reports, ideas, translations and code are all welcome. This page explains how to get a change in; the technical rules for the code itself are in [AGENTS.md](AGENTS.md).
 
@@ -8,10 +8,10 @@ Issues and pull requests can be written in English or Korean (한국어도 괜�
 
 | You want to… | Do this |
 |---|---|
-| Report a bug | Open a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/issues/new?template=bug_report.yml). Include the file, line and keywords: *Copy link* in the editor toolbar gives an address with all of them. You may send a fix right after. |
-| Suggest a feature or a bigger change | Open a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/issues/new?template=feature_request.yml) and **wait until it gets the `accepted` label** before writing code. A pull request for a change nobody agreed on may be closed. |
+| Report a bug | Open a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml). Include the file, line and keywords: *Copy link* in the editor toolbar gives an address with all of them. You may send a fix right after. |
+| Suggest a feature or a bigger change | Open a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml) and **wait until it gets the `accepted` label** before writing code. A pull request for a change nobody agreed on may be closed. |
 | Fix a typo, a translation or a few lines of docs | Send a pull request directly; no issue needed. |
-| Ask a question or share an idea | Use [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/discussions). |
+| Ask a question or share an idea | Use [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions). |
 | Report a security problem | **Do not open a public issue.** See [SECURITY.md](SECURITY.md). |
 
 ## 2. Branches
@@ -29,8 +29,8 @@ A pull request against `production` or `dev` gets its base changed to `main`.
 Requirements: Node.js 22.18+ (or 24.12+) and pnpm 11.
 
 ```bash
-git clone https://github.com/<you>/Unity-Shader-Web-IDE.git
-cd Unity-Shader-Web-IDE
+git clone https://github.com/<you>/Unity-Shader-Intellisense.git
+cd Unity-Shader-Intellisense
 pnpm install
 pnpm dev        # http://localhost:4321/
 ```

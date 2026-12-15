@@ -103,6 +103,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 - **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
+- **README의 🚧**: 저장소 README(영어와 번역 3개)는 확장이 나온 것처럼 쓰여 있다. 첫 출시 때 🚧 표시(설치 링크, 확장 ID, 최소 VS Code 버전, 1등급 Unity 버전, 스크린샷과 애니메이션, 설정·명령 이름, 확장 개발 명령, npm 패키지 이름)를 채우고, "in development" 배지를 Marketplace·Open VSX 배지로 바꾼다. 바뀐 계획이 있으면 README도 같이 고친다.
 
 ## 7. 라이선스와 배포물
 
@@ -114,7 +115,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ## 8. 재배치 체크리스트
 
-0단계가 끝난 `main`에서 시작한다. 0h(2026-12-16)에서 1~6을 했다. 7은 확장에 보일 것이 생길 때(1단계 끝) 한다. 지금 README에는 저장소 구조 표에 계획 문서 한 줄만 있다.
+0단계가 끝난 `main`에서 시작한다. 0h(2026-12-16)에서 1~6을 했고, 같은 날 저장소 이름을 바꾸며 7을 했다. README는 확장이 나온 것처럼 쓰고, 출시 때 정할 것에는 🚧를 붙였다(§6.2).
 
 1. pnpm workspace(`pnpm-workspace.yaml`)와 패키지마다 `package.json`, `tsconfig`를 만든다. 엔진의 `exports`를 정한다.
 2. §3 표대로 옮긴다. 파일 이동만 하는 커밋과 import 경로·설정을 고치는 커밋을 나눈다(기록을 따라가기 쉽게).
@@ -122,4 +123,4 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 4. 루트 스크립트(`pnpm dev`, `pnpm build`, `pnpm verify`, `test:core` 등)와 Cloudflare 빌드 명령을 고친다. `pnpm verify`와 `check:cf-pages-limits`가 통과하고, 빌드한 사이트의 페이지 목록(`dist`의 HTML 경로)이 재배치 전과 같아야 한다(11 0h).
 5. `AGENTS.md`의 저장소 구조 표와 명령, `docs/architecture/`의 경로, `docs/guides/DEPLOYMENT.md`를 고친다.
 6. `vscode-extension/`을 `apps/vscode/docs/`로 옮기고, 이 문서들의 지금 경로(`src/...`)를 새 경로로 바꾼다.
-7. 저장소 README가 사이트와 확장을 함께 소개하게 고친다. 저장소 이름은 그대로 둔다(12 §1 D9).
+7. 저장소 README가 사이트와 확장을 함께 소개하게 고친다. 저장소 이름은 `Unity-Shader-Intellisense`(12 §1 D9).
