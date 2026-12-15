@@ -72,6 +72,7 @@ export const SECTIONS: readonly Section[] = [
       S("decal", "Decal: Technique", [["none", "—"], ["automatic", "Automatic"], ["dbuffer", "DBuffer"], ["screen-space", "Screen Space"]]),
       S("decalSurfaceData", "Decal: Surface Data", [["albedo", "Albedo"], ["albedo-normal", "Albedo Normal"], ["albedo-normal-maos", "Albedo Normal MAOS"]], hasDecal),
       S("decalLayers", "Decal: Use Rendering Layers", undefined, hasDecal),
+      S("volumetricFog", "Volumetric Fog"),
     ],
   },
   {
@@ -81,6 +82,8 @@ export const SECTIONS: readonly Section[] = [
       S("gpuResidentDrawer", "GPU Resident Drawer"),
       S("lightmapBicubicSampling", "Lightmap Sampling: Bicubic"),
       S("reflectionProbeRotation", "Reflection Probe Rotation"),
+      S("exposure", "Use Exposure"),
+      S("lightFalloff", "Light Falloff", [["inverse-squared", "Inverse Squared"], ["quadratic", "Quadratic"]]),
       S("xrMobile", "XR: mobile (Quest, HoloLens)"),
     ],
   },
@@ -108,6 +111,11 @@ export const SECTIONS: readonly Section[] = [
       {
         group: "scene", key: "fog", label: "layout.highlightSettings.environment.scene.fog", labelKey: true,
         options: [["none", "—"], ["linear", "Linear"], ["exp", "Exponential"], ["exp2", "Exponential Squared"]],
+      },
+      {
+        group: "scene", key: "fogVolume", label: "layout.highlightSettings.environment.scene.fogVolume", labelKey: true,
+        options: [["none", "—"], ["analytic", "Analytic"], ["volumetric", "Volumetric"]],
+        visible: (env) => env.settings.volumetricFog,
       },
       { group: "scene", key: "msaa", label: "layout.highlightSettings.environment.scene.msaa", labelKey: true },
     ],

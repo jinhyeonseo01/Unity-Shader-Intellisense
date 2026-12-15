@@ -86,9 +86,9 @@ Sous le préréglage de matériau, vous activez et désactivez les mots-clés un
 | Section | Contenu |
 |---|---|
 | Mots-clés de ce shader | Tous les mots-clés que les passes analysant ce fichier déclarent avec `#pragma`. Les mots-clés présents aussi dans une section ci-dessous indiquent laquelle |
-| URP Asset / Renderer | Lumières principale et additionnelles, ombres et ombres douces, light layers et cookies, chemin de rendu (cluster light loop, native render pass, normales G-buffer), rendering layers, LOD cross-fade, sortie alpha |
+| URP Asset / Renderer | Lumières principale et additionnelles, ombres et ombres douces, light layers et cookies, chemin de rendu (cluster light loop, native render pass, normales G-buffer), rendering layers, LOD cross-fade, sortie alpha, atténuation de la lumière, exposition |
 | GI / Sondes | Probe volumes, évaluation SH, mélange, box projection et atlas des reflection probes, échantillonnage bicubique des lightmaps, mixage Shadowmask et Subtractive |
-| Renderer Features | Mots-clés qu'active une Renderer Feature : occlusion ambiante et irradiance en espace écran, ombres en espace écran, décalques DBuffer, réflexions en espace écran |
+| Renderer Features | Mots-clés qu'active une Renderer Feature : occlusion ambiante et irradiance en espace écran, ombres en espace écran, décalques DBuffer, réflexions en espace écran, brouillard volumétrique |
 | Objet / état du moteur | Mots-clés que le moteur fixe à chaque draw : lightmaps sur l'objet, instancing, mode de brouillard, stéréo XR, passe d'ombre des lumières ponctuelles, vues de débogage |
 | Matériau | Mots-clés que l'inspecteur du matériau fixe (Lit, SimpleLit, ComplexLit, Terrain, Particles), comme `_NORMALMAP` et `_EMISSION` |
 | Shader Graph | Defines que Shader Graph écrit dans les shaders qu'il génère : `SHADERGRAPH_PREVIEW` (toutes les prévisualisations de l'éditeur de graphe) et `SHADERGRAPH_PREVIEW_MAIN` (la prévisualisation principale). Activez-les pour lire un fichier Custom Function tel qu'une prévisualisation le compile. Comme les réglages Unity, ils sont définis même sans déclaration |

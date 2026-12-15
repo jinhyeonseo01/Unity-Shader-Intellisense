@@ -86,9 +86,9 @@ GBuffer、DepthNormals 等其他 Pass 會用適合它們的關鍵字單獨分析
 | 區段 | 內容 |
 |---|---|
 | 此著色器的關鍵字 | 分析這個檔案的 Pass 用 `#pragma` 宣告的所有關鍵字。同時出現在下面區段中的關鍵字會註明所屬區段 |
-| URP Asset / Renderer | 主光源與附加光源、陰影與軟陰影、光照層與 Cookie、渲染路徑（叢集光照迴圈、原生渲染 Pass、G-buffer 法線）、渲染層、LOD 交叉淡化、Alpha 輸出 |
+| URP Asset / Renderer | 主光源與附加光源、陰影與軟陰影、光照層與 Cookie、渲染路徑（叢集光照迴圈、原生渲染 Pass、G-buffer 法線）、渲染層、LOD 交叉淡化、Alpha 輸出、光源衰減、曝光 |
 | GI / 探針 | 探針體積、SH 求值、反射探針的混合/盒體投影/圖集、光照貼圖雙三次取樣、Shadowmask 與 Subtractive 混合 |
-| Renderer Feature | Renderer Feature 開啟的關鍵字：螢幕空間環境光遮蔽與輻照度、螢幕空間陰影、DBuffer 貼花、螢幕空間反射 |
+| Renderer Feature | Renderer Feature 開啟的關鍵字：螢幕空間環境光遮蔽與輻照度、螢幕空間陰影、DBuffer 貼花、螢幕空間反射、體積霧 |
 | 物件 / 引擎狀態 | 引擎在每次繪製時設定的關鍵字：物件上的光照貼圖、實例化、霧模式、XR 立體、精確光源陰影 Pass、偵錯檢視 |
 | 材質 | 材質 Inspector 設定的關鍵字（Lit、SimpleLit、ComplexLit、Terrain、Particles），例如 `_NORMALMAP`、`_EMISSION` |
 | Shader Graph | Shader Graph 寫入其產生之著色器的 define：`SHADERGRAPH_PREVIEW`（圖形編輯器的所有預覽）和 `SHADERGRAPH_PREVIEW_MAIN`（主預覽）。開啟後可依預覽的編譯方式閱讀 Custom Function 檔案。與 Unity 設定一樣，即使沒有宣告也會被定義 |

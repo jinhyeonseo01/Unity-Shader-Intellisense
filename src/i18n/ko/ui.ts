@@ -86,6 +86,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.cookieLights": "쿠키가 달린 광원이 있음",
   "layout.highlightSettings.environment.scene.mixedLighting": "Mixed 광원의 조명 모드",
   "layout.highlightSettings.environment.scene.fog": "포그",
+  "layout.highlightSettings.environment.scene.fogVolume": "Fog 볼륨 오버라이드",
   "layout.highlightSettings.environment.scene.msaa": "MSAA",
   "layout.highlightSettings.environment.source": "켠 설정: {list}",
   "layout.highlightSettings.environment.source.override": "사용자",

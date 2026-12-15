@@ -1,7 +1,7 @@
 // R11 rendering environment (2026-12-01): URP Asset / Renderer / Renderer
 // Feature / engine settings plus scene assumptions, resolved to the keywords
-// URP enables for one pass of one frame. Rules and their URP 17.6.0 C#
-// evidence: docs/reviews/urp-settings-keywords-2026-12-01.md. Material and
+// URP enables for one pass of one frame. Rules and their URP C# evidence
+// (file:line of the package version the comments name): docs/reviews/urp-settings-keywords-2026-12-01.md. Material and
 // object keywords (_NORMALMAP, LIGHTMAP_ON, INSTANCING_ON ...) stay outside:
 // they are chosen per keyword as before.
 import { unityPlatformDefines, resolveUnityPlatform } from "../../analysis-core/unit/unity-pass-unit";
@@ -13,6 +13,9 @@ export type DecalTechnique = "none" | "automatic" | "dbuffer" | "screen-space";
 export type DecalSurfaceData = "albedo" | "albedo-normal" | "albedo-normal-maos";
 export type MixedLightingScene = "none" | "baked-indirect" | "subtractive" | "shadowmask" | "distance-shadowmask";
 export type FogMode = "none" | "linear" | "exp" | "exp2";
+/** The Fog volume override the Volumetric Fog renderer feature reads. */
+export type FogVolumeMode = "none" | "analytic" | "volumetric";
+export type LightFalloffMode = "inverse-squared" | "quadratic";
 
 export type RenderingEnvironmentSettings = {
   // Rendering (Renderer)
@@ -43,10 +46,13 @@ export type RenderingEnvironmentSettings = {
   decal: DecalTechnique;
   decalSurfaceData: DecalSurfaceData;
   decalLayers: boolean;
+  volumetricFog: boolean;
   // Other URP / Graphics settings
   gpuResidentDrawer: boolean;
   lightmapBicubicSampling: boolean;
   reflectionProbeRotation: boolean;
+  exposure: boolean;
+  lightFalloff: LightFalloffMode;
   // XR
   xrMobile: boolean;
 };
@@ -60,6 +66,7 @@ export type SceneAssumptions = {
   cookieLights: boolean;
   mixedLighting: MixedLightingScene;
   fog: FogMode;
+  fogVolume: FogVolumeMode;
   msaa: boolean;
 };
 
@@ -97,9 +104,13 @@ export const PC_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
   decal: "none",
   decalSurfaceData: "albedo-normal-maos",
   decalLayers: false,
+  volumetricFog: false,
   gpuResidentDrawer: false,
   lightmapBicubicSampling: false,
   reflectionProbeRotation: false,
+  // URP Graphics settings defaults (URPExposureSettings, URPLightFalloffSettings).
+  exposure: true,
+  lightFalloff: "inverse-squared",
   xrMobile: false,
 };
 
@@ -122,6 +133,7 @@ export const DEFAULT_SCENE_ASSUMPTIONS: SceneAssumptions = {
   cookieLights: false,
   mixedLighting: "none",
   fog: "none",
+  fogVolume: "none",
   msaa: false,
 };
 
@@ -222,6 +234,15 @@ export function resolveRenderingKeywords(
   if (s.lightmapBicubicSampling) add("LIGHTMAP_BICUBIC_SAMPLING");
   if (s.reflectionProbeRotation) add("REFLECTION_PROBE_ROTATION");
   if (scene.fog !== "none") add({ linear: "FOG_LINEAR", exp: "FOG_EXP", exp2: "FOG_EXP2" }[scene.fog]);
+  // ForwardLights.cs (exposure, falloff); VolumetricFogRendererFeature.AddRenderPasses
+  // and VolumetricFogGlobalsPass (fog). The fog mode pair (_FOG_ANALYTIC
+  // _FOG_VOLUMETRIC) has no off variant: without fog the analyzer takes its
+  // first keyword as Unity does, so this adds one only when a Fog volume runs.
+  if (s.exposure) add("_EXPOSURE");
+  if (s.lightFalloff === "quadratic") add("_LIGHT_FALLOFF_QUADRATIC");
+  if (s.volumetricFog && scene.fogVolume !== "none") {
+    add("_VOLUMETRIC_FOG", scene.fogVolume === "volumetric" ? "_FOG_VOLUMETRIC" : "_FOG_ANALYTIC");
+  }
   return out;
 }
 
@@ -236,4 +257,5 @@ export const RENDERING_ENVIRONMENT_KEYWORDS: ReadonlySet<string> = new Set([
   "_SCREEN_SPACE_OCCLUSION", "_DBUFFER_MRT1", "_DBUFFER_MRT2", "_DBUFFER_MRT3", "_WRITE_RENDERING_LAYERS",
   "USE_LEGACY_LIGHTMAPS", "LIGHTMAP_BICUBIC_SAMPLING", "REFLECTION_PROBE_ROTATION",
   "FOG_LINEAR", "FOG_EXP", "FOG_EXP2",
+  "_EXPOSURE", "_LIGHT_FALLOFF_QUADRATIC", "_VOLUMETRIC_FOG", "_FOG_ANALYTIC", "_FOG_VOLUMETRIC",
 ]);

@@ -136,6 +136,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.cookieLights": "クッキー付きのライトがある",
   "layout.highlightSettings.environment.scene.mixedLighting": "Mixed ライトのライティングモード",
   "layout.highlightSettings.environment.scene.fog": "フォグ",
+  "layout.highlightSettings.environment.scene.fogVolume": "Fog ボリュームオーバーライド",
   "layout.highlightSettings.environment.scene.msaa": "MSAA",
   "layout.highlightSettings.environment.source": "有効にした設定: {list}",
   "layout.highlightSettings.environment.source.override": "ユーザー",

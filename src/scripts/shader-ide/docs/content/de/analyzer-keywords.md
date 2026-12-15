@@ -86,9 +86,9 @@ Unter der Material-Voreinstellung schalten Sie Schlüsselwörter einzeln ein und
 | Abschnitt | Inhalt |
 |---|---|
 | Schlüsselwörter dieses Shaders | Alle Schlüsselwörter, die die Passes, in denen diese Datei analysiert wird, mit `#pragma` deklarieren. Schlüsselwörter, die auch in einem Abschnitt weiter unten stehen, nennen diesen |
-| URP Asset / Renderer | Haupt- und zusätzliche Lichter, Schatten und weiche Schatten, Light Layers und Cookies, der Rendering-Pfad (Cluster Light Loop, Native Render Pass, G-Buffer-Normalen), Rendering Layers, LOD Cross-Fade, Alpha-Ausgabe |
+| URP Asset / Renderer | Haupt- und zusätzliche Lichter, Schatten und weiche Schatten, Light Layers und Cookies, der Rendering-Pfad (Cluster Light Loop, Native Render Pass, G-Buffer-Normalen), Rendering Layers, LOD Cross-Fade, Alpha-Ausgabe, Lichtabfall, Belichtung |
 | GI / Probes | Probe Volumes, SH-Auswertung, Überblendung, Box Projection und Atlas von Reflection Probes, bikubisches Lightmap-Sampling, Shadowmask- und Subtractive-Mischung |
-| Renderer Features | Schlüsselwörter, die ein Renderer Feature einschaltet: Screen-Space Ambient Occlusion und Irradiance, Screen-Space-Schatten, DBuffer-Decals, Screen-Space-Reflexionen |
+| Renderer Features | Schlüsselwörter, die ein Renderer Feature einschaltet: Screen-Space Ambient Occlusion und Irradiance, Screen-Space-Schatten, DBuffer-Decals, Screen-Space-Reflexionen, volumetrischer Nebel |
 | Objekt-/Engine-Zustand | Schlüsselwörter, die die Engine pro Draw setzt: Lightmaps am Objekt, Instancing, Nebelmodus, XR-Stereo, der Schatten-Pass für Punktlichter, Debug-Ansichten |
 | Material | Schlüsselwörter, die der Material-Inspector setzt (Lit, SimpleLit, ComplexLit, Terrain, Particles), etwa `_NORMALMAP` und `_EMISSION` |
 | Shader Graph | Defines, die Shader Graph in die erzeugten Shader schreibt: `SHADERGRAPH_PREVIEW` (alle Vorschauen im Graph-Editor) und `SHADERGRAPH_PREVIEW_MAIN` (die Hauptvorschau). Schalten Sie sie ein, um eine Custom-Function-Datei so zu lesen, wie eine Vorschau sie kompiliert. Wie die Unity-Einstellungen sind sie auch ohne Deklaration definiert |

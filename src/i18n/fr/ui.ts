@@ -84,6 +84,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.cookieLights": "Une lumière a un cookie",
   "layout.highlightSettings.environment.scene.mixedLighting": "Mode d'éclairage des lumières Mixed",
   "layout.highlightSettings.environment.scene.fog": "Brouillard",
+  "layout.highlightSettings.environment.scene.fogVolume": "Override de volume Fog",
   "layout.highlightSettings.environment.scene.msaa": "MSAA",
   "layout.highlightSettings.environment.source": "Activé par : {list}",
   "layout.highlightSettings.environment.source.override": "vous",
