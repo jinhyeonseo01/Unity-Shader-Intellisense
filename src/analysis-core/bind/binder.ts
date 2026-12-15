@@ -34,6 +34,10 @@ export type BoundSymbol = {
   // "inout float3 normalWS" or "float scale = 1.0" (signature help, hover);
   // `labelTypes`: where the type is in each label, [start, length].
   params?: { types: Type[]; required: number; labels: string[]; labelTypes: Array<[number, number]> };
+  // Functions only: declared without a body. A prototype and its definition
+  // can sit in different files (URP's *.deprecated.hlsl headers declare what
+  // the main header defines); navigation and overload lists prefer the definition.
+  prototype?: true;
 };
 
 export type OccurrenceRole = "decl" | "read" | "write" | "call" | "type";
@@ -195,9 +199,12 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     }
     const better = (a: number[], b: number[]) => a.every((x, i) => x <= b[i]) && a.some((x, i) => x < b[i]);
     const best = viable.filter((v) => !viable.some((w) => w !== v && better(w.costs, v.costs)));
-    // identical signatures (prototype + definition) are not ambiguity
+    // identical signatures (prototype + definition) are not ambiguity; the call
+    // goes to the definition
     const distinct = new Set(best.map((b) => b.symbol.params!.types.map((t) => t.key).join(",")));
-    const definition = best.find((b) => b.symbol.id.indexOf("~") < 0) ?? best[best.length - 1];
+    const bodies = best.filter((b) => !b.symbol.prototype);
+    const pool = bodies.length > 0 ? bodies : best;
+    const definition = pool.find((b) => b.symbol.id.indexOf("~") < 0) ?? pool[pool.length - 1];
     return { symbol: definition.symbol, ambiguous: distinct.size > 1 };
   };
 
@@ -410,7 +417,10 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       list.push(symbol);
       structMethods.set(container, list);
     }
-    if (!fn.body) return;
+    if (!fn.body) {
+      symbol.prototype = true;
+      return;
+    }
     const body: Block = fn.body;
     withScope(() => {
       fn.params.forEach((p, i) => {

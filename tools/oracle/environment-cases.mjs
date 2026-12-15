@@ -42,6 +42,12 @@ const CASES = {
   "lit-probe-volumes-l2": { keywords: "lit-default", environment: "pc", settings: { adaptiveProbeVolumes: true, probeVolumeShBands: 2 } },
   "lit-mobile": { keywords: "lit-default", environment: "mobile" },
   "lit-xr-single-pass": { keywords: "lit-xr-single-pass", environment: "pc" },
+  "lit-volumetric-fog": {
+    keywords: "lit-default",
+    environment: "pc",
+    settings: { volumetricFog: true, exposure: false, lightFalloff: "quadratic" },
+    scene: { fogVolume: "volumetric" },
+  },
 };
 // Engine settings (DefineProbe.SettingVariations id -> UnitySettings value),
 // measured with lit-default on one desktop and one mobile platform.

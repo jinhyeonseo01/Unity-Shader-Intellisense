@@ -5,6 +5,7 @@ import path from "node:path";
 import { ensureIndex } from "../../tools/_lib/index-build.mjs";
 import { encodeSemanticTokens, symbolKindFromId, tokenTypeFor } from "../../src/analysis-core/services/semantic-tokens";
 import { fileViewFromIndexUnit, inactiveRegionTokens, inactiveSpanAt, kindsOfResolvedNames, ROLE_CODE } from "../../src/analysis-core/services/file-view";
+import { packageLineWith as lineWith } from "../../src/lib/package-lines";
 
 test("symbol id -> kind -> token type", () => {
   assert.equal(symbolKindFromId("<URP>/Shaders/LitInput.hlsl#function:InitializeStandardLitSurfaceData(float2,struct x)"), "function");
@@ -109,11 +110,15 @@ test("LitInput.hlsl tokens from the v5 index", () => {
   const tokens = fileViewFromIndexUnit("<URP>/Shaders/LitInput.hlsl", unit).tokens;
   const src = fs.readFileSync("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl", "utf8").replace(/\r\n/g, "\n").split("\n");
   const tokenAt = (line: number, word: string) => tokens.find((t) => t.line === line && t.col === src[line - 1].indexOf(word) + 1);
-  assert.equal(tokenAt(248, "InitializeStandardLitSurfaceData")?.type, "function");
-  assert.equal(tokenAt(248, "InitializeStandardLitSurfaceData")?.modifiers, 1); // declaration
-  assert.equal(tokenAt(250, "_BaseMap")?.type, "variable");
-  assert.equal(tokenAt(250, "TEXTURE2D_ARGS")?.type, "macro");
-  assert.equal(tokenAt(250, "SampleAlbedoAlpha")?.type, "function");
-  assert.equal(tokenAt(251, "albedoAlpha")?.type, "variable");
-  assert.equal(tokenAt(248, "uv")?.type, "parameter");
+  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const declaration = lineWith(lit, "void InitializeStandardLitSurfaceData(");
+  const sample = lineWith(lit, "SAMPLE_TEXTURE2D(_BaseMap");
+  const albedo = lineWith(lit, "albedoAlpha = SampleBaseMap(");
+  assert.equal(tokenAt(declaration, "InitializeStandardLitSurfaceData")?.type, "function");
+  assert.equal(tokenAt(declaration, "InitializeStandardLitSurfaceData")?.modifiers, 1); // declaration
+  assert.equal(tokenAt(sample, "_BaseMap")?.type, "variable");
+  assert.equal(tokenAt(sample, "SAMPLE_TEXTURE2D")?.type, "macro");
+  assert.equal(tokenAt(albedo, "SampleBaseMap")?.type, "function");
+  assert.equal(tokenAt(albedo, "albedoAlpha")?.type, "variable");
+  assert.equal(tokenAt(declaration, "uv")?.type, "parameter");
 });

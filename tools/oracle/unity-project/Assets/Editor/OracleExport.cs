@@ -30,7 +30,8 @@ public static class OracleExport
         "Universal Render Pipeline/Terrain/Lit",
     };
 
-    // Profiles: the default variant (no keywords) plus single-keyword toggles.
+    // Profiles: the default variant (no keywords requested; VariantKeywords adds
+    // the first keyword of each set without "_") plus single-keyword toggles.
     // A keyword a pass does not declare simply leaves the output unchanged.
     static readonly (string id, string[] keywords)[] Profiles =
     {
@@ -120,7 +121,8 @@ public static class OracleExport
                     foreach (var stage in Stages)
                     foreach (var profile in Profiles)
                     {
-                        var result = pass.PreprocessVariant(stage.type, profile.keywords, platform.platform, platform.target, false);
+                        var keywords = VariantKeywords.For(pass, profile.keywords);
+                        var result = pass.PreprocessVariant(stage.type, keywords, platform.platform, platform.target, false);
                         var code = result.PreprocessedCode ?? "";
                         if (code.Length == 0 && result.Success) continue; // pass has no such program
                         var rel = Path.Combine(Slug(shaderName), $"s{si}-p{pi}-{Slug(passName)}", $"{stage.id}.{platform.id}.{profile.id}.hlsl");
@@ -136,7 +138,7 @@ public static class OracleExport
                             stage = stage.id,
                             platform = platform.id,
                             profile = profile.id,
-                            keywords = profile.keywords,
+                            keywords = keywords,
                             success = result.Success,
                             messages = string.Join("\n", (result.Messages ?? new ShaderMessage[0]).Select(m => $"{m.severity}: {m.message} ({m.file}:{m.line})")),
                             file = rel.Replace('\\', '/'),

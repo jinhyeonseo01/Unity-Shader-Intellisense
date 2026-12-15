@@ -36,7 +36,7 @@ export type IncludeLink = {
   /** The source's `#include` lines (1-based) that name the target, ascending. */
   lines: number[];
   /** Another include of the source already brings the target in (transitive reduction). */
-  implied: boolean;
+  redundant: boolean;
 };
 
 export type IncludeGraph = {
@@ -110,7 +110,7 @@ export function buildIncludeGraph(manifest: ReferenceGraphManifest): IncludeGrap
     const key = `${source}\u0000${target}`;
     let link = byPair.get(key);
     if (!link) {
-      link = { source, target, lines: [], implied: false };
+      link = { source, target, lines: [], redundant: false };
       byPair.set(key, link);
     }
     const line = Number(edge.range?.start?.line);
@@ -137,15 +137,15 @@ export function buildIncludeGraph(manifest: ReferenceGraphManifest): IncludeGrap
   }
 
   const graph: IncludeGraph = { files, includes, includers };
-  markImpliedLinks(graph);
+  markRedundantLinks(graph);
   return graph;
 }
 
 // ---- transitive reduction ----
-// A link u → v is implied when another include w of u reaches v (w strictly above v, and
+// A link u → v is redundant when another include w of u reaches v (w strictly above v, and
 // not in a cycle with u): the preprocessor gets v through w anyway. Reachability is per
 // strongly connected component, so workspace files that include each other stay correct.
-function markImpliedLinks(graph: IncludeGraph): void {
+function markRedundantLinks(graph: IncludeGraph): void {
   const ids = [...graph.files.keys()];
   const indexOf = new Map(ids.map((id, i) => [id, i]));
   const adjacency = ids.map((id) => includesOf(graph, id).map((link) => indexOf.get(link.target)!));
@@ -176,7 +176,7 @@ function markImpliedLinks(graph: IncludeGraph): void {
     const cu = component.of[u]!;
     for (const link of links) {
       const cv = component.of[indexOf.get(link.target)!]!;
-      link.implied = links.some((other) => {
+      link.redundant = links.some((other) => {
         if (other === link) return false;
         const cw = component.of[indexOf.get(other.target)!]!;
         return cw !== cu && cw !== cv && has(cw, cv);
@@ -425,13 +425,13 @@ function linksWithin(graph: IncludeGraph, nodes: ReadonlySet<string>, reduced: b
   const links: IncludeLink[] = [];
   for (const fileId of nodes) {
     for (const link of includesOf(graph, fileId)) {
-      if (nodes.has(link.target) && !(reduced && link.implied)) links.push(link);
+      if (nodes.has(link.target) && !(reduced && link.redundant)) links.push(link);
     }
   }
   return links;
 }
 
-/** Every file the root reaches on one side, and the links between them (`reduced`: without implied links). */
+/** Every file the root reaches on one side, and the links between them (`reduced`: without redundant links). */
 export function closure(graph: IncludeGraph, root: string, side: "down" | "up", reduced: boolean): Subgraph {
   const nodes = reachable(graph, root, side === "down" ? 1 : -1);
   return { nodes, links: linksWithin(graph, nodes, reduced) };
@@ -462,6 +462,24 @@ export type IncludeTree = {
   /** The include lines of the root, then of each first inclusion, in source order. */
   children: Map<string, TreeEntry[]>;
 };
+
+/**
+ * The links (`source\u0000target`) whose include line actually expands the target in
+ * the tree: one of its lines is the first to bring the target in. With include guards
+ * every other include line of a file already brought in is empty.
+ */
+export function expandingLinks(tree: IncludeTree): Set<string> {
+  const keys = new Set<string>();
+  for (const [parent, entries] of tree.children) {
+    for (const entry of entries) if (entry.first) keys.add(linkKey(parent, entry.fileId));
+  }
+  return keys;
+}
+
+/** Key of the link from `source` to `target` (expandingLinks, layout edges). */
+export function linkKey(source: string, target: string): string {
+  return `${source}\u0000${target}`;
+}
 
 /**
  * Expand the root as the preprocessor does, assuming every file has an include guard.

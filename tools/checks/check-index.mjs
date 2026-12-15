@@ -6,6 +6,8 @@
 //     the check costs one build when the index is current, and leaves a
 //     current index behind for `pnpm build`
 //   - manifest file count == shader files in Packages/ (incl. the built-in CGIncludes)
+//   - every start-page file (quick-start.ts) is in the index and is not a
+//     stub that only forwards to its *.deprecated.hlsl
 //   - no duplicate symbol ids inside a unit file within one profile (the same
 //     id may name another declaration in another profile, e.g. an #if branch)
 //   - golden lookups answered from the index alone (no analysis at runtime)
@@ -18,6 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { ensureIndex, repoRoot, runBuildIndex } from "../_lib/index-build.mjs";
+const { packageLineWith } = await import(pathToFileURL(path.join(repoRoot, "src/lib/package-lines.ts")).href);
 
 const errors = [];
 const digest = (dir) => {
@@ -56,6 +59,20 @@ for (const dir of Object.values(PACKAGE_SOURCE_DIRS)) {
 }
 if (manifest.files.length !== shaderFiles) errors.push(`manifest files ${manifest.files.length} != shader files ${shaderFiles}`);
 
+// The start page's files are named by hand, so a package update can remove one or
+// leave only a stub that warns and includes its *.deprecated.hlsl; either way the
+// entry needs a replacement in quick-start.ts.
+const { QUICK_START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "src/scripts/shader-ide/bootstrap/quick-start.ts")).href);
+const manifestIds = new Set(manifest.files.map((f) => f.fileId));
+for (const [, ids] of QUICK_START_TOPICS) {
+  for (const id of ids) {
+    if (!manifestIds.has(id)) { errors.push(`quick start: ${id} is not in the index`); continue; }
+    let stub = false;
+    try { stub = packageLineWith(id, /^\s*#warning\b.*deprecated/i) > 0; } catch { /* no warning line */ }
+    if (stub) errors.push(`quick start: ${id} is a deprecated stub`);
+  }
+}
+
 const unitOf = (fileId) => JSON.parse(fs.readFileSync(path.join(a, "units", `${Buffer.from(fileId).toString("base64url")}.json`), "utf8"));
 const profileBits = (manifest.profiles ?? [{ bit: 0 }]).map((p) => p.bit);
 let duplicates = 0;
@@ -86,9 +103,16 @@ const definition = (fileId, line, name) => {
   return sym ? `${declFile}:${sym[3]}` : null;
 };
 const expect = (label, actual, expected) => { if (actual !== expected) errors.push(`${label}: ${actual} != ${expected}`); };
-expect("InitializeStandardLitSurfaceData", definition("<URP>/Shaders/LitForwardPass.hlsl", 247, "InitializeStandardLitSurfaceData"), "<URP>/Shaders/LitInput.hlsl:248");
-expect("_BaseMap", definition("<URP>/Shaders/LitInput.hlsl", 250, "_BaseMap"), "<URP>/ShaderLibrary/SurfaceInput.hlsl:10");
-expect("GetMainLight (3 args)", definition("<URP>/ShaderLibrary/Lighting.hlsl", 336, "GetMainLight"), "<URP>/ShaderLibrary/RealtimeLights.hlsl:141");
+// Lines are named by their text (packageLineWith), so a package update that only moves code keeps these.
+const at = (fileId, text) => `${fileId}:${packageLineWith(fileId, text)}`;
+const LIT_FORWARD = "<URP>/Shaders/LitForwardPass.hlsl";
+const LIT_INPUT = "<URP>/Shaders/LitInput.hlsl";
+const LIGHTING = "<URP>/ShaderLibrary/Lighting.hlsl";
+expect("InitializeStandardLitSurfaceData", definition(LIT_FORWARD, packageLineWith(LIT_FORWARD, "InitializeStandardLitSurfaceData("), "InitializeStandardLitSurfaceData"),
+  at(LIT_INPUT, "void InitializeStandardLitSurfaceData("));
+expect("_BaseMap", definition(LIT_INPUT, packageLineWith(LIT_INPUT, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"), at(LIT_INPUT, "TEXTURE2D(_BaseMap);"));
+expect("GetMainLight (InputData)", definition(LIGHTING, packageLineWith(LIGHTING, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"),
+  at("<URP>/ShaderLibrary/RealtimeLights.hlsl", "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool"));
 
 const bytes = (() => { let n = 0; const w = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) w(p); else n += fs.statSync(p).size; } }; w(a); return n; })();
 fs.rmSync(tmp, { recursive: true, force: true });

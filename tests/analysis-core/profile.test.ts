@@ -29,7 +29,7 @@ test("keyword groups: options, implicit off, stage, shortcuts", () => {
   ]);
 });
 
-test("Lit ForwardLit pass: real keyword groups from URP 17.6.0", () => {
+test("Lit ForwardLit pass: real keyword groups from the URP package", () => {
   const repo = process.cwd();
   const dirs = PACKAGE_SOURCE_DIRS;
   const load = (id: string) => {

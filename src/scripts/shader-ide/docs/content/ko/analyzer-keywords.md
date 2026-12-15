@@ -86,9 +86,9 @@ GBuffer·DepthNormals 같은 다른 패스는 그 패스에 맞는 키워드로 
 | 섹션 | 담긴 것 |
 |---|---|
 | 이 셰이더의 키워드 | 지금 파일을 분석하는 Pass가 `#pragma`로 선언한 키워드 전부. 아래 섹션에도 있는 키워드는 어느 섹션인지 함께 적습니다 |
-| URP Asset / Renderer | 주광·추가광, 그림자와 소프트 섀도, 라이트 레이어와 쿠키, 렌더링 경로(cluster light loop, native render pass, G-buffer 노멀), 렌더링 레이어, LOD 크로스페이드, 알파 출력 |
+| URP Asset / Renderer | 주광·추가광, 그림자와 소프트 섀도, 라이트 레이어와 쿠키, 렌더링 경로(cluster light loop, native render pass, G-buffer 노멀), 렌더링 레이어, LOD 크로스페이드, 알파 출력, 광원 감쇠, 노출 |
 | GI / 프로브 | 프로브 볼륨, SH 평가, 반사 프로브 블렌딩·박스 투영·아틀라스, 라이트맵 바이큐빅 샘플링, 섀도마스크와 subtractive 혼합 |
-| Renderer Feature | Renderer Feature가 켜는 키워드: 화면 공간 앰비언트 오클루전과 조도, 화면 공간 그림자, DBuffer 데칼, 화면 공간 반사 |
+| Renderer Feature | Renderer Feature가 켜는 키워드: 화면 공간 앰비언트 오클루전과 조도, 화면 공간 그림자, DBuffer 데칼, 화면 공간 반사, 볼륨 포그 |
 | 오브젝트 / 엔진 상태 | 엔진이 그리기마다 정하는 키워드: 오브젝트의 라이트맵, 인스턴싱, 포그 모드, XR 스테레오, 점광원 그림자 Pass, 디버그 보기 |
 | 머티리얼 | 머티리얼 인스펙터가 정하는 키워드(Lit, SimpleLit, ComplexLit, Terrain, Particles). `_NORMALMAP`, `_EMISSION` 등 |
 | Shader Graph | Shader Graph가 생성하는 셰이더에 넣는 define: `SHADERGRAPH_PREVIEW`(그래프 편집기의 모든 미리보기)와 `SHADERGRAPH_PREVIEW_MAIN`(메인 미리보기). Custom Function 파일을 미리보기가 컴파일하는 그대로 읽을 때 켭니다. Unity 설정처럼 선언이 없어도 정의됩니다 |

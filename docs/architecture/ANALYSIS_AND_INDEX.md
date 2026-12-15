@@ -16,7 +16,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 | 렉서 | `lexer/lexer.ts`, `lexer/tokens.ts` | 손으로 쓴 HLSL/C 렉서. 줄 이음(`\` 개행)을 처리한다 |
 | 전처리기 | `preprocess/preprocessor.ts`, `expr-eval.ts`, `include-resolver.ts` | 토큰 단위 매크로 전개. 모든 토큰이 원본 파일·위치·전개 스택(origin)을 지닌다. `#if` 산술식 평가, 비활성 구간, 버려진 매크로 인자(`DroppedArg`) |
 | 파서 | `hlsl/parser.ts`, `hlsl/ast.ts` | 전처리된 토큰 위의 오류 허용 재귀 하강 파서 |
-| 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. intrinsic과 객체 메서드는 데이터 표다 |
+| 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. 본문 없는 함수 선언(프로토타입)은 `prototype`으로 표시하고, 같은 시그니처의 정의가 있으면 호출·정의 이동·오버로드 목록(`functionOverloads`)은 정의를 쓴다. URP `*.deprecated.hlsl`이 다른 파일의 함수를 미리 선언하기 때문이다. intrinsic과 객체 메서드는 데이터 표다 |
 | ShaderLab | `shaderlab/shaderlab-structure.ts`, `shaderlab-outline.ts` | `.shader`의 SubShader·Pass 범위와 프로그램 블록, 태그 중에서는 Pass의 `LightMode`만 찾는다(Stencil 블록 안의 `Pass`는 Pass가 아니다). Pass 이름은 `Name`, 없으면 `Pass N`, 한 SubShader에서 같은 이름의 n번째는 `#n`. 목록에 보이는 라벨은 `passListLabel` 하나가 만든다. 완전한 ShaderLab 파서는 없다 |
 | 서비스 | `services/services.ts`, `file-view.ts`, `semantic-tokens.ts`, `signature-help.ts`, `argument-type.ts` | 위치 질의(정의·참조·hover), 파일 뷰, 시그니처 도움말, 인자 타입 |
 
@@ -89,4 +89,4 @@ source → lexer → preprocessor → parser → binder/type checker → service
 | `pnpm check:file-view --profiles` | 색인 뷰와 런타임 뷰가 같은지(프로파일마다) |
 | `pnpm test:core` | 코어 단위·골든 테스트 |
 
-오라클 재생성은 `tools/oracle/`와 `docs/guides/UNITY_PACKAGE_UPDATE.md`를 따른다.
+오라클 재생성은 `tools/oracle/`와 `docs/guides/UNITY_PACKAGE_UPDATE.md`를 따른다. Unity의 `PreprocessVariant`는 받은 키워드 목록을 그대로 쓰므로, 오라클 도구는 `_` 없이 선언된 키워드 집합(예: `_FOG_ANALYTIC _FOG_VOLUMETRIC`)에서 아무것도 요청하지 않았으면 Unity가 실제로 빌드하는 첫 키워드를 더한다(`Assets/Editor/VariantKeywords.cs`, 분석기의 `effectiveKeywords`와 같은 규칙).

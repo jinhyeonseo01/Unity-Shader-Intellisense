@@ -1,6 +1,6 @@
 {
-  "syncedAt": "2026-12-01T18:11:38.923Z",
-  "editorVersion": "6000.6.11f1",
+  "syncedAt": "2026-12-15T04:56:44.088Z",
+  "editorVersion": "6000.7.0f1",
   "source": "Editor/Data/Resources/PackageManager/BuiltInPackages",
   "syncEntries": [
     "ShaderLibrary",
@@ -14,33 +14,33 @@
   "packages": [
     {
       "name": "com.unity.render-pipelines.core",
-      "version": "17.6.0",
+      "version": "17.7.0",
       "unity": null,
       "unityRelease": null,
-      "sha1": "8e1845564a470c27b472a5dc77295349573ccd5f",
-      "fileCount": 235,
+      "sha1": "a40cd0677441e8571dc115902b376915231964f2",
+      "fileCount": 244,
       "filesByExtension": {
         ".asmdef": 1,
-        ".compute": 43,
+        ".compute": 48,
         ".cs": 1,
-        ".hlsl": 171,
+        ".hlsl": 174,
         ".json": 1,
         ".md": 4,
-        ".shader": 14
+        ".shader": 15
       }
     },
     {
       "name": "com.unity.render-pipelines.universal",
-      "version": "17.6.0",
+      "version": "17.7.0",
       "unity": null,
       "unityRelease": null,
-      "sha1": "dd3d9560a6c579cc65c62574da2241c166f18ea2",
-      "fileCount": 256,
+      "sha1": "713cdbd875f7b79f3016be789ec72fc7cf4444c0",
+      "fileCount": 322,
       "filesByExtension": {
         ".asmdef": 2,
-        ".compute": 9,
+        ".compute": 15,
         ".cs": 4,
-        ".hlsl": 148,
+        ".hlsl": 208,
         ".json": 1,
         ".md": 4,
         ".png": 1,
@@ -50,10 +50,10 @@
     },
     {
       "name": "com.unity.render-pipelines.universal-config",
-      "version": "17.6.0",
+      "version": "17.7.0",
       "unity": null,
       "unityRelease": null,
-      "sha1": "561422b74439f8598f45a82c4935ca6f1d86f212",
+      "sha1": "767fc04a69c2867ebe9ce404a7a404b0dfb70eef",
       "fileCount": 4,
       "filesByExtension": {
         ".hlsl": 1,
@@ -65,9 +65,9 @@
   "builtinIncludes": {
     "source": "Editor/Data/Resources/CGIncludes",
     "dest": "Packages/unity-builtin-cgincludes",
-    "fileCount": 57,
+    "fileCount": 58,
     "filesByExtension": {
-      ".cginc": 56,
+      ".cginc": 57,
       ".hlsl": 1
     }
   }

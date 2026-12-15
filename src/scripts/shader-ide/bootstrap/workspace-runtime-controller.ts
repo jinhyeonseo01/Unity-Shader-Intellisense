@@ -7,7 +7,7 @@ import {
 } from "../workspace/context-menu";
 import { Check, CopyPlus, Download, FileCode, FolderPlus, PencilLine, Plus, Trash2, Upload } from "lucide";
 import {
-  buildWorkspaceFileTemplate,
+  buildWorkspaceTemplateFiles,
   listWorkspaceFileTemplates,
   type WorkspaceFileTemplateId,
 } from "../workspace/file-templates";
@@ -16,7 +16,7 @@ import type { IconNode } from "../../shared/ui/lucide-icon";
 import type { WorkspaceSharePayloadV1 } from "../workspace/share-link";
 import {
   createNamedVirtualWorkspace,
-  createVirtualFile,
+  createVirtualFileGroup,
   deleteVirtualWorkspace,
   duplicateVirtualWorkspace,
   uniqueWorkspaceName,
@@ -648,21 +648,22 @@ export function createWorkspaceRuntimeController(
     }
     const template = listWorkspaceFileTemplates().find((entry) => entry.id === starterTemplateId);
     const fileName = template?.defaultFileName || "NewUnlit.shader";
-    const created = createVirtualFile(
+    const created = createVirtualFileGroup(
       state.virtualWorkspace,
       state.virtualWorkspace.rootPath,
       fileName,
-      buildWorkspaceFileTemplate(fileName, starterTemplateId),
+      (mainName) => buildWorkspaceTemplateFiles(mainName, starterTemplateId),
     );
     if (!created.ok) {
       deps.setStatus(state, doneText);
       return;
     }
-    const key = toWorkspaceFileSelectionKey(created.file.fileId);
+    const main = created.files[0]!;
+    const key = toWorkspaceFileSelectionKey(main.fileId);
     state.workspaceSelectedEntryKeys = new Set([key]);
     state.workspaceSelectionAnchorKey = key;
     await sync.finalizeWorkspaceMutation({
-      syncOptions: { preferredOpenFileId: created.file.fileId },
+      syncOptions: { preferredOpenFileId: main.fileId },
       statusText: doneText,
     });
   }

@@ -2,7 +2,9 @@ import type { ViewerManifest } from "../types";
 
 // Start page (Quick start tab): hand-picked files grouped by topic, the ones
 // people read most when learning URP shaders. Paths that a URP version lacks
-// are dropped, so a topic may show fewer files or none.
+// are dropped, so a topic may show fewer files or none. check-index fails when a
+// listed file is missing or only forwards to its *.deprecated.hlsl, so a package
+// update shows which entries to replace.
 export type QuickStartGroupKind =
   | "surface"
   | "lighting"
@@ -23,10 +25,11 @@ export type QuickStartGroup = {
 
 export const QUICK_START_TAB_ID = "__quick_start__";
 
-const TOPICS: ReadonlyArray<readonly [QuickStartGroupKind, readonly string[]]> = [
+export const QUICK_START_TOPICS: ReadonlyArray<readonly [QuickStartGroupKind, readonly string[]]> = [
   ["surface", [
     "<URP>/Shaders/Lit.shader",
     "<URP>/Shaders/LitInput.hlsl",
+    "<URP>/Shaders/LitFeatures.hlsl",
     "<URP>/Shaders/LitForwardPass.hlsl",
     "<URP>/Shaders/SimpleLit.shader",
     "<URP>/Shaders/Unlit.shader",
@@ -54,7 +57,7 @@ const TOPICS: ReadonlyArray<readonly [QuickStartGroupKind, readonly string[]]> =
     "<URP>/ShaderLibrary/Input.hlsl",
     "<URP>/ShaderLibrary/UnityInput.hlsl",
     "<URP>/ShaderLibrary/ShaderVariablesFunctions.hlsl",
-    "<URP>/ShaderLibrary/SurfaceInput.hlsl",
+    "<URP>/ShaderLibrary/SurfaceData.hlsl",
   ]],
   ["math", [
     "<CORE>/ShaderLibrary/Common.hlsl",
@@ -72,7 +75,7 @@ const TOPICS: ReadonlyArray<readonly [QuickStartGroupKind, readonly string[]]> =
     "<URP>/ShaderLibrary/DeclareNormalsTexture.hlsl",
     "<URP>/ShaderLibrary/DeclareOpaqueTexture.hlsl",
     "<URP>/ShaderLibrary/SSAO.hlsl",
-    "<URP>/ShaderLibrary/Fog.hlsl",
+    "<URP>/ShaderLibrary/DistanceFog.hlsl",
   ]],
   ["post", [
     "<URP>/Shaders/PostProcessing/UberPost.shader",
@@ -85,9 +88,10 @@ const TOPICS: ReadonlyArray<readonly [QuickStartGroupKind, readonly string[]]> =
   ]],
   ["deferred", [
     "<URP>/Shaders/LitGBufferPass.hlsl",
-    "<URP>/ShaderLibrary/UnityGBuffer.hlsl",
+    "<URP>/ShaderLibrary/GBufferOutput.hlsl",
     "<URP>/ShaderLibrary/GBufferCommon.hlsl",
     "<URP>/ShaderLibrary/GBufferInput.hlsl",
+    "<URP>/Shaders/Utils/StencilDeferred.shader",
   ]],
   ["special", [
     "<URP>/Shaders/Particles/ParticlesLit.shader",
@@ -111,7 +115,7 @@ const TOPICS: ReadonlyArray<readonly [QuickStartGroupKind, readonly string[]]> =
 
 export function buildQuickStartGroups(files: ViewerManifest["files"]): QuickStartGroup[] {
   const known = new Set(files.map((file) => file.fileId));
-  return TOPICS
+  return QUICK_START_TOPICS
     .map(([kind, ids]) => ({ kind, fileIds: ids.filter((id) => known.has(id)) }))
     .filter((group) => group.fileIds.length > 0);
 }

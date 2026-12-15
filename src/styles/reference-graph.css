@@ -3,7 +3,7 @@
 @layer components {
   .shader-refgraph-root {
     --srg-edge: #6b6f76;
-    --srg-edge-implied: #4f5258;
+    --srg-edge-redundant: #4f5258;
     --srg-edge-active: var(--ide-docs-accent, #3794ff);
     --srg-row: #252526;
     --srg-row-border: #3c3c3c;
@@ -330,9 +330,30 @@
     transition: stroke 120ms, opacity 120ms;
   }
 
-  .shader-refgraph-edge.is-implied {
-    stroke: var(--srg-edge-implied);
+  .shader-refgraph-edge.is-redundant {
+    stroke: var(--srg-edge-redundant);
     stroke-dasharray: 4 4;
+    opacity: 0.6;
+  }
+
+  .shader-refgraph-edge.is-off,
+  .shader-refgraph-edge-line.is-off {
+    display: none;
+  }
+
+  /* An include line that meets a file already brought in: empty under its guard. */
+  .shader-refgraph-edge.is-empty {
+    opacity: 0.35;
+    pointer-events: visibleStroke;
+  }
+
+  .shader-refgraph-edge-line {
+    fill: var(--srg-edge-redundant);
+    font: 10px var(--font-mono, monospace);
+  }
+
+  .shader-refgraph-node.is-empty-include .shader-ide-tree-count {
+    opacity: 0.45;
   }
 
   .shader-refgraph-canvas.has-selection .shader-refgraph-edge {
@@ -353,6 +374,12 @@
   .shader-refgraph-canvas.has-paths .shader-refgraph-edge.is-path {
     stroke: #d7ba7d;
     stroke-width: 1.8;
+    opacity: 0.55;
+  }
+
+  /* The path the preprocessor takes first. */
+  .shader-refgraph-canvas.has-paths .shader-refgraph-edge.is-path.is-first-path {
+    stroke-width: 2.6;
     opacity: 1;
   }
 

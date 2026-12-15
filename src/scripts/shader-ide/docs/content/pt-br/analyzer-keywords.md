@@ -86,9 +86,9 @@ Abaixo da predefinição de material você liga e desliga palavras-chave uma a u
 | Seção | O que contém |
 |---|---|
 | Palavras-chave deste shader | Todas as palavras-chave que os passes que analisam este arquivo declaram com `#pragma`. As que também estão em uma seção abaixo indicam qual |
-| URP Asset / Renderer | Luz principal e luzes adicionais, sombras e sombras suaves, light layers e cookies, o caminho de renderização (cluster light loop, native render pass, normais do G-buffer), rendering layers, LOD cross-fade, saída alfa |
+| URP Asset / Renderer | Luz principal e luzes adicionais, sombras e sombras suaves, light layers e cookies, o caminho de renderização (cluster light loop, native render pass, normais do G-buffer), rendering layers, LOD cross-fade, saída alfa, atenuação da luz, exposição |
 | GI / Probes | Probe volumes, avaliação SH, mistura, box projection e atlas de reflection probes, amostragem bicúbica de lightmaps, mistura Shadowmask e Subtractive |
-| Renderer Features | Palavras-chave que uma Renderer Feature ativa: oclusão ambiente e irradiância em espaço de tela, sombras em espaço de tela, decalques DBuffer, reflexos em espaço de tela |
+| Renderer Features | Palavras-chave que uma Renderer Feature ativa: oclusão ambiente e irradiância em espaço de tela, sombras em espaço de tela, decalques DBuffer, reflexos em espaço de tela, neblina volumétrica |
 | Estado do objeto / motor | Palavras-chave que o motor define a cada draw: lightmaps no objeto, instancing, modo de neblina, estéreo XR, o passe de sombra de luzes pontuais, visualizações de depuração |
 | Material | Palavras-chave que o inspetor do material define (Lit, SimpleLit, ComplexLit, Terrain, Particles), como `_NORMALMAP` e `_EMISSION` |
 | Shader Graph | Defines que o Shader Graph escreve nos shaders que gera: `SHADERGRAPH_PREVIEW` (todas as prévias no editor de grafos) e `SHADERGRAPH_PREVIEW_MAIN` (a prévia principal). Ative-os para ler um arquivo Custom Function do jeito que uma prévia o compila. Como as configurações da Unity, eles são definidos mesmo sem declaração |

@@ -32,7 +32,7 @@ const ALL_OFF_SETTINGS: RenderingEnvironmentSettings = {
   renderingPath: "forward", mainLightPerPixel: false, additionalLights: "disabled", renderingLayers: false,
   lightCookies: false, mixedLighting: false, reflectionProbeBlending: false, reflectionProbeBoxProjection: false,
   reflectionProbeAtlas: false, shEvaluation: "per-pixel", mainLightShadows: false, additionalLightShadows: false,
-  softShadows: false, ssao: false,
+  softShadows: false, ssao: false, exposure: false,
 };
 
 /**

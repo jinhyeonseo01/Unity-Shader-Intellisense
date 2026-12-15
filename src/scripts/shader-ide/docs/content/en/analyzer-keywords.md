@@ -86,9 +86,9 @@ Under the material preset you turn keywords on and off one at a time. Click a ro
 | Section | What it holds |
 |---|---|
 | This shader's keywords | Every keyword the passes analyzing this file declare with `#pragma`. Keywords that are also in a section below say which one |
-| URP Asset / Renderer | Main and additional lights, shadows and soft shadows, light layers and cookies, the rendering path (cluster light loop, native render pass, G-buffer normals), rendering layers, LOD cross-fade, alpha output |
+| URP Asset / Renderer | Main and additional lights, shadows and soft shadows, light layers and cookies, the rendering path (cluster light loop, native render pass, G-buffer normals), rendering layers, LOD cross-fade, alpha output, light falloff, exposure |
 | GI / Probes | Probe volumes, SH evaluation, reflection probe blending, box projection and atlas, bicubic lightmap sampling, shadowmask and subtractive mixing |
-| Renderer Features | Keywords a Renderer Feature turns on: screen-space ambient occlusion and irradiance, screen-space shadows, DBuffer decals, screen-space reflection |
+| Renderer Features | Keywords a Renderer Feature turns on: screen-space ambient occlusion and irradiance, screen-space shadows, DBuffer decals, screen-space reflection, volumetric fog |
 | Object / engine state | Keywords the engine sets per draw: lightmaps on the object, instancing, fog mode, XR stereo, the punctual shadow pass, debug views |
 | Material | Keywords the material inspector sets (Lit, SimpleLit, ComplexLit, Terrain, Particles), such as `_NORMALMAP` and `_EMISSION` |
 | Shader Graph | Defines Shader Graph writes into the shaders it generates: `SHADERGRAPH_PREVIEW` (every preview in the graph editor) and `SHADERGRAPH_PREVIEW_MAIN` (the main preview). Turn them on to read a Custom Function file the way a preview compiles it. Like the Unity settings, they are defined even without a declaration |

@@ -3,7 +3,7 @@ title: Workspaces
 summary: 브라우저 안의 가상 Assets 폴더에서 셰이더를 직접 만들고 고치기
 section: workspace
 order: 10
-updated: 2026-12-09
+updated: 2026-12-15
 aliases: [workspace-files]
 ---
 
@@ -27,14 +27,17 @@ aliases: [workspace-files]
 - **워크스페이스 이름 변경**, `Assets` 줄에서 `F2`, 또는 그 우클릭 메뉴의 **이름 바꾸기...**: 이름 버튼 자리에서 새 이름을 칩니다. `Enter` 저장, `Esc` 취소.
 - **워크스페이스 삭제**: 먼저 묻습니다. 워크스페이스는 하나 이상 남습니다.
 
-비어 있는 워크스페이스는 `Assets` 줄 아래에 **새 셰이더**와 **ZIP 가져오기…** 버튼을 보여 주고, **워크스페이스로 로컬화**로 패키지 셰이더를 복사해 올 수 있다고 알려 줍니다.
+비어 있는 워크스페이스는 `Assets` 줄 아래에 **새 셰이더**, **새 템플릿**(템플릿 목록), **ZIP 가져오기…** 버튼을 보여 주고, **워크스페이스로 로컬화**로 패키지 셰이더를 복사해 올 수 있다고 알려 줍니다.
 
 ## 파일 템플릿
 
 | 템플릿 | 시작 내용 |
 |---|---|
-| `.shader` (URP Unlit) | `.shader`의 기본값. URP Unlit.shader 구조를 따른 언릿 셰이더(텍스처, 색, 알파 클립, 포그, DepthOnly·DepthNormalsOnly Pass) |
-| `.shader` (URP Simple Lit, Blinn-Phong) | 그림자·추가 라이트·프로브 GI를 받는 조명 셰이더와 ShadowCaster·DepthOnly·DepthNormalsOnly·Meta Pass |
+| `.shader` (URP Unlit) | `.shader`의 기본값. URP Unlit.shader 구조를 따른 언릿 셰이더(포워드 Pass의 텍스처, 색, 알파 클립, 포그, 디퍼드 렌더러가 그리는 GBuffer Pass, DepthOnly·DepthNormalsOnly Pass) |
+| `.shader` (URP Unlit, 패스 분리) | 같은 셰이더를 URP처럼 나눈 판. `.shader`는 Pass를 선언하고 `<이름>Input.hlsl`, `<이름>ForwardPass.hlsl`, `<이름>GBufferPass.hlsl`을 include |
+| `.shader` (URP Lit, PBR) | URP Lit.shader 구조를 따른 PBR 셰이더. 정점 단계를 함께 쓰는 포워드·GBuffer Pass, 노멀 맵, 그림자, 라이트맵, 프로브 GI와 ShadowCaster·DepthOnly·DepthNormals·Meta Pass |
+| `.shader` (URP Lit, 패스 분리) | 같은 셰이더를 URP처럼 나눈 판. `<이름>Input.hlsl`, `<이름>PassCommon.hlsl`(함께 쓰는 정점 단계), `<이름>ForwardPass.hlsl`, `<이름>GBufferPass.hlsl` |
+| `.shader` (URP Simple Lit, Blinn-Phong) | 노멀 맵, 그림자, 추가 라이트, 라이트맵, 프로브 GI를 받는 forward-only 조명 셰이더와 ShadowCaster·DepthOnly·DepthNormalsOnly·Meta Pass |
 | `.shader` (uGUI Image / Canvas UI) | Mask 스텐실, `UNITY_UI_CLIP_RECT`, `UNITY_UI_ALPHACLIP`을 처리하는 UI 셰이더 |
 | `.shader` (URP Fullscreen Blit / PostFX) | Core `Blit.hlsl`(`Vert`, `_BlitTexture`)을 쓰는 풀스크린 효과 |
 | `.shader` (URP Particles Unlit) | 정점 색, 블렌드 모드, 포그, 소프트 파티클을 파일 안에 직접 쓴 파티클 셰이더 |
@@ -46,6 +49,8 @@ aliases: [workspace-files]
 | `.txt` | 빈 파일 |
 
 저장할 수 있는 확장자는 `.shader`, `.urtshader`, `.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.txt`이고, 이 중 하나가 없는 이름에는 `.hlsl`이 붙습니다. **새 파일**은 친 확장자의 기본 템플릿으로 시작합니다. 우클릭 메뉴의 **템플릿으로 새로 만들기**는 위 템플릿 중 하나로 시작하며, 템플릿의 파일 이름이 바로 고칠 수 있게 골라져 있습니다.
+
+패스 분리 템플릿은 파일을 한꺼번에 나란히 만듭니다. 이름이 겹치면 묶음의 모든 파일이 같은 번호를 받고(`CustomLit_1.shader`, `CustomLit_1Input.hlsl`, …) include도 그 이름을 따릅니다.
 
 ## 파일 트리 다루기
 

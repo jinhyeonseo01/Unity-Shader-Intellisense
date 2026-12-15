@@ -1,12 +1,19 @@
 import {
   createInitialVirtualWorkspaceState,
   createVirtualFile,
+  createVirtualFileGroup,
   listVirtualWorkspaceSupportedExtensions,
 } from "../../../src/scripts/shader-ide/state/virtual-workspace-state";
 import {
-  buildWorkspaceFileTemplate,
+  buildWorkspaceTemplateFiles,
   listWorkspaceFileTemplates,
+  type WorkspaceFileTemplateId,
 } from "../../../src/scripts/shader-ide/workspace/file-templates";
+
+// The source of the file a template makes under the given name.
+function templateSource(fileName: string, templateId?: WorkspaceFileTemplateId): string {
+  return buildWorkspaceTemplateFiles(fileName, templateId)[0]!.source;
+}
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -47,6 +54,9 @@ async function main() {
   assert(
     JSON.stringify(workspaceTemplates.map((template) => template.id)) === JSON.stringify([
       "shader-urp-unlit",
+      "shader-urp-unlit-split",
+      "shader-urp-lit",
+      "shader-urp-lit-split",
       "shader-urp-simplelit",
       "shader-urp-fullscreen-blit",
       "shader-urp-ugui-image",
@@ -89,63 +99,123 @@ async function main() {
   assert(shaderPeer.file.path === "Assets/Starter.shader", "same stem with a different extension should stay distinct");
   assert(urtWrapper.file.language === "hlsl", "urtshader wrappers should use the HLSL workspace language");
 
-  const unlitTemplate = buildWorkspaceFileTemplate("Starter.shader");
+  const unlitTemplate = templateSource("Starter.shader");
   assertIncludesAll(
     unlitTemplate,
     [
       'Name "Unlit"',
+      "TEXTURE2D(_BaseMap);",
       "CBUFFER_START(UnityPerMaterial)",
+      "half4 SampleBaseMap(float2 uv)",
       "AlphaDiscard(texColor.a * _BaseColor.a, _Cutoff)",
-      "MixFog(color, InitializeInputDataFog(float4(input.positionWS, 1.0), input.fogFactor))",
+      "BlendDistanceFogExposed(color, input.positionCS, GetPreExposureMultiplier())",
+      '"LightMode" = "UniversalGBuffer"',
+      "PackGBuffersSurfaceData(surfaceData, inputData,",
+      "GBufferOutputFormat.hlsl",
       '"LightMode" = "DepthOnly"',
       '"LightMode" = "DepthNormalsOnly"',
       "UnlitDepthNormalsPass.hlsl",
     ],
     "plain .shader files should start from the URP Unlit-shaped template",
   );
-  const shaderTemplate = buildWorkspaceFileTemplate("Starter.shader", "shader-urp-simplelit");
+  // URP 17.7 deprecated SurfaceInput.hlsl (a material declares its own textures) and the
+  // two-stage fog API; pnpm oracle:templates compiles the templates without any deprecated header.
+  assert(!unlitTemplate.includes("SurfaceInput.hlsl") && !unlitTemplate.includes("MixFog"), "Unlit template should keep to the URP 17.7 API");
+
+  const litTemplate = templateSource("Starter.shader", "shader-urp-lit");
+  assertIncludesAll(
+    litTemplate,
+    [
+      '"LightMode" = "UniversalForward"',
+      '"LightMode" = "UniversalGBuffer"',
+      '"LightMode" = "ShadowCaster"',
+      '"LightMode" = "DepthNormals"',
+      '"LightMode" = "Meta"',
+      "LitVaryings LitVertex(LitAttributes input)",
+      "InitializeBakedGI(giParams, inputData.bakedGI, inputData.shadowMask);",
+      "UniversalFragmentPBR(inputData, surfaceData,",
+      "PackGBuffersBRDFData(brdfData, inputData,",
+      "half4 SurfaceMetaFragment(Varyings input) : SV_Target",
+    ],
+    "Lit template should hold forward and GBuffer passes sharing one vertex stage",
+  );
+
+  const shaderTemplate = templateSource("Starter.shader", "shader-urp-simplelit");
   assertIncludesAll(
     shaderTemplate,
     [
       '"LightMode" = "UniversalForwardOnly"',
       '"LightMode" = "DepthNormalsOnly"',
-      "#pragma multi_compile _ _CLUSTER_LIGHT_LOOP",
+      "#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP",
       "#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH",
       "#pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION",
       "#pragma multi_compile _ _LIGHT_LAYERS",
-      "UniversalFragmentBlinnPhong(inputData, surfaceData)",
-      "GetShadowCoord(positionInputs)",
-      "VertexLighting(positionInputs.positionWS, normalInputs.normalWS)",
+      "UniversalFragmentBlinnPhong(inputData, surfaceData, true, false, true, false)",
+      "GetShadowCoord(vertexInput, false)",
+      "VertexLighting(vertexInput.positionWS, normalInput.normalWS)",
       "ShadowCasterPass.hlsl",
       "DepthOnlyPass.hlsl",
       "DepthNormalsPass.hlsl",
       "UniversalMetaPass.hlsl",
-      "#pragma fragment StarterMetaFragment",
-      "half4 StarterMetaFragment(Varyings input) : SV_Target",
-      "Add a UniversalGBuffer pass and switch this forward pass to UniversalForward if you need a real deferred path.",
-      "Add MotionVectors / XRMotionVectors only when TAA, XR, or motion-vector consumers matter.",
-      "Add Universal2D only for the 2D Renderer.",
+      "#pragma fragment SurfaceMetaFragment",
     ],
-    "Unity 6 / URP 17 shader template should keep the expected forward-only starter contract",
+    "Simple Lit template should keep the expected forward-only starter contract",
   );
+  assert(!shaderTemplate.includes('"UniversalGBuffer"'), "Simple Lit template stays forward-only");
   assert(
     !shaderTemplate.includes("_FORWARD_PLUS"),
     "Unity 6 / URP 17 shader template should not use the deprecated _FORWARD_PLUS keyword",
   );
 
-  const hlslTemplate = buildWorkspaceFileTemplate("Starter.hlsl");
+  const hlslTemplate = templateSource("Starter.hlsl");
   assertIncludesAll(
     hlslTemplate,
     [
       "ShaderLibrary/Core.hlsl",
       "ShaderLibrary/Lighting.hlsl",
-      "GetMainLight(TransformWorldToShadowCoord(surface.positionWS))",
+      "GetMainLight(TransformWorldToShadowCoord(surface.positionWS, false), true, false)",
       "SampleSH(normalWS)",
     ],
-    "Unity 6 / URP 17 HLSL template should use current URP lighting helpers",
+    "URP 17.7 HLSL template should use current URP lighting helpers",
   );
 
-  const shaderGraphTemplate = buildWorkspaceFileTemplate("ShaderGraphCustomFunction.hlsl", "hlsl-shadergraph-custom-function");
+  // A split template makes the .shader and the .hlsl files it includes by name, next to it.
+  const includesOf = (source: string): string[] =>
+    [...source.matchAll(/^\s*#include "([^"]+)"/gm)].map((match) => match[1]!).filter((name) => !name.startsWith("Packages/"));
+  for (const [templateId, mainName, expected] of [
+    ["shader-urp-unlit-split", "Ground.shader", ["Ground.shader", "GroundInput.hlsl", "GroundForwardPass.hlsl", "GroundGBufferPass.hlsl"]],
+    ["shader-urp-lit-split", "Ground.shader", ["Ground.shader", "GroundInput.hlsl", "GroundPassCommon.hlsl", "GroundForwardPass.hlsl", "GroundGBufferPass.hlsl"]],
+  ] as const) {
+    const files = buildWorkspaceTemplateFiles(mainName, templateId);
+    assert(JSON.stringify(files.map((file) => file.fileName)) === JSON.stringify(expected), `${templateId} should make ${expected.join(", ")}`);
+    const names = new Set(files.map((file) => file.fileName));
+    for (const file of files) {
+      for (const name of includesOf(file.source)) assert(names.has(name), `${templateId}: ${file.fileName} includes ${name}, which the template does not make`);
+    }
+    assert(files.slice(1).every((file) => file.source.startsWith("#ifndef ")), `${templateId}: every .hlsl should be include-guarded`);
+  }
+
+  // A second split Lit in the same folder takes the next free name for the whole group.
+  const splitWorkspace = createInitialVirtualWorkspaceState("workspace-file-template-split-fixture");
+  const build = (name: string) => buildWorkspaceTemplateFiles(name, "shader-urp-lit-split");
+  expectOk(createVirtualFileGroup(splitWorkspace, splitWorkspace.rootPath, "CustomLit.shader", build), "first split Lit should be created");
+  const secondGroup = expectOk(
+    createVirtualFileGroup(splitWorkspace, splitWorkspace.rootPath, "CustomLit.shader", build),
+    "second split Lit should be created",
+  );
+  assert(
+    JSON.stringify(secondGroup.files.map((file) => file.path)) === JSON.stringify([
+      "Assets/CustomLit_1.shader",
+      "Assets/CustomLit_1Input.hlsl",
+      "Assets/CustomLit_1PassCommon.hlsl",
+      "Assets/CustomLit_1ForwardPass.hlsl",
+      "Assets/CustomLit_1GBufferPass.hlsl",
+    ]),
+    "the second split Lit should suffix every file of the group",
+  );
+  assert(secondGroup.files[0]!.source.includes('#include "CustomLit_1Input.hlsl"'), "the suffixed .shader should include the suffixed files");
+
+  const shaderGraphTemplate = templateSource("ShaderGraphCustomFunction.hlsl", "hlsl-shadergraph-custom-function");
   assertIncludesAll(
     shaderGraphTemplate,
     [
@@ -160,7 +230,7 @@ async function main() {
     "shader-graph custom-function HLSL template should keep preview-aware float/half entrypoints and naming guidance",
   );
 
-  const uiShaderTemplate = buildWorkspaceFileTemplate("CanvasImage.shader", "shader-urp-ugui-image");
+  const uiShaderTemplate = templateSource("CanvasImage.shader", "shader-urp-ugui-image");
   assertIncludesAll(
     uiShaderTemplate,
     [
@@ -198,7 +268,7 @@ async function main() {
     "uGUI image shader template should avoid legacy fixed-function lighting directives in the URP HLSL path",
   );
 
-  const fullscreenShaderTemplate = buildWorkspaceFileTemplate("FullscreenBlit.shader", "shader-urp-fullscreen-blit");
+  const fullscreenShaderTemplate = templateSource("FullscreenBlit.shader", "shader-urp-fullscreen-blit");
   assertIncludesAll(
     fullscreenShaderTemplate,
     [
@@ -216,7 +286,7 @@ async function main() {
     "fullscreen blit shader template should take _BlitTexture from Blit.hlsl instead of redeclaring it",
   );
 
-  const particlesShaderTemplate = buildWorkspaceFileTemplate("ParticlesUnlit.shader", "shader-urp-particles-unlit");
+  const particlesShaderTemplate = templateSource("ParticlesUnlit.shader", "shader-urp-particles-unlit");
   assertIncludesAll(
     particlesShaderTemplate,
     [
@@ -234,7 +304,7 @@ async function main() {
     !particlesShaderTemplate.includes("never_use_dxc") && !particlesShaderTemplate.includes("ParticlesUnlitForwardPass.hlsl"),
     "URP particles template should keep its pass in the file instead of including the package particle passes",
   );
-  const hlsliTemplate = buildWorkspaceFileTemplate("Starter.hlsli");
+  const hlsliTemplate = templateSource("Starter.hlsli");
   assertIncludesAll(
     hlsliTemplate,
     [
@@ -246,7 +316,7 @@ async function main() {
     "HLSLI template should be a reusable include-guarded shared helper skeleton",
   );
 
-  const cgincTemplate = buildWorkspaceFileTemplate("Starter.cginc");
+  const cgincTemplate = templateSource("Starter.cginc");
   assertIncludesAll(
     cgincTemplate,
     [
@@ -258,7 +328,7 @@ async function main() {
     "CGINC template should stay legacy-friendly while keeping include guards",
   );
 
-  const computeTemplate = buildWorkspaceFileTemplate("Starter.compute");
+  const computeTemplate = templateSource("Starter.compute");
   assertIncludesAll(
     computeTemplate,
     [
@@ -271,7 +341,7 @@ async function main() {
     "compute template should expose a practical minimal RWTexture kernel sample",
   );
 
-  const urtTemplate = buildWorkspaceFileTemplate("Starter.urtshader");
+  const urtTemplate = templateSource("Starter.urtshader");
   assertIncludesAll(
     urtTemplate,
     [
@@ -283,20 +353,20 @@ async function main() {
     "urtshader template should match the vendored Unified RT wrapper shape",
   );
 
-  const textTemplate = buildWorkspaceFileTemplate("Notes.txt");
+  const textTemplate = templateSource("Notes.txt");
   assert(textTemplate === "", "txt template should start empty");
 
   // A template chosen from "New from Template" applies only while the typed name keeps its extension.
   assert(
-    buildWorkspaceFileTemplate("Renamed.hlsl", "shader-urp-simplelit") === buildWorkspaceFileTemplate("Renamed.hlsl"),
+    templateSource("Renamed.hlsl", "shader-urp-simplelit") === templateSource("Renamed.hlsl"),
     "a .shader template given an .hlsl name falls back to the .hlsl default",
   );
   assert(
-    buildWorkspaceFileTemplate("Notes.txt", "shader-urp-unlit") === "",
+    templateSource("Notes.txt", "shader-urp-unlit") === "",
     "a .shader template given a .txt name falls back to the empty .txt",
   );
 
-  process.stdout.write("[check-workspace-file-templates] ok scenarios=13\n");
+  process.stdout.write("[check-workspace-file-templates] ok scenarios=16\n");
 }
 
 void main();
