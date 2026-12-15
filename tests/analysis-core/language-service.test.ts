@@ -78,7 +78,7 @@ test("language service: a document's file view carries its diagnostics; a packag
   const { service: ls } = service({ [PACKAGE_ID]: { text: "float Missing() { return Nowhere; }", context: { kind: "standalone" } } });
   ls.setDocument(LIB_ID, "float Missing() { return Nowhere; }", 1);
   const document = await ls.fileView(LIB_ID, noProfile);
-  assert.deepEqual(document?.diagnostics?.map((d) => [d.code, d.line, d.col]), [["CORE_UNRESOLVED", 1, 26]]);
+  assert.deepEqual(document?.diagnostics?.map((d) => [d.code, d.line, d.col]), [["HLSL_UNRESOLVED", 1, 26]]);
   const packageFile = await ls.fileView(PACKAGE_ID, noProfile);
   assert.ok(packageFile && packageFile.tokens.length > 0);
   assert.equal(packageFile?.diagnostics, undefined);

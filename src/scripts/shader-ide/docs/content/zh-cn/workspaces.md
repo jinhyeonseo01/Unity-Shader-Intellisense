@@ -84,6 +84,10 @@ Shaders 页面中的文件是只读的。在标签页或列表中的文件上右
 - 包文件用和 Unity 中相同的路径 include：`#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"`。
 - 工作区文件之间使用相对路径（`#include "ToonLighting.hlsl"`、`"../Common.hlsl"`）或 `Assets/...` 路径。文件树中的 **复制相对路径** 可以拿到准确的路径。
 
+## 问题提示与快速修复
+
+编辑时，编辑器会在文件中的问题下画线：红色表示 Unity 编译器拒绝的代码（未知类型、分量个数不对的构造、没有匹配重载的调用、类型没有的 swizzle），黄色表示警告（所 include 的文件都未声明的名称、被悄悄截掉分量的向量）。把鼠标停在下划线上即可查看内容。能修复的问题可以通过悬停中的 **Quick Fix…** 或行首的灯泡来修复。`Vector3`、`Mathf.Lerp`、`new float3(...)` 这类 C# 写法会改成 HLSL 写法。
+
 ## 导出与载入 ZIP
 
 - **导出 ZIP**（资源管理器的 **⋯** 菜单）：把整个工作区下载为 ZIP。ZIP 中的路径不含 `Assets/`。

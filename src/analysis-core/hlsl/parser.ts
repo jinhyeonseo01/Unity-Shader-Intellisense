@@ -23,6 +23,8 @@ const BINARY_PRECEDENCE: Record<string, number> = {
   "<": 7, ">": 7, "<=": 7, ">=": 7, "<<": 8, ">>": 8, "+": 9, "-": 9, "*": 10, "/": 10, "%": 10,
 };
 const ASSIGN_OPS = new Set(["=", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "&=", "|=", "^="]);
+// What may follow `Type name` in a variable declaration.
+const DECLARATOR_FOLLOW = new Set(["=", ";", ",", "[", ":"]);
 // Words that cannot name a member: after `a.` they start the next statement
 // (the member name is still being typed). Numeric type names (`float3`) cannot
 // either; object type names can (`tex.Texture`).
@@ -56,6 +58,19 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   };
   const isTypeName = (name: string | undefined) => !!name && (typeNames.has(name) || isBuiltinTypeName(name));
 
+  // A line that starts a new file-scope declaration: written at column 0 (not
+  // from a macro) as `[modifiers] Type name(` or `struct|cbuffer Name {`.
+  // Code being typed leaves blocks, parameter lists and expressions open;
+  // they end before such a line instead of swallowing the declarations below.
+  const atDeclarationLine = (i = pos): boolean => {
+    const t = tokens[i];
+    if (!t || t.expansion || !t.atLineStart || t.leadingSpace) return false;
+    let j = i;
+    while (MODIFIERS.has(tokens[j]?.text ?? "")) j += 1;
+    if (["struct", "cbuffer", "tbuffer"].includes(tokens[j]?.text ?? "")) return tokens[j + 1]?.kind === "identifier" && tokens[j + 2]?.text === "{";
+    return tokens[j]?.kind === "identifier" && tokens[j + 1]?.kind === "identifier" && tokens[j + 2]?.text === "(";
+  };
+
   // Consumes `A::B::C` (HLSL 2021 qualified names) starting at an identifier;
   // returns the joined name. `pos` ends after the last identifier.
   const readQualifiedName = (): string => {
@@ -72,18 +87,25 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   // Skips to the end of the broken declaration or statement. With
   // `stopAtBrace` it stops before a `}` that closes the enclosing block and
   // leaves it to that block's parser: consuming it here would end the wrong
-  // block and shift every later declaration into it.
+  // block and shift every later declaration into it. It also stops before a
+  // declaration line (`atDeclarationLine`), at any depth: that declaration is
+  // the file's, not part of the broken code being typed above it. At file
+  // scope (no `stopAtBrace`) it moves on from one it starts at.
   const recover = (stopAtBrace = true) => {
     let depth = 0;
     const startPos = pos;
-    let atClosingBrace = false;
+    let atBoundary = false;
     while (!eof()) {
+      if (atDeclarationLine() && (pos > startPos || stopAtBrace)) {
+        atBoundary = true;
+        break;
+      }
       const t = tokens[pos].text;
       if (t === "{" || t === "(" || t === "[") depth += 1;
       else if (t === ")" || t === "]") depth = Math.max(0, depth - 1);
       else if (t === "}") {
         if (depth === 0 && stopAtBrace) {
-          atClosingBrace = true;
+          atBoundary = true;
           break;
         }
         depth -= 1;
@@ -98,7 +120,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       pos += 1;
     }
     skipped += Math.max(1, pos - startPos);
-    if (pos === startPos && !eof() && !atClosingBrace) pos += 1;
+    if (pos === startPos && !eof() && !atBoundary) pos += 1;
   };
 
   // The `)` that closes the `(` at `open`, or null when a `;`, `{` or `}`
@@ -168,6 +190,8 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   const startsType = (offset = 0): boolean => {
     let i = offset;
     while (MODIFIERS.has(peek(i)?.text ?? "")) i += 1;
+    // `for (in` typed above `float4 frag(`: that type is the next declaration's.
+    if (i > offset && atDeclarationLine(pos + i)) return false;
     const t = peek(i);
     if (!t || t.kind !== "identifier") return false;
     if (t.text === "struct") return true;
@@ -220,7 +244,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   const parseDeclarator = (): Declarator | null => {
     const first = pos;
     const nameTok = peek();
-    if (!nameTok || nameTok.kind !== "identifier") {
+    if (!nameTok || nameTok.kind !== "identifier" || atDeclarationLine()) {
       error("expected a name");
       return null;
     }
@@ -268,7 +292,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const methods: FunctionDecl[] = [];
     if (at("{")) {
       pos += 1;
-      while (!eof() && !at("}")) {
+      while (!eof() && !at("}") && !atDeclarationLine()) {
         const before = pos;
         // fields and (HLSL 2021) member functions share the top-level grammar
         const member = parseTopLevel();
@@ -279,7 +303,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       expect("}");
     }
     const trailing: Declarator[] = [];
-    while (peek()?.kind === "identifier") {
+    while (peek()?.kind === "identifier" && !atDeclarationLine()) {
       const d = parseDeclarator();
       if (d) trailing.push(d);
       if (at(",")) pos += 1;
@@ -318,7 +342,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const params: Param[] = [];
     expect("(");
     if (at("void") && at(")", 1)) pos += 1;
-    while (!eof() && !at(")")) {
+    while (!eof() && !at(")") && !atDeclarationLine()) {
       const first = pos;
       skipAttributes();
       const modifiers = parseModifiers();
@@ -328,7 +352,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         while (!eof() && !at(",") && !at(")")) pos += 1;
       } else {
         const p: Param = { modifiers, type, name: null, nameToken: null, semantic: null, init: null, arrayDims: [], first, last: first };
-        if (peek()?.kind === "identifier") {
+        if (peek()?.kind === "identifier" && !atDeclarationLine()) {
           p.name = peek()!.text;
           p.nameToken = pos;
           pos += 1;
@@ -353,14 +377,17 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const keyword = peek()!.text as "cbuffer" | "tbuffer";
     pos += 1;
     const nameTok = peek();
-    if (!nameTok || nameTok.kind !== "identifier") return null;
+    if (!nameTok || nameTok.kind !== "identifier" || atDeclarationLine()) {
+      error("expected a name");
+      return null;
+    }
     pos += 1;
     const decl: CBufferDecl = { kind: "CBufferDecl", keyword, name: nameTok.text, nameToken: pos - 1, register: null, members: [], first, last: first };
     const holder = { semantic: null as string | null, register: null as string | null };
     parseSemanticTail(holder);
     decl.register = holder.register;
     expect("{");
-    while (!eof() && !at("}")) {
+    while (!eof() && !at("}") && !atDeclarationLine()) {
       const before = pos;
       const modifiers = parseModifiers();
       // `struct { ... } name[N];` members (UnityInstancing.hlsl's per-draw
@@ -415,6 +442,11 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       recover(false);
       return null;
     }
+    if (atDeclarationLine()) {
+      // `float3` typed above `float4 frag(...)`: the type has no name yet.
+      error("expected a name");
+      return null;
+    }
     const nameTok = peek();
     let qualifiedEnd = 0;
     while (nameTok?.kind === "identifier" && at("::", qualifiedEnd + 1) && peek(qualifiedEnd + 2)?.kind === "identifier") qualifiedEnd += 2;
@@ -463,7 +495,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const first = pos;
     expect("{");
     const statements: Stmt[] = [];
-    while (!eof() && !at("}")) {
+    while (!eof() && !at("}") && !atDeclarationLine()) {
       const before = pos;
       const s = parseStatement();
       if (s) statements.push(s);
@@ -478,6 +510,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
 
   function parseStatement(): Stmt | null {
     const first = pos;
+    if (atDeclarationLine()) return null;
     skipAttributes();
     const t = peek();
     if (!t) return null;
@@ -566,6 +599,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
 
   function parseDeclOrExprStatement(): Stmt | null {
     const first = pos;
+    if (atDeclarationLine()) return null;
     if (at("struct") && (at("{", 2) || at("{", 1))) {
       return { kind: "DeclStmt", decl: parseStruct(first), ...span(first) };
     }
@@ -587,6 +621,19 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         return null;
       }
       pos = save;
+    }
+    // `Vector3 p = 0;`: `name name` then what follows a declarator is a
+    // declaration of a type the unit does not know (no expression has two
+    // names in a row). Read as one, the binder reports the type once and
+    // still declares `p`.
+    let m = 0;
+    while (MODIFIERS.has(peek(m)?.text ?? "")) m += 1;
+    if (!atDeclarationLine(pos + m) && peek(m)?.kind === "identifier" && peek(m + 1)?.kind === "identifier" && DECLARATOR_FOLLOW.has(peek(m + 2)?.text ?? "")) {
+      const modifiers = parseModifiers();
+      const decl = parseVarDecl(first, modifiers);
+      if (decl) return { kind: "DeclStmt", decl, ...span(first) };
+      recover();
+      return null;
     }
     const expr = parseExpression();
     if (!expect(";")) recover();
@@ -673,9 +720,16 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   function parsePrimary(): Expr {
     const first = pos;
     const t = peek();
-    if (!t) {
-      error("unexpected end of input");
+    if (!t || atDeclarationLine()) {
+      error(t ? "expected an expression" : "unexpected end of input");
       return { kind: "Error", ...span(first) };
+    }
+    if (t.text === "new" && peek(1)?.kind === "identifier" && at("(", 2)) {
+      // C# `new float3(...)`: HLSL constructs without `new`. The rest is
+      // read as written without it, so its names still resolve.
+      errors.push({ token: pos, message: "HLSL has no 'new'", code: "csharpNew" });
+      pos += 1;
+      return parsePrimary();
     }
     if (t.kind === "number" || t.kind === "string" || t.kind === "char") {
       pos += 1;

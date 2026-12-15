@@ -84,6 +84,10 @@ Shaders 페이지의 파일은 읽기 전용입니다. 탭이나 파일 목록�
 - 패키지 파일은 Unity와 같은 경로로 include합니다: `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"`.
 - 워크스페이스 파일끼리는 상대 경로(`#include "ToonLighting.hlsl"`, `"../Common.hlsl"`)나 `Assets/...` 경로를 씁니다. 트리에서 **상대 경로 복사**로 정확한 경로를 얻을 수 있습니다.
 
+## 문제 표시와 빠른 수정
+
+편집하는 동안 편집기가 파일의 문제에 밑줄을 긋습니다. 빨간색은 Unity 컴파일러가 거부하는 코드(모르는 타입, 성분 수가 맞지 않는 생성자, 맞는 오버로드가 없는 호출, 타입에 없는 스위즐), 노란색은 경고(include한 파일들이 선언하지 않은 이름, 성분이 말없이 줄어드는 벡터)입니다. 밑줄에 마우스를 올리면 내용이 보입니다. 고칠 방법이 있는 것은 호버의 **Quick Fix…**나 줄 앞의 전구로 고칩니다. `Vector3`, `Mathf.Lerp`, `new float3(...)` 같은 C# 습관은 HLSL 표기로 바뀝니다.
+
 ## ZIP 내보내기와 불러오기
 
 - **ZIP 내보내기**(탐색기 **⋯** 메뉴): 워크스페이스 전체를 ZIP으로 내려받습니다. ZIP 안의 경로에서는 `Assets/`가 빠집니다.

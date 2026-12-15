@@ -229,6 +229,34 @@ export function createMonacoProviderRegistry(
         },
       });
 
+      // Quick fixes of the shown markers: the edits their diagnostics carry,
+      // while the file's view is the one for the model's current text.
+      state.monaco.languages.registerCodeActionProvider(languageId, {
+        provideCodeActions: (model, _range, context) => {
+          const fileId = tryGetModelFileId(model);
+          const applied = fileId ? state.fileViewByFileId.get(fileId) : undefined;
+          if (!fileId || !applied || applied.docVersion !== getTrackedModelVersion(state, fileId)) return { actions: [], dispose: () => {} };
+          const actions = context.markers.flatMap((marker) => {
+            const d = applied.diagnostics.find((x) => x.code === marker.code && x.line === marker.startLineNumber && x.col === marker.startColumn
+              && x.endLine === marker.endLineNumber && x.endCol === marker.endColumn);
+            return (d?.fixes ?? []).map((fix, i): languages.CodeAction => ({
+              title: fix.title,
+              kind: "quickfix",
+              diagnostics: [marker],
+              isPreferred: i === 0,
+              edit: {
+                edits: fix.edits.map((e) => ({
+                  resource: model.uri,
+                  versionId: model.getVersionId(),
+                  textEdit: { range: new state.monaco.Range(e.line, e.col, e.endLine, e.endCol), text: e.text },
+                })),
+              },
+            }));
+          });
+          return { actions, dispose: () => {} };
+        },
+      });
+
       state.monaco.languages.registerDocumentSemanticTokensProvider(languageId, {
         getLegend: () => ({
           tokenTypes: [...SEMANTIC_LEGEND.tokenTypes],

@@ -84,6 +84,10 @@ Los archivos de la página Shaders son de solo lectura. Clic derecho en una pest
 - Incluye los archivos de paquete con la misma ruta que en Unity: `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"`.
 - Entre archivos del espacio de trabajo, usa una ruta relativa (`#include "ToonLighting.hlsl"`, `"../Common.hlsl"`) o una ruta `Assets/...`. **Copiar ruta relativa** en el árbol te da la ruta exacta.
 
+## Problemas y correcciones rápidas
+
+Mientras editas, el editor subraya los problemas del archivo: en rojo el código que el compilador de Unity rechaza (un tipo desconocido, un constructor con un número de componentes incorrecto, una llamada que ninguna sobrecarga acepta, un swizzle que el tipo no tiene) y en amarillo las advertencias (un nombre que ningún archivo incluido declara, un vector que pierde componentes sin avisar). Pasa el puntero sobre el subrayado para leer el mensaje. Algunos tienen corrección: **Quick Fix…** en la ventana emergente o la bombilla al inicio de la línea. Los hábitos de C# como `Vector3`, `Mathf.Lerp` y `new float3(...)` se corrigen a su forma en HLSL.
+
 ## Exportar y cargar un ZIP
 
 - **Exportar ZIP** (menú **⋯** del explorador): descarga todo el espacio de trabajo como ZIP. Las rutas del ZIP omiten `Assets/`.

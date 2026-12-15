@@ -84,6 +84,10 @@ Shaders ページのファイルは読み取り専用です。タブか一覧の
 - パッケージのファイルは Unity と同じパスで include します：`#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"`。
 - ワークスペースのファイル同士は相対パス（`#include "ToonLighting.hlsl"`、`"../Common.hlsl"`）か `Assets/...` のパスを使います。ツリーの **Copy Relative Path** で正確なパスが得られます。
 
+## 問題の表示とクイックフィックス
+
+編集中、エディターはファイルの問題に下線を引きます。赤は Unity のコンパイラーが受け付けないコード(不明な型、成分の数が合わないコンストラクター、合うオーバーロードがない呼び出し、型にないスウィズル)、黄色は警告(include したファイルが宣言していない名前、成分が黙って減るベクター)です。下線にポインターを置くと内容が表示されます。修正方法があるものは、ホバーの **Quick Fix…** か行頭の電球から直せます。`Vector3`、`Mathf.Lerp`、`new float3(...)` のような C# の書き方は HLSL の書き方に直ります。
+
 ## ZIP の書き出しと読み込み
 
 - **ZIP エクスポート**（エクスプローラーの **⋯** メニュー）：ワークスペース全体を ZIP でダウンロードします。ZIP 内のパスには `Assets/` が付きません。

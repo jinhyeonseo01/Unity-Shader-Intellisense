@@ -84,6 +84,10 @@ Dateien auf der Seite „Shaders“ sind schreibgeschützt. Rechtsklick auf eine
 - Binden Sie Paketdateien mit demselben Pfad wie in Unity ein: `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"`.
 - Zwischen Dateien des Arbeitsbereichs verwenden Sie einen relativen Pfad (`#include "ToonLighting.hlsl"`, `"../Common.hlsl"`) oder einen Pfad `Assets/...`. **Relativen Pfad kopieren** im Baum liefert den genauen Pfad.
 
+## Probleme und Schnellkorrekturen
+
+Beim Bearbeiten unterstreicht der Editor Probleme in der Datei: rot Code, den der Compiler von Unity ablehnt (ein unbekannter Typ, ein Konstruktor mit falscher Komponentenzahl, ein Aufruf, zu dem keine Überladung passt, ein Swizzle, den der Typ nicht hat), gelb Warnungen (ein Name, den keine eingebundene Datei deklariert, ein Vektor, der stillschweigend Komponenten verliert). Zeigen Sie auf die Unterstreichung, um die Meldung zu lesen. Manche haben eine Korrektur: **Quick Fix…** im Hover oder die Glühbirne am Zeilenanfang. C#-Gewohnheiten wie `Vector3`, `Mathf.Lerp` und `new float3(...)` werden in ihre HLSL-Form korrigiert.
+
 ## ZIP exportieren und laden
 
 - **ZIP exportieren** (Menü **⋯** des Explorers): lädt den ganzen Arbeitsbereich als ZIP herunter. Die Pfade im ZIP lassen `Assets/` weg.
