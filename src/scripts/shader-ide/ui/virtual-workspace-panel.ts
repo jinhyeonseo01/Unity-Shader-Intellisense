@@ -1,4 +1,4 @@
-import { ChevronDown, FileCode, Upload } from "lucide";
+import { ChevronDown, FileBox, FileCode, Upload } from "lucide";
 import {
   captureDroppedItems,
   isExternalFileDrag,
@@ -99,8 +99,11 @@ export type WorkspaceEmptyGuide = {
   title: string;
   hint: string;
   newShaderLabel: string;
+  newTemplateLabel: string;
   importZipLabel: string;
   onNewShader: () => void;
+  /** Opens the template list under the button (its bottom-left corner). */
+  onNewTemplate: (point: { x: number; y: number }) => void;
   onImportZip: () => void;
 };
 
@@ -115,7 +118,7 @@ function createEmptyGuide(guide: WorkspaceEmptyGuide): HTMLElement {
   title.textContent = guide.title;
   const actions = document.createElement("div");
   actions.className = "shader-ide-tree-empty-guide-actions";
-  const addButton = (label: string, icon: IconNode, onClick: () => void): void => {
+  const addButton = (label: string, icon: IconNode, onClick: (button: HTMLButtonElement) => void): void => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "shader-ide-tree-empty-guide-button";
@@ -124,11 +127,15 @@ function createEmptyGuide(guide: WorkspaceEmptyGuide): HTMLElement {
     button.append(createLucideIcon(icon, "shader-ide-tree-empty-guide-icon"), text);
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      onClick();
+      onClick(button);
     });
     actions.appendChild(button);
   };
   addButton(guide.newShaderLabel, FileCode as IconNode, guide.onNewShader);
+  addButton(guide.newTemplateLabel, FileBox as IconNode, (button) => {
+    const rect = button.getBoundingClientRect();
+    guide.onNewTemplate({ x: rect.left, y: rect.bottom });
+  });
   addButton(guide.importZipLabel, Upload as IconNode, guide.onImportZip);
   const hint = document.createElement("p");
   hint.className = "shader-ide-tree-empty-guide-hint";

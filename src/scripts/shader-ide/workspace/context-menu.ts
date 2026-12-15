@@ -127,7 +127,7 @@ export function getWorkspaceContextActions(
   if (target.kind !== "file") {
     add("new-file", "create");
     add("new-from-template", "create");
-    actions[actions.length - 1].submenu = buildTemplateSubmenu(locale);
+    actions[actions.length - 1].submenu = getWorkspaceTemplateActions(locale);
     add("new-folder", "create");
   }
   if (target.kind === "file") {
@@ -158,9 +158,10 @@ export function getWorkspaceContextActions(
   return actions;
 }
 
-// Starter files by type (.shader, .hlsl, ...), one group per extension. The
-// empty .txt is left out: "New File..." makes any plain file.
-function buildTemplateSubmenu(locale: ViewerLocale): WorkspaceContextAction[] {
+// Starter files by type (.shader, .hlsl, ...), one group per extension: the
+// "New from Template" submenu and the empty workspace's button. The empty .txt is
+// left out: "New File..." makes any plain file.
+export function getWorkspaceTemplateActions(locale: ViewerLocale): WorkspaceContextAction[] {
   return listWorkspaceFileTemplates()
     .filter((template) => template.id !== "txt-empty")
     .map((template) => ({

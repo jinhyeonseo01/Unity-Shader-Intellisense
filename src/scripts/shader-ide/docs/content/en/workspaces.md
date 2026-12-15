@@ -3,7 +3,7 @@ title: Workspaces
 summary: Write and change shaders in a virtual Assets folder inside the browser
 section: workspace
 order: 10
-updated: 2026-12-09
+updated: 2026-12-15
 aliases: [workspace-files]
 ---
 
@@ -27,14 +27,17 @@ The workspace name at the right of the `Assets` row opens the workspace menu. Ty
 - **Rename workspace**, `F2` on the `Assets` row, or **Rename...** in its right-click menu lets you type the new name where the button was. `Enter` saves, `Esc` cancels.
 - **Delete workspace** asks first. At least one workspace always stays.
 
-An empty workspace shows **New Shader** and **Import ZIP…** under the `Assets` row, with a reminder that **Localize To Workspace** copies package shaders in.
+An empty workspace shows **New Shader**, **New Template** (the template list) and **Import ZIP…** under the `Assets` row, with a reminder that **Localize To Workspace** copies package shaders in.
 
 ## File templates
 
 | Template | Starts with |
 |---|---|
-| `.shader` (URP Unlit) | The default for `.shader`. An unlit shader shaped like URP Unlit.shader: texture, color, alpha clip, fog, and DepthOnly and DepthNormalsOnly passes |
-| `.shader` (URP Simple Lit, Blinn-Phong) | A lit shader with shadows, additional lights and probe GI, plus ShadowCaster, DepthOnly, DepthNormalsOnly and Meta passes |
+| `.shader` (URP Unlit) | The default for `.shader`. An unlit shader shaped like URP Unlit.shader: texture, color, alpha clip and fog in a forward pass, the GBuffer pass the deferred renderer draws, and DepthOnly and DepthNormalsOnly passes |
+| `.shader` (URP Unlit, split passes) | The same shader split like URP: the `.shader` declares the passes and includes `<name>Input.hlsl`, `<name>ForwardPass.hlsl` and `<name>GBufferPass.hlsl` |
+| `.shader` (URP Lit, PBR) | A PBR shader shaped like URP Lit.shader: forward and GBuffer passes sharing one vertex stage, a normal map, shadows, lightmaps and probe GI, plus ShadowCaster, DepthOnly, DepthNormals and Meta passes |
+| `.shader` (URP Lit, split passes) | The same shader split like URP: `<name>Input.hlsl`, `<name>PassCommon.hlsl` (the shared vertex stage), `<name>ForwardPass.hlsl` and `<name>GBufferPass.hlsl` |
+| `.shader` (URP Simple Lit, Blinn-Phong) | A forward-only lit shader with a normal map, shadows, additional lights, lightmaps and probe GI, plus ShadowCaster, DepthOnly, DepthNormalsOnly and Meta passes |
 | `.shader` (uGUI Image / Canvas UI) | A UI shader that handles the Mask stencil, `UNITY_UI_CLIP_RECT` and `UNITY_UI_ALPHACLIP` |
 | `.shader` (URP Fullscreen Blit / PostFX) | A fullscreen effect on Core `Blit.hlsl` (`Vert`, `_BlitTexture`) |
 | `.shader` (URP Particles Unlit) | A particle shader written out in the file: vertex color, blend mode, fog and soft particles |
@@ -46,6 +49,8 @@ An empty workspace shows **New Shader** and **Import ZIP…** under the `Assets`
 | `.txt` | An empty file |
 
 You can save `.shader`, `.urtshader`, `.hlsl`, `.hlsli`, `.cginc`, `.compute` and `.txt` files; a name without one of these gets `.hlsl`. **New File** starts with the default template of the extension you type. **New from Template** in the right-click menu starts from any template above, its file name selected so you can change it.
+
+The split templates make all their files at once, next to each other. When a name is taken, every file of the group gets the same number (`CustomLit_1.shader`, `CustomLit_1Input.hlsl`, …), and the includes follow it.
 
 ## Working with the file tree
 

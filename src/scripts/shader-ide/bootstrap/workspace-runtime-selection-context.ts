@@ -2,6 +2,7 @@ import type { DroppedItems } from "../workspace/dropped-files";
 import { getViewerContextActions, type ViewerContextActionId } from "../viewer/context-menu";
 import {
   getWorkspaceContextActions as getWorkspaceContextActionsCore,
+  getWorkspaceTemplateActions,
   type WorkspaceContextActionId,
 } from "../workspace/context-menu";
 import { hideContextMenu as hideSharedContextMenu, showContextMenu } from "../../shared/ui/context-menu";
@@ -156,6 +157,21 @@ export function createWorkspaceRuntimeSelectionContextController(
     });
   }
 
+  // The empty workspace's "New from Template" button: the same list as the context
+  // menu's submenu, making the file in the workspace root.
+  function showWorkspaceTemplateMenu(point: { x: number; y: number }): void {
+    if (!deps.isEditWorkspacePageActive()) return;
+    const target: VirtualWorkspaceContextTarget = { kind: "folder", folderPath: state.virtualWorkspace.rootPath };
+    showContextMenu<WorkspaceContextActionId>({
+      menuEl: state.layout.workspaceContextMenuEl,
+      actions: getWorkspaceTemplateActions(state.locale),
+      point,
+      onAction: (actionId) => {
+        void deps.onRunWorkspaceContextAction(actionId, target);
+      },
+    });
+  }
+
   function showViewerFileContextMenu(fileId: string, point: { x: number; y: number }, options: { canOpen: boolean }): void {
     traceRuntime("workspace", "show-viewer-file-context-menu", {
       fileId,
@@ -298,8 +314,10 @@ export function createWorkspaceRuntimeSelectionContextController(
         title: deps.text(state, "workspace.empty.title"),
         hint: deps.text(state, "workspace.empty.hint", { action: deps.text(state, "context.viewer.localize-to-workspace") }),
         newShaderLabel: deps.text(state, "workspace.empty.newShader"),
+        newTemplateLabel: deps.text(state, "workspace.empty.newTemplate"),
         importZipLabel: deps.text(state, "workspace.empty.importZip"),
         onNewShader: deps.onNewStarterShader,
+        onNewTemplate: showWorkspaceTemplateMenu,
         onImportZip: deps.onImportZip,
       },
       inlineEdit: state.workspaceInlineEdit,

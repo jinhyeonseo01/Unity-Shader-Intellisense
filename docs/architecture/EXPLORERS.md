@@ -28,7 +28,9 @@
 **탐색기**(`ui/virtual-workspace-panel.ts`, 동작은 `bootstrap/workspace-runtime-*.ts`):
 
 - 루트 줄은 지금 워크스페이스 이름과 전환 버튼(만들기·이름 바꾸기·삭제 메뉴). 트리 밖에 있어 `role=tree` 안에는 treeitem만 있다.
-- 새 파일·새 폴더·이름 바꾸기는 트리 안에서 바로 입력한다(모달 없음). 새 파일은 템플릿에서 고를 수 있다(`workspace/file-templates.ts`: URP Unlit, Simple Lit, 풀스크린 블릿, UGUI 이미지, 파티클, Shader Graph 사용자 함수, include 헤더, compute, Unified RT, `.hlsli`, `.cginc`, 빈 파일).
+- 새 파일·새 폴더·이름 바꾸기는 트리 안에서 바로 입력한다(모달 없음). 새 파일은 템플릿에서 고를 수 있다(`workspace/file-templates.ts`: URP Unlit, Lit(PBR), 둘의 Pass 분리 판, Simple Lit, 풀스크린 블릿, UGUI 이미지, 파티클, Shader Graph 사용자 함수, include 헤더, compute, Unified RT, `.hlsli`, `.cginc`, 빈 파일). 빈 워크스페이스 안내의 **New Template** 버튼도 같은 목록(`getWorkspaceTemplateActions`)을 버튼 아래에 열고 루트에 만든다.
+- 템플릿은 파일 여러 개를 만들 수 있다(`buildWorkspaceTemplateFiles`, 첫 파일이 이름을 받은 파일). Pass 분리 판은 `.shader`와 그것이 이름으로 include하는 `<이름>Input.hlsl`·`<이름>ForwardPass.hlsl`·`<이름>GBufferPass.hlsl`(Lit은 `<이름>PassCommon.hlsl`도)을 옆에 만든다. `createVirtualFileGroup`은 묶음 전체가 비는 이름을 찾아(`_1`, `_2`, …) 한꺼번에 만들므로 include가 깨지지 않는다. 한 파일 판과 분리 판은 같은 코드 조각에서 만든다.
+- URP 템플릿은 그 URP 버전의 API만 쓴다. `pnpm oracle:templates`가 설치한 Unity로 모든 템플릿을 컴파일하고, `*.deprecated.hlsl`을 빼고 컴파일해 지원 중단된 함수를 잡는다(`docs/guides/UNITY_PACKAGE_UPDATE.md` 3.6).
 - 여러 개 선택, 끌어 놓기로 옮기기(Ctrl/Alt면 복사), 바깥에서 파일·폴더 끌어 오기, 탭 줄이나 편집기로 끌어 열기(`workspace/dropped-files.ts`).
 - 우클릭(`workspace/context-menu.ts`): 공통 항목(`tree-actions.ts`)에 새 파일·새 폴더·템플릿, 복제, 이름 바꾸기(F2), 삭제, 복사·잘라내기·붙여넣기를 더한다.
 - 실행 취소(Ctrl+Z, 삭제 뒤 "실행 취소", `workspace/explorer-undo.ts`): 옮기기·이름 바꾸기·삭제의 역연산을 기록한다. 스냅숏이 아니라서 옮긴 뒤에 고친 내용은 실행 취소해도 남는다.

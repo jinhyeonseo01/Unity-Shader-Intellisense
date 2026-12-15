@@ -8,27 +8,10 @@
 
 | 작업 | 요약 | 추가 |
 |---|---|---|
-| 디퍼드용 워크스페이스 템플릿 | Forward와 `UniversalGBuffer` Pass를 갖춘 Lit·Unlit 템플릿, 한 파일 판과 Pass 분리 판 | 2026-12-10 |
-| 빈 Assets의 New Template 버튼 | 빈 워크스페이스 안내의 **New Shader** 옆에 템플릿 고르기 버튼 | 2026-12-10 |
 | 모바일: 스크롤 뒤 자판이 열림 | 드래그로 스크롤하고 손을 떼면 자판이 열린다. 고쳤고 기기 확인만 남았다 | 2026-12-10 |
 | 모바일: 핀치 확대 단계 | 두 손가락 확대·축소가 끊겨 바뀐다 | 2026-12-10 |
 
 ### 작업 상세
-
-#### 디퍼드용 워크스페이스 템플릿
-
-디퍼드 렌더링에서 쓰는 `UniversalGBuffer` Pass(GBuffer 출력)를 갖춘 `.shader` 템플릿을 더한다. 템플릿 정의는 `src/scripts/shader-ide/workspace/file-templates.ts`. 지금 `.shader` 템플릿은 URP Unlit, Simple Lit, Fullscreen Blit, UGUI Image, Particles Unlit이고 어느 것에도 GBuffer Pass가 없고, Lit 템플릿은 없다.
-
-만들 것(2026-12-10 결정): **Lit**(새로)과 **Unlit** 각각 두 판.
-
-- **한 파일 판**: 한 `.shader` 안에 Forward Pass(`UniversalForward`)와 GBuffer Pass(`UniversalGBuffer`)를 함께 둔다. 처음 보는 사람이 한 파일에서 두 Pass를 비교한다.
-- **Pass 분리 판**: URP 원본처럼 `.shader`는 Pass 선언만 갖고, 각 Pass의 코드는 따로 된 `.hlsl`(예: `…ForwardPass.hlsl`, `…GBufferPass.hlsl`)을 include한다. 지금 템플릿은 파일 하나만 만든다(`defaultFileName` 하나). 그래서 템플릿 하나가 여러 파일을 만들 수 있게 해야 한다. 만든 파일끼리 include 경로가 맞아야 하고, 이름이 겹칠 때의 처리도 정한다.
-
-본보기는 URP 원본이다: `<URP>/Shaders/Lit.shader`(`"LightMode" = "UniversalGBuffer"` Pass)와 `LitForwardPass.hlsl`·`LitGBufferPass.hlsl`, `Unlit.shader`의 GBuffer Pass와 `UnlitForwardPass.hlsl`·`UnlitGBufferPass.hlsl`. 템플릿 이름은 UI 문구라 10개 언어.
-
-#### 빈 Assets의 New Template 버튼
-
-빈 워크스페이스 안내(`ui/virtual-workspace-panel.ts`의 `createEmptyGuide`, 문구는 `workspace-runtime-selection-context.ts`에서 넘긴다)에는 지금 **New Shader**(`workspace.empty.newShader`)와 ZIP 가져오기 버튼만 있다. 템플릿은 파일 트리 우클릭 메뉴의 **New from Template** 하위 메뉴(`workspace/context-menu.ts`의 `buildTemplateSubmenu`)로만 고를 수 있다. **New Shader** 옆에 **New Template** 버튼을 두고, 누르면 같은 템플릿 하위 메뉴를 버튼 아래에 연다. 새 파일은 우클릭 메뉴로 만들 때처럼 `Assets`에 생긴다. 버튼 문구는 새 키로 10개 언어.
 
 #### 모바일: 스크롤 뒤 자판이 열림
 

@@ -3,7 +3,7 @@ title: Espacios de trabajo
 summary: Escribe y modifica shaders en una carpeta Assets virtual dentro del navegador
 section: workspace
 order: 10
-updated: 2026-12-09
+updated: 2026-12-15
 aliases: [workspace-files]
 ---
 
@@ -27,14 +27,17 @@ El nombre del espacio de trabajo, a la derecha de la fila `Assets`, abre el men�
 - **Renombrar espacio de trabajo**, `F2` en la fila `Assets` o **Renombrar...** en su menú contextual: escribes el nombre nuevo donde estaba el botón. `Enter` guarda, `Esc` cancela.
 - **Eliminar espacio de trabajo** pregunta antes. Siempre queda al menos uno.
 
-Un espacio vacío muestra **Nuevo shader** e **Importar ZIP…** bajo la fila `Assets`, y recuerda que **Copiar al espacio de trabajo** trae shaders de los paquetes.
+Un espacio vacío muestra **Nuevo shader**, **Nueva plantilla** (la lista de plantillas) e **Importar ZIP…** bajo la fila `Assets`, y recuerda que **Copiar al espacio de trabajo** trae shaders de los paquetes.
 
 ## Plantillas de archivo
 
 | Plantilla | Con qué empieza |
 |---|---|
-| `.shader` (URP Unlit) | La predeterminada para `.shader`. Un shader sin iluminación con la forma de URP Unlit.shader: textura, color, alpha clip, niebla y pases DepthOnly y DepthNormalsOnly |
-| `.shader` (URP Simple Lit, Blinn-Phong) | Un shader iluminado con sombras, luces adicionales y GI de sondas, más los pases ShadowCaster, DepthOnly, DepthNormalsOnly y Meta |
+| `.shader` (URP Unlit) | La predeterminada para `.shader`. Un shader sin iluminación con la forma de URP Unlit.shader: textura, color, alpha clip y niebla en un pase forward, el pase GBuffer que dibuja el renderizador deferred y pases DepthOnly y DepthNormalsOnly |
+| `.shader` (URP Unlit, pases separados) | El mismo shader dividido como en URP: el `.shader` declara los pases e incluye `<nombre>Input.hlsl`, `<nombre>ForwardPass.hlsl` y `<nombre>GBufferPass.hlsl` |
+| `.shader` (URP Lit, PBR) | Un shader PBR con la forma de URP Lit.shader: pases forward y GBuffer que comparten la etapa de vértices, normal map, sombras, lightmaps y GI de sondas, más los pases ShadowCaster, DepthOnly, DepthNormals y Meta |
+| `.shader` (URP Lit, pases separados) | El mismo shader dividido como en URP: `<nombre>Input.hlsl`, `<nombre>PassCommon.hlsl` (la etapa de vértices compartida), `<nombre>ForwardPass.hlsl` y `<nombre>GBufferPass.hlsl` |
+| `.shader` (URP Simple Lit, Blinn-Phong) | Un shader iluminado solo forward con normal map, sombras, luces adicionales, lightmaps y GI de sondas, más los pases ShadowCaster, DepthOnly, DepthNormalsOnly y Meta |
 | `.shader` (uGUI Image / Canvas UI) | Un shader de UI que maneja el stencil de Mask, `UNITY_UI_CLIP_RECT` y `UNITY_UI_ALPHACLIP` |
 | `.shader` (URP Fullscreen Blit / PostFX) | Un efecto de pantalla completa sobre `Blit.hlsl` de Core (`Vert`, `_BlitTexture`) |
 | `.shader` (URP Particles Unlit) | Un shader de partículas escrito por completo en el archivo: color de vértice, modo de mezcla, niebla y partículas suaves |
@@ -46,6 +49,8 @@ Un espacio vacío muestra **Nuevo shader** e **Importar ZIP…** bajo la fila `A
 | `.txt` | Un archivo vacío |
 
 Puedes guardar archivos `.shader`, `.urtshader`, `.hlsl`, `.hlsli`, `.cginc`, `.compute` y `.txt`; a un nombre sin una de estas extensiones se le añade `.hlsl`. **Nuevo archivo** empieza con la plantilla predeterminada de la extensión que escribas. **Nuevo desde plantilla**, en el menú contextual, empieza desde cualquier plantilla de arriba, con su nombre de archivo seleccionado para cambiarlo.
+
+Las plantillas con pases separados crean todos sus archivos a la vez, uno junto a otro. Si un nombre ya existe, todos los archivos del grupo reciben el mismo número (`CustomLit_1.shader`, `CustomLit_1Input.hlsl`, …) y los includes lo siguen.
 
 ## Trabajar con el árbol de archivos
 
