@@ -10,14 +10,15 @@ export type TokenKind =
   | "other" // stray character
   | "eof";
 
+// Readonly: lexed tokens are cached and shared between analyses (fileTokens).
 export type Token = {
-  kind: TokenKind;
-  text: string;
-  fileId: string;
-  start: number; // offset in the source file (0-based)
-  end: number;
-  atLineStart: boolean; // first token on its (logical) line
-  leadingSpace: boolean; // whitespace or comment precedes the token
+  readonly kind: TokenKind;
+  readonly text: string;
+  readonly fileId: string;
+  readonly start: number; // offset in the source file (0-based)
+  readonly end: number;
+  readonly atLineStart: boolean; // first token on its (logical) line
+  readonly leadingSpace: boolean; // whitespace or comment precedes the token
 };
 
 // Multi-character punctuators, longest first.

@@ -13,7 +13,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 | 단계 | 파일 | 하는 일 |
 |---|---|---|
 | 텍스트 | `text/source-file.ts`, `text/code-lines.ts`, `text/doc-comment.ts` | 오프셋 ↔ 줄·열, 주석·문자열을 지운 줄, 선언 바로 위 주석(문서 주석) |
-| 렉서 | `lexer/lexer.ts`, `lexer/tokens.ts` | 손으로 쓴 HLSL/C 렉서. 줄 이음(`\` 개행)을 처리한다 |
+| 렉서 | `lexer/lexer.ts`, `lexer/tokens.ts` | 손으로 쓴 HLSL/C 렉서. 줄 이음(`\` 개행)을 처리한다. 전처리기는 `fileTokens`로 파일(또는 `.shader`의 프로그램 범위)마다 한 번만 렉싱한다. `SourceFile`의 텍스트는 바뀌지 않으므로(편집하면 새 `SourceFile`) 토큰을 그 객체에 묶어 두고, 바뀌지 않은 헤더는 다음 분석·다른 Pass·include를 받는 반복에서 그대로 쓴다. 토큰 필드는 읽기 전용이고 전처리기는 토큰을 복사해 매크로 상태를 붙인다 |
 | 전처리기 | `preprocess/preprocessor.ts`, `expr-eval.ts`, `include-resolver.ts` | 토큰 단위 매크로 전개. 모든 토큰이 원본 파일·위치·전개 스택(origin)을 지닌다. `#if` 산술식 평가, 비활성 구간, 버려진 매크로 인자(`DroppedArg`) |
 | 파서 | `hlsl/parser.ts`, `hlsl/ast.ts` | 전처리된 토큰 위의 오류 허용 재귀 하강 파서 |
 | 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. 본문 없는 함수 선언(프로토타입)은 `prototype`으로 표시하고, 같은 시그니처의 정의가 있으면 호출·정의 이동·오버로드 목록(`functionOverloads`)은 정의를 쓴다. URP `*.deprecated.hlsl`이 다른 파일의 함수를 미리 선언하기 때문이다. intrinsic과 객체 메서드는 데이터 표다 |

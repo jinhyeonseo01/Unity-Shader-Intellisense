@@ -10,7 +10,7 @@
 //   (expr-eval.ts); nothing "fails open".
 // - Conditional state is exact per translation unit: there is no "unknown".
 
-import { lex } from "../lexer/lexer";
+import { fileTokens, lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import { SourceFile } from "../text/source-file";
 import { evaluateExpression } from "./expr-eval";
@@ -119,7 +119,7 @@ type Frame = {
 
 type Context = {
   file: SourceFile;
-  tokens: Token[];
+  tokens: readonly Token[];
   index: number;
   frames: Frame[];
   skipStartLine: number | null;
@@ -232,7 +232,7 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
     result.files.set(file.fileId, file);
     stack.push({
       file,
-      tokens: lex(file, { start, end }),
+      tokens: fileTokens(file, start, end),
       index: 0,
       frames: [],
       skipStartLine: null,
