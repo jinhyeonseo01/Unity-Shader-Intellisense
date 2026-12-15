@@ -1,0 +1,8 @@
+// The module VS Code loads in the instance run.mjs starts (extensionTestsPath)
+// and calls run() on. Each test file registers its tests when imported.
+import { runRegisteredTests } from "./harness";
+import "./document-sync.test";
+
+export function run(): Promise<void> {
+  return runRegisteredTests();
+}

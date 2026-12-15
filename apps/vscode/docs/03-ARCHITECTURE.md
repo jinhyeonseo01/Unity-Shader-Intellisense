@@ -105,6 +105,7 @@ interface LanguageService {
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | Pass별 키워드 그룹, 변형 수 추정, 변형 전체 진단 요약 |
 | `unityShader/indexStatus` | 알림 | 프로젝트 색인 진행률(상태 표시줄) |
+| `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다(1a). 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
 
 환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `unityShader/fileView`를 보낸다.
 
@@ -140,7 +141,7 @@ unity-bridge/          Unity 에디터 패키지(C#, UPM)
 
 엔진은 `workspace:*` 의존으로 쓴다(13 §4).
 
-쓸 의존성(구현을 시작할 때 확정): `vscode-languageserver`, `vscode-languageserver-textdocument`, `vscode-languageclient`, 번들러(esbuild), 그래프의 `@dagrejs/dagre`(사이트와 같음), 테스트 `@vscode/test-electron`, 배포 `@vscode/vsce`·`ovsx`.
+의존성(1a에서 확정, 12 §1 D13): 서버 `vscode-languageserver` 11·`vscode-languageserver-textdocument`, 클라이언트 `vscode-languageclient` 12(LSP 3.18), 번들러 esbuild(사이트의 Vite가 쓰는 0.27과 같은 줄), 테스트 `@vscode/test-electron`, 묶기 `@vscode/vsce`, 타입 `@types/vscode`. 그래프의 `@dagrejs/dagre`(사이트와 같음)는 6단계, Open VSX 게시의 `ovsx`는 첫 게시 때 더한다. e2e 시험은 mocha 없이 작은 실행기(`apps/vscode/tests/e2e/harness.ts`)로 돈다.
 
 ## 7. TextMate 문법
 
@@ -148,4 +149,5 @@ unity-bridge/          Unity 에디터 패키지(C#, UPM)
 
 - 키워드 목록은 사이트의 Monarch 카탈로그 JSON에서 생성한다(손으로 두 벌을 관리하지 않는다).
 - `.shader`는 ShaderLab 문법이 바깥이고, `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`, `HLSLINCLUDE`, `CGINCLUDE` 안을 HLSL 문법에 넘긴다(embedded language).
+- VS Code는 두 언어를 이미 내장한다(1.91에서 확인): `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.fx` 등, 문법 `source.hlsl`)과 `shaderlab`(`.shader`, 문법 `source.shaderlab`, 언어 설정 포함). 그래서 확장은 언어를 새로 등록하지 않고 이 두 언어 ID에서 동작한다(12 §1 D15). 내장 문법을 그대로 쓸지, 카탈로그에서 만든 문법으로 대신할지는 1b에서 정한다.
 - 시맨틱 토큰 수정자 `inactive`, `disabled`는 `package.json`의 `semanticTokenModifiers`와 `semanticTokenScopes`에 등록한다.

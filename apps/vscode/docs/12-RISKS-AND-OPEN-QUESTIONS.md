@@ -18,6 +18,10 @@
 | D10 | 확장은 `main`의 태그 `vscode-vX.Y.Z`에서 낸다. 브랜치 구조(`dev` → `main` → `production`)는 그대로 | 2026-12-15 | 13 §6 |
 | D11 | CI를 두지 않는다. 지금처럼 push 전에 로컬에서 검사하고, 확장도 로컬에서 게시한다 | 2026-12-15 | 13 §5, §6.2 |
 | D12 | 라이브러리 패키지는 `libs/`에 둔다(`packages/` 아님: 대소문자를 가리지 않는 Windows·macOS에서 Unity의 `Packages/`와 같은 폴더다). 패키지 이름은 `@clerin/shader-*` | 2026-12-16 | 13 §3, 03 §6 |
+| D13 | 1단계 의존성: `vscode-languageserver` 11, `vscode-languageserver-textdocument`, `vscode-languageclient` 12, esbuild 0.27(사이트와 같은 줄), `@vscode/test-electron`, `@vscode/vsce`, `@types/vscode`. mocha는 쓰지 않는다(e2e 실행기는 작게 직접). `ovsx`는 첫 게시 때 | 2026-12-16 | 03 §6 |
+| D14 | 최소 VS Code는 1.91(`vscode-languageclient` 12가 요구하는 버전). `engines.vscode`, `@types/vscode`, e2e 시험의 VS Code 버전을 함께 올린다 | 2026-12-16 | `apps/vscode/AGENTS.md` |
+| D15 | 언어 ID는 VS Code 내장 `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`)과 `shaderlab`(`.shader`)을 쓴다. 확장은 언어를 새로 등록하지 않는다. 내장 문법을 대신할지는 1b에서 정한다 | 2026-12-16 | 03 §7 |
+| D16 | VS Code e2e 시험은 `pnpm verify`에 들어간다(`verify:vscode`). 묶은 VSIX를 새 프로필에 설치하고, 지원하는 가장 오래된 VS Code에서 돈다 | 2026-12-16 | 13 §5 |
 
 ## 2. 정할 것
 

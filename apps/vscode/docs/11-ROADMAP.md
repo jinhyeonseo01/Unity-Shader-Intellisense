@@ -89,6 +89,10 @@
 
 순서: 1a → 1c → 1d → 1e → 1f. 1b는 1a 뒤 아무 때나. 1g는 1d 뒤 1e·1f와 나란히. 1h는 1e·1g 뒤. 1i는 마지막.
 
+1단계는 `dev`에서 뗀 브랜치 `vscode/stage-1`에서 한다.
+
+1a에서 한 것(2026-12-16): 서버는 열린 문서를 증분 동기화로 받고, `unityShader/serverStatus`로 가진 문서와 버전을 알린다. 엔진은 아직 쓰지 않는다(파일 ID를 정하는 1c·1d 뒤 1e에서). VSIX는 7개 파일 213KB(`dist/extension.js` 980KB, `dist/server.js` 437KB, 압축 전·축소 안 함)이고 `node_modules`가 없다. e2e 시험은 VS Code 1.91에서 통과한다. VS Code가 `shaderlab` 언어를 내장하고 있어 `.shader`를 새로 등록하지 않았다(12 §1 D15).
+
 - 규모: 단위 합 약 2,500~4,000줄.
 - 완료 기준: 오라클 프로젝트와 fixture 프로젝트에서 정의 이동 표본 정확 ≥ 95%. Lit 규모 첫 분석 1초 이하. VS Code e2e 테스트(`@vscode/test-electron`)가 기능마다 하나 이상.
 

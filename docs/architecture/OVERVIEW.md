@@ -50,7 +50,8 @@ pnpm 워크스페이스다. 앱은 `apps/`, 앱들이 함께 쓰는 라이브러
 | `apps/site/src/i18n/<언어>/` | `ui.ts`(화면 문구), `site.ts`(빌드 때 문구) |
 | `apps/site/src/styles/` | `shader-ide.css`(IDE), `reference-graph.css`(Graph), `shader-viewer-shared.css`, `site.css`, `source-index.css`(목록 페이지) |
 | `apps/site/public/generated/v6/` | 개발·빌드용 색인(git에 없음, 입력이 바뀌면 다시 만든다) |
-| `apps/vscode/docs/` | VS Code 확장 개발 계획(한국어). 확장 코드는 아직 없다 |
+| `libs/language-server/` | 언어 서버 패키지 `@clerin/shader-language-server`. VS Code 확장이나 다른 에디터가 띄우는 Node 프로세스다. `src/server.ts`(진입점: 연결, 열린 문서 동기화), `src/protocol.ts`(LSP 밖 메시지의 이름과 타입, 확장도 가져다 쓴다) |
+| `apps/vscode/` | VS Code 확장 "Shader IntelliSense for Unity". `src/extension.ts`(클라이언트: `hlsl`·`shaderlab` 파일에서 서버를 띄운다), `scripts/`(esbuild 번들, VSIX 묶기), `tests/e2e/`(VSIX를 설치한 VS Code에서 도는 시험), `fixtures/`(시험용 작은 Unity 프로젝트), `docs/`(개발 계획, 한국어) |
 | `functions/` | Cloudflare Pages Functions(방문자 카운터) |
 | `tools/` | 색인 생성·배포(`build-index.mjs`, `ensure-index.mjs`, `release-index.mjs`), 검사(`checks/`), Unity 오라클(`oracle/`), 패키지 동기화, 스크린샷. `tools/_lib/`의 `package-source-files.mjs`·`package-lines.ts`는 저장소의 `Packages/`를 디스크에서 읽는다 |
 | `release/index-v6/` | 배포용 색인 사본(git). 개발 중에는 낡아 있어도 된다 |
@@ -80,5 +81,5 @@ IDE 페이지들은 한 워크벤치(`IdeLayout.astro` + `mountShaderIde`)다. �
 
 ## 5. 검증과 배포
 
-- 검증: `pnpm verify`(약 3분, 8개 검사). 상황별 조합은 `docs/guides/VERIFICATION_COMMANDS.md`.
+- 검증: `pnpm verify`(약 3분, 9개 검사. 마지막이 VS Code 확장의 `verify:vscode`). 상황별 조합은 `docs/guides/VERIFICATION_COMMANDS.md`.
 - 브랜치와 배포: `dev`에서 작업 → 빌드되면 `main`에 머지(외부 PR도 `main`) → 배포할 때만 `production`. 절차는 `docs/guides/DEPLOYMENT.md`.

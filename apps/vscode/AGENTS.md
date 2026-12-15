@@ -1,0 +1,10 @@
+# AGENTS.md (apps/vscode)
+
+The VS Code extension. The repository's [AGENTS.md](../../AGENTS.md) applies; these rules are added for this folder.
+
+- `src/` is the client: it starts the language server (`libs/language-server`) and adds what LSP has no message for. Language features belong in the server, not here.
+- The VSIX holds only what `package.json` `files` lists, plus `package.json`, `README.md` and `LICENSE`. Everything the extension runs is bundled into `dist/` by `scripts/build.mjs`; nothing is loaded from `node_modules` at run time. `scripts/package.mjs` fails when the file list changes, so a new runtime file is added to `files` and to its list together.
+- `engines.vscode` is the oldest VS Code the extension supports, and `@types/vscode` is pinned to that version so no newer API compiles. The e2e tests run in that version. Raise all three together.
+- The e2e tests (`tests/e2e/`) install the packed VSIX and run in VS Code with a project from `fixtures/` open. `fixtures/` holds small Unity projects with shaders written for the tests; Unity's own sources stay in the repository's `Packages/`.
+
+Commands (from the repository root): `pnpm verify:vscode` builds, packs and runs the e2e tests. The first run downloads VS Code into `apps/vscode/.vscode-test/`.

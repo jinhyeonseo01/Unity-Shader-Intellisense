@@ -1,0 +1,46 @@
+{
+  "name": "shader-intellisense-for-unity",
+  "displayName": "Shader IntelliSense for Unity",
+  "description": "Go to definition, hover, completion and diagnostics for Unity shaders (.shader, .hlsl, .cginc) in VS Code.",
+  "version": "0.0.1",
+  "publisher": "clerin",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git",
+    "directory": "apps/vscode"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:hlsl",
+    "onLanguage:shaderlab"
+  ],
+  "main": "./dist/extension.js",
+  "files": [
+    "dist/extension.js",
+    "dist/server.js",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/package.mjs",
+    "test:e2e": "node tests/e2e/run.mjs"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@clerin/shader-language-server": "workspace:*",
+    "@types/node": "^22.19.11",
+    "@types/vscode": "1.91.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.27.3"
+  }
+}

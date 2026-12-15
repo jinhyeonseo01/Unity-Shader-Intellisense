@@ -25,7 +25,7 @@
     "check:ide-layout": "node tools/checks/check-ide-workbench-layout.mjs",
     "check:cf-pages-limits": "node tools/checks/check-cloudflare-pages-limits.mjs --dir dist --plan free",
     "check:cf-pages-limits:all": "node tools/checks/check-cloudflare-pages-limits.mjs --dir dist --plan free --all",
-    "typecheck": "tsc --noEmit -p libs/engine && tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p libs/engine && tsc --noEmit -p libs/language-server && tsc --noEmit -p apps/vscode && tsc --noEmit -p .",
     "test:core": "node --import ./tools/_lib/ts-register.mjs --test \"libs/engine/tests/*.test.ts\"",
     "test:site": "node --import ./tools/_lib/ts-register.mjs --test \"apps/site/tests/*.test.ts\"",
     "check:oracle": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-oracle.mjs --adapter core --filter platform=d3d,stage=fragment,profile=default --thresholds",
@@ -44,6 +44,7 @@
     "check:unity-defines": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-unity-defines.mjs",
     "check:perf-core": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-perf-core.mjs",
     "verify": "node tools/verify.mjs",
+    "verify:vscode": "node tools/verify-vscode.mjs",
     "shots:help": "node tools/capture-help-screenshots.mjs",
     "shots:og": "node tools/capture-og-card.mjs"
   },
