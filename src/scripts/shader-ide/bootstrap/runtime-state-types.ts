@@ -3,7 +3,8 @@ import type {
   ViewerManifest,
 } from "../types";
 import type { FileView } from "../../../analysis-core/services/file-view";
-import type { KeywordContextGroup, PassId } from "./index-v5-bridge";
+import type { KeywordContextGroup } from "../../../analysis-core/language-service/language-service";
+import type { PassId } from "./index-v5-bridge";
 import type { SideViewController } from "../ui/side-views";
 import type { SemanticToken } from "../../../analysis-core/services/semantic-tokens";
 import type { UnityLanguageCatalog } from "../language/catalog";

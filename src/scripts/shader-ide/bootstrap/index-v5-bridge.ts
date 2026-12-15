@@ -1,10 +1,10 @@
 // Viewer side of the new analysis core.
 // - One profile per file: the selected keywords and, for a header analyzed in
 //   a host pass, the host chosen in the settings (`resolveProfile`).
-// - One source choice (`resolveProfile().source`, D16): the Index v5 files
-//   (tools/build-index.mjs) for a package file under the default profile,
-//   where the index is exact; the analysis worker (analysis-v5-worker.ts)
-//   for any other profile and for workspace files.
+// - One source choice (the language service's `resolveProfile` rule): the
+//   Index v5 files (tools/build-index.mjs) for a package file under the
+//   default profile, where the index is exact; the analysis worker
+//   (analysis-v5-worker.ts) for any other profile and for workspace files.
 // - Every query goes through it: file views (file-view-controller.ts) and
 //   the position queries below (definition, references, hover, outline).
 
@@ -16,7 +16,10 @@ import { trackActivity, trackProgress, type ActivityLabel } from "../viewer/acti
 import { IndexClient, type IndexLocation } from "../../../analysis-core/index-client/index-client";
 import { createKeywordCatalog, type KeywordCatalog } from "../../../analysis-core/profile/keyword-selection";
 import type { FileView, IndexUnitRows } from "../../../analysis-core/services/file-view";
-import type { KeywordGroup } from "../../../analysis-core/profile/build-profile";
+import { resolveProfile as resolveProfileRule } from "../../../analysis-core/language-service/profile";
+import type { AnalysisHostAnswer, FileViewAnswer, KeywordContext, ReferencesAnswer } from "../../../analysis-core/language-service/language-service";
+import type { CompletionItem } from "../../../analysis-core/language-service/completion";
+import type { OutlineRow } from "../../../analysis-core/language-service/document-symbols";
 import type { SemanticTokenType } from "../../../analysis-core/services/semantic-tokens";
 import type { ViewerLocation, ViewerManifest, ViewerOutlineItem, ViewerSymbolKind } from "../types";
 import type { ViewerIndexSymbolEntry } from "../ui/symbol-index-page";
@@ -183,30 +186,17 @@ export function profileKey(fileId: string): string {
   return `${input.keywords.join(",")}|${input.hostShader ?? ""}@${input.hostPass ? `${input.hostPass.subShader}.${input.hostPass.pass}` : ""}`;
 }
 
-const ANALYZED_CONTEXTS = new Set(["host", "own-passes", "standalone"]);
-
-/**
- * The file's profile and its one source. The index answers a package
- * file under the default profile (no keywords, the index's own host); the
- * worker answers every other profile and every workspace file. A package
- * file the index analyzed in no context (a .shader without program passes)
- * has only the index. The host setting matters only for a header analyzed in
- * a host pass, and only when it names another shader or a pass.
- */
+/** The file's profile and its one source: the index for a package file under the index's own profile, else the worker. */
 export async function resolveProfile(fileId: string): Promise<ResolvedProfile> {
   const input = profileInput(fileId);
-  const key = profileKey(fileId);
-  // A .shader names itself as host with the pass its shared code shows as; the index is built for the auto pass.
-  const viewHost = fileId.endsWith(".shader") && input.hostShader === fileId && input.hostPass ? { shader: fileId, pass: input.hostPass } : null;
-  if (!isPackageFileId(fileId)) return { key, keywords: input.keywords, host: viewHost, source: "analysis" };
-  const client = await getClient();
-  const context = client ? ((await client.unit(fileId).catch(() => null))?.context as { kind?: string; shader?: string } | undefined) : undefined;
-  if (!context?.kind || !ANALYZED_CONTEXTS.has(context.kind)) return { key, keywords: input.keywords, host: null, source: "index" };
-  // The auto pass of the index's own shader is the index context (the same rule), so it needs no host.
-  const host = context.kind === "host" && input.hostShader && (input.hostShader !== context.shader || input.hostPass !== null)
-    ? { shader: input.hostShader, pass: input.hostPass }
-    : viewHost;
-  return { key, keywords: input.keywords, host, source: input.keywords.length === 0 && !host ? "index" : "analysis" };
+  let index: { context: { kind: string; shader?: string } | null } | null = null;
+  if (isPackageFileId(fileId)) {
+    const client = await getClient();
+    const unit = client ? await client.unit(fileId).catch(() => null) : null;
+    const context = (unit?.context ?? null) as { kind?: string; shader?: string } | null;
+    index = { context: context?.kind ? { kind: context.kind, shader: context.shader } : null };
+  }
+  return { key: profileKey(fileId), ...resolveProfileRule(fileId, input, index) };
 }
 
 // ---- position queries: one route for every file ----
@@ -226,8 +216,7 @@ export async function definitionAt(fileId: string, text: string, line: number, c
     const found = await client.definition(fileId, { line, col }).catch(() => []);
     return (found.length > 0 ? found : await client.definition(fileId, { line, col }, "all").catch(() => [])).map(toViewerLocation);
   }
-  const method = isPackageFileId(fileId) ? "packageDefinition" : "definition";
-  const found = (await requestWorker<IndexLocation[]>(method, fileId, text, line, col, profile)) ?? [];
+  const found = (await requestWorker<IndexLocation[]>("definition", fileId, text, line, col, profile)) ?? [];
   if (found.length > 0 || !isPackageFileId(fileId)) return found.map(toViewerLocation);
   return ((await inactiveCodeAnswer(fileId, (client) => client.definition(fileId, { line, col }, "all"))) ?? []).map(toViewerLocation);
 }
@@ -260,8 +249,7 @@ export async function hoverAt(fileId: string, text: string, line: number, col: n
     const doc = source && hover ? docCommentAbove(source, hover.location.line) : null;
     return hover && doc ? { ...hover, doc } : hover;
   }
-  const method = isPackageFileId(fileId) ? "packageHover" : "hover";
-  return (await requestWorker<CoreHover>(method, fileId, text, line, col, profile))
+  return (await requestWorker<CoreHover>("hover", fileId, text, line, col, profile))
     ?? (isPackageFileId(fileId) ? inactiveCodeAnswer(fileId, (client) => client.hover(fileId, { line, col }, "all")) : null);
 }
 
@@ -281,10 +269,8 @@ export async function referencesAt(fileId: string, text: string, line: number, c
   if (profile.source === "index") {
     return client ? (await client.references(fileId, { line, col }).catch(() => [])).map(toViewerLocation) : [];
   }
-  if (!isPackageFileId(fileId)) {
-    return ((await requestWorker<IndexLocation[]>("references", fileId, text, line, col, profile)) ?? []).map(toViewerLocation);
-  }
-  const analyzed = await requestWorker<{ locations: IndexLocation[]; unitFiles: string[] }>("packageReferences", fileId, text, line, col, profile);
+  const analyzed = await requestWorker<ReferencesAnswer>("references", fileId, text, line, col, profile);
+  if (!isPackageFileId(fileId)) return (analyzed?.locations ?? []).map(toViewerLocation);
   const inUnits = new Set(analyzed?.unitFiles ?? []);
   const outside = client
     ? (await client.references(fileId, { line, col }, await client.profileSelection(profile.keywords)).catch(() => []))
@@ -347,7 +333,6 @@ export function indexGlobalNameKinds(): Promise<Map<string, SemanticTokenType>> 
 }
 
 // ---- outline (top-level declarations), shared by both sources ----
-type CoreOutlineRow = { symbolId: string; kind: string; name: string; line: number; col: number; length: number };
 const OUTLINE_KIND: Record<string, ViewerSymbolKind> = {
   function: "function",
   macro: "macro",
@@ -359,7 +344,7 @@ const OUTLINE_KIND: Record<string, ViewerSymbolKind> = {
   pass: "pass",
 };
 
-function toOutlineItems(rows: CoreOutlineRow[]): ViewerOutlineItem[] {
+function toOutlineItems(rows: OutlineRow[]): ViewerOutlineItem[] {
   return rows
     .filter((r) => OUTLINE_KIND[r.kind])
     .map((r) => ({
@@ -406,8 +391,7 @@ export async function outlineOf(fileId: string, text: string): Promise<ViewerOut
   if (!answers(fileId)) return null;
   const profile = await resolveProfile(fileId);
   if (profile.source === "index") return indexOutline(fileId);
-  const method = isPackageFileId(fileId) ? "packageOutline" : "outline";
-  const rows = await requestWorker<CoreOutlineRow[]>(method, fileId, text, 1, 1, profile);
+  const rows = await requestWorker<OutlineRow[]>("outline", fileId, text, 1, 1, profile);
   return rows ? toOutlineItems(rows) : null;
 }
 
@@ -593,7 +577,7 @@ export function isWorkspaceAnalyzableFile(fileId: string): boolean {
 
 // Every request carries the file's resolved profile (keywords, host): the
 // worker analyzes under it.
-function requestWorker<T>(method: string, fileId: string, text: string, line: number, col: number, profile: ResolvedProfile): Promise<T | null> {
+function requestWorker<T>(method: string, fileId: string, text: string | undefined, line: number, col: number, profile: ResolvedProfile): Promise<T | null> {
   const w = workspaceWorker();
   if (!w) return Promise.resolve(null);
   const id = nextRequestId++;
@@ -632,29 +616,15 @@ function requestWorker<T>(method: string, fileId: string, text: string, line: nu
 // File view of a profile from the worker: package files in their
 // index context (or the chosen host), workspace files from the editor text
 // with their diagnostics.
-export function workerFileView(fileId: string, text: string, profile: ResolvedProfile): Promise<(FileView & { diagnostics?: CoreDiagnostic[] }) | null> {
-  return requestWorker<FileView & { diagnostics?: CoreDiagnostic[] }>("fileView", fileId, text, 1, 1, profile);
+export function workerFileView(fileId: string, text: string, profile: ResolvedProfile): Promise<FileViewAnswer | null> {
+  return requestWorker<FileViewAnswer>("fileView", fileId, text, 1, 1, profile);
 }
 
 /**
- * The host choice of a package header analyzed in a host pass: the index's host
- * shader, the shader in use (the chosen one, else the index's), its passes
- * that include the header with their list labels, the pass the index rule
- * picks among them and the pass in use. A .shader (package or workspace) is
- * its own host: its passes with a program, the auto pass its shared code
- * shows as and the one in use. False for a file no host pass analyzes (a
- * workspace header, a standalone header, a .shader without a program); null
+ * The host choice of a file (the language service's `analysisHost`). Null
  * when the worker did not answer.
  */
-export type AnalysisHostChoice = {
-  indexShader: string;
-  shader: string;
-  choices: Array<PassId & { label: string }>;
-  auto: PassId | null;
-  active: PassId | null;
-};
-
-export async function analysisHostChoice(fileId: string): Promise<AnalysisHostChoice | false | null> {
+export async function analysisHostChoice(fileId: string): Promise<AnalysisHostAnswer | false | null> {
   if (!isPackageFileId(fileId) && !(fileId.endsWith(".shader") && isWorkspaceAnalyzableFile(fileId))) return false;
   const input = profileInput(fileId);
   const profile: ResolvedProfile = {
@@ -663,25 +633,18 @@ export async function analysisHostChoice(fileId: string): Promise<AnalysisHostCh
     host: input.hostShader ? { shader: input.hostShader, pass: input.hostPass } : null,
     source: "analysis",
   };
-  return requestWorker<AnalysisHostChoice | false>("analysisHost", fileId, "", 1, 1, profile);
+  return requestWorker<AnalysisHostAnswer | false>("analysisHost", fileId, undefined, 1, 1, profile);
 }
 
-/** One keyword declaration of the file's units (`options` may hold "_", no keyword). */
-export type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
-
 /** Keywords declared by the file's units, the files declaring them and the declarations (package or workspace file). */
-export async function keywordContext(fileId: string, text: string): Promise<{ keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] } | null> {
+export async function keywordContext(fileId: string, text: string): Promise<KeywordContext | null> {
   if (!answers(fileId)) return null;
   return requestWorker("keywordContext", fileId, text, 1, 1, await resolveProfile(fileId));
 }
 
-export type CoreDiagnostic = { severity: string; code: string; message: string; line: number; col: number; endLine: number; endCol: number };
-
-export type CoreCompletion = { label: string; kind: string; detail: string };
-
-export async function workspaceCompletions(fileId: string, text: string, line: number, col: number): Promise<CoreCompletion[] | null> {
+export async function workspaceCompletions(fileId: string, text: string, line: number, col: number): Promise<CompletionItem[] | null> {
   if (!isWorkspaceAnalyzableFile(fileId)) return null;
-  return requestWorker<CoreCompletion[]>("completion", fileId, text, line, col, await resolveProfile(fileId));
+  return requestWorker<CompletionItem[]>("completion", fileId, text, line, col, await resolveProfile(fileId));
 }
 
 
