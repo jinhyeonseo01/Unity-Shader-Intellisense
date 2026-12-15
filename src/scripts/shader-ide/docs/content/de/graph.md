@@ -48,6 +48,6 @@ updated: 2026-12-15
 
 ## Bewegen
 
-- Ziehen Sie leere Fläche zum Verschieben; zoomen Sie mit Mausrad oder Trackpad. Ein Doppelklick ins Leere zeigt alles.
+- Ziehen Sie leere Fläche zum Verschieben; zoomen Sie mit Mausrad, Trackpad oder zwei Fingern. Ein Doppelklick ins Leere zeigt alles.
 - Rechts in der Werkzeugleiste: `−` `+` zoomen, die Prozentzahl setzt auf 100 %, alles zeigen, Fokus zentrieren.
 - Die Leiste unten sagt, was Sie sehen: die Includes des Fokus (wie viele direkt nötig sind), seine Einbinder, die gezeigten Dateien, die gewählte Datei.

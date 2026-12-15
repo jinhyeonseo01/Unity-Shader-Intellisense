@@ -48,6 +48,6 @@ updated: 2026-12-15
 
 ## Moving around
 
-- Drag empty space to pan; zoom with the wheel or trackpad. Double-click empty space to fit everything.
+- Drag empty space to pan; zoom with the wheel, the trackpad or two fingers. Double-click empty space to fit everything.
 - Right of the toolbar: `−` `+` zoom, the percentage resets to 100%, fit, center the focus.
 - The bottom bar says what you see: the focus's includes (how many are needed directly), its includers, the files shown, the selected file.

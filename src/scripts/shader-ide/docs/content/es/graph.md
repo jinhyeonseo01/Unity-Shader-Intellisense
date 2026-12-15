@@ -48,6 +48,6 @@ updated: 2026-12-15
 
 ## Moverse
 
-- Arrastra el vacío para desplazarte; acerca o aleja con la rueda o el panel táctil. Doble clic en vacío para ajustar todo.
+- Arrastra el vacío para desplazarte; acerca o aleja con la rueda, el panel táctil o dos dedos. Doble clic en vacío para ajustar todo.
 - A la derecha de la barra de herramientas: `−` `+` zoom, el porcentaje vuelve al 100 %, ajustar, centrar el foco.
 - La barra inferior dice lo que ves: los includes del foco (cuántos hacen falta directamente), quién lo incluye, los archivos mostrados, el archivo seleccionado.
