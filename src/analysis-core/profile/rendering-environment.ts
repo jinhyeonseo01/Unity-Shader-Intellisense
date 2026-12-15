@@ -4,7 +4,7 @@
 // (file:line of the package version the comments name): docs/reviews/urp-settings-keywords-2026-12-01.md. Material and
 // object keywords (_NORMALMAP, LIGHTMAP_ON, INSTANCING_ON ...) stay outside:
 // they are chosen per keyword as before.
-import { unityPlatformDefines, resolveUnityPlatform } from "../../analysis-core/unit/unity-pass-unit";
+import { unityPlatformDefines, resolveUnityPlatform } from "../unit/unity-pass-unit";
 
 export type RenderingPath = "forward" | "forward-plus" | "deferred" | "deferred-plus";
 export type AdditionalLightsMode = "disabled" | "per-vertex" | "per-pixel";

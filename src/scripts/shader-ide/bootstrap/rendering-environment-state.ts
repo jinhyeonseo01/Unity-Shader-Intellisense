@@ -22,7 +22,7 @@ import {
   resolveRenderingKeywords,
   type RenderingEnvironmentSettings,
   type SceneAssumptions,
-} from "../rendering-environment";
+} from "../../../analysis-core/profile/rendering-environment";
 
 const RENDERING_ENVIRONMENT_STORAGE_KEY = "shader-ide.renderingEnvironment.v1";
 
