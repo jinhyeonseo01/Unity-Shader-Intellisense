@@ -1,6 +1,6 @@
 // Golden cases for go-to-definition / hover / variant behaviour.
 // All cases are real assertions now; the "other variant" notice is covered
-// in services.test.ts. Line numbers refer to Unity 6000.6.11f1 / URP·Core 17.6.0.
+// in services.test.ts. Lines are found by their text (packageLineWith).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,6 +12,13 @@ import { preprocessUnityPass, UNITY_PLATFORM_IDS, unityPlatformSource } from "..
 import { parseHlsl } from "../../src/analysis-core/hlsl/parser";
 import { bindMacros, bindUnit, tokenLocation } from "../../src/analysis-core/bind/binder";
 import { parseKeywordGroups } from "../../src/analysis-core/profile/build-profile";
+import { packageLineWith as lineWith } from "../../src/lib/package-lines";
+
+const LIT_INPUT = "<URP>/Shaders/LitInput.hlsl";
+const LIT_FORWARD = "<URP>/Shaders/LitForwardPass.hlsl";
+const REALTIME_LIGHTS = "<URP>/ShaderLibrary/RealtimeLights.hlsl";
+const INPUT = "<URP>/ShaderLibrary/Input.hlsl";
+const COMMON = "<CORE>/ShaderLibrary/Common.hlsl";
 
 const DIRS = PACKAGE_SOURCE_DIRS;
 const files = new Map<string, SourceFile | null>();
@@ -64,19 +71,20 @@ function definitionAt(fileId: string, line: number, name: string): string | null
 }
 
 test("golden: function call -> definition (InitializeStandardLitSurfaceData)", () => {
-  const callLine = load("<URP>/Shaders/LitForwardPass.hlsl")!.text.split(/\n/).findIndex((l) => l.includes("InitializeStandardLitSurfaceData(")) + 1;
-  assert.equal(definitionAt("<URP>/Shaders/LitForwardPass.hlsl", callLine, "InitializeStandardLitSurfaceData"), "<URP>/Shaders/LitInput.hlsl:248");
+  assert.equal(definitionAt(LIT_FORWARD, lineWith(LIT_FORWARD, "InitializeStandardLitSurfaceData("), "InitializeStandardLitSurfaceData"),
+    `${LIT_INPUT}:${lineWith(LIT_INPUT, "void InitializeStandardLitSurfaceData(")}`);
 });
 
 test("golden: texture declared by macro (_BaseMap -> TEXTURE2D(_BaseMap))", () => {
-  assert.equal(definitionAt("<URP>/Shaders/LitInput.hlsl", 250, "_BaseMap"), "<URP>/ShaderLibrary/SurfaceInput.hlsl:10");
+  assert.equal(definitionAt(LIT_INPUT, lineWith(LIT_INPUT, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"), `${LIT_INPUT}:${lineWith(LIT_INPUT, "TEXTURE2D(_BaseMap);")}`);
   void tokenLocation;
 });
 
 test("golden: macro name -> its #define (TEXTURE2D_ARGS)", () => {
   const { macros } = litForward;
-  const file = load("<URP>/Shaders/LitInput.hlsl")!;
-  const use = macros.occurrences.find((o) => o.role === "use" && o.location.fileId === file.fileId && file.lineOf(o.location.start) === 250
+  const file = load("<URP>/ShaderLibrary/Lightmaps.hlsl")!;
+  const line = lineWith(file.fileId, "TEXTURE2D_ARGS(unity_DynamicLightmap");
+  const use = macros.occurrences.find((o) => o.role === "use" && o.location.fileId === file.fileId && file.lineOf(o.location.start) === line
     && file.text.slice(o.location.start, o.location.end) === "TEXTURE2D_ARGS");
   assert.ok(use?.symbolId, "TEXTURE2D_ARGS use not found");
   const def = macros.symbols.get(use!.symbolId!)!;
@@ -85,17 +93,17 @@ test("golden: macro name -> its #define (TEXTURE2D_ARGS)", () => {
 });
 
 test("golden: struct field (inputData.positionWS -> InputData.positionWS)", () => {
-  const o = occurrenceAt(litForward, "<URP>/Shaders/LitForwardPass.hlsl", 79, "positionWS", "write");
+  const o = occurrenceAt(litForward, LIT_FORWARD, lineWith(LIT_FORWARD, "inputData.positionWS = "), "positionWS", "write");
   assert.ok(o, "member occurrence not bound");
   const field = litForward.bound.symbols.get(o!.symbolId)!;
   assert.equal(field.kind, "field");
-  assert.equal(where(field.location), "<URP>/ShaderLibrary/Input.hlsl:45");
+  assert.equal(where(field.location), `${INPUT}:${lineWith(INPUT, /^\s*float3\s+positionWS;/)}`); // the first, InputData's
 });
 
 test("golden: semantic field (input.positionOS -> Attributes.positionOS : POSITION)", () => {
-  const o = occurrenceAt(litForward, "<URP>/Shaders/LitForwardPass.hlsl", 168, "positionOS");
+  const o = occurrenceAt(litForward, LIT_FORWARD, lineWith(LIT_FORWARD, "(input.positionOS"), "positionOS");
   assert.ok(o, "member occurrence not bound");
-  assert.equal(where(litForward.bound.symbols.get(o!.symbolId)!.location), "<URP>/Shaders/LitForwardPass.hlsl:23");
+  assert.equal(where(litForward.bound.symbols.get(o!.symbolId)!.location), `${LIT_FORWARD}:${lineWith(LIT_FORWARD, ": POSITION;")}`);
 });
 
 test("golden: overloads by arity/types (GetMainLight)", () => {
@@ -103,71 +111,83 @@ test("golden: overloads by arity/types (GetMainLight)", () => {
     const o = occurrenceAt(litForward, file, line, "GetMainLight", "call");
     return o ? where(litForward.bound.symbols.get(o.symbolId)!.location) : null;
   };
-  assert.equal(target("<URP>/ShaderLibrary/RealtimeLights.hlsl", 123), "<URP>/ShaderLibrary/RealtimeLights.hlsl:100"); // GetMainLight()
-  assert.equal(target("<URP>/ShaderLibrary/RealtimeLights.hlsl", 143), "<URP>/ShaderLibrary/RealtimeLights.hlsl:128"); // (float4, float3, half4)
-  assert.equal(target("<URP>/ShaderLibrary/Lighting.hlsl", 336), "<URP>/ShaderLibrary/RealtimeLights.hlsl:141"); // (InputData, half4, AmbientOcclusionFactor)
+  const definition = (text: string) => `${REALTIME_LIGHTS}:${lineWith(REALTIME_LIGHTS, text)}`;
+  assert.equal(target(REALTIME_LIGHTS, lineWith(REALTIME_LIGHTS, "= GetMainLight();")), definition("Light GetMainLight()"));
+  // A prototype of the same signature in RealtimeLights.deprecated.hlsl comes first; the call goes to the definition.
+  assert.equal(target(REALTIME_LIGHTS, lineWith(REALTIME_LIGHTS, "= GetMainLight(inputData.shadowCoord, inputData.positionWS, shadowMask,")),
+    definition("Light GetMainLight(float4 shadowCoord, float3 positionWS, half4 shadowMask, bool"));
+  const lighting = "<URP>/ShaderLibrary/Lighting.hlsl";
+  assert.equal(target(lighting, lineWith(lighting, "= GetMainLight(inputData, shadowMask, aoFactor,")),
+    definition("Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool"));
 });
 
 test("golden: swizzle type (albedoAlpha.a is half)", () => {
   const { tokens, bound } = litForward;
-  const file = load("<URP>/Shaders/LitInput.hlsl")!;
-  const entry = [...bound.tokenTypes].find(([i]) => tokens[i].text === "a" && tokens[i].fileId === file.fileId && file.lineOf(tokens[i].start) === 251);
+  const file = load(LIT_INPUT)!;
+  const line = lineWith(LIT_INPUT, "albedoAlpha.a");
+  const entry = [...bound.tokenTypes].find(([i]) => tokens[i].text === "a" && tokens[i].fileId === file.fileId && file.lineOf(tokens[i].start) === line);
   assert.equal(entry?.[1].key, "half");
 });
 
 test("golden: object method (SAMPLE_TEXTURE2D -> Texture2D.SampleBias returns float4)", () => {
-  // URP 17.6 maps SAMPLE_TEXTURE2D to SampleBias(sampler, uv, _GlobalMipBias.x)
+  // URP maps SAMPLE_TEXTURE2D to SampleBias(sampler, uv, _GlobalMipBias.x)
   const { tokens, bound } = litForward;
-  const entry = [...bound.tokenTypes].find(([i]) => tokens[i].text === "SampleBias" && tokens[i].expansion?.fileId === "<URP>/ShaderLibrary/SurfaceInput.hlsl");
+  const entry = [...bound.tokenTypes].find(([i]) => tokens[i].text === "SampleBias" && tokens[i].expansion?.fileId === LIT_INPUT);
   assert.equal(entry?.[1].key, "float4");
 });
 
 test("golden: real alias follows the platform (real3 v2 in CommonLighting.hlsl)", () => {
   const typeOf = (unit: ReturnType<typeof analyzeLitForward>) => {
-    const o = occurrenceAt(unit, "<CORE>/ShaderLibrary/CommonLighting.hlsl", 21, "v2", "decl");
+    const file = "<CORE>/ShaderLibrary/CommonLighting.hlsl";
+    const o = occurrenceAt(unit, file, lineWith(file, "real3 v2 = v * v;"), "v2", "decl");
     return o ? unit.bound.symbols.get(o.symbolId)!.type.key : null;
   };
   assert.equal(typeOf(litForward), "float3"); // desktop: REAL_IS_HALF 0
-  // mobile: REAL_IS_HALF 1 -> real = half, and Common.hlsl:142 maps half to min16float
+  // mobile: REAL_IS_HALF 1 -> real = half, and Common.hlsl maps half to min16float
   assert.equal(typeOf(analyzeLitForward("gles3")), "min16float3");
 });
 
 test("golden: include literal -> target file", () => {
-  const inc = litForward.result.includes.find((i) => i.fromFileId === "<URP>/Shaders/LitForwardPass.hlsl" && i.line === 5);
+  const inc = litForward.result.includes.find((i) => i.fromFileId === LIT_FORWARD && i.line === lineWith(LIT_FORWARD, "ShaderLibrary/Lighting.hlsl\""));
   assert.equal(inc?.literal, "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl");
   assert.equal(inc?.targetFileId, "<URP>/ShaderLibrary/Lighting.hlsl");
 });
 
-test("golden: REAL_IS_HALF branch per platform (Common.hlsl:140)", () => {
-  assert.equal(isInactive(litForward, "<CORE>/ShaderLibrary/Common.hlsl", 141), true); // d3d: REAL_IS_HALF 0
-  assert.equal(isInactive(litForwardMobile, "<CORE>/ShaderLibrary/Common.hlsl", 141), false); // gles3: REAL_IS_HALF 1
+test("golden: REAL_IS_HALF branch per platform (Common.hlsl #if REAL_IS_HALF)", () => {
+  const line = lineWith(COMMON, "#define half min16float");
+  assert.equal(isInactive(litForward, COMMON, line), true); // d3d: REAL_IS_HALF 0
+  assert.equal(isInactive(litForwardMobile, COMMON, line), false); // gles3: REAL_IS_HALF 1
 });
 
-test("golden: #if comparisons use macro values (Input.hlsl:29 MAX_VISIBLE_LIGHTS <= 16)", () => {
+test("golden: #if comparisons use macro values (Input.hlsl #if MAX_VISIBLE_LIGHTS <= 16)", () => {
   // desktop: MAX_VISIBLE_LIGHTS = 256; Android GLES3 (SHADER_API_MOBILE + SHADER_API_GLES30, measured): 16;
   // other mobile (Vulkan Android): 32
   const vulkanAndroid = analyzeLitForward("vulkan-android");
-  assert.equal(isInactive(litForward, "<URP>/ShaderLibrary/Input.hlsl", 30), true);
-  assert.equal(isInactive(litForwardMobile, "<URP>/ShaderLibrary/Input.hlsl", 30), false);
-  assert.equal(isInactive(vulkanAndroid, "<URP>/ShaderLibrary/Input.hlsl", 30), true);
-  assert.equal(isInactive(litForward, "<URP>/ShaderLibrary/Input.hlsl", 34), true); // #elif <= 32
-  assert.equal(isInactive(litForwardMobile, "<URP>/ShaderLibrary/Input.hlsl", 34), true);
-  assert.equal(isInactive(vulkanAndroid, "<URP>/ShaderLibrary/Input.hlsl", 34), false);
+  const upTo16 = lineWith(INPUT, "#if MAX_VISIBLE_LIGHTS <= 16") + 1;
+  const upTo32 = lineWith(INPUT, "#elif MAX_VISIBLE_LIGHTS <= 32") + 1;
+  assert.equal(isInactive(litForward, INPUT, upTo16), true);
+  assert.equal(isInactive(litForwardMobile, INPUT, upTo16), false);
+  assert.equal(isInactive(vulkanAndroid, INPUT, upTo16), true);
+  assert.equal(isInactive(litForward, INPUT, upTo32), true);
+  assert.equal(isInactive(litForwardMobile, INPUT, upTo32), true);
+  assert.equal(isInactive(vulkanAndroid, INPUT, upTo32), false);
 });
 
 test("golden: inactive branch and overload by variant (DistanceAttenuation, UNITY_PLATFORM_META_QUEST)", () => {
-  const file = "<URP>/ShaderLibrary/RealtimeLights.hlsl";
+  const file = REALTIME_LIGHTS;
   const target = (unit: ReturnType<typeof analyzeLitForward>, line: number) => {
     const o = occurrenceAt(unit, file, line, "DistanceAttenuation", "call");
     return o ? where(unit.bound.symbols.get(o.symbolId)!.location) : null;
   };
-  // default profile: the Quest call (line 181) sits in an inactive branch and binds nothing
-  assert.equal(isInactive(litForward, file, 181), true);
-  assert.equal(target(litForward, 181), null);
-  assert.equal(target(litForward, 184), `${file}:58`);
+  const questCall = lineWith(file, "DistanceAttenuation(distanceSqr, distanceAndSpotAttenuation.xy, distRsqrt)");
+  const call = lineWith(file, "DistanceAttenuation(distanceSqr, distanceAndSpotAttenuation.xy);");
+  // default profile: the Quest call sits in an inactive branch and binds nothing
+  assert.equal(isInactive(litForward, file, questCall), true);
+  assert.equal(target(litForward, questCall), null);
+  assert.equal(target(litForward, call), `${file}:${lineWith(file, "float DistanceAttenuation(float distanceSqr, half2 distanceAttenuation)")}`);
   const quest = analyzeLitForward("vulkan-quest");
-  assert.equal(target(quest, 181), `${file}:56`);
-  assert.equal(target(quest, 184), null);
+  assert.equal(target(quest, questCall), `${file}:${lineWith(file, "float DistanceAttenuation(float distanceSqr, half2 distanceAttenuation, float distRsqrt)")}`);
+  assert.equal(target(quest, call), null);
 });
 
 test("golden: every platform (measured and inferred) preprocesses and parses Lit ForwardLit cleanly", () => {
@@ -179,7 +199,7 @@ test("golden: every platform (measured and inferred) preprocesses and parses Lit
   // Consoles: Core's Common.hlsl includes a licensed API header; Core's D3D11.hlsl stands in.
   const ps5 = analyzeLitForward("ps5");
   assert.ok(ps5.result.includes.some((i) => i.literal === "UnityPlatforms/PS5/ShaderLibrary/API/PSSL.hlsl" && i.targetFileId === "<CORE>/ShaderLibrary/API/D3D11.hlsl"), "ps5 reads the D3D11.hlsl stand-in");
-  assert.equal(isInactive(ps5, "<CORE>/ShaderLibrary/Common.hlsl", 225), true); // the SHADER_API_D3D11 branch is skipped
+  assert.equal(isInactive(ps5, COMMON, lineWith(COMMON, "ShaderLibrary/API/D3D11.hlsl\"")), true); // the SHADER_API_D3D11 branch is skipped
 });
 
 test("golden: keyword group exclusivity on real Lit pragmas", () => {

@@ -14,7 +14,7 @@ import { conversionCost, isNumeric, parseNumericTypeName, typeToString, type Typ
 import { intrinsicSignatures, methodSignatures, type BuiltinSignature } from "../types/builtin-signatures";
 import { argumentType } from "./argument-type";
 import { docCommentAbove } from "../text/doc-comment";
-import type { UnitServices } from "./services";
+import { functionOverloads, type UnitServices } from "./services";
 
 /** `parameters`: [start, end) of each parameter in `label`, so the editor
  *  highlights the right one even when two read the same (`float, float`).
@@ -177,15 +177,7 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
     if (!object || object.k !== "object") return null;
     return builtinHelp(methodSignatures(object, call.name), typeToString(object), argTypes, activeParameter);
   }
-  // One entry per parameter list (a function declared and then defined is one).
-  const seen = new Set<string>();
-  const overloads = symbols.filter((s) => {
-    if (s.kind !== "function" || s.name !== call.name || !s.params) return false;
-    const key = s.params.types.map((t) => t.key).join(",");
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  const overloads = functionOverloads(symbols, call.name);
   if (overloads.length === 0) {
     // No function by that name: a function-like macro (`SAMPLE_TEXTURE2D(tex, sampler, uv)`),
     // else an intrinsic (`lerp(`).

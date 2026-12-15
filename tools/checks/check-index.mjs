@@ -18,6 +18,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { ensureIndex, repoRoot, runBuildIndex } from "../_lib/index-build.mjs";
+const { packageLineWith } = await import(pathToFileURL(path.join(repoRoot, "src/lib/package-lines.ts")).href);
 
 const errors = [];
 const digest = (dir) => {
@@ -86,9 +87,16 @@ const definition = (fileId, line, name) => {
   return sym ? `${declFile}:${sym[3]}` : null;
 };
 const expect = (label, actual, expected) => { if (actual !== expected) errors.push(`${label}: ${actual} != ${expected}`); };
-expect("InitializeStandardLitSurfaceData", definition("<URP>/Shaders/LitForwardPass.hlsl", 247, "InitializeStandardLitSurfaceData"), "<URP>/Shaders/LitInput.hlsl:248");
-expect("_BaseMap", definition("<URP>/Shaders/LitInput.hlsl", 250, "_BaseMap"), "<URP>/ShaderLibrary/SurfaceInput.hlsl:10");
-expect("GetMainLight (3 args)", definition("<URP>/ShaderLibrary/Lighting.hlsl", 336, "GetMainLight"), "<URP>/ShaderLibrary/RealtimeLights.hlsl:141");
+// Lines are named by their text (packageLineWith), so a package update that only moves code keeps these.
+const at = (fileId, text) => `${fileId}:${packageLineWith(fileId, text)}`;
+const LIT_FORWARD = "<URP>/Shaders/LitForwardPass.hlsl";
+const LIT_INPUT = "<URP>/Shaders/LitInput.hlsl";
+const LIGHTING = "<URP>/ShaderLibrary/Lighting.hlsl";
+expect("InitializeStandardLitSurfaceData", definition(LIT_FORWARD, packageLineWith(LIT_FORWARD, "InitializeStandardLitSurfaceData("), "InitializeStandardLitSurfaceData"),
+  at(LIT_INPUT, "void InitializeStandardLitSurfaceData("));
+expect("_BaseMap", definition(LIT_INPUT, packageLineWith(LIT_INPUT, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"), at(LIT_INPUT, "TEXTURE2D(_BaseMap);"));
+expect("GetMainLight (InputData)", definition(LIGHTING, packageLineWith(LIGHTING, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"),
+  at("<URP>/ShaderLibrary/RealtimeLights.hlsl", "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool"));
 
 const bytes = (() => { let n = 0; const w = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) w(p); else n += fs.statSync(p).size; } }; w(a); return n; })();
 fs.rmSync(tmp, { recursive: true, force: true });
