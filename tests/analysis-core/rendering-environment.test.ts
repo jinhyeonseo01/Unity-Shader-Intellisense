@@ -9,7 +9,7 @@ import {
   resolveDecalTechnique,
   resolveRenderingKeywords,
   type RenderingEnvironmentSettings,
-} from "../../src/scripts/shader-ide/rendering-environment";
+} from "../../src/analysis-core/profile/rendering-environment";
 import { splitProfileKeywords } from "../../src/analysis-core/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../../src/analysis-core/unit/workspace-analyzer";
 import {

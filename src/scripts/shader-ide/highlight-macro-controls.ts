@@ -1,5 +1,5 @@
 import { DEFAULT_UNITY_PLATFORM, SHADER_GRAPH_DEFINES, UNITY_SETTING_DEFINES } from "../../analysis-core/unit/unity-pass-unit";
-import { RENDERING_ENVIRONMENT_KEYWORDS } from "./rendering-environment";
+import { RENDERING_ENVIRONMENT_KEYWORDS } from "../../analysis-core/profile/rendering-environment";
 export const HIGHLIGHT_EXTERNAL_MACRO_STORAGE_KEY = "shader-ide.highlight.externalMacros.v1";
 // 3: keyword lists hold `#pragma` keywords only (platform defines removed),
 // presets select one option per keyword group.
