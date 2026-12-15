@@ -20,6 +20,7 @@
 | [guides/I18N_GLOSSARY.md](guides/I18N_GLOSSARY.md) | 번역 용어집 |
 | [BACKLOG.md](BACKLOG.md) | 남은 일, 사람 작업, 알려진 한계 |
 | [reviews/](reviews/) | 코드가 근거로 가리키는 조사 기록(Unity 주입 define, URP 설정 → 키워드, 오라클, 심볼 설명 검수) |
+| [../vscode-extension/](../vscode-extension/README.md) | VS Code 확장 개발 계획(목표, 구조, 코어 변경, ShaderLab 파서, 언어 기능, UI, 로드맵, 저장소 구조). 확장은 이 저장소에 패키지로 들어온다 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md), [../AGENTS.md](../AGENTS.md) | 외부 기여 절차(이슈 먼저, PR은 `main`으로, AI 사용 공개)와 코드 규칙(영어). `CLAUDE.md`는 `AGENTS.md`를 불러온다. 컨벤션이 바뀌면 `AGENTS.md`를 고친다 |
 | [readme/](readme/) | 저장소 README의 번역(한국어, 일본어, 중국어 간체). 영어 README를 고치면 같이 고친다 |
 
