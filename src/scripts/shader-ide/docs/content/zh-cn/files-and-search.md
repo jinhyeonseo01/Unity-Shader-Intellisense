@@ -24,7 +24,7 @@ updated: 2026-12-10
 - 在标签页或列表中的文件上右键，可以使用：
   - **打开**：在编辑器标签页中打开（在文件列表中）。
   - **在图谱中查看**：打开以此文件为根的图谱页面。
-  - **复制相对路径**：复制文件标签，例如 `<URP>/ShaderLibrary/Lighting.hlsl`。
+  - **复制相对路径**：复制文件标签，例如 `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl`。
   - **导出文件**：下载该文件。
   - **复制到工作区**：把只读的包文件复制到工作区，以便修改。见 [工作区](?doc=workspaces)。
   - **关闭当前标签页**、**关闭所有标签页**。

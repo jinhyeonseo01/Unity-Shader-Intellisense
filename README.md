@@ -89,9 +89,9 @@ The site shows one Unity version at a time, taken unmodified from the editor's b
 
 | Package | Version | Path in the IDE |
 |---|---|---|
-| Universal RP (`com.unity.render-pipelines.universal`) | 17.7.0 | `<URP>/…` |
-| URP Config (`com.unity.render-pipelines.universal-config`) | 17.7.0 | `<URP_CONFIG>/…` |
-| Core RP (`com.unity.render-pipelines.core`) | 17.7.0 | `<CORE>/…` |
+| Universal RP (`com.unity.render-pipelines.universal`) | 17.7.0 | `Packages/com.unity.render-pipelines.universal/…` |
+| URP Config (`com.unity.render-pipelines.universal-config`) | 17.7.0 | `Packages/com.unity.render-pipelines.universal-config/…` |
+| Core RP (`com.unity.render-pipelines.core`) | 17.7.0 | `Packages/com.unity.render-pipelines.core/…` |
 | Built-in CGIncludes (legacy `.cginc`) | Unity 6000.7.0f1 | `<BUILTIN>/…` |
 
 When a new Unity version ships, the sources and the index are replaced rather than kept side by side.

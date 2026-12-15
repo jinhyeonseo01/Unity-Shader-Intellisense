@@ -1,6 +1,6 @@
-# 분석 코어와 Index v5
+# 분석 코어와 Index v6
 
-`src/analysis-core/`는 HLSL·ShaderLab 소스를 Unity가 컴파일하는 방식대로 분석한다. 순수 TypeScript라 색인 생성기(Node, `tools/build-index.mjs`)와 분석 워커(브라우저, `src/scripts/shader-ide/worker/analysis-v5-worker.ts`)가 같은 코드를 쓴다.
+`src/analysis-core/`는 HLSL·ShaderLab 소스를 Unity가 컴파일하는 방식대로 분석한다. 순수 TypeScript라 색인 생성기(Node, `tools/build-index.mjs`)와 분석 워커(브라우저, `src/scripts/shader-ide/worker/analysis-v6-worker.ts`)가 같은 코드를 쓴다.
 
 ## 1. 단계
 
@@ -32,7 +32,9 @@ source → lexer → preprocessor → parser → binder/type checker → service
 <fileId>#keyword:<name>@<line>          셰이더 키워드(켜지면 매크로)
 ```
 
-**include 해석**(`include-resolver.ts`): 점수 없이 결정적이다. `Packages/<패키지>/...`는 별칭(`<URP>`, `<CORE>`, `<URP_CONFIG>`)으로, 상대 경로는 포함한 파일의 폴더 기준으로, 못 찾으면 내장 CGIncludes(`<BUILTIN>`)에서 찾는다. 워크스페이스 파일 ID는 `virtual:Assets/...`이고 `Assets/...` include가 그리로 간다.
+**파일 ID**: Unity의 논리 경로, 곧 `#include`에 쓰는 문자열이다. 패키지 파일은 `Packages/<패키지>/...`, 워크스페이스(프로젝트) 파일은 `Assets/...`이다. 에디터 내장 CGIncludes만 Unity가 이름만으로 찾으므로 엔진이 정한 루트 `<BUILTIN>/...`를 쓴다. `fileIdRoot`가 ID의 루트(`Packages/<패키지>`, `Assets`, `<BUILTIN>`)를 준다. 저장소의 패키지 폴더는 ID와 같은 경로이고(`PACKAGE_SOURCE_DIRS`), 내장 CGIncludes만 `Packages/unity-builtin-cgincludes/`에 있다. 엔진이 프로젝트 파일을 읽는 통로는 `project/project-host.ts`의 `ProjectHost`(`fetchSource`, `exists`)이고, 언어 서비스의 호스트가 이것을 넓힌다.
+
+**include 해석**(`include-resolver.ts`): 점수 없이 결정적이다. `Packages/...`와 `Assets/...` 문자열은 그 자체가 파일 ID다. 상대 경로는 포함한 파일의 폴더 기준으로 찾되 그 파일의 루트 밖으로 나가지 않는다(`../../다른 패키지/...`는 찾지 않는다). 못 찾으면 내장 CGIncludes(`<BUILTIN>`)에서 찾는다.
 
 ## 2. 번역 단위: Unity Pass
 
@@ -57,21 +59,21 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 ## 3. 키워드 프로파일
 
-프로파일 = **선택한 키워드 + 분석 문맥(호스트 `.shader`·Pass)**. 프로파일과 출처(색인 또는 분석)의 규칙은 `language-service/profile.ts` `resolveProfile()` 한 곳에 있다: 색인은 패키지 파일마다 한 프로파일(키워드 없음, 색인 문맥)만 담으므로, 질의의 프로파일이 정확히 그것일 때만 색인이 답한다. 사이트에서는 `bootstrap/index-v5-bridge.ts` `resolveProfile()`이 색인 unit의 문맥을 읽어 이 규칙을 부른다.
+프로파일 = **선택한 키워드 + 분석 문맥(호스트 `.shader`·Pass)**. 프로파일과 출처(색인 또는 분석)의 규칙은 `language-service/profile.ts` `resolveProfile()` 한 곳에 있다: 색인은 패키지 파일마다 한 프로파일(키워드 없음, 색인 문맥)만 담으므로, 질의의 프로파일이 정확히 그것일 때만 색인이 답한다. 사이트에서는 `bootstrap/index-v6-bridge.ts` `resolveProfile()`이 색인 unit의 문맥을 읽어 이 규칙을 부른다.
 
 - 키워드 그룹은 `#pragma`에서 읽는다(`profile/build-profile.ts`). 한 그룹은 한 번에 하나만 켜진다(`profile/keyword-selection.ts` `toggleKeyword`, 배타 관계는 `keywords.json`의 `exclusive`).
 - 색인은 프로파일 비트로 변형을 담는다: 비트 0 = 키워드 없음(기본 변형), 비트 k = 키워드 k 하나만 켬. 생성기는 Pass 단위마다 키워드 없이 한 번, 선언한 키워드마다 한 번씩 분석한다.
 - 일부 프로파일에만 있는 행은 마지막 원소로 마스크를 단다(`index-client/chunk.ts` `encodeProfileMask`: `null` 모두, `"-1,7"` 이 비트만 빼고, `"+3"` 이 비트에만). 여러 키워드를 고르면 서로 독립이라고 보고 근사한다(`rowInProfile`, 키워드 하나면 정확). 화면에 칠하는 결과는 근사를 쓰지 않는다: 키워드를 고르면 워커가 그 조합으로 다시 분석한다.
 - 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `src/scripts/shader-ide/rendering-environment.ts`)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
 
-## 4. Index v5
+## 4. Index v6
 
 `tools/build-index.mjs`가 `Packages/`만 읽어(이전 출력은 읽지 않는다) 결정적으로 만든다. 출력 폴더 이름은 `<URP 버전>-<출력 digest 8자>`라 같은 주소는 늘 같은 바이트다(배포에서 `immutable` 캐시, `public/_headers`). `current.json`(매번 재검증)이 폴더 이름과 큰 파일의 크기(`sizes`, 로딩 진행 표시용)를 가리킨다.
 
 | 파일 | 내용 |
 |---|---|
 | `manifest.json` | 패키지·에디터 버전, 파일 목록(`fileId`, `key`, `language`, `lineCount`, `sha1`, 분석 문맥), 정적 include 그래프 `[from 파일 번호, 줄, 대상 fileId, 리터럴, 열, withPragmas]`, 프로파일 목록 `{bit, id, keywords}`, xref 조각 수 |
-| `sources/<key>.txt` | 원문(편집기 표시용). `key` = fileId의 base64url |
+| `sources/<key>.txt` | 원문(편집기 표시용). `key` = fileId의 FNV-1a 32비트 해시 둘을 이은 16진수 16자리(`index-client/chunk.ts` `unitKey`, 매니페스트에도 있다). fileId 전체를 이름에 담으면 긴 패키지 경로가 Windows 경로 한도(260자)를 넘는다. 생성기는 두 파일이 같은 key를 가지면 멈춘다 |
 | `units/<key>.json` | 파일별: 분석 문맥, 선언 심볼(함수는 매개변수마다 `[이름까지 쓴 레이블, 타입 시작, 타입 길이]`. hover·검색·심볼 페이지의 제목과 그 안의 타입 위치는 `services/symbol-title.ts` `symbolTitle` 하나가 만든다), `refs`, occurrence, 매크로 occurrence, 비활성 줄 `inactive`, 버려진 매크로 인자 `inactiveSpans`, `.shader`의 SubShader·Pass `structure`(`[symbolId, 종류, 이름, 줄, 열, 길이, LightMode]`) |
 | `xref/<nn>.json` | 역색인 `symbolId → [파일 번호, 줄, 열, 역할, 마스크?][]`. 32조각, 조각 = FNV-1a(symbolId) % 32 |
 | `search.json` | 심볼 검색 행 `[이름, 종류, 파일 번호, 줄, 열, 설명]`(지역 심볼 제외) |
@@ -83,7 +85,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - occurrence `[줄, 열, 길이, refs 번호, 역할, 마스크?]`. 역할 코드는 `services/file-view.ts` `ROLE_CODE`: `decl 0, read 1, write 2, call 3, type 4, use 5, condition 6, off 7, unexpanded 8`(`off`: 조건 지시문 속 지금 프로파일이 정의하지 않은 매크로 이름. `unexpanded`: 유닛이 펼치지 않는 매크로 본문의 이름을 유닛 끝 파일 스코프의 선언에 연결한 행(HIGHLIGHTING.md). 다른 프로파일이 그 본문을 펼치면 같은 자리에 그 프로파일의 행이 따로 있다).
 - `inactive`는 비트 0의 줄 범위만 있다. `.shader`는 occurrence·매크로 occurrence·`inactive`·`inactiveSpans` 모두 줄마다 그 줄을 맡은 Pass 하나의 결과다(`shaderLineOwners`, 자동 보기 Pass: Forward Pass, 없으면 첫 Pass. HIGHLIGHTING.md). 심볼 행은 Pass마다 다 남긴다(한 Pass의 프로그램이 다른 Pass가 맡은 공유 코드의 선언을 쓸 수 있다). `inactiveSpans` 행은 `[시작 줄, 시작 열, 끝 줄, 끝 열, 매크로, 정의 fileId, 정의 줄, 빈 본문(0/1), 같은 파일의 다른 #define 줄들]`.
 
-**읽는 쪽**: `index-client/index-client.ts` `IndexClient`가 필요한 파일만 늦게 받고 캐시한다(실패한 로드는 캐시하지 않아 다시 시도된다). 열리지 않은 파일의 hover·정의·참조, 패키지 파일의 기본 프로파일 파일 뷰, 심볼 검색, 키워드 목록에 쓴다. 폴더 안의 파일이 404면 더 새로운 배포가 그 폴더를 지운 것이라 "색인이 바뀌었음"을 한 번 알린다(`index-v5-bridge.ts` `IndexProblem`).
+**읽는 쪽**: `index-client/index-client.ts` `IndexClient`가 필요한 파일만 늦게 받고 캐시한다(실패한 로드는 캐시하지 않아 다시 시도된다). 열리지 않은 파일의 hover·정의·참조, 패키지 파일의 기본 프로파일 파일 뷰, 심볼 검색, 키워드 목록에 쓴다. 폴더 안의 파일이 404면 더 새로운 배포가 그 폴더를 지운 것이라 "색인이 바뀌었음"을 한 번 알린다(`index-v6-bridge.ts` `IndexProblem`).
 
 **만드는 때**: `pnpm dev`·`pnpm build` 앞의 `tools/ensure-index.mjs`가 입력(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`)의 지문이 바뀌었을 때만 만든다(약 36초, 작업 프로세스 여러 개). 강제로는 `node tools/ensure-index.mjs --force`. 배포용 사본과 Cloudflare 빌드의 관계는 `docs/guides/DEPLOYMENT.md`.
 

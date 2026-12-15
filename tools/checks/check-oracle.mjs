@@ -25,7 +25,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fromRanges, PACKAGE_ALIASES } from "../oracle/build-preprocess-oracle.mjs";
+import { fromRanges, ORACLE_PACKAGES } from "../oracle/build-preprocess-oracle.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const defaultOraclePath = path.join(repoRoot, "tools", "checks", "oracle", "preprocess", "oracle.json");
@@ -38,9 +38,9 @@ const thresholdsPath = path.join(repoRoot, "tools", "checks", "thresholds.json")
 let packageDirs = packageDirsIn(path.join(repoRoot, "Packages"));
 function packageDirsIn(root) {
   const entries = fs.existsSync(root) ? fs.readdirSync(root) : [];
-  return Object.fromEntries(PACKAGE_ALIASES.map(([name, alias]) => {
+  return Object.fromEntries(ORACLE_PACKAGES.map((name) => {
     const found = entries.find((entry) => entry === name) ?? entries.find((entry) => entry.startsWith(`${name}@`));
-    return [alias, path.join(root, found ?? name)];
+    return [`Packages/${name}`, path.join(root, found ?? name)];
   }));
 }
 
@@ -73,10 +73,10 @@ function parseArgs(argv) {
 const sourceCache = new Map();
 export function readSource(fileId) {
   if (sourceCache.has(fileId)) return sourceCache.get(fileId);
-  const alias = Object.keys(packageDirs).find((key) => fileId.startsWith(`${key}/`));
+  const root = Object.keys(packageDirs).find((key) => fileId.startsWith(`${key}/`));
   let text = null;
-  if (alias) {
-    const abs = path.join(packageDirs[alias], fileId.slice(alias.length + 1));
+  if (root) {
+    const abs = path.join(packageDirs[root], fileId.slice(root.length + 1));
     if (fs.existsSync(abs)) text = fs.readFileSync(abs, "utf8").replace(/\r\n/g, "\n");
   }
   sourceCache.set(fileId, text);

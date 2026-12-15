@@ -9,7 +9,7 @@
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { SourceFile } from "../text/source-file";
 import { preprocess, type PreprocessResult } from "../preprocess/preprocessor";
-import { createIncludeResolver, DEFAULT_PACKAGE_ALIASES, type PackageAlias } from "../preprocess/include-resolver";
+import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords, standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
 import { UnitServices } from "../services/services";
@@ -22,7 +22,6 @@ export type WorkspaceAnalyzerOptions = {
   // include that is not a workspace file falls through to the package and
   // built-in include roots (e.g. `#include "UnityCG.cginc"`).
   exists?: (fileId: string) => boolean;
-  aliases?: PackageAlias[];
   platform?: UnityPlatformId;
   keywords?: string[];
   maxRounds?: number;
@@ -40,7 +39,7 @@ export class WorkspaceAnalyzer {
 
   constructor(options: WorkspaceAnalyzerOptions) {
     this.options = options;
-    this.resolveInclude = createIncludeResolver({ aliases: options.aliases ?? DEFAULT_PACKAGE_ALIASES, exists: options.exists ?? (() => true) });
+    this.resolveInclude = createIncludeResolver({ exists: options.exists ?? (() => true) });
   }
 
   setDocument(fileId: string, text: string): void {

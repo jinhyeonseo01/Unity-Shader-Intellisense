@@ -24,6 +24,7 @@ import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { completionsAt, type CompletionItem } from "./completion";
 import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
+import type { ProjectHost } from "../project/project-host";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
 export type Position = { line: number; col: number };
@@ -41,11 +42,8 @@ export type HostChoice = PassId & { label: string };
 /** The host passes a file can be analyzed in, the one the index rule picks and the one in use. */
 export type AnalysisHostAnswer = { indexShader: string; shader: string; choices: HostChoice[]; auto: PassId | null; active: PassId | null };
 
-export type LanguageServiceHost = {
-  /** Text of a package file; null when there is none. */
-  fetchSource(fileId: string): Promise<string | null>;
-  /** Whether a package file exists (documents always do). */
-  exists(fileId: string): boolean;
+/** The project's files (documents always exist), and what the index knows of its packages. */
+export type LanguageServiceHost = ProjectHost & {
   /** Macro declaration sites of the package sources, the table the index was built with. Read at each analysis. */
   declarations(): MacroDeclarationTable | null;
   /** The analysis context of a package file's index unit; null for a file the index does not know. */

@@ -1,13 +1,13 @@
 # Cloudflare Pages response headers.
 #
-# Index v5 folders are named by a digest of their contents (tools/build-index.mjs),
+# Index v6 folders are named by a digest of their contents (tools/build-index.mjs),
 # so a file under one never changes: cache it for a year without revalidation.
 # `:root` needs a path below it, so this rule does not match current.json.
-/generated/v5/:root/*
+/generated/v6/:root/*
   Cache-Control: public, max-age=31536000, immutable
 
 # Names the current index folder: always revalidate.
-/generated/v5/current.json
+/generated/v6/current.json
   Cache-Control: no-cache
 
 /symbol-pages.json

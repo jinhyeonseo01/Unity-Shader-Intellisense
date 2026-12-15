@@ -77,7 +77,7 @@ The `Assets` root cannot be moved or deleted; renaming it renames the workspace.
 
 ## Changing a package file — Localize To Workspace
 
-Files on the Shaders page are read-only. Right-click a tab or a file in the list → **Localize To Workspace** copies it under `Assets/Localized/...` and switches to Workspaces. `<URP>/Shaders/Lit.shader`, for example, becomes `Assets/Localized/URP/Shaders/Lit.shader`. The original stays as it is, and you experiment on the copy.
+Files on the Shaders page are read-only. Right-click a tab or a file in the list → **Localize To Workspace** copies it under `Assets/Localized/...` and switches to Workspaces. `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader`, for example, becomes `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`. The original stays as it is, and you experiment on the copy.
 
 ## Include paths
 

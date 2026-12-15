@@ -1,4 +1,4 @@
-import { outlineOf } from "./index-v5-bridge";
+import { outlineOf } from "./index-v6-bridge";
 import { applyDiagnosticMarkers } from "./file-view-controller";
 import { buildFileStatusMessage } from "../viewer/loading-status";
 import { renderOutlinePanel } from "../ui/outline-panel";

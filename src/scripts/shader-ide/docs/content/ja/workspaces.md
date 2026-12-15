@@ -77,7 +77,7 @@ Pass 分割テンプレートはすべてのファイルを並べて一度に作
 
 ## パッケージのファイルを変更する — Localize To Workspace
 
-Shaders ページのファイルは読み取り専用です。タブか一覧のファイルを右クリック → **Localize To Workspace** で、`Assets/Localized/...` の下にコピーしてワークスペースへ切り替えます。たとえば `<URP>/Shaders/Lit.shader` は `Assets/Localized/URP/Shaders/Lit.shader` になります。元のファイルはそのままで、コピーで試します。
+Shaders ページのファイルは読み取り専用です。タブか一覧のファイルを右クリック → **Localize To Workspace** で、`Assets/Localized/...` の下にコピーしてワークスペースへ切り替えます。たとえば `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader` は `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader` になります。元のファイルはそのままで、コピーで試します。
 
 ## include のパス
 

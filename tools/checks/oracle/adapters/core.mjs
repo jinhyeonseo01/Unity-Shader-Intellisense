@@ -31,7 +31,7 @@ export async function createAdapter({ repoRoot, readSource }) {
       const abs = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(abs);
       else if (entry.name.endsWith(".shader")) {
-        const fileId = `<URP>/Shaders/${path.relative(urpShaders, abs).replace(/\\/g, "/")}`;
+        const fileId = `Packages/com.unity.render-pipelines.universal/Shaders/${path.relative(urpShaders, abs).replace(/\\/g, "/")}`;
         const file = loadFile(fileId);
         const structure = parseShaderLab(file);
         if (structure.name) shaderByName.set(structure.name, { file, structure });

@@ -48,7 +48,7 @@ import { formatReferenceGraphText, type RefGraphTextParams, type ReferenceGraphL
 export type ReferenceGraphHost = {
   /** The IDE's context menu element. */
   menuEl: HTMLElement;
-  /** SubShader/Pass rows of a `.shader` (Index v5 unit `structure`); null when unknown. */
+  /** SubShader/Pass rows of a `.shader` (Index v6 unit `structure`); null when unknown. */
   loadShaderStructure: (fileId: string) => Promise<ShaderStructureRow[] | null>;
   /** List element of the IDE's include hierarchy panel. */
   treeListEl?: HTMLElement;

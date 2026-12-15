@@ -3,17 +3,18 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { ensureIndex } from "../../tools/_lib/index-build.mjs";
+import { unitKey } from "../../src/analysis-core/index-client/chunk";
 import { encodeSemanticTokens, symbolKindFromId, tokenTypeFor } from "../../src/analysis-core/services/semantic-tokens";
 import { fileViewFromIndexUnit, inactiveRegionTokens, inactiveSpanAt, kindsOfResolvedNames, ROLE_CODE } from "../../src/analysis-core/services/file-view";
 import { packageLineWith as lineWith } from "../../src/lib/package-lines";
 
 test("symbol id -> kind -> token type", () => {
-  assert.equal(symbolKindFromId("<URP>/Shaders/LitInput.hlsl#function:InitializeStandardLitSurfaceData(float2,struct x)"), "function");
-  assert.equal(tokenTypeFor("<URP>/ShaderLibrary/Input.hlsl#field:InputData.positionWS"), "property");
-  assert.equal(tokenTypeFor("<URP>/a.hlsl#function:Foo(float2)/parameter:uv@120"), "parameter");
-  assert.equal(tokenTypeFor("<URP>/a.hlsl#function:Foo(float2)/variable:color@180"), "variable");
-  assert.equal(tokenTypeFor("<CORE>/ShaderLibrary/API/D3D11.hlsl#macro:TEXTURE2D_ARGS"), "macro");
-  assert.equal(tokenTypeFor("<CORE>/x.hlsl#function:S.Get()"), "method");
+  assert.equal(symbolKindFromId("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl#function:InitializeStandardLitSurfaceData(float2,struct x)"), "function");
+  assert.equal(tokenTypeFor("Packages/com.unity.render-pipelines.universal/ShaderLibrary/Input.hlsl#field:InputData.positionWS"), "property");
+  assert.equal(tokenTypeFor("Packages/com.unity.render-pipelines.universal/a.hlsl#function:Foo(float2)/parameter:uv@120"), "parameter");
+  assert.equal(tokenTypeFor("Packages/com.unity.render-pipelines.universal/a.hlsl#function:Foo(float2)/variable:color@180"), "variable");
+  assert.equal(tokenTypeFor("Packages/com.unity.render-pipelines.core/ShaderLibrary/API/D3D11.hlsl#macro:TEXTURE2D_ARGS"), "macro");
+  assert.equal(tokenTypeFor("Packages/com.unity.render-pipelines.core/x.hlsl#function:S.Get()"), "method");
 });
 
 test("encoding is relative and 0-based", () => {
@@ -103,14 +104,14 @@ test("inactive-span tokens: only words wholly inside a dropped argument, other p
 
 // Reads the current index: built from the current inputs, or built now when
 // they changed (tools/_lib/index-build.mjs), so it is what build-index writes.
-test("LitInput.hlsl tokens from the v5 index", () => {
+test("LitInput.hlsl tokens from the v6 index", () => {
   const out = ensureIndex({ quiet: true });
   assert.ok(out, "no index");
-  const unit = JSON.parse(fs.readFileSync(path.join(out, "units", `${Buffer.from("<URP>/Shaders/LitInput.hlsl").toString("base64url")}.json`), "utf8"));
-  const tokens = fileViewFromIndexUnit("<URP>/Shaders/LitInput.hlsl", unit).tokens;
+  const unit = JSON.parse(fs.readFileSync(path.join(out, "units", `${unitKey("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl")}.json`), "utf8"));
+  const tokens = fileViewFromIndexUnit("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl", unit).tokens;
   const src = fs.readFileSync("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl", "utf8").replace(/\r\n/g, "\n").split("\n");
   const tokenAt = (line: number, word: string) => tokens.find((t) => t.line === line && t.col === src[line - 1].indexOf(word) + 1);
-  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
   const declaration = lineWith(lit, "void InitializeStandardLitSurfaceData(");
   const sample = lineWith(lit, "SAMPLE_TEXTURE2D(_BaseMap");
   const albedo = lineWith(lit, "albedoAlpha = SampleBaseMap(");

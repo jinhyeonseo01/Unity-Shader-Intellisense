@@ -12,7 +12,6 @@ import {
 } from "./workspace-store";
 
 export const VIRTUAL_WORKSPACE_ROOT_PATH = "Assets";
-const VIRTUAL_FILE_ID_PREFIX = "virtual:";
 const DEFAULT_VIRTUAL_WORKSPACE_NAME = "Workspace 1";
 const VIRTUAL_WORKSPACE_ALLOWED_EXTENSIONS = new Set<string>([
   "hlsl",
@@ -185,8 +184,10 @@ function fileParentPath(path: string): string {
   return normalized.slice(0, index);
 }
 
+// A workspace file's id is its path (`Assets/...`): Unity's logical path, which
+// `#include` takes and the analyzer resolves (include-resolver.ts).
 function toVirtualFileId(path: string): string {
-  return `${VIRTUAL_FILE_ID_PREFIX}${normalizeFilePath(path)}`;
+  return normalizeFilePath(path);
 }
 
 function ensureFolderAncestors(state: VirtualWorkspaceState, folderPath: string): void {
@@ -552,13 +553,7 @@ function remapFolderTree(
 }
 
 export function isVirtualFileId(fileId: string): boolean {
-  return String(fileId || "").startsWith(VIRTUAL_FILE_ID_PREFIX);
-}
-
-export function getVirtualFilePathFromId(fileId: string): string | null {
-  if (!isVirtualFileId(fileId)) return null;
-  const raw = String(fileId).slice(VIRTUAL_FILE_ID_PREFIX.length);
-  return normalizeFilePath(raw);
+  return String(fileId || "").startsWith(`${VIRTUAL_WORKSPACE_ROOT_PATH}/`);
 }
 
 /** An empty workspace collection, not connected to any storage (see `loadVirtualWorkspaceState`). */

@@ -6,7 +6,7 @@ import { settingsResetScopesOf, type SettingsResetScope } from "../state/setting
 import type { AnalysisBridgeResolvedState, RuntimeState } from "./runtime-state";
 import { renderAnalysisBridgeControls } from "./highlight-preprocess-ui-analyzer";
 import { parsePassOptionValue } from "./analysis-context-bridge";
-import type { PassId } from "./index-v5-bridge";
+import type { PassId } from "./index-v6-bridge";
 import { renderHighlightMacroControls } from "./highlight-preprocess-ui-macros";
 import type { RenderingEnvironmentState } from "./rendering-environment-state";
 import { renderRenderingEnvironmentControls } from "./highlight-preprocess-ui-environment";

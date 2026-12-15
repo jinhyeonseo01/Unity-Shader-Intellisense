@@ -24,7 +24,7 @@ updated: 2026-12-10
 - 在分頁或清單中的檔案上按右鍵，可以使用：
   - **開啟**：在編輯器分頁中開啟（在檔案清單中）。
   - **在圖譜中檢視**：開啟以此檔案為根的圖譜頁面。
-  - **複製相對路徑**：複製檔案標籤，例如 `<URP>/ShaderLibrary/Lighting.hlsl`。
+  - **複製相對路徑**：複製檔案標籤，例如 `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl`。
   - **匯出檔案**：下載該檔案。
   - **複製到工作區**：把唯讀的套件檔案複製到工作區，以便修改。見 [工作區](?doc=workspaces)。
   - **關閉目前分頁**、**關閉所有分頁**。

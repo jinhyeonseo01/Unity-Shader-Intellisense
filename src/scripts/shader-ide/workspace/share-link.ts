@@ -17,7 +17,6 @@ import {
   createVirtualFile,
   createVirtualFolder,
   getVirtualFileByPath,
-  getVirtualFilePathFromId,
   isVirtualFileId,
   listVirtualWorkspaceFiles,
   listVirtualWorkspaceFolders,
@@ -215,13 +214,12 @@ export function buildWorkspaceSharePayload(input: WorkspaceShareBuildInput): Wor
   );
   const tabPaths = dedupeSorted(
     input.openTabFileIds
-      .map((fileId) => (isVirtualFileId(fileId) ? getVirtualFilePathFromId(fileId) : null))
-      .filter((path): path is string => !!path)
+      .filter((fileId) => isVirtualFileId(fileId))
       .map((path) => toWorkspaceRelativePath(path))
       .filter((path) => path.length > 0),
   );
   const activeTabPath = input.activeTabFileId && isVirtualFileId(input.activeTabFileId)
-    ? toWorkspaceRelativePath(getVirtualFilePathFromId(input.activeTabFileId) || "")
+    ? toWorkspaceRelativePath(input.activeTabFileId)
     : "";
   const selectedFolderPath = toWorkspaceRelativePath(input.workspace.selectedFolderPath);
 

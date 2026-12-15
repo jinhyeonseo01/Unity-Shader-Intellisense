@@ -89,9 +89,9 @@ Unity Shader Web IDE는 URP·Core·Built-in 셰이더 소스의 모든 심볼을
 
 | 패키지 | 버전 | IDE 안의 경로 |
 |---|---|---|
-| Universal RP (`com.unity.render-pipelines.universal`) | 17.6.0 | `<URP>/…` |
-| URP Config (`com.unity.render-pipelines.universal-config`) | 17.6.0 | `<URP_CONFIG>/…` |
-| Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `<CORE>/…` |
+| Universal RP (`com.unity.render-pipelines.universal`) | 17.6.0 | `Packages/com.unity.render-pipelines.universal/…` |
+| URP Config (`com.unity.render-pipelines.universal-config`) | 17.6.0 | `Packages/com.unity.render-pipelines.universal-config/…` |
+| Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `Packages/com.unity.render-pipelines.core/…` |
 | Built-in CGIncludes (예전 `.cginc`) | Unity 6000.6.11f1 | `<BUILTIN>/…` |
 
 새 Unity 버전이 나오면 소스와 색인을 나란히 두지 않고 새 버전으로 바꿉니다.

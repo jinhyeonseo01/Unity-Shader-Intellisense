@@ -1,16 +1,14 @@
 // "Copy Relative Path" of any tree row: a package file or folder copies its
-// path as the Files panel shows it (`<URP>/ShaderLibrary/Core.hlsl`); a
-// workspace entry, by path or by `virtual:` id, copies it relative to `Assets`,
+// id (`Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl`); a
+// workspace entry (its id is its `Assets/...` path) copies it relative to `Assets`,
 // as an #include from another workspace file writes it.
 
 import { copyText } from "../../shared/clipboard";
-import { getVirtualFilePathFromId } from "../state/virtual-workspace-state";
 import { toWorkspaceRelativePath } from "../workspace/share-link";
 import type { RuntimeState } from "./runtime-state";
 
 export function treeRelativePath(path: string): string {
-  const workspacePath = getVirtualFilePathFromId(path) ?? path;
-  return toWorkspaceRelativePath(workspacePath) || workspacePath;
+  return toWorkspaceRelativePath(path) || path;
 }
 
 export async function copyTreeRelativePath(

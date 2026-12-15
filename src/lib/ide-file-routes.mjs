@@ -1,25 +1,35 @@
 // Package source pages live at clean paths:
-//   <URP>/ShaderLibrary/Lighting.hlsl -> /urp/ShaderLibrary/Lighting.hlsl/
-//   <URP>/ShaderLibrary              -> /urp/ShaderLibrary/ (folder list)
+//   Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl -> /urp/ShaderLibrary/Lighting.hlsl/
+//   Packages/com.unity.render-pipelines.universal/ShaderLibrary              -> /urp/ShaderLibrary/ (folder list)
 // Old /ide/files/<scope>/... pages are dropped (no 301: they were never in search results).
 // /ide/files/ itself stays the list of every file page.
+
+import { fileIdRoot } from "../analysis-core/preprocess/include-resolver.ts";
+
 export const IDE_FILE_INDEX_ROUTE_PATH = "/ide/files/";
 
-// File id scope -> first path segment (the editor's built-in CGIncludes too).
+// File id root (fileIdRoot) -> first path segment (the editor's built-in CGIncludes too).
 export const PACKAGE_ROUTE_SEGMENTS = {
-  "<URP>": "urp",
-  "<CORE>": "core",
-  "<URP_CONFIG>": "urp-config",
+  "Packages/com.unity.render-pipelines.universal": "urp",
+  "Packages/com.unity.render-pipelines.core": "core",
+  "Packages/com.unity.render-pipelines.universal-config": "urp-config",
   "<BUILTIN>": "builtin",
 };
 const SCOPE_OF_SEGMENT = new Map(Object.entries(PACKAGE_ROUTE_SEGMENTS).map(([scope, segment]) => [segment, scope]));
 // Source files end with a shader extension; folder names never contain a dot.
 const SOURCE_FILE_NAME_RE = /\.(?:shader|hlsl|compute|cginc)$/i;
 
+// `{ scope, segments }` of an id inside a package root (the root itself has no segments), else null.
+function splitId(id) {
+  const normalized = String(id || "").trim().replace(/\\/g, "/");
+  const scope = fileIdRoot(normalized);
+  if (!PACKAGE_ROUTE_SEGMENTS[scope]) return null;
+  return { scope, segments: normalized.slice(scope.length + 1).split("/").filter(Boolean) };
+}
+
 function splitFileId(fileId) {
-  const match = /^(<[^>]+>)\/(.+)$/.exec(String(fileId || "").trim().replace(/\\/g, "/"));
-  if (!match || !PACKAGE_ROUTE_SEGMENTS[match[1]]) return null;
-  return { scope: match[1], segments: match[2].split("/").filter(Boolean) };
+  const parts = splitId(fileId);
+  return parts && parts.segments.length > 0 ? parts : null;
 }
 
 const encodeRouteSegment = (segment) => encodeURIComponent(segment);
@@ -37,10 +47,10 @@ export function toIdeFileRoutePath(fileId) {
   return parts ? packagePath(parts.scope, parts.segments) : IDE_FILE_INDEX_ROUTE_PATH;
 }
 
-/** Folder list path of `<SCOPE>/a/b` (a folder id, without a file name). */
+/** Folder list path of `<package root>/a/b` (a folder id, without a file name). */
 export function toIdeFolderRoutePath(folderId) {
-  const [scope, ...segments] = String(folderId || "").split("/").filter(Boolean);
-  return PACKAGE_ROUTE_SEGMENTS[scope] ? packagePath(scope, segments) : IDE_FILE_INDEX_ROUTE_PATH;
+  const parts = splitId(folderId);
+  return parts ? packagePath(parts.scope, parts.segments) : IDE_FILE_INDEX_ROUTE_PATH;
 }
 
 /** Package root and folders that contain `fileId`, outermost first: [{ folderId, name, routePath }]. */

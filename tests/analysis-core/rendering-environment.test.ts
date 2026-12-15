@@ -112,9 +112,9 @@ test("keyword tab choices on environment keywords become overrides", () => {
 
 test("the analyzer reads platform tokens", async () => {
   const analyzer = new WorkspaceAnalyzer({ fetchSource: async () => null });
-  analyzer.setDocument("virtual:Assets/P.hlsl", "#if defined(SHADER_API_MOBILE)\nfloat mobile;\n#endif\n");
+  analyzer.setDocument("Assets/P.hlsl", "#if defined(SHADER_API_MOBILE)\nfloat mobile;\n#endif\n");
   const inactive = async (keywords: string[]) =>
-    ((await analyzer.analyze("virtual:Assets/P.hlsl", 1, { keywords }))!.services.unit.result.inactiveRanges.get("virtual:Assets/P.hlsl") ?? []).length;
+    ((await analyzer.analyze("Assets/P.hlsl", 1, { keywords }))!.services.unit.result.inactiveRanges.get("Assets/P.hlsl") ?? []).length;
   assert.equal(await inactive([]), 1);
   assert.equal(await inactive(["@platform:vulkan-android"]), 0);
 });

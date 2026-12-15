@@ -20,13 +20,13 @@ async function main(): Promise<void> {
   // Failed loads: rejected (or null for a unit), and not kept.
   const firstRows = await client.searchRows().then(() => "loaded", () => "failed");
   assert(firstRows === "failed", "search rows fail while offline");
-  assert((await client.unit("<URP>/A.hlsl")) === null, "a unit that failed to load is null");
+  assert((await client.unit("Packages/com.unity.render-pipelines.universal/A.hlsl")) === null, "a unit that failed to load is null");
 
   failing = false;
   const rows = await client.searchRows();
   assert(rows.length === 1 && rows[0][0] === "Foo", "the retry loads the search rows");
   assert(calls.get("search.json") === 2, `search.json fetched again after the failure: ${calls.get("search.json")}`);
-  assert((await client.unit("<URP>/A.hlsl")) !== null, "the retry loads the unit");
+  assert((await client.unit("Packages/com.unity.render-pipelines.universal/A.hlsl")) !== null, "the retry loads the unit");
 
   // Loaded files are kept.
   await client.searchRows();

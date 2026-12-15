@@ -3,11 +3,13 @@
 // workspace explorer uses the same), filter chips (package, file type), a ranked flat result list
 // while a query is typed, the active file revealed, and keyboard navigation.
 // Expanded folders and filters are kept for the browser session.
+// Each package root (`Packages/<name>`, `<BUILTIN>`) is a top folder.
 // On the Graph page the panel also lists the workspace: its files
-// (`virtual:Assets/...`) make an `Assets` root above the packages, as in
+// (`Assets/...`) make an `Assets` root above the packages, as in
 // Unity's Project window. The package filter leaves them out.
 
 import type { ViewerFileEntry } from "../types";
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "../../../analysis-core/preprocess/include-resolver";
 import { PACKAGE_SCOPE_ORDER } from "../../../lib/package-order.mjs";
 import { buildTreeItemContent, createTreeRow, fileGlyphKind, folderGlyphKind } from "./tree/tree-item";
 import { bindTreeKeyboard } from "./tree/tree-keyboard";
@@ -38,7 +40,12 @@ export type RenderFilesPanelOptions = {
 };
 
 const FILE_TYPES = [".shader", ".hlsl", ".cginc", ".compute"];
-const SCOPE_LABELS: Record<string, string> = { URP: "URP", URP_CONFIG: "URP Config", CORE: "Core", BUILTIN: "Built-in" };
+const SCOPE_LABELS: Record<string, string> = {
+  "Packages/com.unity.render-pipelines.universal": "URP",
+  "Packages/com.unity.render-pipelines.universal-config": "URP Config",
+  "Packages/com.unity.render-pipelines.core": "Core",
+  [BUILTIN_INCLUDE_ROOT]: "Built-in",
+};
 const EXPANDED_KEY = "shader-ide.files.expanded.v1";
 const FILTERS_KEY = "shader-ide.files.filters.v1";
 const FILTERS_OPEN_KEY = "shader-ide.files.filters-open.v1";
@@ -65,8 +72,7 @@ let filtersOpen = readSession<boolean>(FILTERS_OPEN_KEY, false);
 let revealedFileId: string | null = null;
 let lastOptions: RenderFilesPanelOptions | null = null;
 
-const scopeOf = (fileId: string) => /^<([A-Z_]+)>/.exec(fileId)?.[1] ?? "";
-const WORKSPACE_ID_PREFIX = "virtual:";
+const scopeOf = fileIdRoot;
 const typeOf = (fileId: string) => {
   const ext = /\.[a-z]+$/i.exec(fileId)?.[0].toLowerCase() ?? "";
   return ext === ".hlsli" ? ".hlsl" : ext;
@@ -86,6 +92,7 @@ function buildTree(files: ViewerFileEntry[]): PathTreeFolder<ViewerFileEntry>[] 
   return buildPathTree({
     files,
     pathOf: fileIdOf,
+    parentOf: (path) => (path === fileIdRoot(path) ? "" : pathParent(path)),
     compareRoots: (a, b) => PACKAGE_SCOPE_ORDER.indexOf(scopeOf(a.path)) - PACKAGE_SCOPE_ORDER.indexOf(scopeOf(b.path)),
   });
 }
@@ -138,9 +145,7 @@ function fileRow(file: ViewerFileEntry, depth: number, options: RenderFilesPanel
 
 function folderLabel(folder: PathTreeFolder<ViewerFileEntry>, depth: number): string {
   if (depth !== 0) return folder.name;
-  return folder.path.startsWith(WORKSPACE_ID_PREFIX)
-    ? folder.path.slice(WORKSPACE_ID_PREFIX.length)
-    : SCOPE_LABELS[scopeOf(folder.path)] ?? folder.name;
+  return SCOPE_LABELS[folder.path] ?? folder.name;
 }
 
 function folderRow(folder: PathTreeFolder<ViewerFileEntry>, depth: number, isOpen: boolean, options: RenderFilesPanelOptions): HTMLElement {

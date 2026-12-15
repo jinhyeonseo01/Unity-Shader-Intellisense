@@ -23,7 +23,7 @@
 
 | 출처 | 언제 |
 |---|---|
-| Index v5 unit(`indexFileView`) | 패키지 파일 + 기본 프로파일(키워드 없음, 기본 호스트). 색인이 정확한 경우 |
+| Index v6 unit(`indexFileView`) | 패키지 파일 + 기본 프로파일(키워드 없음, 기본 호스트). 색인이 정확한 경우 |
 | 분석 워커(`workerFileView`, 워커 메서드 `fileView`) | 키워드를 골랐을 때, 호스트·Pass를 바꿨을 때, 워크스페이스 파일 |
 
 흐름(`bootstrap/file-view-controller.ts`):

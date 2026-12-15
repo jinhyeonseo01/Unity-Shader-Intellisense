@@ -10,7 +10,7 @@ updated: 2026-12-02
 
 ## 1. 먼저 알아둘 것
 
-- **색인(Index v5)은 입력이 바뀔 때만 다시 만든다.** 입력은 `Packages/`, `src/analysis-core/`, `src/lib/package-source-files.mjs`, `tools/build-index.mjs`, 그리고 생성기가 불러오는 `tools/_lib` 파일 4개다(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`). 다시 만들 때는 약 36초가 걸린다.
+- **색인(Index v6)은 입력이 바뀔 때만 다시 만든다.** 입력은 `Packages/`, `src/analysis-core/`, `src/lib/package-source-files.mjs`, `tools/build-index.mjs`, 그리고 생성기가 불러오는 `tools/_lib` 파일 4개다(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`). 다시 만들 때는 약 36초가 걸린다.
   - `pnpm build`, `pnpm dev`, `pnpm test:core`, `pnpm check:index`는 색인이 낡았으면 알아서 먼저 만든다.
   - `pnpm check:file-view`는 이미 만들어진 색인을 읽기만 한다. 분석기를 고쳤다면 `node tools/ensure-index.mjs`나 `pnpm test:core`를 먼저 돌린다.
 - **빌드가 필요한 검사가 있다.** `check:site`(SEO·레이아웃·Cloudflare 한도)는 `dist/`를 검사하므로 `pnpm build` 뒤에 돌린다.
@@ -98,7 +98,7 @@ pnpm verify
 | 사이트 빌드 | `pnpm build` (Node 버전 확인 → 색인 확인 → `dist/` 비우기 → astro build) |
 | 빌드 결과 미리 보기 | `pnpm preview` |
 | 배포 전 | `pnpm verify` 통과 확인 |
-| 배포 | `main`에서 `pnpm release:index` → `release/index-v5` 커밋 → `production`에 머지 → push (`docs/guides/DEPLOYMENT.md`) |
+| 배포 | `main`에서 `pnpm release:index` → `release/index-v6` 커밋 → `production`에 머지 → push (`docs/guides/DEPLOYMENT.md`) |
 | 색인을 처음부터 다시 만들기 | `node tools/ensure-index.mjs --force` (또는 `pnpm build:index`) |
 | Unity 패키지 갱신 뒤 | `docs/guides/UNITY_PACKAGE_UPDATE.md` §3.6 |
 | 도움말 스크린샷 다시 찍기 | `pnpm shots:help` (`pnpm preview` 실행 중. `public/images/ide-help/`) |

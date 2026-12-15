@@ -89,9 +89,9 @@ Unity Shader Web IDE は URP・Core・Built-in シェーダーソースのすべ
 
 | パッケージ | バージョン | IDE 内のパス |
 |---|---|---|
-| Universal RP (`com.unity.render-pipelines.universal`) | 17.6.0 | `<URP>/…` |
-| URP Config (`com.unity.render-pipelines.universal-config`) | 17.6.0 | `<URP_CONFIG>/…` |
-| Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `<CORE>/…` |
+| Universal RP (`com.unity.render-pipelines.universal`) | 17.6.0 | `Packages/com.unity.render-pipelines.universal/…` |
+| URP Config (`com.unity.render-pipelines.universal-config`) | 17.6.0 | `Packages/com.unity.render-pipelines.universal-config/…` |
+| Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `Packages/com.unity.render-pipelines.core/…` |
 | Built-in CGIncludes(旧来の `.cginc`) | Unity 6000.6.11f1 | `<BUILTIN>/…` |
 
 新しい Unity バージョンが出たら、ソースとインデックスは並べて置かず新しいバージョンに置き換えます。

@@ -42,7 +42,7 @@ const random = () => {
 const SHADERS = ["Lit.shader", "SimpleLit.shader", "Unlit.shader", "ComplexLit.shader", "Terrain/TerrainLit.shader"];
 const pool = [];
 for (const name of SHADERS) {
-  const file = load(`<URP>/Shaders/${name}`);
+  const file = load(`Packages/com.unity.render-pipelines.universal/Shaders/${name}`);
   const structure = parseShaderLab(file);
   const unit = preprocessUnityPass({ file, structure, subShaderIndex: 0, passIndex: 0, platform: "d3d", stage: "fragment", keywords: [], resolveInclude, loadFile: load });
   const tokens = unit.result.tokens;

@@ -1,7 +1,7 @@
 // Full verification in one command (`pnpm verify`): every check once, in an
 // order where nothing is built or checked twice.
 //
-//   1. ensure-index           builds Index v5 only if its inputs changed; the
+//   1. ensure-index           builds Index v6 only if its inputs changed; the
 //                             next steps read it
 //   2. test:core              analysis-core unit and golden tests
 //   3. check:index            determinism (current index vs one new build),

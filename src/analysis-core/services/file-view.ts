@@ -1,7 +1,7 @@
 // File view: the whole-file results of one analysis
 // profile, built once and applied at once: semantic tokens, inactive ranges
 // (lines) and inactive spans (dropped macro arguments). Both sources build it with the same projection, so a file looks
-// the same whether its view comes from the Index v5 unit (default profile)
+// the same whether its view comes from the Index v6 unit (default profile)
 // or from a runtime analysis (any profile, workspace files).
 
 import type { UnitServices } from "./services";
@@ -16,7 +16,7 @@ import { passKey, shaderLineOwners, type PassId } from "../unit/unity-pass-unit"
 export const SEMANTIC_LEGEND = { tokenTypes: SEMANTIC_TOKEN_TYPES, tokenModifiers: SEMANTIC_TOKEN_MODIFIERS } as const;
 
 /**
- * Occurrence role codes, as stored in Index v5 unit rows. `off`: a macro name
+ * Occurrence role codes, as stored in Index v6 unit rows. `off`: a macro name
  * in a conditional directive that the profile does not define. `unexpanded`:
  * a name in a macro body the unit never expands, linked by name
  * (binder.ts `bindBodyNames`); it is colored like a read.
@@ -49,7 +49,7 @@ export type InactiveSpan = {
   otherLines: number[];
 };
 
-/** Index v5 form of an inactive span: [startLine, startCol, endLine, endCol, macro, definition fileId, definition line, empty body (0/1), other lines]. */
+/** Index v6 form of an inactive span: [startLine, startCol, endLine, endCol, macro, definition fileId, definition line, empty body (0/1), other lines]. */
 export type InactiveSpanRow = [number, number, number, number, string, string | null, number, number, number[]];
 
 export const inactiveSpanRow = (s: InactiveSpan): InactiveSpanRow =>
@@ -185,7 +185,7 @@ export function ownedRuns(range: InactiveRange, owned: (line: number) => boolean
   return out;
 }
 
-/** Index v5 unit rows (already narrowed to one profile) of a file. */
+/** Index v6 unit rows (already narrowed to one profile) of a file. */
 export type IndexUnitRows = {
   refs: string[];
   occurrences: Array<[number, number, number, number, number, string?]>; // line, col, length, refIndex, role, profile mask
@@ -194,7 +194,7 @@ export type IndexUnitRows = {
   inactiveSpans?: InactiveSpanRow[];
 };
 
-/** View of `fileId` from its Index v5 unit (default profile: the index stores that profile's inactive ranges and spans). */
+/** View of `fileId` from its Index v6 unit (default profile: the index stores that profile's inactive ranges and spans). */
 export function fileViewFromIndexUnit(fileId: string, unit: IndexUnitRows): FileView {
   const rows = (list: IndexUnitRows["occurrences"]): Row[] => list.map(([line, col, length, ref, role]) => [line, col, length, unit.refs[ref], role]);
   const inactive = (unit.inactive ?? []).map(([startLine, endLine]) => ({ startLine, endLine }));
@@ -214,7 +214,7 @@ export function inactiveSpanAt(view: Pick<FileView, "inactiveSpans">, line: numb
  * Tokens of a view's inactive ranges and spans. The
  * view's profile does not parse that code, so its identifiers are colored
  * with the `inactive` modifier from, in order: (1) `otherProfiles`, the
- * file's Index v5 rows of every profile (the resolution of a profile where
+ * file's Index v6 rows of every profile (the resolution of a profile where
  * the code is active); (2) `kindByName`, a name lookup (kind only, for code
  * no profile resolves and for workspace files). Never outside the inactive
  * ranges and spans, never where the view already has a token. On

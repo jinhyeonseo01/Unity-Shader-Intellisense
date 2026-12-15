@@ -71,6 +71,8 @@
 
 0d에서 남긴 것: 02 §4.2의 `Light l = GetMainLight();`(include 없음)는 문장이 깨지지 않고 `Light`가 모르는 타입(`HLSL_UNKNOWN_TYPE`), `GetMainLight`가 미해결(`HLSL_UNRESOLVED`)로 나온다. 어느 파일이 선언하는지 알아야 하는 `HLSL_NOT_INCLUDED`와 include 추가 수정은 프로젝트 색인(09)과 함께 1단계에서 한다.
 
+0f에서 남긴 것: `ProjectHost`(`analysis-core/project/project-host.ts`)는 지금 쓰는 것만 담았다: `fetchSource`, `exists`. 06 §6의 `list`, `packages()`, `unityVersion`은 디스크 호스트(1d)가 처음 쓸 때 더한다. 패키지 루트는 ID 모양(`Packages/<이름>`)에서 나오므로(`fileIdRoot`) include 해석에 패키지 표가 필요 없었다. 색인 파일 이름(`units/<key>`, `sources/<key>`)은 fileId의 base64에서 짧은 해시(`unitKey`)로 바꿨다: 긴 논리 경로가 Windows 경로 한도 260자를 넘기 때문이다. 배포용 색인(`release/index-v6`)은 다음 `pnpm release:index`가 만든다. 그때 쓰지 않게 된 `release/index-v5`를 지운다.
+
 ## 1. MVP: 언어 서버와 클라이언트
 
 | 작업 | 문서 | 규모 | 완료 기준 |

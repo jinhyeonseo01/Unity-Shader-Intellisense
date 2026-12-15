@@ -1,6 +1,6 @@
-// The one step of `prebuild` that provides Index v5.
+// The one step of `prebuild` that provides Index v6.
 // Locally: builds it only when its inputs changed (the inputs and their
-// fingerprint, .cache/index-v5-stamp.json, are defined in
+// fingerprint, .cache/index-v6-stamp.json, are defined in
 // tools/_lib/index-build.mjs). In the Cloudflare Pages build (CF_PAGES):
 // restores the released copy and never generates (tools/_lib/index-release.mjs;
 // docs/guides/DEPLOYMENT.md).

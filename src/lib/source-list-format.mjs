@@ -1,5 +1,7 @@
 // Labels shared by the source list pages (folder pages, /ide/files/, /symbols/).
 
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot, PACKAGES_PREFIX } from "../analysis-core/preprocess/include-resolver.ts";
+
 const TYPE_LABELS = {
   shader: "ShaderLab",
   hlsl: "HLSL",
@@ -7,16 +9,11 @@ const TYPE_LABELS = {
   cginc: "CG include",
 };
 
-const PACKAGE_NAMES = {
-  "<URP>": "com.unity.render-pipelines.universal",
-  "<CORE>": "com.unity.render-pipelines.core",
-  "<URP_CONFIG>": "com.unity.render-pipelines.universal-config",
-  "<BUILTIN>": "Unity built-in CGIncludes",
-};
-
-/** Unity package (or built-in shader set) name of a file or folder id (`<URP>/...`), or "". */
+/** Unity package (or built-in shader set) name of a file or folder id (`Packages/com.unity.render-pipelines.universal/...`), or "". */
 export function packageNameOf(folderId) {
-  return PACKAGE_NAMES[String(folderId || "").split("/")[0]] ?? "";
+  const root = fileIdRoot(String(folderId || ""));
+  if (root === BUILTIN_INCLUDE_ROOT) return "Unity built-in CGIncludes";
+  return root.startsWith(PACKAGES_PREFIX) ? root.slice(PACKAGES_PREFIX.length) : "";
 }
 
 /** Type column text of a source file, from its extension. */
@@ -30,15 +27,15 @@ export function formatCount(value) {
 }
 
 const PACKAGE_LABELS = {
-  "<URP>": "URP",
-  "<CORE>": "SRP Core",
-  "<URP_CONFIG>": "URP Config",
-  "<BUILTIN>": "Built-in",
+  "Packages/com.unity.render-pipelines.universal": "URP",
+  "Packages/com.unity.render-pipelines.core": "SRP Core",
+  "Packages/com.unity.render-pipelines.universal-config": "URP Config",
+  [BUILTIN_INCLUDE_ROOT]: "Built-in",
 };
 
 /** Short package label (URP, SRP Core) of a file or folder id. */
 export function packageLabelOf(id) {
-  return PACKAGE_LABELS[String(id || "").split("/")[0]] ?? "Unity";
+  return PACKAGE_LABELS[fileIdRoot(String(id || ""))] ?? "Unity";
 }
 
 /** "1 file", "12 files". */

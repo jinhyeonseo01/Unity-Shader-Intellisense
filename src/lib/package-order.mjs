@@ -2,12 +2,19 @@
 // package next, then Core, then the built-in CGIncludes. Below the scope,
 // lists stay in name order. Display only: the index keeps its own file order.
 
-export const PACKAGE_SCOPE_ORDER = ["URP", "URP_CONFIG", "CORE", "BUILTIN"];
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "../analysis-core/preprocess/include-resolver.ts";
 
-/** Position of an id's scope (`<URP>/...`, `<CORE>`), unknown scopes last. */
+/** Package scopes (file id roots, fileIdRoot) in display order. */
+export const PACKAGE_SCOPE_ORDER = [
+  "Packages/com.unity.render-pipelines.universal",
+  "Packages/com.unity.render-pipelines.universal-config",
+  "Packages/com.unity.render-pipelines.core",
+  BUILTIN_INCLUDE_ROOT,
+];
+
+/** Position of an id's scope (`Packages/com.unity.render-pipelines.core/...`), unknown scopes last. */
 export function packageRank(id) {
-  const scope = /^<([A-Z_]+)>/.exec(String(id))?.[1];
-  const rank = scope ? PACKAGE_SCOPE_ORDER.indexOf(scope) : -1;
+  const rank = PACKAGE_SCOPE_ORDER.indexOf(fileIdRoot(String(id)));
   return rank < 0 ? PACKAGE_SCOPE_ORDER.length : rank;
 }
 

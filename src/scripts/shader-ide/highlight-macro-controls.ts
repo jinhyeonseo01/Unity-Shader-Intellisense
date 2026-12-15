@@ -426,7 +426,7 @@ export const LEGACY_UNDECLARED_KEYWORDS: ReadonlySet<string> = new Set([
 ]);
 export const LEGACY_NON_KEYWORD_MACROS: ReadonlySet<string> = new Set([...LEGACY_PLATFORM_DEFINE_MACROS, ...LEGACY_UNDECLARED_KEYWORDS]);
 
-const LIT_SHADER = "<URP>/Shaders/Lit.shader";
+const LIT_SHADER = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
 
 // Presets: the scene's URP keywords come from a
 // rendering environment (quality preset + differences, rendering-environment.ts);
@@ -457,7 +457,7 @@ export const HIGHLIGHT_MACRO_PRESETS = [
   {
     presetId: "complexlit-default",
     macroNames: [...LIT_MATERIAL_MACROS, "_CLEARCOAT"],
-    target: { shader: "<URP>/Shaders/ComplexLit.shader", pass: "ForwardLit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/ComplexLit.shader", pass: "ForwardLit" },
   },
   {
     presetId: "terrain-lit-default",
@@ -470,7 +470,7 @@ export const HIGHLIGHT_MACRO_PRESETS = [
       "_TERRAIN_BLEND_HEIGHT",
       "_TERRAIN_INSTANCED_PERPIXEL_NORMAL",
     ],
-    target: { shader: "<URP>/Shaders/Terrain/TerrainLit.shader", pass: "ForwardLit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLit.shader", pass: "ForwardLit" },
   },
   {
     // A lightmapped object; the mixed lighting mode is a scene assumption.
@@ -499,34 +499,34 @@ export const HIGHLIGHT_MACRO_PRESETS = [
     // Unlit: no maps; GPU instancing like the Lit presets.
     presetId: "unlit-default",
     macroNames: ["INSTANCING_ON"],
-    target: { shader: "<URP>/Shaders/Unlit.shader", pass: "Unlit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader", pass: "Unlit" },
   },
   {
     presetId: "simplelit-default",
     macroNames: ["INSTANCING_ON", "_NORMALMAP", "_EMISSION", "_SPECGLOSSMAP"],
-    target: { shader: "<URP>/Shaders/SimpleLit.shader", pass: "ForwardLit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLit.shader", pass: "ForwardLit" },
   },
   {
     // BakedLit is for lightmapped objects.
     presetId: "bakedlit-default",
     macroNames: ["INSTANCING_ON", "_NORMALMAP", "LIGHTMAP_ON", "DIRLIGHTMAP_COMBINED"],
-    target: { shader: "<URP>/Shaders/BakedLit.shader", pass: "BakedLit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/BakedLit.shader", pass: "BakedLit" },
   },
   {
     // Particles are transparent with soft particles by default.
     presetId: "particles-unlit",
     macroNames: ["_SURFACE_TYPE_TRANSPARENT", "_SOFTPARTICLES_ON"],
-    target: { shader: "<URP>/Shaders/Particles/ParticlesUnlit.shader", pass: "ForwardLit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/Particles/ParticlesUnlit.shader", pass: "ForwardLit" },
   },
   {
     presetId: "particles-lit",
     macroNames: ["_SURFACE_TYPE_TRANSPARENT", "_NORMALMAP", "_SOFTPARTICLES_ON"],
-    target: { shader: "<URP>/Shaders/Particles/ParticlesLit.shader", pass: "ForwardLit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/Particles/ParticlesLit.shader", pass: "ForwardLit" },
   },
   {
     presetId: "speedtree8-default",
     macroNames: ["INSTANCING_ON", "_WINDQUALITY_BEST", "EFFECT_BUMP", "EFFECT_HUE_VARIATION"],
-    target: { shader: "<URP>/Shaders/Nature/SpeedTree8.shader", pass: "ForwardLit" },
+    target: { shader: "Packages/com.unity.render-pipelines.universal/Shaders/Nature/SpeedTree8.shader", pass: "ForwardLit" },
   },
 ] as const satisfies readonly HighlightMacroPresetDescriptor[];
 

@@ -14,15 +14,15 @@ const DIRS = PACKAGE_SOURCE_DIRS;
 const cache = new Map<string, SourceFile | null>();
 const load = (id: string): SourceFile | null => {
   if (cache.has(id)) return cache.get(id)!;
-  const alias = Object.keys(DIRS).find((a) => id.startsWith(`${a}/`));
-  const abs = alias ? path.join(process.cwd(), DIRS[alias], id.slice(alias.length + 1)) : "";
-  const file = alias && fs.existsSync(abs) ? new SourceFile(id, fs.readFileSync(abs, "utf8")) : null;
+  const root = Object.keys(DIRS).find((a) => id.startsWith(`${a}/`));
+  const abs = root ? path.join(process.cwd(), DIRS[root], id.slice(root.length + 1)) : "";
+  const file = root && fs.existsSync(abs) ? new SourceFile(id, fs.readFileSync(abs, "utf8")) : null;
   cache.set(id, file);
   return file;
 };
 
 const unit = preprocessUnityPass({
-  file: load("<URP>/Shaders/Lit.shader")!, subShaderIndex: 0, passIndex: 0, platform: "d3d", stage: "fragment", keywords: [],
+  file: load("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader")!, subShaderIndex: 0, passIndex: 0, platform: "d3d", stage: "fragment", keywords: [],
   resolveInclude: createIncludeResolver({ exists: (id) => load(id) !== null }), loadFile: load,
 })!;
 const services = UnitServices.analyze(unit.result);
@@ -37,17 +37,17 @@ const at = (fileId: string, line: number, word: string) => {
 const where = (loc: { fileId: string; start: number }) => `${loc.fileId}:${load(loc.fileId)!.lineOf(loc.start)}`;
 
 test("services: definition at a source position (function, macro-declared texture, macro name)", () => {
-  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
   const sample = lineWith(lit, "SAMPLE_TEXTURE2D(_BaseMap");
   const declaration = lineWith(lit, "TEXTURE2D(_BaseMap);");
   assert.deepEqual(services.definition(lit, at(lit, sample, "_BaseMap")).map(where), [`${lit}:${declaration}`]);
   assert.deepEqual(services.definition(lit, at(lit, lineWith(lit, "= SampleBaseMap("), "SampleBaseMap")).map(where), [`${lit}:${sample}`]);
   const def = services.definition(lit, at(lit, declaration, "TEXTURE2D")).map(where)[0];
-  assert.match(def, /<CORE>\/ShaderLibrary\/API\/D3D11\.hlsl:\d+/);
+  assert.match(def, /Packages\/com\.unity\.render-pipelines\.core\/ShaderLibrary\/API\/D3D11\.hlsl:\d+/);
 });
 
 test("services: references collect declaration and uses across files", () => {
-  const lit = "<URP>/Shaders/LitInput.hlsl";
+  const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
   const declaration = lineWith(lit, "TEXTURE2D(_BaseMap);");
   const refs = services.references(lit, at(lit, declaration, "_BaseMap")).map(where);
   assert.ok(refs.includes(`${lit}:${declaration}`));
@@ -55,7 +55,7 @@ test("services: references collect declaration and uses across files", () => {
 });
 
 test("services: hover shows the resolved overload signature and value types", () => {
-  const lighting = "<URP>/ShaderLibrary/Lighting.hlsl";
+  const lighting = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl";
   const call = lineWith(lighting, "Light mainLight = GetMainLight(inputData, shadowMask, aoFactor,");
   const main = services.hover(lighting, at(lighting, call, "GetMainLight"));
   assert.equal(main?.title, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows, bool isSurfaceTypeTransparent)");
@@ -74,7 +74,7 @@ test("services: hover shows the resolved overload signature and value types", ()
 });
 
 test("golden: other-variant notice (DistanceAttenuation Quest branch is inactive; condition shown)", () => {
-  const file = "<URP>/ShaderLibrary/RealtimeLights.hlsl";
+  const file = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl";
   const line = lineWith(file, "DistanceAttenuation(distanceSqr, distanceAndSpotAttenuation.xy, distRsqrt)");
   assert.deepEqual(services.definition(file, at(file, line, "DistanceAttenuation")), []);
   assert.equal(services.unit.result.inactiveRanges.get(file)?.some((r) => line >= r.startLine && line <= r.endLine), true);
@@ -86,8 +86,8 @@ test("golden: other-variant notice (DistanceAttenuation Quest branch is inactive
 // but never UNITY_MATRIX_I_P: that body's name is still linked, to the
 // declaration the end of the unit sees, and says so.
 test("services: a name in a macro body the unit never expands links to the global it names", () => {
-  const input = "<URP>/ShaderLibrary/Input.hlsl";
-  const decl = "<URP>/ShaderLibrary/UnityInput.hlsl";
+  const input = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Input.hlsl";
+  const decl = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/UnityInput.hlsl";
   const unexpanded = lineWith(input, "#define UNITY_MATRIX_I_P ");
   const declaration = lineWith(decl, "float4x4 unity_MatrixInvP;");
   assert.deepEqual(services.definition(input, at(input, unexpanded, "unity_MatrixInvP")).map(where), [`${decl}:${declaration}`]);

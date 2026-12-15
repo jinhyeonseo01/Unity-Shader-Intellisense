@@ -99,8 +99,8 @@ function createState(params?: {
 }
 
 async function main() {
-  const canonicalFileId = "<URP>/Shaders/Lit.shader";
-  const wrongFileId = "<URP>/Shaders/Wrong.shader";
+  const canonicalFileId = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
+  const wrongFileId = "Packages/com.unity.render-pipelines.universal/Shaders/Wrong.shader";
   const canonicalModel = createFakeModel(canonicalFileId, "float4 lit = 1;", 7);
   const staleModel = createFakeModel(canonicalFileId, "float4 stale = 0;", 2);
 
@@ -121,7 +121,7 @@ async function main() {
   assert(repairedUriFileId === canonicalFileId, "URI repair should restore the canonical file id");
   assert(state.modelState.fileIdByUri.get(String(canonicalModel.uri)) === canonicalFileId, "URI repair should update the stored map entry");
 
-  const disposedFileId = "<URP>/Shaders/Disposed.shader";
+  const disposedFileId = "Packages/com.unity.render-pipelines.universal/Shaders/Disposed.shader";
   const disposedModel = createFakeModel(disposedFileId, "float4 disposed = 0;", 3, { disposed: true });
   const disposedState = createState({
     files: [disposedFileId],

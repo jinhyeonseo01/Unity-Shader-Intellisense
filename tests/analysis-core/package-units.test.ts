@@ -30,15 +30,15 @@ const HOST = [
 
 function units() {
   const analyzer = new WorkspaceAnalyzer({ fetchSource: async () => null });
-  analyzer.setDocument("virtual:Assets/Host.shader", HOST);
-  for (const name of ["A", "B", "C", "D", "E", "F"]) analyzer.setDocument(`virtual:Assets/${name}.hlsl`, `float from${name};`);
+  analyzer.setDocument("Assets/Host.shader", HOST);
+  for (const name of ["A", "B", "C", "D", "E", "F"]) analyzer.setDocument(`Assets/${name}.hlsl`, `float from${name};`);
   return new PackageUnits(analyzer);
 }
 
 test("host passes: the passes that include a header, the index rule's pick, and a chosen pass", async () => {
   const packageUnits = units();
-  const shader = "virtual:Assets/Host.shader";
-  const a = await packageUnits.hostPass("virtual:Assets/A.hlsl", { shader, pass: null });
+  const shader = "Assets/Host.shader";
+  const a = await packageUnits.hostPass("Assets/A.hlsl", { shader, pass: null });
   assert.deepEqual(a.choices.map((c) => [c.subShader, c.pass, c.label, c.fileCount]), [
     [0, 0, "ShadowCaster", 3],
     [0, 1, "ForwardLit (UniversalForward)", 4],
@@ -47,21 +47,21 @@ test("host passes: the passes that include a header, the index rule's pick, and 
   // A Forward pass first, even with more files.
   assert.equal(a.auto?.label, "ForwardLit (UniversalForward)");
   // No Forward pass among E's: the one with the fewest files.
-  assert.equal((await packageUnits.hostPass("virtual:Assets/E.hlsl", { shader, pass: null })).auto?.label, "Meta");
+  assert.equal((await packageUnits.hostPass("Assets/E.hlsl", { shader, pass: null })).auto?.label, "Meta");
 
-  const chosen = await packageUnits.hostPass("virtual:Assets/A.hlsl", { shader, pass: { subShader: 0, pass: 2 } });
+  const chosen = await packageUnits.hostPass("Assets/A.hlsl", { shader, pass: { subShader: 0, pass: 2 } });
   assert.equal(chosen.active?.label, "Meta");
   // A chosen pass that does not include the header gives the auto pass.
-  const stale = await packageUnits.hostPass("virtual:Assets/A.hlsl", { shader, pass: { subShader: 0, pass: 3 } });
+  const stale = await packageUnits.hostPass("Assets/A.hlsl", { shader, pass: { subShader: 0, pass: 3 } });
   assert.equal(stale.active?.label, "ForwardLit (UniversalForward)");
 });
 
 test("host passes: a header is analyzed in the chosen pass, else the auto pass", async () => {
   const packageUnits = units();
-  const shader = "virtual:Assets/Host.shader";
+  const shader = "Assets/Host.shader";
   const context = { kind: "host", shader, subShader: 0, pass: 0 };
   const markers = async (pass: { subShader: number; pass: number } | null) => {
-    const [unit] = await packageUnits.unitsFor("virtual:Assets/A.hlsl", context, [], undefined, { shader, pass });
+    const [unit] = await packageUnits.unitsFor("Assets/A.hlsl", context, [], undefined, { shader, pass });
     return [...unit.unit.bound.symbols.values()].map((s) => s.name).filter((n) => n.startsWith("in"));
   };
   assert.deepEqual(await markers(null), ["inForward"]);

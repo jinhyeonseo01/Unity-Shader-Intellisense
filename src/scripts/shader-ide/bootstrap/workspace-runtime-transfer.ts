@@ -32,7 +32,6 @@ import {
   deleteVirtualFile,
   getVirtualFileByPath,
   getVirtualFolderDisplayName,
-  getVirtualFilePathFromId,
   getVirtualFileParentPath,
   isVirtualFileId,
   listVirtualWorkspaceFiles,
@@ -110,10 +109,14 @@ export function createWorkspaceRuntimeTransferController(
 
   function toLocalizedWorkspacePath(fileId: string): string {
     const normalized = String(fileId || "").trim().replace(/\\/g, "/").replace(/^\/+/, "");
-    const withoutMarker = normalized
+    // A copy goes under its package name (Localized/com.unity.render-pipelines.universal/...,
+    // Localized/BUILTIN/...): a Packages/ folder in between would only lengthen every path,
+    // and <> is not a folder name people type.
+    const withoutRoot = normalized
+      .replace(/^Packages\//, "")
       .replace(/^<([^>]+)>\//, "$1/")
       .replace(/^<([^>]+)>$/, "$1");
-    const relative = withoutMarker || "localized.hlsl";
+    const relative = withoutRoot || "localized.hlsl";
     return `${state.virtualWorkspace.rootPath}/Localized/${relative}`;
   }
 
@@ -204,8 +207,7 @@ export function createWorkspaceRuntimeTransferController(
     const content = model
       ? String(model.getValue() || "")
       : String((await deps.loadFilePayload(state, fileId)).source || "");
-    const sourcePath = isVirtualFileId(fileId) ? (getVirtualFilePathFromId(fileId) || fileId) : fileId;
-    const fileName = sourcePath.split("/").at(-1) || "shader.hlsl";
+    const fileName = fileId.split("/").at(-1) || "shader.hlsl";
     deps.triggerFileDownload(fileName, content);
     deps.setStatus(state, deps.text(state, "status.export.file.done", { fileName }));
   }

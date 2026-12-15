@@ -6,7 +6,7 @@ IDE 화면은 `src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstr
 
 1. 레이아웃 껍데기(위 탭, 왼쪽 막대, 패널, 편집기 자리)를 먼저 그린다(`ui/layout.ts` `mountViewerLayout`). 저장된 사이드 패널 열림·너비, 페이지 모드를 먼저 적용해 화면이 밀리지 않는다.
 2. Monaco는 ESM 빌드를 Vite가 묶어 늦게 받는다(`shared/monaco/monaco-loader.ts`). 레이아웃의 작은 스크립트가 로드를 먼저 시작하고 bootstrap은 같은 약속을 받는다.
-3. 색인 `current.json` → `manifest.json`을 받고(`index-v5-bridge.ts`), 세션(열린 탭, 커서)과 워크스페이스(IndexedDB)를 복원한다(`startup-flow.ts`). 공유 링크로 열었으면 그 내용을 새 워크스페이스로 넣는다.
+3. 색인 `current.json` → `manifest.json`을 받고(`index-v6-bridge.ts`), 세션(열린 탭, 커서)과 워크스페이스(IndexedDB)를 복원한다(`startup-flow.ts`). 공유 링크로 열었으면 그 내용을 새 워크스페이스로 넣는다.
 4. 심볼 검색 행(`search.json`)은 화면이 한가할 때 받는다(`project-symbol-hydration-controller.ts`).
 
 ## 2. 워크벤치
@@ -35,7 +35,7 @@ IDE 화면은 `src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstr
 
 ## 4. 편집기 기능
 
-provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질의가 `index-v5-bridge.ts`의 같은 출처 선택을 거친다(패키지 + 기본 프로파일 → 색인, 그 밖 → 워커).
+provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질의가 `index-v6-bridge.ts`의 같은 출처 선택을 거친다(패키지 + 기본 프로파일 → 색인, 그 밖 → 워커).
 
 | 기능 | 패키지 파일 | 워크스페이스 파일 |
 |---|---|---|
@@ -50,7 +50,7 @@ provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질
 
 - Monaco 기본 "정의로 이동" 명령은 IDE 이동으로 돌려 보낸다(`monaco-editor-actions.ts`). 다른 파일이면 탭을 연다. Monaco 빌드에는 참조 검색 액션이 없다.
 - 좁은 화면의 터치(`bootstrap/editor-touch-gestures.ts`): 코드 위 터치는 IDE가 직접 처리하고 Monaco에는 보내지 않는다. Monaco는 user agent로 터치 처리 방식을 고르는데, 어떤 폰에서는 터치가 마우스 누름이 되어 스크롤하려고 끄는 순간 편집기에 포커스가 가고 키보드가 열렸다. 한 손가락으로 끌면(10px 넘게 움직이면) 스크롤만 하고 튕기면 조금 더 미끄러진다. 움직이지 않고 0.5초 안에 떼면 그 자리에 커서를 놓고 포커스(입력 모드). 움직이지 않고 0.45초 누르고 있으면 그 자리 단어의 hover를 연다(Monaco의 `editor.contrib.contentHover` 기여의 `showContentHover`. 공개 명령 `editor.action.showHover`는 커서 자리에 열어서 커서를 옮겨야 한다). 커서와 포커스는 그대로라 키보드가 열리지 않고, 손을 떼도 hover는 남는다. 다음 터치·스크롤이 닫는다. 길게 누른 뒤 Android가 보내는 contextmenu는 1초 동안 막는다. hover의 정의 위치는 `shaderIde.hoverGoToDefinition` 명령 링크(`isTrusted`로 그 명령만 허용)라서, 누르면 hover 자리로 커서를 옮기고 정의로 간다. F12·Ctrl+클릭이 없는 폰에서 정의로 가는 길이고 넓은 화면에서도 같다. 두 손가락은 확대·축소 버튼과 같은 배율을 벌린 비율만큼 바꾼다. 움직이는 동안에는 코드 영역(`.overflow-guard`)을 처음 두 손가락 가운데를 중심으로 CSS `transform`으로만 키우고 가운데점을 따라 옮긴다. 배율은 손을 뗄 때 한 번 정한다. 배율마다 글꼴(0.5px 단위)과 줄 높이(정수 px)가 바뀌어 Monaco가 글자를 다시 배치하므로, 움직일 때마다 정하면 끊겨 보였다. 뗄 때는 처음 가운데 아래 있던 편집기 위치(줄·열과 그 안의 점)를 새 줄 높이·글자 폭으로 다시 찾아 지금 손가락 가운데 아래로 스크롤한다. 줄 바꿈이나 Monaco의 `EditorZoom` 단계가 있어도 같은 코드가 손가락 아래 남는다. 뒤로 버튼으로 키보드를 닫아도 Monaco의 입력 textarea에 포커스가 남고, Android Chrome은 포커스가 남은 입력 요소가 있으면 터치를 뗄 때 키보드를 다시 연다. 그래서 편집기에 포커스가 있는데 키보드가 닫혀 있으면(`visualViewport`가 창보다 120px 넘게 짧지 않으면) 끌기·두 손가락이 시작될 때 포커스를 놓는다. 탭은 다시 포커스를 준다. hover·찾기 위젯·peek·스크롤 막대 위 터치, 마우스·펜, 넓은 화면은 Monaco 그대로다.
-- 워커(`worker/analysis-v5-worker.ts`)는 코어의 언어 서비스(ANALYSIS_AND_INDEX.md §2)를 부르는 어댑터다. 색인 폴더에서 패키지 원문·manifest·매크로 선언 표·unit 문맥을 받아 서비스에 주고, 요청마다 워크스페이스 파일을 문서로 맞춘 뒤(텍스트가 바뀐 파일만 새 버전) 메서드 하나를 부른다. 메서드: `fileView`, `keywordContext`, `analysisHost`, `outline`, `definition`, `references`, `hover`, `signature`, `completion`. 패키지 파일과 워크스페이스 파일이 같은 메서드를 쓴다. 요청에 문서 버전이 붙고 낡은 응답은 버린다.
+- 워커(`worker/analysis-v6-worker.ts`)는 코어의 언어 서비스(ANALYSIS_AND_INDEX.md §2)를 부르는 어댑터다. 색인 폴더에서 패키지 원문·manifest·매크로 선언 표·unit 문맥을 받아 서비스에 주고, 요청마다 워크스페이스 파일을 문서로 맞춘 뒤(텍스트가 바뀐 파일만 새 버전) 메서드 하나를 부른다. 메서드: `fileView`, `keywordContext`, `analysisHost`, `outline`, `definition`, `references`, `hover`, `signature`, `completion`. 패키지 파일과 워크스페이스 파일이 같은 메서드를 쓴다. 요청에 문서 버전이 붙고 낡은 응답은 버린다.
 
 ## 5. 분석기 패널과 설정
 
@@ -59,7 +59,7 @@ provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질
 **분석기**(셰이더, Pass, 키워드). 위에서 아래로 요약, 셰이더와 Pass, 렌더링 환경, 키워드, 맨 아래 드문 작업(셰이더와 Pass 초기화, 설정 내보내기·가져오기) 순이다. 패널에는 설명 문단을 두지 않는다. 구역 제목 옆 ⓘ가 그 언어의 도움말 `analyzer-keywords` 문서를 새 탭으로 연다.
 
 - 요약(`highlight-preprocess-ui-analyzer.ts`, `highlight-preprocess-ui-environment.ts` `renderKeywordSummary`): `셰이더 › Pass`, 렌더링 환경이 Forward 패스에서 켠 키워드 수와 사용자가 바꾼 키워드(`env.overrides`) 수, 바꾼 것이 있으면 **되돌리기**(overrides를 비운다), 그리고 **비활성 코드 흐리게 표시** 스위치(설정 패널과 같은 설정).
-- 셰이더와 Pass: 헤더를 어느 `.shader`·Pass 안에서 분석할지(`analysis-context-bridge.ts`, 파일별 저장 `shader-ide.analysisBridgeSettings.v1:<버전>`, 형식 3: 셰이더와 `{subShader, pass}`, 이전 형식은 버린다). 후보 Pass, 자동 Pass, 지금 쓰는 Pass는 워커가 코어로 계산해 준다(`analysisHost` 요청, `index-v5-bridge.ts` `analysisHostChoice`). 처음에는 색인의 호스트 셰이더와 그 자동 Pass(= 색인 문맥)이고, **셰이더와 Pass 초기화**로 되돌린다. `.shader`(패키지와 워크스페이스)는 자기 자신이 호스트라 셰이더 칸은 그 파일로 고정이고, Pass 칸은 프로그램이 있는 자기 Pass들이다. 고른 Pass는 Pass들이 함께 쓰는 코드(`HLSLINCLUDE`)를 어느 Pass 기준으로 보일지다(보기 Pass, HIGHLIGHTING.md). 자동이 아닌 Pass를 고르면 프로파일에 `host: {shader: 그 파일, pass}`가 실려 워커가 분석한다(색인은 자동 기준). Pass 안에서 분석되지 않는 헤더(워크스페이스 헤더, 어떤 Pass도 include하지 않는 헤더)는 고를 것이 없다.
+- 셰이더와 Pass: 헤더를 어느 `.shader`·Pass 안에서 분석할지(`analysis-context-bridge.ts`, 파일별 저장 `shader-ide.analysisBridgeSettings.v1:<버전>`, 형식 3: 셰이더와 `{subShader, pass}`, 이전 형식은 버린다). 후보 Pass, 자동 Pass, 지금 쓰는 Pass는 워커가 코어로 계산해 준다(`analysisHost` 요청, `index-v6-bridge.ts` `analysisHostChoice`). 처음에는 색인의 호스트 셰이더와 그 자동 Pass(= 색인 문맥)이고, **셰이더와 Pass 초기화**로 되돌린다. `.shader`(패키지와 워크스페이스)는 자기 자신이 호스트라 셰이더 칸은 그 파일로 고정이고, Pass 칸은 프로그램이 있는 자기 Pass들이다. 고른 Pass는 Pass들이 함께 쓰는 코드(`HLSLINCLUDE`)를 어느 Pass 기준으로 보일지다(보기 Pass, HIGHLIGHTING.md). 자동이 아닌 Pass를 고르면 프로파일에 `host: {shader: 그 파일, pass}`가 실려 워커가 분석한다(색인은 자동 기준). Pass 안에서 분석되지 않는 헤더(워크스페이스 헤더, 어떤 Pass도 include하지 않는 헤더)는 고를 것이 없다.
 - 렌더링 환경(`highlight-preprocess-ui-environment.ts`, `rendering-environment*.ts`): 플랫폼과 환경 프리셋, 그 아래 접힌 그룹(URP 에셋·렌더러·렌더러 기능 설정, Player · Graphics, 씬 가정; 모두 접힌 채 시작) → URP가 그 프레임에 켜는 키워드.
 - 키워드(`highlight-preprocess-ui-macros.ts`, `highlight-macro-controls.ts`): 머티리얼 프리셋, 검색, 접히는 그룹(이 셰이더의 키워드만 펼친 채 시작, 검색은 일치하는 그룹을 펼친다), 직접 추가한 키워드. 한 그룹은 하나만 켜진다. 렌더링 환경이 정한 키워드를 사용자가 바꾸면 그 행에 "변경됨" 표시와 어느 쪽으로 바꿨는지 알리는 줄이 붙는다. 그룹 설명은 패널이 아니라 행 툴팁과 도움말에 있다.
 - 키워드나 문맥이 바뀌면 `preprocess-analysis-controller.ts` `applyAnalysisProfileChange`가 열린 파일의 프로파일을 다시 계산한다.

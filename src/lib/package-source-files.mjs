@@ -13,9 +13,9 @@ export function createPackageSourceFiles(repoRoot = path.resolve(".")) {
   const cache = new Map();
   const load = (fileId) => {
     if (cache.has(fileId)) return cache.get(fileId);
-    const alias = Object.keys(PACKAGE_SOURCE_DIRS).find((a) => fileId.startsWith(`${a}/`));
-    const abs = alias ? path.join(repoRoot, PACKAGE_SOURCE_DIRS[alias], fileId.slice(alias.length + 1)) : "";
-    const text = analysisHostSource(fileId) ?? (alias && fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null);
+    const root = Object.keys(PACKAGE_SOURCE_DIRS).find((r) => fileId.startsWith(`${r}/`));
+    const abs = root ? path.join(repoRoot, PACKAGE_SOURCE_DIRS[root], fileId.slice(root.length + 1)) : "";
+    const text = analysisHostSource(fileId) ?? (root && fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null);
     const file = text === null ? null : new SourceFile(fileId, text);
     cache.set(fileId, file);
     return file;

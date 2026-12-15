@@ -1,4 +1,4 @@
-// Lazy client over the Index v5 files (manifest, units, xref chunks).
+// Lazy client over the Index v6 files (manifest, units, xref chunks).
 // Answers definition / references / hover for package files, and serves the
 // unit rows their default-profile file view is built from (file-view.ts),
 // without any runtime analysis. Pure TS: the

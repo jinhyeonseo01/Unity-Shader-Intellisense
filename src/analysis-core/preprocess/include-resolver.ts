@@ -1,41 +1,47 @@
-// Deterministic include resolution (no scoring heuristics).
-//   "Packages/<packageName>/<path>"  -> "<ALIAS>/<path>" via the package alias map
-//   relative paths                   -> resolved against the including file's folder
-// File ids use the IDE form "<URP>/ShaderLibrary/Core.hlsl".
+// Deterministic include resolution (no scoring heuristics). File ids are
+// Unity's logical paths, the strings `#include` takes, so a `Packages/...` or
+// `Assets/...` literal is its own file id:
+//   Packages/<package name>/<path>  a package file
+//   Assets/<path>                   a project file (the IDE workspace)
+//   <BUILTIN>/<path>                the editor's built-in CGIncludes
+// Relative paths resolve against the including file's folder, inside its
+// root (fileIdRoot).
 
-export type PackageAlias = { packageName: string; alias: string };
+import type { ProjectHost } from "../project/project-host";
 
-export const DEFAULT_PACKAGE_ALIASES: PackageAlias[] = [
-  { packageName: "com.unity.render-pipelines.universal-config", alias: "<URP_CONFIG>" },
-  { packageName: "com.unity.render-pipelines.universal", alias: "<URP>" },
-  { packageName: "com.unity.render-pipelines.core", alias: "<CORE>" },
-];
+export const PACKAGES_PREFIX = "Packages/";
+
+// Unity resolves `Assets/...` from the project folder, like `Packages/...`. The project's
+// own files are the IDE workspace.
+export const PROJECT_ASSETS_PREFIX = "Assets/";
 
 // The editor's built-in CGIncludes (UnityCG.cginc, SpeedTreeWind.cginc, ...).
-// Unity searches them for includes not found elsewhere. The preprocessor
+// Unity searches them for includes not found elsewhere, by name alone, so they
+// have no logical path; the engine gives them this root. The preprocessor
 // expands them like package files: units that include them need their macros
 // and types. The index analyzes them like package
 // files, mostly inside the analysis hosts of unit/builtin-hosts.ts (a .cginc
 // alone gets the CGPROGRAM prologue), and they have entry pages under
 // /builtin/.
-export const BUILTIN_INCLUDE_ALIAS = "<BUILTIN>";
+export const BUILTIN_INCLUDE_ROOT = "<BUILTIN>";
 
-// Unity resolves `Assets/...` from the project folder, like `Packages/...`. The project's
-// own files are the IDE workspace, whose file ids are `virtual:Assets/...`.
-export const PROJECT_ASSETS_PREFIX = "Assets/";
-export const WORKSPACE_FILE_ID_PREFIX = "virtual:";
-
-// Repo folder of each file id scope, as synced by tools/sync-unity-packages.mjs.
+// Repo folder of each package file id root, as synced by tools/sync-unity-packages.mjs.
 export const PACKAGE_SOURCE_DIRS: Record<string, string> = {
-  "<URP_CONFIG>": "Packages/com.unity.render-pipelines.universal-config",
-  "<URP>": "Packages/com.unity.render-pipelines.universal",
-  "<CORE>": "Packages/com.unity.render-pipelines.core",
-  [BUILTIN_INCLUDE_ALIAS]: "Packages/unity-builtin-cgincludes",
+  "Packages/com.unity.render-pipelines.universal-config": "Packages/com.unity.render-pipelines.universal-config",
+  "Packages/com.unity.render-pipelines.universal": "Packages/com.unity.render-pipelines.universal",
+  "Packages/com.unity.render-pipelines.core": "Packages/com.unity.render-pipelines.core",
+  [BUILTIN_INCLUDE_ROOT]: "Packages/unity-builtin-cgincludes",
 };
 
-/** Whether a file id is one of the synced package sources (any scope above). */
+/** Whether a file id is a package or built-in file, not a project file. */
 export const isPackageFileId = (fileId: string): boolean =>
-  Object.keys(PACKAGE_SOURCE_DIRS).some((alias) => fileId.startsWith(`${alias}/`));
+  fileId.startsWith(PACKAGES_PREFIX) || fileId.startsWith(`${BUILTIN_INCLUDE_ROOT}/`);
+
+/** Root of a file or folder id, which its relative includes stay inside: `Packages/<name>`, else the first segment (`Assets`, `<BUILTIN>`). */
+export function fileIdRoot(id: string): string {
+  const [first = "", second] = id.split("/");
+  return first === "Packages" && second ? `Packages/${second}` : first;
+}
 
 export function normalizePath(value: string): string {
   const parts: string[] = [];
@@ -64,9 +70,9 @@ export function dirnameOf(fileId: string): string {
 // straight copy from D3D11.hlsl", and GameCore also defines SHADER_API_D3D11
 // (docs/reviews/unity-injected-defines-2026-12-01.md).
 export const PLATFORM_API_HEADER_STAND_INS: Readonly<Record<string, string>> = {
-  "UnityPlatforms/GameCore/ShaderLibrary/API/GameCore.hlsl": "<CORE>/ShaderLibrary/API/D3D11.hlsl",
-  "UnityPlatforms/PS4/ShaderLibrary/API/PSSL.hlsl": "<CORE>/ShaderLibrary/API/D3D11.hlsl",
-  "UnityPlatforms/PS5/ShaderLibrary/API/PSSL.hlsl": "<CORE>/ShaderLibrary/API/D3D11.hlsl",
+  "UnityPlatforms/GameCore/ShaderLibrary/API/GameCore.hlsl": "Packages/com.unity.render-pipelines.core/ShaderLibrary/API/D3D11.hlsl",
+  "UnityPlatforms/PS4/ShaderLibrary/API/PSSL.hlsl": "Packages/com.unity.render-pipelines.core/ShaderLibrary/API/D3D11.hlsl",
+  "UnityPlatforms/PS5/ShaderLibrary/API/PSSL.hlsl": "Packages/com.unity.render-pipelines.core/ShaderLibrary/API/D3D11.hlsl",
 };
 
 /**
@@ -77,41 +83,26 @@ export const PLATFORM_API_HEADER_STAND_INS: Readonly<Record<string, string>> = {
 export const INCLUDE_LINE_RE = /^\s*#\s*(include_with_pragmas|include)\s*([<"])([^">]+)[">]/;
 
 export function createIncludeResolver(params: {
-  aliases?: PackageAlias[];
-  exists: (fileId: string) => boolean;
+  exists: ProjectHost["exists"];
   extraRoots?: string[]; // searched for includes not found elsewhere (default: the built-in CGIncludes)
   standIns?: Readonly<Record<string, string>>; // default: PLATFORM_API_HEADER_STAND_INS
 }) {
-  const aliases = params.aliases ?? DEFAULT_PACKAGE_ALIASES;
-  const extraRoots = params.extraRoots ?? [BUILTIN_INCLUDE_ALIAS];
+  const extraRoots = params.extraRoots ?? [BUILTIN_INCLUDE_ROOT];
   const standIns = params.standIns ?? PLATFORM_API_HEADER_STAND_INS;
   return function resolveInclude(literal: string, fromFileId: string): string | null {
-    const lit = literal.replace(/\\/g, "/").trim();
-    for (const { packageName, alias } of aliases) {
-      const prefix = `Packages/${packageName}/`;
-      if (lit.startsWith(prefix)) {
-        const candidate = `${alias}/${normalizePath(lit.slice(prefix.length))}`;
-        return params.exists(candidate) ? candidate : null;
-      }
-    }
-    if (lit.startsWith(PROJECT_ASSETS_PREFIX)) {
-      const candidate = `${WORKSPACE_FILE_ID_PREFIX}${normalizePath(lit)}`;
-      if (params.exists(candidate)) return candidate;
-    }
+    const lit = normalizePath(literal.trim());
+    if (lit.startsWith(PACKAGES_PREFIX)) return params.exists(lit) ? lit : null;
+    if (lit.startsWith(PROJECT_ASSETS_PREFIX) && params.exists(lit)) return lit;
     const fromDir = dirnameOf(fromFileId);
     if (fromDir) {
-      const [root, ...rest] = fromDir.split("/");
-      const joined = normalizePath([...rest, lit].join("/"));
-      if (!joined.startsWith("..")) {
-        const candidate = `${root}/${joined}`;
-        if (params.exists(candidate)) return candidate;
-      }
+      const candidate = normalizePath(`${fromDir}/${lit}`);
+      if (candidate.startsWith(`${fileIdRoot(fromFileId)}/`) && params.exists(candidate)) return candidate;
     }
     for (const root of extraRoots) {
-      const candidate = `${root}/${normalizePath(lit)}`;
+      const candidate = `${root}/${lit}`;
       if (params.exists(candidate)) return candidate;
     }
-    const standIn = standIns[normalizePath(lit)];
+    const standIn = standIns[lit];
     return standIn && params.exists(standIn) ? standIn : null;
   };
 }

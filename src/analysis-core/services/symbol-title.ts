@@ -1,5 +1,5 @@
 // The one-line title of a declaration: hover in the editor (from a unit or
-// from Index v5 rows), the symbol search and the static symbol pages all show
+// from Index v6 rows), the symbol search and the static symbol pages all show
 // it, so they say the same thing for the same declaration.
 
 /**

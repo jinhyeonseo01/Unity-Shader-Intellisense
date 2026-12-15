@@ -4,7 +4,7 @@ import { SourceFile } from "../../src/analysis-core/text/source-file";
 import { fileTokens, lex } from "../../src/analysis-core/lexer/lexer";
 import { evaluateExpression } from "../../src/analysis-core/preprocess/expr-eval";
 import { preprocess, type PreprocessResult } from "../../src/analysis-core/preprocess/preprocessor";
-import { createIncludeResolver, isPackageFileId } from "../../src/analysis-core/preprocess/include-resolver";
+import { createIncludeResolver, fileIdRoot, isPackageFileId } from "../../src/analysis-core/preprocess/include-resolver";
 import { bindMacros } from "../../src/analysis-core/bind/binder";
 
 function run(files: Record<string, string>, root: string, predefined: Record<string, string> = {}): PreprocessResult {
@@ -216,12 +216,12 @@ test("macro names in #define bodies are linked, expanded or not", () => {
 
 test("built-in CGIncludes resolve through <BUILTIN> and are expanded", () => {
   const sources: Record<string, string> = {
-    "<URP>/Shaders/Fallback.shader.hlsl": '#include "UnityCG.cginc"\nfloat4 f() { return UnityObjectToClipPos(0); }\n',
+    "Packages/com.unity.render-pipelines.universal/Shaders/Fallback.shader.hlsl": '#include "UnityCG.cginc"\nfloat4 f() { return UnityObjectToClipPos(0); }\n',
     "<BUILTIN>/UnityCG.cginc": "#define UNITY_CG_INCLUDED\nfloat4 UnityObjectToClipPos(float3 p) { return 0; }\n",
   };
   const load = (id: string) => (id in sources ? new SourceFile(id, sources[id]) : null);
   const r = preprocess({
-    segments: [{ file: load("<URP>/Shaders/Fallback.shader.hlsl")! }],
+    segments: [{ file: load("Packages/com.unity.render-pipelines.universal/Shaders/Fallback.shader.hlsl")! }],
     resolveInclude: createIncludeResolver({ exists: (id) => id in sources }),
     loadFile: load,
   });
@@ -235,8 +235,8 @@ test("a CGPROGRAM pass gets Unity's implicit CGIncludes; an HLSLPROGRAM pass doe
   const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
   const shader = (block: string) => `Shader "X" { SubShader { Pass {\n${block}PROGRAM\nfixed4 c;\nEND${block}\n} } }\n`;
   const sources: Record<string, string> = {
-    "<URP>/Cg.shader": shader("CG"),
-    "<URP>/Hlsl.shader": shader("HLSL"),
+    "Packages/com.unity.render-pipelines.universal/Cg.shader": shader("CG"),
+    "Packages/com.unity.render-pipelines.universal/Hlsl.shader": shader("HLSL"),
     "<BUILTIN>/HLSLSupport.cginc": "#define fixed4 half4\n",
     "<BUILTIN>/UnityShaderVariables.cginc": "float4 _Time;\n",
     "<BUILTIN>/UnityShaderUtilities.cginc": '#include "UnityShaderVariables.cginc"\n',
@@ -246,10 +246,10 @@ test("a CGPROGRAM pass gets Unity's implicit CGIncludes; an HLSLPROGRAM pass doe
     file: load(fileId)!, subShaderIndex: 0, passIndex: 0, platform: "d3d", stage: "fragment", keywords: [],
     resolveInclude: createIncludeResolver({ exists: (id) => id in sources }), loadFile: load,
   })!.result;
-  const cg = run("<URP>/Cg.shader");
+  const cg = run("Packages/com.unity.render-pipelines.universal/Cg.shader");
   assert.deepEqual(cg.includes.map((i) => i.targetFileId), ["<BUILTIN>/HLSLSupport.cginc", "<BUILTIN>/UnityShaderVariables.cginc", "<BUILTIN>/UnityShaderUtilities.cginc", "<BUILTIN>/UnityShaderVariables.cginc"]);
   assert.match(outText(cg), /float4 _Time ; half4 c ;$/);
-  const hlsl = run("<URP>/Hlsl.shader");
+  const hlsl = run("Packages/com.unity.render-pipelines.universal/Hlsl.shader");
   assert.deepEqual(hlsl.includes, []);
   assert.match(outText(hlsl), /fixed4 c ;$/);
 });
@@ -258,7 +258,7 @@ test("a .cginc analyzed alone gets the CGPROGRAM prologue; other files do not", 
   const { standaloneSegments } = await import("../../src/analysis-core/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "<BUILTIN>/UnityCG.cginc": "fixed4 c;\n",
-    "<URP>/A.hlsl": "fixed4 c;\n",
+    "Packages/com.unity.render-pipelines.universal/A.hlsl": "fixed4 c;\n",
     "<BUILTIN>/HLSLSupport.cginc": "#define fixed4 half4\n",
     "<BUILTIN>/UnityShaderVariables.cginc": "float4 _Time;\n",
     "<BUILTIN>/UnityShaderUtilities.cginc": "",
@@ -272,19 +272,19 @@ test("a .cginc analyzed alone gets the CGPROGRAM prologue; other files do not", 
   const cginc = run("<BUILTIN>/UnityCG.cginc");
   assert.deepEqual(cginc.includes.map((i) => i.targetFileId), ["<BUILTIN>/HLSLSupport.cginc", "<BUILTIN>/UnityShaderVariables.cginc", "<BUILTIN>/UnityShaderUtilities.cginc"]);
   assert.match(outText(cginc), /float4 _Time ; half4 c ;$/);
-  const hlsl = run("<URP>/A.hlsl");
+  const hlsl = run("Packages/com.unity.render-pipelines.universal/A.hlsl");
   assert.deepEqual(hlsl.includes, []);
   assert.match(outText(hlsl), /^fixed4 c ;$/);
 });
 
 test("built-in .hlsl headers are expanded: ShaderApiReflectionSupport.hlsl", () => {
   const sources: Record<string, string> = {
-    "<CORE>/ShaderLibrary/ParticlesInstancing.hlsl": '#include "ShaderApiReflectionSupport.hlsl"\nUNITY_EXPORT_REFLECTION\nvoid F() {}\n',
+    "Packages/com.unity.render-pipelines.core/ShaderLibrary/ParticlesInstancing.hlsl": '#include "ShaderApiReflectionSupport.hlsl"\nUNITY_EXPORT_REFLECTION\nvoid F() {}\n',
     "<BUILTIN>/ShaderApiReflectionSupport.hlsl": "#ifndef SHADER_API_REFLECTION_SUPPORT_INCLUDED\n#define SHADER_API_REFLECTION_SUPPORT_INCLUDED\n#define UNITY_EXPORT_REFLECTION\n#endif\n",
   };
   const load = (id: string) => (id in sources ? new SourceFile(id, sources[id]) : null);
   const r = preprocess({
-    segments: [{ file: load("<CORE>/ShaderLibrary/ParticlesInstancing.hlsl")! }],
+    segments: [{ file: load("Packages/com.unity.render-pipelines.core/ShaderLibrary/ParticlesInstancing.hlsl")! }],
     resolveInclude: createIncludeResolver({ exists: (id) => id in sources }),
     loadFile: load,
   });
@@ -385,7 +385,7 @@ test("dropped macro arguments: arguments a macro called by the body drops", () =
 test("stage-specific keyword pragmas declare `<KEYWORD>_KEYWORD_DECLARED` only in their stage (R11 step 6)", async () => {
   const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
   const sources: Record<string, string> = {
-    "<URP>/Stage.shader": `Shader "X" { SubShader { Pass {
+    "Packages/com.unity.render-pipelines.universal/Stage.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM
 #pragma shader_feature_local_fragment _FRAG_ONLY
 #pragma multi_compile_vertex _ _VERT_ONLY
@@ -410,7 +410,7 @@ ENDHLSL
   const load = (id: string) => (id in sources ? new SourceFile(id, sources[id]) : null);
   // Only the marker words (the unit also starts with Unity's generated `static const` prologue).
   const words = (platform: string, stage: "vertex" | "fragment") => outText(preprocessUnityPass({
-    file: load("<URP>/Stage.shader")!, subShaderIndex: 0, passIndex: 0, platform, stage, keywords: ["_FRAG_ONLY"],
+    file: load("Packages/com.unity.render-pipelines.universal/Stage.shader")!, subShaderIndex: 0, passIndex: 0, platform, stage, keywords: ["_FRAG_ONLY"],
     resolveInclude: createIncludeResolver({ exists: (id) => id in sources }), loadFile: load,
   })!.result).split(" ").filter((w) => /^(frag|vert|both)_/.test(w)).join(" ");
   assert.equal(words("d3d11", "fragment"), "frag_declared both_declared frag_on");
@@ -422,7 +422,7 @@ ENDHLSL
 test("pragmas in branches another platform takes count on every platform (R11, DotsTargetProbe)", async () => {
   const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
   const sources: Record<string, string> = {
-    "<URP>/Union.shader": `Shader "X" { SubShader { Pass {
+    "Packages/com.unity.render-pipelines.universal/Union.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM
 #pragma multi_compile _ DOTS_INSTANCING_ON
 #if UNITY_PLATFORM_ANDROID || UNITY_PLATFORM_UWP
@@ -445,7 +445,7 @@ ENDHLSL
   };
   const load = (id: string) => (id in sources ? new SourceFile(id, sources[id]) : null);
   const facts = (platform: string, keywords: string[]) => preprocessUnityPass({
-    file: load("<URP>/Union.shader")!, subShaderIndex: 0, passIndex: 0, platform, stage: "fragment", keywords,
+    file: load("Packages/com.unity.render-pipelines.universal/Union.shader")!, subShaderIndex: 0, passIndex: 0, platform, stage: "fragment", keywords,
     resolveInclude: createIncludeResolver({ exists: (id) => id in sources }), loadFile: load,
   })!.facts;
   // The 4.5 branch is taken on other platforms, so DOTS gives 4.5 on Android too (measured).
@@ -463,7 +463,7 @@ ENDHLSL
 test("a group with no requested keyword gets its first option, as Unity picks a variant", async () => {
   const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
   const sources: Record<string, string> = {
-    "<URP>/Default.shader": `Shader "X" { SubShader { Pass {
+    "Packages/com.unity.render-pipelines.universal/Default.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM
 #pragma multi_compile _POINT _SPOT
 #pragma multi_compile _ _OFF_FIRST
@@ -501,7 +501,7 @@ ENDHLSL
   };
   const load = (id: string) => (id in sources ? new SourceFile(id, sources[id]) : null);
   const words = (keywords: string[]) => outText(preprocessUnityPass({
-    file: load("<URP>/Default.shader")!, subShaderIndex: 0, passIndex: 0, platform: "d3d11", stage: "fragment", keywords,
+    file: load("Packages/com.unity.render-pipelines.universal/Default.shader")!, subShaderIndex: 0, passIndex: 0, platform: "d3d11", stage: "fragment", keywords,
     resolveInclude: createIncludeResolver({ exists: (id) => id in sources }), loadFile: load,
   })!.result).split(" ").filter((w) => /^[a-z_]+$/.test(w) && !/^(static|const|int)$/.test(w)).join(" ");
   // `_` first: off. `shader_feature X` is `_ X`: off. dynamic_branch never #defines.
@@ -513,7 +513,7 @@ ENDHLSL
 test("Shader Graph preview defines apply in any pass when enabled, declared or not (7c)", async () => {
   const { preprocessUnityPass } = await import("../../src/analysis-core/unit/unity-pass-unit");
   const sources: Record<string, string> = {
-    "<URP>/Graph.shader": `Shader "X" { SubShader { Pass {
+    "Packages/com.unity.render-pipelines.universal/Graph.shader": `Shader "X" { SubShader { Pass {
 HLSLPROGRAM
 #ifdef SHADERGRAPH_PREVIEW
 preview
@@ -530,7 +530,7 @@ ENDHLSL
   };
   const load = (id: string) => (id in sources ? new SourceFile(id, sources[id]) : null);
   const words = (keywords: string[]) => outText(preprocessUnityPass({
-    file: load("<URP>/Graph.shader")!, subShaderIndex: 0, passIndex: 0, platform: "d3d11", stage: "fragment", keywords,
+    file: load("Packages/com.unity.render-pipelines.universal/Graph.shader")!, subShaderIndex: 0, passIndex: 0, platform: "d3d11", stage: "fragment", keywords,
     resolveInclude: createIncludeResolver({ exists: (id) => id in sources }), loadFile: load,
   })!.result).split(" ").filter((w) => /^[a-z_]+$/.test(w) && !/^(static|const|int)$/.test(w)).join(" ");
   assert.equal(words([]), "");
@@ -539,7 +539,34 @@ ENDHLSL
   assert.equal(words(["SHADERGRAPH_PREVIEW", "SHADERGRAPH_PREVIEW_MAIN"]), "preview main");
 });
 
-test("every synced source scope is a package file, built-ins included", () => {
-  for (const scope of ["<URP>", "<CORE>", "<URP_CONFIG>", "<BUILTIN>"]) assert.ok(isPackageFileId(`${scope}/a.hlsl`), scope);
-  for (const other of ["virtual:Assets/a.shader", "<unity>/CGProgramPrologue.hlsl", "<URP>"]) assert.ok(!isPackageFileId(other), other);
+test("package and built-in file ids are package files; project files and analysis hosts are not", () => {
+  for (const id of ["Packages/com.unity.render-pipelines.universal/a.hlsl", "Packages/com.unity.shadergraph/a.hlsl", "<BUILTIN>/a.cginc"]) assert.ok(isPackageFileId(id), id);
+  for (const other of ["Assets/a.shader", "<unity>/CGProgramPrologue.hlsl", "Assets/Packages/a.hlsl"]) assert.ok(!isPackageFileId(other), other);
+});
+
+test("file id roots: a package, the project, the built-in CGIncludes", () => {
+  assert.equal(fileIdRoot("Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"), "Packages/com.unity.render-pipelines.core");
+  assert.equal(fileIdRoot("Packages/com.unity.render-pipelines.core"), "Packages/com.unity.render-pipelines.core");
+  assert.equal(fileIdRoot("Assets/Shaders/A.shader"), "Assets");
+  assert.equal(fileIdRoot("<BUILTIN>/UnityCG.cginc"), "<BUILTIN>");
+});
+
+test("include literals are logical paths; a relative include stays inside its package", () => {
+  const files = new Set([
+    "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl",
+    "Packages/com.unity.render-pipelines.universal/Shaders/A.hlsl",
+    "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl",
+    "Assets/Shaders/B.hlsl",
+    "<BUILTIN>/UnityCG.cginc",
+  ]);
+  const resolve = createIncludeResolver({ exists: (id) => files.has(id) });
+  const fromUrp = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
+  assert.equal(resolve("Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl", fromUrp), "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl");
+  assert.equal(resolve("../ShaderLibrary/Core.hlsl", fromUrp), "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl");
+  assert.equal(resolve("A.hlsl", fromUrp), "Packages/com.unity.render-pipelines.universal/Shaders/A.hlsl");
+  // Leaving the package folder is not a path into another package.
+  assert.equal(resolve("../../com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl", fromUrp), null);
+  assert.equal(resolve("Assets/Shaders/B.hlsl", fromUrp), "Assets/Shaders/B.hlsl");
+  assert.equal(resolve("B.hlsl", "Assets/Shaders/C.shader"), "Assets/Shaders/B.hlsl");
+  assert.equal(resolve("UnityCG.cginc", "Assets/Shaders/C.shader"), "<BUILTIN>/UnityCG.cginc");
 });

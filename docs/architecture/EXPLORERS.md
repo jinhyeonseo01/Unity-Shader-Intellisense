@@ -11,11 +11,11 @@
 | `tree-keyboard.ts` | WAI-ARIA 트리 키: ↑↓, Home/End, →(열기 또는 첫 자식), ←(닫기 또는 부모), Ctrl/Cmd+Shift+C(상대 경로 복사). 목록 요소마다 한 번 묶고 그릴 때마다 처리기를 바꾼다 |
 | `tree-actions.ts` | 모든 트리가 함께 쓰는 메뉴 항목과 이름(`context.tree.*`): 열기, 그래프에서 보기, 상대 경로 복사, 모두 접기, 모두 펼치기. 아이콘과 단축키 표시 |
 
-상대 경로 복사는 `bootstrap/tree-copy-path.ts` 한 곳이다(패키지는 `<URP>/Runtime`, 워크스페이스는 `Assets` 기준 경로). 메뉴 자체는 `shared/ui/context-menu.ts` `showContextMenu`(묶음 사이 구분선, 키보드).
+상대 경로 복사는 `bootstrap/tree-copy-path.ts` 한 곳이다(패키지는 파일 ID `Packages/com.unity.render-pipelines.universal/Runtime`, 워크스페이스는 `Assets` 기준 경로). 메뉴 자체는 `shared/ui/context-menu.ts` `showContextMenu`(묶음 사이 구분선, 키보드).
 
 ## 2. Files 패널 `ui/files-panel.ts`
 
-- 패키지 → 폴더 → 파일 트리. 루트 순서는 URP → URP 설정 → CORE → BUILTIN(`src/lib/package-order.mjs`).
+- 패키지 → 폴더 → 파일 트리. 패키지 루트(`Packages/<패키지>`, `<BUILTIN>`)가 맨 위 폴더이고, 순서는 URP → URP 설정 → CORE → BUILTIN(`src/lib/package-order.mjs`).
 - 필터 칩(패키지, 파일 종류), 검색어를 치면 순위를 매긴 평평한 결과 목록(이름 같음 > 이름 시작 > 이름 포함 > 경로 포함). 지금 파일을 트리에서 보여 준다.
 - 파일 우클릭(`viewer/context-menu.ts`): 열기(Graph 페이지 밖에서), 그래프에서 보기, 상대 경로 복사. 폴더 우클릭: 상대 경로 복사, 모두 접기, 이 폴더 모두 펼치기.
 - 펼친 폴더와 필터는 브라우저 세션 동안 저장된다(`shader-ide.files.*`).
@@ -23,7 +23,7 @@
 
 ## 3. 워크스페이스
 
-브라우저 안의 가상 Unity 프로젝트 `Assets`다. 파일 ID는 `virtual:Assets/...`이고, include는 상대 경로, `Assets/...`, `Packages/<패키지>/...`로 패키지 파일을 가리킬 수 있다(`state/workspace-include-edges.ts`, 이름만 같은 파일로 짐작하지 않는다).
+브라우저 안의 가상 Unity 프로젝트 `Assets`다. 파일 ID는 그 경로 `Assets/...`(Unity의 논리 경로)이고, include는 상대 경로, `Assets/...`, `Packages/<패키지>/...`로 패키지 파일을 가리킬 수 있다(`state/workspace-include-edges.ts`, 이름만 같은 파일로 짐작하지 않는다).
 
 **탐색기**(`ui/virtual-workspace-panel.ts`, 동작은 `bootstrap/workspace-runtime-*.ts`):
 

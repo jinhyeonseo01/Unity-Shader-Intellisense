@@ -1,7 +1,7 @@
 import { isPackageFileId } from "../../../analysis-core/preprocess/include-resolver";
 import { encodeSemanticTokens } from "../../../analysis-core/services/semantic-tokens";
 import { inactiveRegionTokens, kindsOfResolvedNames } from "../../../analysis-core/services/file-view";
-import { indexFileView, indexGlobalNameKinds, indexRowsOfAllProfiles, profileKey, resolveProfile, workerFileView } from "./index-v5-bridge";
+import { indexFileView, indexGlobalNameKinds, indexRowsOfAllProfiles, profileKey, resolveProfile, workerFileView } from "./index-v6-bridge";
 import { getLiveModelForFile, getTrackedModelFileIds, getTrackedModelVersion, toModelUri } from "./model-registry";
 import type { RuntimeState, ViewerAppliedFileView } from "./runtime-state";
 import type { Diagnostic } from "../../../analysis-core/language-service/diagnostics";
@@ -17,7 +17,7 @@ function clamp(value: number, min: number, max: number): number {
 // dimming in the same tick it hands Monaco the view's tokens, so tokens and
 // dimming never show two different profiles.
 //
-// Source: the Index v5 unit for a package file under the default
+// Source: the Index v6 unit for a package file under the default
 // profile (no keywords), where the index is exact; the worker's analysis for
 // everything else (selected keywords, workspace files).
 export function createFileViewController(state: RuntimeState) {

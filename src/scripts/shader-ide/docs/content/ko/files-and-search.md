@@ -24,7 +24,7 @@ updated: 2026-12-10
 - 탭이나 파일 목록에서 우클릭하면 다음 메뉴가 있습니다.
   - **열기**: 편집기 탭으로 엽니다(파일 목록에서).
   - **그래프에서 보기**: 이 파일을 루트로 한 Graph 페이지를 엽니다.
-  - **상대 경로 복사**: `<URP>/ShaderLibrary/Lighting.hlsl` 같은 파일 이름표를 복사합니다.
+  - **상대 경로 복사**: `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl` 같은 파일 이름표를 복사합니다.
   - **파일 내보내기**: 파일을 내려받습니다.
   - **워크스페이스로 로컬화**: 읽기 전용인 패키지 파일을 Workspaces로 복사해 고칠 수 있게 합니다. [Workspaces](?doc=workspaces) 참고.
   - **현재 탭 닫기**, **모든 탭 닫기**.

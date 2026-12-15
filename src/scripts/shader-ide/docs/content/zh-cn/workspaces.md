@@ -77,7 +77,7 @@ Pass 分离模板会一次把所有文件并排创建。名称已被占用时，
 
 ## 修改包文件 — 复制到工作区
 
-Shaders 页面中的文件是只读的。在标签页或列表中的文件上右键 → **复制到工作区**，会把它复制到 `Assets/Localized/...` 下并切换到工作区。例如 `<URP>/Shaders/Lit.shader` 会变成 `Assets/Localized/URP/Shaders/Lit.shader`。原文件保持不变，你在副本上做实验。
+Shaders 页面中的文件是只读的。在标签页或列表中的文件上右键 → **复制到工作区**，会把它复制到 `Assets/Localized/...` 下并切换到工作区。例如 `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader` 会变成 `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`。原文件保持不变，你在副本上做实验。
 
 ## include 路径
 

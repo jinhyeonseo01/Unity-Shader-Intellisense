@@ -121,9 +121,9 @@ test("the nearest names sort first", () => {
 
 test("member completion on a URP call: GetMainLight().", async () => {
   const fetchSource = async (fileId: string) => {
-    const alias = Object.keys(DIRS).find((a) => fileId.startsWith(`${a}/`));
-    if (!alias) return null;
-    const abs = path.join(process.cwd(), DIRS[alias], fileId.slice(alias.length + 1));
+    const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
+    if (!root) return null;
+    const abs = path.join(process.cwd(), DIRS[root], fileId.slice(root.length + 1));
     return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
   };
   const source = `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"

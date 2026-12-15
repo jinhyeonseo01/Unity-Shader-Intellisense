@@ -9,9 +9,9 @@ import { intrinsicNames } from "../../src/analysis-core/types/builtins";
 import { intrinsicSignatures } from "../../src/analysis-core/types/builtin-signatures";
 
 const fetchSource = async (fileId: string) => {
-  const alias = Object.keys(DIRS).find((a) => fileId.startsWith(`${a}/`));
-  if (!alias) return null;
-  const abs = path.join(process.cwd(), DIRS[alias], fileId.slice(alias.length + 1));
+  const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
+  if (!root) return null;
+  const abs = path.join(process.cwd(), DIRS[root], fileId.slice(root.length + 1));
   return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
 };
 
@@ -132,9 +132,9 @@ test("signature help: URP API macros from the included package sources", async (
   const active = help!.signatures[help!.activeSignature];
   assert.equal(active.label, "SAMPLE_TEXTURE2D(textureName, samplerName, coord2)");
   // URP's Core.hlsl redefines it (global mip bias) after the platform API header: that one is in effect.
-  assert.deepEqual(help!.signatures.filter((s) => s.source?.inEffect).map((s) => s.source!.fileId), ["<URP>/ShaderLibrary/Core.hlsl"]);
-  assert.equal(active.source!.fileId, "<URP>/ShaderLibrary/Core.hlsl");
-  assert.ok(help!.signatures.some((s) => /^<CORE>\/ShaderLibrary\/API\//.test(s.source!.fileId) && !s.source!.inEffect));
+  assert.deepEqual(help!.signatures.filter((s) => s.source?.inEffect).map((s) => s.source!.fileId), ["Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"]);
+  assert.equal(active.source!.fileId, "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl");
+  assert.ok(help!.signatures.some((s) => /^Packages\/com\.unity\.render-pipelines\.core\/ShaderLibrary\/API\//.test(s.source!.fileId) && !s.source!.inEffect));
   assert.equal(help!.activeParameter, 1);
   // A texture declared through URP's macro has its methods.
   const level = await helpAt([

@@ -24,7 +24,7 @@ Das Dateien-Panel links ist ein Baum nach Paketen: **URP**, **URP Config**, **Co
 - Ein Rechtsklick auf einen Tab oder eine Datei in der Liste bietet:
   - **Öffnen**: öffnet die Datei in einem Editor-Tab (in der Dateiliste).
   - **Im Graphen anzeigen**: öffnet die Graph-Seite mit dieser Datei als Wurzel.
-  - **Relativen Pfad kopieren**: kopiert die Dateibezeichnung, etwa `<URP>/ShaderLibrary/Lighting.hlsl`.
+  - **Relativen Pfad kopieren**: kopiert die Dateibezeichnung, etwa `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl`.
   - **Datei exportieren**: lädt die Datei herunter.
   - **In Arbeitsbereich kopieren**: kopiert eine schreibgeschützte Paketdatei in die Arbeitsbereiche, damit Sie sie ändern können. Siehe [Arbeitsbereiche](?doc=workspaces).
   - **Aktuellen Tab schließen**, **Alle Tabs schließen**.

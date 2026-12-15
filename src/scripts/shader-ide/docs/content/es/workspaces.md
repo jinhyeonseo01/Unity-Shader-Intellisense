@@ -77,7 +77,7 @@ La raíz `Assets` no se puede mover ni eliminar; renombrarla renombra el espacio
 
 ## Cambiar un archivo de paquete — Copiar al espacio de trabajo
 
-Los archivos de la página Shaders son de solo lectura. Clic derecho en una pestaña o en un archivo de la lista → **Copiar al espacio de trabajo** lo copia en `Assets/Localized/...` y cambia a los espacios de trabajo. `<URP>/Shaders/Lit.shader`, por ejemplo, pasa a ser `Assets/Localized/URP/Shaders/Lit.shader`. El original queda como está y tú experimentas con la copia.
+Los archivos de la página Shaders son de solo lectura. Clic derecho en una pestaña o en un archivo de la lista → **Copiar al espacio de trabajo** lo copia en `Assets/Localized/...` y cambia a los espacios de trabajo. `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader`, por ejemplo, pasa a ser `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`. El original queda como está y tú experimentas con la copia.
 
 ## Rutas de include
 

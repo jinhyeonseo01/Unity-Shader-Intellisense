@@ -5,7 +5,7 @@ export type ReferenceGraphFileEntry = {
   fileKey: string;
   displayPath: string;
   language: ReferenceGraphFileLanguage;
-  // A file of the user's workspace (`virtual:Assets/...`), laid over the package graph.
+  // A file of the user's workspace (`Assets/...`), laid over the package graph.
   workspace?: boolean;
 };
 
@@ -24,7 +24,7 @@ export type ReferenceGraphIncludeEdge = {
   sourceFileId?: string;
   fileId?: string;
   target: string;
-  // Kind and context come with Index v5 rows; the workspace's own edges may lack them.
+  // Kind and context come with Index v6 rows; the workspace's own edges may lack them.
   kind?: "include" | "include_with_pragmas";
   languageContext?: "hlsl" | "embedded-hlsl" | "shaderlab";
   range?: ReferenceGraphRange;

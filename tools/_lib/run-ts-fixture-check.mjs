@@ -14,6 +14,25 @@ function formatTypescriptDiagnostics(repoRoot, diagnostics) {
   return ts.formatDiagnosticsWithColorAndContext(diagnostics, host);
 }
 
+const TS_IMPORT_RE = /(from\s+|import\s*\(\s*)"(\.{1,2}\/[^"]+)\.ts"/g;
+
+// Copies a helper as it is. The helpers are ES modules, but the out folder is
+// CommonJS (see below), so an engine module a helper imports is copied as .mts,
+// which Node always loads as an ES module (stripping its types).
+function copyRuntimeHelper(repoRoot, outDir, relPath, copied) {
+  if (copied.has(relPath)) return;
+  copied.add(relPath);
+  const sourcePath = path.join(repoRoot, relPath);
+  if (!fsSync.existsSync(sourcePath)) return;
+  const text = fsSync.readFileSync(sourcePath, "utf8").replace(TS_IMPORT_RE, (_, lead, specifier) => {
+    copyRuntimeHelper(repoRoot, outDir, path.posix.join(path.posix.dirname(relPath), `${specifier}.ts`), copied);
+    return `${lead}"${specifier}.mts"`;
+  });
+  const outPath = path.join(outDir, relPath.replace(/\.ts$/, ".mts"));
+  fsSync.mkdirSync(path.dirname(outPath), { recursive: true });
+  fsSync.writeFileSync(outPath, text, "utf8");
+}
+
 function copyRuntimeHelpers(repoRoot, outDir, runtimeHelperRelPaths) {
   const helperRelPaths = [
     "src/lib/locale-codes.mjs",
@@ -23,13 +42,8 @@ function copyRuntimeHelpers(repoRoot, outDir, runtimeHelperRelPaths) {
     "src/lib/source-list-format.mjs",
     ...runtimeHelperRelPaths,
   ];
-  for (const helperRelPath of helperRelPaths) {
-    const helperSourcePath = path.join(repoRoot, helperRelPath);
-    const helperOutPath = path.join(outDir, helperRelPath);
-    if (!fsSync.existsSync(helperSourcePath)) continue;
-    fsSync.mkdirSync(path.dirname(helperOutPath), { recursive: true });
-    fsSync.copyFileSync(helperSourcePath, helperOutPath);
-  }
+  const copied = new Set();
+  for (const helperRelPath of helperRelPaths) copyRuntimeHelper(repoRoot, outDir, helperRelPath, copied);
 }
 
 export async function compileAndRunTsFixture(params) {

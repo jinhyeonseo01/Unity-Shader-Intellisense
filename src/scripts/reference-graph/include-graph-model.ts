@@ -25,7 +25,7 @@ export type IncludeFile = {
   language: "hlsl" | "shaderlab";
   kind: IncludeFileKind;
   workspace: boolean;
-  /** File name, and its folder (`<URP>/ShaderLibrary`; a workspace file's `Assets/...` folder). */
+  /** File name, and its folder (`Packages/com.unity.render-pipelines.universal/ShaderLibrary`; a workspace file's `Assets/...` folder). */
   name: string;
   folder: string;
 };
@@ -245,7 +245,7 @@ export type ShaderStructureRow = {
   /** The outline name (`shaderlab-outline.ts`): a Pass's `?pass=` value. */
   name: string;
   lightMode: string | null;
-  /** 1-based line where the block starts (Index v5 unit `structure` rows). */
+  /** 1-based line where the block starts (Index v6 unit `structure` rows). */
   line: number;
 };
 

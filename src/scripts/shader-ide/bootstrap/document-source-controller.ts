@@ -6,7 +6,7 @@ import {
   type VirtualWorkspaceFile,
 } from "../state/virtual-workspace-state";
 import { traceRuntime } from "../runtime-trace";
-import { indexSourceText } from "./index-v5-bridge";
+import { indexSourceText } from "./index-v6-bridge";
 import type { RuntimeState } from "./runtime-state";
 import { getLiveModelForFile, hasTrackedModelEntry } from "./model-registry";
 
@@ -74,9 +74,9 @@ export function createDocumentSourceController(state: RuntimeState): DocumentSou
       throw new Error(`Unknown fileId: ${fileId}`);
     }
 
-    // Package sources come from Index v5 (plain text).
+    // Package sources come from Index v6 (plain text).
     const load = indexSourceText(fileId).then((source): ViewerFilePayload => {
-      if (source === null) throw new Error(`Source not found in Index v5: ${fileId}`);
+      if (source === null) throw new Error(`Source not found in Index v6: ${fileId}`);
       return { fileId: entry.fileId, displayPath: entry.displayPath, language: entry.language, source };
     });
     const promise = load.then((payload) => {

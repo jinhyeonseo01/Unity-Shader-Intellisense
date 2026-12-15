@@ -89,9 +89,9 @@ Unity Shader Web IDE 预先索引了 URP、Core 和 Built-in 着色器源码中�
 
 | 包 | 版本 | IDE 中的路径 |
 |---|---|---|
-| Universal RP (`com.unity.render-pipelines.universal`) | 17.6.0 | `<URP>/…` |
-| URP Config (`com.unity.render-pipelines.universal-config`) | 17.6.0 | `<URP_CONFIG>/…` |
-| Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `<CORE>/…` |
+| Universal RP (`com.unity.render-pipelines.universal`) | 17.6.0 | `Packages/com.unity.render-pipelines.universal/…` |
+| URP Config (`com.unity.render-pipelines.universal-config`) | 17.6.0 | `Packages/com.unity.render-pipelines.universal-config/…` |
+| Core RP (`com.unity.render-pipelines.core`) | 17.6.0 | `Packages/com.unity.render-pipelines.core/…` |
 | Built-in CGIncludes（旧式 `.cginc`） | Unity 6000.6.11f1 | `<BUILTIN>/…` |
 
 新的 Unity 版本发布后，源码和索引会直接替换为新版本，而不是并存。

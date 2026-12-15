@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Index v5 generator. Reads Packages/ only — never a previous
+// Index v6 generator. Reads Packages/ only — never a previous
 // output — and writes a deterministic index:
 //
 //   <out>/manifest.json        packages, files, include graph, profiles
@@ -26,7 +26,7 @@
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/build-index.mjs [--out <dir>] [--parse-errors]
 //
-// Default output: public/generated/v5/<URP version>-<digest>/, named by a
+// Default output: public/generated/v6/<URP version>-<digest>/, named by a
 // digest of the output itself (`publishIndex`). A URL there always serves the
 // same bytes, so the site can cache it as immutable (public/_headers);
 // `current.json` (revalidated) names the folder and the byte sizes of its
@@ -55,7 +55,7 @@ const { ANALYSIS_HOST_FILE_IDS } = await core("unit/builtin-hosts.ts");
 const { UnitServices, titleParams } = await core("services/services.ts");
 const { typeToString } = await core("types/type.ts");
 const { symbolTitle } = await core("services/symbol-title.ts");
-const { XREF_CHUNKS, xrefChunkOf, xrefChunkPath, encodeProfileMask } = await core("index-client/chunk.ts");
+const { XREF_CHUNKS, xrefChunkOf, xrefChunkPath, encodeProfileMask, unitKey } = await core("index-client/chunk.ts");
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
 const { ROLE_CODE, inactiveSpanOf, inactiveSpanRow, ownedRuns } = await core("services/file-view.ts");
 const { scanMacroDeclarations, macroDeclarationTable, encodeMacroDeclarations } = await core("profile/macro-declarations.ts");
@@ -67,10 +67,10 @@ const inputFingerprint = isTaskWorker() ? null : indexFingerprint();
 
 const source = JSON.parse(fs.readFileSync(path.join(repoRoot, "Packages", "UNITY_PACKAGE_SOURCE.json"), "utf8"));
 const urpVersion = source.packages.find((p) => p.name === "com.unity.render-pipelines.universal").version;
-const v5Root = path.join(repoRoot, "public", "generated", "v5");
+const v6Root = path.join(repoRoot, "public", "generated", "v6");
 // The build is staged outside the tree a running dev server watches: on
 // Windows a watched folder cannot be renamed, and publishing renames it.
-let outDir = path.join(repoRoot, "node_modules", ".cache", "index-v5-building");
+let outDir = path.join(repoRoot, "node_modules", ".cache", "index-v6-building");
 let defaultOutput = true;
 for (let i = 2; i < process.argv.length; i += 1) {
   if (process.argv[i] === "--out") {
@@ -86,18 +86,24 @@ const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRo
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const fileIds = [];
-for (const [alias, dir] of Object.entries(DIRS)) {
+for (const [root, dir] of Object.entries(DIRS)) {
   const walk = (abs, rel) => {
     for (const e of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (SHADER_RE.test(e.name)) fileIds.push(`${alias}/${childRel}`);
+      else if (SHADER_RE.test(e.name)) fileIds.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");
 }
 fileIds.sort();
 const fileIndex = new Map(fileIds.map((id, i) => [id, i]));
+const keyOwners = new Map();
+for (const id of fileIds) {
+  const other = keyOwners.get(unitKey(id));
+  if (other) throw new Error(`unit key collision: ${other} and ${id}`);
+  keyOwners.set(unitKey(id), id);
+}
 // Macro declaration sites of all package sources: names that
 // are off in a profile resolve to them. Stored for the runtime analyses.
 const macroDeclarations = scanMacroDeclarations(fileIds.map((id) => load(id)).filter(Boolean));
@@ -494,12 +500,12 @@ for (const fileId of fileIds) {
   }
   includeGraph.push(...staticIncludes(fileId));
   const context = contextOf.get(fileId);
-  const key = Buffer.from(fileId, "utf8").toString("base64url");
+  const key = unitKey(fileId);
   // .shader files: SubShader / Pass entries for the outline ([symbolId, kind, name, line, col, length])
   const structure = fileId.endsWith(".shader")
     ? shaderStructureOutline(load(fileId)).map((r) => [r.symbolId, r.kind, r.name, r.line, r.col, r.length, r.lightMode])
     : undefined;
-  write(`units/${key}.json`, { schema: 5, fileId, context, symbols, refs: a.refs, occurrences, macroOccurrences, inactive: sortedRanges(a.inactive ?? []), ...(a.inactiveSpans.length ? { inactiveSpans: sortedSpans(a.inactiveSpans) } : {}), structure });
+  write(`units/${key}.json`, { schema: 6, fileId, context, symbols, refs: a.refs, occurrences, macroOccurrences, inactive: sortedRanges(a.inactive ?? []), ...(a.inactiveSpans.length ? { inactiveSpans: sortedSpans(a.inactiveSpans) } : {}), structure });
   // raw source text, fetched by the workspace analysis worker for includes
   fs.mkdirSync(path.join(outDir, "sources"), { recursive: true });
   fs.writeFileSync(path.join(outDir, "sources", `${key}.txt`), load(fileId).text, "utf8");
@@ -524,10 +530,10 @@ for (const id of [...xref.keys()].sort()) {
 }
 chunks.forEach((chunk, n) => write(xrefChunkPath(n), chunk));
 searchRows.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0) || x[2] - y[2] || x[3] - y[3] || x[4] - y[4]);
-write("search.json", { schema: 5, rows: searchRows });
-write("macro-declarations.json", { schema: 5, ...encodeMacroDeclarations(macroDeclarations) });
+write("search.json", { schema: 6, rows: searchRows });
+write("macro-declarations.json", { schema: 6, ...encodeMacroDeclarations(macroDeclarations) });
 write("keywords.json", {
-  schema: 5,
+  schema: 6,
   keywords: [...keywordInfo.keys()].sort().map((name) => {
     const info = keywordInfo.get(name);
     const exclusive = [...info.sameGroup].filter((other) => !info.separate.has(other)).sort();
@@ -535,7 +541,7 @@ write("keywords.json", {
   }),
 });
 write("manifest.json", {
-  schema: 5,
+  schema: 6,
   packages: source.packages.map((p) => ({ name: p.name, version: p.version, sha1: p.sha1 })),
   editorVersion: source.editorVersion,
   profiles: [
@@ -585,16 +591,17 @@ function outputDigest(dir) {
 // current.json is written, the previous index stays the active one.
 function publishIndex() {
   const root = `${urpVersion}-${outputDigest(outDir).slice(0, 8)}`;
-  const finalDir = path.join(v5Root, root);
+  const finalDir = path.join(v6Root, root);
+  fs.mkdirSync(v6Root, { recursive: true });
   if (fs.existsSync(finalDir)) fs.rmSync(outDir, { recursive: true, force: true }); // same bytes already there
   else fs.renameSync(outDir, finalDir);
   const sizes = {};
   for (const e of fs.readdirSync(finalDir, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
     if (e.isFile()) sizes[e.name] = fs.statSync(path.join(finalDir, e.name)).size;
   }
-  fs.writeFileSync(path.join(v5Root, "current.json"), `${JSON.stringify({ schema: 5, root, sizes })}\n`, "utf8");
-  for (const e of fs.readdirSync(v5Root, { withFileTypes: true })) {
-    if (e.isDirectory() && e.name !== root) fs.rmSync(path.join(v5Root, e.name), { recursive: true, force: true });
+  fs.writeFileSync(path.join(v6Root, "current.json"), `${JSON.stringify({ schema: 6, root, sizes })}\n`, "utf8");
+  for (const e of fs.readdirSync(v6Root, { withFileTypes: true })) {
+    if (e.isDirectory() && e.name !== root) fs.rmSync(path.join(v6Root, e.name), { recursive: true, force: true });
   }
   return root;
 }
@@ -603,5 +610,5 @@ function publishIndex() {
 if (defaultOutput) {
   const root = publishIndex();
   writeIndexStamp(inputFingerprint);
-  process.stdout.write(`[build-index] published generated/v5/${root}\n`);
+  process.stdout.write(`[build-index] published generated/v6/${root}\n`);
 }

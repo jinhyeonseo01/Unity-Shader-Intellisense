@@ -24,17 +24,21 @@ export const pathBaseName = (path: string): string => path.slice(path.lastIndexO
 export const pathParent = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 
 /**
- * The top folders of the tree (one per first path segment), in the order of
+ * The top folders of the tree (one per first path segment, or the paths
+ * `parentOf` gives no parent), in the order of
  * `compareRoots` (by name when not given). Files at the top level, outside any
  * folder, are left out: both panels keep every file inside a root.
  */
 export function buildPathTree<F>(args: {
   files: readonly F[];
   pathOf: (file: F) => string;
+  /** Parent folder of a folder, "" for a root (default: `pathParent`). */
+  parentOf?: (path: string) => string;
   /** Folders to show even when empty (the workspace's own). */
   folders?: readonly string[];
   compareRoots?: (a: PathTreeFolder<F>, b: PathTreeFolder<F>) => number;
 }): PathTreeFolder<F>[] {
+  const parentOf = args.parentOf ?? pathParent;
   const byPath = new Map<string, PathTreeFolder<F>>();
   const roots: PathTreeFolder<F>[] = [];
   const folderAt = (path: string): PathTreeFolder<F> => {
@@ -42,7 +46,7 @@ export function buildPathTree<F>(args: {
     if (existing) return existing;
     const folder: PathTreeFolder<F> = { path, name: pathBaseName(path), folders: [], files: [], fileCount: 0 };
     byPath.set(path, folder);
-    const parent = pathParent(path);
+    const parent = parentOf(path);
     if (parent) folderAt(parent).folders.push(folder);
     else roots.push(folder);
     return folder;
@@ -52,7 +56,7 @@ export function buildPathTree<F>(args: {
     const parent = pathParent(args.pathOf(file));
     if (!parent) continue;
     folderAt(parent).files.push(file);
-    for (let path = parent; path; path = pathParent(path)) byPath.get(path)!.fileCount += 1;
+    for (let path = parent; path; path = parentOf(path)) byPath.get(path)!.fileCount += 1;
   }
   for (const folder of byPath.values()) {
     folder.folders.sort((a, b) => comparePathNames(a.name, b.name));

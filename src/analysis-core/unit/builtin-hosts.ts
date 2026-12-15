@@ -5,7 +5,7 @@
 // The text is written for this repository (no Unity shader source). They are
 // analysis contexts only: not package files, no pages, never compiled by Unity.
 
-import { BUILTIN_INCLUDE_ALIAS } from "../preprocess/include-resolver";
+import { BUILTIN_INCLUDE_ROOT } from "../preprocess/include-resolver";
 
 export const ANALYSIS_HOST_PREFIX = "<unity>/AnalysisHosts/";
 
@@ -98,4 +98,4 @@ export const analysisHostRank = (fileId: string): number | null => BY_FILE_ID.ge
 
 /** Headers an analysis host includes itself (they are not in the index's include graph). */
 export const analysisHostIncludes = (fileId: string): string[] =>
-  (BY_FILE_ID.get(fileId)?.includes ?? []).map((include) => `${BUILTIN_INCLUDE_ALIAS}/${include}`);
+  (BY_FILE_ID.get(fileId)?.includes ?? []).map((include) => `${BUILTIN_INCLUDE_ROOT}/${include}`);

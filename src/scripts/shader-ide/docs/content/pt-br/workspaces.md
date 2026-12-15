@@ -77,7 +77,7 @@ A raiz `Assets` não pode ser movida nem excluída; renomeá-la renomeia o espa�
 
 ## Alterar um arquivo de pacote — Copiar para o espaço de trabalho
 
-Os arquivos da página Shaders são somente leitura. Clique com o botão direito em uma aba ou em um arquivo da lista → **Copiar para o espaço de trabalho** copia o arquivo para `Assets/Localized/...` e muda para os espaços de trabalho. `<URP>/Shaders/Lit.shader`, por exemplo, vira `Assets/Localized/URP/Shaders/Lit.shader`. O original fica como está, e você experimenta na cópia.
+Os arquivos da página Shaders são somente leitura. Clique com o botão direito em uma aba ou em um arquivo da lista → **Copiar para o espaço de trabalho** copia o arquivo para `Assets/Localized/...` e muda para os espaços de trabalho. `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader`, por exemplo, vira `Assets/Localized/com.unity.render-pipelines.universal/Shaders/Lit.shader`. O original fica como está, e você experimenta na cópia.
 
 ## Caminhos de include
 

@@ -7,15 +7,15 @@ import { PACKAGE_SOURCE_DIRS as DIRS } from "../../src/analysis-core/preprocess/
 let fetches = 0;
 const fetchSource = async (fileId: string) => {
   fetches += 1;
-  const alias = Object.keys(DIRS).find((a) => fileId.startsWith(`${a}/`));
-  if (!alias) return null;
-  const abs = path.join(process.cwd(), DIRS[alias], fileId.slice(alias.length + 1));
+  const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
+  if (!root) return null;
+  const abs = path.join(process.cwd(), DIRS[root], fileId.slice(root.length + 1));
   return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
 };
 
 const packageFileExists = (fileId: string) => {
-  const alias = Object.keys(DIRS).find((a) => fileId.startsWith(`${a}/`));
-  return !!alias && fs.existsSync(path.join(process.cwd(), DIRS[alias], fileId.slice(alias.length + 1)));
+  const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
+  return !!root && fs.existsSync(path.join(process.cwd(), DIRS[root], fileId.slice(root.length + 1)));
 };
 
 const SHADER = [
@@ -51,8 +51,8 @@ test("workspace .shader: include closure fetched on demand, cross-file navigatio
   const lines = SHADER.split("\n");
   const offset = (line: number, word: string) => lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0) + lines[line - 1].indexOf(word) + 1;
   const where = (loc: { fileId: string; start: number }) => loc.fileId;
-  assert.deepEqual(s.definition("<WS>/MyLit.shader", offset(14, "TransformObjectToHClip")).map(where), ["<CORE>/ShaderLibrary/SpaceTransforms.hlsl"]);
-  assert.deepEqual(s.definition("<WS>/MyLit.shader", offset(15, "GetMainLight")).map(where), ["<URP>/ShaderLibrary/RealtimeLights.hlsl"]);
+  assert.deepEqual(s.definition("<WS>/MyLit.shader", offset(14, "TransformObjectToHClip")).map(where), ["Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTransforms.hlsl"]);
+  assert.deepEqual(s.definition("<WS>/MyLit.shader", offset(15, "GetMainLight")).map(where), ["Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl"]);
   assert.deepEqual(s.definition("<WS>/MyLit.shader", offset(14, "positionOS")).map(where), ["<WS>/MyLit.shader"]);
   assert.equal(s.hover("<WS>/MyLit.shader", offset(15, "color"))?.title.startsWith("half3 color"), true);
 });
@@ -81,44 +81,44 @@ test("hover title: the types of a function's parameters, past modifiers and with
 
 test("workspace includes: workspace file, then package/built-in roots when an existence check is given", async () => {
   const workspace = new Map([
-    ["virtual:Assets/MyLib.hlsl", "half4 MyTint(half4 c) { return c; }\n"],
+    ["Assets/MyLib.hlsl", "half4 MyTint(half4 c) { return c; }\n"],
   ]);
   const analyzer = new WorkspaceAnalyzer({
     fetchSource,
-    exists: (fileId) => (fileId.startsWith("virtual:") ? workspace.has(fileId) : packageFileExists(fileId)),
+    exists: (fileId) => (fileId.startsWith("Assets/") ? workspace.has(fileId) : packageFileExists(fileId)),
   });
   for (const [id, text] of workspace) analyzer.setDocument(id, text);
   const text = '#include "MyLib.hlsl"\n#include "UnityCG.cginc"\nhalf4 c = MyTint(half4(1, 1, 1, 1));\n';
-  analyzer.setDocument("virtual:Assets/Main.hlsl", text);
-  let a = await analyzer.analyze("virtual:Assets/Main.hlsl");
+  analyzer.setDocument("Assets/Main.hlsl", text);
+  let a = await analyzer.analyze("Assets/Main.hlsl");
   const includes = a!.services.unit.result.includes.map((inc) => inc.targetFileId);
-  assert.deepEqual(includes.slice(0, 2), ["virtual:Assets/MyLib.hlsl", "<BUILTIN>/UnityCG.cginc"]); // UnityCG.cginc is expanded: its own includes follow
-  assert.deepEqual(a!.services.definition("virtual:Assets/Main.hlsl", text.indexOf("MyTint") + 1).map((l) => l.fileId), ["virtual:Assets/MyLib.hlsl"]);
+  assert.deepEqual(includes.slice(0, 2), ["Assets/MyLib.hlsl", "<BUILTIN>/UnityCG.cginc"]); // UnityCG.cginc is expanded: its own includes follow
+  assert.deepEqual(a!.services.definition("Assets/Main.hlsl", text.indexOf("MyTint") + 1).map((l) => l.fileId), ["Assets/MyLib.hlsl"]);
   // F12 on an include literal (quotes included) opens the target, built-in targets too.
-  const def = (needle: string) => a!.services.definition("virtual:Assets/Main.hlsl", text.indexOf(needle)).map((l) => l.fileId);
-  assert.deepEqual(def('"MyLib'), ["virtual:Assets/MyLib.hlsl"]);
+  const def = (needle: string) => a!.services.definition("Assets/Main.hlsl", text.indexOf(needle)).map((l) => l.fileId);
+  assert.deepEqual(def('"MyLib'), ["Assets/MyLib.hlsl"]);
   assert.deepEqual(def("cginc"), ["<BUILTIN>/UnityCG.cginc"]);
   assert.deepEqual(def("#include"), []);
 
   // Removing the workspace file makes the include unresolved on the next analysis.
-  workspace.delete("virtual:Assets/MyLib.hlsl");
-  analyzer.removeDocument("virtual:Assets/MyLib.hlsl");
-  a = await analyzer.analyze("virtual:Assets/Main.hlsl");
+  workspace.delete("Assets/MyLib.hlsl");
+  analyzer.removeDocument("Assets/MyLib.hlsl");
+  a = await analyzer.analyze("Assets/Main.hlsl");
   assert.equal(a!.services.unit.result.includes[0].targetFileId, null);
 });
 
 test("`Assets/...` includes name workspace files from the project folder, as in Unity", async () => {
-  const workspace = new Map([["virtual:Assets/Lib/MyLib.hlsl", "half4 MyTint(half4 c) { return c; }\n"]]);
+  const workspace = new Map([["Assets/Lib/MyLib.hlsl", "half4 MyTint(half4 c) { return c; }\n"]]);
   const analyzer = new WorkspaceAnalyzer({
     fetchSource,
-    exists: (fileId) => (fileId.startsWith("virtual:") ? workspace.has(fileId) : packageFileExists(fileId)),
+    exists: (fileId) => (fileId.startsWith("Assets/") ? workspace.has(fileId) : packageFileExists(fileId)),
   });
   for (const [id, text] of workspace) analyzer.setDocument(id, text);
   const text = '#include "Assets/Lib/MyLib.hlsl"\n#include "Assets/Lib/Gone.hlsl"\nhalf4 c = MyTint(half4(1, 1, 1, 1));\n';
-  analyzer.setDocument("virtual:Assets/Shaders/Main.hlsl", text);
-  const a = await analyzer.analyze("virtual:Assets/Shaders/Main.hlsl");
-  assert.deepEqual(a!.services.unit.result.includes.map((inc) => inc.targetFileId), ["virtual:Assets/Lib/MyLib.hlsl", null]);
-  assert.deepEqual(a!.services.definition("virtual:Assets/Shaders/Main.hlsl", text.indexOf("MyTint") + 1).map((l) => l.fileId), ["virtual:Assets/Lib/MyLib.hlsl"]);
+  analyzer.setDocument("Assets/Shaders/Main.hlsl", text);
+  const a = await analyzer.analyze("Assets/Shaders/Main.hlsl");
+  assert.deepEqual(a!.services.unit.result.includes.map((inc) => inc.targetFileId), ["Assets/Lib/MyLib.hlsl", null]);
+  assert.deepEqual(a!.services.definition("Assets/Shaders/Main.hlsl", text.indexOf("MyTint") + 1).map((l) => l.fileId), ["Assets/Lib/MyLib.hlsl"]);
 });
 
 test("keyword profile per analysis: declared keywords only, and an explicit pass", async () => {
@@ -149,14 +149,14 @@ test("keyword profile per analysis: declared keywords only, and an explicit pass
     "}",
   ].join("\n");
   const analyzer = new WorkspaceAnalyzer({ fetchSource });
-  analyzer.setDocument("virtual:Assets/K.shader", shader);
+  analyzer.setDocument("Assets/K.shader", shader);
   const inactive = async (keywords: string[]) =>
-    ((await analyzer.analyze("virtual:Assets/K.shader", 1, { keywords }))!.services.unit.result.inactiveRanges.get("virtual:Assets/K.shader") ?? [])
+    ((await analyzer.analyze("Assets/K.shader", 1, { keywords }))!.services.unit.result.inactiveRanges.get("Assets/K.shader") ?? [])
       .map((r) => `${r.startLine}-${r.endLine}`);
   assert.deepEqual(await inactive([]), ["10-10", "13-13"]);
   // _FOO is declared by the pass, _UNDECLARED is not: only _FOO is defined.
   assert.deepEqual(await inactive(["_FOO", "_UNDECLARED"]), ["13-13"]);
-  const second = await analyzer.analyze("virtual:Assets/K.shader", 1, { pass: { subShader: 0, pass: 1 } });
+  const second = await analyzer.analyze("Assets/K.shader", 1, { pass: { subShader: 0, pass: 1 } });
   assert.ok(second!.services.unit.bound.symbols.size > 0);
   assert.ok([...second!.services.unit.bound.symbols.values()].some((sym) => sym.name === "second"));
 });
@@ -170,22 +170,22 @@ test("standalone .hlsl under INSTANCING_ON: the instancing cbuffers parse, the f
     "float4x4 M() { return unity_Builtins0Array[0].unity_ObjectToWorldArray; }",
     "",
   ].join("\n");
-  analyzer.setDocument("virtual:Assets/Helper.hlsl", text);
-  const a = await analyzer.analyze("virtual:Assets/Helper.hlsl", 1, { keywords: ["INSTANCING_ON"] });
+  analyzer.setDocument("Assets/Helper.hlsl", text);
+  const a = await analyzer.analyze("Assets/Helper.hlsl", 1, { keywords: ["INSTANCING_ON"] });
   const s = a!.services;
   assert.equal(s.unit.ast.errors.length, 0);
   const lines = text.split("\n");
   const offset = (line: number, word: string) => lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0) + lines[line - 1].lastIndexOf(word) + 1;
   const where = (loc: { fileId: string; start: number }) => loc.fileId;
-  assert.deepEqual(s.definition("virtual:Assets/Helper.hlsl", offset(3, "positionWS")).map(where), ["virtual:Assets/Helper.hlsl"]);
-  assert.deepEqual(s.definition("virtual:Assets/Helper.hlsl", offset(4, "unity_ObjectToWorldArray")).map(where), ["<CORE>/ShaderLibrary/UnityInstancing.hlsl"]);
+  assert.deepEqual(s.definition("Assets/Helper.hlsl", offset(3, "positionWS")).map(where), ["Assets/Helper.hlsl"]);
+  assert.deepEqual(s.definition("Assets/Helper.hlsl", offset(4, "unity_ObjectToWorldArray")).map(where), ["Packages/com.unity.render-pipelines.core/ShaderLibrary/UnityInstancing.hlsl"]);
 });
 
 test("macros that are off: keyword symbols, unit definitions, package declaration sites; unknown names stay unresolved", async () => {
   const { macroDeclarationTable, scanMacroDeclarations } = await import("../../src/analysis-core/profile/macro-declarations");
   const { fileViewFromUnits } = await import("../../src/analysis-core/services/file-view");
   const { SourceFile } = await import("../../src/analysis-core/text/source-file");
-  const lib = new SourceFile("<CORE>/Lib.hlsl", "#if defined(A) && defined(B)\n#define BOTH_ON 1\n#endif\n#ifdef BOTH_ON\n#endif\n");
+  const lib = new SourceFile("Packages/com.unity.render-pipelines.core/Lib.hlsl", "#if defined(A) && defined(B)\n#define BOTH_ON 1\n#endif\n#ifdef BOTH_ON\n#endif\n");
   const table = macroDeclarationTable(scanMacroDeclarations([lib]));
   assert.deepEqual([...table.keys()], ["BOTH_ON"]); // only names some condition tests
   const shader = [
@@ -201,31 +201,31 @@ test("macros that are off: keyword symbols, unit definitions, package declaratio
     "} } }",
   ].join("\n");
   const analyzer = new WorkspaceAnalyzer({ fetchSource, declarations: () => table });
-  analyzer.setDocument("virtual:Assets/T.shader", shader);
+  analyzer.setDocument("Assets/T.shader", shader);
   const lines = shader.split("\n");
   const offset = (line: number, word: string) => lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0) + lines[line - 1].indexOf(word) + 1;
   const DECLARATION = 1;
   const DISABLED = 1 << 5;
-  const tokensOf = (s: any) => fileViewFromUnits([s], "virtual:Assets/T.shader").tokens.map((t) => `${t.line}:${lines[t.line - 1].substr(t.col - 1, t.length)}:${t.type}:${t.modifiers}`);
+  const tokensOf = (s: any) => fileViewFromUnits([s], "Assets/T.shader").tokens.map((t) => `${t.line}:${lines[t.line - 1].substr(t.col - 1, t.length)}:${t.type}:${t.modifiers}`);
 
-  const off = (await analyzer.analyze("virtual:Assets/T.shader", 3, { keywords: [] }))!.services;
+  const off = (await analyzer.analyze("Assets/T.shader", 3, { keywords: [] }))!.services;
   assert.deepEqual(tokensOf(off), [
     `3:_FOO:macro:${DECLARATION}`, // the keyword's declaration on its pragma line
     `5:_FOO:macro:${DISABLED}`, `5:BOTH_ON:macro:${DISABLED}`, // UNKNOWN_NAME: no token
     `7:INSTANCING_ON:macro:${DISABLED}`, // shortcut pragma keyword: declared at the directive word, no token there
   ]);
-  const hover = off.hover("virtual:Assets/T.shader", offset(5, "_FOO"));
+  const hover = off.hover("Assets/T.shader", offset(5, "_FOO"));
   assert.deepEqual([hover?.title, hover?.off], ["#pragma shader_feature_local _FOO", true]);
-  assert.deepEqual(off.definition("virtual:Assets/T.shader", offset(5, "_FOO")).map((l) => l.start), [offset(3, "_FOO") - 1]);
-  assert.deepEqual(off.definition("virtual:Assets/T.shader", offset(5, "BOTH_ON")).map((l) => [l.fileId, l.start]), [["<CORE>/Lib.hlsl", lib.offsetOf({ line: 2, col: 9 })]]);
-  assert.equal(off.hover("virtual:Assets/T.shader", offset(5, "BOTH_ON"))?.title, "#define BOTH_ON");
-  assert.equal(off.hover("virtual:Assets/T.shader", offset(5, "UNKNOWN_NAME")), null);
-  assert.equal(off.hover("virtual:Assets/T.shader", offset(7, "INSTANCING_ON"))?.title, "#pragma multi_compile_instancing INSTANCING_ON");
+  assert.deepEqual(off.definition("Assets/T.shader", offset(5, "_FOO")).map((l) => l.start), [offset(3, "_FOO") - 1]);
+  assert.deepEqual(off.definition("Assets/T.shader", offset(5, "BOTH_ON")).map((l) => [l.fileId, l.start]), [["Packages/com.unity.render-pipelines.core/Lib.hlsl", lib.offsetOf({ line: 2, col: 9 })]]);
+  assert.equal(off.hover("Assets/T.shader", offset(5, "BOTH_ON"))?.title, "#define BOTH_ON");
+  assert.equal(off.hover("Assets/T.shader", offset(5, "UNKNOWN_NAME")), null);
+  assert.equal(off.hover("Assets/T.shader", offset(7, "INSTANCING_ON"))?.title, "#pragma multi_compile_instancing INSTANCING_ON");
 
-  const on = (await analyzer.analyze("virtual:Assets/T.shader", 3, { keywords: ["_FOO"] }))!.services;
+  const on = (await analyzer.analyze("Assets/T.shader", 3, { keywords: ["_FOO"] }))!.services;
   assert.ok(tokensOf(on).includes("5:_FOO:macro:0")); // enabled: the same keyword symbol, not disabled
-  assert.equal(on.hover("virtual:Assets/T.shader", offset(5, "_FOO"))?.off, undefined);
-  assert.deepEqual(on.definition("virtual:Assets/T.shader", offset(5, "_FOO")).map((l) => l.start), [offset(3, "_FOO") - 1]);
+  assert.equal(on.hover("Assets/T.shader", offset(5, "_FOO"))?.off, undefined);
+  assert.deepEqual(on.definition("Assets/T.shader", offset(5, "_FOO")).map((l) => l.start), [offset(3, "_FOO") - 1]);
 });
 
 test("names of an #elif after the taken branch get tokens and hover", async () => {
@@ -242,14 +242,14 @@ test("names of an #elif after the taken branch get tokens and hover", async () =
     "} } }",
   ].join("\n");
   const analyzer = new WorkspaceAnalyzer({ fetchSource });
-  analyzer.setDocument("virtual:Assets/E.shader", shader);
+  analyzer.setDocument("Assets/E.shader", shader);
   const lines = shader.split("\n");
   const DISABLED = 1 << 5;
-  const s = (await analyzer.analyze("virtual:Assets/E.shader", 3, { keywords: [] }))!.services;
-  const tokens = fileViewFromUnits([s], "virtual:Assets/E.shader").tokens.map((t) => `${t.line}:${lines[t.line - 1].substr(t.col - 1, t.length)}:${t.type}:${t.modifiers}`);
+  const s = (await analyzer.analyze("Assets/E.shader", 3, { keywords: [] }))!.services;
+  const tokens = fileViewFromUnits([s], "Assets/E.shader").tokens.map((t) => `${t.line}:${lines[t.line - 1].substr(t.col - 1, t.length)}:${t.type}:${t.modifiers}`);
   assert.ok(tokens.includes(`6:_FOO:macro:${DISABLED}`), tokens.join(" "));
   const offset = lines.slice(0, 5).reduce((n, l) => n + l.length + 1, 0) + lines[5].indexOf("_FOO");
-  assert.deepEqual([s.hover("virtual:Assets/E.shader", offset)?.title, s.hover("virtual:Assets/E.shader", offset)?.off], ["#pragma shader_feature_local _FOO", true]);
+  assert.deepEqual([s.hover("Assets/E.shader", offset)?.title, s.hover("Assets/E.shader", offset)?.off], ["#pragma shader_feature_local _FOO", true]);
 });
 
 test("a .shader's file view shows shared code as the chosen pass compiles it, by default a Forward pass", async () => {
@@ -284,11 +284,11 @@ test("a .shader's file view shows shared code as the chosen pass compiles it, by
     "} } }", // 25
   ].join("\n");
   const analyzer = new WorkspaceAnalyzer({ fetchSource });
-  analyzer.setDocument("virtual:Assets/P.shader", shader);
-  const shadow = (await analyzer.analyze("virtual:Assets/P.shader", 15, { keywords: ["FORWARD_ONLY"] }))!.services;
-  const forward = (await analyzer.analyze("virtual:Assets/P.shader", 23, { keywords: ["FORWARD_ONLY"] }))!.services;
+  analyzer.setDocument("Assets/P.shader", shader);
+  const shadow = (await analyzer.analyze("Assets/P.shader", 15, { keywords: ["FORWARD_ONLY"] }))!.services;
+  const forward = (await analyzer.analyze("Assets/P.shader", 23, { keywords: ["FORWARD_ONLY"] }))!.services;
   // One branch of the chain stays active, the Forward pass's, though the ShadowCaster pass comes first.
-  const auto = fileViewFromUnits([shadow, forward], "virtual:Assets/P.shader");
+  const auto = fileViewFromUnits([shadow, forward], "Assets/P.shader");
   assert.deepEqual(auto.inactive, [
     { startLine: 4, endLine: 4 },
     { startLine: 8, endLine: 8 },
@@ -297,14 +297,14 @@ test("a .shader's file view shows shared code as the chosen pass compiles it, by
   // Symbols take the same pass's result: `c`, which only ShadowCaster declares, is not colored.
   assert.deepEqual([...new Set(auto.tokens.map((t) => t.line))].filter((l) => [4, 6, 8].includes(l)), [6]);
   // Choosing ShadowCaster flips the chain; each pass's own program stays its own.
-  const shadowView = fileViewFromUnits([shadow, forward], "virtual:Assets/P.shader", { subShader: 0, pass: 0 });
+  const shadowView = fileViewFromUnits([shadow, forward], "Assets/P.shader", { subShader: 0, pass: 0 });
   assert.deepEqual(shadowView.inactive, [
     { startLine: 4, endLine: 6 },
     { startLine: 15, endLine: 15 },
   ]);
   assert.deepEqual([...new Set(shadowView.tokens.map((t) => t.line))].filter((l) => [4, 6, 8].includes(l)), [8]);
   // Hover and definition ask the pass that owns the line.
-  const file = new SourceFile("virtual:Assets/P.shader", shader);
+  const file = new SourceFile("Assets/P.shader", shader);
   assert.equal(lineOwner(file, 8, null), "0.1");
   assert.equal(lineOwner(file, 8, { subShader: 0, pass: 0 }), "0.0");
   assert.equal(lineOwner(file, 23, { subShader: 0, pass: 0 }), "0.1");
@@ -327,15 +327,15 @@ test("dropped macro arguments: the file view's inactive spans follow the profile
     "} } }",
   ].join("\n");
   const analyzer = new WorkspaceAnalyzer({ fetchSource });
-  analyzer.setDocument("virtual:Assets/D.shader", shader);
+  analyzer.setDocument("Assets/D.shader", shader);
   const spansOf = async (keywords: string[]) => {
-    const s = (await analyzer.analyze("virtual:Assets/D.shader", 9, { keywords }))!.services;
-    return fileViewFromUnits([s], "virtual:Assets/D.shader").inactiveSpans;
+    const s = (await analyzer.analyze("Assets/D.shader", 9, { keywords }))!.services;
+    return fileViewFromUnits([s], "Assets/D.shader").inactiveSpans;
   };
   // `y * 2`; the definition in effect is the `#else` one (line 7), the other is line 5
   assert.deepEqual(await spansOf([]), [{
     startLine: 9, startCol: 43, endLine: 9, endCol: 48, macro: "OUT",
-    definition: { fileId: "virtual:Assets/D.shader", line: 7 }, emptyBody: false, otherLines: [5],
+    definition: { fileId: "Assets/D.shader", line: 7 }, emptyBody: false, otherLines: [5],
   }]);
   assert.deepEqual(await spansOf(["USE_EXTRA"]), []);
 });

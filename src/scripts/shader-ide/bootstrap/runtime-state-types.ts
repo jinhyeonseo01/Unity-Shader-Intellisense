@@ -5,7 +5,7 @@ import type {
 import type { FileView } from "../../../analysis-core/services/file-view";
 import type { KeywordContextGroup } from "../../../analysis-core/language-service/language-service";
 import type { Diagnostic } from "../../../analysis-core/language-service/diagnostics";
-import type { PassId } from "./index-v5-bridge";
+import type { PassId } from "./index-v6-bridge";
 import type { SideViewController } from "../ui/side-views";
 import type { SemanticToken } from "../../../analysis-core/services/semantic-tokens";
 import type { UnityLanguageCatalog } from "../language/catalog";
@@ -253,7 +253,7 @@ export type ViewerAppliedFileView = {
   view: FileView;
   inactiveTokens: SemanticToken[]; // tokens of the view's inactive ranges, `inactive` modifier
   docVersion: number;
-  profileKey: string; // index-v5-bridge profileKey(fileId): keywords and host
+  profileKey: string; // index-v6-bridge profileKey(fileId): keywords and host
   source: "index" | "analysis";
   // Workspace files: diagnostics of the same analysis; package files: none.
   diagnostics: Diagnostic[];

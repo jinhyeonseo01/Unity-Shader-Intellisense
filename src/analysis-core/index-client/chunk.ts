@@ -1,4 +1,4 @@
-// Index v5 format rules shared by the generator (Node), the index client
+// Index v6 format rules shared by the generator (Node), the index client
 // (browser) and the checks: xref chunk of a symbol id (FNV-1a 32-bit,
 // synchronous everywhere), unit file keys, and profile masks.
 
@@ -17,12 +17,21 @@ export function xrefChunkPath(n: number): string {
   return `xref/${String(n).padStart(2, "0")}.json`;
 }
 
+/**
+ * File name of a file's unit and source in the index: two FNV-1a 32-bit
+ * hashes of its id (16 hex digits). A name made from the whole id would pass
+ * Windows' 260-character path limit for long package paths. The generator
+ * refuses two ids with one key.
+ */
 export function unitKey(fileId: string): string {
-  // base64url of UTF-8, same as Buffer.from(fileId).toString("base64url")
-  const bytes = new TextEncoder().encode(fileId);
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  let a = 0x811c9dc5;
+  let b = 0x050c5d1f;
+  for (let i = 0; i < fileId.length; i += 1) {
+    const c = fileId.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x01000193) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0");
 }
 
 /**

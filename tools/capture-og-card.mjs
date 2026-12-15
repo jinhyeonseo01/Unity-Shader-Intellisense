@@ -16,7 +16,7 @@ import { launchChrome } from "./_lib/headless-chrome.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_FILE = path.join(ROOT, "public/images/og-card.jpg");
 const CARD = { width: 1200, height: 630 };
-const FILE_ID = "<URP>/Shaders/LitForwardPass.hlsl";
+const FILE_ID = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
 const LINE = 160;
 // Near the left edge, so the whole hover box fits in the card.
 const HOVER_TOKEN = "LitPassVertex";

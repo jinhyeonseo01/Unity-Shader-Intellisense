@@ -33,12 +33,12 @@ test("Lit ForwardLit pass: real keyword groups from the URP package", () => {
   const repo = process.cwd();
   const dirs = PACKAGE_SOURCE_DIRS;
   const load = (id: string) => {
-    const alias = Object.keys(dirs).find((a) => id.startsWith(`${a}/`));
-    if (!alias) return null;
-    const abs = path.join(repo, dirs[alias], id.slice(alias.length + 1));
+    const root = Object.keys(dirs).find((a) => id.startsWith(`${a}/`));
+    if (!root) return null;
+    const abs = path.join(repo, dirs[root], id.slice(root.length + 1));
     return fs.existsSync(abs) ? new SourceFile(id, fs.readFileSync(abs, "utf8")) : null;
   };
-  const file = load("<URP>/Shaders/Lit.shader")!;
+  const file = load("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader")!;
   const structure = parseShaderLab(file);
   assert.equal(structure.name, "Universal Render Pipeline/Lit");
   const unit = preprocessUnityPass({

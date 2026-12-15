@@ -24,7 +24,7 @@ O painel Arquivos à esquerda é uma árvore por pacote: **URP**, **URP Config**
 - Clique com o botão direito em uma aba ou em um arquivo da lista para:
   - **Abrir**: abre o arquivo em uma aba do editor (na lista de arquivos).
   - **Ver no grafo**: abre a página Graph com este arquivo como raiz.
-  - **Copiar caminho relativo**: copia o rótulo do arquivo, como `<URP>/ShaderLibrary/Lighting.hlsl`.
+  - **Copiar caminho relativo**: copia o rótulo do arquivo, como `Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl`.
   - **Exportar arquivo**: baixa o arquivo.
   - **Copiar para o espaço de trabalho**: copia um arquivo de pacote somente leitura para os espaços de trabalho, para que você possa alterá-lo. Veja [Espaços de trabalho](?doc=workspaces).
   - **Fechar a aba atual**, **Fechar todas as abas**.
