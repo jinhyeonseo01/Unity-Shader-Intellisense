@@ -63,7 +63,7 @@ export type PersistedHighlightMacroSettings = {
   selectedPresetId: string;
   enabledMacros: string[];
   savedCustomMacros?: string[];
-  // Keyword JSON export (schema 3, R11): the rendering environment the keywords came from.
+  // Keyword JSON export (schema 3): the rendering environment the keywords came from.
   renderingEnvironment?: unknown;
 };
 

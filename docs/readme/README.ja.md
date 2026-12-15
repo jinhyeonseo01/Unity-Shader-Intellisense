@@ -153,7 +153,7 @@ pnpm verify     # すべてのチェック、約 3 分
 ## クレジットとライセンス
 
 - このプロジェクトのコードとドキュメントは © 2026 Clerin で、[Apache License 2.0](../../LICENSE) に従います。対象外の部分は [NOTICE](../../NOTICE) にあります。
-- [`Packages/`](../../Packages/) のシェーダーソースは © Unity Technologies で、各パッケージに含まれるライセンスに従います(URP と Core は [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license))。サイトで表示・解析するために含めており、Apache License の対象外です。これらから生成したインデックス(`release/index-v5/`、`public/generated/`)も元のソースの条件に従います。
+- [`Packages/`](../../Packages/) のシェーダーソースは © Unity Technologies で、各パッケージに含まれるライセンスに従います(URP と Core は [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license))。サイトで表示・解析するために含めており、Apache License の対象外です。これらから生成したインデックス(`release/index-v6/`、`apps/site/public/generated/`)も元のソースの条件に従います。
 - [Astro](https://astro.build/)、[Monaco Editor](https://microsoft.github.io/monaco-editor/)、[dagre](https://github.com/dagrejs/dagre) で作り、Cloudflare Pages でホストしています。
 - Unity と Universal Render Pipeline は Unity Technologies の商標です。このプロジェクトは Unity Technologies とは関係がなく、承認も受けていません。
 

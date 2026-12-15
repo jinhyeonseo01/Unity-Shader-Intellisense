@@ -62,7 +62,7 @@ export async function createAdapter({ repoRoot, readSource }) {
       const profile = entry.profileTokens ? splitProfileKeywords(entry.profileTokens, entry.passName) : null;
       const platform = profile ? profile.platform ?? DEFAULT_UNITY_PLATFORM : entry.platform;
       // Unity's Vulkan output for a vertex program holds the fragment program
-      // too (two preprocessed copies, measured R11): compare with both stages.
+      // too (two preprocessed copies, measured): compare with both stages.
       const stages = entry.stage === "vertex" && unityPlatformDefines(platform, "SHADER_API_VULKAN") ? ["vertex", "fragment"] : [entry.stage];
       for (const stage of stages) {
         const unit = preprocessUnityPass({

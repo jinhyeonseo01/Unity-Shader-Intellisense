@@ -1,4 +1,4 @@
-// R11 rendering environment (2026-12-01): URP Asset / Renderer / Renderer
+// Rendering environment: URP Asset / Renderer / Renderer
 // Feature / engine settings plus scene assumptions, resolved to the keywords
 // URP enables for one pass of one frame. Rules and their URP C# evidence
 // (file:line of the package version the comments name): docs/reviews/urp-settings-keywords-2026-12-01.md. Material and

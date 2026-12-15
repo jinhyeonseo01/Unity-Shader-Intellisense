@@ -153,7 +153,7 @@ pnpm verify     # 全部检查，约 3 分钟
 ## 致谢与许可
 
 - 本项目的代码和文档版权归 © 2026 Clerin 所有，遵循 [Apache License 2.0](../../LICENSE)。不适用的部分见 [NOTICE](../../NOTICE)。
-- [`Packages/`](../../Packages/) 中的着色器源码版权归 © Unity Technologies 所有，遵循各包附带的许可（URP 和 Core 为 [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license)）。收录它们是为了在网站上展示和分析，不适用 Apache License。由它们生成的索引（`release/index-v5/`、`public/generated/`）也遵循原始源码的条款。
+- [`Packages/`](../../Packages/) 中的着色器源码版权归 © Unity Technologies 所有，遵循各包附带的许可（URP 和 Core 为 [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license)）。收录它们是为了在网站上展示和分析，不适用 Apache License。由它们生成的索引（`release/index-v6/`、`apps/site/public/generated/`）也遵循原始源码的条款。
 - 使用 [Astro](https://astro.build/)、[Monaco Editor](https://microsoft.github.io/monaco-editor/) 和 [dagre](https://github.com/dagrejs/dagre) 构建，托管于 Cloudflare Pages。
 - Unity 和 Universal Render Pipeline 是 Unity Technologies 的商标。本项目与 Unity Technologies 无关，也未获得其认可。
 

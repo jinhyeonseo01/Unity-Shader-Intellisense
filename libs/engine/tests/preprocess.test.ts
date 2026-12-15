@@ -382,7 +382,7 @@ test("dropped macro arguments: arguments a macro called by the body drops", () =
   assert.equal(r.droppedArgs[0].definition.location.start, text.indexOf("OUTER(x)"));
 });
 
-test("stage-specific keyword pragmas declare `<KEYWORD>_KEYWORD_DECLARED` only in their stage (R11 step 6)", async () => {
+test("stage-specific keyword pragmas declare `<KEYWORD>_KEYWORD_DECLARED` only in their stage", async () => {
   const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "Packages/com.unity.render-pipelines.universal/Stage.shader": `Shader "X" { SubShader { Pass {
@@ -419,7 +419,7 @@ ENDHLSL
   assert.equal(words("vulkan-android", "vertex"), "vert_declared both_declared frag_on");
 });
 
-test("pragmas in branches another platform takes count on every platform (R11, DotsTargetProbe)", async () => {
+test("pragmas in branches another platform takes count on every platform (DotsTargetProbe)", async () => {
   const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {
     "Packages/com.unity.render-pipelines.universal/Union.shader": `Shader "X" { SubShader { Pass {

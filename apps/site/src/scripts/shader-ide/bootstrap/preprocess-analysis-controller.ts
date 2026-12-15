@@ -151,7 +151,7 @@ export function createPreprocessAnalysisController(
     });
   }
 
-  // Keywords declared by the current file's units (new analysis core).
+  // Keywords declared by the current file's units (analysis engine).
   async function refreshHighlightMacroContextCatalog(): Promise<void> {
     const currentFileId = state.documentState.currentFileId;
     const catalog = currentFileId && state.documentState.filesById.has(currentFileId)

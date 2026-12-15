@@ -1,4 +1,4 @@
-// R11 rendering environment: settings -> URP keywords
+// Rendering environment: settings -> URP keywords
 // (docs/reviews/urp-settings-keywords-2026-12-01.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";

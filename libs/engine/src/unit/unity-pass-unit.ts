@@ -111,7 +111,7 @@ export type UnitySettings = {
 };
 export const UNITY_SETTING_DEFAULTS = MEASURED.settingDefaults as Required<UnitySettings>;
 
-// Profile tokens (R11 rendering environment): the viewer sends the platform,
+// Profile tokens (the rendering environment): the viewer sends the platform,
 // the settings and pass-specific keywords inside the keyword list, so every
 // cache key and the index/analysis choice follow them. A default environment
 // sends no tokens.
@@ -165,7 +165,7 @@ export function splitProfileKeywords(
 }
 
 // Built-in defines a profile may still switch on by name: the setting defines
-// above (until R11 gives them their own controls) plus two settings the probe
+// above plus two settings the probe
 // cannot switch in batch mode (virtual texturing, Vulkan pre-transform).
 export const UNITY_SETTING_DEFINES: readonly string[] = [
   ...new Set([
@@ -350,8 +350,8 @@ export type PragmaFacts = {
   /**
    * Keywords declared only by stage-specific pragmas (`multi_compile_vertex`,
    * `shader_feature_local_fragment` ...): keyword -> those stages. Unity
-   * defines `<KEYWORD>_KEYWORD_DECLARED` only in those stages (measured, R11
-   * step 6); the keyword itself is defined in every stage.
+   * defines `<KEYWORD>_KEYWORD_DECLARED` only in those stages (measured with
+   * Unity); the keyword itself is defined in every stage.
    */
   stageKeywords: Map<string, Set<UnityStage>>;
   /** multi_compile* / shader_feature* groups (not shortcuts): options in order, "_" for "no keyword". */

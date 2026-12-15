@@ -1,4 +1,4 @@
-// R11 rendering environment state (2026-12-02): platform, URP settings, scene
+// Rendering environment state: platform, URP settings, scene
 // assumptions and engine settings, plus per-keyword overrides from the
 // individual keyword tab. `highlightEnabledMacros` stays the effective set the
 // UI reads (forward pass); the analysis profile is built from the environment

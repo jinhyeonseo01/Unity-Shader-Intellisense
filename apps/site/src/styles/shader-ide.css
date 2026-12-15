@@ -1236,7 +1236,7 @@
     --ide-sticky-bg: #1e1e1e;
   }
 
-  /* Keyword sections fold (R6 step 2): the head is a <summary> with a count. */
+  /* Keyword sections fold: the head is a <summary> with a count. */
 
   .shader-code-viewer-root--ide .shader-ide-highlight-settings-macro-group > summary {
     display: flex;
@@ -1441,7 +1441,7 @@
     box-shadow: inset 0 0 0 0.2rem #0e639c;
   }
 
-  /* R11 rendering environment tab (2026-12-02): the same rows and sections
+  /* Rendering environment tab: the same rows and sections
      as the macro list, plus the keywords the environment enables. */
   .shader-code-viewer-root--ide .shader-ide-rendering-environment {
     display: grid;

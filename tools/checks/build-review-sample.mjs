@@ -54,14 +54,17 @@ for (const name of SHADERS) {
     const key = `${loc.fileId}:${loc.start}:${t.text}`;
     if (seen.has(key) || !load(loc.fileId)) return;
     seen.add(key);
-    pool.push({ shader: name, tokens, bound, tokenIndex, symbolId });
+    pool.push({ shader: name, tokens, bound, tokenIndex, symbolId, files: unit.result.files });
   };
   for (const o of bound.occurrences) if (o.role !== "decl") push(o.token, o.symbolId);
   for (const i of bound.unresolved) push(i, null);
 }
 
-const lineOf = (loc) => load(loc.fileId).lineOf(loc.start);
-const snippet = (loc) => load(loc.fileId).lineText(lineOf(loc)).trim().replace(/\|/g, "\\|").slice(0, 90);
+// A definition may be in a file the unit writes itself (`<unity>/...`, such
+// as the dynamic branch keywords), which is not on disk.
+const fileAt = (p, loc) => p.files.get(loc.fileId) ?? load(loc.fileId);
+const lineOf = (p, loc) => fileAt(p, loc).lineOf(loc.start);
+const snippet = (p, loc) => fileAt(p, loc).lineText(lineOf(p, loc)).trim().replace(/\|/g, "\\|").slice(0, 90);
 const picked = [];
 const used = new Set();
 while (picked.length < Math.min(args.count, pool.length)) {
@@ -78,9 +81,9 @@ const rows = picked.map((p, n) => {
   const symbol = p.symbolId ? p.bound.symbols.get(p.symbolId) : null;
   const type = p.bound.tokenTypes.get(p.tokenIndex);
   const target = symbol
-    ? `${symbol.kind} \`${symbol.location.fileId}:${lineOf(symbol.location)}\` — \`${snippet(symbol.location)}\``
+    ? `${symbol.kind} \`${symbol.location.fileId}:${lineOf(p, symbol.location)}\` — \`${snippet(p, symbol.location)}\``
     : "**미해석**";
-  return `| ${n + 1} | \`${useLoc.fileId}:${lineOf(useLoc)}\`${viaMacro} — \`${snippet(useLoc)}\` | \`${t.text}\` | ${target} | ${type ? `\`${typeToString(type)}\`` : ""} |  |`;
+  return `| ${n + 1} | \`${useLoc.fileId}:${lineOf(p, useLoc)}\`${viaMacro} — \`${snippet(p, useLoc)}\` | \`${t.text}\` | ${target} | ${type ? `\`${typeToString(type)}\`` : ""} |  |`;
 });
 
 const date = new Date().toISOString().slice(0, 10);

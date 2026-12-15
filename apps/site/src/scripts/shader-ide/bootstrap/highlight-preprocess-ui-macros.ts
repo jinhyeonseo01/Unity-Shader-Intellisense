@@ -112,7 +112,7 @@ export function createHighlightSettingsSwitch(
 
 type HighlightSectionId = typeof HIGHLIGHT_MACRO_SECTION_ORDER[number];
 
-// Sections fold (R6 step 2, 2026-12-01): "current context" starts open, the
+// Sections fold: "current context" starts open, the
 // others closed. What the user opens or closes lasts for the page; a search
 // opens every section with a match.
 const sectionOpenOverride = new Map<HighlightSectionId, boolean>();

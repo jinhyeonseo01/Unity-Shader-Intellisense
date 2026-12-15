@@ -8,10 +8,10 @@
 //   --adapter <core>         analyzer to evaluate (default: core; tools/checks/oracle/adapters)
 //   --write <path>           write the summary JSON (e.g. a baseline record)
 //   --thresholds [key]       fail when metrics fall below tools/checks/thresholds.json
-//                            (key: preprocessOracle by default, environmentOracle for R11)
+//                            (key: preprocessOracle by default, environmentOracle for rendering environments)
 //   --top <n>                number of worst files to print (default 15)
 //   --oracle <path>          oracle JSON (default: tools/checks/oracle/preprocess/oracle.json;
-//                            R11 environments: .../environment-oracle.json)
+//                            rendering environments: .../environment-oracle.json)
 //   --sources <dir>          read package sources from this folder instead of Packages/
 //                            (e.g. tools/oracle/unity-project/Library/PackageCache)
 //   --by-profile <files>     also print agreement per profile for files whose id

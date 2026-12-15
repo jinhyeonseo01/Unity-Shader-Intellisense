@@ -7,7 +7,7 @@
 //
 // Input : tools/oracle/unity-project/OracleOutput/raw/{index.json, **/*.hlsl}
 // Output: tools/checks/oracle/preprocess/oracle.json
-// R11 rendering environments (EnvironmentOracle.cs):
+// Rendering environments (EnvironmentOracle.cs):
 //   --raw environment-raw --out tools/checks/oracle/preprocess/environment-oracle.json
 //
 // How active lines are recovered: with line directives kept, Unity emits

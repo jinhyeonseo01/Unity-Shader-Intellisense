@@ -11,9 +11,9 @@
 
 ## 2. 색인 내용
 
-사이트 Index v5(`tools/build-index.mjs`, 사이트 `docs/architecture/ANALYSIS_AND_INDEX.md` §4)와 같은 생성 규칙을 쓰고, 확장에 필요한 것을 더한다.
+사이트 Index v6(`tools/build-index.mjs`, 사이트 `docs/architecture/ANALYSIS_AND_INDEX.md` §4)와 같은 생성 규칙을 쓰고, 확장에 필요한 것을 더한다.
 
-| 항목 | 사이트 v5 | 확장 |
+| 항목 | 사이트 v6 | 확장 |
 |---|---|---|
 | 파일 목록, 정적 include 간선 | 있음(`manifest.json`) | 같음. 논리 경로 ID |
 | 파일별 선언 심볼, 참조, occurrence | 있음(`units/`) | 같음 |

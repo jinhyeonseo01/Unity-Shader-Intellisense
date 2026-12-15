@@ -571,7 +571,7 @@ async function mountSingle(root: HTMLElement): Promise<void> {
   setWorkspaceSourceProvider(() =>
     listVirtualWorkspaceFiles(state.virtualWorkspace).map((file) => [file.fileId, String(file.source || "")]));
   // A file's profile: the selected keywords with the rendering
-  // environment (R11 profile tokens), and the host shader and pass chosen in
+  // environment (as profile tokens), and the host shader and pass chosen in
   // its analysis settings (stored only when the user picked one).
   setProfileProvider((fileId) => {
     const settings = state.analysisBridgeSettingsByFileId.get(fileId);
