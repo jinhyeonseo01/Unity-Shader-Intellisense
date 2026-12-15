@@ -8,6 +8,8 @@
 // - `commit` writes only what changed and is all-or-nothing, so a workspace
 //   never ends up half saved.
 // - Data a store cannot read is copied to a backup, never overwritten.
+// - Data of an older format is brought up to the current one when the store
+//   opens it and saved again in the current format (workspace-format.ts).
 // - W4: every workspace has a revision. A commit names the revision it was
 //   based on; when another tab saved in between, the store refuses the commit
 //   (`WorkspaceConflictError`) instead of overwriting that tab's work.
@@ -16,6 +18,8 @@
 // transactions. localStorage (the format used before) is the fallback when
 // IndexedDB cannot be opened, and is migrated into IndexedDB once. A store
 // over the real disk can take the same interface in the IDE version.
+
+import { isReadableWorkspaceFormat, migrateWorkspace, WORKSPACE_FORMAT_VERSION } from "./workspace-format";
 
 export type StoredWorkspaceMeta = {
   id: string;
@@ -132,11 +136,38 @@ export function storedWorkspaceMetaKey(meta: StoredWorkspaceMeta): string {
   ]);
 }
 
-// The localStorage format (versions 1–3): one JSON value per site version,
-// either a collection of workspaces or, before workspaces existed, one tree.
-export const LEGACY_WORKSPACE_FORMAT_VERSION = 3;
+// One workspace of `format` (settings with its files inside), brought up to
+// the current format and read. Null when it cannot be: the caller backs it up
+// as it was.
+function readWorkspaceOfFormat(format: number, record: unknown): StoredWorkspace | null {
+  if (!record || typeof record !== "object") return null;
+  const files = (record as { files?: unknown }).files ?? [];
+  if (!Array.isArray(files)) return null;
+  const workspace = format === WORKSPACE_FORMAT_VERSION
+    ? { ...record, files }
+    : migrateWorkspace(format, { ...record, files });
+  const meta = workspace ? readStoredWorkspaceMeta(workspace) : null;
+  if (!workspace || !meta) return null;
+  const storedFiles: StoredWorkspaceFile[] = [];
+  for (const rawFile of workspace.files) {
+    const file = readStoredFile(rawFile);
+    if (!file) return null;
+    storedFiles.push(file);
+  }
+  return { ...meta, files: storedFiles };
+}
 
-export function parseLegacyWorkspaceCollection(raw: string): WorkspaceStoreContents | null {
+// The localStorage format: one JSON value, `{ version, activeWorkspaceId,
+// workspaces }`, each workspace its settings with its files inside.
+
+export type ParsedWorkspaceCollection = WorkspaceStoreContents & {
+  /** The format the value is in; when older than the current one, save it again. */
+  format: number;
+  /** Workspaces that could not be read, as they were, to back up. */
+  unreadable: unknown[];
+};
+
+export function parseWorkspaceCollection(raw: string): ParsedWorkspaceCollection | null {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
@@ -145,32 +176,22 @@ export function parseLegacyWorkspaceCollection(raw: string): WorkspaceStoreConte
   }
   if (!parsed || typeof parsed !== "object") return null;
   const value = parsed as Record<string, unknown>;
-  const version = Number(value.version);
-  if (!Number.isFinite(version) || version < 1 || version > LEGACY_WORKSPACE_FORMAT_VERSION) return null;
-
-  const rawWorkspaces = Array.isArray(value.workspaces)
-    ? value.workspaces
-    : [{ ...value, id: "workspace-legacy", name: "" }];
+  const format = value.version;
+  if (!isReadableWorkspaceFormat(format) || !Array.isArray(value.workspaces)) return null;
   const workspaces: StoredWorkspace[] = [];
-  for (const rawWorkspace of rawWorkspaces) {
-    const meta = readStoredWorkspaceMeta(rawWorkspace);
-    const rawFiles = (rawWorkspace as { files?: unknown }).files ?? [];
-    if (!meta || !Array.isArray(rawFiles)) return null;
-    const files: StoredWorkspaceFile[] = [];
-    for (const rawFile of rawFiles) {
-      const file = readStoredFile(rawFile);
-      if (!file) return null;
-      files.push(file);
-    }
-    workspaces.push({ ...meta, files });
+  const unreadable: unknown[] = [];
+  for (const rawWorkspace of value.workspaces) {
+    const workspace = readWorkspaceOfFormat(format, rawWorkspace);
+    if (workspace) workspaces.push(workspace);
+    else unreadable.push(rawWorkspace);
   }
   const activeWorkspaceId = typeof value.activeWorkspaceId === "string" ? value.activeWorkspaceId : null;
-  return { activeWorkspaceId, workspaces };
+  return { activeWorkspaceId, workspaces, format, unreadable };
 }
 
-export function serializeLegacyWorkspaceCollection(contents: WorkspaceStoreContents): string {
+function serializeWorkspaceCollection(contents: WorkspaceStoreContents): string {
   return JSON.stringify({
-    version: LEGACY_WORKSPACE_FORMAT_VERSION,
+    version: WORKSPACE_FORMAT_VERSION,
     activeWorkspaceId: contents.activeWorkspaceId,
     workspaces: contents.workspaces,
   });
@@ -262,35 +283,51 @@ const BACKUP_KEY_SUFFIX = ":backup:";
 
 function createLocalStorageWorkspaceStore(storageKey: string): WorkspaceStore {
   let contents: WorkspaceStoreContents = { activeWorkspaceId: null, workspaces: [] };
+
+  // Keeps a copy of `raw` under its own key before anything overwrites it.
+  function backUp(storage: Storage | null, raw: string): void {
+    try {
+      storage?.setItem(`${storageKey}${BACKUP_KEY_SUFFIX}${new Date().toISOString()}`, raw);
+    } catch {
+      // No room for the copy: leave the original where it is and save nothing over it.
+      throw new Error("local-storage store: unreadable data could not be backed up");
+    }
+  }
+
   return {
     kind: "local-storage",
     async load() {
       const storage = localStorageOrNull();
       const raw = storage?.getItem(storageKey) ?? null;
       if (raw === null) return { ...contents, backedUp: 0 };
-      const parsed = parseLegacyWorkspaceCollection(raw);
-      if (parsed) {
-        contents = parsed;
-        return { ...cloneContents(parsed), backedUp: 0 };
+      const parsed = parseWorkspaceCollection(raw);
+      if (!parsed) {
+        backUp(storage, raw);
+        return { ...contents, backedUp: 1 };
       }
-      // Unreadable: keep a copy under its own key before anything overwrites it.
-      try {
-        storage?.setItem(`${storageKey}${BACKUP_KEY_SUFFIX}${new Date().toISOString()}`, raw);
-      } catch {
-        // No room for the copy: leave the original where it is and save nothing over it.
-        throw new Error("local-storage store: unreadable data could not be backed up");
+      if (parsed.unreadable.length > 0) backUp(storage, raw);
+      if (parsed.unreadable.length > 0 || parsed.format < WORKSPACE_FORMAT_VERSION) {
+        // Saved again at once in the current format, so the format steps run only once.
+        try {
+          storage?.setItem(storageKey, serializeWorkspaceCollection(parsed));
+        } catch {
+          // No room: the next commit writes the current format instead.
+        }
       }
-      return { ...contents, backedUp: 1 };
+      contents = cloneContents(parsed);
+      return { ...cloneContents(parsed), backedUp: parsed.unreadable.length };
     },
     async commit(change) {
       const storage = localStorageOrNull();
       if (!storage) throw new Error("local-storage store: unavailable");
       // Another tab may have saved since: start from what the key holds now.
       const raw = storage.getItem(storageKey);
-      const current = raw === null ? { activeWorkspaceId: null, workspaces: [] } : parseLegacyWorkspaceCollection(raw);
-      if (!current) throw new Error("local-storage store: saved data became unreadable");
-      const next = applyWorkspaceStoreChange(current, change);
-      storage.setItem(storageKey, serializeLegacyWorkspaceCollection(next));
+      const parsed = raw === null ? null : parseWorkspaceCollection(raw);
+      if (raw !== null && (!parsed || parsed.unreadable.length > 0)) {
+        throw new Error("local-storage store: saved data became unreadable");
+      }
+      const next = applyWorkspaceStoreChange(parsed ?? { activeWorkspaceId: null, workspaces: [] }, change);
+      storage.setItem(storageKey, serializeWorkspaceCollection(next));
       contents = next;
     },
     async listBackups() {
@@ -314,15 +351,27 @@ function createLocalStorageWorkspaceStore(storageKey: string): WorkspaceStore {
 // ---------------------------------------------------------------------------
 // IndexedDB.
 
-// Raise when the object stores change, and add a step to `upgradeDatabase`.
-const DATABASE_VERSION = 1;
+// IndexedDB came in at workspace format 3, as database version 1, and its
+// version rises with the format. So data of an older format always meets an
+// upgrade: it runs before any tab reads, has the database to itself, and
+// first closes the connections of tabs of the older site (they close on
+// `versionchange`), which would otherwise write the old format again. A change
+// to the object stores is a format step too, with its own step in
+// `upgradeDatabase`.
+const FIRST_DATABASE_FORMAT = 3;
+const DATABASE_VERSION = WORKSPACE_FORMAT_VERSION - FIRST_DATABASE_FORMAT + 1;
 const WORKSPACES = "workspaces";
 const FILES = "files";
 const SETTINGS = "settings";
 const BACKUPS = "backups";
 const ACTIVE_WORKSPACE_KEY = "activeWorkspaceId";
 
-function upgradeDatabase(db: IDBDatabase, oldVersion: number): void {
+function upgradeDatabase(
+  db: IDBDatabase,
+  transaction: IDBTransaction,
+  oldVersion: number,
+  onBackedUp: (count: number) => void,
+): void {
   // Each step runs once, in order, for a database older than it.
   if (oldVersion < 1) {
     db.createObjectStore(WORKSPACES, { keyPath: "id" });
@@ -330,6 +379,48 @@ function upgradeDatabase(db: IDBDatabase, oldVersion: number): void {
     db.createObjectStore(SETTINGS);
     db.createObjectStore(BACKUPS, { autoIncrement: true });
   }
+  // A database that already held workspaces is brought up to the current format.
+  if (oldVersion >= 1) migrateDatabase(transaction, oldVersion - 1 + FIRST_DATABASE_FORMAT, onBackedUp);
+}
+
+// Rewrites every workspace of `format` in the current format, inside the
+// upgrade's transaction: all of it is written, or none. A workspace record that
+// is not an object is left alone; `readDatabase` backs it up with its files.
+function migrateDatabase(transaction: IDBTransaction, format: number, onBackedUp: (count: number) => void): void {
+  const workspaceStore = transaction.objectStore(WORKSPACES);
+  const fileStore = transaction.objectStore(FILES);
+  const keysRequest = workspaceStore.getAllKeys();
+  const workspacesRequest = workspaceStore.getAll();
+  const filesRequest = fileStore.getAll();
+  // Requests of one transaction complete in the order they were made.
+  filesRequest.onsuccess = () => {
+    const filesByWorkspace = new Map<unknown, unknown[]>();
+    for (const file of filesRequest.result) {
+      const workspaceId = (file as { workspaceId?: unknown } | null)?.workspaceId;
+      const files = filesByWorkspace.get(workspaceId);
+      if (files) files.push(file);
+      else filesByWorkspace.set(workspaceId, [file]);
+    }
+    const savedAt = new Date().toISOString();
+    let backedUp = 0;
+    workspacesRequest.result.forEach((record, index) => {
+      if (!record || typeof record !== "object") return;
+      const key = keysRequest.result[index];
+      const original = { ...record, files: filesByWorkspace.get(key) ?? [] };
+      const workspace = readWorkspaceOfFormat(format, original);
+      workspaceStore.delete(key);
+      fileStore.delete(IDBKeyRange.bound([key], [key, []]));
+      if (workspace) {
+        const { files, ...meta } = workspace;
+        workspaceStore.put(meta);
+        for (const file of files) fileStore.put({ workspaceId: meta.id, ...file });
+      } else {
+        transaction.objectStore(BACKUPS).add({ savedAt, reason: `workspace of format ${format} that could not be migrated`, data: original });
+        backedUp += 1;
+      }
+    });
+    onBackedUp(backedUp);
+  };
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -347,15 +438,22 @@ function transactionDone(transaction: IDBTransaction): Promise<void> {
   });
 }
 
-function openDatabase(name: string): Promise<IDBDatabase> {
+// `backedUp`: workspaces the upgrade could not bring up to the current format.
+function openDatabase(name: string): Promise<{ db: IDBDatabase; backedUp: number }> {
   return new Promise((resolve, reject) => {
+    let backedUp = 0;
     const request = indexedDB.open(name, DATABASE_VERSION);
-    request.onupgradeneeded = (event) => upgradeDatabase(request.result, event.oldVersion);
+    request.onupgradeneeded = (event) => upgradeDatabase(
+      request.result,
+      request.transaction as IDBTransaction,
+      event.oldVersion,
+      (count) => { backedUp = count; },
+    );
     request.onsuccess = () => {
       const db = request.result;
       // A newer version of the site in another tab needs this connection closed to upgrade.
       db.onversionchange = () => db.close();
-      resolve(db);
+      resolve({ db, backedUp });
     };
     request.onerror = () => reject(request.error);
     request.onblocked = () => reject(new Error("indexeddb: upgrade blocked by another tab"));
@@ -446,7 +544,7 @@ async function migrateFromLocalStorage(db: IDBDatabase, legacyKey: string, datab
   const storage = localStorageOrNull();
   const raw = storage?.getItem(legacyKey) ?? null;
   if (raw === null) return 0;
-  const parsed = databaseIsEmpty ? parseLegacyWorkspaceCollection(raw) : null;
+  const parsed = databaseIsEmpty ? parseWorkspaceCollection(raw) : null;
   if (parsed) {
     await writeChange(db, {
       expectedRevisions: Object.fromEntries(parsed.workspaces.map((workspace) => [workspace.id, null])),
@@ -457,7 +555,8 @@ async function migrateFromLocalStorage(db: IDBDatabase, legacyKey: string, datab
         workspace.files.map((file) => ({ workspaceId: workspace.id, ...file }))),
       deleteFiles: [],
     });
-  } else {
+  }
+  if (!parsed || parsed.unreadable.length > 0) {
     const transaction = db.transaction([BACKUPS], "readwrite");
     const done = transactionDone(transaction);
     transaction.objectStore(BACKUPS).add({
@@ -470,11 +569,15 @@ async function migrateFromLocalStorage(db: IDBDatabase, legacyKey: string, datab
   // Only once the data is safely in IndexedDB.
   storage?.removeItem(legacyKey);
   // Only unreadable data is reported; leftovers of an old tab are kept quietly.
-  return parsed || !databaseIsEmpty ? 0 : 1;
+  if (!databaseIsEmpty) return 0;
+  return parsed ? parsed.unreadable.length : 1;
 }
 
 async function createIndexedDbWorkspaceStore(storageKey: string): Promise<WorkspaceStore> {
-  const db = await openDatabase(storageKey);
+  const opened = await openDatabase(storageKey);
+  const { db } = opened;
+  // Reported by the first load only.
+  let upgradeBackedUp = opened.backedUp;
   return {
     kind: "indexeddb",
     async load() {
@@ -483,7 +586,8 @@ async function createIndexedDbWorkspaceStore(storageKey: string): Promise<Worksp
       const migratedBackups = await migrateFromLocalStorage(db, storageKey, databaseIsEmpty);
       // Read again only when the move may have filled the database.
       const contents = databaseIsEmpty ? await readDatabase(db) : current;
-      const backedUp = current.backedUp + (databaseIsEmpty ? contents.backedUp : 0) + migratedBackups;
+      const backedUp = current.backedUp + (databaseIsEmpty ? contents.backedUp : 0) + migratedBackups + upgradeBackedUp;
+      upgradeBackedUp = 0;
       return { ...contents, backedUp };
     },
     commit: (change) => writeChange(db, change),
