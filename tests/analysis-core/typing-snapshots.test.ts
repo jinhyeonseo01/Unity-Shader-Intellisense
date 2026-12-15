@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { SourceFile } from "../../src/analysis-core/text/source-file";
 import { preprocess } from "../../src/analysis-core/preprocess/preprocessor";
 import { UnitServices } from "../../src/analysis-core/services/services";
+import { parseShaderLab } from "../../src/analysis-core/shaderlab/shaderlab-parser";
 
 // Code being typed is broken at almost every keystroke. Each test types a
 // declaration one character at a time between others and checks, at every
@@ -87,4 +88,43 @@ test("typing a call statement inside an existing function keeps the rest", () =>
     const lost = [...KEPT, "Shade2"].filter((name) => !globals.has(name));
     assert.deepEqual(lost, [], `after typing ${JSON.stringify(body.slice(0, k))}`);
   }
+});
+
+test("typing a ShaderLab pass keeps the properties and passes before it", () => {
+  const head = `Shader "Check/Typing"
+{
+    Properties
+    {
+        _BaseColor ("Color", Color) = (1, 1, 1, 1)
+        [Toggle(_ALPHATEST_ON)] _AlphaClip ("Alpha Clip", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" }
+        Pass { Name "First" }
+`;
+  const pass = `        Pass
+        {
+            Name "Second"
+            Tags { "LightMode" = "UniversalForward" }
+            ZWrite [_ZWrite] Cull Off
+            Stencil { Ref 1 Comp Equal }
+            HLSLPROGRAM
+            #pragma vertex vert
+            ENDHLSL
+        }
+`;
+  const tail = `    }
+    SubShader { Pass { Name "Later" } }
+    Fallback "Hidden/Universal Render Pipeline/FallbackError"
+}
+`;
+  for (let k = 0; k <= pass.length; k += 1) {
+    const doc = parseShaderLab(new SourceFile("t.shader", head + pass.slice(0, k) + tail));
+    const kept = [doc.name, doc.properties.map((p) => p.name).join(","), doc.subShaders[0]?.tags[0]?.value, doc.subShaders[0]?.passes[0]?.name];
+    assert.deepEqual(kept, ["Check/Typing", "_BaseColor,_AlphaClip", "UniversalPipeline", "First"], `after typing ${JSON.stringify(pass.slice(0, k))}`);
+  }
+  const done = parseShaderLab(new SourceFile("t.shader", head + pass + tail));
+  assert.deepEqual(done.subShaders.map((sub) => sub.passes.map((p) => p.name)), [["First", "Second"], ["Later"]]);
+  assert.deepEqual(done.errors, []);
 });

@@ -37,7 +37,7 @@ function dynamicBranchSegment(builtinConstants: readonly string[], dynamicKeywor
   return lines.length > 0 ? { file: new SourceFile(UNITY_GENERATED_FILE_ID, lines.map((l) => `${l}\n`).join("")) } : null;
 }
 import { preprocess, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
-import { scanShaderStructure, type ProgramBlock, type ShaderStructure } from "../shaderlab/shaderlab-structure";
+import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 
 // Defines Unity injects, from tools/oracle (DefineProbe.cs, DefineProbeExtra.cs
 // -> summarize-define-probe.mjs). Nothing below is
@@ -239,7 +239,7 @@ function pragmaDefines(platformId: UnityPlatformId | undefined, pragma: string):
 
 export type PassUnitInput = {
   file: SourceFile;
-  structure?: ShaderStructure;
+  structure?: ShaderDocument;
   subShaderIndex: number;
   passIndex: number;
   platform: UnityPlatformId;
@@ -278,7 +278,7 @@ export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLAT
   return unityPredefines({ platform, stage: "fragment", shaderTarget: 45, settings });
 }
 
-export function passSegments(file: SourceFile, structure: ShaderStructure, subShaderIndex: number, passIndex: number): Segment[] | null {
+export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number): Segment[] | null {
   const sub = structure.subShaders[subShaderIndex];
   const pass = sub?.passes[passIndex];
   if (!pass || !pass.program) return null;
@@ -288,7 +288,7 @@ export function passSegments(file: SourceFile, structure: ShaderStructure, subSh
 
 // The program blocks a pass compiles, in order: the Shader's and its
 // SubShader's include blocks, its own include blocks, then its program.
-function passBlocks(structure: ShaderStructure, sub: ShaderStructure["subShaders"][number], pass: ShaderStructure["subShaders"][number]["passes"][number]): ProgramBlock[] {
+function passBlocks(structure: ShaderDocument, sub: ShaderDocument["subShaders"][number], pass: ShaderDocument["subShaders"][number]["passes"][number]): ProgramBlock[] {
   return [...structure.includes, ...sub.includes, ...pass.includes, ...(pass.program ? [pass.program] : [])];
 }
 
@@ -303,14 +303,14 @@ export const passKey = (pass: PassId): string => `${pass.subShader}.${pass.pass}
  * Forward pass (by LightMode or name), the pass a material draws with, else
  * the first pass with a program, as Unity prefers the first SubShader.
  */
-export function defaultViewPass(structure: ShaderStructure): PassId | null {
+export function defaultViewPass(structure: ShaderDocument): PassId | null {
   const passes = structure.subShaders.flatMap((sub) => sub.passes.filter((p) => p.program).map((p) => ({ sub, p })));
   const pick = passes.find(({ p }) => /forward/i.test(`${p.lightMode ?? ""} ${p.name ?? ""}`)) ?? passes[0];
   return pick ? { subShader: pick.sub.index, pass: pick.p.index } : null;
 }
 
 /** `view` when it is a pass of `structure` with a program, else the auto pass (`defaultViewPass`). */
-export function viewPassOf(structure: ShaderStructure, view: PassId | null): PassId | null {
+export function viewPassOf(structure: ShaderDocument, view: PassId | null): PassId | null {
   const valid = view && structure.subShaders[view.subShader]?.passes[view.pass]?.program;
   return valid ? view : defaultViewPass(structure);
 }
@@ -326,7 +326,7 @@ export function viewPassOf(structure: ShaderStructure, view: PassId | null): Pas
  * pass (`defaultViewPass`).
  * ShaderLab lines have no owner.
  */
-export function shaderLineOwners(structure: ShaderStructure, view: PassId | null): Map<number, string> {
+export function shaderLineOwners(structure: ShaderDocument, view: PassId | null): Map<number, string> {
   const owners = new Map<number, string>();
   const viewKey = passKey(viewPassOf(structure, view) ?? { subShader: -1, pass: -1 });
   for (const sub of structure.subShaders) {
@@ -486,7 +486,7 @@ export function effectiveKeywords(facts: Pick<PragmaFacts, "keywordGroups">, req
 }
 
 export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessResult; facts: PragmaFacts } | null {
-  const structure = input.structure ?? scanShaderStructure(input.file);
+  const structure = input.structure ?? parseShaderLab(input.file);
   const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex);
   if (!segments) return null;
   const base = (shaderTarget: number): Record<string, string> => ({

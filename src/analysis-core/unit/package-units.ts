@@ -5,7 +5,7 @@
 // and the index view of the default profile come from the same units.
 
 import { SourceFile } from "../text/source-file";
-import { scanShaderStructure } from "../shaderlab/shaderlab-structure";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { passListLabel, shaderStructureOutline } from "../shaderlab/shaderlab-outline";
 import type { UnitServices } from "../services/services";
 import { defaultHost, type HostPass } from "./host-bridge";
@@ -61,7 +61,7 @@ export class PackageUnits {
   async passes(fileId: string): Promise<PassRef[]> {
     const text = await this.analyzer.sourceText(fileId);
     if (text === null) return [];
-    return scanShaderStructure(new SourceFile(fileId, text)).subShaders.flatMap((sub) =>
+    return parseShaderLab(new SourceFile(fileId, text)).subShaders.flatMap((sub) =>
       sub.passes.flatMap((pass) => (pass.program
         ? [{ subShader: sub.index, pass: pass.index, startLine: pass.program.startLine, endLine: pass.program.endLine }]
         : [])));
@@ -76,7 +76,7 @@ export class PackageUnits {
     const text = await this.analyzer.sourceText(shader);
     if (text === null) return [];
     const file = new SourceFile(shader, text);
-    const structure = scanShaderStructure(file);
+    const structure = parseShaderLab(file);
     const outline = new Map(shaderStructureOutline(file, structure).map((row) => [row.symbolId, row]));
     const choices: HostPassChoice[] = [];
     for (const sub of structure.subShaders) {
@@ -154,7 +154,7 @@ export class PackageUnits {
  * view pass.
  */
 export function lineOwner(file: SourceFile, line: number, view: PassId | null): string | null {
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   const fallback = viewPassOf(structure, view);
   return shaderLineOwners(structure, view).get(line) ?? (fallback ? passKey(fallback) : null);
 }
@@ -168,7 +168,7 @@ export type ViewPassChoice = PassId & { label: string };
  * when it is one of them, else the auto pass.
  */
 export function shaderViewPass(file: SourceFile, view: PassId | null): { choices: ViewPassChoice[]; auto: PassId | null; active: PassId | null } {
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   const outline = new Map(shaderStructureOutline(file, structure).map((row) => [row.symbolId, row]));
   const choices: ViewPassChoice[] = structure.subShaders.flatMap((sub) => sub.passes.filter((pass) => pass.program).map((pass) => {
     const name = outline.get(`${file.fileId}#pass:${sub.index}.${pass.index}`)?.name ?? pass.name ?? `Pass ${pass.index}`;

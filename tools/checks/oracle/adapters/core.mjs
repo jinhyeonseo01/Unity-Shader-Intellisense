@@ -10,7 +10,7 @@ export async function createAdapter({ repoRoot, readSource }) {
   const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
   const { SourceFile } = await core("text/source-file.ts");
   const { createIncludeResolver } = await core("preprocess/include-resolver.ts");
-  const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+  const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
   const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords, unityPlatformDefines } = await core("unit/unity-pass-unit.ts");
 
   const files = new Map();
@@ -33,7 +33,7 @@ export async function createAdapter({ repoRoot, readSource }) {
       else if (entry.name.endsWith(".shader")) {
         const fileId = `<URP>/Shaders/${path.relative(urpShaders, abs).replace(/\\/g, "/")}`;
         const file = loadFile(fileId);
-        const structure = scanShaderStructure(file);
+        const structure = parseShaderLab(file);
         if (structure.name) shaderByName.set(structure.name, { file, structure });
       }
     }
@@ -46,7 +46,7 @@ export async function createAdapter({ repoRoot, readSource }) {
     if (!shader || seen.has(name)) return [];
     seen.add(name);
     const own = shader.structure.subShaders.map((_, index) => ({ shader, index }));
-    const fallback = [...shader.structure.fallbacks].reverse().find((f) => shaderByName.has(f));
+    const fallback = [...shader.structure.fallbacks].reverse().map((f) => f.name).find((name) => name !== null && shaderByName.has(name));
     return fallback ? [...own, ...subShaderChain(fallback, seen)] : own;
   };
 

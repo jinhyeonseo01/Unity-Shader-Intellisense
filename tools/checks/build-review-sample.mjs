@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
 const { parseHlsl } = await core("hlsl/parser.ts");
 const { bindUnit } = await core("bind/binder.ts");
@@ -43,7 +43,7 @@ const SHADERS = ["Lit.shader", "SimpleLit.shader", "Unlit.shader", "ComplexLit.s
 const pool = [];
 for (const name of SHADERS) {
   const file = load(`<URP>/Shaders/${name}`);
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   const unit = preprocessUnityPass({ file, structure, subShaderIndex: 0, passIndex: 0, platform: "d3d", stage: "fragment", keywords: [], resolveInclude, loadFile: load });
   const tokens = unit.result.tokens;
   const bound = bindUnit(parseHlsl(tokens), tokens);

@@ -8,7 +8,7 @@
 // for a stable, focused context; ties break on shader path and pass index.
 
 import type { SourceFile } from "../text/source-file";
-import { scanShaderStructure } from "../shaderlab/shaderlab-structure";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { analysisHostRank } from "./builtin-hosts";
 import { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, type UnityPlatformId } from "./unity-pass-unit";
 
@@ -32,7 +32,7 @@ export function buildHostIndex(params: {
   for (const shaderFileId of params.shaderFileIds) {
     const file = params.loadFile(shaderFileId);
     if (!file) continue;
-    const structure = scanShaderStructure(file);
+    const structure = parseShaderLab(file);
     for (const sub of structure.subShaders) {
       for (const pass of sub.passes) {
         if (!pass.program) continue;

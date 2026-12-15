@@ -4,7 +4,7 @@
 import type { UnitServices } from "../services/services";
 import type { Location } from "../preprocess/preprocessor";
 import type { SourceFile } from "../text/source-file";
-import { scanShaderStructure } from "../shaderlab/shaderlab-structure";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { shaderStructureOutline } from "../shaderlab/shaderlab-outline";
 
 export type OutlineRow = { symbolId: string; kind: string; name: string; line: number; col: number; length: number };
@@ -32,7 +32,7 @@ export function addTopLevelSymbols(services: UnitServices, fileId: string, out: 
 
 /** Adds the SubShader / Pass rows of a .shader. */
 export function addShaderStructure(file: SourceFile, out: Map<string, OutlineRow>): void {
-  for (const row of shaderStructureOutline(file, scanShaderStructure(file))) out.set(`${row.line}:${row.kind}`, row);
+  for (const row of shaderStructureOutline(file, parseShaderLab(file))) out.set(`${row.line}:${row.kind}`, row);
 }
 
 export const sortedRows = (out: Map<string, OutlineRow>): OutlineRow[] => [...out.values()].sort((a, b) => a.line - b.line || a.col - b.col);

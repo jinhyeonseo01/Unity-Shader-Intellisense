@@ -30,6 +30,7 @@
     "check:environment-oracle": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-oracle.mjs --adapter core --oracle tools/checks/oracle/preprocess/environment-oracle.json --top 6 --thresholds environmentOracle",
     "oracle:build": "node tools/oracle/build-preprocess-oracle.mjs",
     "oracle:templates": "node --import ./tools/_lib/ts-register.mjs tools/oracle/compile-templates.mjs",
+    "oracle:shaderlab": "node tools/oracle/shaderlab-oracle.mjs",
     "check:core-preprocess": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-core-preprocess-all.mjs",
     "review:sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-review-sample.mjs",
     "check:host-bridge": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-host-bridge.mjs",

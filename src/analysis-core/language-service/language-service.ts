@@ -16,7 +16,7 @@ import { parseKeywordGroups, type KeywordGroup } from "../profile/build-profile"
 import type { HoverInfo, UnitServices } from "../services/services";
 import { fileViewFromUnits, type FileView } from "../services/file-view";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
-import { scanShaderStructure } from "../shaderlab/shaderlab-structure";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SourceFile } from "../text/source-file";
 import { PackageUnits, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../unit/package-units";
 import { passKey, type PassId } from "../unit/unity-pass-unit";
@@ -261,7 +261,7 @@ export class LanguageService {
     const document = this.documents.get(fileId)!;
     const cached = this.programs.get(fileId);
     if (cached?.version === document.version) return cached.passes;
-    const passes = scanShaderStructure(new SourceFile(fileId, document.text)).subShaders
+    const passes = parseShaderLab(new SourceFile(fileId, document.text)).subShaders
       .flatMap((sub) => sub.passes.flatMap((pass) => (pass.program ? [{ key: passKey({ subShader: sub.index, pass: pass.index }), startLine: pass.program.startLine }] : [])));
     this.programs.set(fileId, { version: document.version, passes });
     return passes;

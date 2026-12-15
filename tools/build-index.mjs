@@ -47,7 +47,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
 const { INCLUDE_LINE_RE, PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { shaderStructureOutline } = await core("shaderlab/shaderlab-outline.ts");
 const { passKey, preprocessUnityPass, shaderLineOwners, standaloneSegments, standaloneDefines } = await core("unit/unity-pass-unit.ts");
 const { defaultHost } = await core("unit/host-bridge.ts");
@@ -117,7 +117,7 @@ function extractFile(fileId, services, isDefault) {
   const file = load(fileId);
   const { tokens, inactiveRanges, droppedArgs, files } = services.unit.result;
   const { bound, macros, pass } = services.unit;
-  const owners = pass && fileId.endsWith(".shader") ? shaderLineOwners(scanShaderStructure(file), null) : null;
+  const owners = pass && fileId.endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
   const owned = (line) => !owners || (owners.get(line) ?? passKey(pass)) === passKey(pass);
   const symbols = [];
   for (const s of bound.symbols.values()) {
@@ -200,7 +200,7 @@ function analyzeUnitTask(task, { profileKeywords }) {
   let label;
   if (task.kind === "pass") {
     const file = load(task.shaderFileId);
-    const structure = scanShaderStructure(file);
+    const structure = parseShaderLab(file);
     analyzeWith = (keywords) => preprocessUnityPass({ file, structure, subShaderIndex: task.subShaderIndex, passIndex: task.passIndex, platform: "d3d", stage: "fragment", keywords, resolveInclude, loadFile: load });
     label = task.key;
     const pass = { subShader: task.subShaderIndex, pass: task.passIndex };
@@ -241,7 +241,7 @@ const keywordInfo = new Map(); // keyword -> { directives: Set, shaders: Set, sa
 // only: not package files).
 for (const shaderFileId of [...fileIds.filter((id) => id.endsWith(".shader")), ...ANALYSIS_HOST_FILE_IDS]) {
   const file = load(shaderFileId);
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   for (const sub of structure.subShaders) {
     for (const pass of sub.passes) {
       if (!pass.program) continue;
