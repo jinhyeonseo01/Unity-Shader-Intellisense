@@ -4,6 +4,7 @@ import type {
 } from "../types";
 import type { FileView } from "../../../analysis-core/services/file-view";
 import type { KeywordContextGroup } from "../../../analysis-core/language-service/language-service";
+import type { Diagnostic } from "../../../analysis-core/language-service/diagnostics";
 import type { PassId } from "./index-v5-bridge";
 import type { SideViewController } from "../ui/side-views";
 import type { SemanticToken } from "../../../analysis-core/services/semantic-tokens";
@@ -255,7 +256,5 @@ export type ViewerAppliedFileView = {
   profileKey: string; // index-v5-bridge profileKey(fileId): keywords and host
   source: "index" | "analysis";
   // Workspace files: diagnostics of the same analysis; package files: none.
-  diagnostics: ViewerFileViewDiagnostic[];
+  diagnostics: Diagnostic[];
 };
-
-export type ViewerFileViewDiagnostic = { severity: string; code: string; message: string; line: number; col: number; endLine: number; endCol: number };

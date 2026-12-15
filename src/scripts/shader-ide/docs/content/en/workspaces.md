@@ -84,6 +84,10 @@ Files on the Shaders page are read-only. Right-click a tab or a file in the list
 - Include package files with the same path as in Unity: `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"`.
 - Between workspace files, use a relative path (`#include "ToonLighting.hlsl"`, `"../Common.hlsl"`) or an `Assets/...` path. **Copy Relative Path** in the tree gives you the exact path.
 
+## Problems and quick fixes
+
+While you edit, the editor underlines problems in the file: red for code Unity's compiler rejects (an unknown type, a constructor with the wrong number of components, a call no overload takes, a swizzle the type does not have), yellow for warnings (a name the file's includes do not declare, a vector silently cut to fewer components). Hover the underline to read it. Some come with a fix: **Quick Fix…** in the hover, or the lightbulb at the start of the line. C# habits such as `Vector3`, `Mathf.Lerp` and `new float3(...)` are fixed to their HLSL form.
+
 ## Exporting and loading a ZIP
 
 - **Export ZIP** (explorer **⋯** menu): downloads the whole workspace as a ZIP. Paths in the ZIP leave out `Assets/`.

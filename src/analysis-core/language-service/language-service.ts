@@ -22,7 +22,7 @@ import { PackageUnits, lineOwner, shaderViewPass, type AnalysisHost, type Packag
 import { passKey, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { completionsAt, type CompletionItem } from "./completion";
-import { addUnitDiagnostics, type DiagnosticRow } from "./diagnostics";
+import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
@@ -34,7 +34,7 @@ export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | n
 
 export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
-export type FileViewAnswer = FileView & { diagnostics?: DiagnosticRow[] };
+export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 export type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
 export type KeywordContext = { keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] };
 export type HostChoice = PassId & { label: string };
@@ -157,7 +157,7 @@ export class LanguageService {
     if (!units) return null;
     const view = fileViewFromUnits(units, fileId, viewOf(fileId, profile));
     if (!this.documents.has(fileId)) return view;
-    const diagnostics: DiagnosticRow[] = [];
+    const diagnostics: Diagnostic[] = [];
     const seen = new Set<string>();
     for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
     return { ...view, diagnostics };

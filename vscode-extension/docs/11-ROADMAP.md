@@ -69,6 +69,8 @@
 
 순서: 0a → 0b → 0c·0d(자동 완성과 진단이 언어 서비스에 들어가므로 0b 뒤) → 0e + 0f. 0e와 0f는 색인 형식을 함께 바꾸므로 v6 한 번으로 묶어 내보낸다. 0g는 0h 전 아무 때나. 0h는 0a~0g가 모두 끝난 뒤(엔진의 공개 API가 정해진 뒤) 한다.
 
+0d에서 남긴 것: 02 §4.2의 `Light l = GetMainLight();`(include 없음)는 문장이 깨지지 않고 `Light`가 모르는 타입(`HLSL_UNKNOWN_TYPE`), `GetMainLight`가 미해결(`HLSL_UNRESOLVED`)로 나온다. 어느 파일이 선언하는지 알아야 하는 `HLSL_NOT_INCLUDED`와 include 추가 수정은 프로젝트 색인(09)과 함께 1단계에서 한다.
+
 ## 1. MVP: 언어 서버와 클라이언트
 
 | 작업 | 문서 | 규모 | 완료 기준 |

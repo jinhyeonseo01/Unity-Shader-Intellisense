@@ -2,8 +2,9 @@ import { isPackageFileId } from "../../../analysis-core/preprocess/include-resol
 import { encodeSemanticTokens } from "../../../analysis-core/services/semantic-tokens";
 import { inactiveRegionTokens, kindsOfResolvedNames } from "../../../analysis-core/services/file-view";
 import { indexFileView, indexGlobalNameKinds, indexRowsOfAllProfiles, profileKey, resolveProfile, workerFileView } from "./index-v5-bridge";
-import { getLiveModelForFile, getTrackedModelFileIds, getTrackedModelVersion } from "./model-registry";
-import type { RuntimeState, ViewerAppliedFileView, ViewerFileViewDiagnostic } from "./runtime-state";
+import { getLiveModelForFile, getTrackedModelFileIds, getTrackedModelVersion, toModelUri } from "./model-registry";
+import type { RuntimeState, ViewerAppliedFileView } from "./runtime-state";
+import type { Diagnostic } from "../../../analysis-core/language-service/diagnostics";
 import { traceRuntime } from "../runtime-trace";
 
 function clamp(value: number, min: number, max: number): number {
@@ -33,7 +34,7 @@ export function createFileViewController(state: RuntimeState) {
       ? await indexFileView(fileId)
       : await workerFileView(fileId, isPackageFileId(fileId) ? "" : String(model.getValue?.() ?? ""), profile);
     if (!view) return null;
-    const diagnostics = (view as { diagnostics?: ViewerFileViewDiagnostic[] }).diagnostics ?? [];
+    const diagnostics = (view as { diagnostics?: Diagnostic[] }).diagnostics ?? [];
     // Inactive-region tokens: other profiles' index rows, then
     // names (the file's own resolved names, then the package's globals).
     const text = String(model.getValue?.() ?? "");
@@ -210,5 +211,9 @@ export function applyDiagnosticMarkers(state: RuntimeState, fileId: string): voi
   state.monaco.editor.setModelMarkers(model, "shader-ide", applied.diagnostics.map((d) => ({
     severity: severityOf(d.severity), code: d.code, message: d.message,
     startLineNumber: d.line, startColumn: d.col, endLineNumber: d.endLine, endColumn: d.endCol,
+    relatedInformation: d.related?.map((r) => ({
+      resource: toModelUri(state.monaco, r.fileId), message: r.message,
+      startLineNumber: r.line, startColumn: r.col, endLineNumber: r.endLine, endColumn: r.endCol,
+    })),
   })));
 }

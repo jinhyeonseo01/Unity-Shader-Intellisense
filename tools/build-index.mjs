@@ -59,6 +59,7 @@ const { XREF_CHUNKS, xrefChunkOf, xrefChunkPath, encodeProfileMask } = await cor
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
 const { ROLE_CODE, inactiveSpanOf, inactiveSpanRow, ownedRuns } = await core("services/file-view.ts");
 const { scanMacroDeclarations, macroDeclarationTable, encodeMacroDeclarations } = await core("profile/macro-declarations.ts");
+const { addUnitDiagnostics } = await core("language-service/diagnostics.ts");
 
 // Fingerprint of the inputs as they are when the build starts.
 const { indexFingerprint, writeIndexStamp } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "index-build.mjs")).href);
@@ -165,7 +166,10 @@ function extractFile(fileId, services, isDefault) {
   };
 }
 
-/** One analysis: its first parse error's place (or null) and the rows of each file it covers. */
+/**
+ * One analysis: its first parse error's place (or null), for a pass its first
+ * HLSL error diagnostic's (or null), and the rows of each file it covers.
+ */
 function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
   const services = UnitServices.analyze(result, declarations, pass);
   const errors = services.unit.ast.errors;
@@ -175,7 +179,17 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
     const p = t ? result.files.get(t.fileId)?.positionOf(t.start) : null;
     parseError = `${errors[0].message} at ${t?.fileId ?? "?"}:${p?.line ?? "?"}`;
   }
-  return { label, parseError, files: fileIdsOfUnit.map((fileId) => extractFile(fileId, services, isDefault)) };
+  let diagnosticError = null;
+  for (const fileId of pass ? result.files.keys() : []) {
+    const out = [];
+    addUnitDiagnostics(services, fileId, out, new Set());
+    const error = out.find((d) => d.severity === "error" && d.code.startsWith("HLSL_"));
+    if (error) {
+      diagnosticError = `${error.code} ${error.message} at ${fileId}:${error.line}`;
+      break;
+    }
+  }
+  return { label, parseError, diagnosticError, files: fileIdsOfUnit.map((fileId) => extractFile(fileId, services, isDefault)) };
 }
 
 /** One unit: the default analysis, then one per keyword it toggles (`toggles`, by name). */
@@ -360,6 +374,13 @@ const recordParseError = (key, label, isPassUnit) => {
   parseErrors.set(key, [...(parseErrors.get(key) ?? []), label]);
   if (isPassUnit && !passParseErrors.has(key)) passParseErrors.set(key, label);
 };
+// Error diagnostics (language-service/diagnostics.ts) mean code HLSL
+// compilers reject, and package passes compile in Unity: one in a pass is an
+// analyzer gap and fails the build, like a parse error there.
+const passDiagnosticErrors = new Map(); // "code message at file:line" -> first pass unit label
+const recordDiagnosticError = (key, label) => {
+  if (key && !passDiagnosticErrors.has(key)) passDiagnosticErrors.set(key, label);
+};
 
 // Units in serial order: passes that analyze files, then standalone files
 // (.compute, .hlsl or .cginc no pass includes). A standalone file gets no
@@ -378,10 +399,12 @@ await runTasksInWorkers(import.meta.url, unitTasks, {
     const isPass = task.kind === "pass";
     const toggleBits = new Set(toggles.map((k) => profileBit.get(k)));
     recordParseError(base.parseError, base.label, isPass);
+    recordDiagnosticError(base.diagnosticError, base.label);
     if (isPass) analyzedUnits += 1;
     task.files.forEach((fileId, j) => accumulate(fileId, base.files[j], 0, toggleBits));
     toggles.forEach((keyword, k) => {
       recordParseError(variants[k].parseError, variants[k].label, isPass);
+      recordDiagnosticError(variants[k].diagnosticError, variants[k].label);
       profileAnalyses += 1;
       task.files.forEach((fileId, j) => accumulate(fileId, variants[k].files[j], profileBit.get(keyword)));
     });
@@ -534,6 +557,11 @@ if (parseErrors.size > 0) {
 if (passParseErrors.size > 0) {
   const places = [...passParseErrors].map(([place, label]) => `  ${place} (e.g. ${label})\n`).join("");
   process.stderr.write(`[build-index] error: parse errors in pass units (a .shader pass has its full Unity context, so each is an analyzer gap):\n${places}`);
+  process.exit(1);
+}
+if (passDiagnosticErrors.size > 0) {
+  const places = [...passDiagnosticErrors].map(([place, label]) => `  ${place} (e.g. ${label})\n`).join("");
+  process.stderr.write(`[build-index] error: error diagnostics in pass units (package passes compile in Unity, so each is an analyzer gap):\n${places}`);
   process.exit(1);
 }
 process.stdout.write(`[build-index] files=${fileIds.length} passUnits=${passList.length} analyzedUnits=${analyzedUnits} profiles=${profileKeywords.length + 1} profileAnalyses=${profileAnalyses} variantRows=${variantRows} symbols=${manifestFiles.reduce((n, f) => n + f.symbols, 0)} occurrences=${manifestFiles.reduce((n, f) => n + f.occurrences, 0)} xrefSymbols=${xref.size} outFiles=${fileCount(outDir)} bytes=${totalBytes(outDir)} (${Date.now() - started}ms) -> ${path.relative(repoRoot, outDir)}\n`);

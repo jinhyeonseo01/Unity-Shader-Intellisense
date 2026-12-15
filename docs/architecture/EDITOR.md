@@ -45,7 +45,7 @@ provider는 `bootstrap/monaco-provider-registry.ts`에 모여 있고, 모든 질
 | 시그니처 도움말 | — | 워커(호출의 오버로드와 이미 쓴 인자 타입) |
 | 자동 완성 | — | 워커: 위치의 문맥(멤버, 타입 자리, 선언 시작, 식)과 스코프 트리로 고른 후보와 정렬 순서(ANALYSIS_AND_INDEX.md §2) |
 | 아웃라인 | 지금 프로파일의 심볼, `.shader`는 SubShader·Pass 구조 | 같음 |
-| 진단(마커) | — | 파일 뷰의 진단 |
+| 진단(마커) | — | 파일 뷰의 진단(ANALYSIS_AND_INDEX.md §2). 오버로드 후보는 마커의 관련 위치. 진단의 수정은 빠른 수정(코드 액션, 줄 앞 전구·hover의 Quick Fix)이고, 적용한 파일 뷰가 모델의 지금 버전일 때만 낸다 |
 | 시맨틱 토큰·흐림 | [HIGHLIGHTING.md](HIGHLIGHTING.md) | 같음 |
 
 - Monaco 기본 "정의로 이동" 명령은 IDE 이동으로 돌려 보낸다(`monaco-editor-actions.ts`). 다른 파일이면 탭을 연다. Monaco 빌드에는 참조 검색 액션이 없다.

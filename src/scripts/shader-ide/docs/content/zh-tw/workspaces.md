@@ -84,6 +84,10 @@ Shaders 頁面中的檔案是唯讀的。在分頁或清單中的檔案上按右
 - 套件檔案用和 Unity 中相同的路徑 include：`#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"`。
 - 工作區檔案之間使用相對路徑（`#include "ToonLighting.hlsl"`、`"../Common.hlsl"`）或 `Assets/...` 路徑。檔案樹中的 **複製相對路徑** 可以取得準確的路徑。
 
+## 問題提示與快速修正
+
+編輯時，編輯器會在檔案中的問題下畫線：紅色表示 Unity 編譯器拒絕的程式碼（未知型別、分量數不對的建構、沒有相符多載的呼叫、型別沒有的 swizzle），黃色表示警告（所 include 的檔案都未宣告的名稱、被悄悄截掉分量的向量）。把滑鼠停在底線上即可查看內容。能修正的問題可透過懸停中的 **Quick Fix…** 或行首的燈泡修正。`Vector3`、`Mathf.Lerp`、`new float3(...)` 這類 C# 寫法會改成 HLSL 寫法。
+
 ## 匯出與載入 ZIP
 
 - **匯出 ZIP**（檔案總管的 **⋯** 選單）：把整個工作區下載為 ZIP。ZIP 中的路徑不含 `Assets/`。

@@ -70,6 +70,7 @@ export type Expr =
   | (Span & { kind: "Comma"; items: Expr[] })
   | (Span & { kind: "Error" });
 
-export type ParseError = { token: number; message: string };
+// `code`: set for an error that has its own diagnostic (a C# habit such as `new float3(...)`).
+export type ParseError = { token: number; message: string; code?: "csharpNew" };
 
 export type TranslationUnitAst = { decls: Decl[]; errors: ParseError[]; skippedTokens: number; tokenCount: number };

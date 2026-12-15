@@ -16,6 +16,7 @@ import type { Location, MacroDefinition, PPToken, PreprocessResult } from "../pr
 import type { Block, Decl, Expr, FunctionDecl, Param, Stmt, TranslationUnitAst, TypeRef, VarDecl } from "../hlsl/ast";
 import { T, OBJECT_TYPE_RE, commonType, conversionCost, isNumeric, parseNumericTypeName, typeToString, withBase, type Type } from "../types/type";
 import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
+import { isBuiltinTypeName } from "../hlsl/parser";
 import { declarationSymbolId, keywordSitesOfPragmaLine, type MacroDeclaration, type MacroDeclarationTable } from "../profile/macro-declarations";
 import { isAnalysisHost } from "../unit/builtin-hosts";
 
@@ -56,6 +57,20 @@ export type CallResolution = { token: number; symbolId: string | null; candidate
  */
 export type BindScope = { parent: number | null; first: number; last: number; symbols: string[] };
 
+/**
+ * A problem the binder found, as facts; language-service/diagnostics.ts words
+ * them. Tokens are unit token indices, `first`..`last` an expression's span.
+ * Each is a case HLSL compilers reject (or warn about, `truncation`) where
+ * every type involved is known: an unknown type never reports more.
+ */
+export type BindIssue =
+  | { kind: "unknownType"; token: number; name: string }
+  | { kind: "constructorArity"; first: number; last: number; type: Type; given: number; expected: number }
+  | { kind: "noOverload"; token: number; name: string; candidates: string[]; args: Type[] }
+  | { kind: "swizzle"; token: number; name: string; object: Type }
+  // `parenthesize`: a swizzle written after the value needs parentheses around it (`a + b`).
+  | { kind: "truncation"; first: number; last: number; from: Type; to: Type; parenthesize: boolean };
+
 export type BindResult = {
   symbols: Map<string, BoundSymbol>;
   occurrences: Occurrence[];
@@ -65,6 +80,7 @@ export type BindResult = {
   globals: ReadonlyMap<string, readonly BoundSymbol[]>; // the file scope at the end of the unit
   scopes: BindScope[];
   memberObjects: Map<number, Type>; // each member access's `.` token -> the type of the object before it
+  issues: BindIssue[];
 };
 
 export function tokenLocation(token: PPToken): Location {
@@ -120,6 +136,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
   const scopeTree: BindScope[] = [{ parent: null, first: 0, last: Math.max(0, tokens.length - 1), symbols: [] }];
   const scopeNodes: number[] = [0];
   const memberObjects = new Map<number, Type>();
+  const issues: BindIssue[] = [];
   const structFields = new Map<string, Map<string, BoundSymbol>>();
   const structMethods = new Map<string, BoundSymbol[]>();
 
@@ -196,11 +213,14 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     if (OBJECT_TYPE_RE.test(ref.name) || /^(RW|RasterizerOrdered)/.test(ref.name)) {
       return T.object(ref.name, args.filter((a): a is TypeRef => a.kind === "TypeRef").map(resolveTypeName));
     }
+    if (!isBuiltinTypeName(ref.name)) issues.push({ kind: "unknownType", token: ref.nameToken, name: ref.name });
     return T.unknown;
   };
 
   // ---- calls ----
-  const pickOverload = (candidates: BoundSymbol[], args: Type[]): { symbol: BoundSymbol | null; ambiguous: boolean } => {
+  // `matched`: some candidate takes these arguments (an unknown argument type
+  // converts to anything); otherwise `symbol` is a fallback by arity.
+  const pickOverload = (candidates: BoundSymbol[], args: Type[]): { symbol: BoundSymbol | null; ambiguous: boolean; matched: boolean } => {
     const viable: Array<{ symbol: BoundSymbol; costs: number[] }> = [];
     for (const c of candidates) {
       const p = c.params;
@@ -213,23 +233,34 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     if (viable.length === 0) {
       // fall back to arity-only match so navigation still works
       const byArity = candidates.filter((c) => c.params && args.length >= c.params.required && args.length <= c.params.types.length);
-      return { symbol: byArity[0] ?? null, ambiguous: byArity.length > 1 };
+      return { symbol: byArity[0] ?? null, ambiguous: byArity.length > 1, matched: false };
     }
     const better = (a: number[], b: number[]) => a.every((x, i) => x <= b[i]) && a.some((x, i) => x < b[i]);
-    const best = viable.filter((v) => !viable.some((w) => w !== v && better(w.costs, v.costs)));
+    const undominated = viable.filter((v) => !viable.some((w) => w !== v && better(w.costs, v.costs)));
+    // What that ranking leaves tied, HLSL compilers settle by the worst
+    // conversion: `PositivePow(float3, float)` takes the float3 overload (a
+    // splat) over the float one (a truncation).
+    const worst = (v: { costs: number[] }) => Math.max(0, ...v.costs);
+    const least = Math.min(...undominated.map(worst));
+    const best = undominated.filter((v) => worst(v) === least);
     // identical signatures (prototype + definition) are not ambiguity; the call
     // goes to the definition
     const distinct = new Set(best.map((b) => b.symbol.params!.types.map((t) => t.key).join(",")));
     const bodies = best.filter((b) => !b.symbol.prototype);
     const pool = bodies.length > 0 ? bodies : best;
     const definition = pool.find((b) => b.symbol.id.indexOf("~") < 0) ?? pool[pool.length - 1];
-    return { symbol: definition.symbol, ambiguous: distinct.size > 1 };
+    return { symbol: definition.symbol, ambiguous: distinct.size > 1, matched: true };
+  };
+
+  const noOverload = (token: number, name: string, functions: BoundSymbol[], args: Type[]) => {
+    issues.push({ kind: "noOverload", token, name, candidates: functions.filter((f) => !f.prototype).map((f) => f.id), args });
   };
 
   const resolveCall = (nameToken: number, name: string, candidates: BoundSymbol[] | null, args: Type[]): Type => {
     const functions = (candidates ?? []).filter((s) => s.kind === "function");
     if (functions.length > 0) {
-      const { symbol, ambiguous } = pickOverload(functions, args);
+      const { symbol, ambiguous, matched } = pickOverload(functions, args);
+      if (!matched) noOverload(nameToken, name, functions, args);
       calls.push({ token: nameToken, symbolId: symbol?.id ?? null, candidates: functions.length, ambiguous, intrinsic: false });
       if (symbol) {
         occurrences.push({ token: nameToken, symbolId: symbol.id, role: "call" });
@@ -266,7 +297,18 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       tokenTypes.set(token, swizzled);
       return swizzled;
     }
+    // Letters of a swizzle that this type does not have (`.w` of a float3) or that mix sets (`.xg`).
+    if (((t.k === "vector" || t.k === "scalar") && SWIZZLE_LETTERS.test(name)) || (t.k === "matrix" && MATRIX_SWIZZLE.test(name))) {
+      issues.push({ kind: "swizzle", token, name, object: t });
+    }
     return T.unknown;
+  };
+
+  // `to = from` drops components: a wider vector into a narrower one or a scalar.
+  const truncation = (from: Type, to: Type, value: Expr) => {
+    if (from.k === "vector" && ((to.k === "vector" && to.n < from.n) || to.k === "scalar")) {
+      issues.push({ kind: "truncation", first: value.first, last: value.last, from, to, parenthesize: !POSTFIX_KINDS.has(value.kind) });
+    }
   };
 
   const bindExpr = (expr: Expr | null, role: OccurrenceRole = "read"): Type => {
@@ -310,7 +352,16 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       }
       case "Constructor": {
         const type = typeOfRef(expr.type);
-        expr.args.forEach((a) => bindExpr(a));
+        const counts = expr.args.map((a) => componentCount(bindExpr(a)));
+        // Vectors and matrices take exactly their components. One argument
+        // may also be a scalar (splat) or a larger value (`float3x3(m4x4)`
+        // truncates); a scalar type is a function-style cast.
+        if ((type.k === "vector" || type.k === "matrix") && counts.every((c) => c !== null)) {
+          const expected = componentCount(type)!;
+          const given = counts.reduce((n, c) => n! + c!, 0)!;
+          const single = counts.length === 1 && (given === 1 || given > expected);
+          if (given !== expected && !single) issues.push({ kind: "constructorArity", first: expr.first, last: expr.last, type, given, expected });
+        }
         return type;
       }
       case "Member": {
@@ -339,7 +390,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       }
       case "Assign": {
         const t = bindExpr(expr.target, "write");
-        bindExpr(expr.value);
+        truncation(bindExpr(expr.value), t, expr.value);
         return t;
       }
       case "Ternary": {
@@ -367,7 +418,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     for (const d of decl.declarators) {
       d.arrayDims.forEach((e) => bindExpr(e));
       const type = typeOfRef(decl.type, d.arrayDims);
-      bindExpr(d.init);
+      const initType = bindExpr(d.init);
+      if (d.init) truncation(initType, type, d.init);
       declare(kind, d.name, d.nameToken, container, decl.type.name, type);
     }
   };
@@ -522,7 +574,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       calls.push({ token: call.token, symbolId: null, candidates: 0, ambiguous: false, intrinsic: false });
       continue;
     }
-    const { symbol, ambiguous } = pickOverload(functions, call.args);
+    const { symbol, ambiguous, matched } = pickOverload(functions, call.args);
+    if (!matched) noOverload(call.token, call.name, functions, call.args);
     calls.push({ token: call.token, symbolId: symbol?.id ?? null, candidates: functions.length, ambiguous, intrinsic: false });
     if (symbol) {
       occurrences.push({ token: call.token, symbolId: symbol.id, role: "call" });
@@ -531,7 +584,19 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
   }
 
   occurrences.sort((a, b) => a.token - b.token);
-  return { symbols, occurrences, tokenTypes, calls, unresolved, globals, scopes: scopeTree, memberObjects };
+  return { symbols, occurrences, tokenTypes, calls, unresolved, globals, scopes: scopeTree, memberObjects, issues };
+}
+
+const SWIZZLE_LETTERS = /^[xyzwrgba]{1,4}$/;
+const POSTFIX_KINDS = new Set(["Ident", "Literal", "Member", "Call", "Index", "Constructor"]);
+const MATRIX_SWIZZLE = /^(?:_m[0-9][0-9]|_[0-9][0-9])+$/;
+
+// Components of a numeric value; null for anything else.
+function componentCount(t: Type): number | null {
+  if (t.k === "scalar") return 1;
+  if (t.k === "vector") return t.n;
+  if (t.k === "matrix") return t.rows * t.cols;
+  return null;
 }
 
 /** The innermost scope holding a position just after token `before` (-1: before the first token). */
