@@ -1,3 +1,7 @@
 {
-  "extends": "astro/tsconfigs/strict"
+  // The whole repository with the site's settings (pnpm typecheck runs this
+  // and libs/engine/tsconfig.json, which checks the engine without DOM types).
+  "extends": "./apps/site/tsconfig.json",
+  "include": ["apps/site/.astro/types.d.ts", "apps", "libs", "tools"],
+  "exclude": ["dist", "apps/site/dist", "**/node_modules", "tools/oracle/unity-project"]
 }

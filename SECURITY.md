@@ -8,7 +8,7 @@ Only the live site, https://uslearn.clerindev.com, and the `production` branch i
 
 **Please do not open a public issue, discussion or pull request for a security problem.**
 
-Report it privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/security/advisories/new)). Include:
+Report it privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/security/advisories/new)). Include:
 
 - what an attacker can do, and against whom (a visitor, the site, the maintainer);
 - the steps or a URL that reproduce it;

@@ -19,11 +19,11 @@ import path from "node:path";
 import { resolveRepoRootFromTool } from "../_lib/tool-paths.mjs";
 
 const TAG = "[check-monaco-features]";
-const LOADER_PATH = "src/scripts/shared/monaco/monaco-loader.ts";
+const LOADER_PATH = "apps/site/src/scripts/shared/monaco/monaco-loader.ts";
 const PACKAGE_NAME = "monaco-editor";
 
 // Editor contributions, relative to monaco-editor/esm/vs, that carry what the
-// viewer registers or calls (see src/scripts/shader-ide).
+// viewer registers or calls (see apps/site/src/scripts/shader-ide).
 const REQUIRED_MODULES = [
   ["editor/contrib/semanticTokens/browser/documentSemanticTokens.js", "registerDocumentSemanticTokensProvider"],
   ["editor/contrib/hover/browser/hoverContribution.js", "registerHoverProvider"],
@@ -85,7 +85,7 @@ function collectReachable(entryFile) {
 
 function main() {
   const repoRoot = resolveRepoRootFromTool(import.meta.url);
-  const packageRoot = path.join(repoRoot, "node_modules", PACKAGE_NAME);
+  const packageRoot = path.join(repoRoot, "apps", "site", "node_modules", PACKAGE_NAME);
   const version = JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8")).version;
 
   const loader = readLoaderSpecifiers(repoRoot);

@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { preprocessUnityPass, standaloneDefines } = await core("unit/unity-pass-unit.ts");
@@ -19,18 +19,18 @@ const { ANALYSIS_HOST_FILE_IDS } = await core("unit/builtin-hosts.ts");
 const { parseHlsl } = await core("hlsl/parser.ts");
 const { bindUnit } = await core("bind/binder.ts");
 
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const shaders = [];
 const headers = [];
-for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
+for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
   const walk = (abs, rel) => {
     for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (e.name.endsWith(".shader")) shaders.push(`${alias}/${childRel}`);
-      else if (/\.(hlsl|cginc|hlsli)$/.test(e.name)) headers.push(`${alias}/${childRel}`);
+      else if (e.name.endsWith(".shader")) shaders.push(`${root}/${childRel}`);
+      else if (/\.(hlsl|cginc|hlsli)$/.test(e.name)) headers.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");

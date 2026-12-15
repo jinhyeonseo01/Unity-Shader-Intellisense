@@ -3,12 +3,12 @@ import {
   createVirtualFile,
   createVirtualFileGroup,
   listVirtualWorkspaceSupportedExtensions,
-} from "../../../src/scripts/shader-ide/state/virtual-workspace-state";
+} from "../../../apps/site/src/scripts/shader-ide/state/virtual-workspace-state";
 import {
   buildWorkspaceTemplateFiles,
   listWorkspaceFileTemplates,
   type WorkspaceFileTemplateId,
-} from "../../../src/scripts/shader-ide/workspace/file-templates";
+} from "../../../apps/site/src/scripts/shader-ide/workspace/file-templates";
 
 // The source of the file a template makes under the given name.
 function templateSource(fileName: string, templateId?: WorkspaceFileTemplateId): string {

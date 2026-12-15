@@ -7,7 +7,7 @@
 //
 // Input : tools/oracle/unity-project/OracleOutput/raw/{index.json, **/*.hlsl}
 // Output: tools/checks/oracle/preprocess/oracle.json
-// R11 rendering environments (EnvironmentOracle.cs):
+// Rendering environments (EnvironmentOracle.cs):
 //   --raw environment-raw --out tools/checks/oracle/preprocess/environment-oracle.json
 //
 // How active lines are recovered: with line directives kept, Unity emits
@@ -29,32 +29,32 @@ function argValue(name, fallback) {
 const rawRoot = path.join(outputRoot, argValue("--raw", "raw"));
 const outPath = path.resolve(repoRoot, argValue("--out", path.join("tools", "checks", "oracle", "preprocess", "oracle.json")));
 
-// Package name -> file id alias, for the packages Unity reports in oracle
-// output. check-oracle.mjs reads the same list.
-export const PACKAGE_ALIASES = [
-  ["com.unity.render-pipelines.universal-config", "<URP_CONFIG>"],
-  ["com.unity.render-pipelines.universal", "<URP>"],
-  ["com.unity.render-pipelines.core", "<CORE>"],
+// The packages Unity reports in oracle output; their file ids are
+// `Packages/<name>/...`. check-oracle.mjs reads the same list.
+export const ORACLE_PACKAGES = [
+  "com.unity.render-pipelines.universal-config",
+  "com.unity.render-pipelines.universal",
+  "com.unity.render-pipelines.core",
 ];
 
 // Unity reports include paths as project-relative "Packages/<name>/..." or as
 // absolute paths into the package cache / editor built-in packages.
 export function toFileId(rawPath) {
   const normalized = String(rawPath || "").replace(/\\/g, "/");
-  for (const [packageName, alias] of PACKAGE_ALIASES) {
+  for (const packageName of ORACLE_PACKAGES) {
     const marker = `${packageName}/`;
     const index = normalized.indexOf(marker);
     if (index >= 0) {
       let rest = normalized.slice(index + marker.length);
       // Package cache folders may carry a version/hash suffix: name@hash/...
-      return `${alias}/${rest}`;
+      return `Packages/${packageName}/${rest}`;
     }
     const cacheMarker = `${packageName}@`;
     const cacheIndex = normalized.indexOf(cacheMarker);
     if (cacheIndex >= 0) {
       const afterAt = normalized.slice(cacheIndex + cacheMarker.length);
       const slash = afterAt.indexOf("/");
-      return `${alias}/${afterAt.slice(slash + 1)}`;
+      return `Packages/${packageName}/${afterAt.slice(slash + 1)}`;
     }
   }
   return null;

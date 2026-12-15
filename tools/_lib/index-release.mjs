@@ -1,12 +1,12 @@
-// The released copy of Index v5, committed to git for the Cloudflare Pages
+// The released copy of Index v6, committed to git for the Cloudflare Pages
 // build. Generating the index takes minutes and several GB, so
 // it happens on a developer machine: `pnpm release:index` copies the current
 // index here, and the Pages build only restores it. A release built from other
 // inputs than the checkout's is refused, never regenerated there.
 //
-//   release/index-v5/stamp.json    fingerprint of the inputs it was built from
-//   release/index-v5/current.json  as in public/generated/v5
-//   release/index-v5/data/         the folder current.json names (kept under one
+//   release/index-v6/stamp.json    fingerprint of the inputs it was built from
+//   release/index-v6/current.json  as in apps/site/public/generated/v6
+//   release/index-v6/data/         the folder current.json names (kept under one
 //                                  name, so a new release diffs as changed files)
 //
 // Not part of INDEX_INPUTS: changing how a release is made or restored does not
@@ -19,7 +19,7 @@ import {
   INDEX_INPUTS, INDEX_ROOT, currentIndexDir, ensureIndex, indexFingerprint, listFiles, repoRoot, writeIndexStamp,
 } from "./index-build.mjs";
 
-export const RELEASE_DIR = path.join(repoRoot, "release", "index-v5");
+export const RELEASE_DIR = path.join(repoRoot, "release", "index-v6");
 
 const readJson = (file) => {
   try {
@@ -64,7 +64,7 @@ export function restoreReleasedIndex() {
   const root = readJson(path.join(RELEASE_DIR, "current.json"))?.root ?? null;
   if (released !== fingerprint || !root) {
     const state = released ? `was built from other inputs (${released.slice(0, 12)}, checkout ${fingerprint.slice(0, 12)})` : "is missing";
-    throw new Error(`the released index ${state}. Run \`pnpm release:index\`, commit release/index-v5 and push again.`);
+    throw new Error(`the released index ${state}. Run \`pnpm release:index\`, commit release/index-v6 and push again.`);
   }
   fs.rmSync(INDEX_ROOT, { recursive: true, force: true });
   fs.cpSync(path.join(RELEASE_DIR, "data"), path.join(INDEX_ROOT, root), { recursive: true });

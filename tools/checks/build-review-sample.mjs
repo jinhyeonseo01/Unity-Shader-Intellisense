@@ -11,8 +11,8 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
 const { parseHlsl } = await core("hlsl/parser.ts");
 const { bindUnit } = await core("bind/binder.ts");
@@ -26,7 +26,7 @@ for (let i = 2; i < process.argv.length; i += 1) {
   else if (t === "--out") args.out = process.argv[++i];
 }
 
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 // mulberry32: small deterministic PRNG
@@ -42,8 +42,8 @@ const random = () => {
 const SHADERS = ["Lit.shader", "SimpleLit.shader", "Unlit.shader", "ComplexLit.shader", "Terrain/TerrainLit.shader"];
 const pool = [];
 for (const name of SHADERS) {
-  const file = load(`<URP>/Shaders/${name}`);
-  const structure = scanShaderStructure(file);
+  const file = load(`Packages/com.unity.render-pipelines.universal/Shaders/${name}`);
+  const structure = parseShaderLab(file);
   const unit = preprocessUnityPass({ file, structure, subShaderIndex: 0, passIndex: 0, platform: "d3d", stage: "fragment", keywords: [], resolveInclude, loadFile: load });
   const tokens = unit.result.tokens;
   const bound = bindUnit(parseHlsl(tokens), tokens);
@@ -54,14 +54,17 @@ for (const name of SHADERS) {
     const key = `${loc.fileId}:${loc.start}:${t.text}`;
     if (seen.has(key) || !load(loc.fileId)) return;
     seen.add(key);
-    pool.push({ shader: name, tokens, bound, tokenIndex, symbolId });
+    pool.push({ shader: name, tokens, bound, tokenIndex, symbolId, files: unit.result.files });
   };
   for (const o of bound.occurrences) if (o.role !== "decl") push(o.token, o.symbolId);
   for (const i of bound.unresolved) push(i, null);
 }
 
-const lineOf = (loc) => load(loc.fileId).lineOf(loc.start);
-const snippet = (loc) => load(loc.fileId).lineText(lineOf(loc)).trim().replace(/\|/g, "\\|").slice(0, 90);
+// A definition may be in a file the unit writes itself (`<unity>/...`, such
+// as the dynamic branch keywords), which is not on disk.
+const fileAt = (p, loc) => p.files.get(loc.fileId) ?? load(loc.fileId);
+const lineOf = (p, loc) => fileAt(p, loc).lineOf(loc.start);
+const snippet = (p, loc) => fileAt(p, loc).lineText(lineOf(p, loc)).trim().replace(/\|/g, "\\|").slice(0, 90);
 const picked = [];
 const used = new Set();
 while (picked.length < Math.min(args.count, pool.length)) {
@@ -78,9 +81,9 @@ const rows = picked.map((p, n) => {
   const symbol = p.symbolId ? p.bound.symbols.get(p.symbolId) : null;
   const type = p.bound.tokenTypes.get(p.tokenIndex);
   const target = symbol
-    ? `${symbol.kind} \`${symbol.location.fileId}:${lineOf(symbol.location)}\` — \`${snippet(symbol.location)}\``
+    ? `${symbol.kind} \`${symbol.location.fileId}:${lineOf(p, symbol.location)}\` — \`${snippet(p, symbol.location)}\``
     : "**미해석**";
-  return `| ${n + 1} | \`${useLoc.fileId}:${lineOf(useLoc)}\`${viaMacro} — \`${snippet(useLoc)}\` | \`${t.text}\` | ${target} | ${type ? `\`${typeToString(type)}\`` : ""} |  |`;
+  return `| ${n + 1} | \`${useLoc.fileId}:${lineOf(p, useLoc)}\`${viaMacro} — \`${snippet(p, useLoc)}\` | \`${t.text}\` | ${target} | ${type ? `\`${typeToString(type)}\`` : ""} |  |`;
 });
 
 const date = new Date().toISOString().slice(0, 10);

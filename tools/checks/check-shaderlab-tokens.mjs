@@ -24,11 +24,11 @@ register("../_lib/ts-resolve-hook.mjs", import.meta.url);
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fromRoot = (...parts) => pathToFileURL(path.join(repoRoot, ...parts)).href;
-const monarchDir = ["node_modules", "monaco-editor", "esm", "vs", "editor", "standalone", "common", "monarch"];
+const monarchDir = ["apps", "site", "node_modules", "monaco-editor", "esm", "vs", "editor", "standalone", "common", "monarch"];
 const { compile } = await import(fromRoot(...monarchDir, "monarchCompile.js"));
 const { MonarchTokenizer } = await import(fromRoot(...monarchDir, "monarchLexer.js"));
-const { createShaderTokenProvider } = await import(fromRoot("src", "scripts", "shader-ide", "language", "monaco-languages.ts"));
-const catalog = JSON.parse(fs.readFileSync(path.join(repoRoot, "src", "scripts", "shader-ide", "language", "unity-language-catalog.json"), "utf8"));
+const { createShaderTokenProvider } = await import(fromRoot("apps", "site", "src", "scripts", "shader-ide", "language", "monaco-languages.ts"));
+const catalog = JSON.parse(fs.readFileSync(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "language", "unity-language-catalog.json"), "utf8"));
 
 const failures = [];
 const fail = (message) => failures.push(message);

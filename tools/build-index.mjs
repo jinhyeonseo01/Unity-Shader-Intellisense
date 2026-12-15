@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Index v5 generator. Reads Packages/ only — never a previous
+// Index v6 generator. Reads Packages/ only — never a previous
 // output — and writes a deterministic index:
 //
 //   <out>/manifest.json        packages, files, include graph, profiles
@@ -26,9 +26,9 @@
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/build-index.mjs [--out <dir>] [--parse-errors]
 //
-// Default output: public/generated/v5/<URP version>-<digest>/, named by a
+// Default output: apps/site/public/generated/v6/<URP version>-<digest>/, named by a
 // digest of the output itself (`publishIndex`). A URL there always serves the
-// same bytes, so the site can cache it as immutable (public/_headers);
+// same bytes, so the site can cache it as immutable (apps/site/public/_headers);
 // `current.json` (revalidated) names the folder and the byte sizes of its
 // top-level files (`sizes`: the viewer shows how much of a large one, e.g.
 // search.json, has loaded; a compressed response has no usable length).
@@ -44,10 +44,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isTaskWorker, runTasksInWorkers, serveTasks } from "./_lib/parallel-tasks.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { INCLUDE_LINE_RE, PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { shaderStructureOutline } = await core("shaderlab/shaderlab-outline.ts");
 const { passKey, preprocessUnityPass, shaderLineOwners, standaloneSegments, standaloneDefines } = await core("unit/unity-pass-unit.ts");
 const { defaultHost } = await core("unit/host-bridge.ts");
@@ -55,10 +55,11 @@ const { ANALYSIS_HOST_FILE_IDS } = await core("unit/builtin-hosts.ts");
 const { UnitServices, titleParams } = await core("services/services.ts");
 const { typeToString } = await core("types/type.ts");
 const { symbolTitle } = await core("services/symbol-title.ts");
-const { XREF_CHUNKS, xrefChunkOf, xrefChunkPath, encodeProfileMask } = await core("index-client/chunk.ts");
+const { XREF_CHUNKS, xrefChunkOf, xrefChunkPath, encodeProfileMask, unitKey } = await core("index-client/chunk.ts");
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
 const { ROLE_CODE, inactiveSpanOf, inactiveSpanRow, ownedRuns } = await core("services/file-view.ts");
 const { scanMacroDeclarations, macroDeclarationTable, encodeMacroDeclarations } = await core("profile/macro-declarations.ts");
+const { addUnitDiagnostics } = await core("language-service/diagnostics.ts");
 
 // Fingerprint of the inputs as they are when the build starts.
 const { indexFingerprint, writeIndexStamp } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "index-build.mjs")).href);
@@ -66,9 +67,10 @@ const inputFingerprint = isTaskWorker() ? null : indexFingerprint();
 
 const source = JSON.parse(fs.readFileSync(path.join(repoRoot, "Packages", "UNITY_PACKAGE_SOURCE.json"), "utf8"));
 const urpVersion = source.packages.find((p) => p.name === "com.unity.render-pipelines.universal").version;
-const v5Root = path.join(repoRoot, "public", "generated", "v5");
-const STAGING = ".building";
-let outDir = path.join(v5Root, STAGING);
+const v6Root = path.join(repoRoot, "apps", "site", "public", "generated", "v6");
+// The build is staged outside the tree a running dev server watches: on
+// Windows a watched folder cannot be renamed, and publishing renames it.
+let outDir = path.join(repoRoot, "node_modules", ".cache", "index-v6-building");
 let defaultOutput = true;
 for (let i = 2; i < process.argv.length; i += 1) {
   if (process.argv[i] === "--out") {
@@ -80,22 +82,28 @@ const listParseErrors = process.argv.includes("--parse-errors");
 
 const DIRS = PACKAGE_SOURCE_DIRS;
 const SHADER_RE = /\.(hlsl|hlsli|cginc|shader|compute)$/i;
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const fileIds = [];
-for (const [alias, dir] of Object.entries(DIRS)) {
+for (const [root, dir] of Object.entries(DIRS)) {
   const walk = (abs, rel) => {
     for (const e of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (SHADER_RE.test(e.name)) fileIds.push(`${alias}/${childRel}`);
+      else if (SHADER_RE.test(e.name)) fileIds.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");
 }
 fileIds.sort();
 const fileIndex = new Map(fileIds.map((id, i) => [id, i]));
+const keyOwners = new Map();
+for (const id of fileIds) {
+  const other = keyOwners.get(unitKey(id));
+  if (other) throw new Error(`unit key collision: ${other} and ${id}`);
+  keyOwners.set(unitKey(id), id);
+}
 // Macro declaration sites of all package sources: names that
 // are off in a profile resolve to them. Stored for the runtime analyses.
 const macroDeclarations = scanMacroDeclarations(fileIds.map((id) => load(id)).filter(Boolean));
@@ -115,7 +123,7 @@ function extractFile(fileId, services, isDefault) {
   const file = load(fileId);
   const { tokens, inactiveRanges, droppedArgs, files } = services.unit.result;
   const { bound, macros, pass } = services.unit;
-  const owners = pass && fileId.endsWith(".shader") ? shaderLineOwners(scanShaderStructure(file), null) : null;
+  const owners = pass && fileId.endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
   const owned = (line) => !owners || (owners.get(line) ?? passKey(pass)) === passKey(pass);
   const symbols = [];
   for (const s of bound.symbols.values()) {
@@ -164,7 +172,10 @@ function extractFile(fileId, services, isDefault) {
   };
 }
 
-/** One analysis: its first parse error's place (or null) and the rows of each file it covers. */
+/**
+ * One analysis: its first parse error's place (or null), for a pass its first
+ * HLSL error diagnostic's (or null), and the rows of each file it covers.
+ */
 function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
   const services = UnitServices.analyze(result, declarations, pass);
   const errors = services.unit.ast.errors;
@@ -174,7 +185,17 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
     const p = t ? result.files.get(t.fileId)?.positionOf(t.start) : null;
     parseError = `${errors[0].message} at ${t?.fileId ?? "?"}:${p?.line ?? "?"}`;
   }
-  return { label, parseError, files: fileIdsOfUnit.map((fileId) => extractFile(fileId, services, isDefault)) };
+  let diagnosticError = null;
+  for (const fileId of pass ? result.files.keys() : []) {
+    const out = [];
+    addUnitDiagnostics(services, fileId, out, new Set());
+    const error = out.find((d) => d.severity === "error" && d.code.startsWith("HLSL_"));
+    if (error) {
+      diagnosticError = `${error.code} ${error.message} at ${fileId}:${error.line}`;
+      break;
+    }
+  }
+  return { label, parseError, diagnosticError, files: fileIdsOfUnit.map((fileId) => extractFile(fileId, services, isDefault)) };
 }
 
 /** One unit: the default analysis, then one per keyword it toggles (`toggles`, by name). */
@@ -185,7 +206,7 @@ function analyzeUnitTask(task, { profileKeywords }) {
   let label;
   if (task.kind === "pass") {
     const file = load(task.shaderFileId);
-    const structure = scanShaderStructure(file);
+    const structure = parseShaderLab(file);
     analyzeWith = (keywords) => preprocessUnityPass({ file, structure, subShaderIndex: task.subShaderIndex, passIndex: task.passIndex, platform: "d3d", stage: "fragment", keywords, resolveInclude, loadFile: load });
     label = task.key;
     const pass = { subShader: task.subShaderIndex, pass: task.passIndex };
@@ -226,7 +247,7 @@ const keywordInfo = new Map(); // keyword -> { directives: Set, shaders: Set, sa
 // only: not package files).
 for (const shaderFileId of [...fileIds.filter((id) => id.endsWith(".shader")), ...ANALYSIS_HOST_FILE_IDS]) {
   const file = load(shaderFileId);
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   for (const sub of structure.subShaders) {
     for (const pass of sub.passes) {
       if (!pass.program) continue;
@@ -359,6 +380,13 @@ const recordParseError = (key, label, isPassUnit) => {
   parseErrors.set(key, [...(parseErrors.get(key) ?? []), label]);
   if (isPassUnit && !passParseErrors.has(key)) passParseErrors.set(key, label);
 };
+// Error diagnostics (language-service/diagnostics.ts) mean code HLSL
+// compilers reject, and package passes compile in Unity: one in a pass is an
+// analyzer gap and fails the build, like a parse error there.
+const passDiagnosticErrors = new Map(); // "code message at file:line" -> first pass unit label
+const recordDiagnosticError = (key, label) => {
+  if (key && !passDiagnosticErrors.has(key)) passDiagnosticErrors.set(key, label);
+};
 
 // Units in serial order: passes that analyze files, then standalone files
 // (.compute, .hlsl or .cginc no pass includes). A standalone file gets no
@@ -377,10 +405,12 @@ await runTasksInWorkers(import.meta.url, unitTasks, {
     const isPass = task.kind === "pass";
     const toggleBits = new Set(toggles.map((k) => profileBit.get(k)));
     recordParseError(base.parseError, base.label, isPass);
+    recordDiagnosticError(base.diagnosticError, base.label);
     if (isPass) analyzedUnits += 1;
     task.files.forEach((fileId, j) => accumulate(fileId, base.files[j], 0, toggleBits));
     toggles.forEach((keyword, k) => {
       recordParseError(variants[k].parseError, variants[k].label, isPass);
+      recordDiagnosticError(variants[k].diagnosticError, variants[k].label);
       profileAnalyses += 1;
       task.files.forEach((fileId, j) => accumulate(fileId, variants[k].files[j], profileBit.get(keyword)));
     });
@@ -470,12 +500,12 @@ for (const fileId of fileIds) {
   }
   includeGraph.push(...staticIncludes(fileId));
   const context = contextOf.get(fileId);
-  const key = Buffer.from(fileId, "utf8").toString("base64url");
+  const key = unitKey(fileId);
   // .shader files: SubShader / Pass entries for the outline ([symbolId, kind, name, line, col, length])
   const structure = fileId.endsWith(".shader")
     ? shaderStructureOutline(load(fileId)).map((r) => [r.symbolId, r.kind, r.name, r.line, r.col, r.length, r.lightMode])
     : undefined;
-  write(`units/${key}.json`, { schema: 5, fileId, context, symbols, refs: a.refs, occurrences, macroOccurrences, inactive: sortedRanges(a.inactive ?? []), ...(a.inactiveSpans.length ? { inactiveSpans: sortedSpans(a.inactiveSpans) } : {}), structure });
+  write(`units/${key}.json`, { schema: 6, fileId, context, symbols, refs: a.refs, occurrences, macroOccurrences, inactive: sortedRanges(a.inactive ?? []), ...(a.inactiveSpans.length ? { inactiveSpans: sortedSpans(a.inactiveSpans) } : {}), structure });
   // raw source text, fetched by the workspace analysis worker for includes
   fs.mkdirSync(path.join(outDir, "sources"), { recursive: true });
   fs.writeFileSync(path.join(outDir, "sources", `${key}.txt`), load(fileId).text, "utf8");
@@ -500,10 +530,10 @@ for (const id of [...xref.keys()].sort()) {
 }
 chunks.forEach((chunk, n) => write(xrefChunkPath(n), chunk));
 searchRows.sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0) || x[2] - y[2] || x[3] - y[3] || x[4] - y[4]);
-write("search.json", { schema: 5, rows: searchRows });
-write("macro-declarations.json", { schema: 5, ...encodeMacroDeclarations(macroDeclarations) });
+write("search.json", { schema: 6, rows: searchRows });
+write("macro-declarations.json", { schema: 6, ...encodeMacroDeclarations(macroDeclarations) });
 write("keywords.json", {
-  schema: 5,
+  schema: 6,
   keywords: [...keywordInfo.keys()].sort().map((name) => {
     const info = keywordInfo.get(name);
     const exclusive = [...info.sameGroup].filter((other) => !info.separate.has(other)).sort();
@@ -511,7 +541,7 @@ write("keywords.json", {
   }),
 });
 write("manifest.json", {
-  schema: 5,
+  schema: 6,
   packages: source.packages.map((p) => ({ name: p.name, version: p.version, sha1: p.sha1 })),
   editorVersion: source.editorVersion,
   profiles: [
@@ -535,6 +565,11 @@ if (passParseErrors.size > 0) {
   process.stderr.write(`[build-index] error: parse errors in pass units (a .shader pass has its full Unity context, so each is an analyzer gap):\n${places}`);
   process.exit(1);
 }
+if (passDiagnosticErrors.size > 0) {
+  const places = [...passDiagnosticErrors].map(([place, label]) => `  ${place} (e.g. ${label})\n`).join("");
+  process.stderr.write(`[build-index] error: error diagnostics in pass units (package passes compile in Unity, so each is an analyzer gap):\n${places}`);
+  process.exit(1);
+}
 process.stdout.write(`[build-index] files=${fileIds.length} passUnits=${passList.length} analyzedUnits=${analyzedUnits} profiles=${profileKeywords.length + 1} profileAnalyses=${profileAnalyses} variantRows=${variantRows} symbols=${manifestFiles.reduce((n, f) => n + f.symbols, 0)} occurrences=${manifestFiles.reduce((n, f) => n + f.occurrences, 0)} xrefSymbols=${xref.size} outFiles=${fileCount(outDir)} bytes=${totalBytes(outDir)} (${Date.now() - started}ms) -> ${path.relative(repoRoot, outDir)}\n`);
 
 // sha1 over the output's relative paths and bytes (the build is deterministic: `check:index`).
@@ -556,16 +591,17 @@ function outputDigest(dir) {
 // current.json is written, the previous index stays the active one.
 function publishIndex() {
   const root = `${urpVersion}-${outputDigest(outDir).slice(0, 8)}`;
-  const finalDir = path.join(v5Root, root);
+  const finalDir = path.join(v6Root, root);
+  fs.mkdirSync(v6Root, { recursive: true });
   if (fs.existsSync(finalDir)) fs.rmSync(outDir, { recursive: true, force: true }); // same bytes already there
   else fs.renameSync(outDir, finalDir);
   const sizes = {};
   for (const e of fs.readdirSync(finalDir, { withFileTypes: true }).sort((x, y) => x.name.localeCompare(y.name))) {
     if (e.isFile()) sizes[e.name] = fs.statSync(path.join(finalDir, e.name)).size;
   }
-  fs.writeFileSync(path.join(v5Root, "current.json"), `${JSON.stringify({ schema: 5, root, sizes })}\n`, "utf8");
-  for (const e of fs.readdirSync(v5Root, { withFileTypes: true })) {
-    if (e.isDirectory() && e.name !== root) fs.rmSync(path.join(v5Root, e.name), { recursive: true, force: true });
+  fs.writeFileSync(path.join(v6Root, "current.json"), `${JSON.stringify({ schema: 6, root, sizes })}\n`, "utf8");
+  for (const e of fs.readdirSync(v6Root, { withFileTypes: true })) {
+    if (e.isDirectory() && e.name !== root) fs.rmSync(path.join(v6Root, e.name), { recursive: true, force: true });
   }
   return root;
 }
@@ -574,5 +610,5 @@ function publishIndex() {
 if (defaultOutput) {
   const root = publishIndex();
   writeIndexStamp(inputFingerprint);
-  process.stdout.write(`[build-index] published generated/v5/${root}\n`);
+  process.stdout.write(`[build-index] published generated/v6/${root}\n`);
 }

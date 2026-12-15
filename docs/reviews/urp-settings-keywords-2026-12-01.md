@@ -1,6 +1,6 @@
 # URP 설정 → 키워드 (2026-12-01)
 
-렌더링 환경 작업(R11) 1단계의 결과다. 규칙은 `src/scripts/shader-ide/rendering-environment.ts`에 있다. URP Asset·Renderer·Renderer Feature·엔진 설정을 하나 바꾸면 어느 셰이더 키워드가 켜지는지, URP C# 소스에서 근거(파일:줄)를 찾아 적었다. 2단계 화면과 5단계 데이터가 이 표를 따른다.
+렌더링 환경 작업(R11) 1단계의 결과다. 규칙은 `libs/engine/src/profile/rendering-environment.ts`에 있다. URP Asset·Renderer·Renderer Feature·엔진 설정을 하나 바꾸면 어느 셰이더 키워드가 켜지는지, URP C# 소스에서 근거(파일:줄)를 찾아 적었다. 2단계 화면과 5단계 데이터가 이 표를 따른다.
 
 - 근거 소스: URP·Core 17.6.0 C#. Unity 6000.6.11f1 프로젝트의 PackageCache(`tools/oracle/unity-project/Library/PackageCache/com.unity.render-pipelines.universal@dd3d9560a6c5`)에서 읽었다
   - 분석하는 셰이더는 6000.6.8f1의 17.6.0이다. 패키지 버전이 같으므로 C#도 같다고 본다
@@ -185,7 +185,7 @@ URP가 아니라 엔진이 정한다. 대부분 키워드가 아니라 define이
 
 ## 기존 프리셋 판정 (3단계 미리 보기)
 
-`src/scripts/shader-ide/highlight-macro-controls.ts` `HIGHLIGHT_MACRO_PRESETS`를 위 규칙에 대 보았다. 고치는 것은 3단계(새 모델로 옮길 때)다.
+`apps/site/src/scripts/shader-ide/highlight-macro-controls.ts` `HIGHLIGHT_MACRO_PRESETS`를 위 규칙에 대 보았다. 고치는 것은 3단계(새 모델로 옮길 때)다.
 
 | 프리셋 | 판정 | 이유 |
 |---|---|---|

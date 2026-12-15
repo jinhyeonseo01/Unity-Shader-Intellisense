@@ -1,0 +1,76 @@
+// HLSL AST. Nodes reference the preprocessed token stream by index
+// (`first`..`last`, inclusive), so every node maps back to spelling and
+// expansion locations through the tokens.
+
+export type Span = { first: number; last: number };
+
+export type TypeRef = Span & {
+  kind: "TypeRef";
+  name: string; // e.g. "float4", "Texture2D", "Light"
+  nameToken: number;
+  templateArgs: Array<TypeRef | { kind: "IntArg"; value: string }>;
+};
+
+export type Declarator = Span & {
+  name: string;
+  nameToken: number;
+  arrayDims: Array<Expr | null>;
+  semantic: string | null; // ": SV_POSITION", ": TEXCOORD0"
+  register: string | null; // ": register(t0)", ": packoffset(c0)"
+  init: Expr | null;
+};
+
+export type VarDecl = Span & { kind: "VarDecl"; modifiers: string[]; type: TypeRef; declarators: Declarator[] };
+export type StructDecl = Span & { kind: "StructDecl"; name: string | null; nameToken: number | null; fields: VarDecl[]; methods: FunctionDecl[]; trailing: Declarator[] };
+export type CBufferDecl = Span & { kind: "CBufferDecl"; keyword: "cbuffer" | "tbuffer"; name: string; nameToken: number; register: string | null; members: Array<VarDecl | StructDecl> };
+export type TypedefDecl = Span & { kind: "TypedefDecl"; type: TypeRef; name: string; nameToken: number };
+export type Param = Span & { modifiers: string[]; type: TypeRef; name: string | null; nameToken: number | null; semantic: string | null; init: Expr | null; arrayDims: Array<Expr | null> };
+export type FunctionDecl = Span & {
+  kind: "FunctionDecl";
+  modifiers: string[];
+  returnType: TypeRef;
+  name: string;
+  nameToken: number;
+  params: Param[];
+  semantic: string | null;
+  body: Block | null;
+};
+export type Decl = VarDecl | StructDecl | CBufferDecl | TypedefDecl | FunctionDecl;
+
+export type Block = Span & { kind: "Block"; statements: Stmt[] };
+export type Stmt =
+  | Block
+  | (Span & { kind: "DeclStmt"; decl: VarDecl | StructDecl | TypedefDecl })
+  | (Span & { kind: "ExprStmt"; expr: Expr })
+  | (Span & { kind: "If"; cond: Expr; then: Stmt; else: Stmt | null })
+  | (Span & { kind: "For"; init: Stmt | null; cond: Expr | null; step: Expr | null; body: Stmt })
+  | (Span & { kind: "While"; cond: Expr; body: Stmt })
+  | (Span & { kind: "DoWhile"; body: Stmt; cond: Expr })
+  | (Span & { kind: "Switch"; value: Expr; body: Stmt })
+  | (Span & { kind: "Case"; value: Expr | null })
+  | (Span & { kind: "Return"; value: Expr | null })
+  | (Span & { kind: "Jump"; keyword: "break" | "continue" | "discard" })
+  | (Span & { kind: "Empty" });
+
+export type Expr =
+  | (Span & { kind: "Ident"; name: string; token: number })
+  | (Span & { kind: "Literal"; text: string; literalKind: "number" | "string" | "bool" })
+  | (Span & { kind: "Unary"; op: string; operand: Expr; postfix: boolean })
+  | (Span & { kind: "Binary"; op: string; left: Expr; right: Expr })
+  | (Span & { kind: "Assign"; op: string; target: Expr; value: Expr })
+  | (Span & { kind: "Ternary"; cond: Expr; then: Expr; else: Expr })
+  | (Span & { kind: "Call"; callee: Expr; args: Expr[] })
+  | (Span & { kind: "Constructor"; type: TypeRef; args: Expr[] })
+  // `dotToken`: the `.`; `token`: the member name, or the `.` when the name is
+  // missing (`name` is then empty: code being typed, `a.` before completion).
+  | (Span & { kind: "Member"; object: Expr; name: string; token: number; dotToken: number })
+  | (Span & { kind: "Index"; object: Expr; index: Expr })
+  | (Span & { kind: "Cast"; type: TypeRef; operand: Expr })
+  | (Span & { kind: "InitList"; items: Expr[] })
+  | (Span & { kind: "Comma"; items: Expr[] })
+  | (Span & { kind: "Error" });
+
+// `code`: set for an error that has its own diagnostic (a C# habit such as `new float3(...)`).
+export type ParseError = { token: number; message: string; code?: "csharpNew" };
+
+export type TranslationUnitAst = { decls: Decl[]; errors: ParseError[]; skippedTokens: number; tokenCount: number };

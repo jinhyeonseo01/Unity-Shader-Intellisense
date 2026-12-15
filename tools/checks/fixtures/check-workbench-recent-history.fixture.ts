@@ -3,11 +3,11 @@ import {
   parseWorkbenchRecentHistorySnapshot,
   persistWorkbenchRecentHistorySnapshot,
   toWorkbenchRecentHistoryStorageKey,
-} from "../../../src/scripts/shader-ide/state/recent-history-storage";
-import { toWorkbenchSessionStorageKey } from "../../../src/scripts/shader-ide/state/session-storage";
-import { createWorkbenchPagesSessionController } from "../../../src/scripts/shader-ide/bootstrap/workbench-pages-session";
-import type { RuntimeState } from "../../../src/scripts/shader-ide/bootstrap/runtime-state";
-import type { ViewerWorkbenchPageId } from "../../../src/scripts/shader-ide/state/workbench-state";
+} from "../../../apps/site/src/scripts/shader-ide/state/recent-history-storage";
+import { toWorkbenchSessionStorageKey } from "../../../apps/site/src/scripts/shader-ide/state/session-storage";
+import { createWorkbenchPagesSessionController } from "../../../apps/site/src/scripts/shader-ide/bootstrap/workbench-pages-session";
+import type { RuntimeState } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state";
+import type { ViewerWorkbenchPageId } from "../../../apps/site/src/scripts/shader-ide/state/workbench-state";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -79,7 +79,7 @@ function createState(pageId: ViewerWorkbenchPageId): RuntimeState {
       filesById: new Map([
         ["<A>/Main.hlsl", {}],
         ["<A>/Other.hlsl", {}],
-        ["virtual:Assets/Test.hlsl", {}],
+        ["Assets/Test.hlsl", {}],
       ]),
       currentFileId: null,
     },
@@ -258,7 +258,7 @@ async function main() {
   {
     const state = createState("edit");
     const controller = createWorkbenchPagesSessionController(state);
-    state.workbenchState.openTabFileIds = ["<A>/Main.hlsl", "virtual:Assets/Test.hlsl"];
+    state.workbenchState.openTabFileIds = ["<A>/Main.hlsl", "Assets/Test.hlsl"];
     state.workbenchState.activeTabFileId = "<A>/Main.hlsl";
 
     controller.persistSessionSnapshot(undefined, { resume: true });
@@ -270,11 +270,11 @@ async function main() {
       activeTabFileId: string | null;
     };
     assert(
-      editSession.openTabFileIds.length === 1 && editSession.openTabFileIds[0] === "virtual:Assets/Test.hlsl",
+      editSession.openTabFileIds.length === 1 && editSession.openTabFileIds[0] === "Assets/Test.hlsl",
       "edit-page persistence should keep only virtual workspace tabs in restorable state",
     );
     assert(
-      editSession.activeTabFileId === "virtual:Assets/Test.hlsl",
+      editSession.activeTabFileId === "Assets/Test.hlsl",
       "edit-page persistence should not keep a generated viewer file as the restored active tab",
     );
 
@@ -284,9 +284,9 @@ async function main() {
       "workspaces route should not persist a generated viewer file into the URL query",
     );
 
-    controller.syncActiveFileQueryParam("virtual:Assets/Test.hlsl");
+    controller.syncActiveFileQueryParam("Assets/Test.hlsl");
     assert(
-      new URL(String((globalThis as unknown as { window: { location: URL } }).window.location)).searchParams.get("file") === "virtual:Assets/Test.hlsl",
+      new URL(String((globalThis as unknown as { window: { location: URL } }).window.location)).searchParams.get("file") === "Assets/Test.hlsl",
       "workspaces route should keep virtual workspace files addressable in the URL query",
     );
   }

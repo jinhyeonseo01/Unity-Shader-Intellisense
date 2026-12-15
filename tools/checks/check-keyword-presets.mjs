@@ -17,34 +17,34 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
-const controls = await import(pathToFileURL(path.join(repoRoot, "src", "scripts", "shader-ide", "highlight-macro-controls.ts")).href);
-const envState = await import(pathToFileURL(path.join(repoRoot, "src", "scripts", "shader-ide", "bootstrap", "rendering-environment-state.ts")).href);
+const controls = await import(pathToFileURL(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "highlight-macro-controls.ts")).href);
+const envState = await import(pathToFileURL(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "bootstrap", "rendering-environment-state.ts")).href);
 
 // Shaders whose every pass keyword must be in the lists.
 const MAIN_SHADERS = [
-  "<URP>/Shaders/Lit.shader",
-  "<URP>/Shaders/ComplexLit.shader",
-  "<URP>/Shaders/SimpleLit.shader",
-  "<URP>/Shaders/BakedLit.shader",
-  "<URP>/Shaders/Unlit.shader",
-  "<URP>/Shaders/Terrain/TerrainLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/ComplexLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/BakedLit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader",
+  "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLit.shader",
 ];
 
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const shaders = [];
-for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
+for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
   const walk = (abs, rel) => {
     for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
       const childRel = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (e.name.endsWith(".shader")) shaders.push(`${alias}/${childRel}`);
+      else if (e.name.endsWith(".shader")) shaders.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");
@@ -53,7 +53,7 @@ for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
 const passes = []; // { shader, name, groups }
 for (const shader of shaders.sort()) {
   const file = load(shader);
-  const structure = scanShaderStructure(file);
+  const structure = parseShaderLab(file);
   for (const sub of structure.subShaders) {
     for (const pass of sub.passes) {
       if (!pass.program) continue;
@@ -102,7 +102,7 @@ for (const preset of controls.HIGHLIGHT_MACRO_PRESETS) {
     if (UNITY_IMPLICIT_KEYWORDS.includes(name)) continue;
     if (!pass.groups.some((g) => g.options.includes(name))) failures.push(`preset ${preset.presetId}: ${name} is not declared by ${preset.target.pass}`);
   }
-  // The effective set adds the default rendering environment (R11); its
+  // The effective set adds the default rendering environment; its
   // keywords may be undeclared by the pass (ignored there) but not conflict.
   const effective = [...envState.presetSelection(envState.createDefaultRenderingEnvironment(), preset.presetId).enabledMacros];
   for (const group of pass.groups) {

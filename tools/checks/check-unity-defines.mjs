@@ -21,7 +21,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { UNITY_MEASURED_DEFINES } = await core("unit/unity-defines.generated.ts");
 const { unityPredefines, unityVersionDefine, UNITY_SOURCE_EDITOR_VERSION, UNITY_PLATFORM_IDS } = await core("unit/unity-pass-unit.ts");
 const fixture = JSON.parse(fs.readFileSync(path.join(repoRoot, "tools", "checks", "oracle", "unity-defines.json"), "utf8"));

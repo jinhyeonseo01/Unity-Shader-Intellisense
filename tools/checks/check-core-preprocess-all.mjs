@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Preprocesses every shader source in Packages/ with analysis-core under the
+// Preprocesses every shader source in Packages/ with the engine under the
 // default d3d/fragment profile and reports diagnostics.
 //   .shader -> every pass of every subshader;  .hlsl/.compute/... -> the file itself
 //
@@ -10,10 +10,10 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
-const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass, standaloneSegments, standaloneDefines } = await core("unit/unity-pass-unit.ts");
 const { parseHlsl } = await core("hlsl/parser.ts");
 const { bindUnit } = await core("bind/binder.ts");
@@ -57,17 +57,17 @@ const parseUnit = (label, tokens, isPassUnit = false) => {
 
 const SHADER_EXT = /\.(hlsl|shader|compute|cginc|hlsli)$/i;
 
-const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "src", "lib", "package-source-files.mjs")).href);
+const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
 const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
 
 const fileIds = [];
-for (const [alias, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
+for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
   const walk = (abs, rel) => {
     for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
       const childAbs = path.join(abs, entry.name);
       const childRel = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) walk(childAbs, childRel);
-      else if (SHADER_EXT.test(entry.name)) fileIds.push(`${alias}/${childRel}`);
+      else if (SHADER_EXT.test(entry.name)) fileIds.push(`${root}/${childRel}`);
     }
   };
   walk(path.join(repoRoot, dir), "");
@@ -87,7 +87,7 @@ const record = (fileId, label, diagnostics) => {
 for (const fileId of fileIds.sort()) {
   const file = load(fileId);
   if (fileId.endsWith(".shader")) {
-    const structure = scanShaderStructure(file);
+    const structure = parseShaderLab(file);
     structure.subShaders.forEach((sub) => sub.passes.forEach((pass) => {
       if (!pass.program) return;
       const unit = preprocessUnityPass({

@@ -1,6 +1,6 @@
-# 분석 코어와 Index v5
+# 분석 코어와 Index v6
 
-`src/analysis-core/`는 HLSL·ShaderLab 소스를 Unity가 컴파일하는 방식대로 분석한다. 순수 TypeScript라 색인 생성기(Node, `tools/build-index.mjs`)와 분석 워커(브라우저, `src/scripts/shader-ide/worker/analysis-v5-worker.ts`)가 같은 코드를 쓴다.
+`libs/engine/src/`는 HLSL·ShaderLab 소스를 Unity가 컴파일하는 방식대로 분석한다. 순수 TypeScript라 색인 생성기(Node, `tools/build-index.mjs`)와 분석 워커(브라우저, `apps/site/src/scripts/shader-ide/worker/analysis-v6-worker.ts`)가 같은 코드를 쓴다.
 
 ## 1. 단계
 
@@ -13,14 +13,17 @@ source → lexer → preprocessor → parser → binder/type checker → service
 | 단계 | 파일 | 하는 일 |
 |---|---|---|
 | 텍스트 | `text/source-file.ts`, `text/code-lines.ts`, `text/doc-comment.ts` | 오프셋 ↔ 줄·열, 주석·문자열을 지운 줄, 선언 바로 위 주석(문서 주석) |
-| 렉서 | `lexer/lexer.ts`, `lexer/tokens.ts` | 손으로 쓴 HLSL/C 렉서. 줄 이음(`\` 개행)을 처리한다 |
+| 렉서 | `lexer/lexer.ts`, `lexer/tokens.ts` | 손으로 쓴 HLSL/C 렉서. 줄 이음(`\` 개행)을 처리한다. 전처리기는 `fileTokens`로 파일(또는 `.shader`의 프로그램 범위)마다 한 번만 렉싱한다. `SourceFile`의 텍스트는 바뀌지 않으므로(편집하면 새 `SourceFile`) 토큰을 그 객체에 묶어 두고, 바뀌지 않은 헤더는 다음 분석·다른 Pass·include를 받는 반복에서 그대로 쓴다. 토큰 필드는 읽기 전용이고 전처리기는 토큰을 복사해 매크로 상태를 붙인다 |
 | 전처리기 | `preprocess/preprocessor.ts`, `expr-eval.ts`, `include-resolver.ts` | 토큰 단위 매크로 전개. 모든 토큰이 원본 파일·위치·전개 스택(origin)을 지닌다. `#if` 산술식 평가, 비활성 구간, 버려진 매크로 인자(`DroppedArg`) |
-| 파서 | `hlsl/parser.ts`, `hlsl/ast.ts` | 전처리된 토큰 위의 오류 허용 재귀 하강 파서 |
-| 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. 본문 없는 함수 선언(프로토타입)은 `prototype`으로 표시하고, 같은 시그니처의 정의가 있으면 호출·정의 이동·오버로드 목록(`functionOverloads`)은 정의를 쓴다. URP `*.deprecated.hlsl`이 다른 파일의 함수를 미리 선언하기 때문이다. intrinsic과 객체 메서드는 데이터 표다 |
-| ShaderLab | `shaderlab/shaderlab-structure.ts`, `shaderlab-outline.ts` | `.shader`의 SubShader·Pass 범위와 프로그램 블록, 태그 중에서는 Pass의 `LightMode`만 찾는다(Stencil 블록 안의 `Pass`는 Pass가 아니다). Pass 이름은 `Name`, 없으면 `Pass N`, 한 SubShader에서 같은 이름의 n번째는 `#n`. 목록에 보이는 라벨은 `passListLabel` 하나가 만든다. 완전한 ShaderLab 파서는 없다 |
+| 파서 | `hlsl/parser.ts`, `hlsl/ast.ts` | 전처리된 토큰 위의 오류 허용 재귀 하강 파서. 쓰는 중인 코드도 남긴다: `a.` 뒤에 이름이 없으면 이름이 빈 `Member`(객체의 타입은 그대로 정해진다), `;`가 빠진 변수 선언도 선언으로 둔다. 모르는 타입의 선언(`Vector3 p = 0;`)도 선언이다. 들여쓰기 없이 줄 맨 앞에서 시작하는 선언(`이름 이름 (`, `struct|cbuffer|tbuffer 이름 {`, 앞의 수식어 포함)에서는 복구가 멈추고 열린 문장·블록·매개변수 목록이 거기서 끝난다. 그래서 쓰는 중인 함수가 아래 전역 선언을 삼키지 않는다. 전개된 토큰은 이 판정에서 빠진다. C#의 `new`는 오류(`code: "csharpNew"`)를 남기고 건너뛴다 |
+| 바인더·타입 | `bind/binder.ts`, `types/type.ts`, `types/builtins.ts`, `types/builtin-signatures.ts` | 스코프 체인으로 이름을 해석하고(점수 휴리스틱 없음) 구조화된 타입으로 오버로드·멤버·스위즐을 정한다. 본문 없는 함수 선언(프로토타입)은 `prototype`으로 표시하고, 같은 시그니처의 정의가 있으면 호출·정의 이동·오버로드 목록(`functionOverloads`)은 정의를 쓴다. URP `*.deprecated.hlsl`이 다른 파일의 함수를 미리 선언하기 때문이다. intrinsic과 객체 메서드는 데이터 표다. 스코프는 결과에 토큰 범위의 트리(`scopes`)로 남고, `visibleSymbols`가 그 트리로 한 위치에서 보이는 심볼을 준다(아래). `.`마다 앞 객체의 타입도 남는다(`memberObjects`). 진단이 쓸 타입 사실은 `issues`로 남는다: 모르는 타입, 생성자 성분 수, 맞는 오버로드 없음(후보 포함), 타입에 없는 스위즐, 벡터가 좁은 벡터·스칼라로 잘리는 대입·초기화. 오버로드가 서로 우열이 없으면 가장 비싼 인자 변환이 가장 싼 쪽을 고른다(`PositivePow(float3, float)`는 float3 오버로드) |
+| ShaderLab | `shaderlab/shaderlab-lexer.ts`, `shaderlab-parser.ts`, `shaderlab-tables.ts`, `shaderlab-outline.ts` | 손으로 쓴 렉서와 오류 허용 재귀 하강 파서. `parseShaderLab(file)`이 `.shader`의 문서(`ShaderDocument`)를 준다: Shader 이름, Properties(속성(attribute), 타입, `Range` 범위, 기본값), SubShader(태그, LOD, 렌더 상태 명령, `PackageRequirements`, include 블록, Pass), Pass(이름, 태그와 `LightMode`, 명령, 프로그램 블록), `Fallback`, `CustomEditor`, `Dependency`, 오류. 모든 노드에 범위가 있고, 토큰과 그 사이 글(공백·주석)이 파일을 그대로 되살린다. 프로그램 블록은 줄 단위 오프셋 범위로만 둔다(여는 키워드 다음 줄부터 닫는 키워드 줄 앞까지). 키워드와 값은 대소문자를 가리지 않는다(Unity가 `Subshader`, `zwrite off`를 받는다). 명령의 인자는 그 줄 끝(`,`로 끝나면 다음 줄까지), 중괄호, 또는 그 블록의 다음 키워드(`shaderlab-tables.ts`)까지라서 `ZTest Always ZWrite Off Cull Off`가 명령 셋이 된다. 숫자에 지수는 없다. `GrabPass`는 SubShader의 명령으로 두고 Pass로 세지 않는다. Category의 설정은 그 안 SubShader들의 앞에 붙는다. 한 파일 객체는 한 번만 파싱한다. Pass 이름은 `Name`, 없으면 `Pass N`, 한 SubShader에서 같은 이름의 n번째는 `#n`. 목록에 보이는 라벨은 `passListLabel` 하나가 만든다 |
 | 서비스 | `services/services.ts`, `file-view.ts`, `semantic-tokens.ts`, `signature-help.ts`, `argument-type.ts` | 위치 질의(정의·참조·hover), 파일 뷰, 시그니처 도움말, 인자 타입 |
+| 언어 서비스 | `language-service/language-service.ts`, `completion.ts`, `diagnostics.ts`, `document-symbols.ts`, `profile.ts` | 편집기가 부르는 입구(아래 §2 끝). 문서를 받아 파일 ID·1부터 세는 줄·열로 질의에 답한다 |
 
 **심볼 ID**(바인더): 위치를 넣지 않아서 편집해도 같다.
+
+**스코프 트리**(바인더 `scopes`): 파일(0번), 함수(매개변수), 블록, `for`마다 토큰 범위·부모·그 안에서 선언한 심볼이다. 메서드의 스코프는 구조체 필드도 담는다. `visibleSymbols(bound, before)`는 토큰 `before` 바로 뒤에서 보이는 심볼을 안쪽 스코프부터 준다. 값·타입은 그 토큰까지 선언된 것만, 함수는 정의가 뒤에 있어도 보인다(호출이 앞설 수 있다). 안쪽 스코프의 이름은 바깥의 같은 이름을 가린다. `UnitServices.visibleAt(fileId, offset)`은 파일 위치를 유닛 토큰으로 바꿔(`tokenBefore`) 이것을 부른다.
 
 ```text
 <fileId>#<kind>:<name>[(sig)][~n]       전역 심볼(함수, struct, 전역 변수 ...)
@@ -29,7 +32,9 @@ source → lexer → preprocessor → parser → binder/type checker → service
 <fileId>#keyword:<name>@<line>          셰이더 키워드(켜지면 매크로)
 ```
 
-**include 해석**(`include-resolver.ts`): 점수 없이 결정적이다. `Packages/<패키지>/...`는 별칭(`<URP>`, `<CORE>`, `<URP_CONFIG>`)으로, 상대 경로는 포함한 파일의 폴더 기준으로, 못 찾으면 내장 CGIncludes(`<BUILTIN>`)에서 찾는다. 워크스페이스 파일 ID는 `virtual:Assets/...`이고 `Assets/...` include가 그리로 간다.
+**파일 ID**: Unity의 논리 경로, 곧 `#include`에 쓰는 문자열이다. 패키지 파일은 `Packages/<패키지>/...`, 워크스페이스(프로젝트) 파일은 `Assets/...`이다. 에디터 내장 CGIncludes만 Unity가 이름만으로 찾으므로 엔진이 정한 루트 `<BUILTIN>/...`를 쓴다. `fileIdRoot`가 ID의 루트(`Packages/<패키지>`, `Assets`, `<BUILTIN>`)를 준다. 저장소의 패키지 폴더는 ID와 같은 경로이고(`PACKAGE_SOURCE_DIRS`), 내장 CGIncludes만 `Packages/unity-builtin-cgincludes/`에 있다. 엔진이 프로젝트 파일을 읽는 통로는 `project/project-host.ts`의 `ProjectHost`(`fetchSource`, `exists`)이고, 언어 서비스의 호스트가 이것을 넓힌다.
+
+**include 해석**(`include-resolver.ts`): 점수 없이 결정적이다. `Packages/...`와 `Assets/...` 문자열은 그 자체가 파일 ID다. 상대 경로는 포함한 파일의 폴더 기준으로 찾되 그 파일의 루트 밖으로 나가지 않는다(`../../다른 패키지/...`는 찾지 않는다). 못 찾으면 내장 CGIncludes(`<BUILTIN>`)에서 찾는다.
 
 ## 2. 번역 단위: Unity Pass
 
@@ -46,23 +51,29 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 **워크스페이스 파일**(`unit/workspace-analyzer.ts`): 전처리기는 include를 동기로 읽는데 브라우저에서는 패키지 원문이 네트워크로 온다. 그래서 전처리 → 못 읽은 include 모으기 → 받아 오기를 include 닫힘이 찰 때까지 되풀이한다. `.shader`는 커서가 있는 Pass(없으면 첫 Pass) 하나, `.hlsl`은 플랫폼 define과 함께 혼자 분석한다.
 
+**언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 것을 부를 것이다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 문서 하나가 바뀌면 분석 결과 캐시를 모두 비운다. 어느 단위든 그 문서를 include할 수 있어서다. 질의: 정의, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트.
+
+**자동 완성**(`language-service/completion.ts`): 줄 텍스트가 아니라 쓰는 중인 단어 앞의 유닛 토큰으로 문맥을 정한다. `.` 뒤는 바인더가 정한 앞 객체의 타입(`memberObjects`)의 멤버라서 `a.b.`, `arr[i].`, `GetMainLight().`가 같은 길로 간다(구조체 필드·메서드, 스위즐, 행렬 원소, 그 객체 타입에 있는 메서드만). 타입 자리(수식어 뒤, 파일 스코프 함수 선언의 매개변수 목록, 템플릿 인자)는 타입 이름만: builtin, 보이는 구조체·typedef, 타입을 가리키는 매크로(`real3`). 타입 뒤의 선언 이름 자리는 비운다. 파일 스코프의 선언 시작은 타입·매크로·선언 키워드, 그 밖은 그 위치에서 보이는 심볼(스코프 트리라서 다른 함수의 지역 변수는 없다)·타입·매크로·intrinsic·키워드다. 쓴 글자는 그 글자를 차례로 담은 라벨만 남기고(대소문자 무시) 순위는 편집기가 매긴다. `sortText`는 지역 변수·매개변수·멤버, 전역, 함수, 사용자 타입, 타입 매크로, builtin 타입, 매크로, intrinsic, 키워드 순이다. 비활성 `#if` 구간처럼 토큰이 없는 자리는 식 문맥으로 본다.
+
+**진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
+
 ## 3. 키워드 프로파일
 
-프로파일 = **선택한 키워드 + 분석 문맥(호스트 `.shader`·Pass)**. 프로파일과 출처는 `bootstrap/index-v5-bridge.ts` `resolveProfile()` 한 곳에서 정한다.
+프로파일 = **선택한 키워드 + 분석 문맥(호스트 `.shader`·Pass)**. 프로파일과 출처(색인 또는 분석)의 규칙은 `language-service/profile.ts` `resolveProfile()` 한 곳에 있다: 색인은 패키지 파일마다 한 프로파일(키워드 없음, 색인 문맥)만 담으므로, 질의의 프로파일이 정확히 그것일 때만 색인이 답한다. 사이트에서는 `bootstrap/index-v6-bridge.ts` `resolveProfile()`이 색인 unit의 문맥을 읽어 이 규칙을 부른다.
 
 - 키워드 그룹은 `#pragma`에서 읽는다(`profile/build-profile.ts`). 한 그룹은 한 번에 하나만 켜진다(`profile/keyword-selection.ts` `toggleKeyword`, 배타 관계는 `keywords.json`의 `exclusive`).
 - 색인은 프로파일 비트로 변형을 담는다: 비트 0 = 키워드 없음(기본 변형), 비트 k = 키워드 k 하나만 켬. 생성기는 Pass 단위마다 키워드 없이 한 번, 선언한 키워드마다 한 번씩 분석한다.
 - 일부 프로파일에만 있는 행은 마지막 원소로 마스크를 단다(`index-client/chunk.ts` `encodeProfileMask`: `null` 모두, `"-1,7"` 이 비트만 빼고, `"+3"` 이 비트에만). 여러 키워드를 고르면 서로 독립이라고 보고 근사한다(`rowInProfile`, 키워드 하나면 정확). 화면에 칠하는 결과는 근사를 쓰지 않는다: 키워드를 고르면 워커가 그 조합으로 다시 분석한다.
-- 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `src/scripts/shader-ide/rendering-environment.ts`)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
+- 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `profile/rendering-environment.ts`. 화면이 아니라 규칙이라 분석 코어에 있다)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
 
-## 4. Index v5
+## 4. Index v6
 
-`tools/build-index.mjs`가 `Packages/`만 읽어(이전 출력은 읽지 않는다) 결정적으로 만든다. 출력 폴더 이름은 `<URP 버전>-<출력 digest 8자>`라 같은 주소는 늘 같은 바이트다(배포에서 `immutable` 캐시, `public/_headers`). `current.json`(매번 재검증)이 폴더 이름과 큰 파일의 크기(`sizes`, 로딩 진행 표시용)를 가리킨다.
+`tools/build-index.mjs`가 `Packages/`만 읽어(이전 출력은 읽지 않는다) 결정적으로 만든다. 출력 폴더 이름은 `<URP 버전>-<출력 digest 8자>`라 같은 주소는 늘 같은 바이트다(배포에서 `immutable` 캐시, `apps/site/public/_headers`). `current.json`(매번 재검증)이 폴더 이름과 큰 파일의 크기(`sizes`, 로딩 진행 표시용)를 가리킨다.
 
 | 파일 | 내용 |
 |---|---|
 | `manifest.json` | 패키지·에디터 버전, 파일 목록(`fileId`, `key`, `language`, `lineCount`, `sha1`, 분석 문맥), 정적 include 그래프 `[from 파일 번호, 줄, 대상 fileId, 리터럴, 열, withPragmas]`, 프로파일 목록 `{bit, id, keywords}`, xref 조각 수 |
-| `sources/<key>.txt` | 원문(편집기 표시용). `key` = fileId의 base64url |
+| `sources/<key>.txt` | 원문(편집기 표시용). `key` = fileId의 FNV-1a 32비트 해시 둘을 이은 16진수 16자리(`index-client/chunk.ts` `unitKey`, 매니페스트에도 있다). fileId 전체를 이름에 담으면 긴 패키지 경로가 Windows 경로 한도(260자)를 넘는다. 생성기는 두 파일이 같은 key를 가지면 멈춘다 |
 | `units/<key>.json` | 파일별: 분석 문맥, 선언 심볼(함수는 매개변수마다 `[이름까지 쓴 레이블, 타입 시작, 타입 길이]`. hover·검색·심볼 페이지의 제목과 그 안의 타입 위치는 `services/symbol-title.ts` `symbolTitle` 하나가 만든다), `refs`, occurrence, 매크로 occurrence, 비활성 줄 `inactive`, 버려진 매크로 인자 `inactiveSpans`, `.shader`의 SubShader·Pass `structure`(`[symbolId, 종류, 이름, 줄, 열, 길이, LightMode]`) |
 | `xref/<nn>.json` | 역색인 `symbolId → [파일 번호, 줄, 열, 역할, 마스크?][]`. 32조각, 조각 = FNV-1a(symbolId) % 32 |
 | `search.json` | 심볼 검색 행 `[이름, 종류, 파일 번호, 줄, 열, 설명]`(지역 심볼 제외) |
@@ -74,7 +85,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - occurrence `[줄, 열, 길이, refs 번호, 역할, 마스크?]`. 역할 코드는 `services/file-view.ts` `ROLE_CODE`: `decl 0, read 1, write 2, call 3, type 4, use 5, condition 6, off 7, unexpanded 8`(`off`: 조건 지시문 속 지금 프로파일이 정의하지 않은 매크로 이름. `unexpanded`: 유닛이 펼치지 않는 매크로 본문의 이름을 유닛 끝 파일 스코프의 선언에 연결한 행(HIGHLIGHTING.md). 다른 프로파일이 그 본문을 펼치면 같은 자리에 그 프로파일의 행이 따로 있다).
 - `inactive`는 비트 0의 줄 범위만 있다. `.shader`는 occurrence·매크로 occurrence·`inactive`·`inactiveSpans` 모두 줄마다 그 줄을 맡은 Pass 하나의 결과다(`shaderLineOwners`, 자동 보기 Pass: Forward Pass, 없으면 첫 Pass. HIGHLIGHTING.md). 심볼 행은 Pass마다 다 남긴다(한 Pass의 프로그램이 다른 Pass가 맡은 공유 코드의 선언을 쓸 수 있다). `inactiveSpans` 행은 `[시작 줄, 시작 열, 끝 줄, 끝 열, 매크로, 정의 fileId, 정의 줄, 빈 본문(0/1), 같은 파일의 다른 #define 줄들]`.
 
-**읽는 쪽**: `index-client/index-client.ts` `IndexClient`가 필요한 파일만 늦게 받고 캐시한다(실패한 로드는 캐시하지 않아 다시 시도된다). 열리지 않은 파일의 hover·정의·참조, 패키지 파일의 기본 프로파일 파일 뷰, 심볼 검색, 키워드 목록에 쓴다. 폴더 안의 파일이 404면 더 새로운 배포가 그 폴더를 지운 것이라 "색인이 바뀌었음"을 한 번 알린다(`index-v5-bridge.ts` `IndexProblem`).
+**읽는 쪽**: `index-client/index-client.ts` `IndexClient`가 필요한 파일만 늦게 받고 캐시한다(실패한 로드는 캐시하지 않아 다시 시도된다). 열리지 않은 파일의 hover·정의·참조, 패키지 파일의 기본 프로파일 파일 뷰, 심볼 검색, 키워드 목록에 쓴다. 폴더 안의 파일이 404면 더 새로운 배포가 그 폴더를 지운 것이라 "색인이 바뀌었음"을 한 번 알린다(`index-v6-bridge.ts` `IndexProblem`).
 
 **만드는 때**: `pnpm dev`·`pnpm build` 앞의 `tools/ensure-index.mjs`가 입력(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`)의 지문이 바뀌었을 때만 만든다(약 36초, 작업 프로세스 여러 개). 강제로는 `node tools/ensure-index.mjs --force`. 배포용 사본과 Cloudflare 빌드의 관계는 `docs/guides/DEPLOYMENT.md`.
 
@@ -87,6 +98,8 @@ source → lexer → preprocessor → parser → binder/type checker → service
 | `pnpm check:unity-defines` | 주입 define 표 |
 | `pnpm check:index` | 생성된 색인의 형식과 불변식 |
 | `pnpm check:file-view --profiles` | 색인 뷰와 런타임 뷰가 같은지(프로파일마다) |
-| `pnpm test:core` | 코어 단위·골든 테스트 |
+| `pnpm test:core` | 코어 단위·골든 테스트. ShaderLab 오라클(`tools/checks/oracle/shaderlab/oracle.json`)과 파서 대조도 여기 있다: 패키지 `.shader` 93개와 `probes/`의 셰이더마다 Shader 이름, Properties(타입, flag·attribute, 기본값, 범위), SubShader 태그·LOD, Pass 이름·`LightMode`. Unity는 Fallback 사슬의 SubShader를 자기 것 뒤에 붙여 세고, 태그 값은 대소문자를 가리지 않는 이름이라 처음 본 철자로 돌려준다 |
 
-오라클 재생성은 `tools/oracle/`와 `docs/guides/UNITY_PACKAGE_UPDATE.md`를 따른다. Unity의 `PreprocessVariant`는 받은 키워드 목록을 그대로 쓰므로, 오라클 도구는 `_` 없이 선언된 키워드 집합(예: `_FOG_ANALYTIC _FOG_VOLUMETRIC`)에서 아무것도 요청하지 않았으면 Unity가 실제로 빌드하는 첫 키워드를 더한다(`Assets/Editor/VariantKeywords.cs`, 분석기의 `effectiveKeywords`와 같은 규칙).
+색인 생성기도 검사다. 패키지 Pass 단위는 Unity가 컴파일하는 코드라서, 거기의 파스 오류와 `HLSL_*` error 진단은 분석기의 빈틈이고 생성이 실패한다. 혼자 분석하는 헤더는 이름을 정의하는 include가 없을 수 있어 파스 오류를 경고로만 센다(`--parse-errors`가 자리를 나열한다).
+
+오라클 재생성은 `tools/oracle/`와 `docs/guides/UNITY_PACKAGE_UPDATE.md`를 따른다. ShaderLab 오라클은 `pnpm oracle:shaderlab --unity <Unity.exe>`(`ShaderLabOracle.Run`). Unity의 `PreprocessVariant`는 받은 키워드 목록을 그대로 쓰므로, 오라클 도구는 `_` 없이 선언된 키워드 집합(예: `_FOG_ANALYTIC _FOG_VOLUMETRIC`)에서 아무것도 요청하지 않았으면 Unity가 실제로 빌드하는 첫 키워드를 더한다(`Assets/Editor/VariantKeywords.cs`, 분석기의 `effectiveKeywords`와 같은 규칙).

@@ -1,11 +1,11 @@
 # Graph 페이지
 
-`/ide/graph/`는 파일 하나(초점)를 중심으로 `#include` 관계를 보인다. 코드는 `src/scripts/reference-graph/`, 스타일은 `src/styles/reference-graph.css`. 사용자용 설명은 도움말 `graph.md`(10개 언어).
+`/ide/graph/`는 파일 하나(초점)를 중심으로 `#include` 관계를 보인다. 코드는 `apps/site/src/scripts/reference-graph/`, 스타일은 `apps/site/src/styles/reference-graph.css`. 사용자용 설명은 도움말 `graph.md`(10개 언어).
 
 ## 1. 데이터
 
 - 원본은 색인 `manifest.json`의 정적 include 그래프 `[from 파일 번호, 줄, 대상 fileId, 리터럴, 열, withPragmas]`다. 그래프 페이지는 따로 분석하지 않는다.
-- 워크스페이스 파일(`virtual:Assets/...`)과 그 include는 편집기 분석과 같은 해석 규칙(`state/workspace-include-edges.ts`)으로 만들어 패키지 그래프 위에 겹친다(`types.ts`).
+- 워크스페이스 파일(`Assets/...`)과 그 include는 편집기 분석과 같은 해석 규칙(`state/workspace-include-edges.ts`)으로 만들어 패키지 그래프 위에 겹친다(`types.ts`).
 - `include-graph-model.ts`: 순수 함수(DOM 없음, 같은 입력 → 같은 출력).
   - `buildIncludeGraph`: 파일과 링크. 링크는 include한 줄들과 `redundant`(다른 include를 거쳐서도 닿는 대상, **이행 축약**. 줄 순서와 무관)를 갖는다.
   - `neighborhood`: 초점에서 양쪽으로 몇 단계. 기본 include 쪽 3단계(`DEFAULT_INCLUDES_DEPTH`), include하는 곳 쪽 2단계(`DEFAULT_INCLUDERS_DEPTH`), 최대 6.
@@ -54,11 +54,11 @@
 
 - `graph-settings.ts` `ReferenceGraphSettings`: `view`, `down`, `up`, `showRedundant`, `groupFolders`(이웃 보기), `structureSide`, `direction`, `structureRedundant`, `structureGroupFolders`(전체 구조). 보기마다 따로 저장된다.
 - 설정은 루트의 `data-rg-settings`로 IDE와 오가고 최근 기록에 저장된다. 필드가 하나라도 빠진 저장값은 버리고 기본값을 쓴다(옮기는 코드 없음). 저장된 값은 그대로 쓰므로 기본값이 바뀌어도 예전 기록의 설정(예: 폴더로 묶기 켬)으로 열린다.
-- 주소: `?file=`, `view`, `down`, `up`, `side`, `dir`, `pass`. 주소 값이 세션 설정보다 우선하고, 기본값과 같은 값은 주소에 쓰지 않는다. 첫 파일은 `?file=` → 세션 → `<URP>/Shaders/Lit.shader`.
+- 주소: `?file=`, `view`, `down`, `up`, `side`, `dir`, `pass`. 주소 값이 세션 설정보다 우선하고, 기본값과 같은 값은 주소에 쓰지 않는다. 첫 파일은 `?file=` → 세션 → `Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader`.
 - IDE와 그래프 사이의 이벤트는 `shader-ide/graph/events.ts`(초점 바꾸기 `SHADER_REFGRAPH_SET_ROOT_EVENT`, 상태 바뀜 알림). Files 패널에서 파일을 누르면 초점이 된다.
 
 ## 5. 검사
 
 `check:runtime`의 `check-include-graph-model.mjs`: 그래프 만들기 시간, 열 수와 파일 수(고정 깊이 2/2), 이행 축약, `expandingLinks`(`UnityCG.cginc` 22번째 줄은 펼침, `UnityShaderUtilities.cginc` → `UnityShaderVariables.cginc`와 `Lighting.hlsl` → `RealtimeLights.hlsl`은 빈 줄), 중복 선이 배치에 끼지 않는지, 겹치지 않는 배치, 기본 깊이에서 폴더로 묶었을 때 첫 화면 칸 수 70개 이하(Lit, Lighting, URP Core.hlsl), 전체 구조 배치 시간.
 
-검사는 지금 색인(`public/generated/v5/current.json`)을 읽는다. 파일 수·링크 수·include 줄처럼 패키지에서 바로 나오는 값은 매니페스트의 include 간선에서 따로 세거나 `packageLineWith`로 찾아 비교하고, 고정 숫자는 배치처럼 따로 셀 수 없는 값에만 둔다. Unity 패키지를 올릴 때 바뀌는 것은 그 몇 개뿐이다.
+검사는 지금 색인(`apps/site/public/generated/v6/current.json`)을 읽는다. 파일 수·링크 수·include 줄처럼 패키지에서 바로 나오는 값은 매니페스트의 include 간선에서 따로 세거나 `packageLineWith`로 찾아 비교하고, 고정 숫자는 배치처럼 따로 셀 수 없는 값에만 둔다. Unity 패키지를 올릴 때 바뀌는 것은 그 몇 개뿐이다.

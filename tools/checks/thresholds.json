@@ -7,7 +7,7 @@
     "fileExactPct": 99.5
   },
   "environmentOracle": {
-    "scope": "R11 rendering environments: tools/checks/oracle/preprocess/environment-oracle.json (Unity 6000.6.11f1, the same editor as Packages/ since 2026-12-02); what is left is Unity's #line after multi-line macro calls (docs/reviews/rendering-environment-oracle-2026-12-02.md)",
+    "scope": "Rendering environments: tools/checks/oracle/preprocess/environment-oracle.json (Unity 6000.6.11f1, the same editor as Packages/ since 2026-12-02); what is left is Unity's #line after multi-line macro calls (docs/reviews/rendering-environment-oracle-2026-12-02.md)",
     "lineAgreementPct": 99.97,
     "conditionalLineAgreementPct": 99.97,
     "fileExactPct": 99.9

@@ -4,15 +4,16 @@ node_modules/
 
 # Build output and caches
 /dist/
-/.astro/
 /.cache/
+/apps/site/.astro/
+/apps/site/.cache/
 
-# Index v5 output (rebuilt by `pnpm build`/`pnpm dev` when its inputs change;
-# the deploy copy is release/index-v5, which is committed)
-/public/generated/v5/
+# Index v6 output (rebuilt by `pnpm build`/`pnpm dev` when its inputs change;
+# the deploy copy is release/index-v6, which is committed)
+/apps/site/public/generated/v6/
 
 # Temp folders of the fixture checks (tools/_lib/run-ts-fixture-check.mjs)
-/.tmp-*/
+/apps/site/.tmp-*/
 
 # Logs (Unity batch runs write -logFile) and editor temp files
 *.log

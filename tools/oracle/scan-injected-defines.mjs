@@ -72,7 +72,7 @@ export function scanCorpus(root = packagesRoot) {
     const rel = path.relative(root, abs).replace(/\\/g, "/");
     const pkgDir = rel.split("/")[0];
     const pkg = PACKAGE_ALIASES[pkgDir] ?? pkgDir;
-    const fileId = `<${pkg}>/${rel.slice(pkgDir.length + 1)}`;
+    const fileId = pkg === "BUILTIN" ? `<BUILTIN>/${rel.slice(pkgDir.length + 1)}` : `Packages/${rel}`;
     for (const { line, text } of logicalLines(fs.readFileSync(abs, "utf8"))) {
       const m = /^\s*#\s*(\w+)\s*(.*)$/.exec(text);
       if (!m) continue;

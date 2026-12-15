@@ -1,4 +1,4 @@
-# Contributing to Unity Shader Web IDE
+# Contributing to Unity Shader IntelliSense
 
 Thanks for helping. Bug reports, ideas, translations and code are all welcome. This page explains how to get a change in; the technical rules for the code itself are in [AGENTS.md](AGENTS.md).
 
@@ -8,10 +8,10 @@ Issues and pull requests can be written in English or Korean (한국어도 괜�
 
 | You want to… | Do this |
 |---|---|
-| Report a bug | Open a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/issues/new?template=bug_report.yml). Include the file, line and keywords: *Copy link* in the editor toolbar gives an address with all of them. You may send a fix right after. |
-| Suggest a feature or a bigger change | Open a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/issues/new?template=feature_request.yml) and **wait until it gets the `accepted` label** before writing code. A pull request for a change nobody agreed on may be closed. |
+| Report a bug | Open a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml). Include the file, line and keywords: *Copy link* in the editor toolbar gives an address with all of them. You may send a fix right after. |
+| Suggest a feature or a bigger change | Open a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml) and **wait until it gets the `accepted` label** before writing code. A pull request for a change nobody agreed on may be closed. |
 | Fix a typo, a translation or a few lines of docs | Send a pull request directly; no issue needed. |
-| Ask a question or share an idea | Use [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Web-IDE/discussions). |
+| Ask a question or share an idea | Use [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions). |
 | Report a security problem | **Do not open a public issue.** See [SECURITY.md](SECURITY.md). |
 
 ## 2. Branches
@@ -29,8 +29,8 @@ A pull request against `production` or `dev` gets its base changed to `main`.
 Requirements: Node.js 22.18+ (or 24.12+) and pnpm 11.
 
 ```bash
-git clone https://github.com/<you>/Unity-Shader-Web-IDE.git
-cd Unity-Shader-Web-IDE
+git clone https://github.com/<you>/Unity-Shader-Intellisense.git
+cd Unity-Shader-Intellisense
 pnpm install
 pnpm dev        # http://localhost:4321/
 ```
@@ -42,7 +42,7 @@ The first `pnpm dev` builds the shader index from `Packages/`. It takes a few mi
 - One pull request fixes one issue.
 - Change only what the issue needs: no unrelated refactoring, formatting, renaming or reordering.
 - No new dependencies unless they were agreed on in the issue.
-- Do not edit `Packages/` (Unity's sources), `public/generated/`, `release/` or `dist/` (generated).
+- Do not edit `Packages/` (Unity's sources), `apps/site/public/generated/`, `release/` or `dist/` (generated).
 - Follow the conventions in [AGENTS.md](AGENTS.md): naming and layout of the code around you, no compatibility layers, English comments that explain *why*, UI text in all 10 locales.
 
 A large pull request may be closed with a request to split it.
@@ -50,8 +50,9 @@ A large pull request may be closed with a request to split it.
 ## 5. Check before you push
 
 ```bash
-npx tsc --noEmit -p .       # always
+pnpm typecheck              # always
 pnpm test:core              # analyzer or index generator changed
+pnpm test:site              # IDE state code changed
 pnpm check:i18n             # UI text changed
 pnpm build                  # pages, styles or the site changed
 ```
@@ -69,11 +70,11 @@ AI tools are welcome, under the same rules as everyone else:
 
 ## 7. Translations
 
-The site has 10 languages. English is the source; the other locales are in `src/i18n/<locale>/` (`ui.ts` for the IDE, `site.ts` for build-time text) and the help pages in `src/scripts/shader-ide/docs/content/<locale>/`. Keep the terms used in the rest of that locale. `pnpm check:i18n` lists missing keys.
+The site has 10 languages. English is the source; the other locales are in `apps/site/src/i18n/<locale>/` (`ui.ts` for the IDE, `site.ts` for build-time text) and the help pages in `apps/site/src/scripts/shader-ide/docs/content/<locale>/`. Keep the terms used in the rest of that locale. `pnpm check:i18n` lists missing keys.
 
 ## 8. Review and merge
 
-The maintainer reviews pull requests against `main` and squash-merges them. Your change reaches the site with the next deploy, when `main` is merged into `production`. The maintainer refreshes the released shader index (`release/index-v5/`) at deploy time, so you never need to commit it.
+The maintainer reviews pull requests against `main` and squash-merges them. Your change reaches the site with the next deploy, when `main` is merged into `production`. The maintainer refreshes the released shader index (`release/index-v6/`) at deploy time, so you never need to commit it.
 
 ## License
 

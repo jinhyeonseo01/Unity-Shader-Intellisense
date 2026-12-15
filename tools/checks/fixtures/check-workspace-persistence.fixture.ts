@@ -1,6 +1,7 @@
 // Workspace save and restore (W1–W7, 2026-12-02): the user's work is never
 // overwritten by a shared link, and saved state survives what the browser does.
 import {
+  countVirtualWorkspaceBackupsFromLoad,
   createInitialVirtualWorkspaceState,
   createVirtualFile,
   deleteVirtualWorkspace,
@@ -17,18 +18,23 @@ import {
   setVirtualWorkspaceLastOpenFileId,
   updateVirtualFileSource,
   type VirtualWorkspaceState,
-} from "../../../src/scripts/shader-ide/state/virtual-workspace-state";
+} from "../../../apps/site/src/scripts/shader-ide/state/virtual-workspace-state";
 import {
   createMemoryWorkspaceStore,
-  parseLegacyWorkspaceCollection,
+  openWorkspaceStore,
+  parseWorkspaceCollection,
   type WorkspaceStore,
   type WorkspaceStoreChange,
   type WorkspaceStoreContents,
-} from "../../../src/scripts/shader-ide/state/workspace-store";
+} from "../../../apps/site/src/scripts/shader-ide/state/workspace-store";
+import {
+  migrateWorkspace,
+  WORKSPACE_FORMAT_VERSION,
+} from "../../../apps/site/src/scripts/shader-ide/state/workspace-format";
 import {
   applyWorkspaceSharePayload,
   buildWorkspaceSharePayload,
-} from "../../../src/scripts/shader-ide/workspace/share-link";
+} from "../../../apps/site/src/scripts/shader-ide/workspace/share-link";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -172,12 +178,11 @@ async function checkSaveFailureIsReported(): Promise<void> {
 
 // Data that cannot be read is never written over.
 async function checkUnreadableDataIsNeverOverwritten(): Promise<void> {
-  assert(parseLegacyWorkspaceCollection("{not json") === null, "broken JSON is unreadable");
-  assert(parseLegacyWorkspaceCollection(JSON.stringify({ version: 99, workspaces: [] })) === null, "a newer format is unreadable");
-  const tree = parseLegacyWorkspaceCollection(JSON.stringify({
+  assert(parseWorkspaceCollection("{not json") === null, "broken JSON is unreadable");
+  assert(parseWorkspaceCollection(JSON.stringify({ version: 99, workspaces: [] })) === null, "a newer format is unreadable");
+  assert(parseWorkspaceCollection(JSON.stringify({
     version: 1, rootPath: "Assets", folders: ["Assets"], files: [{ path: "Assets/Old.hlsl", source: "float old;" }],
-  }));
-  assert(tree?.workspaces.length === 1 && tree.workspaces[0].files[0].source === "float old;", "the format before workspaces still reads");
+  })) === null, "formats older than the first format step are not read");
 
   const results: boolean[] = [];
   const stop = onVirtualWorkspaceSaveResult((saved) => results.push(saved));
@@ -198,6 +203,78 @@ async function checkUnreadableDataIsNeverOverwritten(): Promise<void> {
   stop();
   assert(commits === 0, "nothing written over data that could not be read");
   assert(results.join() === "false", `the user is told it is not saved, got ${results.join()}`);
+}
+
+// A workspace as the site stored it in format 3 (v1.1.0), where a workspace
+// file's id was `virtual:` and its path.
+function format3Workspace(id: string) {
+  return {
+    id,
+    name: "Toon",
+    updatedAt: "2026-12-01T00:00:00.000Z",
+    lastOpenFileId: "virtual:Assets/Toon.shader",
+    rootPath: "Assets",
+    selectedFolderPath: "Assets",
+    folders: ["Assets"],
+    collapsedFolderPaths: [],
+    revision: 7,
+    files: [{ path: "Assets/Toon.shader", source: "Shader \"Toon\" {}" }],
+  };
+}
+
+function createMemoryLocalStorage() {
+  const items = new Map<string, string>();
+  return {
+    items,
+    get length() {
+      return items.size;
+    },
+    key: (index: number) => [...items.keys()][index] ?? null,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      items.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      items.delete(key);
+    },
+    clear: () => items.clear(),
+  };
+}
+
+// Data of an older format is brought up to the current one when a store opens
+// it and saved again in the current format, so the steps run only once.
+async function checkOlderFormatsMigrateOnOpen(): Promise<void> {
+  assert(migrateWorkspace(3, format3Workspace("w"))?.lastOpenFileId === "Assets/Toon.shader", "3 → 4: the last open file's id is its path");
+
+  // Node has no IndexedDB, so `openWorkspaceStore` opens the localStorage store.
+  const storage = createMemoryLocalStorage();
+  const global = globalThis as { window?: unknown };
+  global.window = { localStorage: storage };
+  try {
+    storage.setItem("fixture-format", JSON.stringify({
+      version: 3,
+      activeWorkspaceId: "w1",
+      workspaces: [format3Workspace("w1"), { id: "w2", files: "not a list" }],
+    }));
+    const store = await openWorkspaceStore("fixture-format");
+    assert(store.kind === "local-storage", `the localStorage store, got ${store.kind}`);
+    const loaded = await store.load();
+    assert(loaded.workspaces.length === 1 && loaded.workspaces[0].lastOpenFileId === "Assets/Toon.shader", "format 3 opens in the current format");
+    assert(loaded.workspaces[0].files[0]?.source === "Shader \"Toon\" {}", "the files are kept");
+    assert(loaded.backedUp === 1, `the workspace that cannot be read is reported, got ${loaded.backedUp}`);
+
+    const saved = JSON.parse(storage.getItem("fixture-format") ?? "null");
+    assert(saved?.version === WORKSPACE_FORMAT_VERSION, "saved again in the current format when opened");
+    assert(saved.workspaces[0].lastOpenFileId === "Assets/Toon.shader", "what is saved is the migrated workspace");
+    const backups = [...storage.items.keys()].filter((key) => key.startsWith("fixture-format:backup:"));
+    assert(backups.length === 1 && storage.getItem(backups[0])?.includes("\"w2\""), "the value as it was is kept in a backup");
+
+    const workspace = await loadVirtualWorkspaceState("fixture-format", () => openWorkspaceStore("fixture-format"), () => null);
+    assert(workspace.lastOpenFileId === "Assets/Toon.shader", "the last open file opens again");
+    assert(countVirtualWorkspaceBackupsFromLoad(workspace) === 0, "opening again runs no step and backs up nothing");
+  } finally {
+    delete global.window;
+  }
 }
 
 // Two tabs on one store. `hub` stands in for BroadcastChannel between them.
@@ -249,7 +326,7 @@ async function checkTabsNeverOverwriteEachOther(): Promise<void> {
     assert(sourceIn(spy.contents(), "w-a", "Assets/Common.hlsl") === "float common;", "store unchanged by the refused save");
     const result = await syncVirtualWorkspaceFromStore(b);
     assert(result.conflictCopies.length === 0, "different files are no conflict");
-    assert(result.changedFileIds.join() === "virtual:Assets/Main.hlsl", `Main.hlsl reloads in B, got ${result.changedFileIds.join()}`);
+    assert(result.changedFileIds.join() === "Assets/Main.hlsl", `Main.hlsl reloads in B, got ${result.changedFileIds.join()}`);
     await save(b);
     const stored = spy.contents();
     assert(sourceIn(stored, "w-a", "Assets/Main.hlsl") === "float mainFromA;", "A's edit kept");
@@ -288,7 +365,7 @@ async function checkTabsNeverOverwriteEachOther(): Promise<void> {
     await save(b);
     assert(spy.changes.length === commitsBefore, `a sync alone saves nothing, got ${spy.changes.length - commitsBefore} saves`);
     assert(toldA === 0, "the first tab is not told again");
-    assert(b.lastOpenFileId === "virtual:Assets/Common.hlsl", `the second tab keeps its view, got ${b.lastOpenFileId}`);
+    assert(b.lastOpenFileId === "Assets/Common.hlsl", `the second tab keeps its view, got ${b.lastOpenFileId}`);
     assert(getVirtualFileByPath(b, "Assets/Main.hlsl")?.source === "float mainFromA;", "the second tab has the first tab's edit");
     setVirtualWorkspaceLastOpenFileId(b, getVirtualFileByPath(b, "Assets/Main.hlsl")!.fileId);
     await save(b);
@@ -314,6 +391,7 @@ async function main(): Promise<void> {
   await checkSavesSendOnlyChanges();
   await checkSaveFailureIsReported();
   await checkUnreadableDataIsNeverOverwritten();
+  await checkOlderFormatsMigrateOnOpen();
   await checkTabsNeverOverwriteEachOther();
   process.stdout.write("[check-workspace-persistence] ok\n");
 }

@@ -14,10 +14,10 @@
 
 ## 2. 방식
 
-Cloudflare Pages의 git 연동이 `production` push마다 **사이트만** 빌드해서 배포한다. 셰이더 색인(Index v5)은 개발 PC에서 만들어 `release/index-v5/`에 커밋한다.
+Cloudflare Pages의 git 연동이 `production` push마다 **사이트만** 빌드해서 배포한다. 셰이더 색인(Index v6)은 개발 PC에서 만들어 `release/index-v6/`에 커밋한다.
 
-- Cloudflare 빌드(`CF_PAGES`)의 `prebuild`(`tools/ensure-index.mjs`)는 `release/index-v5`를 `public/generated/v5/`로 복사한다. 지문(`release/index-v5/stamp.json`)이 체크아웃의 색인 입력과 다르면 만들지 않고 실패한다. 빌드가 실패하면 직전 배포가 계속 서비스된다(`tools/_lib/index-release.mjs`).
-- 색인 입력(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`: `Packages/`, 분석 코어, 생성기)이 바뀌지 않았으면 `pnpm release:index`는 아무것도 바꾸지 않는다. 화면 기능만 바꾼 배포에는 필요 없다. 개발 중에는 `release/index-v5`가 낡아 있어도 된다.
+- Cloudflare 빌드(`CF_PAGES`)의 `prebuild`(`tools/ensure-index.mjs`)는 `release/index-v6`를 `apps/site/public/generated/v6/`로 복사한다. 지문(`release/index-v6/stamp.json`)이 체크아웃의 색인 입력과 다르면 만들지 않고 실패한다. 빌드가 실패하면 직전 배포가 계속 서비스된다(`tools/_lib/index-release.mjs`).
+- 색인 입력(`INDEX_INPUTS`, `tools/_lib/index-build.mjs`: `Packages/`, 분석 코어, 생성기)이 바뀌지 않았으면 `pnpm release:index`는 아무것도 바꾸지 않는다. 화면 기능만 바꾼 배포에는 필요 없다. 개발 중에는 `release/index-v6`가 낡아 있어도 된다.
 - Cloudflare 빌드는 검사를 돌리지 않는다. push 전에 `pnpm verify`를 통과시킨다.
 
 ## 3. 순서
@@ -27,7 +27,7 @@ git checkout main
 pnpm verify                 # 전체 검증(약 3분)
 pnpm release:index          # 색인 입력이 바뀌었을 때만 무언가 바뀐다
 # package.json의 version을 새 버전으로(§7.1)
-git add release/index-v5 package.json && git commit   # "Release vX.Y.Z"
+git add release/index-v6 package.json && git commit   # "Release vX.Y.Z"
 git checkout production && git merge --no-ff main
 git tag -a vX.Y.Z -F <노트 파일>                       # §7.2
 git tag -a unity-<에디터 버전> -F <패키지 노트 파일>    # 셰이더 소스를 바꾼 배포만(§7.3)
@@ -42,12 +42,13 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 
 - 지문에는 파일 경로가 들어간다. `release:index`는 git이 같은 이름(대소문자 포함)으로 갖고 있지 않은 입력 파일이 있으면 거부한다. Windows에서 대소문자만 바뀐 파일은 Linux 체크아웃에서 지문이 달라진다.
 - 배포용 색인의 파일 이름이 길다(저장소 기준 최대 157자). Windows에서 저장소를 깊은 경로에 복제하려면 `git config core.longpaths true`.
-- 색인 폴더 이름은 내용 digest라 배포 응답에서 `max-age=31536000, immutable`, `current.json`은 `no-cache`다(`public/_headers`).
+- 색인 폴더 이름은 내용 digest라 배포 응답에서 `max-age=31536000, immutable`, `current.json`은 `no-cache`다(`apps/site/public/_headers`).
 - 저장소 크기: 색인 약 1,000개 파일 26MB(git 압축 약 4MB). Unity 패키지 갱신이나 색인 형식 변경 때 4MB 가까이 늘 수 있다.
 
 ## 5. Cloudflare 설정 (2026-12-09 확인)
 
 - 운영 브랜치 `production`(2026-12-09에 `main`에서 바꿈), 자동 배포 켜짐, 미리보기 배포 꺼짐, 빌드 명령 `pnpm run build`, 출력 `dist`, 빌드 이미지 v3, 환경 변수 없음.
+- 루트 디렉터리는 저장소 루트 그대로다. 사이트는 pnpm 워크스페이스의 `apps/site`이지만 루트 `pnpm run build`가 그 빌드를 부르고, 결과는 루트 `dist/`에 나온다(`apps/site/astro.config.mjs` `outDir`). Pages Functions(`functions/`)도 루트에 있어서 모노레포로 옮길 때(2026-12-16) Cloudflare 설정은 바꾸지 않았다.
 - Node는 `.node-version`·`.nvmrc`의 22.23.5, pnpm은 `packageManager`의 11.7.0. 색인 생성기에는 Node 22.18 이상이 필요하다(`package.json` `engines`).
 - 첫 빌드: 빌드 2분 47초(의존성 설치 포함), 배포 37초.
 

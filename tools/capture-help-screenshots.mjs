@@ -4,16 +4,16 @@
 //   pnpm shots:help                      all shots
 //   pnpm shots:help -- --only layout,analyzer --base http://localhost:4323
 //
-// Writes public/images/ide-help/<name>.webp. One English set serves the
+// Writes apps/site/public/images/ide-help/<name>.webp. One English set serves the
 // docs in every language. Each shot runs in a
 // fresh browser context (empty storage), so the IDE starts from defaults.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChrome } from "./_lib/headless-chrome.mjs";
-import { getLocaleInfo } from "../src/lib/locale-codes.mjs";
+import { getLocaleInfo } from "../apps/site/src/lib/locale-codes.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_DIR = path.join(ROOT, "public/images/ide-help");
+const OUT_DIR = path.join(ROOT, "apps/site/public/images/ide-help");
 const SHOT_LOCALE = "en";
 
 function parseArgs(argv) {
@@ -26,7 +26,7 @@ function parseArgs(argv) {
   return args;
 }
 
-const LIT_FORWARD = "<URP>/Shaders/LitForwardPass.hlsl";
+const LIT_FORWARD = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
 const prefix = (locale) => {
   const { prefix: localePrefix } = getLocaleInfo(locale);
   return localePrefix ? `/${localePrefix}` : "";
@@ -172,7 +172,7 @@ function seedWorkspace(key, files) {
       id: "sample",
       name: "Toon Sample",
       updatedAt: new Date().toISOString(),
-      lastOpenFileId: `virtual:${shader.path}`,
+      lastOpenFileId: shader.path,
       rootPath: "Assets",
       selectedFolderPath: "Assets/Shaders",
       folders: ["Assets", "Assets/Shaders"],
@@ -323,7 +323,7 @@ const SHOTS = [
     viewport: { width: 1440, height: 860 },
     async run(page, locale) {
       // The neighbourhood of Lit.shader, fitted on load; the first file is selected.
-      await openIde(page, ideUrl(locale, "graph/", fileQuery("<URP>/Shaders/Lit.shader")));
+      await openIde(page, ideUrl(locale, "graph/", fileQuery("Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader")));
       await page.waitFor(`document.querySelector('[data-ide-graph-root] .shader-refgraph-node')`);
       await page.sleep(1500);
       return page.evaluate(`__shots.rect('[data-ide-page-graph]')`);

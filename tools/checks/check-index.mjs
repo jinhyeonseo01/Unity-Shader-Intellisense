@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Index v5 checks:
+// Index v6 checks:
 //   - determinism: two builds produce byte-identical output. One is the
 //     current index (built first when its stamp does not match the inputs,
 //     tools/_lib/index-build.mjs), the other a new build into a temp dir. So
@@ -20,7 +20,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { ensureIndex, repoRoot, runBuildIndex } from "../_lib/index-build.mjs";
-const { packageLineWith } = await import(pathToFileURL(path.join(repoRoot, "src/lib/package-lines.ts")).href);
+const { packageLineWith } = await import(pathToFileURL(path.join(repoRoot, "tools/_lib/package-lines.ts")).href);
 
 const errors = [];
 const digest = (dir) => {
@@ -37,7 +37,7 @@ const digest = (dir) => {
 };
 
 const a = ensureIndex({ quiet: true });
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "index-v5-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "index-v6-"));
 const b = path.join(tmp, "b");
 const log = runBuildIndex({ out: b, quiet: true });
 const da = digest(a);
@@ -45,8 +45,8 @@ const db = digest(b);
 if (da !== db) errors.push(`non-deterministic output: ${da} != ${db}`);
 
 const manifest = JSON.parse(fs.readFileSync(path.join(a, "manifest.json"), "utf8"));
-const { PACKAGE_SOURCE_DIRS } = await import(pathToFileURL(path.join(repoRoot, "src/analysis-core/preprocess/include-resolver.ts")).href);
-const { rowInProfile } = await import(pathToFileURL(path.join(repoRoot, "src/analysis-core/index-client/chunk.ts")).href);
+const { PACKAGE_SOURCE_DIRS } = await import(pathToFileURL(path.join(repoRoot, "libs/engine/src/preprocess/include-resolver.ts")).href);
+const { rowInProfile, unitKey } = await import(pathToFileURL(path.join(repoRoot, "libs/engine/src/index-client/chunk.ts")).href);
 let shaderFiles = 0;
 for (const dir of Object.values(PACKAGE_SOURCE_DIRS)) {
   const walk = (d) => {
@@ -62,7 +62,7 @@ if (manifest.files.length !== shaderFiles) errors.push(`manifest files ${manifes
 // The start page's files are named by hand, so a package update can remove one or
 // leave only a stub that warns and includes its *.deprecated.hlsl; either way the
 // entry needs a replacement in quick-start.ts.
-const { QUICK_START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "src/scripts/shader-ide/bootstrap/quick-start.ts")).href);
+const { QUICK_START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "apps/site/src/scripts/shader-ide/bootstrap/quick-start.ts")).href);
 const manifestIds = new Set(manifest.files.map((f) => f.fileId));
 for (const [, ids] of QUICK_START_TOPICS) {
   for (const id of ids) {
@@ -73,7 +73,7 @@ for (const [, ids] of QUICK_START_TOPICS) {
   }
 }
 
-const unitOf = (fileId) => JSON.parse(fs.readFileSync(path.join(a, "units", `${Buffer.from(fileId).toString("base64url")}.json`), "utf8"));
+const unitOf = (fileId) => JSON.parse(fs.readFileSync(path.join(a, "units", `${unitKey(fileId)}.json`), "utf8"));
 const profileBits = (manifest.profiles ?? [{ bit: 0 }]).map((p) => p.bit);
 let duplicates = 0;
 for (const f of manifest.files) {
@@ -93,7 +93,7 @@ if (duplicates > 0) errors.push(`duplicate symbol ids inside units: ${duplicates
 const declaringFile = (id) => id.split("#")[0].split("/").length > 1 ? id.slice(0, id.indexOf("#")) : null;
 const definition = (fileId, line, name) => {
   const u = unitOf(fileId);
-  const src = fs.readFileSync(path.join(repoRoot, "Packages", fileId.startsWith("<URP>") ? "com.unity.render-pipelines.universal" : "com.unity.render-pipelines.core", fileId.replace(/^<[A-Z_]+>\//, "")), "utf8").replace(/\r\n/g, "\n").split("\n");
+  const src = fs.readFileSync(path.join(repoRoot, fileId), "utf8").replace(/\r\n/g, "\n").split("\n");
   const col = src[line - 1].indexOf(name) + 1;
   const occ = [...u.occurrences, ...u.macroOccurrences].find((o) => o[0] === line && o[1] === col);
   if (!occ) return null;
@@ -105,14 +105,14 @@ const definition = (fileId, line, name) => {
 const expect = (label, actual, expected) => { if (actual !== expected) errors.push(`${label}: ${actual} != ${expected}`); };
 // Lines are named by their text (packageLineWith), so a package update that only moves code keeps these.
 const at = (fileId, text) => `${fileId}:${packageLineWith(fileId, text)}`;
-const LIT_FORWARD = "<URP>/Shaders/LitForwardPass.hlsl";
-const LIT_INPUT = "<URP>/Shaders/LitInput.hlsl";
-const LIGHTING = "<URP>/ShaderLibrary/Lighting.hlsl";
+const LIT_FORWARD = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
+const LIT_INPUT = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
+const LIGHTING = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl";
 expect("InitializeStandardLitSurfaceData", definition(LIT_FORWARD, packageLineWith(LIT_FORWARD, "InitializeStandardLitSurfaceData("), "InitializeStandardLitSurfaceData"),
   at(LIT_INPUT, "void InitializeStandardLitSurfaceData("));
 expect("_BaseMap", definition(LIT_INPUT, packageLineWith(LIT_INPUT, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"), at(LIT_INPUT, "TEXTURE2D(_BaseMap);"));
 expect("GetMainLight (InputData)", definition(LIGHTING, packageLineWith(LIGHTING, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"),
-  at("<URP>/ShaderLibrary/RealtimeLights.hlsl", "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool"));
+  at("Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl", "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool"));
 
 const bytes = (() => { let n = 0; const w = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) w(p); else n += fs.statSync(p).size; } }; w(a); return n; })();
 fs.rmSync(tmp, { recursive: true, force: true });

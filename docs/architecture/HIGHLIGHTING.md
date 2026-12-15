@@ -4,15 +4,15 @@
 
 ## 1. 어휘 층: Monarch
 
-`src/scripts/shader-ide/language/monaco-languages.ts`가 `hlsl`과 `shaderlab` 두 언어를 등록한다.
+`apps/site/src/scripts/shader-ide/language/monaco-languages.ts`가 `hlsl`과 `shaderlab` 두 언어를 등록한다.
 
 - 키워드·타입·intrinsic·지시문 목록은 `language/unity-language-catalog.json`(생성: `pnpm gen:unity-language-catalog`, `tools/collect-unity-language-catalog.mjs`)과 `language/catalog.ts`에서 온다. intrinsic은 분석 코어가 아는 이름(`types/builtins.ts` `intrinsicNames`, 반환 타입 규칙과 `builtin-signatures.ts`의 시그니처가 있는 것)이라, intrinsic으로 칠한 이름은 hover와 시그니처 도움말도 있다. 카탈로그가 모르는 생성 타입은 패턴으로 받는다.
-- ShaderLab 렌더 상태: `Cull`, `ZTest`, `ZWrite`, `Blend`, `ColorMask` 같은 명령 뒤의 값(`ZTest NotEqual`, `Offset -1, -1`, `ZWrite [_ZWrite]`)을 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지 값(`constant.render-state`)으로 칠한다. `Stencil { ... }` 블록은 따로 상태가 있고, 그 안의 `Pass`는 SubShader의 Pass 블록이 아니라 스텐실 연산 명령(`Pass Keep`)이다. 구조 분석(`shaderlab-structure.ts`)도 같은 규칙이다.
+- ShaderLab 렌더 상태: `Cull`, `ZTest`, `ZWrite`, `Blend`, `ColorMask` 같은 명령 뒤의 값(`ZTest NotEqual`, `Offset -1, -1`, `ZWrite [_ZWrite]`)을 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지 값(`constant.render-state`)으로 칠한다. `Stencil { ... }` 블록은 따로 상태가 있고, 그 안의 `Pass`는 SubShader의 Pass 블록이 아니라 스텐실 연산 명령(`Pass Keep`)이다. ShaderLab 파서(`shaderlab-parser.ts`)도 같은 규칙이다.
 - 테마는 VS Code Dark+ 팔레트(`SHADER_IDE_THEME`). 어휘 토큰과 시맨틱 토큰이 같은 색 표를 쓴다.
 
 ## 2. 의미 층: 시맨틱 토큰
 
-- 토큰 = **해석 결과를 그대로 투영**한 것이다. 식별자마다 그 이름이 해석된 심볼의 종류를 칠한다. 가중치나 추측은 없다(`analysis-core/services/semantic-tokens.ts` `tokenTypeFor`).
+- 토큰 = **해석 결과를 그대로 투영**한 것이다. 식별자마다 그 이름이 해석된 심볼의 종류를 칠한다. 가중치나 추측은 없다(`libs/engine/src/services/semantic-tokens.ts` `tokenTypeFor`).
 - `#define` 본문의 이름은 매크로가 펼쳐지는 자리에서 해석된다. 펼쳐지면 그 결과가 본문 위치에 남는다. 유닛이 한 번도 펼치지 않는 본문은 이렇게 연결한다(`bind/binder.ts`). 매크로 이름은 `bindMacros`가 `#define`을 읽은 시점의 정의, 없으면 유닛에서 나중에 정의된 매크로에 연결한다. 그 밖의 이름은 `bindBodyNames`가 **유닛 끝의 파일 스코프**에서 찾아, 선언이 하나일 때만 연결한다(함수의 프로토타입과 정의는 하나로 친다). 매크로 매개변수와 `.` 뒤의 멤버 이름은 연결하지 않는다. 이 연결은 역할 `unexpanded`이고 `read`처럼 칠한다. hover는 그 매크로가 이 유닛에서 펼쳐지지 않는다고 덧붙인다(`hover.unexpandedBody`). 예: URP `Input.hlsl`은 `UNITY_MATRIX_*`를 `UnityInput.hlsl`을 include하기 전에 정의하고, Lit ForwardLit은 `UNITY_MATRIX_I_VP`를 펼치지 않는다. 그래도 225줄의 `unity_MatrixInvVP`는 `UnityInput.hlsl`의 선언에 연결된다.
 - 범례는 코어 하나(`services/file-view.ts` `SEMANTIC_LEGEND`)이고 편집기가 그대로 등록한다. 종류: `type`, `struct`, `parameter`, `variable`, `property`, `function`, `method`, `macro`. 수식어: `declaration`, `readonly`, `static`, `defaultLibrary`, `inactive`(지금 프로파일이 컴파일하지 않는 코드), `disabled`(지금 꺼진 매크로 이름).
 - 테마는 `<종류>.inactive`를 회색 계열로, `macro.disabled`를 따로 칠한다. 흐리게 표시를 끄면 이 규칙을 빼고 테마를 다시 등록한다.
@@ -23,7 +23,7 @@
 
 | 출처 | 언제 |
 |---|---|
-| Index v5 unit(`indexFileView`) | 패키지 파일 + 기본 프로파일(키워드 없음, 기본 호스트). 색인이 정확한 경우 |
+| Index v6 unit(`indexFileView`) | 패키지 파일 + 기본 프로파일(키워드 없음, 기본 호스트). 색인이 정확한 경우 |
 | 분석 워커(`workerFileView`, 워커 메서드 `fileView`) | 키워드를 골랐을 때, 호스트·Pass를 바꿨을 때, 워크스페이스 파일 |
 
 흐름(`bootstrap/file-view-controller.ts`):

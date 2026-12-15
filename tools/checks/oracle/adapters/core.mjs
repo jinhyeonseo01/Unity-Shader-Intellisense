@@ -1,4 +1,4 @@
-// Adapter for the new analysis-core preprocessor: builds the same per-pass
+// Adapter for the engine's preprocessor: builds the same per-pass
 // translation unit Unity compiles and reports the lines that produced output
 // tokens. Requires running with --import ./tools/_lib/ts-register.mjs.
 
@@ -7,10 +7,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 export async function createAdapter({ repoRoot, readSource }) {
-  const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+  const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
   const { SourceFile } = await core("text/source-file.ts");
   const { createIncludeResolver } = await core("preprocess/include-resolver.ts");
-  const { scanShaderStructure } = await core("shaderlab/shaderlab-structure.ts");
+  const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
   const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords, unityPlatformDefines } = await core("unit/unity-pass-unit.ts");
 
   const files = new Map();
@@ -31,9 +31,9 @@ export async function createAdapter({ repoRoot, readSource }) {
       const abs = path.join(dir, entry.name);
       if (entry.isDirectory()) walk(abs);
       else if (entry.name.endsWith(".shader")) {
-        const fileId = `<URP>/Shaders/${path.relative(urpShaders, abs).replace(/\\/g, "/")}`;
+        const fileId = `Packages/com.unity.render-pipelines.universal/Shaders/${path.relative(urpShaders, abs).replace(/\\/g, "/")}`;
         const file = loadFile(fileId);
-        const structure = scanShaderStructure(file);
+        const structure = parseShaderLab(file);
         if (structure.name) shaderByName.set(structure.name, { file, structure });
       }
     }
@@ -46,7 +46,7 @@ export async function createAdapter({ repoRoot, readSource }) {
     if (!shader || seen.has(name)) return [];
     seen.add(name);
     const own = shader.structure.subShaders.map((_, index) => ({ shader, index }));
-    const fallback = [...shader.structure.fallbacks].reverse().find((f) => shaderByName.has(f));
+    const fallback = [...shader.structure.fallbacks].reverse().map((f) => f.name).find((name) => name !== null && shaderByName.has(name));
     return fallback ? [...own, ...subShaderChain(fallback, seen)] : own;
   };
 
@@ -62,7 +62,7 @@ export async function createAdapter({ repoRoot, readSource }) {
       const profile = entry.profileTokens ? splitProfileKeywords(entry.profileTokens, entry.passName) : null;
       const platform = profile ? profile.platform ?? DEFAULT_UNITY_PLATFORM : entry.platform;
       // Unity's Vulkan output for a vertex program holds the fragment program
-      // too (two preprocessed copies, measured R11): compare with both stages.
+      // too (two preprocessed copies, measured): compare with both stages.
       const stages = entry.stage === "vertex" && unityPlatformDefines(platform, "SHADER_API_VULKAN") ? ["vertex", "fragment"] : [entry.stage];
       for (const stage of stages) {
         const unit = preprocessUnityPass({

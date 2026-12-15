@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // File view consistency: for every analyzed package
-// file, the view built from its Index v5 unit (default profile) equals the
+// file, the view built from its Index v6 unit (default profile) equals the
 // view of a runtime analysis of the same units (PackageUnits, as the worker
 // does). Then a file's colors and dimming do not change when the viewer
 // switches between the two sources.
@@ -22,7 +22,7 @@
 // file) in child processes (`tools/_lib/parallel-tasks.mjs`, `TASK_THREADS`);
 // groups are independent and the results are joined in group order.
 //
-// Reads the built index (default: public/generated/v5/<current root>);
+// Reads the built index (default: apps/site/public/generated/v6/<current root>);
 // run `node tools/ensure-index.mjs` first after changing the analysis core.
 
 import fs from "node:fs";
@@ -32,7 +32,7 @@ import { isTaskWorker, runTasksInWorkers, serveTasks } from "../_lib/parallel-ta
 import { currentIndexDir } from "../_lib/index-build.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const core = (rel) => import(pathToFileURL(path.join(repoRoot, "src", "analysis-core", rel)).href);
+const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { IndexClient } = await core("index-client/index-client.ts");
 const { unitKey } = await core("index-client/chunk.ts");
 const { WorkspaceAnalyzer } = await core("unit/workspace-analyzer.ts");
@@ -46,7 +46,7 @@ const arg = (name) => {
   return i >= 0 ? process.argv[i + 1] : null;
 };
 const indexDir = arg("--index") ?? currentIndexDir();
-if (!indexDir) throw new Error("no index under public/generated/v5 (run node tools/ensure-index.mjs)");
+if (!indexDir) throw new Error("no index under apps/site/public/generated/v6 (run node tools/ensure-index.mjs)");
 const filter = arg("--filter");
 const keywords = (arg("--keywords") ?? "").split(",").filter(Boolean).sort();
 const checkProfiles = process.argv.includes("--profiles");
