@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { TestContext } from "node:test";
+import type { UnityProject } from "../src/protocol";
 
 /** Writes the files (relative path → text) and returns the folder. A path ending in "/" is an empty folder. */
 export function fixtureTree(t: TestContext, files: Record<string, string>): string {
@@ -32,6 +33,33 @@ export function unityProject(folder: string, editorVersion = "6000.7.0f1"): Reco
     [at("Assets/")]: "",
   };
 }
+
+/**
+ * A Unity project at `Project/` of a new tree that also holds `files`, as the
+ * server reads it: with these packages and no editor install found.
+ */
+export function testProject(t: TestContext, files: Record<string, string>, packages: UnityProject["packages"] = []): UnityProject {
+  const root = fixtureTree(t, { ...unityProject("Project"), ...files });
+  return { root: path.join(root, "Project"), editorVersion: "6000.7.0f1", editorPath: null, packages };
+}
+
+/** Assets/Main.shader of the tests: one pass that defines SCALE and then includes Lib.hlsl. */
+export const MAIN_SHADER = [
+  'Shader "Test/Main"',
+  "{",
+  "    SubShader",
+  "    {",
+  "        Pass",
+  "        {",
+  "            HLSLPROGRAM",
+  "            #define SCALE 2",
+  '            #include "Lib.hlsl"',
+  "            float4 frag() : SV_Target { return Scaled(1); }",
+  "            ENDHLSL",
+  "        }",
+  "    }",
+  "}",
+].join("\n");
 
 /** A package.json as Unity packages have it. */
 export function packageJson(name: string, version: string): string {

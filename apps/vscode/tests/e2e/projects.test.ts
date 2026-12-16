@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { UnityProject } from "@clerin/shader-language-server/protocol";
-import { activateExtension, fakeUnityEditor, workspaceFolder } from "./extension";
+import { activateExtension, fakeUnityEditor, projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 const projects = () => vscode.commands.executeCommand<UnityProject[]>("unityShader.projects");
-
-const writeText = (uri: vscode.Uri, text: string) => vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(text));
 
 test("the server finds the open Unity project, its version and its packages", async () => {
   await activateExtension();
@@ -21,7 +19,7 @@ test("the server finds the open Unity project, its version and its packages", as
     name: "com.example.shaders",
     version: "file:com.example.shaders",
     source: "embedded",
-    path: vscode.Uri.joinPath(folder.uri, "Packages", "com.example.shaders").fsPath,
+    path: projectFile("Packages", "com.example.shaders").fsPath,
     readOnly: false,
   });
   // Where a built-in package is depends on the editors this machine has.
@@ -31,7 +29,7 @@ test("the server finds the open Unity project, its version and its packages", as
 
 test("the server reads the project again when Unity rewrites its lock", async () => {
   await activateExtension();
-  const packages = vscode.Uri.joinPath(workspaceFolder().uri, "Packages");
+  const packages = projectFile("Packages");
   await writeText(
     vscode.Uri.joinPath(packages, "com.example.extra", "package.json"),
     JSON.stringify({ name: "com.example.extra", version: "1.0.0" }),

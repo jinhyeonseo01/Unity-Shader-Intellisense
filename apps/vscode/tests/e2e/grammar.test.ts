@@ -3,7 +3,7 @@
 // configuration gives ShaderLab.
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
-import { activateExtension, workspaceFolder } from "./extension";
+import { activateExtension, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 const SHADER = [
@@ -46,8 +46,8 @@ function scopesAt(tokens: Token[], text: string): string[] {
 
 test("the grammars color ShaderLab and the HLSL of its program blocks", async () => {
   await activateExtension();
-  const file = vscode.Uri.joinPath(workspaceFolder().uri, "Assets", "Shaders", "Grammar.shader");
-  await vscode.workspace.fs.writeFile(file, new TextEncoder().encode(SHADER));
+  const file = projectFile("Assets", "Shaders", "Grammar.shader");
+  await writeText(file, SHADER);
   try {
     const tokens = await vscode.commands.executeCommand<Token[]>("_workbench.captureSyntaxTokens", file);
     const scopes = (text: string) => scopesAt(tokens, text);

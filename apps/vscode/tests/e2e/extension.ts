@@ -19,6 +19,17 @@ export function workspaceFolder(): vscode.WorkspaceFolder {
   return folder;
 }
 
+/** A file of the fixture project. */
+export const projectFile = (...segments: string[]) => vscode.Uri.joinPath(workspaceFolder().uri, ...segments);
+
+/** Features.shader, whose two passes include Features.hlsl, and the package header Colors.hlsl they read. */
+export const featuresShader = () => projectFile("Assets", "Shaders", "Features.shader");
+export const featuresHeader = () => projectFile("Assets", "Shaders", "Features.hlsl");
+export const colorsHeader = () => projectFile("Packages", "com.example.shaders", "ShaderLibrary", "Colors.hlsl");
+
+/** Writes a file on disk, outside the editor, as Unity or a version control tool would. */
+export const writeText = (uri: vscode.Uri, text: string) => vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(text));
+
 /**
  * An editor install folder beside the project, outside the workspace, as the
  * server takes one: it holds the editor's Resources folder. Created if missing.

@@ -12,6 +12,11 @@ export function lspRange(at: { line: number; col: number; length: number }): Ran
   return { start: { line: at.line - 1, character: at.col - 1 }, end: { line: at.line - 1, character: at.col - 1 + at.length } };
 }
 
+/** A range from the engine's start and end, the end column exclusive. */
+export function lspSpan(at: { line: number; col: number; endLine: number; endCol: number }): Range {
+  return { start: { line: at.line - 1, character: at.col - 1 }, end: { line: at.endLine - 1, character: at.endCol - 1 } };
+}
+
 /** The file:// URI of a file id; null for a file with no place on disk (what Unity adds to every pass). */
 export function fileUri(files: ProjectFiles, fileId: string): string | null {
   const filePath = files.pathOf(fileId);

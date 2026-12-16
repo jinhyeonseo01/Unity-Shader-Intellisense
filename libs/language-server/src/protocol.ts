@@ -6,7 +6,7 @@ export const SERVER_STATUS_REQUEST = "unityShader/serverStatus";
 
 export type ServerStatus = { documents: { uri: string; version: number }[] };
 
-/** Request: what the analysis of an open document read. The e2e tests ask it; the analysis state dump will show it. */
+/** Request: what the analysis of an open document read, for the e2e tests; the analysis state dump shows it too. */
 export const DOCUMENT_ANALYSIS_REQUEST = "unityShader/documentAnalysis";
 
 export type DocumentAnalysisParams = { uri: string };

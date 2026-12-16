@@ -1,14 +1,10 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { DocumentAnalysis } from "@clerin/shader-language-server/protocol";
-import { activateExtension, fakeUnityEditor, workspaceFolder } from "./extension";
+import { activateExtension, fakeUnityEditor, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 const COLORS = "Packages/com.example.shaders/ShaderLibrary/Colors.hlsl";
-
-const projectFile = (...segments: string[]) => vscode.Uri.joinPath(workspaceFolder().uri, ...segments);
-
-const writeText = (uri: vscode.Uri, text: string) => vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(text));
 
 const analysisOf = (document: vscode.TextDocument) => () =>
   vscode.commands.executeCommand<DocumentAnalysis>("unityShader.documentAnalysis", document.uri.toString());

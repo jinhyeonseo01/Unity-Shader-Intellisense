@@ -26,15 +26,13 @@ export class ProjectFiles {
 
   /** Whether Unity keeps the file and overwrites it: in a package of the cache or the editor, or the editor's CGIncludes. */
   readOnly(fileId: string): boolean {
-    const root = fileIdRoot(fileId);
-    return this.roots.find((candidate) => candidate.id === root)?.readOnly ?? false;
+    return this.rootOf(fileId)?.readOnly ?? false;
   }
 
   /** The disk path of a file id; null when its root is no folder of the project (a package not on disk, no editor). */
   pathOf(fileId: string): string | null {
-    const root = fileIdRoot(fileId);
-    const folder = this.roots.find((candidate) => candidate.id === root)?.folder;
-    return folder ? path.join(folder, ...fileId.slice(root.length + 1).split("/")) : null;
+    const root = this.rootOf(fileId);
+    return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
   }
 
   /** The file id of a disk path; null when no root folder holds it. */
@@ -46,6 +44,11 @@ export class ProjectFiles {
       }
     }
     return null;
+  }
+
+  private rootOf(fileId: string) {
+    const id = fileIdRoot(fileId);
+    return this.roots.find((root) => root.id === id);
   }
 }
 

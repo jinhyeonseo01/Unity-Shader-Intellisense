@@ -4,18 +4,14 @@
 // which defines FEATURE_SCALE before the include.
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
-import { activateExtension, workspaceFolder } from "./extension";
+import { activateExtension, colorsHeader, featuresHeader, featuresShader } from "./extension";
 import { test, waitFor } from "./harness";
-
-const shaderUri = () => vscode.Uri.joinPath(workspaceFolder().uri, "Assets", "Shaders", "Features.shader");
-const headerUri = () => vscode.Uri.joinPath(workspaceFolder().uri, "Assets", "Shaders", "Features.hlsl");
-const colorsUri = () => vscode.Uri.joinPath(workspaceFolder().uri, "Packages", "com.example.shaders", "ShaderLibrary", "Colors.hlsl");
 
 /** The shader and its header open, the shader first so that the header has its host. */
 async function openFeatures(): Promise<{ shader: vscode.TextDocument; header: vscode.TextDocument }> {
   await activateExtension();
-  const shader = await vscode.workspace.openTextDocument(shaderUri());
-  const header = await vscode.workspace.openTextDocument(headerUri());
+  const shader = await vscode.workspace.openTextDocument(featuresShader());
+  const header = await vscode.workspace.openTextDocument(featuresHeader());
   return { shader, header };
 }
 
@@ -36,16 +32,16 @@ const definitions = (document: vscode.TextDocument, position: vscode.Position) =
 
 test("go to definition takes the overload a call uses; go to declaration lists every one and every branch", async () => {
   const { shader, header } = await openFeatures();
-  assert.deepEqual(await definitions(shader, at(shader, "Scale(0.5)")), [`${headerUri().fsPath}:11`]);
-  assert.deepEqual(await definitions(shader, at(shader, "Scale(float3")), [`${headerUri().fsPath}:16`]);
-  assert.deepEqual(await definitions(shader, at(shader, "Grayscale")), [`${colorsUri().fsPath}:4`]);
+  assert.deepEqual(await definitions(shader, at(shader, "Scale(0.5)")), [`${featuresHeader().fsPath}:11`]);
+  assert.deepEqual(await definitions(shader, at(shader, "Scale(float3")), [`${featuresHeader().fsPath}:16`]);
+  assert.deepEqual(await definitions(shader, at(shader, "Grayscale")), [`${colorsHeader().fsPath}:4`]);
   // Only the host pass defines the scale the header uses.
-  assert.deepEqual(await definitions(header, at(header, "FEATURE_SCALE")), [`${shaderUri().fsPath}:30`]);
+  assert.deepEqual(await definitions(header, at(header, "FEATURE_SCALE")), [`${featuresShader().fsPath}:30`]);
 
   const declarations = (document: vscode.TextDocument, position: vscode.Position) =>
     vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>("vscode.executeDeclarationProvider", document.uri, position).then(where);
-  assert.deepEqual(await declarations(shader, at(shader, "Scale(0.5)")), [`${headerUri().fsPath}:11`, `${headerUri().fsPath}:16`]);
-  assert.deepEqual(await declarations(header, at(header, "FEATURE_REAL Scale")), [`${headerUri().fsPath}:5`, `${headerUri().fsPath}:7`]);
+  assert.deepEqual(await declarations(shader, at(shader, "Scale(0.5)")), [`${featuresHeader().fsPath}:11`, `${featuresHeader().fsPath}:16`]);
+  assert.deepEqual(await declarations(header, at(header, "FEATURE_REAL Scale")), [`${featuresHeader().fsPath}:5`, `${featuresHeader().fsPath}:7`]);
 });
 
 test("hover shows the declaration, its comment, where it is and the other overloads", async () => {
@@ -138,7 +134,7 @@ test("semantic tokens type each name by what it resolves to, in the header's hos
 
 test("the analysis state of the active file opens in an untitled editor", async () => {
   await openFeatures();
-  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(headerUri()));
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(featuresHeader()));
   await vscode.commands.executeCommand("unityShader.showAnalysisState");
   const dump = await waitFor(
     async () => vscode.window.activeTextEditor?.document,

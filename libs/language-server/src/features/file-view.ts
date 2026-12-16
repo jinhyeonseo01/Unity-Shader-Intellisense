@@ -5,20 +5,17 @@
 import { DiagnosticSeverity, DiagnosticTag, type Diagnostic, type Range } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { FileViewAnswer } from "@clerin/shader-engine/language-service/language-service";
+import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import type { FileViewParams } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
-import { fileUri } from "./positions";
+import { fileUri, lspSpan } from "./positions";
 
 /** The name editors show beside these diagnostics. */
 const SOURCE = "unity-shader";
 
 const SEVERITIES = { error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information };
 
-// The engine's ranges are 1-based with an exclusive end column.
-const lspSpan = (at: { line: number; col: number; endLine: number; endCol: number }): Range => ({
-  start: { line: at.line - 1, character: at.col - 1 },
-  end: { line: at.endLine - 1, character: at.endCol - 1 },
-});
+const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol });
 
 /** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. */
 export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null): Diagnostic[] {
@@ -43,7 +40,7 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
 export function inactiveCode(view: FileViewAnswer | null): Pick<FileViewParams, "inactiveLines" | "inactiveSpans"> {
   return {
     inactiveLines: (view?.inactive ?? []).map((range): [number, number] => [range.startLine - 1, range.endLine - 1]),
-    inactiveSpans: (view?.inactiveSpans ?? []).map((span) => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol })),
+    inactiveSpans: (view?.inactiveSpans ?? []).map(spanRange),
   };
 }
 
@@ -65,11 +62,6 @@ export function inactiveDiagnostics(view: FileViewAnswer | null, document: TextD
     ...(view?.inactive ?? []).map((range) =>
       hint({ start: { line: range.startLine - 1, character: 0 }, end: lineEnd(range.endLine - 1) }, "Inactive: the preprocessor skips this branch."),
     ),
-    ...(view?.inactiveSpans ?? []).map((span) =>
-      hint(
-        lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol }),
-        `Inactive: the expansion of ${span.macro} drops this argument.`,
-      ),
-    ),
+    ...(view?.inactiveSpans ?? []).map((span) => hint(spanRange(span), `Inactive: the expansion of ${span.macro} drops this argument.`)),
   ];
 }

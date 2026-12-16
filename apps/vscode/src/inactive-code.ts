@@ -35,14 +35,12 @@ export class InactiveCode implements Disposable {
   private readonly views = new Map<string, FileViewParams>();
   private readonly drawn = new Map<string, DrawnInactiveCode>();
   private style: DrawnInactiveCode["style"] = {};
-  // Two types: a background fills the whole line of a skipped branch, but only the characters of a dropped argument.
-  private decorations: { lines: TextEditorDecorationType; spans: TextEditorDecorationType } | undefined;
+  private decorations = this.makeDecorations();
   private readonly subscriptions: Disposable[];
 
   /** Call before the client starts: it declares the capability at initialization. */
   constructor(client: LanguageClient) {
     client.registerFeature(fileViewCapability);
-    this.makeDecorations();
     this.subscriptions = [
       client.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
         this.views.set(view.uri, view);
@@ -56,7 +54,8 @@ export class InactiveCode implements Disposable {
       }),
       workspace.onDidChangeConfiguration((event) => {
         if (!event.affectsConfiguration("unityShader.inactiveCode")) return;
-        this.makeDecorations();
+        this.disposeDecorations();
+        this.decorations = this.makeDecorations();
         window.visibleTextEditors.forEach((editor) => this.draw(editor));
       }),
     ];
@@ -69,13 +68,11 @@ export class InactiveCode implements Disposable {
 
   dispose(): void {
     this.subscriptions.forEach((subscription) => subscription.dispose());
-    this.decorations?.lines.dispose();
-    this.decorations?.spans.dispose();
+    this.disposeDecorations();
   }
 
-  private makeDecorations(): void {
-    this.decorations?.lines.dispose();
-    this.decorations?.spans.dispose();
+  // Two types: a background fills the whole line of a skipped branch, but only the characters of a dropped argument.
+  private makeDecorations(): { lines: TextEditorDecorationType; spans: TextEditorDecorationType } {
     const settings = workspace.getConfiguration("unityShader.inactiveCode");
     this.style = settings.get<boolean>("background", false)
       ? { backgroundColor: BACKGROUND_COLOR }
@@ -83,11 +80,16 @@ export class InactiveCode implements Disposable {
     const look: DecorationRenderOptions = this.style.backgroundColor
       ? { backgroundColor: new ThemeColor(this.style.backgroundColor) }
       : { opacity: this.style.opacity };
-    this.decorations = {
+    this.drawn.clear();
+    return {
       lines: window.createTextEditorDecorationType({ ...look, isWholeLine: true }),
       spans: window.createTextEditorDecorationType(look),
     };
-    this.drawn.clear();
+  }
+
+  private disposeDecorations(): void {
+    this.decorations.lines.dispose();
+    this.decorations.spans.dispose();
   }
 
   private draw(editor: TextEditor): void {
@@ -96,7 +98,7 @@ export class InactiveCode implements Disposable {
     const view = this.views.get(uri);
     // A view of another version is followed by the view of this one; until
     // then the editor keeps the decorations it moved with the edits.
-    if (!view || view.version !== document.version || !this.decorations) return;
+    if (!view || view.version !== document.version) return;
     const last = document.lineCount - 1;
     const lines = view.inactiveLines
       .filter(([first]) => first <= last)

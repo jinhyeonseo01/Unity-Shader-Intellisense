@@ -11,10 +11,22 @@ import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseHlsl } from "../hlsl/parser";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
-import { defineLines } from "./file-view";
 
-// What comes before the name on a `#define` line.
-const DEFINE_HEAD = /^[ \t]*#[ \t]*define[ \t]+/;
+const defineNamesCache = new WeakMap<SourceFile, Map<string, number[]>>();
+/**
+ * Where `file` names `name` in a `#define`, as offsets, in any branch:
+ * read from the text, since the branches a profile skips are not parsed.
+ */
+export function defineNameOffsets(file: SourceFile, name: string): number[] {
+  let byName = defineNamesCache.get(file);
+  if (!byName) defineNamesCache.set(file, (byName = new Map()));
+  let offsets = byName.get(name);
+  if (!offsets) {
+    offsets = [...file.text.matchAll(new RegExp(String.raw`^[ \t]*#[ \t]*define[ \t]+(?=${name}\b)`, "gm"))].map((m) => m.index + m[0].length);
+    byName.set(name, offsets);
+  }
+  return offsets;
+}
 
 export type AnalyzedUnit = {
   result: PreprocessResult;
@@ -211,10 +223,7 @@ export class UnitServices {
     if (hit?.macro) {
       const name = hit.macro.name;
       for (const file of this.unit.result.files.values()) {
-        for (const line of defineLines(file, name)) {
-          const start = file.lineStartOffset(line) + DEFINE_HEAD.exec(file.lineText(line))![0].length;
-          add({ fileId: file.fileId, start, end: start + name.length });
-        }
+        for (const start of defineNameOffsets(file, name)) add({ fileId: file.fileId, start, end: start + name.length });
       }
       // A keyword's `#pragma`, or a `#define` in a file the unit did not read.
       if (!hit.macro.predefined) add(hit.macro.location);
