@@ -18,7 +18,7 @@
 Unity 에셋은 기본 직렬화 설정에서 텍스트 YAML이다.
 - `ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset`에서 품질 레벨별 Render Pipeline Asset의 GUID를 읽는다.
 - `.meta`로 GUID를 경로로 바꾸고, URP Asset과 Renderer Data의 필드를 읽어 환경 모델에 넣는다.
-- 머티리얼 키워드는 `.mat`의 `m_ValidKeywords`에서 읽는다. 셰이더 GUID로 그 셰이더를 쓰는 머티리얼을 찾는다.
+- 머티리얼 키워드는 `.mat`의 `m_ValidKeywords`에서 읽는다. 셰이더 GUID로 그 셰이더를 쓰는 머티리얼을 찾는다. Assets 전체를 훑으므로 3단계 색인의 머티리얼 표(09 §2)가 하고, 1단계는 URP 설정만 읽는다.
 
 한계:
 - 필드 이름이 URP 버전마다 바뀔 수 있다(04 §6의 버전별 대응표).
