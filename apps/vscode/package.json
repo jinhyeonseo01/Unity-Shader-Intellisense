@@ -67,6 +67,12 @@
         }
       }
     },
+    "languages": [
+      {
+        "id": "hlsl",
+        "extensions": [".raytrace", ".urtshader"]
+      }
+    ],
     "grammars": [
       {
         "language": "hlsl",

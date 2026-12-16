@@ -99,7 +99,6 @@
 1a~1f에서 남긴 것:
 
 - 캐시를 지우는 범위(2단계 첫 줄, 증분 분석과 함께): 엔진 `LanguageService`의 `units`와 `documentHosts`는 열린 문서 하나가 바뀌어도 모두 비운다. 그래서 헤더의 자동 호스트는 편집할 때마다 열린 셰이더의 Pass를 모두 다시 분석하고, 시맨틱 토큰 요청과 뷰 만들기가 겹치면 같은 유닛을 두 번 분석할 수 있다(캐시에 넣는 것이 분석이 끝난 뒤라서). 바뀐 파일을 읽은 유닛만 지우고, 진행 중인 분석은 약속을 캐시에 넣어 함께 기다린다.
-- 정할 것 하나는 12 §2에 있다: `.raytrace`·`.urtshader` 언어.
 
 ## 2. 타이핑 경험
 
@@ -110,6 +109,7 @@
 | 커서 기준 프로필 | 05 §3.3 |
 | ShaderLab 진단(명령·값·기본값 모양), ShaderLab 명령 호버(Unity 매뉴얼 링크). HLSL 진단은 0d | 08 §4.2, §8 |
 | 이름 바꾸기(진입 함수의 `#pragma` 줄 포함), 접기, 호출 계층 | 08 §1, §5.3 |
+| 레이 트레이싱 셰이더 분석(지금은 색만): `.urtshader`는 Core 임포터처럼 소스를 컴퓨트 방식(`UNIFIED_RT_BACKEND_COMPUTE` + `ComputeRaygenShader.hlsl`)과 하드웨어 방식으로 감싸 Pass처럼 두고 컴퓨트 방식을 기본 보기로 분석한다. `.raytrace`와 하드웨어 방식은 DXR 내장 함수·타입·semantic(`TraceRay`, `RayDesc`, `DispatchRaysIndex`, `ReportHit`, `SV_RayPayload` 등)을 엔진에 넣은 뒤. 표본은 에디터 내장 패키지(Core의 `.urtshader` 19개, HDRP의 `.raytrace` 12개) | 03 §7, 04 §5 |
 
 - 규모: 2,000~3,200줄.
 - 완료 기준: Lit 규모 재분석 p95 30ms 이하, 완성 p95 50ms 이하. 패키지 셰이더 전체에서 ShaderLab 진단 error 0.

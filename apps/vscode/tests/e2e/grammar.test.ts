@@ -63,6 +63,21 @@ test("VS Code colors ShaderLab and the HLSL of its program blocks with the exten
   }
 });
 
+test("ray tracing shaders open as HLSL and take its colors", async () => {
+  await activateExtension();
+  for (const name of ["Trace.raytrace", "Unified.urtshader"]) {
+    const file = projectFile("Assets", "Shaders", name);
+    await writeText(file, "float3 origin;");
+    try {
+      assert.equal((await vscode.workspace.openTextDocument(file)).languageId, "hlsl", name);
+      const [type] = await vscode.commands.executeCommand<Token[]>("_workbench.captureSyntaxTokens", file);
+      assert.ok(type.t.split(" ").includes("support.type.hlsl"), `${name}: float3 has ${type.t}`);
+    } finally {
+      await vscode.workspace.fs.delete(file);
+    }
+  }
+});
+
 test("in ShaderLab a brace closes itself, and Enter between the two indents", async () => {
   await activateExtension();
   const document = await vscode.workspace.openTextDocument({ language: "shaderlab", content: 'Shader "Examples/Typing"\n' });

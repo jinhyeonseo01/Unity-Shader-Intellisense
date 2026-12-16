@@ -20,7 +20,7 @@
 | D12 | 라이브러리 패키지는 `libs/`에 둔다(`packages/` 아님: 대소문자를 가리지 않는 Windows·macOS에서 Unity의 `Packages/`와 같은 폴더다). 패키지 이름은 `@clerin/shader-*` | 2026-12-16 | 13 §3, 03 §6 |
 | D13 | 1단계 의존성: `vscode-languageserver` 11, `vscode-languageserver-textdocument`, `vscode-languageclient` 12, esbuild 0.27(사이트와 같은 줄), `@vscode/test-electron`, `@vscode/vsce`, `@types/vscode`. mocha는 쓰지 않는다(e2e 실행기는 작게 직접). `ovsx`는 첫 게시 때 | 2026-12-16 | 03 §6 |
 | D14 | 최소 VS Code는 1.91(`vscode-languageclient` 12가 요구하는 버전). `engines.vscode`, `@types/vscode`, e2e 시험의 VS Code 버전을 함께 올린다 | 2026-12-16 | `apps/vscode/AGENTS.md` |
-| D15 | 언어 ID는 VS Code 내장 `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`)과 `shaderlab`(`.shader`)을 쓴다. 확장은 언어를 새로 등록하지 않는다. 문법은 카탈로그에서 만들어 내장 문법을 대신한다(같은 scopeName) | 2026-12-16 | 03 §7 |
+| D15 | 언어 ID는 VS Code 내장 `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`)과 `shaderlab`(`.shader`)을 쓴다. 확장은 언어를 새로 등록하지 않는다. 문법은 카탈로그에서 만들어 내장 문법을 대신한다(같은 scopeName). 내장에 없는 `.raytrace`·`.urtshader`는 `hlsl`에 확장자만 더하고, 서버는 분석하지 않는다 | 2026-12-16 | 03 §7 |
 | D16 | VS Code e2e 시험은 `pnpm verify`에 들어간다(`verify:vscode`). 묶은 VSIX를 새 프로필에 설치하고, 지원하는 가장 오래된 VS Code에서 돈다 | 2026-12-16 | 13 §5 |
 | D17 | 편집기 동작: F12는 지금 프로필의 정의 하나, "선언으로 이동"은 꺼진 갈래까지 전부. `#pragma` 줄의 키워드 값은 CodeLens가 아니라 인레이 힌트. 비활성 흐리게는 전용 알림 + 데코레이션이고, 알림을 모르는 클라이언트에는 `Unnecessary` 진단. 패키지 파일은 실제 파일로 열고 `files.readonlyInclude`로 읽기 전용 | 2026-12-16 | 08 §7~§10, 04 §4 |
 | D18 | 키워드 값은 프로젝트(렌더링 환경, 머티리얼, 브리지)가 정하고 사용자는 미리보기로 바꿔 본다. Rider의 상호작용(키워드 상태 모양, 키워드 위 켜고 끄기, 꺼진 갈래 힌트, include 지점 문맥 표기, 되돌리기 범위, 단축키)은 가져오고, 값을 손으로만 고르는 모델은 따르지 않는다 | 2026-12-16 | 05 §3, 08 §9, 01 §4 |
@@ -33,7 +33,6 @@
 | 상태 표시줄: 개수와 내용, 누르면 뷰를 여나 QuickPick을 여나 | 10 §1 | 1h 전 |
 | 사이드바(확장 탭) 구성: 뷰의 수와 묶음, 렌더링 환경을 Webview 폼으로 둘지 트리 + QuickPick으로 둘지, 셰이더 라이브러리를 사이드바에 둘지 탐색기에 둘지, include 계층이 활성 편집기를 따를 때 고정하는 법 | 10 §2 | 4단계 전 |
 | 미리보기를 어디에 남기나(창을 다시 열어도 남는가, 작업 공간 상태인가 파일인가) | 05 §3 | 4단계 전 |
-| `.raytrace`·`.urtshader`: VS Code에 언어가 없어 서버가 받지 않고, 서버도 디스크 변경을 감시하지 않는다(`SOURCE_EXTENSIONS`). 언어 카탈로그는 `.urtshader`를 전체 분석, `.raytrace`를 2차로 둔다. 확장이 내장 `hlsl` 언어에 확장자를 더할지(`contributes.languages`), 엔진이 두 형식을 어디까지 읽는지 | 03 §7, 04 §5 | 2단계 전 |
 | 서버가 쓰는 문장(호버의 안내, 키워드 상태, 비활성 코드를 진단으로 받는 클라이언트의 메시지)을 편집기 언어로 옮기는 방법: `initialize`의 `locale`과 서버 쪽 문구 표, 그 표를 어디에 두고 무엇으로 검사하나(사이트 `i18n`, `package.nls`와의 관계). 정할 때까지 서버의 호버와 시그니처 도움말에는 코드, 파일 이름, 소스 주석만 있다. 진단 메시지는 사이트처럼 엔진의 영어 그대로다 | 08 §8, 08 §9, 10 §6 | 4단계 전 |
 
 ## 3. 위험

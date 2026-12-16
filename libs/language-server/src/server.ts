@@ -2,7 +2,6 @@
 // process; another editor can start it the same way and pick the transport on
 // the command line (--stdio, --node-ipc or --socket).
 import os from "node:os";
-import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   createConnection,
@@ -39,6 +38,7 @@ import { declaration, definition } from "./features/navigation";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { DocumentViews } from "./document-views";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
+import { isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
 import { findUnityProjects, readUnityProject } from "./project/unity-project";
 
 const connection = createConnection(ProposedFeatures.all);
@@ -53,11 +53,6 @@ const PROJECT_FILES = [
   "**/Packages/packages-lock.json",
   "**/Library/PackageCache/*/package.json",
 ];
-// The shader sources Unity compiles and includes. A change to one on disk
-// reaches the analyses that read it; a change to any other watched file is a
-// project change.
-const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc"];
-const isSourceFile = (uri: string) => SOURCE_EXTENSIONS.includes(path.extname(uri).slice(1).toLowerCase());
 
 let capabilities: ClientCapabilities = {};
 let workspaceFolders: string[] = [];
@@ -201,6 +196,8 @@ connection.onInitialized(() => {
   }
 });
 
+// A change on disk to a shader source reaches the analyses that read it; a
+// change to any other watched file is a project change.
 connection.onDidChangeWatchedFiles(({ changes }) => {
   if (changes.every((change) => isSourceFile(change.uri))) {
     whenAnalyzed((built) => changes.forEach((change) => built.fileChanged(change.uri)));

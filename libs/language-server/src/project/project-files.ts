@@ -11,6 +11,17 @@ import type { UnityProject } from "../protocol";
 import { isFile } from "./files";
 import { builtInIncludesFolder } from "./unity-editor";
 
+/**
+ * The shader sources Unity compiles and includes, the files the server
+ * analyzes. Other files an editor may call HLSL (`.fx`, the ray tracing
+ * shaders `.raytrace` and `.urtshader`, which Unity compiles with defines and
+ * entry points of their own) are in no project.
+ */
+export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc"];
+
+/** Whether a path or URI names a shader source (`SOURCE_EXTENSIONS`). */
+export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());
+
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.
   private readonly roots: { id: string; folder: string; readOnly: boolean }[];

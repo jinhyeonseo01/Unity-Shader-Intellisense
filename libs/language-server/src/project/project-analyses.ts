@@ -6,7 +6,7 @@
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { DocumentAnalysis, UnityProject } from "../protocol";
-import { diskProjectHost, ProjectFiles } from "./project-files";
+import { diskProjectHost, isSourceFile, ProjectFiles } from "./project-files";
 
 type Project = {
   project: UnityProject;
@@ -130,9 +130,9 @@ export class ProjectAnalyses {
     return { fileId: context.fileId, files: read?.files ?? [], unresolved: read?.unresolved ?? [] };
   }
 
-  // The projects that hold a file:// URI, with its file id in each.
+  // The projects that hold a file:// URI of a shader source, with its file id in each.
   private locate(uri: string): Located[] {
-    if (!uri.startsWith("file:")) return [];
+    if (!uri.startsWith("file:") || !isSourceFile(uri)) return [];
     const filePath = fileURLToPath(uri);
     return this.projects.flatMap((project) => {
       const fileId = project.files.fileIdOf(filePath);
