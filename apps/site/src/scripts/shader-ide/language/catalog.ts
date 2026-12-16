@@ -1,5 +1,5 @@
 import type { ViewerManifest } from "../types";
-import unityLanguageCatalog from "./unity-language-catalog.json";
+import unityLanguageCatalog from "@clerin/shader-engine/data/unity-language-catalog.json";
 
 export type UnityLanguageCatalog = {
   schemaVersion: string;

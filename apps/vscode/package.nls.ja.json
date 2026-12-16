@@ -4,5 +4,7 @@
   "unityShader.inactiveCode.background.description": "非アクティブなコードを薄く表示する代わりに、背景色 `unityShader.inactiveCodeBackground` で示します。",
   "unityShader.inactiveCodeBackground.description": "設定 `unityShader.inactiveCode.background` がオンのときの、非アクティブなコードの背景色。",
   "unityShader.category": "Unity Shader",
-  "unityShader.showAnalysisState.title": "解析状態を表示"
+  "unityShader.showAnalysisState.title": "解析状態を表示",
+  "unityShader.semanticTokenModifiers.inactive": "現在のキーワードでプリプロセッサーがスキップするコード。拡張機能はこれを薄く表示もします (`unityShader.inactiveCode`)。",
+  "unityShader.semanticTokenModifiers.disabled": "ディレクティブが判定する位置で、現在のキーワードでは未定義のマクロまたはキーワード (`#if defined(_NORMALMAP)`)。"
 }

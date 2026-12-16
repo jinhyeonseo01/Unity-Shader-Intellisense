@@ -57,7 +57,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 | `vscode-extension/` | `apps/vscode/docs/` |
 | `Packages/`, `tools/`, `release/`, `docs/`, `functions/` | 그대로 루트. 빌드 결과 `dist/`도 루트에 나온다(Cloudflare 설정을 바꾸지 않으려고) |
 
-언어 카탈로그(`unity-language-catalog.json`)는 아직 사이트의 Monarch 문법 옆에 있다. 엔진이나 TextMate 문법이 쓰기 시작할 때(1단계) 엔진으로 옮긴다.
+언어 카탈로그(`unity-language-catalog.json`)는 엔진의 `data/`에 있다. 사이트의 Monarch 문법과 확장의 TextMate 문법이 함께 읽는다.
 
 ## 4. 경계 규칙
 

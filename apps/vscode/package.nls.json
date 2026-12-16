@@ -4,5 +4,7 @@
   "unityShader.inactiveCode.background.description": "Mark inactive code with the background color `unityShader.inactiveCodeBackground` instead of dimming it.",
   "unityShader.inactiveCodeBackground.description": "Background of inactive code when the setting `unityShader.inactiveCode.background` is on.",
   "unityShader.category": "Unity Shader",
-  "unityShader.showAnalysisState.title": "Show Analysis State"
+  "unityShader.showAnalysisState.title": "Show Analysis State",
+  "unityShader.semanticTokenModifiers.inactive": "Code the preprocessor skips under the current keywords. The extension also dims it (`unityShader.inactiveCode`).",
+  "unityShader.semanticTokenModifiers.disabled": "A macro or keyword the current keywords leave undefined, where a directive tests it (`#if defined(_NORMALMAP)`)."
 }

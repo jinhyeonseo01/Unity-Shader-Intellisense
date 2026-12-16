@@ -4,5 +4,7 @@
   "unityShader.inactiveCode.background.description": "Marcar o código inativo com a cor de fundo `unityShader.inactiveCodeBackground` em vez de esmaecê-lo.",
   "unityShader.inactiveCodeBackground.description": "Fundo do código inativo quando a configuração `unityShader.inactiveCode.background` está ativada.",
   "unityShader.category": "Unity Shader",
-  "unityShader.showAnalysisState.title": "Mostrar o estado da análise"
+  "unityShader.showAnalysisState.title": "Mostrar o estado da análise",
+  "unityShader.semanticTokenModifiers.inactive": "Código que o pré-processador ignora com as palavras-chave atuais. A extensão também o esmaece (`unityShader.inactiveCode`).",
+  "unityShader.semanticTokenModifiers.disabled": "Uma macro ou palavra-chave que as palavras-chave atuais deixam indefinida, onde uma diretiva a testa (`#if defined(_NORMALMAP)`)."
 }

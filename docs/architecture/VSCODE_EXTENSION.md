@@ -217,12 +217,29 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 저장소의 URP·Core 패키지를 편집할 수 있는 local 패키지로 두고 `Lit.shader`와 `Lighting.hlsl`을 열면 error 진단이 없다(단위 시험).
 - 아직 없는 것: 이름을 못 찾은 진단의 심각도 설정, 변형 전체 진단, 빠른 수정(코드 액션).
 
+### 4.5 문법과 타이핑
+
+이름의 색은 시맨틱 토큰이 정한다. TextMate 문법은 서버가 답하기 전의 첫 화면과, 시맨틱 토큰이 없는 곳(주석, 문자열, 숫자, 지시문, attribute, semantic, ShaderLab)을 칠한다.
+
+- 확장은 VS Code 내장 문법과 같은 이름 `source.hlsl`·`source.shaderlab`으로 문법을 낸다. 그래서 내장 문법 대신 쓰이고, 호버의 ` ```hlsl ` 코드 블록도 이 문법으로 칠해진다. 언어 ID는 내장 `hlsl`·`shaderlab` 그대로다.
+- `scripts/build.mjs`가 빌드 때 `scripts/textmate-grammars.ts`로 `dist/syntaxes/`의 두 JSON을 쓴다. 목록은 사이트의 Monarch 문법과 같은 곳에서 온다.
+  - 엔진의 언어 카탈로그(`data/unity-language-catalog.json`): HLSL 키워드·한정자·타입·attribute, `#pragma` 이름, semantic, ShaderLab 명령·속성 attribute
+  - `text/highlight-lexicon.ts`: 렌더 상태 명령, Stencil 명령, 선언 키워드, 타입 패턴, Unity 매크로 이름
+  - intrinsic 이름(`types/builtins.ts`), ShaderLab 속성 타입(`shaderlab-parser.ts` `PROPERTY_TYPES`)
+- HLSL: `#pragma vertex`처럼 Unity pragma 이름까지 지시문으로 칠한다. semantic은 `:` 뒤에서 대소문자와 끝 번호(`TEXCOORD3`)를 가리지 않는다. attribute는 `[`로 시작하는 자리에서만 칠한다.
+- ShaderLab: 렌더 상태 명령 뒤의 값은 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지, `Stencil { ... }` 안은 스텐실 명령과 값으로 칠한다. 속성 선언(`_BaseMap ("Albedo", 2D)`)의 이름과 타입, `[HDR]` 같은 속성 attribute, 값 자리의 `[_Cull]`도 칠한다. `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`과 두 `INCLUDE` 블록 안은 `meta.embedded.block.hlsl`이고 `hlsl` 언어(`embeddedLanguages`)라서, 그 안에서는 HLSL의 주석 토글과 괄호 규칙을 쓴다.
+- 스코프는 테마가 이미 아는 이름이다(`keyword.control.directive`, `support.type`, `entity.other.attribute-name`, `support.variable`, `constant.language` 등).
+- 언어 설정은 내장 것을 쓴다. 괄호 자동 닫기, `{}` 사이 Enter 들여쓰기, `//`·`/* */` 주석 토글이 이미 있다. 그래서 확장은 `language-configuration.json`을 더하지 않는다.
+- 시맨틱 토큰 수정자 `inactive`, `disabled`는 `semanticTokenModifiers`에 설명과 함께 등록한다. `editor.semanticTokenColorCustomizations`에서 `*.disabled` 같은 규칙으로 고를 수 있다.
+  - `macro.disabled`(지금 꺼진 매크로 이름)는 `semanticTokenScopes`로 `comment.other.disabled-macro.hlsl`에 잇는다. 테마에 따로 규칙이 없으면 주석 색으로 보인다.
+  - `inactive`는 흐림 데코레이션(§4.4)이 맡으므로 스코프를 잇지 않는다.
+
 ## 5. 묶기와 시험
 
-- `apps/vscode/scripts/build.mjs`는 esbuild로 확장, 서버, e2e 시험을 각각 CJS 파일 하나로 묶는다. 대상은 node20이고 `vscode` 모듈만 밖에 둔다.
+- `apps/vscode/scripts/build.mjs`는 esbuild로 확장, 서버, e2e 시험을 각각 CJS 파일 하나로 묶는다. 대상은 node20이고 `vscode` 모듈만 밖에 둔다. 문법 생성기도 esbuild로 묶어 그 자리에서 돌린다(§4.5). 엔진의 TypeScript와 JSON을 읽기 때문이다.
 - `apps/vscode/scripts/package.mjs`는 VSIX 파일 목록이 예상과 다르면 실패하고, 같으면 `out/`에 VSIX를 만든다.
-  - 예상 목록은 17개 파일이다: LICENSE, README, package.json, package.nls 10개, dist 2개. `node_modules`는 들어가지 않는다.
-  - 크기는 약 295KB다. 압축 전 크기는 `dist/extension.js` 985KB, `dist/server.js` 863KB(분석 엔진 포함)이고, 축소하지 않는다.
+  - 예상 목록은 19개 파일이다: LICENSE, README, package.json, package.nls 10개, dist 4개(확장, 서버, 문법 둘). `node_modules`는 들어가지 않는다.
+  - 크기는 약 300KB다. 압축 전 크기는 `dist/extension.js` 985KB, `dist/server.js` 863KB(분석 엔진 포함)이고, 축소하지 않는다.
 - 단위 시험은 `libs/language-server/tests/`에 있고 `pnpm test:server`로 돌린다. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다. 진단 시험 하나는 저장소의 `Packages/`에 있는 URP를 읽는다.
 - e2e 시험은 `apps/vscode/tests/e2e/`에 있다.
   - VSIX를 VS Code 1.91의 새 프로필에 설치한다.
@@ -238,5 +255,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
     - 시맨틱 토큰(헤더에서 호스트 Pass가 정한 매크로 포함), 분석 상태 보기
     - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정을 따르기
     - 진단이 헤더 편집, 호스트 셰이더 편집, 셰이더가 읽는 패키지 파일의 디스크 변경을 따라가기
+    - 확장의 문법이 내장 문법 대신 ShaderLab과 프로그램 블록의 HLSL을 칠하기(`_workbench.captureSyntaxTokens`로 스코프 확인)
+    - ShaderLab에서 `{`가 저절로 닫히고, 그 사이 Enter가 들여쓰기
   - 시험마다 확장을 직접 켜므로 앞 시험에 기대지 않는다.
 - `pnpm verify:vscode`는 test:server → build → package → e2e 순서로 돌고, `pnpm verify`의 마지막 단계다.

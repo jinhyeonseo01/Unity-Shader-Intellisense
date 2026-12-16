@@ -106,7 +106,9 @@ export type ShaderDocument = {
 };
 
 const PROGRAM_OPENERS = new Set(["HLSLPROGRAM", "HLSLINCLUDE", "CGPROGRAM", "CGINCLUDE"]);
-const PROPERTY_TYPES = new Map(["Float", "Range", "Int", "Integer", "Color", "Vector", "2D", "2DArray", "3D", "Cube", "CubeArray"].map((t) => [t.toLowerCase(), t]));
+/** The property types (`_Color ("Color", Color)`), as Unity spells them; it ignores their case. */
+export const PROPERTY_TYPES = ["Float", "Range", "Int", "Integer", "Color", "Vector", "2D", "2DArray", "3D", "Cube", "CubeArray"];
+const PROPERTY_TYPE_BY_NAME = new Map(PROPERTY_TYPES.map((t) => [t.toLowerCase(), t]));
 
 type CategorySettings = { tags: TagEntry[]; lod: number | null; commands: ShaderLabCommandNode[] };
 
@@ -404,7 +406,7 @@ class Parser {
     const type = this.peek();
     if (type.kind !== "word") return this.fail(type, `Expected the property type, found ${describe(type)}.`);
     this.next();
-    const known = PROPERTY_TYPES.get(type.text.toLowerCase());
+    const known = PROPERTY_TYPE_BY_NAME.get(type.text.toLowerCase());
     if (!known) this.error(type, `Unknown property type '${type.text}'.`);
     decl.type = known ?? type.text;
     if (known === "Range") {

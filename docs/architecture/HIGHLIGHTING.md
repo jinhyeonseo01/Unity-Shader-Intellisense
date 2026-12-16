@@ -6,7 +6,7 @@
 
 `apps/site/src/scripts/shader-ide/language/monaco-languages.ts`가 `hlsl`과 `shaderlab` 두 언어를 등록한다.
 
-- 키워드·타입·intrinsic·지시문 목록은 `language/unity-language-catalog.json`(생성: `pnpm gen:unity-language-catalog`, `tools/collect-unity-language-catalog.mjs`)과 `language/catalog.ts`에서 온다. intrinsic은 분석 코어가 아는 이름(`types/builtins.ts` `intrinsicNames`, 반환 타입 규칙과 `builtin-signatures.ts`의 시그니처가 있는 것)이라, intrinsic으로 칠한 이름은 hover와 시그니처 도움말도 있다. 카탈로그가 모르는 생성 타입은 패턴으로 받는다.
+- 키워드·타입·intrinsic·지시문 목록은 엔진의 `libs/engine/data/unity-language-catalog.json`(생성: `pnpm gen:unity-language-catalog`, `tools/collect-unity-language-catalog.mjs`)과 `language/catalog.ts`에서 온다. 카탈로그에 없는 목록(렌더 상태 명령, Stencil 명령, 선언 키워드, 벡터·행렬·리소스·샘플러 타입 패턴, `UNITY_`·`SHADER_` 매크로 이름)은 엔진의 `text/highlight-lexicon.ts`에 있다. VS Code 확장의 TextMate 문법도 이 둘에서 만든다(VSCODE_EXTENSION.md §4.5). intrinsic은 분석 코어가 아는 이름(`types/builtins.ts` `intrinsicNames`, 반환 타입 규칙과 `builtin-signatures.ts`의 시그니처가 있는 것)이라, intrinsic으로 칠한 이름은 hover와 시그니처 도움말도 있다. 카탈로그가 모르는 생성 타입은 패턴으로 받는다.
 - ShaderLab 렌더 상태: `Cull`, `ZTest`, `ZWrite`, `Blend`, `ColorMask` 같은 명령 뒤의 값(`ZTest NotEqual`, `Offset -1, -1`, `ZWrite [_ZWrite]`)을 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지 값(`constant.render-state`)으로 칠한다. `Stencil { ... }` 블록은 따로 상태가 있고, 그 안의 `Pass`는 SubShader의 Pass 블록이 아니라 스텐실 연산 명령(`Pass Keep`)이다. ShaderLab 파서(`shaderlab-parser.ts`)도 같은 규칙이다.
 - 테마는 VS Code Dark+ 팔레트(`SHADER_IDE_THEME`). 어휘 토큰과 시맨틱 토큰이 같은 색 표를 쓴다.
 

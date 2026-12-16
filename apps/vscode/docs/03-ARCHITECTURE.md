@@ -154,8 +154,8 @@ unity-bridge/          Unity 에디터 패키지(C#, UPM)
 
 식별자 색은 시맨틱 토큰이 맡는다. TextMate 문법은 시맨틱 토큰이 오기 전의 첫 화면과 시맨틱 토큰이 없는 곳(주석, 문자열, 지시문, ShaderLab 명령)만 칠한다.
 
-- 키워드 목록은 사이트의 Monarch 카탈로그 JSON에서 생성한다(손으로 두 벌을 관리하지 않는다).
+- 키워드 목록은 엔진의 언어 카탈로그 JSON과 어휘 목록(`text/highlight-lexicon.ts`)에서 빌드 때 생성한다. 사이트의 Monarch 문법도 같은 둘을 읽는다(손으로 두 벌을 관리하지 않는다).
 - `.shader`는 ShaderLab 문법이 바깥이고, `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`, `HLSLINCLUDE`, `CGINCLUDE` 안을 HLSL 문법에 넘긴다(embedded language).
-- VS Code는 두 언어를 이미 내장한다(1.91에서 확인): `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.fx` 등, 문법 `source.hlsl`)과 `shaderlab`(`.shader`, 문법 `source.shaderlab`, 언어 설정 포함). 그래서 확장은 언어를 새로 등록하지 않고 이 두 언어 ID에서 동작한다(12 §1 D15). 내장 문법을 그대로 쓸지, 카탈로그에서 만든 문법으로 대신할지는 1b에서 정한다.
-- 언어 설정(괄호 자동 닫기, Enter 들여쓰기, 주석 토글): 내장 `shaderlab`·`hlsl`의 언어 설정이 ShaderLab 블록(`{` 뒤 Enter 들여쓰기 등)을 다 다루는지 1b에서 확인하고, 모자란 것만 확장의 `language-configuration.json`으로 더한다(Rider 2023.2의 ShaderLab 타이핑 보조에 해당).
+- VS Code는 두 언어를 이미 내장한다(1.91에서 확인): `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.fx` 등, 문법 `source.hlsl`)과 `shaderlab`(`.shader`, 문법 `source.shaderlab`, 언어 설정 포함). 그래서 확장은 언어를 새로 등록하지 않고 이 두 언어 ID에서 동작한다(12 §1 D15). 확장은 카탈로그에서 만든 문법을 내장과 같은 scopeName으로 내서 내장 문법을 대신한다. Unity pragma, semantic, 렌더 상태 값, 속성 선언처럼 내장 문법이 모르는 것을 칠하고, 호버의 코드 블록에도 같은 문법이 쓰인다.
+- 언어 설정(괄호 자동 닫기, Enter 들여쓰기, 주석 토글): 내장 `shaderlab`·`hlsl`의 언어 설정이 이미 다룬다(`{` 자동 닫기, `{}` 사이 Enter 들여쓰기, Rider 2023.2의 ShaderLab 타이핑 보조에 해당). 확장은 `language-configuration.json`을 더하지 않는다.
 - 시맨틱 토큰 수정자 `inactive`, `disabled`는 `package.json`의 `semanticTokenModifiers`와 `semanticTokenScopes`에 등록한다.

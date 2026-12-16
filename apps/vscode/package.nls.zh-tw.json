@@ -4,5 +4,7 @@
   "unityShader.inactiveCode.background.description": "以背景色 `unityShader.inactiveCodeBackground` 標示非作用中程式碼，而不是將其調暗。",
   "unityShader.inactiveCodeBackground.description": "開啟設定 `unityShader.inactiveCode.background` 時非作用中程式碼的背景色。",
   "unityShader.category": "Unity Shader",
-  "unityShader.showAnalysisState.title": "顯示分析狀態"
+  "unityShader.showAnalysisState.title": "顯示分析狀態",
+  "unityShader.semanticTokenModifiers.inactive": "在目前關鍵字下前置處理器略過的程式碼。擴充功能也會將其調暗（`unityShader.inactiveCode`）。",
+  "unityShader.semanticTokenModifiers.disabled": "在指示詞檢查的位置上，目前關鍵字未定義的巨集或關鍵字（`#if defined(_NORMALMAP)`）。"
 }

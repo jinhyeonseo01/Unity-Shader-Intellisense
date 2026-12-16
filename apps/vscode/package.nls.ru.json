@@ -4,5 +4,7 @@
   "unityShader.inactiveCode.background.description": "Отмечать неактивный код цветом фона `unityShader.inactiveCodeBackground` вместо затемнения.",
   "unityShader.inactiveCodeBackground.description": "Фон неактивного кода, когда включён параметр `unityShader.inactiveCode.background`.",
   "unityShader.category": "Unity Shader",
-  "unityShader.showAnalysisState.title": "Показать состояние анализа"
+  "unityShader.showAnalysisState.title": "Показать состояние анализа",
+  "unityShader.semanticTokenModifiers.inactive": "Код, который препроцессор пропускает при текущих ключевых словах. Расширение также затемняет его (`unityShader.inactiveCode`).",
+  "unityShader.semanticTokenModifiers.disabled": "Макрос или ключевое слово, не определённое при текущих ключевых словах, там, где директива его проверяет (`#if defined(_NORMALMAP)`)."
 }

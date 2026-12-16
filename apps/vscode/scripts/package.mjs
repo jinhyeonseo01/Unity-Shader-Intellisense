@@ -17,6 +17,8 @@ const EXPECTED_FILES = [
   "README.md",
   "dist/extension.js",
   "dist/server.js",
+  "dist/syntaxes/hlsl.tmLanguage.json",
+  "dist/syntaxes/shaderlab.tmLanguage.json",
   "package.json",
   ...["", ".de", ".es", ".fr", ".ja", ".ko", ".pt-br", ".ru", ".zh-cn", ".zh-tw"].map((locale) => `package.nls${locale}.json`),
 ].sort();

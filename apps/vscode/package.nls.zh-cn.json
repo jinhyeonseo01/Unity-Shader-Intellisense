@@ -4,5 +4,7 @@
   "unityShader.inactiveCode.background.description": "用背景色 `unityShader.inactiveCodeBackground` 标记非活动代码，而不是将其变暗。",
   "unityShader.inactiveCodeBackground.description": "开启设置 `unityShader.inactiveCode.background` 时非活动代码的背景色。",
   "unityShader.category": "Unity Shader",
-  "unityShader.showAnalysisState.title": "显示分析状态"
+  "unityShader.showAnalysisState.title": "显示分析状态",
+  "unityShader.semanticTokenModifiers.inactive": "在当前关键字下预处理器跳过的代码。扩展也会将其变暗（`unityShader.inactiveCode`）。",
+  "unityShader.semanticTokenModifiers.disabled": "在指令检查的位置上，当前关键字未定义的宏或关键字（`#if defined(_NORMALMAP)`）。"
 }

@@ -54,6 +54,45 @@
         }
       }
     },
+    "grammars": [
+      {
+        "language": "hlsl",
+        "scopeName": "source.hlsl",
+        "path": "./dist/syntaxes/hlsl.tmLanguage.json"
+      },
+      {
+        "language": "shaderlab",
+        "scopeName": "source.shaderlab",
+        "path": "./dist/syntaxes/shaderlab.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.hlsl": "hlsl"
+        }
+      }
+    ],
+    "semanticTokenModifiers": [
+      {
+        "id": "inactive",
+        "description": "%unityShader.semanticTokenModifiers.inactive%"
+      },
+      {
+        "id": "disabled",
+        "description": "%unityShader.semanticTokenModifiers.disabled%"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "hlsl",
+        "scopes": {
+          "macro.disabled": ["comment.other.disabled-macro.hlsl"]
+        }
+      },
+      {
+        "language": "shaderlab",
+        "scopes": {
+          "macro.disabled": ["comment.other.disabled-macro.hlsl"]
+        }
+      }
+    ],
     "colors": [
       {
         "id": "unityShader.inactiveCodeBackground",
@@ -85,6 +124,7 @@
   "files": [
     "dist/extension.js",
     "dist/server.js",
+    "dist/syntaxes/*.json",
     "package.nls.json",
     "package.nls.*.json",
     "LICENSE"
@@ -98,6 +138,7 @@
     "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
+    "@clerin/shader-engine": "workspace:*",
     "@clerin/shader-language-server": "workspace:*",
     "@types/node": "^22.19.11",
     "@types/vscode": "1.91.0",
