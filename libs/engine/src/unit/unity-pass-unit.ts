@@ -128,6 +128,21 @@ const SETTING_VALUES: Readonly<Record<keyof UnitySettings, readonly string[]>> =
 export const platformToken = (id: UnityPlatformId) => `@platform:${id}`;
 export const settingToken = (name: keyof UnitySettings, value: string) => `@setting:${name}=${value}`;
 export const passKeywordToken = (keyword: string, kind: UnityPassKind) => `${keyword}@${kind}`;
+export const UNITY_PASS_KINDS: readonly UnityPassKind[] = ["forward", "gbuffer", "depth-normals", "other"];
+
+/**
+ * Tokens for keywords that differ by pass kind: a keyword every kind has is
+ * its plain name, any other is `KEYWORD@<pass kind>` for each kind that has it.
+ */
+export function passKindKeywordTokens(keywordsOf: (kind: UnityPassKind) => ReadonlySet<string>): string[] {
+  const byKind = UNITY_PASS_KINDS.map((kind) => [kind, keywordsOf(kind)] as const);
+  const out = new Set<string>();
+  for (const name of new Set(byKind.flatMap(([, names]) => [...names]))) {
+    if (byKind.every(([, names]) => names.has(name))) out.add(name);
+    else for (const [kind, names] of byKind) if (names.has(name)) out.add(passKeywordToken(name, kind));
+  }
+  return [...out];
+}
 
 /** Pass kind from a URP pass name (ForwardLit, GBuffer, DepthNormals ...); a file analyzed alone counts as forward. */
 function unityPassKindOf(passName: string | null): UnityPassKind {

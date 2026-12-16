@@ -1,6 +1,17 @@
 import type { languages } from "monaco-editor";
 import type { UnityLanguageCatalog } from "./catalog";
 import { intrinsicNames } from "@clerin/shader-engine/types/builtins";
+import {
+  HLSL_CONSTANTS,
+  HLSL_DECLARATION_KEYWORDS,
+  HLSL_OTHER_TYPES,
+  HLSL_RESOURCE_TYPE,
+  HLSL_SAMPLER_TYPES,
+  HLSL_VECTOR_MATRIX_TYPE,
+  RENDER_STATE_COMMANDS,
+  STENCIL_COMMANDS,
+  UNITY_MACRO_NAME,
+} from "@clerin/shader-engine/text/highlight-lexicon";
 
 type MonacoLike = typeof import("monaco-editor");
 
@@ -21,30 +32,6 @@ const VSC_DARK_PLUS = {
   constant: "569CD6",
 };
 
-// ShaderLab render-state grammar. The catalog lists command names only; these
-// say which commands take values on the rest of their line, and what a
-// `Stencil { ... }` block holds. Inside Stencil, `Pass` is the stencil
-// operation command (`Pass Keep`), not the SubShader `Pass` block.
-const SHADERLAB_RENDER_STATE_COMMANDS = [
-  "Cull",
-  "ZClip",
-  "ZTest",
-  "ZWrite",
-  "Offset",
-  "Blend",
-  "BlendOp",
-  "AlphaToMask",
-  "Conservative",
-  "ColorMask",
-];
-
-const SHADERLAB_STENCIL_COMMANDS = [
-  "Ref",
-  "ReadMask",
-  "WriteMask",
-  ...["Comp", "Pass", "Fail", "ZFail"].flatMap((command) => [command, `${command}Back`, `${command}Front`]),
-];
-
 const DEFAULT_THEME_OPTIONS: Required<ShaderThemeOptions> = {
   dimInactiveSemanticTokens: false,
 };
@@ -64,24 +51,6 @@ const INACTIVE_SEMANTIC_COLORS: Record<string, string> = {
 // A macro or keyword that is off in the current profile: the
 // macro hue, dimmed, so it reads as a known name that is not defined here.
 const DISABLED_MACRO_COLOR = "8a6d88";
-
-const HLSL_DECLARATION_KEYWORDS = ["cbuffer", "struct", "typedef", "namespace", "true", "false"];
-
-const HLSL_SCALAR_BASES = [
-  "bool",
-  "int",
-  "uint",
-  "half",
-  "float",
-  "double",
-  "real",
-  "min16float",
-  "min16int",
-  "min16uint",
-  "min10float",
-  "snorm",
-  "unorm",
-];
 
 function ensureLanguage(monaco: MonacoLike, id: string): void {
   const has = monaco.languages.getLanguages().some((item) => item.id === id);
@@ -126,6 +95,7 @@ export function createShaderTokenProvider(
     ...catalog.keywords.hlsl.qualifiers,
     ...catalog.keywords.hlsl.interpolation,
     ...HLSL_DECLARATION_KEYWORDS,
+    ...HLSL_CONSTANTS,
   ]);
   const shaderlabKeywords = unique([
     ...catalog.keywords.shaderlab.commands,
@@ -139,15 +109,11 @@ export function createShaderTokenProvider(
   const propertyAttributes = catalog.keywords.shaderlab.propertyAttributes;
   // The intrinsics the analyzer knows (return types and signatures), so a name the grammar colors as one also has a hover and signature help.
   const intrinsics = intrinsicNames();
-  // Catalog can be incomplete for generated variants, so keep type fallback patterns in tokenizer.
-  const scalarBasePattern = `(?:${unique(HLSL_SCALAR_BASES).join("|")})`;
-  const vectorMatrixPattern = `${scalarBasePattern}(?:[2-4](?:x[2-4])?)`;
-  const resourceTypePattern = String.raw`(?:Texture(?:1D|1DArray|2D|2DArray|2DMS|2DMSArray|3D|Cube|CubeArray)|RWTexture(?:1D|1DArray|2D|2DArray|3D)|Buffer|RWBuffer|ByteAddressBuffer|RWByteAddressBuffer|StructuredBuffer|RWStructuredBuffer|AppendStructuredBuffer|ConsumeStructuredBuffer|InputPatch|OutputPatch|PointStream|LineStream|TriangleStream|RasterizerOrderedTexture(?:1D|1DArray|2D|2DArray|3D)|RasterizerOrderedBuffer|RasterizerOrderedByteAddressBuffer|RasterizerOrderedStructuredBuffer)`;
   // ShaderLab only. A render-state command followed by a value (`ZTest
   // NotEqual`, `Offset -1, -1`, `ZWrite [_ZWrite]`) tokenizes the rest of its
   // line as values; `Stencil` (then `{`, here or on the next line) opens the
   // Stencil block state, closed by its `}`.
-  const renderStateCommandPattern = `(?:${SHADERLAB_RENDER_STATE_COMMANDS.join("|")})`;
+  const renderStateCommandPattern = `(?:${RENDER_STATE_COMMANDS.join("|")})`;
   const shaderlabRootRules: languages.IMonarchLanguageRule[] =
     languageId === "shaderlab"
       ? [
@@ -187,8 +153,8 @@ export function createShaderTokenProvider(
     pragmas,
     propertyAttributes,
     intrinsics,
-    renderStateCommands: SHADERLAB_RENDER_STATE_COMMANDS,
-    stencilCommands: SHADERLAB_STENCIL_COMMANDS,
+    renderStateCommands: RENDER_STATE_COMMANDS,
+    stencilCommands: STENCIL_COMMANDS,
     tokenizer: {
       root: [
         ...shaderlabRootRules,
@@ -236,17 +202,16 @@ export function createShaderTokenProvider(
         [/\d+\.\d+([eE][\-+]?\d+)?[fFhH]?/, "number.float"],
         [/0[xX][0-9a-fA-F]+/, "number.hex"],
         [/\d+[uUlL]?/, "number"],
-        [new RegExp(String.raw`\b${vectorMatrixPattern}\b`), "type"],
-        [/\b(?:float16_t|int16_t|uint16_t|int64_t|uint64_t|dword)\b/, "type"],
-        [new RegExp(String.raw`\b${resourceTypePattern}\b`), "type"],
-        [/\b(?:sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|SamplerState|SamplerComparisonState)\b/, "type"],
+        [new RegExp(String.raw`\b${HLSL_VECTOR_MATRIX_TYPE}\b`), "type"],
+        [new RegExp(String.raw`\b(?:${HLSL_OTHER_TYPES.join("|")})\b`), "type"],
+        [new RegExp(String.raw`\b${HLSL_RESOURCE_TYPE}\b`), "type"],
+        [new RegExp(String.raw`\b(?:${HLSL_SAMPLER_TYPES.join("|")})\b`), "type"],
         [
           /(:\s*)([A-Za-z_][A-Za-z0-9_]*)/,
           ["delimiter", { cases: { "@semantics": "identifier.semantic", "@default": "identifier" } }],
         ],
         [/[:;,.]/, "delimiter"],
-        // Keep macro coloring conservative to avoid treating all-caps constants as macro identifiers.
-        [/\b(?:UNITY_[A-Za-z0-9_]+|SHADER_[A-Za-z0-9_]+)\b/, "identifier.macro"],
+        [new RegExp(String.raw`\b${UNITY_MACRO_NAME}\b`), "identifier.macro"],
         [
           /[A-Za-z_][\w]*(?=\s*\()/,
           {

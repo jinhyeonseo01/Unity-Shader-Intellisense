@@ -7,7 +7,7 @@ import {
   DEFAULT_UNITY_PLATFORM,
   UNITY_PLATFORM_IDS,
   UNITY_SETTING_DEFAULTS,
-  passKeywordToken,
+  passKindKeywordTokens,
   platformToken,
   settingToken,
   type UnityPassKind,
@@ -58,8 +58,6 @@ export type RenderingEnvironmentState = {
   /** Keyword tab choices that differ from the environment: name -> on/off. */
   overrides: Record<string, boolean>;
 };
-
-const RENDERING_PASS_KINDS: readonly UnityPassKind[] = ["forward", "gbuffer", "depth-normals", "other"];
 
 export function createDefaultRenderingEnvironment(): RenderingEnvironmentState {
   return {
@@ -166,12 +164,7 @@ export function overridesFromEnabled(enabled: ReadonlySet<string>, environment: 
  */
 export function profileKeywordTokens(enabled: Iterable<string>, environment: RenderingEnvironmentState): string[] {
   const out = new Set([...enabled].filter((name) => !RENDERING_ENVIRONMENT_KEYWORDS.has(name)));
-  const byKind = RENDERING_PASS_KINDS.map((kind) => [kind, environmentKeywords(environment, kind)] as const);
-  const all = new Set(byKind.flatMap(([, names]) => [...names]));
-  for (const name of all) {
-    if (byKind.every(([, names]) => names.has(name))) out.add(name);
-    else for (const [kind, names] of byKind) if (names.has(name)) out.add(passKeywordToken(name, kind));
-  }
+  for (const token of passKindKeywordTokens((kind) => environmentKeywords(environment, kind))) out.add(token);
   if (environment.platform !== DEFAULT_UNITY_PLATFORM) out.add(platformToken(environment.platform));
   for (const [name, value] of Object.entries(environment.engine) as Array<[keyof UnitySettings, string]>) {
     if (value !== UNITY_SETTING_DEFAULTS[name]) out.add(settingToken(name, value));

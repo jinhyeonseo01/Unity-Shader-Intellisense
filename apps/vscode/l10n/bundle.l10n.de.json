@@ -1,0 +1,20 @@
+{
+  "Unity Shader Context": "Unity-Shader-Kontext",
+  "Unity Project": "Unity-Projekt",
+  "Not in a Unity project": "Nicht in einem Unity-Projekt",
+  "{0} is not text: set Asset Serialization to Force Text": "{0} ist kein Text: Asset Serialization auf Force Text stellen",
+  "{0} names an asset that is not there": "{0} verweist auf ein Asset, das nicht vorhanden ist",
+  "Unity {0} not found: set unityShader.editorPath": "Unity {0} nicht gefunden: unityShader.editorPath festlegen",
+  "No host shader": "Kein Host-Shader",
+  "URP template": "URP-Vorlage",
+  "No open shader includes this file: it is analyzed alone.": "Kein geöffneter Shader bindet diese Datei ein: Sie wird allein analysiert.",
+  "Shader: {0}": "Shader: {0}",
+  "Shader: {0} (the open shader that includes this file)": "Shader: {0} (der geöffnete Shader, der diese Datei einbindet)",
+  "Pass: {0} (at the cursor)": "Pass: {0} (am Cursor)",
+  "Pass: {0}": "Pass: {0}",
+  "Platform: {0} (the default: the build target is not read from the project)": "Plattform: {0} (Standard: Das Build-Ziel wird nicht aus dem Projekt gelesen)",
+  "Settings: URP's PC template, because {0} could not be read": "Einstellungen: PC-Vorlage von URP, weil {0} nicht gelesen werden konnte",
+  "Settings: none, the project does not use URP": "Einstellungen: keine, das Projekt verwendet URP nicht",
+  "Quality level: {0}, the editor's, with {1}": "Qualitätsstufe: {0}, die des Editors, mit {1}",
+  "Quality level: {0}, the editor's, without URP": "Qualitätsstufe: {0}, die des Editors, ohne URP"
+}

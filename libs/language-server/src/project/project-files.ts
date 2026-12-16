@@ -1,0 +1,93 @@
+// Where a Unity project's files are on disk, by file id (Unity's logical path,
+// as the engine's include-resolver.ts names them), and the host that serves
+// them to the engine. Each file id root is a folder: the project's Assets/,
+// each package at the folder Unity resolved (Packages/<name>), and the
+// editor's built-in CGIncludes (<BUILTIN>).
+import fs from "node:fs";
+import path from "node:path";
+import type { LanguageServiceHost } from "@clerin/shader-engine/language-service/language-service";
+import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
+import type { UnityProject } from "../protocol";
+import { isFile } from "./files";
+import { builtInIncludesFolder } from "./unity-editor";
+
+/**
+ * The shader sources Unity compiles and includes, the files the server
+ * analyzes. Other files an editor may call HLSL (`.fx`, the ray tracing
+ * shaders `.raytrace` and `.urtshader`, which Unity compiles with defines and
+ * entry points of their own) are in no project.
+ */
+export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc"];
+
+/** Whether a path or URI names a shader source (`SOURCE_EXTENSIONS`). */
+export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());
+
+export class ProjectFiles {
+  // Deepest folder first: a root inside another root's folder answers for its files.
+  private readonly roots: { id: string; folder: string; readOnly: boolean }[];
+
+  constructor(project: UnityProject, platform: NodeJS.Platform) {
+    const roots = [{ id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
+    for (const unityPackage of project.packages ?? []) {
+      if (unityPackage.path) roots.push({ id: `Packages/${unityPackage.name}`, folder: unityPackage.path, readOnly: unityPackage.readOnly });
+    }
+    if (project.editorPath) roots.push({ id: BUILTIN_INCLUDE_ROOT, folder: builtInIncludesFolder(project.editorPath, platform), readOnly: true });
+    this.roots = roots.sort((a, b) => b.folder.length - a.folder.length);
+  }
+
+  /** Whether Unity keeps the file and overwrites it: in a package of the cache or the editor, or the editor's CGIncludes. */
+  readOnly(fileId: string): boolean {
+    return this.rootOf(fileId)?.readOnly ?? false;
+  }
+
+  /** The disk path of a file id; null when its root is no folder of the project (a package not on disk, no editor). */
+  pathOf(fileId: string): string | null {
+    const root = this.rootOf(fileId);
+    return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
+  }
+
+  /** The file id of a disk path; null when no root folder holds it. */
+  fileIdOf(filePath: string): string | null {
+    for (const root of this.roots) {
+      const relative = path.relative(root.folder, filePath);
+      if (relative !== "" && !path.isAbsolute(relative) && relative.split(path.sep)[0] !== "..") {
+        return `${root.id}/${relative.split(path.sep).join("/")}`;
+      }
+    }
+    return null;
+  }
+
+  private rootOf(fileId: string) {
+    const id = fileIdRoot(fileId);
+    return this.roots.find((root) => root.id === id);
+  }
+}
+
+/**
+ * The project's files as the engine reads them, from the disk at each call:
+ * the language service keeps what it read until the server reports the file
+ * changed. Without a project index there are no macro declaration sites, and
+ * no package file has an index unit, so an open package file is analyzed alone.
+ */
+export function diskProjectHost(files: ProjectFiles): LanguageServiceHost {
+  return {
+    async fetchSource(fileId) {
+      const file = files.pathOf(fileId);
+      if (!file) return null;
+      try {
+        const text = await fs.promises.readFile(file, "utf8");
+        // The editor shows a file without its byte order mark; positions must agree.
+        return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+      } catch {
+        return null;
+      }
+    },
+    exists(fileId) {
+      const file = files.pathOf(fileId);
+      return file !== null && isFile(file);
+    },
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => undefined,
+  };
+}

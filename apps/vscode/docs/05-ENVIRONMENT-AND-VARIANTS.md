@@ -18,29 +18,40 @@
 Unity 에셋은 기본 직렬화 설정에서 텍스트 YAML이다.
 - `ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset`에서 품질 레벨별 Render Pipeline Asset의 GUID를 읽는다.
 - `.meta`로 GUID를 경로로 바꾸고, URP Asset과 Renderer Data의 필드를 읽어 환경 모델에 넣는다.
-- 머티리얼 키워드는 `.mat`의 `m_ValidKeywords`에서 읽는다. 셰이더 GUID로 그 셰이더를 쓰는 머티리얼을 찾는다.
+- 머티리얼 키워드는 `.mat`의 `m_ValidKeywords`에서 읽는다. 셰이더 GUID로 그 셰이더를 쓰는 머티리얼을 찾는다. Assets 전체를 훑으므로 3단계 색인의 머티리얼 표(09 §2)가 하고, 1단계는 URP 설정만 읽는다.
 
 한계:
 - 필드 이름이 URP 버전마다 바뀔 수 있다(04 §6의 버전별 대응표).
-- 활성 빌드 타깃은 `Library/`의 파일에 있는데 텍스트인지 **확인 필요**.
+- 활성 빌드 타깃은 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, Unity 6의 `BuildProfileContext.asset`)에 있어 읽지 못한다(6000.7.0f1에서 확인). 정적 읽기의 플랫폼은 기본값이고, 바꾸는 것은 미리보기(§3)나 에디터 브리지(§5)다.
 - 런타임에 스크립트가 켜는 전역 키워드는 알 수 없다.
 - 바이너리 직렬화 프로젝트는 읽지 못한다. "Force Text가 아님"을 알리고 프리셋으로 대신한다.
 
 ## 3. 미리보기
+
+**원칙.** 키워드의 값은 프로젝트가 정한다: 렌더링 환경(URP Asset·Renderer 설정, §2), 머티리얼(`.mat`), 에디터 브리지(§5). 사용자는 그 위에서 미리보기로 바꿔 본다. 다른 도구의 상호작용은 가져온다. JetBrains Rider의 Unity 셰이더 지원에서 키워드 상태 표시, 키워드 위에서 켜고 끄기, 꺼진 갈래 힌트, include 지점 문맥, 되돌리기 범위, 단축키를 가져온다(08 §9). 값을 사용자가 손으로만 고르는 모델(Rider의 Variants 위젯, shader-validator의 변형)은 따르지 않는다.
+
+이 확장만 하는 것:
+- 값의 출처가 프로젝트다. Rider의 헤더 문맥 `Auto`는 키워드를 모두 끈 기본 문맥이다.
+- 꺼진 구간 안에서도 완성·호버·시그니처가 된다(§3.3). Rider는 꺼진 갈래에 하이라이트와 검사가 없어 문맥을 직접 바꿔야 한다.
+- 변형 전체 진단("`_KW`일 때만")과 변형 수 추정(§4).
+- Unity로 잰 주입 define(버전별), 그룹 기본값과 암묵 키워드, 스테이지별 `<KEYWORD>_KEYWORD_DECLARED`(엔진 `unit/unity-pass-unit.ts`).
+- 미리보기는 한 그룹에 하나만 켠다. 미리보기는 변형 하나를 보는 일이기 때문이다. 입력 데이터가 한 그룹에서 둘 이상을 켜면 "밀려남"으로 보인다(08 §9).
 
 ### 3.1 상태 표시줄과 뷰
 
 - 상태 표시줄: `Lit.shader › ForwardLit · d3d11 · PC High · 미리보기 2`. 누르면 사이드바의 문맥 뷰로 간다(10 §2).
 - 고를 수 있는 것: 품질 레벨(URP Asset), 플랫폼, 장면 가정(포그, 혼합 조명), 머티리얼(이 셰이더를 쓰는 머티리얼 목록), 호스트 Pass.
 - **키워드 토글**: 지금 파일의 키워드 그룹(`multi_compile*`, `shader_feature*`)을 체크 박스 트리로 켜고 끈다. 한 그룹은 하나만 켜진다(엔진 `profile/keyword-selection.ts`). 프로젝트 값과 다른 항목에는 "미리보기" 표시를 붙인다.
-- **CodeLens**: `#pragma multi_compile ...` 줄 위에 "켬: `_MAIN_LIGHT_SHADOWS` · 바꾸기", Pass 머리 위에 "ForwardLit · UniversalForward · 변형 약 N개".
-- **"프로젝트 설정으로 되돌리기"** 명령.
+- **편집기 안**: `#pragma` 줄 끝 인레이 힌트(그 그룹의 지금 값, 누르면 고르기), 키워드 이름 위 코드 액션(켜기·끄기), 키워드 이름의 상태 모양, Pass 머리 위 CodeLens "ForwardLit · UniversalForward · 변형 약 N개"(08 §9).
+- **"프로젝트 설정으로 되돌리기"** 명령. 범위는 "이 셰이더"와 "전부" 둘이다(Rider의 "이 문맥 / 모든 문맥").
 
 ### 3.2 범위와 호스트
 
 - 미리보기는 셰이더 파일 단위로 둔다. 그 셰이더가 include하는 헤더에도 같이 적용된다.
 - **호스트 Pass 자동 선택**: 헤더(`.hlsl`)를 열면 그 헤더를 include하는 프로젝트의 `.shader`와 Pass를 역 include 그래프(09 §4)로 찾아 기본 호스트로 쓴다. 엔진의 `autoHostPass` 규칙(Forward 계열 우선)을 그대로 쓴다. 여럿이면 문맥 뷰에서 바꾼다.
-- 바뀌면 클라이언트가 `unityShader/setPreview`를 보내고, 서버는 시맨틱 토큰, 흐리게, 진단을 다시 계산한다.
+- 프로젝트 색인(3단계) 전에는 **열린 `.shader` 파일** 중 그 헤더가 include 닫힘에 든 것에서 같은 규칙으로 고른다. 없으면 호스트 없이 헤더만 분석한다. shader-validator의 `automaticVariantDiscovery`와 같은 방식이다(그쪽은 처음 찾은 파일을 쓴다).
+- 호스트 후보는 `Auto`(위 규칙으로 고른 것)와 include 지점 목록으로 보인다: `Lit.shader › ForwardLit (14줄)`. 같은 셰이더의 Pass 여럿이 include하면 Pass마다 한 줄이다(Rider의 Context 위젯과 같은 표기).
+- 바뀌면 클라이언트가 `unityShader/setPreview`를 보내고, 서버는 시맨틱 토큰, 흐리게, 진단, 인레이 힌트, CodeLens를 다시 계산한다.
 
 ### 3.3 커서 기준 프로필
 
@@ -54,6 +65,8 @@ Unity 에셋은 기본 직렬화 설정에서 텍스트 YAML이다.
 5. 상태 표시줄에 "커서 위치: +`_NORMALMAP` 기준"을 잠깐 보인다.
 
 찾지 못하면(플랫폼 조건, 선언되지 않은 매크로) 지금처럼 답이 없다고 보이고, 호버에 "이 줄은 `<조건>`일 때 컴파일된다"를 보인다.
+
+3의 조합은 언어 서비스의 `requiredKeywords`(03 §3)가 준다. "이 구간 켜기" 코드 액션과 꺼진 줄 호버의 [미리보기에서 켜기] 링크(08 §8, §9)는 이 결과를 명령 인자로 싣고, 누르면 그대로 `unityShader/setPreview`로 간다. 클라이언트가 따로 묻는 요청은 두지 않는다. shader-validator의 `textDocument/requiredDefines`는 그 파일의 조건만 보고 복잡한 조건은 무시한다. 여기서는 단위를 다시 분석해 확인하므로 include한 헤더의 조건과 지금 프로필까지 반영된다.
 
 ## 4. 변형 전체 진단과 변형 수
 

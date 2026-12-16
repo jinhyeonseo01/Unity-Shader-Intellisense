@@ -15,6 +15,8 @@
 //   7. build                  site build; its prebuild finds the index current
 //   8. check:site             astro check, SEO/indexability, IDE layout,
 //                             Cloudflare Pages limits (reads dist/)
+//   9. verify:vscode          VS Code extension: bundle, VSIX, e2e tests in
+//                             VS Code (tools/verify-vscode.mjs)
 //
 // The heavy steps (1, 4, 5) spread their analyses over CPU cores
 // (tools/_lib/parallel-tasks.mjs, `TASK_THREADS`).
@@ -34,5 +36,6 @@ runCommandSuite({
     pnpmScript("check:runtime"),
     pnpmScript("build"),
     pnpmScript("check:site"),
+    pnpmScript("verify:vscode"),
   ],
 });

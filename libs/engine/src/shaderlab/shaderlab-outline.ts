@@ -15,14 +15,16 @@ export type StructureOutlineRow = {
   line: number; // 1-based
   col: number; // 1-based
   length: number;
+  end: { line: number; col: number }; // just after the block's `}` (a UsePass: its name), for an outline that nests
 };
 
 export function shaderStructureOutline(file: SourceFile, structure: ShaderDocument = parseShaderLab(file)): StructureOutlineRow[] {
   const rows: StructureOutlineRow[] = [];
   // A node starts at its keyword.
   const colOf = (start: number) => file.positionOf(start).col;
+  const endOf = (end: number) => file.positionOf(end);
   for (const sub of structure.subShaders) {
-    rows.push({ symbolId: `${file.fileId}#subshader:${sub.index}`, kind: "subshader", name: `SubShader ${sub.index}`, lightMode: null, line: sub.line, col: colOf(sub.start), length: 9 });
+    rows.push({ symbolId: `${file.fileId}#subshader:${sub.index}`, kind: "subshader", name: `SubShader ${sub.index}`, lightMode: null, line: sub.line, col: colOf(sub.start), length: 9, end: endOf(sub.end) });
     const seen = new Map<string, number>();
     for (const pass of sub.passes) {
       const keyword = pass.usePass !== null ? "UsePass" : "Pass";
@@ -30,7 +32,7 @@ export function shaderStructureOutline(file: SourceFile, structure: ShaderDocume
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
       const name = n > 1 ? `${base} #${n}` : base;
-      rows.push({ symbolId: `${file.fileId}#pass:${sub.index}.${pass.index}`, kind: "pass", name, lightMode: pass.lightMode, line: pass.line, col: colOf(pass.start), length: keyword.length });
+      rows.push({ symbolId: `${file.fileId}#pass:${sub.index}.${pass.index}`, kind: "pass", name, lightMode: pass.lightMode, line: pass.line, col: colOf(pass.start), length: keyword.length, end: endOf(pass.end) });
     }
   }
   return rows;

@@ -1,0 +1,11 @@
+{
+  "unityShader.editorPath.description": "Папка установки редактора Unity — та, в которой находится `Editor` (Windows, Linux) или `Unity.app` (macOS). Оставьте пустой, чтобы редактор версии каждого проекта искался в папках установки Unity Hub.",
+  "unityShader.inactiveCode.opacity.description": "Насколько заметен неактивный код: от 0 (скрыт) до 1 (как активный код). Неактивный код — это ветви `#if`, которые препроцессор пропускает при текущих ключевых словах, и аргументы макросов, которые отбрасывает раскрытие. Имена макросов, которые проверяет директива и которые не определены при текущих ключевых словах, затемняются так же.",
+  "unityShader.inactiveCode.background.description": "Отмечать неактивный код цветом фона `unityShader.inactiveCodeBackground` вместо затемнения.",
+  "unityShader.inactiveCodeBackground.description": "Фон неактивного кода, когда включён параметр `unityShader.inactiveCode.background`.",
+  "unityShader.diagnostics.unresolved.description": "Как сообщать об имени, для которого анализ не находит объявления (`HLSL_UNRESOLVED`): `error`, `warning`, `information` или `hint`; при `off` сообщения нет.",
+  "unityShader.category": "Unity Shader",
+  "unityShader.showAnalysisState.title": "Показать состояние анализа",
+  "unityShader.semanticTokenModifiers.inactive": "Код, который препроцессор пропускает при текущих ключевых словах. Расширение также затемняет его (`unityShader.inactiveCode`).",
+  "unityShader.semanticTokenModifiers.disabled": "Макрос или ключевое слово, не определённое при текущих ключевых словах, там, где директива его проверяет (`#if defined(_NORMALMAP)`). Расширение также затемняет его (`unityShader.inactiveCode`)."
+}
