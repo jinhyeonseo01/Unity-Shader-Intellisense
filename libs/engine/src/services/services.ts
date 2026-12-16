@@ -202,10 +202,25 @@ export class UnitServices {
     return e?.token !== undefined ? this.unit.bound.tokenTypes.get(e.token) ?? null : null;
   }
 
+  /**
+   * Where the name of the token at `index` is written, for answers that point
+   * at a name (definition, declarations, references, hover's location): its
+   * spelling, where the cursor finds it too. A name a macro produced is
+   * written in the macro's body or in its arguments, not at the invocation
+   * (`tokenLocation`), which may not hold the name at all. A name spelled
+   * outside the unit's files (an injected macro's value) is at its invocation.
+   * Answers about structure (outline, symbol ids, diagnostics, scopes) keep
+   * the invocation, where the declaration sits in the file.
+   */
+  nameLocation(index: number): Location {
+    const t = this.unit.result.tokens[index];
+    return this.unit.result.files.has(t.fileId) ? { fileId: t.fileId, start: t.start, end: t.end } : tokenLocation(t);
+  }
+
   definition(fileId: string, offset: number): Location[] {
     const hit = this.symbolAt(fileId, offset);
     if (hit?.macro) return hit.macro.predefined ? [] : [hit.macro.location];
-    if (hit?.symbol) return [hit.symbol.location];
+    if (hit?.symbol) return [this.nameLocation(hit.symbol.declToken)];
     const target = this.includeTargetAt(fileId, offset);
     return target ? [{ fileId: target, start: 0, end: 0 }] : [];
   }
@@ -229,7 +244,7 @@ export class UnitServices {
       if (!hit.macro.predefined) add(hit.macro.location);
     } else if (hit?.symbol?.kind === "function") {
       const { name, container } = hit.symbol;
-      for (const s of this.unit.bound.symbols.values()) if (s.kind === "function" && s.name === name && s.container === container) add(s.location);
+      for (const s of this.unit.bound.symbols.values()) if (s.kind === "function" && s.name === name && s.container === container) add(this.nameLocation(s.declToken));
     } else {
       this.definition(fileId, offset).forEach(add);
     }
@@ -257,11 +272,9 @@ export class UnitServices {
         .map((o) => o.location);
     }
     if (!hit?.symbol) return [];
-    const tokens = this.unit.result.tokens;
     const out = new Map<string, Location>();
     for (const i of this.referencesBySymbol.get(hit.symbol.id) ?? []) {
-      const t = tokens[i];
-      const loc = t.expansion ?? { fileId: t.fileId, start: t.start, end: t.end };
+      const loc = this.nameLocation(i);
       if (!includeDeclaration && i === hit.symbol.declToken) continue;
       out.set(`${loc.fileId}:${loc.start}`, loc);
     }
@@ -296,12 +309,12 @@ export class UnitServices {
       // Every overload of the name in the unit, this one marked (hover lists them on request).
       const overloads = this.overloadsOf(s.name).map((o) => ({ title: o.text, titleTypes: o.types }));
       return {
-        title: title.text, titleTypes: title.types, kind: "function", type: typeToString(s.type), location: s.location, ...extras,
+        title: title.text, titleTypes: title.types, kind: "function", type: typeToString(s.type), location: this.nameLocation(s.declToken), ...extras,
         ...(overloads.length > 1 ? { overloads, overloadIndex: Math.max(0, overloads.findIndex((o) => o.title === title.text)) } : {}),
       };
     }
     const title = symbolTitle(s.kind, s.name, s.kind === "struct" ? null : typeToString(s.type), null);
-    return { title: title.text, titleTypes: title.types, kind: s.kind, type: s.kind === "struct" ? null : typeToString(s.type), location: s.location, ...extras };
+    return { title: title.text, titleTypes: title.types, kind: s.kind, type: s.kind === "struct" ? null : typeToString(s.type), location: this.nameLocation(s.declToken), ...extras };
   }
 
   /** The comment above a declaration in one of the unit's files (doc-comment.ts). */

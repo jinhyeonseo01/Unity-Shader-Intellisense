@@ -69,7 +69,7 @@ type ShaderDocument = {
 | Properties ↔ HLSL | HLSL의 `_BaseColor`에서 Properties 항목으로 이동, 그 반대로 HLSL 선언으로 이동. 속성 이름 바꾸기가 둘 다 바꾼다. 호버에 표시 이름과 속성(attribute) |
 | 타입 대응 검사 | `Color` ↔ `float4`/`half4`, `Float`·`Range` ↔ 스칼라, `Integer` ↔ `int`, 텍스처 ↔ `TEXTURE2D(_X)`. 텍스처의 `_X_ST`를 `TRANSFORM_TEX`가 쓰는데 선언이 없으면 오류 |
 | SRP Batcher 호환 | 모든 Pass의 `CBUFFER_START(UnityPerMaterial)` 멤버가 같은 순서로 같은가. 머티리얼 속성이 그 버퍼 밖에 선언됐는가. Unity 인스펙터의 "SRP Batcher: not compatible"을 편집 중에 알린다 |
-| 키워드 연결 | `[Toggle(_KW)]`, `[KeywordEnum]`(만들어지는 키워드 이름 규칙 포함), `[ToggleOff]`가 만드는 키워드가 어느 Pass의 `shader_feature`/`multi_compile`에도 없으면 경고. 반대 방향은 정보 |
+| 키워드 연결 | `[Toggle(_KW)]`, `[KeywordEnum]`(만들어지는 키워드 이름 규칙 포함), `[ToggleOff]`가 만드는 키워드가 어느 Pass의 `shader_feature`/`multi_compile`에도 없으면 경고. 반대 방향은 정보. 같은 이름 규칙과 Properties 기본값으로 새 머티리얼의 키워드를 계산한다(05 §3.4) |
 | Pass 검사 | 한 SubShader에 같은 `LightMode`가 둘이면 경고(**확인 필요**: Unity가 무엇을 쓰는지), 알 수 없는 `LightMode` 값은 정보 |
 | 이동 | `UsePass "셰이더/PASS"`와 `Fallback "이름"`에서 그 셰이더·Pass로(셰이더 이름 색인, 09 §2), `CustomEditor "클래스"`에서 C# 클래스로(선택) |
 

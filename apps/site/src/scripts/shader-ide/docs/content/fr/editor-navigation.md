@@ -17,7 +17,7 @@ Survolez une fonction, une structure, une macro ou une variable pour voir sa sig
 
 Un commentaire écrit juste au-dessus de la déclaration s'affiche sous la signature. Dans les espaces de travail, une fonction surchargée indique le nombre de surcharges ; le `+` en bas du survol les liste toutes et `−` replie la liste.
 
-Un nom dans le corps d'un `#define` est résolu là où la macro est développée. Si le shader actuel ne développe jamais cette macro, le nom reste relié : à la déclaration qu'il désigne à la fin du code compilé, et le survol indique que la macro n'est pas développée.
+Un nom dans le corps d'un `#define` est résolu là où la macro est développée. Si le shader actuel ne développe jamais cette macro, le nom reste relié : à la déclaration qu'il désigne à la fin du code compilé, et le survol indique que la macro n'est pas développée. « Atteindre la définition » mène là où le nom est écrit : un paramètre utilisé dans le corps d'une macro mène à sa déclaration dans ce corps, et un nom qu'écrit une macro mène au texte de la macro, pas à la ligne qui la développe.
 
 ## Aide sur les paramètres
 
