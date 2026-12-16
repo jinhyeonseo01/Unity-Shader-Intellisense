@@ -1,7 +1,7 @@
 ---
 title: 검증·빌드 명령 사용법
 status: active
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 
 # 검증·빌드 명령 사용법
@@ -55,7 +55,7 @@ updated: 2026-12-16
 | `pnpm test:site` | 1초 미만 | 사이트 상태 테스트(`apps/site/tests/`): 렌더링 환경 상태, 워크스페이스 include 간선 |
 | `pnpm test:server` | 1초 미만 | 언어 서버 단위 테스트(`libs/language-server/tests/`): Unity 프로젝트·에디터·패키지 찾기. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다 |
 | `pnpm typecheck` | 5초 | 타입 검사 네 번: 엔진만 DOM·Node 타입 없이(`libs/engine/tsconfig.json`), 언어 서버와 VS Code 확장을 각자의 설정으로(Node·VS Code 타입), 그리고 나머지 저장소(`tsconfig.json`) |
-| `pnpm verify:vscode` | 4초 | VS Code 확장: 언어 서버 단위 테스트(`test:server`), esbuild 번들, VSIX 파일 목록 확인과 묶기, VSIX를 설치한 VS Code(지원하는 가장 오래된 버전)에서 e2e 시험. 처음에는 그 VS Code를 `apps/vscode/.vscode-test/`에 받는다(131MB) |
+| `pnpm verify:vscode` | 20초(2026-12-17) | VS Code 확장: 언어 서버 단위 테스트(`test:server`), esbuild 번들, VSIX 파일 목록 확인과 묶기, VSIX를 설치한 VS Code(지원하는 가장 오래된 버전)에서 e2e 시험. 처음에는 그 VS Code를 `apps/vscode/.vscode-test/`에 받는다(131MB) |
 | `pnpm review:sample` | 1초 | 사람이 검수할 정의·hover 표본표를 만든다. `docs/reviews/`에 파일이 생긴다 |
 | `pnpm check:cf-pages-limits` | 1초 | `dist/` 파일 수·크기를 Cloudflare Pages 한도와 비교한다 |
 | `pnpm check:ide-layout` | 1초 미만 | IDE 화면 레이아웃 구조 |
@@ -75,7 +75,7 @@ updated: 2026-12-16
 | 워크스페이스 템플릿(`workspace/file-templates.ts`) | 위 명령 + `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 |
 | ShaderLab 오라클 프로브(`tools/checks/oracle/shaderlab/probes/`) | `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core` | 약 1분 |
 | 페이지·레이아웃·SEO(`apps/site/src/pages/`, `apps/site/src/components/`, `apps/site/src/lib/`) | `pnpm build` → `pnpm check:site` | 약 50초 |
-| VS Code 확장·언어 서버(`apps/vscode/`, `libs/language-server/`) | `pnpm typecheck` → `pnpm verify:vscode` | 약 9초 |
+| VS Code 확장·언어 서버(`apps/vscode/`, `libs/language-server/`) | `pnpm typecheck` → `pnpm verify:vscode` | 약 26초 |
 | 검사 도구만(`tools/checks/`) | 고친 검사 자체 | 그 검사의 시간 |
 | 문서만 | 없음 | — |
 

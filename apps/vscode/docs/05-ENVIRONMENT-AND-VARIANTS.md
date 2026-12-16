@@ -11,14 +11,14 @@
 | 장면 | 포그 모드, 혼합 조명(`LIGHTMAP_SHADOW_MIXING`, `SHADOWS_SHADOWMASK`) | 장면 조명 설정. 장면마다 다르다 |
 | 머티리얼, 오브젝트 | `_NORMALMAP`, `_ALPHATEST_ON`, `LIGHTMAP_ON`, `INSTANCING_ON` | 머티리얼 칸(§3.4), 렌더러 상태 |
 
-`rendering-environment.ts`(0g에서 사이트에서 엔진 `libs/engine/src/profile/`로 옮겼다)가 두 번째 층(URP 설정 → 키워드)을 이미 갖고 있다(근거: 사이트 `docs/reviews/urp-settings-keywords-2026-12-01.md`, 오라클 대조: `docs/reviews/rendering-environment-oracle-2026-12-02.md`). 확장은 이 모델을 그대로 쓰고(06 §7) 입력만 실제 값으로 바꾼다.
+엔진의 `profile/rendering-environment.ts`가 두 번째 층(URP 설정 → 키워드)을 이미 갖고 있다(근거: 사이트 `docs/reviews/urp-settings-keywords-2026-12-01.md`, 오라클 대조: `docs/reviews/rendering-environment-oracle-2026-12-02.md`). 확장은 이 모델을 그대로 쓰고(06 §7) 입력만 실제 값으로 바꾼다.
 
 ## 2. 실제 설정 읽기 A: 정적 읽기 (Unity 실행 불필요, MVP)
 
 Unity 에셋은 기본 직렬화 설정에서 텍스트 YAML이다.
 - `ProjectSettings/GraphicsSettings.asset`, `QualitySettings.asset`에서 품질 레벨별 Render Pipeline Asset의 GUID를 읽는다.
 - `.meta`로 GUID를 경로로 바꾸고, URP Asset과 Renderer Data의 필드를 읽어 환경 모델에 넣는다.
-- 머티리얼 키워드는 `.mat`의 `m_ValidKeywords`에서 읽는다. 셰이더 GUID로 그 셰이더를 쓰는 머티리얼을 찾는다. Assets 전체를 훑으므로 3단계 색인의 머티리얼 표(09 §2)가 하고, 1단계는 URP 설정만 읽는다. 어느 머티리얼의 값을 쓰는지는 머티리얼 칸(§3.4)이 정한다.
+- 머티리얼 키워드는 `.mat`의 `m_ValidKeywords`에서 읽는다. 셰이더 GUID로 그 셰이더를 쓰는 머티리얼을 찾는다. Assets 전체를 훑으므로 3단계 색인의 머티리얼 표(09 §2)가 하고, 지금은 URP 설정만 읽는다. 어느 머티리얼의 값을 쓰는지는 머티리얼 칸(§3.4)이 정한다.
 
 한계:
 - 필드 이름이 URP 버전마다 바뀔 수 있다(04 §6의 버전별 대응표).
@@ -57,7 +57,7 @@ Unity 에셋은 기본 직렬화 설정에서 텍스트 YAML이다.
 
 ### 3.3 커서 기준 프로필
 
-문제: 커서가 지금 프로필에서 꺼진 `#if` 구간에 있으면 그 구간에는 분석된 토큰이 없어 자동 완성, 호버, 시그니처가 모두 없다(02 §4.1). 키워드 구간 안에서 코드를 쓰는 일은 흔하다(`#if defined(_NORMALMAP)` 안).
+문제: 커서가 지금 프로필에서 꺼진 `#if` 구간에 있으면 그 구간에는 분석된 토큰이 없어 자동 완성, 호버, 시그니처가 모두 없다. 키워드 구간 안에서 코드를 쓰는 일은 흔하다(`#if defined(_NORMALMAP)` 안).
 
 해결: **입력 질의(완성, 호버, 시그니처)는 커서 위치를 켜는 프로필로 답한다.**
 1. 커서 줄이 지금 프로필에서 비활성이면, 그 줄을 감싼 조건 지시문 사슬을 모은다(엔진에 `inactiveCondition`의 바탕이 있다).
