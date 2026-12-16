@@ -75,6 +75,7 @@ interface LanguageService {
 
   // 문맥
   analysisContext(fileId: string): AnalysisContext;   // 호스트 셰이더·Pass·후보, 키워드 그룹, 환경, 미리보기
+  requiredKeywords(fileId: string, at: Position): string[] | null; // 그 줄을 켜는 가장 작은 키워드 조합(05 §3.3)
   setPreview(scope: string, preview: Preview): void;
 }
 ```
@@ -95,18 +96,21 @@ interface LanguageService {
 
 | 메시지 | 방향 | 내용 |
 |---|---|---|
-| `unityShader/projects` | 요청 | 인식한 Unity 프로젝트들: 루트, 에디터 버전, 에디터 경로, 해석한 패키지와 경로·읽기 전용 여부 |
+| `unityShader/documentAnalysis` | 요청 | 열린 문서의 분석이 읽은 것: 파일 ID, 읽은 파일, 찾지 못한 include. e2e 시험이 명령 `unityShader.documentAnalysis`로 묻는다. `unityShader/debugDump`에도 들어간다 |
+| `unityShader/projects` | 요청 | 인식한 Unity 프로젝트들: 루트, 에디터 버전, 에디터 경로, 해석한 패키지와 경로·읽기 전용 여부. e2e 시험은 명령 팔레트에 없는 명령 `unityShader.projects`로 묻는다 |
 | `unityShader/context` | 요청 | 파일의 분석 문맥: 호스트 셰이더, Pass와 후보, 플랫폼, 품질 레벨, 키워드 그룹(프로젝트 값과 미리보기 값) |
-| `unityShader/setPreview` | 요청 | 미리보기 바꾸기(호스트 Pass, 플랫폼, 품질 레벨, 머티리얼, 키워드 켬·끔), 되돌리기 |
-| `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간. 클라이언트가 데코레이션으로 흐리게 한다. LSP에 "비활성 영역" 표준이 없다 |
+| `unityShader/setPreview` | 요청 | 미리보기 바꾸기(호스트 Pass, 플랫폼, 품질 레벨, 머티리얼, 키워드 켬·끔), 되돌리기(이 셰이더, 전부) |
+| `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간, 키워드 이름 자리와 상태(미리보기로 켬, 켬, 기본으로 켬, 꺼짐, 밀려남). 클라이언트가 데코레이션으로 그린다(08 §9, §10). LSP에 "비활성 영역" 표준이 없다. 클라이언트가 받는다고 알릴 때만 보내고, 아니면 비활성 줄을 `Unnecessary` 진단으로 보낸다(08 §10) |
 | `unityShader/includeGraph` | 요청 | 초점 파일 기준 include 간선(Graph Webview, 09) |
 | `unityShader/includeTree` | 요청 | include / include하는 곳 트리(사이드바 트리 뷰) |
 | `unityShader/symbolDetail` | 요청 | 이름 하나의 모든 정의, 시그니처, 매크로 전개, 사용처 수, 설명(심볼 상세 탭) |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | Pass별 키워드 그룹, 변형 수 추정, 변형 전체 진단 요약 |
 | `unityShader/indexStatus` | 알림 | 프로젝트 색인 진행률(상태 표시줄) |
+| `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
+| `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다(1a). 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
 
-환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `unityShader/fileView`를 보낸다.
+환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `workspace/inlayHint/refresh`, `workspace/codeLens/refresh`, `unityShader/fileView`를 보낸다.
 
 ## 5. 설정 (초안)
 
@@ -117,8 +121,12 @@ interface LanguageService {
 | `unityShader.diagnostics.variants` | `onSave` | 변형 전체 진단: `off`, `onSave`, `background` |
 | `unityShader.preview.scope` | `shader` | 미리보기 범위: 셰이더 파일마다, 또는 프로젝트 전체 |
 | `unityShader.index.enabled` | `true` | 프로젝트 색인 |
-| `unityShader.completion.autoInclude` | `true` | include하지 않은 심볼을 완성에 보이고 include를 넣는다 |
+| `unityShader.completion.autoInclude` | `true` | include하지 않은 심볼을 완성에 보이고(두 글자 입력 뒤) include를 넣는다(08 §3.1) |
 | `unityShader.inactiveCode.opacity` | `0.5` | 비활성 코드 흐림 정도(사이트의 약하게·보통·강하게에 대응) |
+| `unityShader.inactiveCode.background` | `false` | 흐리게 대신 배경색. 색은 테마 색 `unityShader.inactiveCodeBackground`(08 §10) |
+| `unityShader.inlayHints.keywords` | `true` | `#pragma` 줄 끝에 그 그룹의 지금 키워드 값(08 §9) |
+| `unityShader.inlayHints.inactiveBranches` | `project` | 꺼진 갈래 줄 끝에 켜는 키워드: `project`(프로젝트 파일만), `all`, `off`(08 §9) |
+| `unityShader.csharp.enabled` | `true` | C# 문자열의 셰이더 이름·키워드·속성 이름 완성과 검사(08 §11) |
 | `unityShader.trace.server` | `off` | LSP 추적 |
 
 ## 6. 코드 구성
@@ -140,12 +148,14 @@ unity-bridge/          Unity 에디터 패키지(C#, UPM)
 
 엔진은 `workspace:*` 의존으로 쓴다(13 §4).
 
-쓸 의존성(구현을 시작할 때 확정): `vscode-languageserver`, `vscode-languageserver-textdocument`, `vscode-languageclient`, 번들러(esbuild), 그래프의 `@dagrejs/dagre`(사이트와 같음), 테스트 `@vscode/test-electron`, 배포 `@vscode/vsce`·`ovsx`.
+의존성(1a에서 확정, 12 §1 D13): 서버 `vscode-languageserver` 11·`vscode-languageserver-textdocument`, 클라이언트 `vscode-languageclient` 12(LSP 3.18), 번들러 esbuild(사이트의 Vite가 쓰는 0.27과 같은 줄), 테스트 `@vscode/test-electron`, 묶기 `@vscode/vsce`, 타입 `@types/vscode`. 그래프의 `@dagrejs/dagre`(사이트와 같음)는 6단계, Open VSX 게시의 `ovsx`는 첫 게시 때 더한다. e2e 시험은 mocha 없이 작은 실행기(`apps/vscode/tests/e2e/harness.ts`)로 돈다.
 
 ## 7. TextMate 문법
 
 식별자 색은 시맨틱 토큰이 맡는다. TextMate 문법은 시맨틱 토큰이 오기 전의 첫 화면과 시맨틱 토큰이 없는 곳(주석, 문자열, 지시문, ShaderLab 명령)만 칠한다.
 
-- 키워드 목록은 사이트의 Monarch 카탈로그 JSON에서 생성한다(손으로 두 벌을 관리하지 않는다).
+- 키워드 목록은 엔진의 언어 카탈로그 JSON과 어휘 목록(`text/highlight-lexicon.ts`)에서 빌드 때 생성한다. 사이트의 Monarch 문법도 같은 둘을 읽는다(손으로 두 벌을 관리하지 않는다).
 - `.shader`는 ShaderLab 문법이 바깥이고, `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`, `HLSLINCLUDE`, `CGINCLUDE` 안을 HLSL 문법에 넘긴다(embedded language).
-- 시맨틱 토큰 수정자 `inactive`, `disabled`는 `package.json`의 `semanticTokenModifiers`와 `semanticTokenScopes`에 등록한다.
+- VS Code는 두 언어를 이미 내장한다(1.91에서 확인): `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.fx` 등, 문법 `source.hlsl`)과 `shaderlab`(`.shader`, 문법 `source.shaderlab`, 언어 설정 포함). 그래서 확장은 언어를 새로 등록하지 않고 이 두 언어 ID에서 동작한다(12 §1 D15). 내장에 없는 레이 트레이싱 셰이더 `.raytrace`·`.urtshader`는 구문이 HLSL이라 `contributes.languages`로 `hlsl`에 확장자만 더한다. 분석은 Unity가 감싸는 방식을 흉내 낼 수 있을 때 붙인다(11 §2). 확장은 카탈로그에서 만든 문법을 내장과 같은 scopeName으로 내서 내장 문법을 대신한다. Unity pragma, semantic, 렌더 상태 값, 속성 선언처럼 내장 문법이 모르는 것을 칠하고, 호버의 코드 블록에도 같은 문법이 쓰인다.
+- 언어 설정(괄호 자동 닫기, Enter 들여쓰기, 주석 토글): 내장 `shaderlab`·`hlsl`의 언어 설정이 이미 다룬다(`{` 자동 닫기, `{}` 사이 Enter 들여쓰기, Rider 2023.2의 ShaderLab 타이핑 보조에 해당). 확장은 `language-configuration.json`을 더하지 않는다.
+- 시맨틱 토큰 수정자 `inactive`, `disabled`는 `package.json`의 `semanticTokenModifiers`에 등록한다. 꺼진 매크로 이름(`disabled`)은 토큰 색 대신 비활성 코드와 같은 흐림 데코레이션으로 그린다(08 §10). 주석 색이면 테마마다 "주석 처리됨"으로 읽히고, 흐림이면 `unityShader.inactiveCode` 설정 하나로 모양이 맞춰진다.

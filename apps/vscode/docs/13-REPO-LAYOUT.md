@@ -57,7 +57,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 | `vscode-extension/` | `apps/vscode/docs/` |
 | `Packages/`, `tools/`, `release/`, `docs/`, `functions/` | 그대로 루트. 빌드 결과 `dist/`도 루트에 나온다(Cloudflare 설정을 바꾸지 않으려고) |
 
-언어 카탈로그(`unity-language-catalog.json`)는 아직 사이트의 Monarch 문법 옆에 있다. 엔진이나 TextMate 문법이 쓰기 시작할 때(1단계) 엔진으로 옮긴다.
+언어 카탈로그(`unity-language-catalog.json`)는 엔진의 `data/`에 있다. 사이트의 Monarch 문법과 확장의 TextMate 문법이 함께 읽는다.
 
 ## 4. 경계 규칙
 
@@ -82,7 +82,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 | 언어 서버 단위 테스트 | `libs/language-server/` | 작은 가짜 `ProjectHost`(메모리 파일) |
 | fixture Unity 프로젝트 | `apps/vscode/fixtures/` | 직접 쓴 셰이더만 담은 작은 프로젝트 여러 개(embedded·local 패키지, `Library/` 없음, 멀티 루트 등 04의 경우마다) |
 | URP·Core 사본이 필요한 통합 테스트 | 테스트가 만든다 | 루트 `Packages/`를 임시 폴더에 PackageCache 모양으로 놓는다. 따로 받을 필요가 없다 |
-| VS Code e2e | `apps/vscode/` | `@vscode/test-electron`으로 fixture 프로젝트를 열어 정의·호버·완성·진단·흐리게 확인 |
+| VS Code e2e | `apps/vscode/tests/e2e/` | `@vscode/test-electron`으로 지원하는 가장 오래된 VS Code를 받아, 묶은 VSIX를 새 프로필에 설치하고 fixture 프로젝트를 열어 확인한다(1a: 문서 동기화. 이후 정의·호버·완성·진단·흐리게). VSIX에서 빠진 파일은 여기서 드러난다 |
 
 ## 6. 배포
 

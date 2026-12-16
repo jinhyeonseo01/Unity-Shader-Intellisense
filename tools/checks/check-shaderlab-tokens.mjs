@@ -28,7 +28,7 @@ const monarchDir = ["apps", "site", "node_modules", "monaco-editor", "esm", "vs"
 const { compile } = await import(fromRoot(...monarchDir, "monarchCompile.js"));
 const { MonarchTokenizer } = await import(fromRoot(...monarchDir, "monarchLexer.js"));
 const { createShaderTokenProvider } = await import(fromRoot("apps", "site", "src", "scripts", "shader-ide", "language", "monaco-languages.ts"));
-const catalog = JSON.parse(fs.readFileSync(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "language", "unity-language-catalog.json"), "utf8"));
+const catalog = JSON.parse(fs.readFileSync(path.join(repoRoot, "libs", "engine", "data", "unity-language-catalog.json"), "utf8"));
 
 const failures = [];
 const fail = (message) => failures.push(message);

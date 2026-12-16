@@ -4,7 +4,7 @@
 // the same whether its view comes from the Index v6 unit (default profile)
 // or from a runtime analysis (any profile, workspace files).
 
-import type { UnitServices } from "./services";
+import { defineNameOffsets, type UnitServices } from "./services";
 import { SEMANTIC_TOKEN_MODIFIERS, SEMANTIC_TOKEN_TYPES, tokenTypeFor, type SemanticToken, type SemanticTokenType } from "./semantic-tokens";
 import { codeLines } from "../text/code-lines";
 import type { DroppedArg } from "../preprocess/preprocessor";
@@ -58,19 +58,6 @@ export const inactiveSpanRow = (s: InactiveSpan): InactiveSpanRow =>
 const inactiveSpanOfRow = ([startLine, startCol, endLine, endCol, macro, defFileId, defLine, emptyBody, otherLines]: InactiveSpanRow): InactiveSpan =>
   ({ startLine, startCol, endLine, endCol, macro, definition: defFileId ? { fileId: defFileId, line: defLine } : null, emptyBody: emptyBody === 1, otherLines });
 
-const defineLinesCache = new WeakMap<SourceFile, Map<string, number[]>>();
-/** Lines of `file` that `#define name`. */
-function defineLines(file: SourceFile, name: string): number[] {
-  let byName = defineLinesCache.get(file);
-  if (!byName) defineLinesCache.set(file, (byName = new Map()));
-  let lines = byName.get(name);
-  if (!lines) {
-    lines = [...file.text.matchAll(new RegExp(String.raw`^[ \t]*#[ \t]*define[ \t]+${name}\b`, "gm"))].map((m) => file.lineOf(m.index ?? 0));
-    byName.set(name, lines);
-  }
-  return lines;
-}
-
 /** The inactive span of a dropped argument in `file`; `fileOf` finds the definition's file. */
 export function inactiveSpanOf(file: SourceFile, d: DroppedArg, fileOf: (fileId: string) => SourceFile | null | undefined): InactiveSpan {
   const start = file.positionOf(d.start);
@@ -85,7 +72,7 @@ export function inactiveSpanOf(file: SourceFile, d: DroppedArg, fileOf: (fileId:
     macro: d.macro,
     definition: defFile ? { fileId: defFile.fileId, line: defLine } : null,
     emptyBody: d.definition.body.length === 0,
-    otherLines: defFile ? defineLines(defFile, d.macro).filter((l) => l !== defLine) : [],
+    otherLines: defFile ? defineNameOffsets(defFile, d.macro).map((offset) => defFile.lineOf(offset)).filter((l) => l !== defLine) : [],
   };
 }
 

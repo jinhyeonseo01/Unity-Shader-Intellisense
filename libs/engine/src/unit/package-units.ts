@@ -183,9 +183,14 @@ export function shaderViewPass(file: SourceFile, view: PassId | null): { choices
  * shader is its index host.
  */
 export function autoHostPass(shader: string, choices: readonly HostPassChoice[]): HostPassChoice | null {
-  const hosts = choices.map((c): HostPass & { choice: HostPassChoice } => ({
+  return autoHostAmong([{ shader, choices }])?.choice ?? null;
+}
+
+/** The pass the same rule picks among the passes of several shaders that include a header. */
+export function autoHostAmong(shaders: readonly { shader: string; choices: readonly HostPassChoice[] }[]): { shader: string; choice: HostPassChoice } | null {
+  const hosts = shaders.flatMap(({ shader, choices }) => choices.map((c): HostPass & { choice: HostPassChoice } => ({
     shaderFileId: shader, subShaderIndex: c.subShader, passIndex: c.pass, passName: c.name, fileCount: c.fileCount, choice: c,
-  }));
+  })));
   const picked = defaultHost(new Map([["", hosts]]), "") as (HostPass & { choice: HostPassChoice }) | null;
-  return picked?.choice ?? null;
+  return picked ? { shader: picked.shaderFileId, choice: picked.choice } : null;
 }

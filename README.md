@@ -251,6 +251,7 @@ With the Unity bridge, the extension takes the defines straight from your editor
 |---|---|---|
 | `unityShader.editorPath` | found automatically | The Unity editor installation |
 | `unityShader.inactiveCode.opacity` | `0.5` | How much inactive code is dimmed |
+| `unityShader.inactiveCode.background` | `false` | Mark inactive code with a background color instead of dimming it |
 | `unityShader.diagnostics.variants` | `onSave` | Checking every variant: `off`, `onSave` or `background` |
 | `unityShader.diagnostics.unresolved` | `warning` | Severity of names with no declaration |
 | `unityShader.completion.autoInclude` | `true` | Offer symbols that are not included yet, and add the include |

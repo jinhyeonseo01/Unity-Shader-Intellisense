@@ -14,6 +14,7 @@
 | [architecture/GRAPH.md](architecture/GRAPH.md) | include 그래프 화면 |
 | [architecture/SYMBOLS_AND_SEO.md](architecture/SYMBOLS_AND_SEO.md) | 심볼 검색, 진입 페이지, 검색 노출 |
 | [architecture/SITE_COUNTER.md](architecture/SITE_COUNTER.md) | Cloudflare Pages + D1 방문자 카운터 |
+| [architecture/VSCODE_EXTENSION.md](architecture/VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버(개발 중) |
 | [guides/DEPLOYMENT.md](guides/DEPLOYMENT.md) | 브랜치와 배포 |
 | [guides/VERIFICATION_COMMANDS.md](guides/VERIFICATION_COMMANDS.md) | 검증·빌드 명령(상황별 조합) |
 | [guides/UNITY_PACKAGE_UPDATE.md](guides/UNITY_PACKAGE_UPDATE.md) | Unity 셰이더 패키지 갱신 |

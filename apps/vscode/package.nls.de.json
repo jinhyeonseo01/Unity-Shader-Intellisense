@@ -1,0 +1,11 @@
+{
+  "unityShader.editorPath.description": "Der Installationsordner des Unity-Editors, der `Editor` (Windows, Linux) oder `Unity.app` (macOS) enthält. Leer lassen, um den Editor in der Version des jeweiligen Projekts in den Installationsordnern von Unity Hub zu suchen.",
+  "unityShader.inactiveCode.opacity.description": "Wie sichtbar inaktiver Code bleibt, von 0 (ausgeblendet) bis 1 (wie aktiver Code). Inaktiver Code sind die `#if`-Zweige, die der Präprozessor mit den aktuellen Keywords überspringt, und die Makroargumente, die eine Expansion verwirft. Makronamen, die eine Direktive prüft und die die aktuellen Keywords nicht definieren, werden ebenso abgeblendet.",
+  "unityShader.inactiveCode.background.description": "Inaktiven Code mit der Hintergrundfarbe `unityShader.inactiveCodeBackground` markieren, statt ihn abzublenden.",
+  "unityShader.inactiveCodeBackground.description": "Hintergrund von inaktivem Code, wenn die Einstellung `unityShader.inactiveCode.background` aktiviert ist.",
+  "unityShader.diagnostics.unresolved.description": "Wie ein Name gemeldet wird, für den die Analyse keine Deklaration findet (`HLSL_UNRESOLVED`): als `error`, `warning`, `information` oder `hint`; `off` meldet ihn nicht.",
+  "unityShader.category": "Unity Shader",
+  "unityShader.showAnalysisState.title": "Analysezustand anzeigen",
+  "unityShader.semanticTokenModifiers.inactive": "Code, den der Präprozessor mit den aktuellen Keywords überspringt. Die Erweiterung blendet ihn auch ab (`unityShader.inactiveCode`).",
+  "unityShader.semanticTokenModifiers.disabled": "Ein Makro oder Keyword, das die aktuellen Keywords nicht definieren, dort, wo eine Direktive es prüft (`#if defined(_NORMALMAP)`). Die Erweiterung blendet es auch ab (`unityShader.inactiveCode`)."
+}

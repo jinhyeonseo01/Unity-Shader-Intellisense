@@ -13,13 +13,16 @@ const USED_WITHOUT_IMPORT = {
   typescript: "`tsc` and `astro check`",
   "@types/node": "Node type definitions",
   "@types/sanitize-html": "types for sanitize-html",
+  "@types/vscode": "types of the `vscode` module VS Code gives extensions",
 };
 
 // Each workspace package with the code that imports its dependencies.
 const PACKAGES = [
   { dir: ".", scan: ["tools"] },
   { dir: "apps/site", scan: ["apps/site/src", "apps/site/tests", "apps/site/astro.config.mjs"] },
+  { dir: "apps/vscode", scan: ["apps/vscode/src", "apps/vscode/tests", "apps/vscode/scripts"] },
   { dir: "libs/engine", scan: ["libs/engine/src", "libs/engine/tests"] },
+  { dir: "libs/language-server", scan: ["libs/language-server/src", "libs/language-server/tests"] },
 ];
 const EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".css"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", ".astro", "unity-project"]);

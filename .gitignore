@@ -12,6 +12,13 @@ node_modules/
 # the deploy copy is release/index-v6, which is committed)
 /apps/site/public/generated/v6/
 
+# VS Code extension: bundles, the packed VSIX, the license copy packing adds,
+# and the VS Code builds the e2e tests download
+/apps/vscode/dist/
+/apps/vscode/out/
+/apps/vscode/LICENSE
+/apps/vscode/.vscode-test/
+
 # Temp folders of the fixture checks (tools/_lib/run-ts-fixture-check.mjs)
 /apps/site/.tmp-*/
 

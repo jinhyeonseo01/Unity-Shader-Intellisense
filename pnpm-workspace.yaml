@@ -1,13 +1,16 @@
 # pnpm 11 asks which dependencies may run install scripts. None needs one
 # here: esbuild and sharp ship prebuilt binaries as optional dependencies
-# (earlier installs skipped these scripts too).
+# (earlier installs skipped these scripts too), and @vscode/vsce-sign's script
+# only sets up the binary that signs a VSIX, which packaging does not use.
 allowBuilds:
+  '@vscode/vsce-sign': false
   esbuild: false
   sharp: false
 
-# The site (apps/site) and the analysis engine (libs/engine). The engine is
-# under libs/, not packages/: file names ignore case on Windows and macOS, so
-# packages/ would be Unity's Packages/ folder.
+# The site (apps/site), the VS Code extension (apps/vscode), the analysis
+# engine (libs/engine) and the language server (libs/language-server). The
+# libraries are under libs/, not packages/: file names ignore case on Windows
+# and macOS, so packages/ would be Unity's Packages/ folder.
 packages:
   - apps/*
   - libs/*

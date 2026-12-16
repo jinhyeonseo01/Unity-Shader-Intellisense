@@ -18,7 +18,7 @@ import { fileViewFromUnits, type FileView } from "../services/file-view";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SourceFile } from "../text/source-file";
-import { PackageUnits, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../unit/package-units";
+import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../unit/package-units";
 import { passKey, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { completionsAt, type CompletionItem } from "./completion";
@@ -36,6 +36,12 @@ export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | n
 export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
+/**
+ * `injected`: the macros the analysis defines before the first line (platform,
+ * stage, shader target, Unity version, declared keywords), by name, with the
+ * values the end of the unit has.
+ */
+export type UnitFiles = { files: string[]; unresolved: string[]; injected: [string, string][] };
 export type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
 export type KeywordContext = { keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] };
 export type HostChoice = PassId & { label: string };
@@ -58,8 +64,12 @@ export class LanguageService {
   private readonly host: LanguageServiceHost;
   private readonly analyzer: WorkspaceAnalyzer;
   private readonly packageUnits: PackageUnits;
+  // Which passes of a shader include a header document, read from the
+  // documents: emptied when any document changes.
+  private readonly documentHosts: PackageUnits;
   private readonly documents = new Map<string, { text: string; version: number }>();
-  // Analyses of document units by `fileId[@pass program start line]|keywords`.
+  // Analyses of document units by `fileId[@pass program start line]|keywords`,
+  // and of the host passes headers are analyzed in by `shader#pass|keywords`.
   // Emptied when any document changes, since any unit may include it.
   private readonly units = new Map<string, UnitServices>();
   // Program passes of each .shader document, for the version they were read from.
@@ -74,6 +84,7 @@ export class LanguageService {
       fetchSource: (fileId) => host.fetchSource(fileId),
     });
     this.packageUnits = new PackageUnits(this.analyzer);
+    this.documentHosts = new PackageUnits(this.analyzer);
   }
 
   // ---- documents ----
@@ -84,14 +95,29 @@ export class LanguageService {
     this.documents.set(fileId, { text, version });
     this.analyzer.setDocument(fileId, text);
     this.units.clear();
+    this.documentHosts.clear();
   }
 
-  /** Close a document that was deleted or renamed. */
+  /** Close a document. The next analysis reads the file from the host, if it is still there. */
   removeDocument(fileId: string): void {
     if (!this.documents.delete(fileId)) return;
     this.analyzer.removeDocument(fileId);
     this.programs.delete(fileId);
     this.units.clear();
+    this.documentHosts.clear();
+  }
+
+  /**
+   * A file the host serves changed, appeared or went away: analyses read it
+   * again, and an include that found no file looks again. A document keeps
+   * its text: the editor's buffer stands over the file.
+   */
+  hostFileChanged(fileId: string): void {
+    if (this.documents.has(fileId)) return;
+    this.analyzer.removeDocument(fileId);
+    this.units.clear();
+    this.packageUnits.clear();
+    this.documentHosts.clear();
   }
 
   // ---- position queries ----
@@ -101,6 +127,14 @@ export class LanguageService {
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return [];
     return this.positions(unit, unit.definition(fileId, offset));
+  }
+
+  /** Every declaration of the name, also in branches the profile skips (`UnitServices.declarations`). */
+  async declarations(fileId: string, at: Position, profile: QueryProfile): Promise<FileLocation[]> {
+    const unit = await this.unitAt(fileId, at.line, profile);
+    const offset = unit && this.offsetOf(unit, fileId, at);
+    if (!unit || offset === null) return [];
+    return this.positions(unit, unit.declarations(fileId, offset));
   }
 
   /** References in the units that answer; `unitFiles` are the files those units read (outside them only an index can answer). */
@@ -161,6 +195,23 @@ export class LanguageService {
     return { ...view, diagnostics };
   }
 
+  /** What the file's units read: their files, the file first, the include literals that found no file, and the macros they start with. Null: a package file the index does not know. */
+  async unitFiles(fileId: string, profile: QueryProfile): Promise<UnitFiles | null> {
+    const units = await this.unitsOf(fileId, profile);
+    if (!units) return null;
+    const files = new Set([fileId]);
+    const unresolved = new Set<string>();
+    const injected = new Map<string, string>();
+    for (const { unit } of units) {
+      for (const id of unit.result.files.keys()) files.add(id);
+      for (const include of unit.result.includes) if (include.targetFileId === null) unresolved.add(include.literal);
+      for (const macro of unit.result.finalMacros.values()) {
+        if (macro.predefined && !injected.has(macro.name)) injected.set(macro.name, macro.body.map((token) => token.text).join(" "));
+      }
+    }
+    return { files: [...files], unresolved: [...unresolved], injected: [...injected].sort(([a], [b]) => a.localeCompare(b)) };
+  }
+
   // Keywords the file's units declare (`#pragma multi_compile*`,
   // `shader_feature*`, `dynamic_branch*`) and the files declaring them.
   // `groups` keeps each declaration (one choice per group); passes that
@@ -214,13 +265,43 @@ export class LanguageService {
     };
   }
 
+  /**
+   * The pass that answers for `line` of a .shader: the pass whose program
+   * holds the line, else the one its shared code shows as. Null for any other
+   * file, and for a shader with no program pass.
+   */
+  async passAt(fileId: string, line: number, profile: QueryProfile): Promise<HostChoice | null> {
+    if (!fileId.endsWith(".shader")) return null;
+    await this.host.ready();
+    const text = await this.analyzer.sourceText(fileId);
+    if (text === null) return null;
+    const file = new SourceFile(fileId, text);
+    const owner = lineOwner(file, line, viewOf(fileId, profile));
+    return shaderViewPass(file, null).choices.find((choice) => passKey(choice) === owner) ?? null;
+  }
+
+  /**
+   * The host pass of a header among the passes of `shaders` that include it
+   * (read under no keywords), by the index's rule (`autoHostPass`); null when
+   * none does. An editor without an index picks among the shaders it has open.
+   */
+  async autoHost(fileId: string, shaders: readonly string[]): Promise<AnalysisHost | null> {
+    await this.host.ready();
+    const candidates = [];
+    for (const shader of shaders) candidates.push({ shader, choices: await this.documentHosts.hostPasses(fileId, shader) });
+    const picked = autoHostAmong(candidates);
+    return picked ? { shader: picked.shader, pass: { subShader: picked.choice.subShader, pass: picked.choice.pass } } : null;
+  }
+
   // ---- units ----
 
   /** The unit that answers for `line` of the file. */
   private async unitAt(fileId: string, line: number, profile: QueryProfile): Promise<UnitServices | null> {
     await this.host.ready();
     const keywords = normalized(profile.keywords);
-    if (this.documents.has(fileId)) return this.documentUnit(fileId, this.unitLineOf(fileId, line, viewOf(fileId, profile)), keywords);
+    if (this.documents.has(fileId)) {
+      return (await this.hostedUnit(fileId, profile.host, keywords)) ?? this.documentUnit(fileId, this.unitLineOf(fileId, line, viewOf(fileId, profile)), keywords);
+    }
     return (await this.packageUnitsOf(fileId, keywords, profile.host, line))?.[0] ?? null;
   }
 
@@ -229,6 +310,8 @@ export class LanguageService {
     await this.host.ready();
     const keywords = normalized(profile.keywords);
     if (!this.documents.has(fileId)) return this.packageUnitsOf(fileId, keywords, profile.host);
+    const hosted = await this.hostedUnit(fileId, profile.host, keywords);
+    if (hosted) return [hosted];
     const lines = fileId.endsWith(".shader") ? this.shaderPasses(fileId).map((p) => p.startLine) : [1];
     const out: UnitServices[] = [];
     for (const line of lines) {
@@ -246,6 +329,28 @@ export class LanguageService {
     if (!analyzed) return null;
     this.units.set(key, analyzed.services);
     return analyzed.services;
+  }
+
+  /**
+   * A header document analyzed in a pass of the profile's host shader (its
+   * auto pass when the profile names none). Null when that pass does not
+   * include the header: it is then analyzed alone.
+   */
+  private async hostedUnit(fileId: string, host: AnalysisHost | null, keywords: string[]): Promise<UnitServices | null> {
+    if (!host || fileId.endsWith(".shader")) return null;
+    const pass = host.pass ?? (await this.documentHosts.hostPass(fileId, host)).active;
+    if (!pass) return null;
+    // A host shader open as a document shares the analyses of its own passes.
+    const program = this.documents.has(host.shader) ? this.shaderPasses(host.shader).find((p) => p.key === passKey(pass)) : undefined;
+    let unit: UnitServices | null | undefined;
+    if (program) {
+      unit = await this.documentUnit(host.shader, program.startLine, keywords);
+    } else {
+      const key = `${host.shader}#${passKey(pass)}|${keywords.join(",")}`;
+      unit = this.units.get(key) ?? (await this.analyzer.analyze(host.shader, 1, { keywords, pass }))?.services;
+      if (unit) this.units.set(key, unit);
+    }
+    return unit?.unit.result.files.has(fileId) ? unit : null;
   }
 
   // Units of a package file in the context the index used (shared with check:file-view).

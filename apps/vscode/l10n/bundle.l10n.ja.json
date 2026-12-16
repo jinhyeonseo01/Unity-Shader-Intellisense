@@ -1,0 +1,20 @@
+{
+  "Unity Shader Context": "Unity Shader コンテキスト",
+  "Unity Project": "Unity プロジェクト",
+  "Not in a Unity project": "Unity プロジェクト外のファイル",
+  "{0} is not text: set Asset Serialization to Force Text": "{0} がテキストではありません。Asset Serialization を Force Text に設定してください",
+  "{0} names an asset that is not there": "{0} が参照するアセットがありません",
+  "Unity {0} not found: set unityShader.editorPath": "Unity {0} が見つかりません。unityShader.editorPath を設定してください",
+  "No host shader": "ホストシェーダーなし",
+  "URP template": "URP テンプレート",
+  "No open shader includes this file: it is analyzed alone.": "このファイルをインクルードするシェーダーが開かれていないため、単独で解析します。",
+  "Shader: {0}": "シェーダー: {0}",
+  "Shader: {0} (the open shader that includes this file)": "シェーダー: {0}（このファイルをインクルードする開いているシェーダー）",
+  "Pass: {0} (at the cursor)": "Pass: {0}（カーソル位置）",
+  "Pass: {0}": "Pass: {0}",
+  "Platform: {0} (the default: the build target is not read from the project)": "プラットフォーム: {0}（既定値: ビルドターゲットはプロジェクトから読み取りません）",
+  "Settings: URP's PC template, because {0} could not be read": "設定: URP の PC テンプレート（{0} を読み取れませんでした）",
+  "Settings: none, the project does not use URP": "設定: なし（プロジェクトは URP を使用していません）",
+  "Quality level: {0}, the editor's, with {1}": "品質レベル: {0}（エディターのレベル）、{1}",
+  "Quality level: {0}, the editor's, without URP": "品質レベル: {0}（エディターのレベル）、URP なし"
+}
