@@ -86,20 +86,6 @@
         "description": "%unityShader.semanticTokenModifiers.disabled%"
       }
     ],
-    "semanticTokenScopes": [
-      {
-        "language": "hlsl",
-        "scopes": {
-          "macro.disabled": ["comment.other.disabled-macro.hlsl"]
-        }
-      },
-      {
-        "language": "shaderlab",
-        "scopes": {
-          "macro.disabled": ["comment.other.disabled-macro.hlsl"]
-        }
-      }
-    ],
     "colors": [
       {
         "id": "unityShader.inactiveCodeBackground",

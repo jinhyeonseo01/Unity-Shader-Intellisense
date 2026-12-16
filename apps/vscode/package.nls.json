@@ -1,11 +1,11 @@
 {
   "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders.",
-  "unityShader.inactiveCode.opacity.description": "How visible inactive code stays, from 0 (hidden) to 1 (like active code). Inactive code is the `#if` branches the preprocessor skips under the current keywords and the macro arguments an expansion drops.",
+  "unityShader.inactiveCode.opacity.description": "How visible inactive code stays, from 0 (hidden) to 1 (like active code). Inactive code is the `#if` branches the preprocessor skips under the current keywords and the macro arguments an expansion drops. Macro names that a directive tests and the current keywords leave undefined are dimmed the same way.",
   "unityShader.inactiveCode.background.description": "Mark inactive code with the background color `unityShader.inactiveCodeBackground` instead of dimming it.",
   "unityShader.inactiveCodeBackground.description": "Background of inactive code when the setting `unityShader.inactiveCode.background` is on.",
   "unityShader.diagnostics.unresolved.description": "How to report a name the analysis finds no declaration for (`HLSL_UNRESOLVED`): as an `error`, `warning`, `information` or `hint`, or `off` to not report it.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Show Analysis State",
   "unityShader.semanticTokenModifiers.inactive": "Code the preprocessor skips under the current keywords. The extension also dims it (`unityShader.inactiveCode`).",
-  "unityShader.semanticTokenModifiers.disabled": "A macro or keyword the current keywords leave undefined, where a directive tests it (`#if defined(_NORMALMAP)`)."
+  "unityShader.semanticTokenModifiers.disabled": "A macro or keyword the current keywords leave undefined, where a directive tests it (`#if defined(_NORMALMAP)`). The extension also dims it (`unityShader.inactiveCode`)."
 }

@@ -1,11 +1,11 @@
 {
   "unityShader.editorPath.description": "La carpeta de instalación del editor de Unity, la que contiene `Editor` (Windows, Linux) o `Unity.app` (macOS). Déjala vacía para buscar el editor de la versión de cada proyecto en las carpetas de instalación de Unity Hub.",
-  "unityShader.inactiveCode.opacity.description": "Cuánto se ve el código inactivo, de 0 (oculto) a 1 (como el código activo). El código inactivo son las ramas `#if` que el preprocesador omite con las palabras clave actuales y los argumentos de macro que una expansión descarta.",
+  "unityShader.inactiveCode.opacity.description": "Cuánto se ve el código inactivo, de 0 (oculto) a 1 (como el código activo). El código inactivo son las ramas `#if` que el preprocesador omite con las palabras clave actuales y los argumentos de macro que una expansión descarta. Los nombres de macro que una directiva comprueba y que las palabras clave actuales dejan sin definir se atenúan igual.",
   "unityShader.inactiveCode.background.description": "Marcar el código inactivo con el color de fondo `unityShader.inactiveCodeBackground` en lugar de atenuarlo.",
   "unityShader.inactiveCodeBackground.description": "Fondo del código inactivo cuando la opción `unityShader.inactiveCode.background` está activada.",
   "unityShader.diagnostics.unresolved.description": "Cómo se informa un nombre para el que el análisis no encuentra declaración (`HLSL_UNRESOLVED`): como `error`, `warning`, `information` o `hint`; con `off` no se informa.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Mostrar el estado del análisis",
   "unityShader.semanticTokenModifiers.inactive": "Código que el preprocesador omite con las palabras clave actuales. La extensión también lo atenúa (`unityShader.inactiveCode`).",
-  "unityShader.semanticTokenModifiers.disabled": "Una macro o palabra clave que las palabras clave actuales dejan sin definir, donde una directiva la comprueba (`#if defined(_NORMALMAP)`)."
+  "unityShader.semanticTokenModifiers.disabled": "Una macro o palabra clave que las palabras clave actuales dejan sin definir, donde una directiva la comprueba (`#if defined(_NORMALMAP)`). La extensión también la atenúa (`unityShader.inactiveCode`)."
 }

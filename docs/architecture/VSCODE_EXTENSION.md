@@ -15,7 +15,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부) |
 | `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
 | `unityShader/debugDump` | 문서 하나(`uri`)의 분석 상태를 적은 글(§4.3) |
-| `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위(§4.4) |
+| `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4) |
 
 - 확장은 세 요청을 명령 팔레트에 없는 명령 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.documentAnalysis`로 내놓는다. 명령 `unityShader.inactiveCode`는 확장이 문서에 그린 비활성 코드의 범위와 모양을 준다. e2e 시험이 이 명령들을 쓴다.
 - 명령 팔레트의 명령은 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3) 하나다. 제목과 범주는 `package.nls*.json`에 있다.
@@ -212,11 +212,12 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 비활성 코드
   - 클라이언트가 초기화 때 `capabilities.experimental.unityShaderFileView`를 알리면 `unityShader/fileView`로 보낸다. VS Code 확장은 알린다.
   - 알리지 않는 클라이언트(Neovim, Zed 등)에는 Hint 심각도에 `Unnecessary` 태그를 단 진단(코드 `INACTIVE_CODE`)으로 보낸다. 편집기가 흐리게 그린다. 메시지는 영어 한 문장이다.
+  - 꺼진 매크로 이름: 지시문이 검사하는데 지금 키워드로 정의되지 않은 매크로 이름(`#if defined(_NORMALMAP)`, 시맨틱 토큰 수정자 `disabled`)도 알림에 담는다. 건너뛴 줄 위의 이름(꺼진 갈래 뒤의 `#elif`)은 줄과 함께 흐려지므로 뺀다. 알리지 않는 클라이언트는 토큰 수정자로만 받는다.
 - 확장의 그리기(`InactiveCode`)
   - 알림의 버전이 문서 버전과 같을 때만 그린다. 다르면 다음 알림을 기다리고, 그동안 편집기가 편집에 맞춰 옮겨 둔 데코레이션이 남는다.
   - 다시 보이는 편집기에는 마지막 알림으로 다시 그린다.
-  - 모양은 `unityShader.inactiveCode.opacity`(0~1, 기본 0.5)의 투명도다. `unityShader.inactiveCode.background`를 켜면 투명도 대신 테마 색 `unityShader.inactiveCodeBackground`의 배경이다. 갈래는 줄 전체, 버려진 인자는 그 글자만 칠한다. 설정이 바뀌면 다시 그린다.
-  - 진단이 아니라 데코레이션이라서 Problems 패널에 나오지 않고, 모양을 따로 정할 수 있다.
+  - 모양은 `unityShader.inactiveCode.opacity`(0~1, 기본 0.5)의 투명도다. `unityShader.inactiveCode.background`를 켜면 투명도 대신 테마 색 `unityShader.inactiveCodeBackground`의 배경이다. 갈래는 줄 전체, 버려진 인자와 꺼진 매크로 이름은 그 글자만 칠한다. 설정이 바뀌면 다시 그린다.
+  - 진단이 아니라 데코레이션이라서 Problems 패널에 나오지 않고, 모양을 따로 정할 수 있다. 꺼진 매크로 이름도 토큰 색 대신 같은 데코레이션이라서 테마와 관계없이 같은 설정을 따른다(사이트는 매크로 색을 흐린 색으로 칠한다, HIGHLIGHTING.md).
 - 저장소의 URP·Core 패키지를 편집할 수 있는 local 패키지로 두고 `Lit.shader`와 `Lighting.hlsl`을 열면 error 진단이 없다(단위 시험).
 - 아직 없는 것: 변형 전체 진단, 빠른 수정(코드 액션).
 
@@ -233,9 +234,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - ShaderLab: 렌더 상태 명령 뒤의 값은 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지, `Stencil { ... }` 안은 스텐실 명령과 값으로 칠한다. 속성 선언(`_BaseMap ("Albedo", 2D)`)의 이름과 타입, `[HDR]` 같은 속성 attribute, 값 자리의 `[_Cull]`도 칠한다. `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`과 두 `INCLUDE` 블록 안은 `meta.embedded.block.hlsl`이고 `hlsl` 언어(`embeddedLanguages`)라서, 그 안에서는 HLSL의 주석 토글과 괄호 규칙을 쓴다.
 - 스코프는 테마가 이미 아는 이름이다(`keyword.control.directive`, `support.type`, `entity.other.attribute-name`, `support.variable`, `constant.language` 등).
 - 언어 설정은 내장 것을 쓴다. 괄호 자동 닫기, `{}` 사이 Enter 들여쓰기, `//`·`/* */` 주석 토글이 이미 있다. 그래서 확장은 `language-configuration.json`을 더하지 않는다.
-- 시맨틱 토큰 수정자 `inactive`, `disabled`는 `semanticTokenModifiers`에 설명과 함께 등록한다. `editor.semanticTokenColorCustomizations`에서 `*.disabled` 같은 규칙으로 고를 수 있다.
-  - `macro.disabled`(지금 꺼진 매크로 이름)는 `semanticTokenScopes`로 `comment.other.disabled-macro.hlsl`에 잇는다. 테마에 따로 규칙이 없으면 주석 색으로 보인다.
-  - `inactive`는 흐림 데코레이션(§4.4)이 맡으므로 스코프를 잇지 않는다.
+- 시맨틱 토큰 수정자 `inactive`, `disabled`는 `semanticTokenModifiers`에 설명과 함께 등록한다. `editor.semanticTokenColorCustomizations`에서 `*.disabled` 같은 규칙으로 고를 수 있다. 둘 다 흐림 데코레이션(§4.4)이 그리므로 TextMate 스코프에 잇지 않는다(`semanticTokenScopes` 없음).
 
 ## 5. 묶기와 시험
 
@@ -256,7 +255,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
     - 정의(호출이 고른 오버로드, 패키지 파일, 헤더에서 호스트 Pass의 `#define`)와 선언(오버로드 둘, 갈래마다의 `#define`)
     - 호버(코드 블록, 주석, 위치 링크, 다른 오버로드, 패키지 이름), 완성(멤버와 보이는 이름), 시그니처 도움말, Pass 아래로 중첩한 아웃라인
     - 시맨틱 토큰(헤더에서 호스트 Pass가 정한 매크로 포함), 분석 상태 보기
-    - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정을 따르기
+    - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정을 따르기, 꺼진 키워드 이름이 갈래와 함께 흐려지기
     - 진단이 헤더 편집, 호스트 셰이더 편집, 셰이더가 읽는 패키지 파일의 디스크 변경을 따라가기
     - 선언을 못 찾은 이름의 심각도가 `unityShader.diagnostics.unresolved`를 따르기
     - 확장의 문법이 내장 문법 대신 ShaderLab과 프로그램 블록의 HLSL을 칠하기(`_workbench.captureSyntaxTokens`로 스코프 확인)

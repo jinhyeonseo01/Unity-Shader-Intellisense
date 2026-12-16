@@ -1,7 +1,9 @@
 // Dims the code the server reports inactive in `unityShader/fileView`: `#if`
-// branches the preprocessor skips and macro arguments an expansion drops. A
-// decoration rather than a diagnostic, so that its look has settings of its
-// own (unityShader.inactiveCode.*) and it stays out of the Problems panel.
+// branches the preprocessor skips and macro arguments an expansion drops, and
+// with them the macro names a directive tests that the current keywords leave
+// undefined. A decoration rather than a diagnostic or a token color, so that
+// its look has settings of its own (unityShader.inactiveCode.*), whatever the
+// theme, and it stays out of the Problems panel.
 import {
   Range,
   ThemeColor,
@@ -71,7 +73,7 @@ export class InactiveCode implements Disposable {
     this.disposeDecorations();
   }
 
-  // Two types: a background fills the whole line of a skipped branch, but only the characters of a dropped argument.
+  // Two types: a background fills the whole line of a skipped branch, but only the characters of a dropped argument or a name.
   private makeDecorations(): { lines: TextEditorDecorationType; spans: TextEditorDecorationType } {
     const settings = workspace.getConfiguration("unityShader.inactiveCode");
     this.style = settings.get<boolean>("background", false)
@@ -103,7 +105,7 @@ export class InactiveCode implements Disposable {
     const lines = view.inactiveLines
       .filter(([first]) => first <= last)
       .map(([first, end]) => new Range(first, 0, Math.min(end, last), document.lineAt(Math.min(end, last)).range.end.character));
-    const spans = view.inactiveSpans.map(({ start, end }) => new Range(start.line, start.character, end.line, end.character));
+    const spans = [...view.inactiveSpans, ...view.disabledNames].map(({ start, end }) => new Range(start.line, start.character, end.line, end.character));
     editor.setDecorations(this.decorations.lines, lines);
     editor.setDecorations(this.decorations.spans, spans);
     this.drawn.set(uri, {

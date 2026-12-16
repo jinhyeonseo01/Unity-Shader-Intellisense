@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { DrawnInactiveCode } from "../../src/inactive-code";
-import { activateExtension, colorsHeader, featuresHeader, featuresShader, writeText } from "./extension";
+import { activateExtension, colorsHeader, featuresHeader, featuresShader, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 const drawnOver = (uri: vscode.Uri) => () => vscode.commands.executeCommand<DrawnInactiveCode | null>("unityShader.inactiveCode", uri.toString());
@@ -25,7 +25,10 @@ test("inactive branches are dimmed as the unityShader.inactiveCode settings say"
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(featuresHeader()));
   // Line 5, `#define FEATURE_REAL half`: the pass does not define FEATURE_HALF.
   const branch: [number, number, number, number] = [4, 0, 4, "#define FEATURE_REAL half".length];
-  await waitFor(drawnOver(featuresHeader()), (drawn) => JSON.stringify(drawn?.ranges) === JSON.stringify([branch]), "the FEATURE_HALF branch is dimmed");
+  // The include guard's name too: `#ifndef` tests it where it is not defined yet.
+  const guard: [number, number, number, number] = [0, "#ifndef ".length, 0, "#ifndef FEATURES_INCLUDED".length];
+  const dimmed = [branch, guard];
+  await waitFor(drawnOver(featuresHeader()), (drawn) => JSON.stringify(drawn?.ranges) === JSON.stringify(dimmed), "the FEATURE_HALF branch is dimmed");
   assert.deepEqual((await drawnOver(featuresHeader())())?.style, { opacity: "0.5" });
 
   const settings = () => vscode.workspace.getConfiguration("unityShader.inactiveCode");
@@ -34,12 +37,30 @@ test("inactive branches are dimmed as the unityShader.inactiveCode settings say"
     await waitFor(drawnOver(featuresHeader()), (drawn) => drawn?.style.opacity === "0.25", "the branch takes the opacity setting");
     await settings().update("background", true, vscode.ConfigurationTarget.Global);
     const drawn = await waitFor(drawnOver(featuresHeader()), (shown) => shown?.style.backgroundColor !== undefined, "the branch takes the background");
-    assert.deepEqual(drawn, { ranges: [branch], style: { backgroundColor: "unityShader.inactiveCodeBackground" } });
+    assert.deepEqual(drawn, { ranges: dimmed, style: { backgroundColor: "unityShader.inactiveCodeBackground" } });
   } finally {
     await settings().update("opacity", undefined, vscode.ConfigurationTarget.Global);
     await settings().update("background", undefined, vscode.ConfigurationTarget.Global);
   }
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+});
+
+test("the name of a keyword that is off is dimmed with the inactive branch", async () => {
+  await activateExtension();
+  const file = projectFile("Assets", "Shaders", "Keywords.shader");
+  const lines = ["            #if defined(_FIRST)", "            float a;", "            #elif defined(_SECOND)", "            float b;", "            #endif"];
+  const shader = ['Shader "Examples/Keywords"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM"];
+  shader.push("            #pragma multi_compile _ _FIRST", "            #pragma shader_feature _SECOND", ...lines, "            ENDHLSL", "        }", "    }", "}");
+  await writeText(file, shader.join("\n"));
+  try {
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+    // The skipped lines whole, then `_FIRST` on line 10; `_SECOND` is on a skipped line.
+    const expected = [[10, 0, 12, lines[3].length], [9, 24, 9, 30]];
+    await waitFor(drawnOver(file), (drawn) => JSON.stringify(drawn?.ranges) === JSON.stringify(expected), "the branch and the name are dimmed");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+  } finally {
+    await vscode.workspace.fs.delete(file);
+  }
 });
 
 test("diagnostics follow edits of a header and of the shader that hosts it", async () => {

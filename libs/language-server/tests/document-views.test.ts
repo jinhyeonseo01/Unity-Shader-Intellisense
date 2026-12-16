@@ -91,7 +91,7 @@ test("a change sends views to the open documents it reaches, and only to those",
   at.open("Assets/Other.hlsl", OTHER);
   assert.deepEqual(await at.sent(), ["Assets/Other.hlsl"]);
   const { uri: _, ...view } = at.fileView("Assets/Other.hlsl")!;
-  assert.deepEqual(view, { version: 1, inactiveLines: [[1, 1]], inactiveSpans: [] });
+  assert.deepEqual(view, { version: 1, inactiveLines: [[1, 1]], inactiveSpans: [], disabledNames: [] });
 
   // The shader reads the header; the other header reads neither.
   at.edit("Assets/Lib.hlsl", `${LIB}\n`);
@@ -131,6 +131,29 @@ test("a shader that starts including an open header can become its host", async 
   at.edit("Assets/Main.shader", MAIN_SHADER.replace("#define SCALE 2", ""));
   assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", "Assets/Main.shader"]);
   assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"]);
+});
+
+test("the name of a keyword that is off is dimmed where a directive tests it", async (t) => {
+  const shader = [
+    'Shader "Test/Keywords" { SubShader { Pass {',
+    "HLSLPROGRAM",
+    "#pragma multi_compile _ _FIRST",
+    "#pragma shader_feature _SECOND",
+    "#if defined(_FIRST)",
+    "float a;",
+    "#elif defined(_SECOND)",
+    "float b;",
+    "#endif",
+    "ENDHLSL",
+    "} } }",
+  ].join("\n");
+  const at = editor(testProject(t, { "Project/Assets/Keywords.shader": shader }), true);
+  at.open("Assets/Keywords.shader", shader);
+  await at.sent();
+  const { inactiveLines, disabledNames } = at.fileView("Assets/Keywords.shader")!;
+  assert.deepEqual(inactiveLines, [[5, 7]]);
+  // `_SECOND` is on a skipped line, which is dimmed whole.
+  assert.deepEqual(disabledNames, [{ start: { line: 4, character: 12 }, end: { line: 4, character: 18 } }]);
 });
 
 test("a name with no declaration is reported as the setting says", async (t) => {

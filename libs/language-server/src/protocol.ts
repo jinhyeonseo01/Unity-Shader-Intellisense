@@ -48,6 +48,8 @@ export type FileViewParams = {
   inactiveLines: [number, number][];
   /** Macro arguments an expansion drops, inside active lines. */
   inactiveSpans: Range[];
+  /** Macro names a directive tests (`#if defined(_NORMALMAP)`) that the current keywords leave undefined. */
+  disabledNames: Range[];
 };
 
 /** Request: the Unity projects in the workspace folders, each once. */

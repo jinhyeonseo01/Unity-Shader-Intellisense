@@ -205,7 +205,7 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 
 ## 10. 비활성 구간 흐리게
 
-- `unityShader/fileView` 알림(03 §4)의 비활성 줄 범위를 클라이언트가 데코레이션으로 흐리게 그린다. 정도는 `unityShader.inactiveCode.opacity`. 흐리게 대신 배경색을 원하면 `unityShader.inactiveCode.background`를 켠다. 색은 확장이 정의하는 테마 색 `unityShader.inactiveCodeBackground`라서 테마가 바꿀 수 있다.
+- `unityShader/fileView` 알림(03 §4)의 비활성 줄 범위와 꺼진 매크로 이름(지시문이 검사하는데 지금 키워드로 정의되지 않은 이름)을 클라이언트가 데코레이션으로 흐리게 그린다. 정도는 `unityShader.inactiveCode.opacity`. 흐리게 대신 배경색을 원하면 `unityShader.inactiveCode.background`를 켠다. 색은 확장이 정의하는 테마 색 `unityShader.inactiveCodeBackground`라서 테마가 바꿀 수 있다.
 - LSP 표준 안인 "진단 + `Unnecessary` 태그"(rust-analyzer의 `inactive-code`)는 쓰지 않는다. 사용자는 그 진단을 끄는 것 말고는 모양을 바꿀 수 없고(`editorUnnecessaryCode.opacity`를 안 쓰는 코드와 함께 쓴다), rust-analyzer 소스에도 "This shouldn't be a diagnostic"라는 주석이 있다. clangd는 17부터 전용 알림(`textDocument/inactiveRegions`)으로 옮겼고, vscode-clangd는 투명도와 배경색 방식을 설정으로 고른다. 같은 길을 간다.
 - 클라이언트가 이 알림을 받는다고 알리지 않으면(초기화 때 `capabilities.experimental.unityShaderFileView`), 서버는 같은 비활성 줄을 Hint 심각도 + `Unnecessary` 태그 진단으로 보낸다. Neovim, Zed 같은 클라이언트도 흐리게를 얻는다(shader-validator가 모든 클라이언트에 쓰는 방식). VS Code 확장은 알리므로 이 진단이 생기지 않는다. clangd도 클라이언트가 전용 알림을 지원하면 비활성 구간을 시맨틱 토큰에서 뺀다.
 

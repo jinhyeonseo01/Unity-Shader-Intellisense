@@ -1,11 +1,13 @@
 // What the server publishes for an open document after each analysis: its
 // diagnostics and its inactive code. A client that declares the capability
-// draws the inactive code from `unityShader/fileView`; others get it as Hint
-// diagnostics tagged Unnecessary, which editors fade.
+// draws the inactive code from `unityShader/fileView`, with the disabled macro
+// names; others get the inactive code as Hint diagnostics tagged Unnecessary,
+// which editors fade, and the names by their semantic token modifier.
 import { DiagnosticSeverity, DiagnosticTag, type Diagnostic, type Range } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import type { FileViewAnswer } from "@clerin/shader-engine/language-service/language-service";
 import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
+import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
 import type { FileViewParams } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
 import { fileUri, lspSpan } from "./positions";
@@ -14,6 +16,8 @@ import { fileUri, lspSpan } from "./positions";
 const SOURCE = "unity-shader";
 
 const SEVERITIES = { error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information };
+
+const DISABLED = 1 << SEMANTIC_TOKEN_MODIFIERS.indexOf("disabled");
 
 /** How `HLSL_UNRESOLVED` is reported, as the setting `unityShader.diagnostics.unresolved` says; `off` drops it. */
 export type UnresolvedSeverity = "error" | "warning" | "information" | "hint" | "off";
@@ -32,6 +36,7 @@ export function unresolvedSeverity(value: unknown): UnresolvedSeverity {
 }
 
 const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol });
+const tokenRange = (token: SemanticToken): Range => lspSpan({ line: token.line, col: token.col, endLine: token.line, endCol: token.col + token.length });
 
 /** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. */
 export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity): Diagnostic[] {
@@ -54,11 +59,15 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
   });
 }
 
-/** The inactive code of the document's view, for `unityShader/fileView`. */
-export function inactiveCode(view: FileViewAnswer | null): Pick<FileViewParams, "inactiveLines" | "inactiveSpans"> {
+/** The inactive code and the disabled macro names of the document's view, for `unityShader/fileView`. */
+export function inactiveCode(view: FileViewAnswer | null): Omit<FileViewParams, "uri" | "version"> {
+  const inactive = view?.inactive ?? [];
+  // A name on a skipped line (an `#elif` after a branch that is off) is dimmed with its line.
+  const active = (token: SemanticToken) => !inactive.some((range) => token.line >= range.startLine && token.line <= range.endLine);
   return {
-    inactiveLines: (view?.inactive ?? []).map((range): [number, number] => [range.startLine - 1, range.endLine - 1]),
+    inactiveLines: inactive.map((range): [number, number] => [range.startLine - 1, range.endLine - 1]),
     inactiveSpans: (view?.inactiveSpans ?? []).map(spanRange),
+    disabledNames: (view?.tokens ?? []).filter((token) => (token.modifiers & DISABLED) !== 0 && active(token)).map(tokenRange),
   };
 }
 
