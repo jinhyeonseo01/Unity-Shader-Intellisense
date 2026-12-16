@@ -210,7 +210,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 내용은 로그처럼 영어로 쓴다(`debug-dump.ts`):
   - 문서 URI, Node 버전과 OS
   - 프로젝트 루트, 에디터 버전과 폴더, 패키지(이름, lock 버전, source, 읽기 전용, 폴더), 렌더링 환경(출처, 품질 레벨, 파이프라인 에셋, 읽지 못한 파일)
-  - 파일 ID, 호스트(셰이더, SubShader, Pass), 키워드
+  - 파일 ID, 호스트(셰이더, SubShader, Pass), 플랫폼, 키워드
   - 주입 매크로와 값(엔진 `unitFiles`의 `injected`)
   - 읽은 파일과 디스크 경로, 찾지 못한 include
   - 아웃라인, 진단

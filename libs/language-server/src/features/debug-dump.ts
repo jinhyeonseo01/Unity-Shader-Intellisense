@@ -1,9 +1,10 @@
 // The analysis state of one document as text, to attach to a bug report: the
 // project, how its packages resolved and the rendering environment its
-// keywords come from, where the document is analyzed (host pass, keywords,
-// the macros the pass starts with), the files it read and where they are on
+// keywords come from, where the document is analyzed (host pass, platform,
+// keywords, the macros the pass starts with), the files it read and where they are on
 // disk, the includes that found no file, its outline and its diagnostics.
 // Plain English lines, like a log.
+import { DEFAULT_UNITY_PLATFORM } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, UnityProject } from "../protocol";
 import type { ProjectAnalyses } from "../project/project-analyses";
 
@@ -25,6 +26,7 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
     "",
     `File id: ${fileId}`,
     `Host: ${profile.host ? `${profile.host.shader}, SubShader ${profile.host.pass?.subShader ?? "auto"} pass ${profile.host.pass?.pass ?? "auto"}` : "none"}`,
+    `Platform: ${DEFAULT_UNITY_PLATFORM}`,
     `Keywords: ${profile.keywords.length > 0 ? profile.keywords.join(" ") : "none"}`,
   );
   const read = await service.unitFiles(fileId, profile);

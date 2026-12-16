@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { UnityProject } from "../protocol";
-import { isFile, isFolder } from "./files";
+import { isFile, isFolder, readText } from "./files";
 import { readProjectRendering } from "./rendering-settings";
 import { findUnityEditor, type Host } from "./unity-editor";
 import { readPackages } from "./unity-packages";
@@ -73,12 +73,8 @@ function projectsBelow(folder: string, depth: number): string[] {
 
 /** `m_EditorVersion` in ProjectSettings/ProjectVersion.txt, such as 6000.7.0f1. */
 export function readEditorVersion(projectRoot: string): string | null {
-  try {
-    const text = fs.readFileSync(path.join(projectRoot, "ProjectSettings", "ProjectVersion.txt"), "utf8");
-    return /^m_EditorVersion:\s*(\S+)/m.exec(text)?.[1] ?? null;
-  } catch {
-    return null;
-  }
+  const text = readText(path.join(projectRoot, "ProjectSettings", "ProjectVersion.txt"));
+  return text === null ? null : (/^m_EditorVersion:\s*(\S+)/m.exec(text)?.[1] ?? null);
 }
 
 export function readUnityProject(root: string, editorPathSetting: string | null, host: Host): UnityProject {

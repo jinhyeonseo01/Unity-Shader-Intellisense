@@ -4,14 +4,10 @@
 // among the language status items (`{}` beside the language name, where the
 // user can pin it), gives the project's Unity and URP versions and turns into
 // a warning when the server could not read its settings or find its editor.
-import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, type Disposable, type DocumentSelector } from "vscode";
+import * as path from "node:path";
+import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import { CONTEXT_REQUEST, type ContextParams, type ShaderContext } from "@clerin/shader-language-server/protocol";
-
-const SELECTOR: DocumentSelector = [
-  { scheme: "file", language: "hlsl" },
-  { scheme: "file", language: "shaderlab" },
-];
 
 /** What the items show, for the e2e tests: they ask through a command. */
 export type ShownStatus = {
@@ -23,16 +19,20 @@ const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
 
 export class StatusItems implements Disposable {
   private readonly client: LanguageClient;
+  // The documents the server answers for.
+  private readonly selector: DocumentSelector;
   private readonly context = window.createStatusBarItem("unityShader.context", StatusBarAlignment.Right, 100);
-  private readonly project = languages.createLanguageStatusItem("unityShader.project", SELECTOR);
+  private readonly project: LanguageStatusItem;
   private readonly subscriptions: Disposable[];
   // Answers can come back out of order: only the last request's is shown.
   private asked = 0;
   private askedLine = -1;
   private contextShown = false;
 
-  constructor(client: LanguageClient) {
+  constructor(client: LanguageClient, selector: DocumentSelector) {
     this.client = client;
+    this.selector = selector;
+    this.project = languages.createLanguageStatusItem("unityShader.project", selector);
     this.context.name = l10n.t("Unity Shader Context");
     this.project.name = l10n.t("Unity Project");
     this.subscriptions = [
@@ -54,7 +54,7 @@ export class StatusItems implements Disposable {
   /** Asks the server for the active file's context and shows it. */
   refresh(): void {
     const editor = window.activeTextEditor;
-    if (!editor || !languages.match(SELECTOR, editor.document)) {
+    if (!editor || !languages.match(this.selector, editor.document)) {
       this.asked++;
       this.showContext(null);
       return;
@@ -103,7 +103,7 @@ export class StatusItems implements Disposable {
     if (notice?.reason === "missing") warnings.push(l10n.t("{0} names an asset that is not there", notice.file));
     if (editorVersion && !editorFound) warnings.push(l10n.t("Unity {0} not found: set unityShader.editorPath", editorVersion));
     this.project.text = [editorVersion ? `Unity ${editorVersion}` : "Unity", urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
-    this.project.detail = warnings.length > 0 ? warnings.join("; ") : root.slice(Math.max(root.lastIndexOf("/"), root.lastIndexOf("\\")) + 1);
+    this.project.detail = warnings.length > 0 ? warnings.join("; ") : path.basename(root);
     this.project.severity = warnings.length > 0 ? LanguageStatusSeverity.Warning : LanguageStatusSeverity.Information;
   }
 

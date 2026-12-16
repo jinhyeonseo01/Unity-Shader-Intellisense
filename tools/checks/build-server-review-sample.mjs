@@ -28,6 +28,7 @@ const { readUnityProject } = await server("project/unity-project.ts");
 const { definition } = await server("features/navigation.ts");
 const { hover } = await server("features/hover.ts");
 const { completion } = await server("features/completion.ts");
+const { URP_PACKAGE: URP } = await server("project/rendering-settings.ts");
 const { SEMANTIC_TOKEN_MODIFIERS } = await import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "services", "semantic-tokens.ts")).href);
 
 const args = { count: 200, seed: 1, out: null, project: path.join(repoRoot, "tools", "oracle", "unity-project") };
@@ -60,7 +61,6 @@ const timed = async (work) => {
 };
 
 const host = { platform: process.platform, env: process.env, home: os.homedir() };
-const URP = "com.unity.render-pipelines.universal";
 const oracle = readUnityProject(args.project, null, host);
 const urpFolder = oracle.packages?.find((p) => p.name === URP)?.path;
 if (!urpFolder) {

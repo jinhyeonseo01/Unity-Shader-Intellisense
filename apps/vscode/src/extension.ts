@@ -20,23 +20,25 @@ import {
 import { InactiveCode } from "./inactive-code";
 import { StatusItems } from "./status-items";
 
+// Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
+// .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
+// and the ray tracing shaders this extension adds) and `shaderlab` (.shader).
+// Plain filters, which both the client library and VS Code's API take.
+const SHADER_DOCUMENTS: { scheme: string; language: string }[] = [
+  { scheme: "file", language: "hlsl" },
+  { scheme: "file", language: "shaderlab" },
+];
+
 let client: LanguageClient | undefined;
 
 export async function activate(context: ExtensionContext): Promise<void> {
   const serverModule = context.asAbsolutePath(path.join("dist", "server.js"));
   const serverOptions: ServerOptions = { module: serverModule, transport: TransportKind.ipc };
-  const clientOptions: LanguageClientOptions = {
-    // Shader files on disk, in the languages VS Code itself gives them: `hlsl`
-    // (.hlsl, .hlsli, .cginc, .compute) and `shaderlab` (.shader).
-    documentSelector: [
-      { scheme: "file", language: "hlsl" },
-      { scheme: "file", language: "shaderlab" },
-    ],
-  };
+  const clientOptions: LanguageClientOptions = { documentSelector: SHADER_DOCUMENTS };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
   const inactiveCode = new InactiveCode(languageClient);
-  const statusItems = new StatusItems(languageClient);
+  const statusItems = new StatusItems(languageClient, SHADER_DOCUMENTS);
   context.subscriptions.push(
     inactiveCode,
     statusItems,

@@ -17,6 +17,7 @@ import {
 } from "@clerin/shader-engine/profile/rendering-environment";
 import { DEFAULT_UNITY_PLATFORM, passKindKeywordTokens } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, RenderingNotice } from "../protocol";
+import { readText } from "./files";
 import { isMap, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
 
 // The GUIDs of URP's scripts (their .cs.meta files in the package), which
@@ -61,12 +62,7 @@ class ProjectReader {
     const file = path.join(this.root, relative);
     if (!this.read.has(file)) {
       this.files.push(file);
-      let text: string | null;
-      try {
-        text = fs.readFileSync(file, "utf8");
-      } catch {
-        text = null;
-      }
+      const text = readText(file);
       this.read.set(file, text === null ? null : parseUnityYaml(text) ?? "binary");
     }
     const objects = this.read.get(file);
@@ -105,7 +101,7 @@ class ProjectReader {
           const child = path.join(folder, entry.name);
           if (entry.isDirectory() && !entry.name.startsWith(".") && !entry.name.endsWith("~")) walk(child);
           else if (entry.isFile() && entry.name.endsWith(".asset.meta")) {
-            const found = /^guid: ([0-9a-f]{32})/m.exec(readText(path.join(this.root, child)))?.[1];
+            const found = /^guid: ([0-9a-f]{32})/m.exec(readText(path.join(this.root, child)) ?? "")?.[1];
             if (found) guids.set(found, child.slice(0, -".meta".length));
           }
         }
@@ -115,14 +111,6 @@ class ProjectReader {
       this.guids = guids;
     }
     return this.guids.get(guid) ?? null;
-  }
-}
-
-function readText(file: string): string {
-  try {
-    return fs.readFileSync(file, "utf8");
-  } catch {
-    return "";
   }
 }
 

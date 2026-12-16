@@ -18,10 +18,20 @@ export function isFolder(target: string): boolean {
   }
 }
 
+/** The file's text, or null when it is missing or unreadable. */
+export function readText(file: string): string | null {
+  try {
+    return fs.readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 /** The parsed JSON file, or null when it is missing or not JSON. */
 export function readJson(file: string): unknown {
+  const text = readText(file);
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    return text === null ? null : JSON.parse(text);
   } catch {
     return null;
   }

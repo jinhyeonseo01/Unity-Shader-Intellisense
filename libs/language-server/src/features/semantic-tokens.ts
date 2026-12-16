@@ -1,6 +1,7 @@
 // Semantic tokens: every name the analysis resolved, typed by what it names,
-// in the engine's legend (`declaration`, `readonly`, ..., and `inactive` for
-// code the profile does not compile).
+// in the engine's legend (`declaration`, `readonly`, ..., `inactive` for code
+// the profile does not compile and `disabled` for macro names it leaves
+// undefined).
 import type { SemanticTokens, SemanticTokensLegend } from "vscode-languageserver/node";
 import { SEMANTIC_LEGEND } from "@clerin/shader-engine/services/file-view";
 import { encodeSemanticTokens } from "@clerin/shader-engine/services/semantic-tokens";
