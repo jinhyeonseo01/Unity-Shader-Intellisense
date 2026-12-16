@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test, type TestContext } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { DiagnosticSeverity, DiagnosticTag, type Diagnostic } from "vscode-languageserver/node";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { DocumentViews } from "../src/document-views";
+import { ProjectAnalyses } from "../src/project/project-analyses";
+import type { FileViewParams, UnityProject } from "../src/protocol";
+import { fixtureTree, unityProject } from "./fixture-tree";
+
+const SHADER = [
+  'Shader "Test/Main"',
+  "{",
+  "    SubShader",
+  "    {",
+  "        Pass",
+  "        {",
+  "            HLSLPROGRAM",
+  "            #define SCALE 2",
+  '            #include "Lib.hlsl"',
+  "            float4 frag() : SV_Target { return Scaled(1); }",
+  "            ENDHLSL",
+  "        }",
+  "    }",
+  "}",
+].join("\n");
+
+const LIB = "float Scaled(float x) { return x * SCALE; }";
+const OTHER = ["#if defined(NEVER)", "float a;", "#endif", '#include "Disk.hlsl"', "float b = DISK;"].join("\n");
+
+// An editor over one project: the documents it has open and what the server
+// sent it. Files are named by their path in the project (or an absolute path).
+function editor(project: UnityProject, fileView: boolean) {
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const open = new Map<string, TextDocument>();
+  const diagnostics = new Map<string, Diagnostic[]>();
+  const fileViews = new Map<string, FileViewParams>();
+  let sent = new Set<string>();
+  let refreshes = 0;
+  const views = new DocumentViews(
+    async () => analyses,
+    { get: (uri) => open.get(uri), all: () => [...open.values()] },
+    {
+      diagnostics: ({ uri, diagnostics: list }) => diagnostics.set(uri, list),
+      fileView: (params) => {
+        fileViews.set(params.uri, params);
+        sent.add(params.uri);
+      },
+      refreshSemanticTokens: () => refreshes++,
+      error: (message) => assert.fail(message),
+    },
+    { fileView, delayMs: 0 },
+  );
+  const uriOf = (file: string) => pathToFileURL(path.resolve(project.root, file)).href;
+  const nameOf = (uri: string) => path.relative(project.root, fileURLToPath(uri)).split(path.sep).join("/");
+  const write = (fileId: string, text: string, version: number) => {
+    const uri = uriOf(fileId);
+    open.set(uri, TextDocument.create(uri, "hlsl", version, text));
+    analyses.setDocument(uri, text, version);
+    return uri;
+  };
+  return {
+    open: (fileId: string, text: string) => views.changed(write(fileId, text, 1), true),
+    edit: (fileId: string, text: string) => views.changed(write(fileId, text, open.get(uriOf(fileId))!.version + 1)),
+    close: (fileId: string) => {
+      const uri = uriOf(fileId);
+      open.delete(uri);
+      analyses.closeDocument(uri);
+      views.closed(uri);
+    },
+    changedOnDisk: (fileId: string, text: string) => {
+      fs.writeFileSync(path.join(project.root, ...fileId.split("/")), text);
+      analyses.fileChanged(uriOf(fileId));
+      views.changed(uriOf(fileId));
+    },
+    /** The file ids whose views were sent since the last call, sorted, once every change is sent. */
+    async sent(): Promise<string[]> {
+      await views.settled();
+      const ids = [...sent].map(nameOf).sort();
+      sent = new Set();
+      return ids;
+    },
+    diagnostics: (fileId: string) => diagnostics.get(uriOf(fileId)),
+    fileView: (fileId: string) => fileViews.get(uriOf(fileId)),
+    refreshes: () => refreshes,
+  };
+}
+
+function project(t: TestContext, files: Record<string, string>, packages: UnityProject["packages"] = []): UnityProject {
+  const root = fixtureTree(t, { ...unityProject("Project"), ...files });
+  return { root: path.join(root, "Project"), editorVersion: "6000.7.0f1", editorPath: null, packages };
+}
+
+const codes = (list: Diagnostic[] | undefined) => (list ?? []).map((d) => `${d.code} ${d.range.start.line + 1}:${d.range.start.character + 1}`);
+
+test("a change sends views to the open documents it reaches, and only to those", async (t) => {
+  const files = { "Project/Assets/Main.shader": SHADER, "Project/Assets/Lib.hlsl": LIB, "Project/Assets/Other.hlsl": OTHER };
+  const at = editor(project(t, { ...files, "Project/Assets/Disk.hlsl": "#define DISK 1" }), true);
+
+  at.open("Assets/Lib.hlsl", LIB);
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl"]);
+  assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"], "alone, the header misses its pass's SCALE");
+
+  // A shader that includes the header becomes its host.
+  at.open("Assets/Main.shader", SHADER);
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", "Assets/Main.shader"]);
+  assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), []);
+  assert.equal(at.refreshes(), 1, "the header's tokens changed without an edit of it");
+
+  at.open("Assets/Other.hlsl", OTHER);
+  assert.deepEqual(await at.sent(), ["Assets/Other.hlsl"]);
+  const { uri: _, ...view } = at.fileView("Assets/Other.hlsl")!;
+  assert.deepEqual(view, { version: 1, inactiveLines: [[1, 1]], inactiveSpans: [] });
+
+  // The shader reads the header; the other header reads neither.
+  at.edit("Assets/Lib.hlsl", `${LIB}\n`);
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", "Assets/Main.shader"]);
+  assert.equal(at.refreshes(), 2);
+
+  // An edit of a shader also reaches the headers that have no host: it may now include them.
+  at.edit("Assets/Main.shader", SHADER.replace("#define SCALE 2", ""));
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", "Assets/Main.shader", "Assets/Other.hlsl"]);
+  assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"]);
+
+  at.changedOnDisk("Assets/Disk.hlsl", "#define DISK_RENAMED 1");
+  assert.deepEqual(await at.sent(), ["Assets/Other.hlsl"]);
+  assert.deepEqual(codes(at.diagnostics("Assets/Other.hlsl")), ["HLSL_UNRESOLVED 5:11"]);
+
+  // Closing the shader takes its diagnostics, and the header's host.
+  at.edit("Assets/Main.shader", SHADER);
+  await at.sent();
+  at.close("Assets/Main.shader");
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", "Assets/Other.hlsl"]);
+  assert.deepEqual(at.diagnostics("Assets/Main.shader"), []);
+  assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"]);
+});
+
+test("a client that does not draw inactive code gets it as Unnecessary hints", async (t) => {
+  const at = editor(project(t, { "Project/Assets/Other.hlsl": OTHER, "Project/Assets/Disk.hlsl": "#define DISK 1" }), false);
+  at.open("Assets/Other.hlsl", OTHER);
+  await at.sent();
+  assert.equal(at.fileView("Assets/Other.hlsl"), undefined);
+  const [hint, ...others] = at.diagnostics("Assets/Other.hlsl")!;
+  assert.deepEqual(others, []);
+  assert.deepEqual(hint.range, { start: { line: 1, character: 0 }, end: { line: 1, character: 8 } });
+  assert.equal(hint.severity, DiagnosticSeverity.Hint);
+  assert.deepEqual(hint.tags, [DiagnosticTag.Unnecessary]);
+});
+
+test("files Unity keeps have their inactive code but no diagnostics", async (t) => {
+  const broken = ["#if defined(NEVER)", "float a;", "#endif", "Surface p;"].join("\n");
+  const packages = (readOnly: boolean): UnityProject["packages"] => [
+    { name: "com.example.kept", version: "1.0.0", source: readOnly ? "registry" : "local", path: "", readOnly },
+  ];
+  for (const readOnly of [false, true]) {
+    const files = { "Project/Library/PackageCache/com.example.kept/Broken.hlsl": broken };
+    const kept = project(t, files, packages(readOnly));
+    kept.packages![0].path = path.join(kept.root, "Library", "PackageCache", "com.example.kept");
+    const at = editor(kept, true);
+    const uri = pathToFileURL(path.join(kept.packages![0].path, "Broken.hlsl")).href;
+    const fileId = path.relative(kept.root, fileURLToPath(uri)).split(path.sep).join("/");
+    at.open(fileId, broken);
+    await at.sent();
+    assert.deepEqual(codes(at.diagnostics(fileId)), readOnly ? [] : ["HLSL_UNKNOWN_TYPE 4:1"]);
+    assert.deepEqual(at.fileView(fileId)?.inactiveLines, [[1, 1]]);
+  }
+});
+
+test("Unity's URP shaders, open as files of a package the user edits, have no errors", async (t) => {
+  const repository = path.resolve(fileURLToPath(import.meta.url), "../../../..");
+  const packages = ["com.unity.render-pipelines.universal", "com.unity.render-pipelines.core"].map((name) => ({
+    name,
+    version: `file:${name}`,
+    source: "local",
+    path: path.join(repository, "Packages", name),
+    readOnly: false,
+  }));
+  const urp = project(t, {}, packages);
+  const at = editor(urp, true);
+  const opened = ["Shaders/Lit.shader", "ShaderLibrary/Lighting.hlsl"].map((file) => path.join(packages[0].path, ...file.split("/")));
+  for (const file of opened) at.open(file, fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+  assert.equal((await at.sent()).length, 2);
+  for (const file of opened) {
+    const errors = at.diagnostics(file)!.filter((d) => d.severity === DiagnosticSeverity.Error);
+    assert.deepEqual(codes(errors), [], file);
+  }
+  assert.ok(at.fileView(opened[1])!.inactiveLines.length > 0, "the header is analyzed: some of its branches are off");
+});

@@ -1,5 +1,8 @@
 {
   "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。",
+  "unityShader.inactiveCode.opacity.description": "非アクティブなコードの見え方。0 で非表示、1 でアクティブなコードと同じになります。非アクティブなコードとは、現在のキーワードでプリプロセッサーがスキップする `#if` の分岐と、マクロ展開で捨てられる引数です。",
+  "unityShader.inactiveCode.background.description": "非アクティブなコードを薄く表示する代わりに、背景色 `unityShader.inactiveCodeBackground` で示します。",
+  "unityShader.inactiveCodeBackground.description": "設定 `unityShader.inactiveCode.background` がオンのときの、非アクティブなコードの背景色。",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "解析状態を表示"
 }

@@ -28,6 +28,28 @@ export const DEBUG_DUMP_REQUEST = "unityShader/debugDump";
 
 export type DebugDumpParams = { uri: string };
 
+/**
+ * Client capability `experimental.unityShaderFileView`: the client draws the
+ * inactive code of `FILE_VIEW_NOTIFICATION` itself. A client without it gets
+ * the same code as Hint diagnostics tagged Unnecessary.
+ */
+export const FILE_VIEW_CAPABILITY = "unityShaderFileView";
+
+/** Notification, server to client: the inactive code of an open document's version, after each analysis of it. */
+export const FILE_VIEW_NOTIFICATION = "unityShader/fileView";
+
+/** An LSP range, written out: the client and the server each have their own LSP types. */
+export type Range = { start: { line: number; character: number }; end: { line: number; character: number } };
+
+export type FileViewParams = {
+  uri: string;
+  version: number;
+  /** `#if` branches the preprocessor skips, as their first and last line (0-based). */
+  inactiveLines: [number, number][];
+  /** Macro arguments an expansion drops, inside active lines. */
+  inactiveSpans: Range[];
+};
+
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 

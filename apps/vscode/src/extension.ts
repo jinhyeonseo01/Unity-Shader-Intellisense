@@ -15,6 +15,7 @@ import {
   type ServerStatus,
   type UnityProject,
 } from "@clerin/shader-language-server/protocol";
+import { InactiveCode } from "./inactive-code";
 
 let client: LanguageClient | undefined;
 
@@ -31,7 +32,9 @@ export async function activate(context: ExtensionContext): Promise<void> {
   };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
+  const inactiveCode = new InactiveCode(languageClient);
   context.subscriptions.push(
+    inactiveCode,
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
     commands.registerCommand("unityShader.showAnalysisState", async () => {
       const document = window.activeTextEditor?.document;
@@ -47,6 +50,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     commands.registerCommand("unityShader.documentAnalysis", (uri: string) =>
       languageClient.sendRequest<DocumentAnalysis>(DOCUMENT_ANALYSIS_REQUEST, { uri } satisfies DocumentAnalysisParams),
     ),
+    commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
   );
   await languageClient.start();
 }

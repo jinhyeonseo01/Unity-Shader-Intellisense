@@ -1,5 +1,8 @@
 {
   "unityShader.editorPath.description": "Unity 編輯器的安裝資料夾，也就是包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的資料夾。留空時，會在 Unity Hub 的安裝資料夾中尋找與各專案版本相符的編輯器。",
+  "unityShader.inactiveCode.opacity.description": "非作用中程式碼的可見程度，0 為隱藏，1 與作用中程式碼相同。非作用中程式碼是指在目前關鍵字下前置處理器略過的 `#if` 分支，以及巨集展開捨棄的引數。",
+  "unityShader.inactiveCode.background.description": "以背景色 `unityShader.inactiveCodeBackground` 標示非作用中程式碼，而不是將其調暗。",
+  "unityShader.inactiveCodeBackground.description": "開啟設定 `unityShader.inactiveCode.background` 時非作用中程式碼的背景色。",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "顯示分析狀態"
 }

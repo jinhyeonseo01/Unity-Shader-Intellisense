@@ -1,5 +1,8 @@
 {
   "unityShader.editorPath.description": "Le dossier d'installation de l'éditeur Unity, celui qui contient `Editor` (Windows, Linux) ou `Unity.app` (macOS). Laissez vide pour chercher l'éditeur de la version de chaque projet dans les dossiers d'installation d'Unity Hub.",
+  "unityShader.inactiveCode.opacity.description": "Visibilité du code inactif, de 0 (masqué) à 1 (comme le code actif). Le code inactif, ce sont les branches `#if` que le préprocesseur ignore avec les mots-clés actuels et les arguments de macro qu'une expansion abandonne.",
+  "unityShader.inactiveCode.background.description": "Signaler le code inactif par la couleur de fond `unityShader.inactiveCodeBackground` au lieu de l'estomper.",
+  "unityShader.inactiveCodeBackground.description": "Fond du code inactif quand le paramètre `unityShader.inactiveCode.background` est activé.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Afficher l'état de l'analyse"
 }

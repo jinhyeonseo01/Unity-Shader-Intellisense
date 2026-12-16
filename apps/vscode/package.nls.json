@@ -1,5 +1,8 @@
 {
   "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders.",
+  "unityShader.inactiveCode.opacity.description": "How visible inactive code stays, from 0 (hidden) to 1 (like active code). Inactive code is the `#if` branches the preprocessor skips under the current keywords and the macro arguments an expansion drops.",
+  "unityShader.inactiveCode.background.description": "Mark inactive code with the background color `unityShader.inactiveCodeBackground` instead of dimming it.",
+  "unityShader.inactiveCodeBackground.description": "Background of inactive code when the setting `unityShader.inactiveCode.background` is on.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Show Analysis State"
 }

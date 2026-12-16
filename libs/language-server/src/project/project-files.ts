@@ -13,15 +13,21 @@ import { builtInIncludesFolder } from "./unity-editor";
 
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.
-  private readonly roots: { id: string; folder: string }[];
+  private readonly roots: { id: string; folder: string; readOnly: boolean }[];
 
   constructor(project: UnityProject, platform: NodeJS.Platform) {
-    const roots = [{ id: "Assets", folder: path.join(project.root, "Assets") }];
+    const roots = [{ id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
     for (const unityPackage of project.packages ?? []) {
-      if (unityPackage.path) roots.push({ id: `Packages/${unityPackage.name}`, folder: unityPackage.path });
+      if (unityPackage.path) roots.push({ id: `Packages/${unityPackage.name}`, folder: unityPackage.path, readOnly: unityPackage.readOnly });
     }
-    if (project.editorPath) roots.push({ id: BUILTIN_INCLUDE_ROOT, folder: builtInIncludesFolder(project.editorPath, platform) });
+    if (project.editorPath) roots.push({ id: BUILTIN_INCLUDE_ROOT, folder: builtInIncludesFolder(project.editorPath, platform), readOnly: true });
     this.roots = roots.sort((a, b) => b.folder.length - a.folder.length);
+  }
+
+  /** Whether Unity keeps the file and overwrites it: in a package of the cache or the editor, or the editor's CGIncludes. */
+  readOnly(fileId: string): boolean {
+    const root = fileIdRoot(fileId);
+    return this.roots.find((candidate) => candidate.id === root)?.readOnly ?? false;
   }
 
   /** The disk path of a file id; null when its root is no folder of the project (a package not on disk, no editor). */

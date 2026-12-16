@@ -5,6 +5,7 @@ import "./document-sync.test";
 import "./projects.test";
 import "./project-files.test";
 import "./language-features.test";
+import "./diagnostics.test";
 
 export function run(): Promise<void> {
   return runRegisteredTests();

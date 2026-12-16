@@ -8,6 +8,7 @@ import {
   createConnection,
   DidChangeConfigurationNotification,
   DidChangeWatchedFilesNotification,
+  FileChangeType,
   ProposedFeatures,
   TextDocuments,
   TextDocumentSyncKind,
@@ -19,6 +20,8 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
+  FILE_VIEW_CAPABILITY,
+  FILE_VIEW_NOTIFICATION,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
   type DebugDumpParams,
@@ -33,6 +36,7 @@ import { documentSymbols } from "./features/document-symbols";
 import { hover } from "./features/hover";
 import { declaration, definition } from "./features/navigation";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
+import { DocumentViews } from "./document-views";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { findUnityProjects, readUnityProject } from "./project/unity-project";
 
@@ -61,6 +65,10 @@ let workspaceFolders: string[] = [];
 let projects: Promise<UnityProject[]> | undefined;
 // Built on the projects as last read, with the documents open then.
 let analyses: Promise<ProjectAnalyses> | undefined;
+// Made at initialization, when the client's capabilities are known.
+let views: DocumentViews | undefined;
+// Views are made once the changes pause this long, as typing does between words.
+const VIEW_DELAY_MS = 300;
 
 function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
   return (folders ?? []).filter((folder) => folder.uri.startsWith("file:")).map((folder) => fileURLToPath(folder.uri));
@@ -112,6 +120,7 @@ function currentAnalyses(): Promise<ProjectAnalyses> {
 function projectsChanged(): void {
   projects = undefined;
   analyses = undefined;
+  views?.projectsChanged();
 }
 
 // A change applies to the analyses if they are built or being built; analyses
@@ -136,6 +145,20 @@ connection.onInitialize((params) => {
   capabilities = params.capabilities;
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
+  const experimental = capabilities.experimental as Record<string, unknown> | undefined;
+  views = new DocumentViews(
+    currentAnalyses,
+    documents,
+    {
+      diagnostics: (published) => void connection.sendDiagnostics(published),
+      fileView: (view) => void connection.sendNotification(FILE_VIEW_NOTIFICATION, view),
+      refreshSemanticTokens: () => {
+        if (capabilities.workspace?.semanticTokens?.refreshSupport) void connection.languages.semanticTokens.refresh();
+      },
+      error: (message) => connection.console.error(message),
+    },
+    { fileView: experimental?.[FILE_VIEW_CAPABILITY] === true, delayMs: VIEW_DELAY_MS },
+  );
   return {
     capabilities: {
       textDocumentSync: TextDocumentSyncKind.Incremental,
@@ -157,8 +180,9 @@ connection.onInitialized(() => {
       watchers: [...PROJECT_FILES, `**/*.{${SOURCE_EXTENSIONS.join(",")}}`].map((globPattern) => ({ globPattern })),
     });
   }
+  // The only setting the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
-    void connection.client.register(DidChangeConfigurationNotification.type, { section: "unityShader" });
+    void connection.client.register(DidChangeConfigurationNotification.type, { section: "unityShader.editorPath" });
   }
   if (capabilities.workspace?.workspaceFolders) {
     connection.workspace.onDidChangeWorkspaceFolders(async () => {
@@ -171,17 +195,24 @@ connection.onInitialized(() => {
 connection.onDidChangeWatchedFiles(({ changes }) => {
   if (changes.every((change) => isSourceFile(change.uri))) {
     whenAnalyzed((built) => changes.forEach((change) => built.fileChanged(change.uri)));
+    // An open document is analyzed from its buffer, so saving it changes nothing.
+    for (const change of changes) {
+      if (!documents.get(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
+    }
   } else {
     projectsChanged();
   }
 });
 connection.onDidChangeConfiguration(projectsChanged);
 
+documents.onDidOpen(({ document }) => views?.changed(document.uri, true));
 documents.onDidChangeContent(({ document }) => {
   whenAnalyzed((built) => built.setDocument(document.uri, document.getText(), document.version));
+  views?.changed(document.uri);
 });
 documents.onDidClose(({ document }) => {
   whenAnalyzed((built) => built.closeDocument(document.uri));
+  views?.closed(document.uri);
 });
 
 connection.onDefinition(aboutDocument((context, { position }) => definition(context, position), []));

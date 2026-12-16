@@ -39,9 +39,33 @@
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "%unityShader.editorPath.description%"
+        },
+        "unityShader.inactiveCode.opacity": {
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0,
+          "maximum": 1,
+          "markdownDescription": "%unityShader.inactiveCode.opacity.description%"
+        },
+        "unityShader.inactiveCode.background": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%unityShader.inactiveCode.background.description%"
         }
       }
     },
+    "colors": [
+      {
+        "id": "unityShader.inactiveCodeBackground",
+        "description": "%unityShader.inactiveCodeBackground.description%",
+        "defaults": {
+          "dark": "#00000040",
+          "light": "#00000014",
+          "highContrast": "#ffffff26",
+          "highContrastLight": "#00000026"
+        }
+      }
+    ],
     "commands": [
       {
         "command": "unityShader.showAnalysisState",

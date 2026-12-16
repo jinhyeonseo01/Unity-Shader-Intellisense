@@ -1,5 +1,8 @@
 {
   "unityShader.editorPath.description": "Unity 编辑器的安装文件夹，即包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的文件夹。留空时，会在 Unity Hub 的安装文件夹中查找与各项目版本对应的编辑器。",
+  "unityShader.inactiveCode.opacity.description": "非活动代码的可见程度，0 为隐藏，1 与活动代码相同。非活动代码是指在当前关键字下预处理器跳过的 `#if` 分支，以及宏展开丢弃的参数。",
+  "unityShader.inactiveCode.background.description": "用背景色 `unityShader.inactiveCodeBackground` 标记非活动代码，而不是将其变暗。",
+  "unityShader.inactiveCodeBackground.description": "开启设置 `unityShader.inactiveCode.background` 时非活动代码的背景色。",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "显示分析状态"
 }

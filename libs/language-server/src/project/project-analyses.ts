@@ -4,7 +4,7 @@
 // projects hold (a local package both use) is a document and a changed file in
 // both; questions about it go to the first.
 import { fileURLToPath } from "node:url";
-import { LanguageService, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { DocumentAnalysis, UnityProject } from "../protocol";
 import { diskProjectHost, ProjectFiles } from "./project-files";
 
@@ -21,8 +21,14 @@ type Located = Project & { fileId: string };
 /** An open document's project, its file id there, and the profile its questions are answered under. */
 export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile };
 
+// What the last view of an open document read: the files of its analysis,
+// and whether an include of it found no file.
+type Reads = { service: LanguageService; fileId: string; files: Set<string>; unresolved: boolean };
+
 export class ProjectAnalyses {
   private readonly projects: Project[];
+  // By document URI.
+  private readonly reads = new Map<string, Reads>();
 
   constructor(projects: UnityProject[], platform: NodeJS.Platform) {
     this.projects = projects.map((project) => {
@@ -41,6 +47,7 @@ export class ProjectAnalyses {
 
   /** Close a document: analyses read the file from the disk again. */
   closeDocument(uri: string): void {
+    this.reads.delete(uri);
     for (const { service, fileId, shaders } of this.locate(uri)) {
       service.removeDocument(fileId);
       shaders.delete(fileId);
@@ -66,6 +73,48 @@ export class ProjectAnalyses {
     const { shaders, ...context } = located;
     const host = context.fileId.endsWith(".shader") ? null : await context.service.autoHost(context.fileId, [...shaders]);
     return { ...context, profile: { keywords: [], host } };
+  }
+
+  /**
+   * The file view of an open document (diagnostics, inactive code), with the
+   * context it was analyzed in. What the analysis read is kept for
+   * `reachedBy`. Null: the document is in no project.
+   */
+  async documentView(uri: string): Promise<{ context: DocumentContext; view: FileViewAnswer | null } | null> {
+    const context = await this.documentContext(uri);
+    if (!context) return null;
+    // One after the other: the second answers from the analysis the first made.
+    const view = await context.service.fileView(context.fileId, context.profile);
+    const read = await context.service.unitFiles(context.fileId, context.profile);
+    this.reads.set(uri, {
+      service: context.service,
+      fileId: context.fileId,
+      files: new Set(read?.files ?? [context.fileId]),
+      unresolved: (read?.unresolved.length ?? 0) > 0,
+    });
+    return { context, view };
+  }
+
+  /**
+   * The open documents whose analysis a change to the file at `uri` can
+   * change, as their last views read: those that read it. For a .shader
+   * (headers pick their host among the open shaders): every header when it
+   * comes or goes, else the headers analyzed alone, which it may now host.
+   * For a file that came or went (`presence`: created or deleted on disk,
+   * opened or closed), also those with an include that found no file.
+   */
+  reachedBy(uri: string, presence: boolean): string[] {
+    const reached = new Set<string>();
+    for (const { service, fileId } of this.locate(uri)) {
+      for (const [document, read] of this.reads) {
+        if (read.service !== service) continue;
+        const header = !read.fileId.endsWith(".shader");
+        const hostless = header && ![...read.files].some((file) => file.endsWith(".shader"));
+        const host = fileId.endsWith(".shader") && (presence ? header : hostless);
+        if (read.files.has(fileId) || host || (presence && read.unresolved)) reached.add(document);
+      }
+    }
+    return [...reached];
   }
 
   /** What the analysis of an open document read. */
