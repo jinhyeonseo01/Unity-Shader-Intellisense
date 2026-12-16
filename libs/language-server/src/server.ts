@@ -12,19 +12,28 @@ import {
   TextDocuments,
   TextDocumentSyncKind,
   type ClientCapabilities,
+  type TextDocumentIdentifier,
   type WorkspaceFolder,
 } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
+  DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
+  type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
   type ServerStatus,
   type UnityProject,
 } from "./protocol";
-import { ProjectAnalyses } from "./project/project-analyses";
+import { completion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
+import { debugDump } from "./features/debug-dump";
+import { documentSymbols } from "./features/document-symbols";
+import { hover } from "./features/hover";
+import { declaration, definition } from "./features/navigation";
+import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
+import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { findUnityProjects, readUnityProject } from "./project/unity-project";
 
 const connection = createConnection(ProposedFeatures.all);
@@ -111,6 +120,16 @@ function whenAnalyzed(change: (built: ProjectAnalyses) => void): void {
   analyses?.then(change, () => undefined);
 }
 
+// A question about an open document, answered where it is analyzed; `none`
+// for a document in no Unity project. Edits reach the analyses before a
+// question that follows them: both wait on the same promise, in order.
+function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(answer: (context: DocumentContext, params: P) => Promise<R>, none: R) {
+  return async (params: P): Promise<R> => {
+    const context = await (await currentAnalyses()).documentContext(params.textDocument.uri);
+    return context ? answer(context, params) : none;
+  };
+}
+
 connection.onInitialize((params) => {
   const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
   connection.console.info(`Started for ${client} on Node ${process.version}.`);
@@ -120,6 +139,13 @@ connection.onInitialize((params) => {
   return {
     capabilities: {
       textDocumentSync: TextDocumentSyncKind.Incremental,
+      definitionProvider: true,
+      declarationProvider: true,
+      hoverProvider: true,
+      completionProvider: { triggerCharacters: COMPLETION_TRIGGERS },
+      signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
+      documentSymbolProvider: true,
+      semanticTokensProvider: { legend: SEMANTIC_TOKENS_LEGEND, full: true },
       workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
     },
   };
@@ -158,7 +184,20 @@ documents.onDidClose(({ document }) => {
   whenAnalyzed((built) => built.closeDocument(document.uri));
 });
 
+connection.onDefinition(aboutDocument((context, { position }) => definition(context, position), []));
+connection.onDeclaration(aboutDocument((context, { position }) => declaration(context, position), []));
+connection.onHover(aboutDocument((context, { position }) => hover(context, position), null));
+connection.onCompletion(aboutDocument((context, { position }) => completion(context, position), []));
+connection.onSignatureHelp(aboutDocument((context, { position }) => signatureHelp(context, position), null));
+connection.onDocumentSymbol(aboutDocument((context) => documentSymbols(context), []));
+connection.languages.semanticTokens.on(aboutDocument((context) => semanticTokens(context), { data: [] }));
+
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
+
+connection.onRequest(
+  DEBUG_DUMP_REQUEST,
+  async ({ uri }: DebugDumpParams): Promise<string> => debugDump(await currentAnalyses(), await currentProjects(), uri),
+);
 
 connection.onRequest(
   DOCUMENT_ANALYSIS_REQUEST,

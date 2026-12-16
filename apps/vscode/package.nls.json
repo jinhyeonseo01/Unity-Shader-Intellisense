@@ -1,3 +1,5 @@
 {
-  "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders."
+  "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders.",
+  "unityShader.category": "Unity Shader",
+  "unityShader.showAnalysisState.title": "Show Analysis State"
 }

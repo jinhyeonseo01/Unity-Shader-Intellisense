@@ -11,6 +11,10 @@ import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseHlsl } from "../hlsl/parser";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
+import { defineLines } from "./file-view";
+
+// What comes before the name on a `#define` line.
+const DEFINE_HEAD = /^[ \t]*#[ \t]*define[ \t]+/;
 
 export type AnalyzedUnit = {
   result: PreprocessResult;
@@ -192,6 +196,35 @@ export class UnitServices {
     if (hit?.symbol) return [hit.symbol.location];
     const target = this.includeTargetAt(fileId, offset);
     return target ? [{ fileId: target, start: 0, end: 0 }] : [];
+  }
+
+  /**
+   * Every declaration of the name at `offset` in the unit's files, also in
+   * branches this profile skips: a macro's `#define` lines (read from the
+   * text, since skipped branches are not parsed) and every function of the
+   * name, overloads and prototypes. Any other name has its definition only.
+   */
+  declarations(fileId: string, offset: number): Location[] {
+    const hit = this.symbolAt(fileId, offset);
+    const out = new Map<string, Location>();
+    const add = (loc: Location) => out.set(`${loc.fileId}:${loc.start}`, loc);
+    if (hit?.macro) {
+      const name = hit.macro.name;
+      for (const file of this.unit.result.files.values()) {
+        for (const line of defineLines(file, name)) {
+          const start = file.lineStartOffset(line) + DEFINE_HEAD.exec(file.lineText(line))![0].length;
+          add({ fileId: file.fileId, start, end: start + name.length });
+        }
+      }
+      // A keyword's `#pragma`, or a `#define` in a file the unit did not read.
+      if (!hit.macro.predefined) add(hit.macro.location);
+    } else if (hit?.symbol?.kind === "function") {
+      const { name, container } = hit.symbol;
+      for (const s of this.unit.bound.symbols.values()) if (s.kind === "function" && s.name === name && s.container === container) add(s.location);
+    } else {
+      this.definition(fileId, offset).forEach(add);
+    }
+    return [...out.values()];
   }
 
   /** Target file of the `#include` literal (quotes included) at `offset`, if resolved. */

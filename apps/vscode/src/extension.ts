@@ -2,12 +2,14 @@
 // for the shader files VS Code opens, and connects the editor to it. The
 // client's output channel, named after it, shows what the server logs.
 import * as path from "node:path";
-import { commands, type ExtensionContext } from "vscode";
+import { commands, window, workspace, type ExtensionContext } from "vscode";
 import { LanguageClient, TransportKind, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
 import {
+  DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
+  type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
   type ServerStatus,
@@ -29,6 +31,15 @@ export async function activate(context: ExtensionContext): Promise<void> {
   };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
+  context.subscriptions.push(
+    // For a bug report: what the server knows of the active shader file, in an untitled editor.
+    commands.registerCommand("unityShader.showAnalysisState", async () => {
+      const document = window.activeTextEditor?.document;
+      if (!document) return;
+      const content = await languageClient.sendRequest<string>(DEBUG_DUMP_REQUEST, { uri: document.uri.toString() } satisfies DebugDumpParams);
+      await window.showTextDocument(await workspace.openTextDocument({ content }));
+    }),
+  );
   // Not in the command palette: the e2e tests ask through these what the server holds.
   context.subscriptions.push(
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),

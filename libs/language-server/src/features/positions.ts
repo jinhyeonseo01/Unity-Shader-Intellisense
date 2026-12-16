@@ -1,0 +1,26 @@
+// LSP positions are 0-based and the engine's 1-based, both in UTF-16 code
+// units; file ids become the file:// URIs of the disk paths they stand for.
+import { pathToFileURL } from "node:url";
+import type { Location, Position, Range } from "vscode-languageserver/node";
+import type { FileLocation, Position as EnginePosition } from "@clerin/shader-engine/language-service/language-service";
+import type { ProjectFiles } from "../project/project-files";
+
+export const enginePosition = (position: Position): EnginePosition => ({ line: position.line + 1, col: position.character + 1 });
+
+/** A range on one line, from where the engine puts it (`length` UTF-16 code units). */
+export function lspRange(at: { line: number; col: number; length: number }): Range {
+  return { start: { line: at.line - 1, character: at.col - 1 }, end: { line: at.line - 1, character: at.col - 1 + at.length } };
+}
+
+/** The file:// URI of a file id; null for a file with no place on disk (what Unity adds to every pass). */
+export function fileUri(files: ProjectFiles, fileId: string): string | null {
+  const filePath = files.pathOf(fileId);
+  return filePath ? pathToFileURL(filePath).href : null;
+}
+
+export function lspLocations(files: ProjectFiles, found: FileLocation[]): Location[] {
+  return found.flatMap((at) => {
+    const uri = fileUri(files, at.fileId);
+    return uri ? [{ uri, range: lspRange(at) }] : [];
+  });
+}

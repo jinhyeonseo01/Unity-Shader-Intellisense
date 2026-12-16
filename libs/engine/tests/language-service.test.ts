@@ -55,6 +55,8 @@ test("language service: documents answer through their includes", async () => {
   assert.deepEqual(references.locations.map((l) => `${l.fileId}:${l.line}`), [`${LIB_ID}:1`]);
   const rows = await ls.documentSymbols(SHADER_ID, noProfile);
   assert.deepEqual(rows.map((r) => `${r.kind} ${r.name}`), ["subshader SubShader 0", "pass Forward", "function frag"]);
+  // A SubShader and a Pass end just after their closing brace.
+  assert.deepEqual(rows.map((r) => r.end), [{ line: 13, col: 6 }, { line: 12, col: 10 }, undefined]);
   const completion = await ls.completion(SHADER_ID, { line: 10, col: at(SHADER, 10, "Tint").col + 2 }, noProfile);
   assert.ok(completion.some((c) => c.label === "Tint" && c.kind === "function"));
 });
@@ -86,13 +88,17 @@ test("language service: a host file that changed, appeared or went away is read 
     ready: async () => undefined,
   });
   ls.setDocument(SHADER_ID, SHADER, 1);
+  const read = async () => {
+    const { files, unresolved } = (await ls.unitFiles(SHADER_ID, noProfile))!;
+    return { files, unresolved };
+  };
   // A pass also reads the include Unity adds to every program.
   const UNITY_FILE = UNITY_GENERATED_FILE_ID;
-  assert.deepEqual(await ls.unitFiles(SHADER_ID, noProfile), { files: [SHADER_ID, UNITY_FILE], unresolved: ["Lib.hlsl"] });
+  assert.deepEqual(await read(), { files: [SHADER_ID, UNITY_FILE], unresolved: ["Lib.hlsl"] });
 
   disk.set(LIB_ID, "float4 Tint(float x) { return x; }");
   ls.hostFileChanged(LIB_ID);
-  assert.deepEqual(await ls.unitFiles(SHADER_ID, noProfile), { files: [SHADER_ID, UNITY_FILE, LIB_ID], unresolved: [] });
+  assert.deepEqual(await read(), { files: [SHADER_ID, UNITY_FILE, LIB_ID], unresolved: [] });
   assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), [{ fileId: LIB_ID, line: 1, col: 8, length: 4 }]);
 
   disk.set(LIB_ID, "\nfloat4 Tint(float x) { return x; }");
@@ -108,7 +114,7 @@ test("language service: a host file that changed, appeared or went away is read 
 
   disk.delete(LIB_ID);
   ls.hostFileChanged(LIB_ID);
-  assert.deepEqual(await ls.unitFiles(SHADER_ID, noProfile), { files: [SHADER_ID, UNITY_FILE], unresolved: ["Lib.hlsl"] });
+  assert.deepEqual(await read(), { files: [SHADER_ID, UNITY_FILE], unresolved: ["Lib.hlsl"] });
 });
 
 test("language service: a document's file view carries its diagnostics; a package file's does not", async () => {
@@ -133,6 +139,71 @@ test("language service: a .shader document is its own analysis host", async () =
   });
   // A workspace header is analyzed alone, in no host pass.
   assert.equal(await ls.analysisHost(LIB_ID, noProfile), false);
+});
+
+test("language service: a header document is analyzed in the host pass the profile names", async () => {
+  const HOSTS_ID = "Assets/Hosts.shader";
+  const HOSTS = [
+    'Shader "Test/Hosts"', "{", "    SubShader", "    {",
+    "        Pass", "        {", '            Name "ShadowCaster"', "            HLSLPROGRAM", '            #include "Lib.hlsl"', "            ENDHLSL", "        }",
+    "        Pass", "        {", '            Name "ForwardLit"', "            HLSLPROGRAM", "            #define SCALE 2", '            #include "Lib.hlsl"', "            ENDHLSL", "        }",
+    "    }", "}",
+  ].join("\n");
+  const OTHER_ID = "Assets/Other.shader";
+  const LIB = "float Scaled(float x) { return x * SCALE; }";
+  const DISK_ID = "Assets/Disk.shader";
+  const { service: ls } = service({ [DISK_ID]: { text: HOSTS, context: { kind: "own-passes" } } });
+  ls.setDocument(LIB_ID, LIB, 1);
+  ls.setDocument(HOSTS_ID, HOSTS, 1);
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  ls.setDocument(OTHER_ID, SHADER.replace("Lib.hlsl", "Missing.hlsl"), 1);
+  const scale = at(LIB, 1, "SCALE");
+  const defined = [{ fileId: HOSTS_ID, line: 16, col: 21, length: 5 }];
+  assert.deepEqual(await ls.definition(LIB_ID, scale, noProfile), []);
+
+  // Of the passes that include the header, the index's rule picks a Forward one; the shader path breaks the tie.
+  const host = await ls.autoHost(LIB_ID, [SHADER_ID, OTHER_ID, HOSTS_ID]);
+  assert.deepEqual(host, { shader: HOSTS_ID, pass: { subShader: 0, pass: 1 } });
+  assert.deepEqual(await ls.definition(LIB_ID, scale, { keywords: [], host }), defined);
+  assert.deepEqual(await ls.definition(LIB_ID, scale, { keywords: [], host: { shader: HOSTS_ID, pass: null } }), defined);
+  const hosted = await ls.unitFiles(LIB_ID, { keywords: [], host });
+  assert.deepEqual(hosted?.files, [LIB_ID, UNITY_GENERATED_FILE_ID, HOSTS_ID]);
+  // The pass starts with what Unity defines for the platform and the stage.
+  assert.ok(hosted?.injected.some(([name, value]) => name === "SHADER_STAGE_FRAGMENT" && value === "1"));
+
+  // A change to the header reaches the host pass's analysis.
+  ls.setDocument(LIB_ID, `\n${LIB}`, 2);
+  assert.deepEqual(await ls.definition(LIB_ID, { line: 2, col: scale.col }, { keywords: [], host }), defined);
+
+  // A host shader that is not open is read from the host.
+  assert.deepEqual(await ls.definition(LIB_ID, { line: 2, col: scale.col }, { keywords: [], host: { shader: DISK_ID, pass: { subShader: 0, pass: 1 } } }), [
+    { fileId: DISK_ID, line: 16, col: 21, length: 5 },
+  ]);
+
+  // A shader that does not include the header is no host: the header is analyzed alone.
+  assert.equal(await ls.autoHost(LIB_ID, [OTHER_ID]), null);
+  assert.deepEqual(await ls.definition(LIB_ID, { line: 2, col: scale.col }, { keywords: [], host: { shader: OTHER_ID, pass: null } }), []);
+});
+
+test("language service: declarations include the branches the profile skips and every overload", async () => {
+  const LIB = [
+    "#if defined(MOBILE)",
+    "#define REAL half",
+    "#else",
+    "#define REAL float",
+    "#endif",
+    "REAL Scale(REAL x) { return x; }",
+    "float3 Scale(float3 x) { return x; }",
+    "float4 Use() { return Scale(1.0).xxxx + Scale(float3(1, 1, 1)).xyzz; }",
+  ].join("\n");
+  const { service: ls } = service();
+  ls.setDocument(LIB_ID, LIB, 1);
+  const where = (found: { line: number; col: number }[]) => found.map((l) => `${l.line}:${l.col}`);
+  assert.deepEqual(where(await ls.definition(LIB_ID, at(LIB, 6, "REAL"), noProfile)), ["4:9"]);
+  assert.deepEqual(where(await ls.declarations(LIB_ID, at(LIB, 6, "REAL"), noProfile)), ["2:9", "4:9"]);
+  assert.deepEqual(where(await ls.definition(LIB_ID, at(LIB, 8, "Scale"), noProfile)), ["6:6"]);
+  assert.deepEqual(where(await ls.declarations(LIB_ID, at(LIB, 8, "Scale"), noProfile)), ["6:6", "7:8"]);
+  assert.deepEqual(where(await ls.declarations(LIB_ID, at(LIB, 8, "Use"), noProfile)), ["8:8"]);
 });
 
 test("profile: the index answers only the profile it holds", () => {

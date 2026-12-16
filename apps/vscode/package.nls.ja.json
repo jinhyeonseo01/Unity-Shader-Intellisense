@@ -1,3 +1,5 @@
 {
-  "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。"
+  "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。",
+  "unityShader.category": "Unity Shader",
+  "unityShader.showAnalysisState.title": "解析状態を表示"
 }

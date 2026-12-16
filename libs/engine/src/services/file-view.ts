@@ -59,8 +59,8 @@ const inactiveSpanOfRow = ([startLine, startCol, endLine, endCol, macro, defFile
   ({ startLine, startCol, endLine, endCol, macro, definition: defFileId ? { fileId: defFileId, line: defLine } : null, emptyBody: emptyBody === 1, otherLines });
 
 const defineLinesCache = new WeakMap<SourceFile, Map<string, number[]>>();
-/** Lines of `file` that `#define name`. */
-function defineLines(file: SourceFile, name: string): number[] {
+/** Lines of `file` that `#define name`, in any branch. */
+export function defineLines(file: SourceFile, name: string): number[] {
   let byName = defineLinesCache.get(file);
   if (!byName) defineLinesCache.set(file, (byName = new Map()));
   let lines = byName.get(name);

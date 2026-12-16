@@ -41,6 +41,21 @@
           "markdownDescription": "%unityShader.editorPath.description%"
         }
       }
+    },
+    "commands": [
+      {
+        "command": "unityShader.showAnalysisState",
+        "title": "%unityShader.showAnalysisState.title%",
+        "category": "%unityShader.category%"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "unityShader.showAnalysisState",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        }
+      ]
     }
   },
   "files": [

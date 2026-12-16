@@ -20,6 +20,14 @@ export type DocumentAnalysis = {
   unresolved: string[];
 };
 
+/**
+ * Request: the analysis state of a document as text, for a bug report. The
+ * extension's command "Show Analysis State" opens it in an untitled editor.
+ */
+export const DEBUG_DUMP_REQUEST = "unityShader/debugDump";
+
+export type DebugDumpParams = { uri: string };
+
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 

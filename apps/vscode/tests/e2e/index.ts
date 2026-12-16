@@ -4,6 +4,7 @@ import { runRegisteredTests } from "./harness";
 import "./document-sync.test";
 import "./projects.test";
 import "./project-files.test";
+import "./language-features.test";
 
 export function run(): Promise<void> {
   return runRegisteredTests();

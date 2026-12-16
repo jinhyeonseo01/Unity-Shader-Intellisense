@@ -1,3 +1,5 @@
 {
-  "unityShader.editorPath.description": "Папка установки редактора Unity — та, в которой находится `Editor` (Windows, Linux) или `Unity.app` (macOS). Оставьте пустой, чтобы редактор версии каждого проекта искался в папках установки Unity Hub."
+  "unityShader.editorPath.description": "Папка установки редактора Unity — та, в которой находится `Editor` (Windows, Linux) или `Unity.app` (macOS). Оставьте пустой, чтобы редактор версии каждого проекта искался в папках установки Unity Hub.",
+  "unityShader.category": "Unity Shader",
+  "unityShader.showAnalysisState.title": "Показать состояние анализа"
 }

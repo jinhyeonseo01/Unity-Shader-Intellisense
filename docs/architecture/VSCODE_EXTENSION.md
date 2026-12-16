@@ -6,7 +6,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 - 확장(`apps/vscode/src/extension.ts`)은 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
 - 언어는 VS Code에 원래 있는 것을 쓰고 새로 등록하지 않는다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`는 `hlsl`, `.shader`는 `shaderlab`이다.
-- 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의 이동, 호버 같은 LSP 기능은 아직 내지 않는다.
+- 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의·선언 이동, 호버, 완성, 시그니처 도움말, 아웃라인, 시맨틱 토큰을 답한다(§4).
 - LSP 밖 메시지는 `src/protocol.ts`에 있다. 이름과 타입만 있고, 확장도 이 모듈을 가져다 쓴다.
 
 | 메시지 | 내용 |
@@ -14,8 +14,10 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/serverStatus` | 서버가 가진 열린 문서와 각 문서의 마지막 버전 |
 | `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부) |
 | `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
+| `unityShader/debugDump` | 문서 하나(`uri`)의 분석 상태를 적은 글(§4.3) |
 
 - 확장은 세 요청을 명령 팔레트에 없는 명령 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.documentAnalysis`로 내놓는다. e2e 시험이 이 명령을 쓴다.
+- 명령 팔레트의 명령은 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3) 하나다. 제목과 범주는 `package.nls*.json`에 있다.
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
 - 설정은 `unityShader.editorPath` 하나다. Unity 에디터 설치 폴더를 정하고, 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 설명 문구는 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
 
@@ -112,7 +114,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 파일 앞의 BOM은 뗀다. 편집기는 BOM 없이 보이므로 위치가 맞아야 한다.
   - 프로젝트 색인이 아직 없으므로 매크로 선언 위치가 없고, 패키지 파일의 색인 문맥도 없다. 연 패키지 파일은 혼자 분석한다.
 - 두 프로젝트가 함께 쓰는 파일(프로젝트 밖 local 패키지)은 두 서비스 모두에 문서와 변경으로 넘긴다. 질문은 앞 프로젝트가 답한다.
-- 분석은 키워드 없이, 호스트 Pass를 고르지 않고 한다. 렌더링 환경과 미리보기가 생기면 그것을 쓴다.
+- 분석은 키워드 없이 한다. 렌더링 환경과 미리보기가 생기면 그것을 쓴다. 헤더는 옆에 열린 셰이더의 Pass 안에서 분석한다(§4.1).
 - 프로젝트를 아직 읽지 않았으면 문서 이벤트는 버린다. 처음 분석이 필요할 때 프로젝트를 읽고, 그때 열린 문서를 모두 넘긴다.
 
 ### 3.3 열린 문서와 디스크 변경
@@ -124,7 +126,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 열린 문서면 버퍼가 우선이므로 아무것도 하지 않는다.
   - 언어 서비스는 분석 결과를 모두 버린다. 어느 단위가 그 파일을 읽었는지 따지지 않는다.
 - 다른 확장자의 include 파일, 작업 폴더 밖의 파일(에디터 폴더, 프로젝트 밖 local 패키지)은 디스크 변경을 보지 못한다.
-- 분석은 질문이 올 때 한다. 아직 서버가 먼저 보내는 결과(진단 등)가 없어서, 바뀐 파일이 닿는 열린 문서를 골라 다시 분석하지 않는다.
+- 분석은 질문이 올 때 한다. 아직 서버가 먼저 보내는 결과(진단 등)가 없어서, 바뀐 파일이 닿는 열린 문서를 골라 다시 분석하지 않는다. 시맨틱 토큰 새로 고침도 보내지 않으므로, 다른 파일이 바뀌어도 열린 문서의 색은 그 문서를 편집하거나 다시 열 때 바뀐다.
 - 한 번 읽은 파일은 닿는 문서가 없어져도 캐시에 남는다.
 
 ### 3.4 읽기 전용 파일
@@ -137,21 +139,66 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 `**/`로 시작하는 glob은 작업 폴더 밖의 에디터 폴더에도 맞는다. VS Code 1.91(Windows)에서 e2e 시험으로 확인했다. embedded와 local 패키지는 편집할 수 있다.
 
-## 4. 묶기와 시험
+## 4. 언어 기능
+
+코드는 `libs/language-server/src/features/`에 있다. 기능마다 파일 하나다.
+
+### 4.1 질문에 답하는 곳
+
+- 질문은 문서가 든 첫 프로젝트의 언어 서비스가 답한다(`ProjectAnalyses.documentContext`). 프로젝트 밖 문서에는 답이 없다.
+- 편집 알림과 질문은 같은 분석 객체를 순서대로 기다린다. 그래서 질문은 앞선 편집이 들어간 분석에 답한다.
+- 위치는 LSP가 0부터, 엔진이 1부터 센다. 둘 다 UTF-16 단위다(`positions.ts`). 답의 파일 ID는 디스크 경로의 `file://` URI로 바꾼다. 디스크에 없는 파일(Unity가 모든 Pass에 넣는 `<unity>/...`)을 가리키는 답은 뺀다.
+- 헤더(`.shader`가 아닌 문서)는 옆에 열린 `.shader` 문서의 Pass 안에서 분석한다.
+  - 후보는 그 헤더를 include하는 Pass다. include는 키워드 없이 읽는다.
+  - 고르는 규칙은 색인과 같다(엔진 `autoHost`, ANALYSIS_AND_INDEX.md §2): 내장 헤더의 분석 호스트, Lit의 ForwardLit, 이름에 Forward가 든 Pass, 단위 파일이 적은 Pass, 셰이더 경로 순.
+  - Pass 안에서 분석하면 셰이더가 include 앞에 둔 `#define`과 그 Pass의 주입 define이 헤더에도 보인다.
+  - include하는 셰이더가 열려 있지 않으면 헤더 혼자 분석한다. 셰이더를 닫으면 다시 혼자다. 닫힌 셰이더는 프로젝트 색인이 생겨야 후보가 된다.
+  - 문서가 바뀔 때마다 후보 Pass의 include를 다시 읽는다(Pass마다 전처리 한 번).
+
+### 4.2 기능
+
+| LSP | 답 |
+|---|---|
+| `textDocument/definition` | 지금 프로필에서 그 자리가 쓰는 정의 하나: 호출이 고른 오버로드, 효과 있는 `#define`, include 대상 파일 |
+| `textDocument/declaration` | 그 이름의 선언 전부(엔진 `declarations`): 단위가 읽은 파일의 `#define` 줄(꺼진 갈래 포함), 같은 이름의 함수(오버로드와 프로토타입). 꺼진 갈래 안의 함수는 파싱하지 않아 빠진다 |
+| `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름(레지스트리와 builtin은 lock 버전도), 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
+| `textDocument/completion` | 엔진의 완성(위치 문맥과 스코프 트리, ANALYSIS_AND_INDEX.md §2): 항목 종류, `detail`(타입이나 시그니처), `sortText`(가까운 이름 먼저). 엔진은 입력한 글자가 순서대로 든 이름을 모두 주므로, 이어서 입력하면 VS Code가 그 안에서 거른다. 트리거 문자는 `.` |
+| `textDocument/signatureHelp` | 둘러싼 호출의 오버로드, 고른 오버로드와 지금 인자. 오버로드마다 선언 위 주석과 위치. 트리거 문자는 `(`, `,` |
+| `textDocument/documentSymbol` | `.shader`의 SubShader·Pass와 파일이 분석되는 모든 단위의 최상위 선언·매크로. 선언은 그 자리를 품은 SubShader나 Pass 아래에 놓여 빵부스러기가 `SubShader 0 › ForwardLit › frag`가 된다. SubShader·Pass의 범위는 블록 전체(엔진 아웃라인 행의 `end`), 선언의 범위는 이름이다 |
+| `textDocument/semanticTokens/full` | 엔진 파일 뷰의 토큰([HIGHLIGHTING.md](HIGHLIGHTING.md)). 범례는 엔진 `SEMANTIC_LEGEND` 그대로다. 확장이 수정자 `inactive`·`disabled`를 등록하지 않아서 테마는 이 둘을 모른다 |
+
+- 호버와 시그니처 도움말에는 서버가 쓴 문장이 없다. 코드, 파일 이름, 소스의 주석만 있다. 서버가 편집기 언어로 문구를 번역하지 않기 때문이다. 그래서 사이트 호버의 안내(이 프로필에서 꺼진 매크로, 펼치지 않는 매크로 본문의 이름, 오버로드 수, 버려진 매크로 인자)는 아직 없다.
+
+### 4.3 분석 상태 보기
+
+- "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`)는 `hlsl`·`shaderlab` 편집기에서 명령 팔레트에 나온다. 활성 파일의 `unityShader/debugDump`를 받아 제목 없는 편집기에 연다. 버그 보고에 붙이는 용도다.
+- 내용은 로그처럼 영어로 쓴다(`debug-dump.ts`):
+  - 문서 URI, Node 버전과 OS
+  - 프로젝트 루트, 에디터 버전과 폴더, 패키지(이름, lock 버전, source, 읽기 전용, 폴더)
+  - 파일 ID, 호스트(셰이더, SubShader, Pass), 키워드
+  - 주입 매크로와 값(엔진 `unitFiles`의 `injected`)
+  - 읽은 파일과 디스크 경로, 찾지 못한 include
+  - 아웃라인, 진단
+- 프로젝트 밖 파일이면 그렇다고 적고, 찾은 프로젝트 루트를 적는다.
+
+## 5. 묶기와 시험
 
 - `apps/vscode/scripts/build.mjs`는 esbuild로 확장, 서버, e2e 시험을 각각 CJS 파일 하나로 묶는다. 대상은 node20이고 `vscode` 모듈만 밖에 둔다.
 - `apps/vscode/scripts/package.mjs`는 VSIX 파일 목록이 예상과 다르면 실패하고, 같으면 `out/`에 VSIX를 만든다.
   - 예상 목록은 17개 파일이다: LICENSE, README, package.json, package.nls 10개, dist 2개. `node_modules`는 들어가지 않는다.
-  - 크기는 약 284KB다. 압축 전 크기는 `dist/extension.js` 980KB, `dist/server.js` 838KB(분석 엔진 포함)이고, 축소하지 않는다.
+  - 크기는 약 289KB다. 압축 전 크기는 `dist/extension.js` 981KB, `dist/server.js` 853KB(분석 엔진 포함)이고, 축소하지 않는다.
 - 단위 시험은 `libs/language-server/tests/`에 있고 `pnpm test:server`로 돌린다. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다.
 - e2e 시험은 `apps/vscode/tests/e2e/`에 있다.
   - VSIX를 VS Code 1.91의 새 프로필에 설치한다.
-  - `fixtures/basic`의 복사본을 연다. 시험이 파일을 고칠 수 있기 때문이다.
+  - `fixtures/basic`의 복사본을 연다. 시험이 파일을 고칠 수 있기 때문이다. 언어 기능 시험은 Pass 둘이 include하는 `Features.shader`와 `Features.hlsl`을 쓴다.
   - 확인하는 것:
     - 문서 동기화, 프로젝트 찾기, lock이 바뀌면 다시 읽기, `unityShader.editorPath`를 바꾸면 그 에디터 폴더 쓰기
     - 저장하지 않은 헤더 수정이 그 헤더를 include하는 셰이더의 분석에 들어가고, 닫으면 디스크로 돌아가기
     - 디스크에서 헤더를 만들고 고치고 이름을 바꾸고 지우면 셰이더의 분석이 따라가기
     - 이름만 쓴 include(`UnityCG.cginc`)가 에디터의 CGIncludes에서 찾아지기
     - PackageCache와 작업 폴더 밖 에디터 폴더의 파일이 읽기 전용으로 열리고, 프로젝트 파일은 편집되기
+    - 정의(호출이 고른 오버로드, 패키지 파일, 헤더에서 호스트 Pass의 `#define`)와 선언(오버로드 둘, 갈래마다의 `#define`)
+    - 호버(코드 블록, 주석, 위치 링크, 다른 오버로드, 패키지 이름), 완성(멤버와 보이는 이름), 시그니처 도움말, Pass 아래로 중첩한 아웃라인
+    - 시맨틱 토큰(헤더에서 호스트 Pass가 정한 매크로 포함), 분석 상태 보기
   - 시험마다 확장을 직접 켜므로 앞 시험에 기대지 않는다.
 - `pnpm verify:vscode`는 test:server → build → package → e2e 순서로 돌고, `pnpm verify`의 마지막 단계다.
