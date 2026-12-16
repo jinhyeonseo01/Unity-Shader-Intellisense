@@ -6,6 +6,20 @@ export const SERVER_STATUS_REQUEST = "unityShader/serverStatus";
 
 export type ServerStatus = { documents: { uri: string; version: number }[] };
 
+/** Request: what the analysis of an open document read. The e2e tests ask it; the analysis state dump will show it. */
+export const DOCUMENT_ANALYSIS_REQUEST = "unityShader/documentAnalysis";
+
+export type DocumentAnalysisParams = { uri: string };
+
+export type DocumentAnalysis = {
+  /** The document's file id (Unity's logical path), or null when it is in no Unity project. */
+  fileId: string | null;
+  /** The file ids its analysis read, the document first. */
+  files: string[];
+  /** Include literals that found no file. */
+  unresolved: string[];
+};
+
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 

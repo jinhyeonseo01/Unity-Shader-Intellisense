@@ -23,6 +23,15 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
+    "configurationDefaults": {
+      "files.readonlyInclude": {
+        "**/Library/PackageCache/**": true,
+        "**/Editor/Data/Resources/CGIncludes/**": true,
+        "**/Editor/Data/Resources/PackageManager/BuiltInPackages/**": true,
+        "**/Unity.app/Contents/Resources/CGIncludes/**": true,
+        "**/Unity.app/Contents/Resources/PackageManager/BuiltInPackages/**": true
+      }
+    },
     "configuration": {
       "properties": {
         "unityShader.editorPath": {

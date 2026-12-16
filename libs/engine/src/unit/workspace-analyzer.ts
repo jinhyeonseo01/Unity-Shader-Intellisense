@@ -47,7 +47,7 @@ export class WorkspaceAnalyzer {
     this.files.set(fileId, new SourceFile(fileId, text));
   }
 
-  /** Forget a workspace file (deleted or renamed); the next analysis fetches it again. */
+  /** Forget a file (closed, changed on disk, deleted or renamed); the next analysis fetches it again. */
   removeDocument(fileId: string): void {
     this.overlays.delete(fileId);
     this.files.delete(fileId);

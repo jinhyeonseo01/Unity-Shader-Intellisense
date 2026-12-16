@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { UnityProject } from "@clerin/shader-language-server/protocol";
-import { activateExtension, workspaceFolder } from "./extension";
+import { activateExtension, fakeUnityEditor, workspaceFolder } from "./extension";
 import { test, waitFor } from "./harness";
 
 const projects = () => vscode.commands.executeCommand<UnityProject[]>("unityShader.projects");
@@ -50,11 +50,8 @@ test("the server reads the project again when Unity rewrites its lock", async ()
 
 test("the server uses the editor folder set in unityShader.editorPath", async () => {
   await activateExtension();
-  // The server takes a folder as an editor when it holds the editor's Resources folder.
-  const editor = vscode.Uri.joinPath(workspaceFolder().uri, "..", "Unity 6000.7.0f1");
-  const resources = process.platform === "darwin" ? ["Unity.app", "Contents", "Resources"] : ["Editor", "Data", "Resources"];
-  await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(editor, ...resources));
-  await vscode.workspace.getConfiguration("unityShader").update("editorPath", editor.fsPath, vscode.ConfigurationTarget.Workspace);
+  const editor = await fakeUnityEditor();
+  await vscode.workspace.getConfiguration("unityShader").update("editorPath", editor.folder.fsPath, vscode.ConfigurationTarget.Workspace);
 
-  await waitFor(projects, ([project]) => project?.editorPath === editor.fsPath, "the server uses the editor from the setting");
+  await waitFor(projects, ([project]) => project?.editorPath === editor.folder.fsPath, "the server uses the editor from the setting");
 });

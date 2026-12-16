@@ -58,7 +58,7 @@
 
 **읽기 전용 패키지의 UX**:
 - PackageCache와 에디터 `BuiltInPackages`의 파일은 실제 파일 그대로 연다. 가상 문서(`unity-package:` 같은 스킴)로 열면 git·검색·다른 확장이 보는 경로와 달라진다.
-- 확장이 `contributes.configurationDefaults`로 `files.readonlyInclude`에 두 위치의 glob을 넣어, VS Code가 읽기 전용으로 표시하고 편집을 막는다. 객체 설정이라 사용자가 적은 값과 합쳐진다. 서버는 이 파일들의 진단을 억제한다.
+- 확장이 `contributes.configurationDefaults`로 `files.readonlyInclude`에 두 위치의 glob을 넣어, VS Code가 읽기 전용으로 표시하고 편집을 막는다. 객체 설정이라 사용자가 적은 값과 합쳐진다. `**/`로 시작하는 glob이 작업 폴더 밖의 에디터 폴더에도 맞는다(VS Code 1.91, Windows, e2e 시험으로 확인). 서버는 이 파일들의 진단을 억제한다.
 - 1.91에는 읽기 전용 안내 문구를 바꾸는 API가 없다. "Package Manager에서 이 패키지를 프로젝트로 가져오면(embedded) 편집할 수 있다"는 안내를 어디에 보일지는 10에서 정한다.
 - 가져온 뒤에는 lock이 바뀌므로 §1의 재읽기로 embedded 사본으로 바뀐다.
 

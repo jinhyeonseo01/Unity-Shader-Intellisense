@@ -18,3 +18,14 @@ export function workspaceFolder(): vscode.WorkspaceFolder {
   assert.ok(folder, "the fixture project is open");
   return folder;
 }
+
+/**
+ * An editor install folder beside the project, outside the workspace, as the
+ * server takes one: it holds the editor's Resources folder. Created if missing.
+ */
+export async function fakeUnityEditor(): Promise<{ folder: vscode.Uri; resources: vscode.Uri }> {
+  const folder = vscode.Uri.joinPath(workspaceFolder().uri, "..", "Unity 6000.7.0f1");
+  const resources = vscode.Uri.joinPath(folder, ...(process.platform === "darwin" ? ["Unity.app", "Contents", "Resources"] : ["Editor", "Data", "Resources"]));
+  await vscode.workspace.fs.createDirectory(resources);
+  return { folder, resources };
+}

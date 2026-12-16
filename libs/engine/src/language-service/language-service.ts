@@ -36,6 +36,7 @@ export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | n
 export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
+export type UnitFiles = { files: string[]; unresolved: string[] };
 export type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
 export type KeywordContext = { keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] };
 export type HostChoice = PassId & { label: string };
@@ -86,12 +87,24 @@ export class LanguageService {
     this.units.clear();
   }
 
-  /** Close a document that was deleted or renamed. */
+  /** Close a document. The next analysis reads the file from the host, if it is still there. */
   removeDocument(fileId: string): void {
     if (!this.documents.delete(fileId)) return;
     this.analyzer.removeDocument(fileId);
     this.programs.delete(fileId);
     this.units.clear();
+  }
+
+  /**
+   * A file the host serves changed, appeared or went away: analyses read it
+   * again, and an include that found no file looks again. A document keeps
+   * its text: the editor's buffer stands over the file.
+   */
+  hostFileChanged(fileId: string): void {
+    if (this.documents.has(fileId)) return;
+    this.analyzer.removeDocument(fileId);
+    this.units.clear();
+    this.packageUnits.clear();
   }
 
   // ---- position queries ----
@@ -159,6 +172,19 @@ export class LanguageService {
     const seen = new Set<string>();
     for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
     return { ...view, diagnostics };
+  }
+
+  /** What the file's units read: their files, the file first, and the include literals that found no file. Null: a package file the index does not know. */
+  async unitFiles(fileId: string, profile: QueryProfile): Promise<UnitFiles | null> {
+    const units = await this.unitsOf(fileId, profile);
+    if (!units) return null;
+    const files = new Set([fileId]);
+    const unresolved = new Set<string>();
+    for (const unit of units) {
+      for (const id of unit.unit.result.files.keys()) files.add(id);
+      for (const include of unit.unit.result.includes) if (include.targetFileId === null) unresolved.add(include.literal);
+    }
+    return { files: [...files], unresolved: [...unresolved] };
   }
 
   // Keywords the file's units declare (`#pragma multi_compile*`,

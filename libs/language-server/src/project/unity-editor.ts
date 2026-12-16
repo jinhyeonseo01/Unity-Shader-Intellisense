@@ -14,6 +14,11 @@ function editorResourcesFolder(editor: string, platform: NodeJS.Platform): strin
     : path.join(editor, "Editor", "Data", "Resources");
 }
 
+/** The editor's built-in CGIncludes (UnityCG.cginc ...), which Unity searches for includes it finds nowhere else. */
+export function builtInIncludesFolder(editor: string, platform: NodeJS.Platform): string {
+  return path.join(editorResourcesFolder(editor, platform), "CGIncludes");
+}
+
 /** The editor's copies of its built-in packages, one folder per package name. */
 export function builtInPackagesFolder(editor: string, platform: NodeJS.Platform): string {
   return path.join(editorResourcesFolder(editor, platform), "PackageManager", "BuiltInPackages");

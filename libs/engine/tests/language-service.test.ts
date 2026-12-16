@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { LanguageService, type LanguageServiceHost } from "../src/language-service/language-service";
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
+import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
 
 const SHADER = [
   'Shader "Test/Main"',
@@ -72,6 +73,42 @@ test("language service: a change to an included document reaches the documents i
   assert.equal((await ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile))?.title, "half4 Tint(half x)");
   ls.removeDocument(LIB_ID);
   assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), []);
+});
+
+test("language service: a host file that changed, appeared or went away is read again", async () => {
+  // The project's files on disk, which the test changes between queries.
+  const disk = new Map<string, string>();
+  const ls = new LanguageService({
+    fetchSource: async (fileId) => disk.get(fileId) ?? null,
+    exists: (fileId) => disk.has(fileId),
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => undefined,
+  });
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  // A pass also reads the include Unity adds to every program.
+  const UNITY_FILE = UNITY_GENERATED_FILE_ID;
+  assert.deepEqual(await ls.unitFiles(SHADER_ID, noProfile), { files: [SHADER_ID, UNITY_FILE], unresolved: ["Lib.hlsl"] });
+
+  disk.set(LIB_ID, "float4 Tint(float x) { return x; }");
+  ls.hostFileChanged(LIB_ID);
+  assert.deepEqual(await ls.unitFiles(SHADER_ID, noProfile), { files: [SHADER_ID, UNITY_FILE, LIB_ID], unresolved: [] });
+  assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), [{ fileId: LIB_ID, line: 1, col: 8, length: 4 }]);
+
+  disk.set(LIB_ID, "\nfloat4 Tint(float x) { return x; }");
+  ls.hostFileChanged(LIB_ID);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), [{ fileId: LIB_ID, line: 2, col: 8, length: 4 }]);
+
+  // An open document stands over the file until it is closed.
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  ls.hostFileChanged(LIB_ID);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), [{ fileId: LIB_ID, line: 1, col: 8, length: 4 }]);
+  ls.removeDocument(LIB_ID);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), [{ fileId: LIB_ID, line: 2, col: 8, length: 4 }]);
+
+  disk.delete(LIB_ID);
+  ls.hostFileChanged(LIB_ID);
+  assert.deepEqual(await ls.unitFiles(SHADER_ID, noProfile), { files: [SHADER_ID, UNITY_FILE], unresolved: ["Lib.hlsl"] });
 });
 
 test("language service: a document's file view carries its diagnostics; a package file's does not", async () => {
