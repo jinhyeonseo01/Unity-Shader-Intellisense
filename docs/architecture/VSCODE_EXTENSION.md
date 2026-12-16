@@ -102,7 +102,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 플랫폼(`editor-platform.ts`)은 에디터가 그리는 그래픽 API다. Scene·Game 뷰가 그 API로 셰이더를 컴파일하기 때문이다.
   - 설정 `unityShader.platform`이 플랫폼 ID면 그것이다(출처 `setting`). 이때 Player 설정은 읽지 않는다.
   - `auto`면 `ProjectSettings/ProjectSettings.asset`의 `m_BuildTargetGraphicsAPIs`에서 에디터 OS의 목록(`WindowsStandaloneSupport`, `MacStandaloneSupport`, `LinuxStandaloneSupport`)을 본다. Auto Graphics API가 꺼져 있으면(`m_Automatic: 0`) 목록에서 엔진에 플랫폼이 있는 첫 API다(출처 `player-settings`). `m_APIs`는 `GraphicsDeviceType` 값을 32비트 리틀 엔디언 16진수로 이어 쓴 것이고, 새 에디터는 끝에 형식 글자(`i`)를 붙인다.
-  - 켜져 있거나 목록이 없으면 에디터가 스스로 고르는 API다(출처 `editor-default`): Windows는 Unity 6.1부터 d3d12, 그 전은 d3d11, macOS는 metal-macos, Linux는 glcore-linux. 버전을 못 읽으면 새 버전으로 본다.
+  - 켜져 있거나 목록이 없으면 에디터가 스스로 고르는 API다(출처 `editor-default`): Windows는 d3d12(Unity 6.1부터의 기본이라 확장이 지원하는 6000.7 이상은 모두 그렇다), macOS는 metal-macos, Linux는 glcore-linux.
   - 근거: Unity 매뉴얼("Configure graphics APIs")은 에디터가 자기 OS 설정의 목록 첫 API를 쓰고, 다른 플랫폼의 목록은 빌드에만 쓴다고 한다. 에디터 로그로 잰 것도 같다: Windows 목록을 `[D3D11, D3D12]`로 정한 6000.6 프로젝트는 Direct3D 11로, Windows 목록이 없는 6000.6 프로젝트는 Direct3D 12로 그렸다. "What's new in Unity 6.1"은 새 Windows 프로젝트의 기본이 DirectX 12라고 한다. Linux는 오라클 프로젝트(6000.7)의 자동 목록이 OpenGL Core가 먼저이고, 매뉴얼은 Vulkan이 기본인 곳을 Android로만 적는다.
   - 활성 빌드 타깃은 쓰지 않는다. 에디터의 API를 바꾸지 않고, Unity는 그것을 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, `BuildProfileContext.asset`)에 둔다. 그래픽 하드웨어가 첫 API를 못 쓰면 Unity는 다음 API로 넘어가지만 서버는 알 수 없다. 명령줄 `-force-d3d11` 같은 강제도 모른다.
   - Player 설정 파일이 텍스트가 아니면 에디터가 고르는 API다. 그때는 다른 설정 파일도 텍스트가 아니라 알림이 나온다.

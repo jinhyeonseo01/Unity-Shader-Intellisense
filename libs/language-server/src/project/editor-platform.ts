@@ -2,8 +2,8 @@
 // Unity editor draws with, because the Scene and Game views compile shaders
 // for it. The editor takes the first API of its own OS's list in Player
 // settings (`m_BuildTargetGraphicsAPIs` of ProjectSettings.asset); with Auto
-// Graphics API on, or no list, it picks one by its version and OS. The active
-// build target does not change it: only the settings of the editor's OS do.
+// Graphics API on, or no list, it picks one for its OS. The active build
+// target does not change it: only the settings of the editor's OS do.
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectPlatform } from "../protocol";
 import { isMap, type YamlMap } from "./unity-yaml";
@@ -23,13 +23,12 @@ const EDITOR_APIS: Partial<Record<NodeJS.Platform, { list: string; platforms: Re
  */
 export function projectPlatform(
   setting: string,
-  editorVersion: string | null,
   os: NodeJS.Platform,
   playerSettings: () => YamlMap | undefined,
 ): ProjectPlatform {
   if (UNITY_PLATFORM_IDS.includes(setting)) return { id: setting, source: "setting" };
   const listed = playerSettingsPlatform(playerSettings(), os);
-  return listed ? { id: listed, source: "player-settings" } : { id: editorDefault(editorVersion, os), source: "editor-default" };
+  return listed ? { id: listed, source: "player-settings" } : { id: editorDefault(os), source: "editor-default" };
 }
 
 // The first API of the OS's list the engine has a platform for; null with
@@ -45,12 +44,11 @@ function playerSettingsPlatform(playerSettings: YamlMap | undefined, os: NodeJS.
   return apis.map((api) => editor.platforms[api]).find((platform) => platform !== undefined) ?? null;
 }
 
-// Unity's own pick: Direct3D 12 on Windows from Unity 6.1 and Direct3D 11
-// before, Metal on macOS, OpenGL Core on Linux (Vulkan is the default only on
-// Android). An editor version that cannot be read is taken as a new one.
-function editorDefault(editorVersion: string | null, os: NodeJS.Platform): string {
+// Unity's own pick: Direct3D 12 on Windows (from Unity 6.1; the extension
+// supports Unity 6000.7 and later), Metal on macOS, OpenGL Core on Linux
+// (Vulkan is the default only on Android).
+function editorDefault(os: NodeJS.Platform): string {
   if (os === "darwin") return "metal-macos";
   if (os === "linux") return "glcore-linux";
-  const [major, minor] = (/^(\d+)\.(\d+)/.exec(editorVersion ?? "")?.slice(1) ?? []).map(Number);
-  return major !== undefined && (major < 6000 || (major === 6000 && minor < 1)) ? "d3d11" : "d3d12";
+  return "d3d12";
 }

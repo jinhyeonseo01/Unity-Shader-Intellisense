@@ -46,7 +46,7 @@ Unity Shader IntelliSense는 셰이더를 Unity가 컴파일하는 방식 그대
 |---|---|---|
 | **쓰임** | Unity 셰이더 소스를 읽고 배운다 | 내 Unity 프로젝트에서 셰이더를 쓴다 |
 | **어디서** | 브라우저, 설치 없음 | VS Code(Marketplace, Open VSX)와 그 밖의 LSP 에디터 |
-| **Unity 버전** | 최신: Unity 6000.7, URP·Core 17.7.0 | 프로젝트가 쓰는 버전 |
+| **Unity 버전** | 최신: Unity 6000.7, URP·Core 17.7.0 | 프로젝트가 쓰는 버전(6000.7부터) |
 | **키워드** | 직접 고른다: 머티리얼 프리셋, 렌더링 환경 | 프로젝트에서 읽고, 그 위에서 미리보기 |
 | **받기** | [uslearn.clerindev.com](https://uslearn.clerindev.com/ko/) | [설치](#설치) 🚧 *아직 출시 전* |
 
@@ -232,13 +232,11 @@ https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridg
 
 <br />
 
-| 지원 | Unity | 되는 것 |
-|---|---|---|
-| 1등급 | 최신 Unity 6 정식판과 최신 LTS 🚧 *버전은 출시 때* | 전부: 그 Unity 버전에서 잰 define, 렌더링 환경 모델 전체 |
-| 2등급 | 그 밖의 Unity 6, 2022.3 LTS | 정의, hover, 자동 완성, 흐리게. define은 가장 가까운 실측 버전. 모델이 모르는 설정은 뺀다 |
-| 지원 밖 | 그 이전 | 동작은 하지만 정확도를 보장하지 않음 |
+Unity 6000.7과 그 뒤 버전. 새 Unity 버전이 나오면 재서 더합니다: Unity가 넣는 define과 렌더링 환경이 읽는 URP 설정.
 
-Unity 브리지가 있으면 등급과 상관없이 내 에디터에서 define을 직접 받습니다.
+6000.7보다 오래된 버전은 지원하지 않습니다. 프로젝트는 열리지만 Unity 6000.7로 보고 분석합니다.
+
+Unity 브리지가 있으면 내 에디터에서 define을 직접 받습니다.
 
 </details>
 

@@ -242,9 +242,9 @@ export function environmentKeywords(environment: RenderingEnvironment, platform:
 
 /**
  * What decides a project's platform: `unityShader.platform` (a platform id or
- * `auto`), the project's editor version and the OS the editor runs on.
+ * `auto`) and the OS the editor runs on.
  */
-export type PlatformChoice = { setting: string; editorVersion: string | null; os: NodeJS.Platform };
+export type PlatformChoice = { setting: string; os: NodeJS.Platform };
 
 /**
  * What the server analyzes a project's files under: the environment of the
@@ -256,7 +256,7 @@ export function readProjectRendering(root: string, packages: readonly { name: st
   const reader = new ProjectReader(root);
   // A Player settings file that is not text leaves the editor's own pick; the
   // other settings files are then not text either, and their notice says so.
-  const platform = projectPlatform(choice.setting, choice.editorVersion, choice.os, () => {
+  const platform = projectPlatform(choice.setting, choice.os, () => {
     try {
       return reader.objects("ProjectSettings/ProjectSettings.asset")?.[0]?.fields;
     } catch (error) {

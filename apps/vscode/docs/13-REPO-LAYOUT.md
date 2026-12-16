@@ -103,7 +103,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 - **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
-- **README의 🚧**: 저장소 README(영어와 번역 3개)는 확장이 나온 것처럼 쓰여 있다. 첫 출시 때 🚧 표시(설치 링크, 확장 ID, 최소 VS Code 버전, 1등급 Unity 버전, 스크린샷과 애니메이션, 설정·명령 이름, 확장 개발 명령, npm 패키지 이름)를 채우고, "in development" 배지를 Marketplace·Open VSX 배지로 바꾼다. 바뀐 계획이 있으면 README도 같이 고친다.
+- **README의 🚧**: 저장소 README(영어와 번역 3개)는 확장이 나온 것처럼 쓰여 있다. 첫 출시 때 🚧 표시(설치 링크, 확장 ID, 최소 VS Code 버전, 스크린샷과 애니메이션, 설정·명령 이름, 확장 개발 명령, npm 패키지 이름)를 채우고, "in development" 배지를 Marketplace·Open VSX 배지로 바꾼다. 바뀐 계획이 있으면 README도 같이 고친다.
 
 ## 7. 라이선스와 배포물
 

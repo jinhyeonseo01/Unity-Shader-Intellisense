@@ -22,7 +22,7 @@ const UNITY = JSON.parse(fs.readFileSync(`${FIXTURE}.unity.json`, "utf8")) as {
 
 const URP = [{ name: "com.unity.render-pipelines.universal" }];
 // The platform as a Windows editor of 6000.7 picks it for a project with no Player settings.
-const AUTO = { setting: "auto", editorVersion: "6000.7.0f1", os: "win32" as const };
+const AUTO = { setting: "auto", os: "win32" as const };
 
 test("each quality level reads as Unity reads it", () => {
   assert.equal(UNITY.length, 5);

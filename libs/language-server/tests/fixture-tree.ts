@@ -45,7 +45,7 @@ export function testProject(t: TestContext, files: Record<string, string>, packa
   const root = fixtureTree(t, { ...unityProject("Project"), ...files });
   const projectRoot = path.join(root, "Project");
   const editorVersion = "6000.7.0f1";
-  const rendering = readProjectRendering(projectRoot, packages, { setting: platform, editorVersion, os: "win32" });
+  const rendering = readProjectRendering(projectRoot, packages, { setting: platform, os: "win32" });
   return { root: projectRoot, editorVersion, editorPath: null, packages, rendering };
 }
 

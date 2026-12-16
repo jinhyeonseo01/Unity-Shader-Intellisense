@@ -88,6 +88,6 @@ export function readUnityProject(root: string, options: ProjectOptions, host: Ho
   const editorVersion = readEditorVersion(root);
   const editorPath = findUnityEditor(editorVersion, options.editorPath, host);
   const packages = readPackages(root, editorPath, host.platform);
-  const rendering = readProjectRendering(root, packages, { setting: options.platform, editorVersion, os: host.platform });
+  const rendering = readProjectRendering(root, packages, { setting: options.platform, os: host.platform });
   return { root, editorVersion, editorPath, packages, rendering };
 }

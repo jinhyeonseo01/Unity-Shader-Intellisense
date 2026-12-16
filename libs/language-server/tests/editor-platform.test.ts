@@ -22,12 +22,12 @@ const noFile = () => undefined;
 
 test("the setting names the platform, without reading Player settings", () => {
   const unread = () => assert.fail("Player settings were read");
-  assert.deepEqual(projectPlatform("metal-ios", "6000.7.0f1", "win32", unread), { id: "metal-ios", source: "setting" });
-  assert.deepEqual(projectPlatform("not-a-platform", "6000.7.0f1", "win32", noFile), { id: "d3d12", source: "editor-default" });
+  assert.deepEqual(projectPlatform("metal-ios", "win32", unread), { id: "metal-ios", source: "setting" });
+  assert.deepEqual(projectPlatform("not-a-platform", "win32", noFile), { id: "d3d12", source: "editor-default" });
 });
 
 test("with Auto Graphics API off, the editor draws with the first API of its OS's list that it can", () => {
-  const listed = (os: NodeJS.Platform, lists: Parameters<typeof playerSettings>[0]) => projectPlatform("auto", "6000.7.0f1", os, read(lists));
+  const listed = (os: NodeJS.Platform, lists: Parameters<typeof playerSettings>[0]) => projectPlatform("auto", os, read(lists));
   assert.deepEqual(listed("win32", [["WindowsStandaloneSupport", "0200000012000000", 0]]), { id: "d3d11", source: "player-settings" });
   assert.deepEqual(listed("win32", [["WindowsStandaloneSupport", "1200000002000000i", 0]]).id, "d3d12");
   assert.deepEqual(listed("win32", [["WindowsStandaloneSupport", "1500000002000000", 0]]).id, "vulkan-windows");
@@ -39,15 +39,12 @@ test("with Auto Graphics API off, the editor draws with the first API of its OS'
   assert.deepEqual(listed("win32", [["AndroidPlayer", "0b000000", 0], ["LinuxStandaloneSupport", "15000000", 0]]), { id: "d3d12", source: "editor-default" });
 });
 
-test("with Auto Graphics API on, or no list, the editor picks by its version and OS", () => {
+test("with Auto Graphics API on, or no list, the editor picks for its OS", () => {
   const auto = [["WindowsStandaloneSupport", "0200000012000000", 1]] satisfies Parameters<typeof playerSettings>[0];
-  assert.deepEqual(projectPlatform("auto", "6000.7.0f1", "win32", read(auto)), { id: "d3d12", source: "editor-default" });
-  assert.equal(projectPlatform("auto", "6000.1.0f1", "win32", noFile).id, "d3d12");
-  assert.equal(projectPlatform("auto", "6000.0.64f1", "win32", noFile).id, "d3d11");
-  assert.equal(projectPlatform("auto", "2022.3.62f1", "win32", noFile).id, "d3d11");
-  assert.equal(projectPlatform("auto", null, "win32", noFile).id, "d3d12");
-  assert.equal(projectPlatform("auto", "2022.3.62f1", "darwin", noFile).id, "metal-macos");
-  assert.equal(projectPlatform("auto", "6000.7.0f1", "linux", noFile).id, "glcore-linux");
+  assert.deepEqual(projectPlatform("auto", "win32", read(auto)), { id: "d3d12", source: "editor-default" });
+  assert.equal(projectPlatform("auto", "win32", noFile).id, "d3d12");
+  assert.equal(projectPlatform("auto", "darwin", noFile).id, "metal-macos");
+  assert.equal(projectPlatform("auto", "linux", noFile).id, "glcore-linux");
 });
 
 test("shaders are analyzed for the project's platform, and Player settings are read again when they change", async (t) => {
