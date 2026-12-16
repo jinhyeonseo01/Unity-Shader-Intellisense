@@ -98,7 +98,6 @@
 
 1a~1f에서 남긴 것:
 
-- 헤더 호스트의 갱신 누락(1i 전): 열린 헤더 H가 열린 셰이더 A의 Pass에서 분석되는 중에, 열린 셰이더 B를 고쳐 B가 H를 새로 include하면 자동 Pass 규칙이 B의 Pass를 고를 수 있다. 그런데 H는 B를 읽은 적이 없어서 `ProjectAnalyses.reachedBy`가 H에 닿지 않고, H를 고치거나 셰이더를 열고 닫을 때까지 A의 분석을 보인다. `.shader`의 뷰를 새로 만들었을 때 그 분석이 새로 읽은 열린 헤더에도 뷰를 보내고, 서버 단위 시험에 이 경우를 더한다. B가 H의 include를 지우는 경우는 H가 B를 읽었으므로 이미 닿는다.
 - `unityShader.diagnostics.unresolved`(1i 전): 03 §5의 설정 표와 README에 있지만 아직 없다. 서버가 `HLSL_UNRESOLVED`의 심각도를 이 설정으로 바꾸고, 서버가 읽는 설정 등록(`DidChangeConfiguration`의 `section`)에 더한다.
 - 캐시를 지우는 범위(2단계 첫 줄, 증분 분석과 함께): 엔진 `LanguageService`의 `units`와 `documentHosts`는 열린 문서 하나가 바뀌어도 모두 비운다. 그래서 헤더의 자동 호스트는 편집할 때마다 열린 셰이더의 Pass를 모두 다시 분석하고, 시맨틱 토큰 요청과 뷰 만들기가 겹치면 같은 유닛을 두 번 분석할 수 있다(캐시에 넣는 것이 분석이 끝난 뒤라서). 바뀐 파일을 읽은 유닛만 지우고, 진행 중인 분석은 약속을 캐시에 넣어 함께 기다린다.
 - 정할 것 셋은 12 §2에 있다: `.raytrace`·`.urtshader` 언어, 꺼진 매크로 이름의 모양, TextMate 문법의 상시 회귀 검사.

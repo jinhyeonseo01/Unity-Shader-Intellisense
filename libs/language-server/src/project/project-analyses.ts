@@ -78,21 +78,24 @@ export class ProjectAnalyses {
   /**
    * The file view of an open document (diagnostics, inactive code), with the
    * context it was analyzed in. What the analysis read is kept for
-   * `reachedBy`. Null: the document is in no project.
+   * `reachedBy`. `reaches`: the other open documents it reads and its last
+   * analysis did not, since the pass it ran in may now host them; none after
+   * a first analysis, since opening a document reaches the headers it can
+   * host. Null: the document is in no project.
    */
-  async documentView(uri: string): Promise<{ context: DocumentContext; view: FileViewAnswer | null } | null> {
+  async documentView(uri: string): Promise<{ context: DocumentContext; view: FileViewAnswer | null; reaches: string[] } | null> {
     const context = await this.documentContext(uri);
     if (!context) return null;
     // One after the other: the second answers from the analysis the first made.
     const view = await context.service.fileView(context.fileId, context.profile);
     const read = await context.service.unitFiles(context.fileId, context.profile);
-    this.reads.set(uri, {
-      service: context.service,
-      fileId: context.fileId,
-      files: new Set(read?.files ?? [context.fileId]),
-      unresolved: (read?.unresolved.length ?? 0) > 0,
-    });
-    return { context, view };
+    const files = new Set(read?.files ?? [context.fileId]);
+    const before = this.reads.get(uri)?.files;
+    this.reads.set(uri, { service: context.service, fileId: context.fileId, files, unresolved: (read?.unresolved.length ?? 0) > 0 });
+    const reaches = !before ? [] : [...this.reads]
+      .filter(([document, other]) => document !== uri && other.service === context.service && files.has(other.fileId) && !before.has(other.fileId))
+      .map(([document]) => document);
+    return { context, view, reaches };
   }
 
   /**
@@ -101,7 +104,9 @@ export class ProjectAnalyses {
    * (headers pick their host among the open shaders): every header when it
    * comes or goes, else the headers analyzed alone, which it may now host.
    * For a file that came or went (`presence`: created or deleted on disk,
-   * opened or closed), also those with an include that found no file.
+   * opened or closed), also those with an include that found no file. An
+   * edit that makes a shader include an open header reaches the header only
+   * through the shader's new view (`documentView`).
    */
   reachedBy(uri: string, presence: boolean): string[] {
     const reached = new Set<string>();

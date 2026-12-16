@@ -115,6 +115,23 @@ test("a change sends views to the open documents it reaches, and only to those",
   assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"]);
 });
 
+test("a shader that starts including an open header can become its host", async (t) => {
+  const second = MAIN_SHADER.replace("Test/Main", "Test/Second");
+  const alone = MAIN_SHADER.replace('            #include "Lib.hlsl"\n', "").replace("Scaled(1)", "1");
+  const files = { "Project/Assets/Main.shader": alone, "Project/Assets/Second.shader": second, "Project/Assets/Lib.hlsl": LIB };
+  const at = editor(testProject(t, files), true);
+  at.open("Assets/Lib.hlsl", LIB);
+  at.open("Assets/Second.shader", second);
+  at.open("Assets/Main.shader", alone);
+  await at.sent();
+  assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), [], "in Second's pass, which defines SCALE");
+
+  // Main now includes the header without SCALE, and its path sorts first, so it hosts the header.
+  at.edit("Assets/Main.shader", MAIN_SHADER.replace("#define SCALE 2", ""));
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", "Assets/Main.shader"]);
+  assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"]);
+});
+
 test("a client that does not draw inactive code gets it as Unnecessary hints", async (t) => {
   const at = editor(testProject(t, { "Project/Assets/Other.hlsl": OTHER, "Project/Assets/Disk.hlsl": "#define DISK 1" }), false);
   at.open("Assets/Other.hlsl", OTHER);

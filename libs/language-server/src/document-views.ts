@@ -99,7 +99,9 @@ export class DocumentViews {
           if (this.documents.get(uri)) targets.add(uri);
           for (const reached of analyses.reachedBy(uri, presence)) targets.add(reached);
         }
-        for (const uri of targets) await this.send(analyses, uri);
+        // A Set visits what is added while it is iterated: the documents a
+        // new view reaches are made in this round.
+        for (const uri of targets) for (const reached of await this.send(analyses, uri)) targets.add(reached);
         // The editor asks again for the tokens of a document it changed, not
         // of the others a change reached.
         if ([...targets].some((uri) => !changes.some(([changed]) => changed === uri))) this.sink.refreshSemanticTokens();
@@ -109,18 +111,22 @@ export class DocumentViews {
     }
   }
 
-  private async send(analyses: ProjectAnalyses, uri: string): Promise<void> {
+  // Sends the view of an open document. Returns the other open documents it
+  // reaches (`ProjectAnalyses.documentView`).
+  private async send(analyses: ProjectAnalyses, uri: string): Promise<string[]> {
     // Changed again meanwhile: the next round sends it.
-    if (this.changes.has(uri)) return;
+    if (this.changes.has(uri)) return [];
     const document = this.documents.get(uri);
-    if (!document) return;
+    if (!document) return [];
     const version = document.version;
     const found = await analyses.documentView(uri);
-    if (this.changes.has(uri) || this.documents.get(uri)?.version !== version) return;
+    const reaches = found?.reaches ?? [];
+    if (this.changes.has(uri) || this.documents.get(uri)?.version !== version) return reaches;
     const view = found?.view ?? null;
     const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view) : [];
     if (this.options.fileView) this.sink.fileView({ uri, version, ...inactiveCode(view) });
     else diagnostics.push(...inactiveDiagnostics(view, document));
     this.sink.diagnostics({ uri, version, diagnostics });
+    return reaches;
   }
 }

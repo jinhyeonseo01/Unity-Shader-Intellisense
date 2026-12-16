@@ -198,6 +198,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 닿는 문서(`ProjectAnalyses.reachedBy`). 문서마다 마지막 분석이 읽은 파일을 기억해 고른다.
   - 바뀐 문서 자신과, 마지막 분석이 그 파일을 읽은 열린 문서
   - `.shader`면 헤더(호스트를 열린 셰이더에서 고르므로, §4.1): 열리거나 닫히거나 디스크에서 생기거나 지워질 때는 모든 헤더, 편집할 때는 호스트 없는 헤더(이제 include할 수 있다)
+  - 새 분석이 전에 읽지 않던 열린 문서를 읽으면 그 문서. 다른 셰이더에서 분석되던 헤더를 이 셰이더가 새로 include하면 그 Pass가 호스트가 될 수 있다. 같은 차례에 분석한다(`ProjectAnalyses.documentView`의 `reaches`)
   - 생기거나 지워진 파일이면 찾지 못한 include가 있는 문서
   - 프로젝트를 다시 읽으면 모든 열린 문서
 - 편집하지 않은 문서에 보낸 것이 있으면 `workspace/semanticTokens/refresh`를 보낸다(클라이언트가 지원할 때). 편집한 문서의 토큰은 편집기가 스스로 다시 묻는다.
