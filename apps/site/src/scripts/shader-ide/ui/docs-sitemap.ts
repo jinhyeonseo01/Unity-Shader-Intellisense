@@ -17,7 +17,7 @@ function normalize(text: string): string {
 
 /**
  * Documents sidebar: one compact row per doc under small section headings,
- * like the file tree (R8). The summary is the row tooltip and also matches the
+ * like the file tree. The summary is the row tooltip and also matches the
  * search; an untranslated doc carries a small "EN" tag.
  */
 export function renderDocsSitemap(options: RenderDocsSitemapOptions): void {

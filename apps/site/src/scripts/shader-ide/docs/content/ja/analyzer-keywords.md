@@ -41,7 +41,7 @@ Unity のシェーダーは、キーワードの組み合わせごとに別々�
 
 Unity の URP Asset インスペクターのように設定を選ぶ場所です。選んだ設定が有効にする URP キーワードとプラットフォームの define で解析します。
 
-- **プラットフォーム**: ビルド対象のグラフィックス API（D3D11、Vulkan Android、Metal iOS など）。プラットフォームごとに Unity が加える define（`SHADER_API_*`、`UNITY_NO_DXT5nm` など）が変わります。直接測定できなかったプラットフォームには**推定**と表示されます。
+- **プラットフォーム**: ビルド対象のグラフィックス API（D3D11、Vulkan Android、Metal iOS など）。プラットフォームごとに Unity が加える define（`SHADER_API_*`、`UNITY_NO_DXT5nm` など）が変わります。直接測定できなかったプラットフォームには**推定**と表示されます。既定は D3D12 です。このソースの Unity バージョンで、Windows のエディターが新しいプロジェクトを描画する API です。
 - **環境プリセット**: URP テンプレートの **PC Forward+**（PC_RPAsset）、同じ Asset でレンダリングパスだけを変えた **PC Forward**・**PC Deferred**・**PC Deferred+**、**Mobile Forward**（Mobile_RPAsset）、URP キーワードをすべて無効にする**オフ**。下のグループの値を一つでも変えると**カスタム**になります。シーンの前提、プラットフォーム、Player · Graphics の設定はそのままです。
 - 下のグループは折りたたまれた状態で始まり、タイトルを押すと開きます。**Rendering / Lighting / Shadows / Renderer Features / Other** は URP Asset と Renderer の設定です（レンダリングパス、追加ライト、シャドウカスケード、SSAO、デカールなど）。**Player · Graphics** はカラースペースやノーマルマップのエンコードのような、キーワードではないエンジン設定です。**シーンの前提**は設定だけでは決まらないものです。メインライトが影を落とすか、クッキー付きのライトがあるか、Mixed ライトのライティングモード、フォグなど。
 

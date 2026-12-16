@@ -42,6 +42,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 - Shader / SubShader / Pass의 `HLSLINCLUDE`가 먼저, 그다음 Pass 프로그램(`HLSLPROGRAM`/`CGPROGRAM`).
 - 플랫폼·스테이지·타깃·설정 define은 Unity 전처리기가 내는 그대로 넣는다. 값은 Unity에서 잰 표(`unit/unity-defines.generated.ts`, `tools/oracle/`의 DefineProbe → `summarize-define-probe.mjs`로 생성, 손으로 고치지 않는다).
+- 플랫폼을 주지 않으면 `DEFAULT_UNITY_PLATFORM`(d3d12)이다. 잰 Unity 버전(6000.7)의 Windows 에디터가 새 프로젝트를 그리는 API이고(Unity 6.1부터 Direct3D 12), 그래서 Scene 뷰가 컴파일하는 갈래와 같다. 사이트의 기본 보기와 색인(`tools/build-index.mjs`의 프로필)이 이 플랫폼이다. VS Code 확장은 프로젝트마다 에디터의 API를 읽는다(`VSCODE_EXTENSION.md` §2.4).
 - `SHADER_TARGET`은 `#pragma target`에서. `INSTANCING_ON`이나 스테레오 키워드는 Unity처럼 3.5로 올린다.
 - 요청한 키워드는 그 단위가 `multi_compile*`/`shader_feature*`로 선언했을 때만 `#define`한다. 아무것도 요청하지 않은 그룹은 첫 옵션. `dynamic_branch*`는 `static const int`(합성 파일 `<unity>/DynamicBranchKeywords.hlsl`)로 넣고 `#define`하지 않는다.
 
@@ -51,7 +52,11 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 **워크스페이스 파일**(`unit/workspace-analyzer.ts`): 전처리기는 include를 동기로 읽는데 브라우저에서는 패키지 원문이 네트워크로 온다. 그래서 전처리 → 못 읽은 include 모으기 → 받아 오기를 include 닫힘이 찰 때까지 되풀이한다. `.shader`는 커서가 있는 Pass(없으면 첫 Pass) 하나, `.hlsl`은 플랫폼 define과 함께 혼자 분석한다.
 
-**언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 것을 부를 것이다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 문서 하나가 바뀌면 분석 결과 캐시를 모두 비운다. 어느 단위든 그 문서를 include할 수 있어서다. 질의: 정의, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트.
+**언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 것을 부를 것이다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 문서 하나가 바뀌면 분석 결과 캐시를 모두 비운다. 어느 단위든 그 문서를 include할 수 있어서다. 문서를 닫으면(`removeDocument`) 다음 분석부터 호스트의 원문을 읽는다. 호스트가 주는 파일이 디스크에서 바뀌거나 생기거나 지워지면 `hostFileChanged(fileId)`가 그 원문을 버리고 분석 결과 캐시를 모두 비운다. 찾지 못했던 include도 다음 분석에서 다시 찾는다. 열린 문서는 편집기 버퍼가 우선이라 그대로 둔다(VS Code 언어 서버가 쓴다). 질의: 정의, 선언, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트, 단위가 읽은 파일과 찾지 못한 include와 주입 매크로(`unitFiles`). 선언(`declarations`)은 정의와 달리 그 이름의 선언을 모두 준다: 단위가 읽은 파일의 `#define` 줄 전부(프로필이 건너뛰는 갈래는 파싱하지 않으므로 글자로 찾는다)와 같은 이름·같은 소속의 함수 전부(오버로드와 프로토타입). 그 밖의 이름은 정의와 같다. 아웃라인의 SubShader·Pass 행은 블록이 끝나는 곳(`end`, 닫는 `}` 바로 뒤)을 함께 줘서 편집기가 선언을 그 블록 아래로 중첩할 수 있다. 색인의 `structure` 행에는 넣지 않는다.
+
+**이름의 위치**(`services/services.ts` `nameLocation`): 매크로가 만든 선언에는 위치가 둘이다. 이름이 쓰인 곳(매크로 본문이나 인자에 쓴 철자)과 선언이 파일에 놓인 곳(매크로를 펼친 곳, 바인더 `location`)이다. 이름을 가리키는 답(정의, 선언, 참조, hover의 위치, 오버로드 후보 진단의 관련 위치)은 이름이 쓰인 곳이다. 커서가 이름을 찾는 곳, 강조가 칠하는 곳과 같다. 그래서 `TEMPLATE_SWAP` 본문의 매개변수는 본문 안의 선언으로, `UNITY_VERTEX_INPUT_INSTANCE_ID`가 만든 `instanceID`는 매크로 본문으로 간다. 펼친 곳에는 그 이름이 쓰여 있지 않을 수 있다. 철자가 단위의 파일 밖(주입 매크로의 값)이면 펼친 곳이다. 구조를 말하는 답(아웃라인, 심볼 ID, 진단 위치, 스코프, 선언 위 주석)은 펼친 곳이다. 색인은 심볼 행에 이름 위치를 함께 싣는다(§4).
+
+문서인 헤더(`.shader`가 아닌 것)도 프로필의 `host`가 셰이더를 가리키면 그 셰이더의 Pass 안에서 분석한다. Pass를 적지 않았으면 그 셰이더의 자동 Pass다. 그 Pass가 헤더를 include하지 않으면 헤더 혼자 분석한다. 호스트 셰이더도 문서면 그 셰이더 자신의 Pass 분석을 함께 쓴다. 색인이 없는 편집기는 `autoHost(fileId, shaders)`로 호스트를 고른다: 주어진 셰이더들의 Pass 가운데 헤더를 include하는 것(키워드 없이 읽은 include)에서 색인과 같은 규칙(`autoHostAmong`, `host-bridge.ts` `defaultHost`)으로 하나. 이 include 목록은 문서가 바뀔 때마다 다시 읽는다. 사이트는 문서 헤더에 호스트를 주지 않는다(`profile.ts`).
 
 **자동 완성**(`language-service/completion.ts`): 줄 텍스트가 아니라 쓰는 중인 단어 앞의 유닛 토큰으로 문맥을 정한다. `.` 뒤는 바인더가 정한 앞 객체의 타입(`memberObjects`)의 멤버라서 `a.b.`, `arr[i].`, `GetMainLight().`가 같은 길로 간다(구조체 필드·메서드, 스위즐, 행렬 원소, 그 객체 타입에 있는 메서드만). 타입 자리(수식어 뒤, 파일 스코프 함수 선언의 매개변수 목록, 템플릿 인자)는 타입 이름만: builtin, 보이는 구조체·typedef, 타입을 가리키는 매크로(`real3`). 타입 뒤의 선언 이름 자리는 비운다. 파일 스코프의 선언 시작은 타입·매크로·선언 키워드, 그 밖은 그 위치에서 보이는 심볼(스코프 트리라서 다른 함수의 지역 변수는 없다)·타입·매크로·intrinsic·키워드다. 쓴 글자는 그 글자를 차례로 담은 라벨만 남기고(대소문자 무시) 순위는 편집기가 매긴다. `sortText`는 지역 변수·매개변수·멤버, 전역, 함수, 사용자 타입, 타입 매크로, builtin 타입, 매크로, intrinsic, 키워드 순이다. 비활성 `#if` 구간처럼 토큰이 없는 자리는 식 문맥으로 본다.
 
@@ -65,6 +70,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - 색인은 프로파일 비트로 변형을 담는다: 비트 0 = 키워드 없음(기본 변형), 비트 k = 키워드 k 하나만 켬. 생성기는 Pass 단위마다 키워드 없이 한 번, 선언한 키워드마다 한 번씩 분석한다.
 - 일부 프로파일에만 있는 행은 마지막 원소로 마스크를 단다(`index-client/chunk.ts` `encodeProfileMask`: `null` 모두, `"-1,7"` 이 비트만 빼고, `"+3"` 이 비트에만). 여러 키워드를 고르면 서로 독립이라고 보고 근사한다(`rowInProfile`, 키워드 하나면 정확). 화면에 칠하는 결과는 근사를 쓰지 않는다: 키워드를 고르면 워커가 그 조합으로 다시 분석한다.
 - 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `profile/rendering-environment.ts`. 화면이 아니라 규칙이라 분석 코어에 있다)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
+  - 환경의 키워드는 Pass 종류(forward, gbuffer, depth-normals, other)마다 다를 수 있어 프로필의 키워드 목록에 토큰으로 싣는다: 모든 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`(`unit/unity-pass-unit.ts` `passKindKeywordTokens`, 나눌 때는 `splitProfileKeywords`). 사이트와 VS Code 확장(VSCODE_EXTENSION.md §2.4)이 같은 규칙을 쓴다.
 
 ## 4. Index v6
 
@@ -82,6 +88,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 행 형식:
 
+- 심볼 행 `[ID, 종류, 이름, 줄, 열, 길이, 타입, 매개변수, 소속, 이름 위치, 마스크?]`. 줄·열은 선언이 이 파일에 놓인 곳이다(아웃라인, 검색). 이름 위치 `[줄, 열, 길이, 다른 파일이면 fileId]`는 매크로가 이름을 다른 곳에 썼을 때만 있고, 없으면 `null`이다. 정의와 hover는 이름 위치가 있으면 그곳으로 답한다(§2 이름의 위치, `index-client.ts` `nameOf`).
 - occurrence `[줄, 열, 길이, refs 번호, 역할, 마스크?]`. 역할 코드는 `services/file-view.ts` `ROLE_CODE`: `decl 0, read 1, write 2, call 3, type 4, use 5, condition 6, off 7, unexpanded 8`(`off`: 조건 지시문 속 지금 프로파일이 정의하지 않은 매크로 이름. `unexpanded`: 유닛이 펼치지 않는 매크로 본문의 이름을 유닛 끝 파일 스코프의 선언에 연결한 행(HIGHLIGHTING.md). 다른 프로파일이 그 본문을 펼치면 같은 자리에 그 프로파일의 행이 따로 있다).
 - `inactive`는 비트 0의 줄 범위만 있다. `.shader`는 occurrence·매크로 occurrence·`inactive`·`inactiveSpans` 모두 줄마다 그 줄을 맡은 Pass 하나의 결과다(`shaderLineOwners`, 자동 보기 Pass: Forward Pass, 없으면 첫 Pass. HIGHLIGHTING.md). 심볼 행은 Pass마다 다 남긴다(한 Pass의 프로그램이 다른 Pass가 맡은 공유 코드의 선언을 쓸 수 있다). `inactiveSpans` 행은 `[시작 줄, 시작 열, 끝 줄, 끝 열, 매크로, 정의 fileId, 정의 줄, 빈 본문(0/1), 같은 파일의 다른 #define 줄들]`.
 

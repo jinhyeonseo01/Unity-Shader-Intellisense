@@ -1,0 +1,22 @@
+{
+  "Unity Shader Context": "Contexto de Unity Shader",
+  "Unity Project": "Proyecto de Unity",
+  "Not in a Unity project": "Fuera de un proyecto de Unity",
+  "{0} is not text: set Asset Serialization to Force Text": "{0} no es texto: establece Asset Serialization en Force Text",
+  "{0} names an asset that is not there": "{0} hace referencia a un recurso que no existe",
+  "Unity {0} not found: set unityShader.editorPath": "No se encontró Unity {0}: establece unityShader.editorPath",
+  "No host shader": "Sin shader anfitrión",
+  "URP template": "Plantilla de URP",
+  "No open shader includes this file: it is analyzed alone.": "Ningún shader abierto incluye este archivo: se analiza por separado.",
+  "Shader: {0}": "Shader: {0}",
+  "Shader: {0} (the open shader that includes this file)": "Shader: {0} (el shader abierto que incluye este archivo)",
+  "Pass: {0} (at the cursor)": "Pass: {0} (en el cursor)",
+  "Pass: {0}": "Pass: {0}",
+  "Platform: {0}, set in unityShader.platform": "Plataforma: {0}, definida en unityShader.platform",
+  "Platform: {0}, the editor's graphics API in the project's Player settings": "Plataforma: {0}, la API gráfica del editor en la configuración de Player del proyecto",
+  "Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)": "Plataforma: {0}, la API gráfica que elige el propio editor (Auto Graphics API)",
+  "Settings: URP's PC template, because {0} could not be read": "Configuración: plantilla de PC de URP, porque no se pudo leer {0}",
+  "Settings: none, the project does not use URP": "Configuración: ninguna, el proyecto no usa URP",
+  "Quality level: {0}, the editor's, with {1}": "Nivel de calidad: {0}, el del editor, con {1}",
+  "Quality level: {0}, the editor's, without URP": "Nivel de calidad: {0}, el del editor, sin URP"
+}

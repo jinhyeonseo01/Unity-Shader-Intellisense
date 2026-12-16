@@ -11,7 +11,7 @@ import {
 } from "./help-doc-types";
 
 /**
- * IDE help docs (R8, 2026-11-27).
+ * IDE help docs.
  *
  * - `content/en/*.md` is the source set. A locale folder holds translations of
  *   the same file names; a doc without a translation is served in English and

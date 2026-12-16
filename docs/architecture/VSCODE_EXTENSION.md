@@ -1,0 +1,328 @@
+# VS Code 확장과 언어 서버
+
+VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 문서다. 아직 내지 않았고, 앞으로 할 일의 계획은 `apps/vscode/docs/`(한국어)에 있다. 코드는 `apps/vscode/`(클라이언트)와 `libs/language-server/`(서버)에 있다. 코드와 다르면 코드가 맞고, 이 문서를 고친다.
+
+## 1. 프로세스와 메시지
+
+- 확장(`apps/vscode/src/extension.ts`)은 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
+- 언어는 VS Code에 원래 있는 것을 쓰고 새로 등록하지 않는다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`는 `hlsl`, `.shader`는 `shaderlab`이다. 레이 트레이싱 셰이더 `.raytrace`·`.urtshader`는 확장이 내장 `hlsl` 언어에 확장자를 더해(`contributes.languages`) HLSL로 칠한다. 서버는 이 둘을 분석하지 않는다(§3.3).
+- 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의·선언 이동, 호버, 완성, 시그니처 도움말, 아웃라인, 시맨틱 토큰을 답하고, 열린 문서의 진단과 비활성 코드를 보낸다(§4).
+- LSP 밖 메시지는 `src/protocol.ts`에 있다. 이름과 타입만 있고, 확장도 이 모듈을 가져다 쓴다.
+
+| 메시지 | 내용 |
+|---|---|
+| `unityShader/serverStatus` | 서버가 가진 열린 문서와 각 문서의 마지막 버전 |
+| `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
+| `unityShader/context` | 문서 하나(`uri`)를 어디서 분석하나(§4.6): 프로젝트(루트, 에디터 버전과 찾았는지, URP 버전), 셰이더와 Pass, 플랫폼과 그 출처, 렌더링 환경의 출처·품질 레벨·파이프라인 에셋·알림. `.shader`에서는 커서 줄(`line`)의 Pass다. 프로젝트 밖 파일이면 `null`이다 |
+| `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
+| `unityShader/debugDump` | 문서 하나(`uri`)의 분석 상태를 적은 글(§4.3) |
+| `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4) |
+
+- 확장은 세 요청을 명령 팔레트에 없는 명령 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.documentAnalysis`로 내놓는다. 명령 `unityShader.inactiveCode`는 확장이 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 두 상태 항목이 보이는 글을 준다. e2e 시험이 이 명령들을 쓴다.
+- 확장이 실행 중에 보이는 글(상태 항목)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지 검사한다.
+- 명령 팔레트의 명령은 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3) 하나다. 제목과 범주는 `package.nls*.json`에 있다.
+- 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
+- 설정은 다섯이다. 설명 문구는 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
+  - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는다.
+  - `unityShader.platform`: 셰이더를 분석할 플랫폼. `auto`(기본)와 엔진이 잰 플랫폼 ID(`UNITY_PLATFORM_IDS`)다. 범위는 `resource`다. 서버가 읽는다(§2.4). 목록이 엔진과 같은지는 e2e 시험이 본다.
+  - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
+  - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
+- 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
+
+## 2. Unity 프로젝트 찾기
+
+코드는 `libs/language-server/src/project/`에 있다. 서버는 Node 프로세스이므로 디스크를 직접 읽는다.
+
+### 2.1 프로젝트 (`unity-project.ts`)
+
+- `ProjectSettings/ProjectVersion.txt`, `Packages/manifest.json`, `Assets/`가 모두 있는 폴더를 Unity 프로젝트로 본다.
+  - `.sln`과 `.csproj`는 보지 않는다. Unity의 IDE 패키지가 만드는 파일이라 없거나 낡았을 수 있다.
+- 워크스페이스 폴더마다 이렇게 찾는다. 워크스페이스 폴더를 지원하지 않는 LSP 클라이언트라면 그 클라이언트가 연 폴더(`rootUri`) 하나로 찾는다.
+  1. 그 폴더나 위쪽 폴더가 프로젝트면 그것을 쓴다. `Assets/` 안을 연 경우다.
+  2. 아니면 아래로 4단계까지 찾는다. 프로젝트가 하위 폴더에 있는 저장소를 연 경우다.
+     - `Library`, `Temp`, `Logs`, `obj`, `UserSettings`, `node_modules`와 `.`으로 시작하는 폴더는 건너뛴다.
+     - 찾은 프로젝트의 안쪽은 더 찾지 않는다.
+- 여러 워크스페이스 폴더가 같은 프로젝트를 가리키면 한 번만 넣는다. 프로젝트가 없으면 빈 목록이다.
+- 에디터 버전은 `ProjectVersion.txt`의 `m_EditorVersion`이다(예: `6000.7.0f1`).
+
+### 2.2 에디터 (`unity-editor.ts`)
+
+에디터 설치 폴더는 아래 순서로 찾는다.
+
+1. 설정 `unityShader.editorPath`
+2. Hub 기본 설치 폴더의 `<버전>` 폴더
+3. Hub 설정에서 고른 설치 폴더의 `<버전>` 폴더. Hub는 이 폴더를 설정 폴더의 `secondaryInstallPath.json`에 JSON 문자열로 적는다.
+
+후보 폴더에 에디터의 Resources 폴더가 있어야 에디터로 본다. 설정한 폴더가 에디터가 아니면 다음 후보로 넘어간다.
+
+| OS | Hub 기본 설치 폴더 | Hub 설정 폴더 | 에디터의 Resources |
+|---|---|---|---|
+| Windows | `%ProgramFiles%\Unity\Hub\Editor` | `%APPDATA%\UnityHub` | `Editor\Data\Resources` |
+| macOS | `/Applications/Unity/Hub/Editor` | `~/Library/Application Support/UnityHub` | `Unity.app/Contents/Resources` |
+| Linux | `~/Unity/Hub/Editor` | `$XDG_CONFIG_HOME/UnityHub`(없으면 `~/.config/UnityHub`) | `Editor/Data/Resources` |
+
+- 실제 설치로 확인한 것은 Windows뿐이다. macOS와 Linux 경로는 Hub(Electron 앱)의 규칙을 따른 것이다.
+- Hub에서 "Locate"로 더한 에디터 목록(`editors-v2.json`)은 형식을 확인하지 못해 읽지 않는다. 그런 에디터는 설정으로 지정한다.
+
+### 2.3 패키지 (`unity-packages.ts`)
+
+`Packages/packages-lock.json`의 항목마다 Unity가 고른 폴더를 그대로 따른다. 버전이나 폴더 이름으로 추측하지 않는다.
+
+| lock의 `source` | 폴더 | 읽기 전용 |
+|---|---|---|
+| `embedded` | lock의 `file:<폴더>`(`Packages/` 기준). 폴더 이름은 패키지 이름과 다를 수 있다 | 아니오 |
+| `local` | lock의 `file:` 경로(`Packages/` 기준). 프로젝트 밖일 수 있다 | 아니오 |
+| `builtin`, `registry` | `Library/PackageCache/<이름>@<해시>`(엔진 모듈은 `<이름>`) 가운데 `package.json`의 버전이 lock과 같은 폴더 | 예 |
+| `git`, `local-tarball` | 같은 PackageCache 폴더. lock의 버전이 URL이나 파일 경로라서 이름으로만 고른다 | 예 |
+
+- Unity는 PackageCache에 패키지마다 폴더를 하나만 두고, 버전이 바뀌면 옛 폴더를 지운다. 폴더가 여럿 남아 있으면 마지막에 풀린 것, 곧 폴더 수정 시각이 가장 늦은 것을 쓴다.
+- `Library/`가 없으면(클론 직후):
+  - `builtin` 패키지는 찾은 에디터의 `Resources/PackageManager/BuiltInPackages/<이름>`을 쓴다. 그 폴더의 버전이 lock과 같을 때만 쓴다.
+  - 나머지 패키지는 `path: null`이다. Unity로 프로젝트를 한 번 열어야 생긴다.
+- lock이 없거나 읽을 수 없으면 `packages: null`이다.
+- 2026-12-16에 Unity 6000.7.0f1로 확인했다. 서버가 고른 폴더는 Unity의 `PackageInfo.resolvedPath`와 모두 같았다.
+  - 오라클 프로젝트: 29개 패키지
+  - 임시 프로젝트: 8개 패키지. embedded, local, local-tarball이 있고, embedded 패키지가 같은 이름의 레지스트리 패키지와 local 패키지를 대신하는 경우가 들어 있다.
+  - 단위 시험은 Unity가 그때 쓴 lock을 그대로 쓴다.
+
+### 2.4 렌더링 환경 (`rendering-settings.ts`, `unity-yaml.ts`)
+
+셰이더는 프로젝트가 정한 렌더링 환경의 키워드로 분석한다. 설정을 키워드로 바꾸는 규칙은 엔진 `profile/rendering-environment.ts`(사이트와 같은 모델)이고, 서버는 그 입력을 프로젝트 파일에서 읽는다. Unity를 실행하지 않는다.
+
+- 읽는 차례:
+  1. `ProjectSettings/QualitySettings.asset`: 품질 레벨 이름과 에디터가 쓰는 레벨(`m_CurrentQuality`)
+  2. 그 레벨의 `customRenderPipeline`. 없으면 `ProjectSettings/GraphicsSettings.asset`의 `m_CustomRenderPipeline`. 둘 다 없거나 URP Asset이 아니면(Built-in, 다른 파이프라인) 환경 키워드가 없다
+  3. URP Asset의 필드, `m_RendererDataList[m_DefaultRendererIndex]` Renderer의 렌더링 경로와 Accurate G-buffer normals, 그 Renderer에서 켜진(`m_Active`) Feature: SSAO, Decal, Screen Space Shadows, Volumetric Fog
+  4. URP 전역 설정(GraphicsSettings의 `m_RenderPipelineGlobalSettingsMap`)의 그래픽 설정: 노출, 광원 감쇠, 바이큐빅 라이트맵, 반사 프로브 회전. 전역 설정 파일이 없으면 Unity처럼 기본값이다
+- 참조(`{fileID, guid}`)의 에셋은 `Assets/`와 `Packages/`(프로젝트 안 패키지)의 `.asset.meta`에서 GUID로 찾는다. 숨은 폴더와 `~`로 끝나는 폴더는 Unity처럼 건너뛴다. 객체의 종류(URP Asset, Renderer, Feature)는 스크립트 GUID로 가린다. Unity는 패키지 스크립트의 GUID를 버전이 바뀌어도 지킨다.
+- 파일에 없는 필드는 URP C#의 초기값이다. Unity가 파일을 읽을 때와 같다.
+  - 광원 감쇠: 전역 설정에 항목이 없으면, 품질 레벨과 Graphics 설정이 가리키는 URP Asset 가운데 하나라도 예전 필드(`m_LightFalloffMode`)가 Quadratic이면 Quadratic이다. Unity는 `Assets/`의 URP Asset을 모두 본다(`URPLightFalloffSettings.MigrateLightFalloffMode`).
+  - Decal의 Automatic은 DBuffer 표면 데이터가 늘 Albedo+Normal+MAOS다(URP `GetDBufferSettings`).
+  - MSAA(`_WRITE_RENDERING_LAYERS`를 쓰는 Pass를 가른다)는 URP Asset의 `m_MSAA`에서 읽는다.
+- 플랫폼(`editor-platform.ts`)은 에디터가 그리는 그래픽 API다. Scene·Game 뷰가 그 API로 셰이더를 컴파일하기 때문이다.
+  - 설정 `unityShader.platform`이 플랫폼 ID면 그것이다(출처 `setting`). 이때 Player 설정은 읽지 않는다.
+  - `auto`면 `ProjectSettings/ProjectSettings.asset`의 `m_BuildTargetGraphicsAPIs`에서 에디터 OS의 목록(`WindowsStandaloneSupport`, `MacStandaloneSupport`, `LinuxStandaloneSupport`)을 본다. Auto Graphics API가 꺼져 있으면(`m_Automatic: 0`) 목록에서 엔진에 플랫폼이 있는 첫 API다(출처 `player-settings`). `m_APIs`는 `GraphicsDeviceType` 값을 32비트 리틀 엔디언 16진수로 이어 쓴 것이고, 새 에디터는 끝에 형식 글자(`i`)를 붙인다.
+  - 켜져 있거나 목록이 없으면 에디터가 스스로 고르는 API다(출처 `editor-default`): Windows는 d3d12(Unity 6.1부터의 기본이라 확장이 지원하는 6000.7 이상은 모두 그렇다), macOS는 metal-macos, Linux는 glcore-linux.
+  - 근거: Unity 매뉴얼("Configure graphics APIs")은 에디터가 자기 OS 설정의 목록 첫 API를 쓰고, 다른 플랫폼의 목록은 빌드에만 쓴다고 한다. 에디터 로그로 잰 것도 같다: Windows 목록을 `[D3D11, D3D12]`로 정한 6000.6 프로젝트는 Direct3D 11로, Windows 목록이 없는 6000.6 프로젝트는 Direct3D 12로 그렸다. "What's new in Unity 6.1"은 새 Windows 프로젝트의 기본이 DirectX 12라고 한다. Linux는 오라클 프로젝트(6000.7)의 자동 목록이 OpenGL Core가 먼저이고, 매뉴얼은 Vulkan이 기본인 곳을 Android로만 적는다.
+  - 활성 빌드 타깃은 쓰지 않는다. 에디터의 API를 바꾸지 않고, Unity는 그것을 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, `BuildProfileContext.asset`)에 둔다. 그래픽 하드웨어가 첫 API를 못 쓰면 Unity는 다음 API로 넘어가지만 서버는 알 수 없다. 명령줄 `-force-d3d11` 같은 강제도 모른다.
+  - Player 설정 파일이 텍스트가 아니면 에디터가 고르는 API다. 그때는 다른 설정 파일도 텍스트가 아니라 알림이 나온다.
+- 읽지 않는 것: 장면(포그, 혼합 조명, 쿠키 광원, 추가광)은 엔진의 기본 가정이고 XR 모바일은 끔이다.
+- 필요한 파일이 텍스트 직렬화가 아니면(Asset Serialization이 Force Text가 아님) `binary`, 참조한 에셋이 없으면 `missing`을 `rendering.notice`에 담는다. 그때 URP 패키지가 있는 프로젝트는 URP 템플릿의 PC 설정으로, 없는 프로젝트는 환경 없이 분석한다. 파일 하나만 빠져도 환경 전체를 템플릿으로 바꾼다. 섞으면 어느 값이 프로젝트 것인지 알 수 없다. 알림은 서버 출력과 분석 상태 보기(§4.3)에 나온다.
+- 결과는 `UnityProject.rendering`이다: 품질 레벨 이름, 쓰는 레벨, 파이프라인 에셋 경로, 출처(`project`, `preset`, `none`), 알림, 플랫폼(ID와 출처), 키워드, 읽은 파일.
+  - 키워드는 분석 프로필 토큰이다. 첫째가 플랫폼 `@platform:<ID>`다. URP 환경이 없어도 있다. 환경 키워드는 그 플랫폼에서 푼다(플랫폼마다 다른 키워드가 있다). 모든 Pass 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`다(엔진 `passKindKeywordTokens`, 사이트와 같은 규칙).
+  - 키워드는 선언한 단위에서만 정의되므로(엔진 `unity-pass-unit.ts`) URP 키워드를 선언하지 않는 셰이더에는 영향이 없다.
+- YAML 읽기(`unity-yaml.ts`)는 Unity가 쓰는 부분만 다룬다: `--- !u!<클래스> &<fileID>` 문서, 블록 맵과 목록(목록은 키와 같은 들여쓰기), 여러 줄로 감싼 흐름 맵, 따옴표 문자열. 모르는 줄(감싼 긴 문자열)은 건너뛴다. 의존성을 더하지 않으려고 직접 썼다.
+- 확인: 서버 시험 fixture `libs/language-server/tests/fixtures/urp-settings`를 Unity 6000.7.0f1이 읽은 값(`pnpm oracle:rendering-settings`가 쓰는 `urp-settings.unity.json`)과 비교한다. 품질 레벨 다섯(URP 템플릿의 Mobile과 PC, 설정 대부분을 바꾼 Deferred+, 필드를 쓰지 않은 에셋, 파이프라인 없는 레벨)이 모두 같다. 오라클은 Unity가 에셋을 고쳐 쓰므로 fixture의 복사본에서 돈다.
+
+### 2.5 다시 읽기
+
+- 서버는 프로젝트 목록을 처음 물을 때 읽는다. 아래 일이 생기면 그 결과를 버리고, 다음에 물을 때 다시 읽는다.
+  - 감시하는 파일 가운데 셰이더 소스(§3.3)가 아닌 것이 바뀔 때: `**/ProjectSettings/ProjectVersion.txt`, `**/Packages/manifest.json`, `**/Packages/packages-lock.json`, `**/Library/PackageCache/*/package.json`
+  - 렌더링 환경을 읽은 파일(`rendering.files`, 없던 파일 포함)이 바뀔 때. `**/*.asset`을 감시하지만, Unity는 다른 에셋도 자주 쓰므로 어느 프로젝트도 읽지 않은 에셋의 변경은 무시한다.
+  - 서버가 읽는 설정(`unityShader.editorPath`, `unityShader.platform`, `unityShader.diagnostics.unresolved`)이 바뀔 때. 서버는 이 셋만 등록해 변경을 받는다. 확장의 설정이 바뀌어도 프로젝트를 다시 읽지 않는다.
+  - 워크스페이스 폴더가 바뀔 때
+- 프로젝트를 다시 읽으면 §3의 분석도 새로 만든다.
+- Unity가 패키지를 풀면서 파일을 한꺼번에 바꿔도 다시 읽기는 한 번이다.
+- 읽다가 실패하면 다음 요청에서 다시 읽는다.
+- 파일 감시는 클라이언트가 동적 등록을 지원할 때만 한다(VS Code는 지원한다). 워크스페이스 폴더 밖의 파일은 감시하지 않는다. 열린 폴더보다 위에 있는 프로젝트나 프로젝트 밖의 local 패키지가 그렇다.
+
+## 3. 파일과 분석
+
+코드는 `libs/language-server/src/project/project-files.ts`와 `project-analyses.ts`에 있다.
+
+### 3.1 파일 ID와 디스크 위치
+
+엔진의 파일 ID는 Unity가 `#include`에 쓰는 논리 경로다. 서버는 프로젝트마다 ID의 뿌리를 디스크 폴더에 잇는다.
+
+| 파일 ID | 디스크 폴더 |
+|---|---|
+| `Assets/...` | `<프로젝트>/Assets` |
+| `Packages/<이름>/...` | Unity가 고른 패키지 폴더(§2.3). 폴더가 없는 패키지의 파일은 없는 것으로 본다 |
+| `<BUILTIN>/...` | 에디터의 `Resources/CGIncludes`(Windows·Linux `Editor/Data/Resources/CGIncludes`, macOS `Unity.app/Contents/Resources/CGIncludes`). 에디터를 못 찾으면 없다 |
+
+- 디스크 경로를 ID로 바꿀 때는 가장 깊은 폴더부터 본다. `Library/PackageCache`의 패키지는 프로젝트 폴더 안에 있지만 `Packages/<이름>`이다.
+- 어느 폴더에도 없는 파일(프로젝트 밖, `Library/`의 다른 파일)은 ID가 없고 분석하지 않는다.
+- Windows에서는 대소문자를 가리지 않고 폴더를 맞춘다. ID의 나머지 부분은 디스크 경로의 대소문자를 따른다.
+- Windows의 CGIncludes 위치는 Unity 6000.7.0f1 설치본으로 확인했다. macOS는 확인하지 못했다.
+
+### 3.2 프로젝트마다 언어 서비스 하나
+
+- 프로젝트마다 엔진의 `LanguageService`를 하나 둔다. 두 프로젝트의 `Assets/...`는 ID가 같아도 다른 파일이기 때문이다.
+- 호스트(`diskProjectHost`)는 부를 때마다 디스크를 읽는다. 읽은 내용은 언어 서비스가 들고 있다가, 서버가 그 파일이 바뀌었다고 알리면 버린다.
+  - 파일 앞의 BOM은 뗀다. 편집기는 BOM 없이 보이므로 위치가 맞아야 한다.
+  - 프로젝트 색인이 아직 없으므로 매크로 선언 위치가 없고, 패키지 파일의 색인 문맥도 없다. 연 패키지 파일은 혼자 분석한다.
+- 두 프로젝트가 함께 쓰는 파일(프로젝트 밖 local 패키지)은 두 서비스 모두에 문서와 변경으로 넘긴다. 질문은 앞 프로젝트가 답한다.
+- 분석은 프로젝트 렌더링 환경의 키워드로 한다(§2.4). 미리보기가 생기면 그 위에 더한다. 헤더는 옆에 열린 셰이더의 Pass 안에서 분석한다(§4.1).
+- 프로젝트를 아직 읽지 않았으면 문서 이벤트는 버린다. 처음 분석이 필요할 때 프로젝트를 읽고, 그때 열린 문서를 모두 넘긴다.
+
+### 3.3 열린 문서와 디스크 변경
+
+- 열린 문서는 디스크 대신 편집기의 버퍼로 분석한다. 저장하지 않은 헤더 수정도 그 헤더를 include하는 셰이더의 분석에 들어간다.
+- 문서를 닫으면 다음 분석부터 디스크의 파일을 읽는다.
+- 셰이더 소스 `**/*.{shader,compute,hlsl,hlsli,cginc}`를 감시한다. 디스크에서 바뀌거나 생기거나 지워지면 언어 서비스의 `hostFileChanged`를 부른다.
+  - 그 파일을 다시 읽고, 찾지 못했던 include는 다시 찾는다.
+  - 열린 문서면 버퍼가 우선이므로 아무것도 하지 않는다.
+  - 언어 서비스는 분석 결과를 모두 버린다. 어느 단위가 그 파일을 읽었는지 따지지 않는다.
+- 다른 확장자의 include 파일, 작업 폴더 밖의 파일(에디터 폴더, 프로젝트 밖 local 패키지)은 디스크 변경을 보지 못한다.
+- 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)의 문서만 분석한다. 편집기가 HLSL로 여는 다른 파일(`.fx`, `.raytrace`, `.urtshader`)은 어느 프로젝트에도 들지 않아 기능과 진단이 없다.
+  - 두 레이 트레이싱 형식은 구문은 HLSL이지만 Unity가 다르게 컴파일한다. `.urtshader`는 Core의 임포터가 같은 소스를 컴퓨트 방식(`UNIFIED_RT_BACKEND_COMPUTE`, `#pragma kernel`)과 하드웨어 방식(`UNIFIED_RT_BACKEND_HARDWARE`, `[shader("raygeneration")]`)으로 감싸 두 번 컴파일한다. `.raytrace`(HDRP)는 DXR 내장 함수와 타입(`TraceRay`, `RayDesc`, `SV_RayPayload` 등)을 쓰는데 엔진이 아직 모른다.
+  - 그대로 분석하면 감싸는 define과 DXR 이름이 없어 거짓 진단이 나오므로, 분석을 붙일 때까지 색만 준다.
+- 분석은 질문이 올 때, 그리고 진단과 비활성 코드를 보낼 때 한다. 바뀐 파일이 닿는 열린 문서만 다시 분석해 보낸다(§4.4).
+- 한 번 읽은 파일은 닿는 문서가 없어져도 캐시에 남는다.
+
+### 3.4 읽기 전용 파일
+
+확장의 `configurationDefaults`가 `files.readonlyInclude`에 아래 glob을 넣는다. VS Code가 이 파일들을 읽기 전용으로 열고 편집을 막는다. 객체 설정이라 사용자가 적은 값과 합쳐진다.
+
+- `**/Library/PackageCache/**`
+- `**/Editor/Data/Resources/CGIncludes/**`, `**/Editor/Data/Resources/PackageManager/BuiltInPackages/**`(Windows·Linux 에디터)
+- `**/Unity.app/Contents/Resources/CGIncludes/**`, `**/Unity.app/Contents/Resources/PackageManager/BuiltInPackages/**`(macOS 에디터)
+
+`**/`로 시작하는 glob은 작업 폴더 밖의 에디터 폴더에도 맞는다. VS Code 1.91(Windows)에서 e2e 시험으로 확인했다. embedded와 local 패키지는 편집할 수 있다.
+
+서버는 Unity가 관리하는 파일의 진단을 보내지 않는다. 사용자가 고칠 수 없어서다. 그런 파일은 §2.3에서 읽기 전용인 패키지의 파일과 에디터의 CGIncludes(`<BUILTIN>/...`)다(`ProjectFiles.readOnly`). 비활성 코드는 보낸다.
+
+## 4. 언어 기능
+
+코드는 `libs/language-server/src/features/`에 있다. 기능마다 파일 하나다.
+
+### 4.1 질문에 답하는 곳
+
+- 질문은 문서가 든 첫 프로젝트의 언어 서비스가 답한다(`ProjectAnalyses.documentContext`). 프로젝트 밖 문서에는 답이 없다.
+- 편집 알림과 질문은 같은 분석 객체를 순서대로 기다린다. 그래서 질문은 앞선 편집이 들어간 분석에 답한다.
+- 위치는 LSP가 0부터, 엔진이 1부터 센다. 둘 다 UTF-16 단위다(`positions.ts`). 답의 파일 ID는 디스크 경로의 `file://` URI로 바꾼다. 디스크에 없는 파일(Unity가 모든 Pass에 넣는 `<unity>/...`)을 가리키는 답은 뺀다.
+- 헤더(`.shader`가 아닌 문서)는 옆에 열린 `.shader` 문서의 Pass 안에서 분석한다.
+  - 후보는 그 헤더를 include하는 Pass다. include는 키워드 없이 읽는다.
+  - 고르는 규칙은 색인과 같다(엔진 `autoHost`, ANALYSIS_AND_INDEX.md §2): 내장 헤더의 분석 호스트, Lit의 ForwardLit, 이름에 Forward가 든 Pass, 단위 파일이 적은 Pass, 셰이더 경로 순.
+  - Pass 안에서 분석하면 셰이더가 include 앞에 둔 `#define`과 그 Pass의 주입 define이 헤더에도 보인다.
+  - include하는 셰이더가 열려 있지 않으면 헤더 혼자 분석한다. 셰이더를 닫으면 다시 혼자다. 닫힌 셰이더는 프로젝트 색인이 생겨야 후보가 된다.
+  - 문서가 바뀔 때마다 후보 Pass의 include를 다시 읽는다(Pass마다 전처리 한 번).
+
+### 4.2 기능
+
+| LSP | 답 |
+|---|---|
+| `textDocument/definition` | 지금 프로필에서 그 자리가 쓰는 정의 하나: 호출이 고른 오버로드, 효과 있는 `#define`, include 대상 파일 |
+| `textDocument/declaration` | 그 이름의 선언 전부(엔진 `declarations`): 단위가 읽은 파일의 `#define` 줄(꺼진 갈래 포함), 같은 이름의 함수(오버로드와 프로토타입). 꺼진 갈래 안의 함수는 파싱하지 않아 빠진다 |
+| `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름(레지스트리와 builtin은 lock 버전도), 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
+| `textDocument/completion` | 엔진의 완성(위치 문맥과 스코프 트리, ANALYSIS_AND_INDEX.md §2): 항목 종류, `detail`(타입이나 시그니처), `sortText`(가까운 이름 먼저). 엔진은 입력한 글자가 순서대로 든 이름을 모두 주므로, 이어서 입력하면 VS Code가 그 안에서 거른다. 트리거 문자는 `.` |
+| `textDocument/signatureHelp` | 둘러싼 호출의 오버로드, 고른 오버로드와 지금 인자. 오버로드마다 선언 위 주석과 위치. 트리거 문자는 `(`, `,` |
+| `textDocument/documentSymbol` | `.shader`의 SubShader·Pass와 파일이 분석되는 모든 단위의 최상위 선언·매크로. 선언은 그 자리를 품은 SubShader나 Pass 아래에 놓여 빵부스러기가 `SubShader 0 › ForwardLit › frag`가 된다. SubShader·Pass의 범위는 블록 전체(엔진 아웃라인 행의 `end`), 선언의 범위는 이름이다 |
+| `textDocument/semanticTokens/full` | 엔진 파일 뷰의 토큰([HIGHLIGHTING.md](HIGHLIGHTING.md)). 범례는 엔진 `SEMANTIC_LEGEND` 그대로다. 확장이 수정자 `inactive`·`disabled`를 등록하지 않아서 테마는 이 둘을 모른다 |
+
+- 호버와 시그니처 도움말에는 서버가 쓴 문장이 없다. 코드, 파일 이름, 소스의 주석만 있다. 서버가 편집기 언어로 문구를 번역하지 않기 때문이다. 그래서 사이트 호버의 안내(이 프로필에서 꺼진 매크로, 펼치지 않는 매크로 본문의 이름, 오버로드 수, 버려진 매크로 인자)는 아직 없다.
+
+### 4.3 분석 상태 보기
+
+- "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`)는 `hlsl`·`shaderlab` 편집기에서 명령 팔레트에 나온다. 활성 파일의 `unityShader/debugDump`를 받아 제목 없는 편집기에 연다. 버그 보고에 붙이는 용도다.
+- 내용은 로그처럼 영어로 쓴다(`debug-dump.ts`):
+  - 문서 URI, Node 버전과 OS
+  - 프로젝트 루트, 에디터 버전과 폴더, 패키지(이름, lock 버전, source, 읽기 전용, 폴더), 렌더링 환경(출처, 품질 레벨, 파이프라인 에셋, 읽지 못한 파일, 플랫폼과 출처)
+  - 파일 ID, 호스트(셰이더, SubShader, Pass), 키워드(플랫폼 토큰 포함)
+  - 주입 매크로와 값(엔진 `unitFiles`의 `injected`)
+  - 읽은 파일과 디스크 경로, 찾지 못한 include
+  - 아웃라인, 진단
+- 프로젝트 밖 파일이면 그렇다고 적고, 찾은 프로젝트 루트를 적는다.
+
+### 4.4 진단과 비활성 코드
+
+코드는 서버의 `document-views.ts`(언제, 어느 문서)와 `features/file-view.ts`(무엇을), 확장의 `inactive-code.ts`(그리기)에 있다.
+
+- 보내는 때: 문서가 열리거나 바뀌거나 닫힐 때, 셰이더 소스가 디스크에서 바뀔 때, 프로젝트를 다시 읽을 때(§2.5).
+  - 마지막 변경 뒤 300ms를 기다렸다가, 닿는 문서를 하나씩 분석해 보낸다. 분석 하나가 1초쯤 걸릴 수 있고(URP의 Lit.shader), 입력은 글자마다 파일을 바꾸기 때문이다.
+  - 분석하는 사이 다시 바뀐 문서는 보내지 않고 다음 차례에 보낸다.
+  - 열린 문서를 저장해 생긴 디스크 변경은 무시한다. 그 문서는 버퍼로 분석한다.
+- 닿는 문서(`ProjectAnalyses.reachedBy`). 문서마다 마지막 분석이 읽은 파일을 기억해 고른다.
+  - 바뀐 문서 자신과, 마지막 분석이 그 파일을 읽은 열린 문서
+  - `.shader`면 헤더(호스트를 열린 셰이더에서 고르므로, §4.1): 열리거나 닫히거나 디스크에서 생기거나 지워질 때는 모든 헤더, 편집할 때는 호스트 없는 헤더(이제 include할 수 있다)
+  - 새 분석이 전에 읽지 않던 열린 문서를 읽으면 그 문서. 다른 셰이더에서 분석되던 헤더를 이 셰이더가 새로 include하면 그 Pass가 호스트가 될 수 있다. 같은 차례에 분석한다(`ProjectAnalyses.documentView`의 `reaches`)
+  - 생기거나 지워진 파일이면 찾지 못한 include가 있는 문서
+  - 프로젝트를 다시 읽으면 모든 열린 문서
+- 편집하지 않은 문서에 보낸 것이 있으면 `workspace/semanticTokens/refresh`를 보낸다(클라이언트가 지원할 때). 편집한 문서의 토큰은 편집기가 스스로 다시 묻는다.
+- 진단(`textDocument/publishDiagnostics`, 문서 버전과 함께)
+  - 엔진 파일 뷰의 진단이다. 토큰, 비활성 코드와 같은 분석·버전·프로필에서 나온다.
+  - 심각도 error·warning·info는 Error·Warning·Information, `code`는 엔진의 코드(`HLSL_UNKNOWN_TYPE` 등), `source`는 `unity-shader`다. 관련 위치는 `file://` URI로 바꾸고, 디스크에 없는 파일은 뺀다.
+  - `HLSL_UNRESOLVED`의 심각도는 문서의 `unityShader.diagnostics.unresolved` 설정을 따르고, `off`면 보내지 않는다. 서버는 뷰를 만들 때마다 문서 URI로 설정을 묻는다(`workspace/configuration`). 바뀌면 프로젝트를 다시 읽으므로(§2.5) 모든 뷰를 다시 보낸다.
+  - 메시지는 사이트처럼 엔진의 영어다.
+  - Unity가 관리하는 파일은 진단이 없다(§3.4). 닫힌 문서에는 빈 진단을 보낸다.
+- 비활성 코드
+  - 클라이언트가 초기화 때 `capabilities.experimental.unityShaderFileView`를 알리면 `unityShader/fileView`로 보낸다. VS Code 확장은 알린다.
+  - 알리지 않는 클라이언트(Neovim, Zed 등)에는 Hint 심각도에 `Unnecessary` 태그를 단 진단(코드 `INACTIVE_CODE`)으로 보낸다. 편집기가 흐리게 그린다. 메시지는 영어 한 문장이다.
+  - 꺼진 매크로 이름: 지시문이 검사하는데 지금 키워드로 정의되지 않은 매크로 이름(`#if defined(_NORMALMAP)`, 시맨틱 토큰 수정자 `disabled`)도 알림에 담는다. 건너뛴 줄 위의 이름(꺼진 갈래 뒤의 `#elif`)은 줄과 함께 흐려지므로 뺀다. 알리지 않는 클라이언트는 토큰 수정자로만 받는다.
+- 확장의 그리기(`InactiveCode`)
+  - 알림의 버전이 문서 버전과 같을 때만 그린다. 다르면 다음 알림을 기다리고, 그동안 편집기가 편집에 맞춰 옮겨 둔 데코레이션이 남는다.
+  - 다시 보이는 편집기에는 마지막 알림으로 다시 그린다.
+  - 모양은 `unityShader.inactiveCode.opacity`(0~1, 기본 0.5)의 투명도다. `unityShader.inactiveCode.background`를 켜면 투명도 대신 테마 색 `unityShader.inactiveCodeBackground`의 배경이다. 갈래는 줄 전체, 버려진 인자와 꺼진 매크로 이름은 그 글자만 칠한다. 설정이 바뀌면 다시 그린다.
+  - 진단이 아니라 데코레이션이라서 Problems 패널에 나오지 않고, 모양을 따로 정할 수 있다. 꺼진 매크로 이름도 토큰 색 대신 같은 데코레이션이라서 테마와 관계없이 같은 설정을 따른다(사이트는 매크로 색을 흐린 색으로 칠한다, HIGHLIGHTING.md).
+- 저장소의 URP·Core 패키지를 편집할 수 있는 local 패키지로 두고 `Lit.shader`와 `Lighting.hlsl`을 열면 error 진단이 없다(단위 시험).
+- 아직 없는 것: 변형 전체 진단, 빠른 수정(코드 액션).
+
+### 4.5 문법과 타이핑
+
+이름의 색은 시맨틱 토큰이 정한다. TextMate 문법은 서버가 답하기 전의 첫 화면과, 시맨틱 토큰이 없는 곳(주석, 문자열, 숫자, 지시문, attribute, semantic, ShaderLab)을 칠한다.
+
+- 확장은 VS Code 내장 문법과 같은 이름 `source.hlsl`·`source.shaderlab`으로 문법을 낸다. 그래서 내장 문법 대신 쓰이고, 호버의 ` ```hlsl ` 코드 블록도 이 문법으로 칠해진다. 언어 ID는 내장 `hlsl`·`shaderlab` 그대로다.
+- `scripts/build.mjs`가 빌드 때 `scripts/textmate-grammars.ts`로 `dist/syntaxes/`의 두 JSON을 쓴다. 목록은 사이트의 Monarch 문법과 같은 곳에서 온다.
+  - 엔진의 언어 카탈로그(`data/unity-language-catalog.json`): HLSL 키워드·한정자·타입·attribute, `#pragma` 이름, semantic, ShaderLab 명령·속성 attribute
+  - `text/highlight-lexicon.ts`: 렌더 상태 명령, Stencil 명령, 선언 키워드, 타입 패턴, Unity 매크로 이름
+  - intrinsic 이름(`types/builtins.ts`), ShaderLab 속성 타입(`shaderlab-parser.ts` `PROPERTY_TYPES`)
+- HLSL: `#pragma vertex`처럼 Unity pragma 이름까지 지시문으로 칠한다. semantic은 `:` 뒤에서 대소문자와 끝 번호(`TEXCOORD3`)를 가리지 않는다. attribute는 `[`로 시작하는 자리에서만 칠한다.
+- ShaderLab: 렌더 상태 명령 뒤의 값은 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지, `Stencil { ... }` 안은 스텐실 명령과 값으로 칠한다. 속성 선언(`_BaseMap ("Albedo", 2D)`)의 이름과 타입, `[HDR]` 같은 속성 attribute, 값 자리의 `[_Cull]`도 칠한다. `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`과 두 `INCLUDE` 블록 안은 `meta.embedded.block.hlsl`이고 `hlsl` 언어(`embeddedLanguages`)라서, 그 안에서는 HLSL의 주석 토글과 괄호 규칙을 쓴다.
+- 스코프는 테마가 이미 아는 이름이다(`keyword.control.directive`, `support.type`, `entity.other.attribute-name`, `support.variable`, `constant.language` 등).
+- 언어 설정은 내장 것을 쓴다. 괄호 자동 닫기, `{}` 사이 Enter 들여쓰기, `//`·`/* */` 주석 토글이 이미 있다. 그래서 확장은 `language-configuration.json`을 더하지 않는다.
+- 시맨틱 토큰 수정자 `inactive`, `disabled`는 `semanticTokenModifiers`에 설명과 함께 등록한다. `editor.semanticTokenColorCustomizations`에서 `*.disabled` 같은 규칙으로 고를 수 있다. 둘 다 흐림 데코레이션(§4.4)이 그리므로 TextMate 스코프에 잇지 않는다(`semanticTokenScopes` 없음).
+
+### 4.6 상태 항목
+
+코드는 서버의 `features/shader-context.ts`(무엇을), 확장의 `status-items.ts`(보이기)에 있다. 활성 편집기가 `hlsl`·`shaderlab` 파일일 때 둘이 보인다.
+
+- 문맥 항목(상태 표시줄 오른쪽): `셰이더 › Pass · 플랫폼 · 품질 레벨`(예: `Lit.shader › ForwardLit · d3d12 · PC`).
+  - `.shader`는 커서가 있는 줄의 Pass다. 프로그램 밖 줄(공유 코드, Properties)은 공유 코드가 보이는 Pass(엔진 `passAt`, 기본은 Forward Pass)다. 헤더는 호스트로 고른 열린 셰이더의 Pass다(§4.1). 호스트가 없으면 "호스트 셰이더 없음"이다.
+  - 렌더링 환경이 PC 템플릿(§2.4)이면 품질 레벨 대신 "URP 템플릿"이다. URP를 쓰지 않는 프로젝트는 품질 레벨이 빠진다.
+  - 도움말(일반 글)에 값마다 어디서 왔는지 적는다: 이 파일인지 이 파일을 include하는 열린 셰이더인지, 커서의 Pass인지, 플랫폼을 정한 곳(설정, Player 설정, 에디터가 스스로 고름), 에디터가 쓰는 품질 레벨과 파이프라인 에셋 또는 템플릿을 쓴 까닭.
+  - 누르는 동작은 없다. 문맥을 바꾸는 UI(미리보기)가 생기면 그것을 연다.
+- 프로젝트 항목(언어 상태 항목, 언어 이름 옆 `{}`): `Unity 6000.7.0f1 · URP 17.7.0`. 세부 글은 프로젝트 폴더 이름이다.
+  - 경고가 있으면 심각도가 Warning이 되고 세부 글이 경고다: 설정 파일이 텍스트가 아님(Force Text로 바꾸라는 안내), 설정이 가리키는 에셋이 없음, 그 버전의 에디터를 못 찾음(`unityShader.editorPath` 안내). VS Code가 `{}`에 경고 표시를 띄우고, 사용자는 항목을 상태 표시줄에 고정할 수 있다.
+  - 프로젝트 밖 파일이면 "Unity 프로젝트 밖의 파일"이다.
+- 다시 묻는 때: 활성 편집기가 바뀔 때, `.shader`에서 커서가 다른 줄로 갈 때, 활성 문서의 `unityShader/fileView`가 올 때. 마지막 알림은 분석마다 오므로 호스트, 프로젝트, 설정이 바뀐 것을 따라간다. 늦게 온 앞 요청의 답은 버린다.
+- `unityShader/fileView` 알림은 확장이 한 곳에서 받아 비활성 코드와 상태 항목에 넘긴다. 클라이언트는 메시지마다 처리기를 하나만 둔다.
+
+## 5. 묶기와 시험
+
+- `apps/vscode/scripts/build.mjs`는 esbuild로 확장, 서버, e2e 시험을 각각 CJS 파일 하나로 묶는다. 대상은 node20이고 `vscode` 모듈만 밖에 둔다. 문법 생성기도 esbuild로 묶어 그 자리에서 돌린다(§4.5). 엔진의 TypeScript와 JSON을 읽기 때문이다.
+- `apps/vscode/scripts/package.mjs`는 VSIX 파일 목록이 예상과 다르면 실패하고, 같으면 `out/`에 VSIX를 만든다.
+  - 예상 목록은 28개 파일이다: LICENSE, README, package.json, package.nls 10개, l10n 번역 9개, dist 4개(확장, 서버, 문법 둘). `node_modules`는 들어가지 않는다.
+  - 크기는 약 300KB다. 압축 전 크기는 `dist/extension.js` 985KB, `dist/server.js` 863KB(분석 엔진 포함)이고, 축소하지 않는다.
+- 단위 시험은 `libs/language-server/tests/`에 있고 `pnpm test:server`로 돌린다. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다. 진단 시험 하나는 저장소의 `Packages/`에 있는 URP를 읽는다. 렌더링 환경 시험은 `tests/fixtures/urp-settings`와 Unity가 읽은 값을 쓴다(§2.4).
+- e2e 시험은 `apps/vscode/tests/e2e/`에 있다.
+  - VSIX를 VS Code 1.91의 새 프로필에 설치한다.
+  - `fixtures/basic`의 복사본을 연다. 시험이 파일을 고칠 수 있기 때문이다. 언어 기능 시험은 Pass 둘이 include하는 `Features.shader`와 `Features.hlsl`을 쓴다.
+  - 확인하는 것:
+    - 문서 동기화, 프로젝트 찾기, lock이 바뀌면 다시 읽기, `unityShader.editorPath`를 바꾸면 그 에디터 폴더 쓰기
+    - 저장하지 않은 헤더 수정이 그 헤더를 include하는 셰이더의 분석에 들어가고, 닫으면 디스크로 돌아가기
+    - 디스크에서 헤더를 만들고 고치고 이름을 바꾸고 지우면 셰이더의 분석이 따라가기
+    - 이름만 쓴 include(`UnityCG.cginc`)가 에디터의 CGIncludes에서 찾아지기
+    - PackageCache와 작업 폴더 밖 에디터 폴더의 파일이 읽기 전용으로 열리고, 프로젝트 파일은 편집되기
+    - 정의(호출이 고른 오버로드, 패키지 파일, 헤더에서 호스트 Pass의 `#define`)와 선언(오버로드 둘, 갈래마다의 `#define`)
+    - 호버(코드 블록, 주석, 위치 링크, 다른 오버로드, 패키지 이름), 완성(멤버와 보이는 이름), 시그니처 도움말, Pass 아래로 중첩한 아웃라인
+    - 시맨틱 토큰(헤더에서 호스트 Pass가 정한 매크로 포함), 분석 상태 보기
+    - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정을 따르기, 꺼진 키워드 이름이 갈래와 함께 흐려지기
+    - 프로젝트에 URP 설정(품질 설정과 URP Asset)을 쓰고 고치면 키워드와 흐리게가 따라가기
+    - 문맥 항목이 활성 편집기와 커서의 Pass를 따라가고, 프로젝트 항목이 읽지 못한 설정을 경고하기
+    - 플랫폼이 `unityShader.platform`을 따르고, 설정 목록이 엔진이 잰 플랫폼과 같기
+    - 진단이 헤더 편집, 호스트 셰이더 편집, 셰이더가 읽는 패키지 파일의 디스크 변경을 따라가기
+    - 선언을 못 찾은 이름의 심각도가 `unityShader.diagnostics.unresolved`를 따르기
+    - VS Code가 내장 문법 대신 확장의 문법으로 ShaderLab과 프로그램 블록의 HLSL을 칠하기(`_workbench.captureSyntaxTokens`로 내장 문법에 없는 스코프 셋 확인)
+    - `.raytrace`·`.urtshader`가 `hlsl`로 열려 칠해지기(분석이 없는 것은 서버 단위 시험)
+    - ShaderLab에서 `{`가 저절로 닫히고, 그 사이 Enter가 들여쓰기
+  - 시험마다 확장을 직접 켜므로 앞 시험에 기대지 않는다.
+- 문법 검사(`apps/vscode/scripts/check-grammars.mjs`): build가 쓴 문법 JSON을 VS Code가 쓰는 토큰화기(`vscode-textmate`, `vscode-oniguruma`, 1.91에 든 버전과 같은 9.0.0·1.7.0, 개발 의존성)로 읽는다.
+  - 표본 `.shader`의 스코프 13개: 속성 선언과 attribute, 렌더 상태와 Stencil 값, Unity pragma, 프로그램 블록 안의 HLSL 타입과 semantic
+  - `Packages/`와 fixture의 셰이더·헤더 602개(약 12만 줄)가 모두 바깥 상태로 끝나는지(열린 규칙이 남지 않는지). 1.5초쯤 걸린다.
+  - e2e는 VS Code가 이 문법을 쓰는지만 본다. 내부 명령이라 VS Code를 올릴 때 깨질 수 있는 부분을 줄였다.
+- `pnpm verify:vscode`는 test:server → build → 문법 검사 → package → e2e 순서로 돌고, `pnpm verify`의 마지막 단계다.
+- 표본과 측정(`tools/checks/build-server-review-sample.mjs`, `pnpm review:server-sample`): 서버의 `ProjectAnalyses`와 기능 함수를 LSP 전송 없이 불러 디스크의 Unity 프로젝트에서 잰다. `pnpm verify`에는 들지 않는다. 오라클 프로젝트의 `Library/PackageCache`에 URP가 있어야 하기 때문이다.
+  - 정의 이동 표본: 오라클 프로젝트에서 연 URP 셰이더 다섯(Lit, SimpleLit, Unlit, ComplexLit, TerrainLit)과 fixture의 셰이더를 각자 새 서버 상태에서 열고, 그 분석이 읽는 파일도 모두 문서로 연다. 시맨틱 토큰이 붙은 이름과 선언을 못 찾은 이름에서 seed로 200곳을 골라 정의 이동, 호버, 완성을 부르고 판정 열이 빈 검토 표(`docs/reviews/server-definition-sample-<날짜>.md`)를 쓴다.
+  - 시간: Lit.shader의 첫 뷰, 첫 정의 이동, 편집 뒤 뷰, 표본 위치의 정의 이동·호버·완성
+  - render pipeline과 Shader Graph 패키지의 `.shader`를 하나씩 열어 error 진단을 센다.
+  - Unity가 넣는 이름(`SHADER_API_*`, `*_KEYWORD_DECLARED`, 동적 분기 키워드의 uniform)은 정의 이동 결과가 없다. 서버가 `<unity>/` 파일을 가리키는 답을 버리기 때문이다(§4.1).

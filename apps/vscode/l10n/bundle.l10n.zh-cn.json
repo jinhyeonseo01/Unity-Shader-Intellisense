@@ -1,0 +1,22 @@
+{
+  "Unity Shader Context": "Unity Shader 上下文",
+  "Unity Project": "Unity 项目",
+  "Not in a Unity project": "不在 Unity 项目中",
+  "{0} is not text: set Asset Serialization to Force Text": "{0} 不是文本格式：请将 Asset Serialization 设为 Force Text",
+  "{0} names an asset that is not there": "{0} 引用的资源不存在",
+  "Unity {0} not found: set unityShader.editorPath": "未找到 Unity {0}：请设置 unityShader.editorPath",
+  "No host shader": "无宿主着色器",
+  "URP template": "URP 模板",
+  "No open shader includes this file: it is analyzed alone.": "没有打开的着色器包含此文件：单独分析。",
+  "Shader: {0}": "着色器：{0}",
+  "Shader: {0} (the open shader that includes this file)": "着色器：{0}（包含此文件的已打开着色器）",
+  "Pass: {0} (at the cursor)": "Pass：{0}（光标所在）",
+  "Pass: {0}": "Pass：{0}",
+  "Platform: {0}, set in unityShader.platform": "平台：{0}，在 unityShader.platform 中设置",
+  "Platform: {0}, the editor's graphics API in the project's Player settings": "平台：{0}，项目 Player 设置中编辑器的图形 API",
+  "Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)": "平台：{0}，编辑器自行选择的图形 API（Auto Graphics API）",
+  "Settings: URP's PC template, because {0} could not be read": "设置：URP 的 PC 模板，因为无法读取 {0}",
+  "Settings: none, the project does not use URP": "设置：无，项目未使用 URP",
+  "Quality level: {0}, the editor's, with {1}": "质量级别：{0}（编辑器使用的级别），{1}",
+  "Quality level: {0}, the editor's, without URP": "质量级别：{0}（编辑器使用的级别），无 URP"
+}

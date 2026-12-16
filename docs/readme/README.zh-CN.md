@@ -46,7 +46,7 @@ Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：�
 |---|---|---|
 | **用途** | 阅读和学习 Unity 的着色器源码 | 在自己的 Unity 项目中编写着色器 |
 | **在哪里** | 浏览器，无需安装 | VS Code（Marketplace、Open VSX）及其他 LSP 编辑器 |
-| **Unity 版本** | 最新：Unity 6000.7，URP 与 Core 17.7.0 | 项目使用的版本 |
+| **Unity 版本** | 最新：Unity 6000.7，URP 与 Core 17.7.0 | 项目使用的版本（6000.7 起） |
 | **关键字** | 自己选择：材质预设、渲染环境 | 从项目中读取，并可在其上预览 |
 | **获取** | [uslearn.clerindev.com](https://uslearn.clerindev.com/zh-cn/) | [安装](#安装) 🚧 *尚未发布* |
 
@@ -232,13 +232,11 @@ https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridg
 
 <br />
 
-| 支持 | Unity | 可用功能 |
-|---|---|---|
-| 一级 | 最新的 Unity 6 正式版和最新的 LTS 🚧 *版本在发布时确定* | 全部：在该 Unity 版本中实测的 define、完整的渲染环境模型 |
-| 二级 | 其他 Unity 6 版本、2022.3 LTS | 定义、悬停、补全和弱化显示；define 取自最接近的实测版本；模型不认识的设置会被略过 |
-| 不支持 | 更早的版本 | 可以运行，但不保证准确性 |
+Unity 6000.7 及更高版本。新的 Unity 版本发布后，会实测并加入：Unity 注入的 define，以及渲染环境读取的 URP 设置。
 
-有了 Unity 桥接，无论哪个等级，扩展都会直接从你的编辑器获取 define。
+不支持早于 6000.7 的版本。这些项目可以打开，但会按 Unity 6000.7 分析。
+
+有了 Unity 桥接，扩展会直接从你的编辑器获取 define。
 
 </details>
 
@@ -250,6 +248,7 @@ https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridg
 | 设置 | 默认值 | 作用 |
 |---|---|---|
 | `unityShader.editorPath` | 自动查找 | Unity 编辑器的安装位置 |
+| `unityShader.platform` | `auto` | 分析着色器所用的图形 API 与构建目标；`auto` 为 Unity 编辑器绘制所用的 API |
 | `unityShader.inactiveCode.opacity` | `0.5` | 非活动代码的弱化程度 |
 | `unityShader.diagnostics.variants` | `onSave` | 检查所有变体：`off`、`onSave` 或 `background` |
 | `unityShader.diagnostics.unresolved` | `warning` | 找不到声明的名称的严重级别 |

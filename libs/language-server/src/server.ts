@@ -1,0 +1,292 @@
+// The language server's entry point. VS Code (apps/vscode) starts it as a Node
+// process; another editor can start it the same way and pick the transport on
+// the command line (--stdio, --node-ipc or --socket).
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  createConnection,
+  DidChangeConfigurationNotification,
+  DidChangeWatchedFilesNotification,
+  FileChangeType,
+  ProposedFeatures,
+  type FileEvent,
+  TextDocuments,
+  TextDocumentSyncKind,
+  type ClientCapabilities,
+  type TextDocumentIdentifier,
+  type WorkspaceFolder,
+} from "vscode-languageserver/node";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import {
+  CONTEXT_REQUEST,
+  DEBUG_DUMP_REQUEST,
+  DOCUMENT_ANALYSIS_REQUEST,
+  FILE_VIEW_CAPABILITY,
+  FILE_VIEW_NOTIFICATION,
+  PROJECTS_REQUEST,
+  SERVER_STATUS_REQUEST,
+  type ContextParams,
+  type DebugDumpParams,
+  type DocumentAnalysis,
+  type DocumentAnalysisParams,
+  type ServerStatus,
+  type ShaderContext,
+  type UnityProject,
+} from "./protocol";
+import { completion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
+import { debugDump } from "./features/debug-dump";
+import { documentSymbols } from "./features/document-symbols";
+import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
+import { hover } from "./features/hover";
+import { declaration, definition } from "./features/navigation";
+import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
+import { shaderContext } from "./features/shader-context";
+import { DocumentViews } from "./document-views";
+import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
+import { isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
+import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
+
+const connection = createConnection(ProposedFeatures.all);
+// The open documents, kept equal to the editor's buffers by incremental edits.
+const documents = new TextDocuments(TextDocument);
+
+// The files whose change can change a project: its version, what it asks for,
+// what Unity resolved, the packages Unity unpacks after a fresh clone, and the
+// assets its rendering environment is read from. Unity writes many other
+// assets, so a change to an asset counts only if a project read it.
+const PROJECT_FILES = [
+  "**/ProjectSettings/ProjectVersion.txt",
+  "**/Packages/manifest.json",
+  "**/Packages/packages-lock.json",
+  "**/Library/PackageCache/*/package.json",
+  "**/*.asset",
+];
+
+let capabilities: ClientCapabilities = {};
+let workspaceFolders: string[] = [];
+// Read when first asked for, and again after a change; Unity rewrites many
+// files at once when it resolves packages, and this reads them once after.
+let projects: Promise<UnityProject[]> | undefined;
+// Built on the projects as last read, with the documents open then.
+let analyses: Promise<ProjectAnalyses> | undefined;
+// Made at initialization, when the client's capabilities are known.
+let views: DocumentViews | undefined;
+// Views are made once the changes pause this long, as typing does between words.
+const VIEW_DELAY_MS = 300;
+
+function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
+  return (folders ?? []).filter((folder) => folder.uri.startsWith("file:")).map((folder) => fileURLToPath(folder.uri));
+}
+
+// The settings for reading a project, in the scope of its folder.
+async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
+  if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
+  const scopeUri = pathToFileURL(projectRoot).href;
+  const [editorPath, platform]: unknown[] = await connection.workspace.getConfiguration([
+    { scopeUri, section: "unityShader.editorPath" },
+    { scopeUri, section: "unityShader.platform" },
+  ]);
+  return {
+    editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
+    platform: typeof platform === "string" ? platform : "auto",
+  };
+}
+
+// Read for each view; a change of it reaches the views through
+// `onDidChangeConfiguration`, which sends them all again.
+async function unresolvedSetting(uri: string): Promise<UnresolvedSeverity> {
+  if (!capabilities.workspace?.configuration) return unresolvedSeverity(undefined);
+  return unresolvedSeverity(await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.unresolved" }));
+}
+
+async function readProjects(): Promise<UnityProject[]> {
+  const host = { platform: process.platform, env: process.env, home: os.homedir() };
+  const read = await Promise.all(
+    findUnityProjects(workspaceFolders).map(async (root) => readUnityProject(root, await projectOptions(root), host)),
+  );
+  for (const { root, rendering } of read) {
+    if (!rendering.notice) continue;
+    const why = rendering.notice.reason === "binary" ? "is not text-serialized (Asset Serialization is not Force Text)" : "names an asset that is not there";
+    const instead = rendering.source === "preset" ? "URP's PC template settings" : "no URP keywords";
+    connection.console.warn(`${root}: ${rendering.notice.file} ${why}; its shaders are analyzed with ${instead}.`);
+  }
+  return read;
+}
+
+function currentProjects(): Promise<UnityProject[]> {
+  if (!projects) {
+    const reading = readProjects();
+    projects = reading;
+    // A read that failed is tried again at the next request.
+    reading.catch(() => {
+      if (projects === reading) projects = undefined;
+    });
+  }
+  return projects;
+}
+
+function currentAnalyses(): Promise<ProjectAnalyses> {
+  if (!analyses) {
+    const building = currentProjects().then((list) => {
+      const built = new ProjectAnalyses(list, process.platform);
+      for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
+      return built;
+    });
+    analyses = building;
+    building.catch(() => {
+      if (analyses === building) analyses = undefined;
+    });
+  }
+  return analyses;
+}
+
+function projectsChanged(): void {
+  projects = undefined;
+  analyses = undefined;
+  views?.projectsChanged();
+}
+
+// Whether a project as last read took its rendering environment from one of
+// the changed files. Projects not read yet will read the files as they are.
+async function readByProjects(changes: FileEvent[]): Promise<boolean> {
+  const read = await projects?.catch(() => undefined);
+  const files = (read ?? []).flatMap((project) => project.rendering.files);
+  return changes.some((change) => {
+    if (!change.uri.startsWith("file:")) return false;
+    const changed = fileURLToPath(change.uri);
+    return files.some((file) => path.relative(file, changed) === "");
+  });
+}
+
+// A change applies to the analyses if they are built or being built; analyses
+// built later read the documents and the disk as they are then.
+function whenAnalyzed(change: (built: ProjectAnalyses) => void): void {
+  analyses?.then(change, () => undefined);
+}
+
+// A question about an open document, answered where it is analyzed; `none`
+// for a document in no Unity project. Edits reach the analyses before a
+// question that follows them: both wait on the same promise, in order.
+function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(answer: (context: DocumentContext, params: P) => Promise<R>, none: R) {
+  return async (params: P): Promise<R> => {
+    const context = await (await currentAnalyses()).documentContext(params.textDocument.uri);
+    return context ? answer(context, params) : none;
+  };
+}
+
+connection.onInitialize((params) => {
+  const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
+  connection.console.info(`Started for ${client} on Node ${process.version}.`);
+  capabilities = params.capabilities;
+  // A client without workspace folders sends only the folder it opened.
+  workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
+  const experimental = capabilities.experimental as Record<string, unknown> | undefined;
+  views = new DocumentViews(
+    currentAnalyses,
+    documents,
+    {
+      diagnostics: (published) => void connection.sendDiagnostics(published),
+      fileView: (view) => void connection.sendNotification(FILE_VIEW_NOTIFICATION, view),
+      refreshSemanticTokens: () => {
+        if (capabilities.workspace?.semanticTokens?.refreshSupport) void connection.languages.semanticTokens.refresh();
+      },
+      error: (message) => connection.console.error(message),
+    },
+    { fileView: experimental?.[FILE_VIEW_CAPABILITY] === true, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting },
+  );
+  return {
+    capabilities: {
+      textDocumentSync: TextDocumentSyncKind.Incremental,
+      definitionProvider: true,
+      declarationProvider: true,
+      hoverProvider: true,
+      completionProvider: { triggerCharacters: COMPLETION_TRIGGERS },
+      signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
+      documentSymbolProvider: true,
+      semanticTokensProvider: { legend: SEMANTIC_TOKENS_LEGEND, full: true },
+      workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
+    },
+  };
+});
+
+connection.onInitialized(() => {
+  if (capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration) {
+    void connection.client.register(DidChangeWatchedFilesNotification.type, {
+      watchers: [...PROJECT_FILES, `**/*.{${SOURCE_EXTENSIONS.join(",")}}`].map((globPattern) => ({ globPattern })),
+    });
+  }
+  // The settings the server reads; the others are the client's own.
+  if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
+    const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.diagnostics.unresolved"];
+    void connection.client.register(DidChangeConfigurationNotification.type, { section });
+  }
+  if (capabilities.workspace?.workspaceFolders) {
+    connection.workspace.onDidChangeWorkspaceFolders(async () => {
+      workspaceFolders = folderPaths(await connection.workspace.getWorkspaceFolders());
+      projectsChanged();
+    });
+  }
+});
+
+// A change on disk to a shader source reaches the analyses that read it; a
+// change to any other watched file is a project change, but for assets no
+// project read.
+connection.onDidChangeWatchedFiles(async ({ changes }) => {
+  const others = changes.filter((change) => !isSourceFile(change.uri));
+  const assets = others.filter((change) => change.uri.endsWith(".asset"));
+  if (assets.length < others.length || (assets.length > 0 && (await readByProjects(assets)))) {
+    projectsChanged();
+    return;
+  }
+  const sources = changes.filter((change) => isSourceFile(change.uri));
+  whenAnalyzed((built) => sources.forEach((change) => built.fileChanged(change.uri)));
+  // An open document is analyzed from its buffer, so saving it changes nothing.
+  for (const change of sources) {
+    if (!documents.get(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
+  }
+});
+// Either setting: the projects are read again, and every view is sent again.
+connection.onDidChangeConfiguration(projectsChanged);
+
+documents.onDidOpen(({ document }) => views?.changed(document.uri, true));
+documents.onDidChangeContent(({ document }) => {
+  whenAnalyzed((built) => built.setDocument(document.uri, document.getText(), document.version));
+  views?.changed(document.uri);
+});
+documents.onDidClose(({ document }) => {
+  whenAnalyzed((built) => built.closeDocument(document.uri));
+  views?.closed(document.uri);
+});
+
+connection.onDefinition(aboutDocument((context, { position }) => definition(context, position), []));
+connection.onDeclaration(aboutDocument((context, { position }) => declaration(context, position), []));
+connection.onHover(aboutDocument((context, { position }) => hover(context, position), null));
+connection.onCompletion(aboutDocument((context, { position }) => completion(context, position), []));
+connection.onSignatureHelp(aboutDocument((context, { position }) => signatureHelp(context, position), null));
+connection.onDocumentSymbol(aboutDocument((context) => documentSymbols(context), []));
+connection.languages.semanticTokens.on(aboutDocument((context) => semanticTokens(context), { data: [] }));
+
+connection.onRequest(PROJECTS_REQUEST, currentProjects);
+
+connection.onRequest(CONTEXT_REQUEST, async ({ uri, line }: ContextParams): Promise<ShaderContext | null> => {
+  const context = await (await currentAnalyses()).documentContext(uri);
+  return context ? shaderContext(context, line) : null;
+});
+
+connection.onRequest(
+  DEBUG_DUMP_REQUEST,
+  async ({ uri }: DebugDumpParams): Promise<string> => debugDump(await currentAnalyses(), await currentProjects(), uri),
+);
+
+connection.onRequest(
+  DOCUMENT_ANALYSIS_REQUEST,
+  async ({ uri }: DocumentAnalysisParams): Promise<DocumentAnalysis> => (await currentAnalyses()).documentAnalysis(uri),
+);
+
+connection.onRequest(SERVER_STATUS_REQUEST, (): ServerStatus => ({
+  documents: documents.all().map((document) => ({ uri: document.uri, version: document.version })),
+}));
+
+documents.listen(connection);
+connection.listen();

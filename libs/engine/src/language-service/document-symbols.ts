@@ -7,7 +7,8 @@ import type { SourceFile } from "../text/source-file";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { shaderStructureOutline } from "../shaderlab/shaderlab-outline";
 
-export type OutlineRow = { symbolId: string; kind: string; name: string; line: number; col: number; length: number };
+/** `end`: where a block row (SubShader, Pass) ends; the rows between its start and its end are inside it. */
+export type OutlineRow = { symbolId: string; kind: string; name: string; line: number; col: number; length: number; end?: { line: number; col: number } };
 
 /**
  * Adds the top-level declarations of `fileId` in one unit (container-less

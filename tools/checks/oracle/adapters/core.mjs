@@ -11,7 +11,7 @@ export async function createAdapter({ repoRoot, readSource }) {
   const { SourceFile } = await core("text/source-file.ts");
   const { createIncludeResolver } = await core("preprocess/include-resolver.ts");
   const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
-  const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords, unityPlatformDefines } = await core("unit/unity-pass-unit.ts");
+  const { preprocessUnityPass, splitProfileKeywords, unityPlatformDefines } = await core("unit/unity-pass-unit.ts");
 
   const files = new Map();
   const loadFile = (fileId) => {
@@ -58,9 +58,11 @@ export async function createAdapter({ repoRoot, readSource }) {
       const shader = target.shader;
       // Rendering-environment cases carry the viewer's profile tokens: read
       // them the way the workspace analyzer does (platform, settings, keywords
-      // of this pass kind) instead of the keyword list Unity was given.
+      // of this pass kind) instead of the keyword list Unity was given. The
+      // tokens leave out the viewer's default platform of the day they were
+      // made; the case records the platform Unity was measured on.
       const profile = entry.profileTokens ? splitProfileKeywords(entry.profileTokens, entry.passName) : null;
-      const platform = profile ? profile.platform ?? DEFAULT_UNITY_PLATFORM : entry.platform;
+      const platform = profile?.platform ?? entry.platform;
       // Unity's Vulkan output for a vertex program holds the fragment program
       // too (two preprocessed copies, measured): compare with both stages.
       const stages = entry.stage === "vertex" && unityPlatformDefines(platform, "SHADER_API_VULKAN") ? ["vertex", "fragment"] : [entry.stage];

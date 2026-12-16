@@ -20,12 +20,15 @@
     "./services/signature-help": "./src/services/signature-help.ts",
     "./services/symbol-title": "./src/services/symbol-title.ts",
     "./shaderlab/shaderlab-outline": "./src/shaderlab/shaderlab-outline.ts",
+    "./shaderlab/shaderlab-parser": "./src/shaderlab/shaderlab-parser.ts",
     "./text/doc-comment": "./src/text/doc-comment.ts",
+    "./text/highlight-lexicon": "./src/text/highlight-lexicon.ts",
     "./text/source-file": "./src/text/source-file.ts",
     "./types/builtins": "./src/types/builtins.ts",
     "./unit/builtin-hosts": "./src/unit/builtin-hosts.ts",
     "./unit/package-units": "./src/unit/package-units.ts",
     "./unit/unity-pass-unit": "./src/unit/unity-pass-unit.ts",
-    "./data/symbol-descriptions.json": "./data/symbol-descriptions.json"
+    "./data/symbol-descriptions.json": "./data/symbol-descriptions.json",
+    "./data/unity-language-catalog.json": "./data/unity-language-catalog.json"
   }
 }

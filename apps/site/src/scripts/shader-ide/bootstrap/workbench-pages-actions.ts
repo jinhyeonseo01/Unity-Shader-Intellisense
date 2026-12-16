@@ -620,7 +620,7 @@ export function createWorkbenchPagesActionsController(
     });
 
     // Leaving the page (or hiding it, which on mobile may be the last chance):
-    // the workspace takes the editor text first (W2), then the session.
+    // the workspace takes the editor text first, then the session.
     const persistBeforeLeaving = () => {
       commitPendingWorkspaceEdits(state);
       deps.session.persistSessionSnapshot();

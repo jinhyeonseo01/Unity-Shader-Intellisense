@@ -40,4 +40,4 @@
 - `Lit.shader`를 키워드와 함께 처음 볼 때 약 750ms(워커가 패키지 파일을 처음 적재하는 비용). 허용했다(2026-11-26). 1초를 넘으면 다시 본다.
 - 워크스페이스 충돌 사본(두 탭이 같은 파일을 동시에 고침)은 fixture로만 확인했다. 브라우저에서는 번갈아 고치는 경우만 봤다.
 - `navigator.storage.persist()`는 쓰지 않는다(Firefox가 권한 창을 띄운다). 넣는다면 사용자가 처음 저장할 때 한 번.
-- 지원 Unity 버전은 최신 하나(지금 6000.7.0f1, URP·Core 17.7.0). 새 버전이 나오면 `docs/guides/UNITY_PACKAGE_UPDATE.md`로 갈아탄다.
+- 사이트가 보이는 Unity 버전은 최신 하나(지금 6000.7.0f1, URP·Core 17.7.0)다. 새 버전이 나오면 `docs/guides/UNITY_PACKAGE_UPDATE.md`로 갈아탄다. VS Code 확장은 6000.7과 그 뒤 버전을 지원한다(`apps/vscode/docs/01-VISION.md` §5).

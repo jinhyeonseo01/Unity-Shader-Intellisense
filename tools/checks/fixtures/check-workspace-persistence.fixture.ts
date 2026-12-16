@@ -1,4 +1,4 @@
-// Workspace save and restore (W1–W7, 2026-12-02): the user's work is never
+// Workspace save and restore: the user's work is never
 // overwritten by a shared link, and saved state survives what the browser does.
 import {
   countVirtualWorkspaceBackupsFromLoad,

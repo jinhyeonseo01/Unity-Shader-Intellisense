@@ -1,7 +1,8 @@
 {
-  // The whole repository with the site's settings (pnpm typecheck runs this
-  // and libs/engine/tsconfig.json, which checks the engine without DOM types).
+  // The repository with the site's settings. pnpm typecheck also checks the
+  // engine with its own tsconfig (no DOM types), and the language server and
+  // the VS Code extension only with theirs (Node and VS Code types).
   "extends": "./apps/site/tsconfig.json",
   "include": ["apps/site/.astro/types.d.ts", "apps", "libs", "tools"],
-  "exclude": ["dist", "apps/site/dist", "**/node_modules", "tools/oracle/unity-project"]
+  "exclude": ["dist", "apps/site/dist", "**/node_modules", "tools/oracle/unity-project", "apps/vscode", "libs/language-server"]
 }

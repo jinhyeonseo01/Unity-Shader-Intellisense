@@ -73,6 +73,42 @@ test("services: hover shows the resolved overload signature and value types", ()
   assert.equal(services.hover(lighting, at(lighting, call, "mainLight"))?.title, "Light mainLight");
 });
 
+// Answers that point at a name point at its text, also when a macro wrote it:
+// in the macro's body or in its arguments, not at the invocation, which may
+// not hold the name. The outline keeps the invocation.
+test("services: a name a macro produced is answered where its text is written", () => {
+  const text = [
+    "#define MAKE_SWAP(Name) \\", // 1
+    "void Name(inout float a, inout float b) \\", // 2
+    "{ \\", // 3
+    "    float t = a; a = b; b = t; \\", // 4
+    "}", // 5
+    "#define FIELD float value;", // 6
+    "MAKE_SWAP(Swap)", // 7
+    "struct S { FIELD };", // 8
+    "INJECT", // 9
+    "float f(S s) { float x = 1, y = 2; Swap(x, y); return s.value + injected; }", // 10
+  ].join("\n");
+  const file = new SourceFile("u.hlsl", text);
+  const result = preprocess({ segments: [{ file }], predefined: { INJECT: "float injected;" }, resolveInclude: () => null, loadFile: () => file });
+  const unit = UnitServices.analyze(result);
+  const offset = (line: number, word: string, nth = 0) => {
+    let col = -1;
+    for (let n = 0; n <= nth; n += 1) col = file.lineText(line).indexOf(word, col + 1);
+    return file.lineStartOffset(line) + col;
+  };
+  const named = (loc: { fileId: string; start: number; end: number }) => `${file.lineOf(loc.start)}:${text.slice(loc.start, loc.end)}`;
+  // A parameter of the function the macro writes, from its body: the declaration in the body.
+  assert.deepEqual(unit.definition("u.hlsl", offset(4, "b")).map(named), ["2:b"]);
+  assert.deepEqual(unit.references("u.hlsl", offset(4, "b")).map(named), ["2:b", "4:b", "4:b"]);
+  assert.equal(named(unit.hover("u.hlsl", offset(4, "b"))!.location as { fileId: string; start: number; end: number }), "2:b");
+  // A name passed in an argument: the argument. A name the body writes, used outside the macro: the body.
+  assert.deepEqual(unit.definition("u.hlsl", offset(10, "Swap")).map(named), ["7:Swap"]);
+  assert.deepEqual(unit.definition("u.hlsl", offset(10, "value")).map(named), ["6:value"]);
+  // Spelled in an injected macro, outside the unit's files: the invocation.
+  assert.deepEqual(unit.definition("u.hlsl", offset(10, "injected")).map((l) => file.lineOf(l.start)), [9]);
+});
+
 test("golden: other-variant notice (DistanceAttenuation Quest branch is inactive; condition shown)", () => {
   const file = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl";
   const line = lineWith(file, "DistanceAttenuation(distanceSqr, distanceAndSpotAttenuation.xy, distRsqrt)");

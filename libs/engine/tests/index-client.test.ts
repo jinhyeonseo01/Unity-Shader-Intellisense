@@ -59,6 +59,19 @@ test("definition from the index (no analysis at runtime)", async () => {
     [`${lights}:${lineWith(lights, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool")}`]);
 });
 
+// TEMPLATE_SWAP(Swap) in Common.hlsl writes Swap's overloads; a parameter
+// used in the macro's body is declared in that body, where its name is.
+test("definition and hover from the index answer where a macro wrote the name", async () => {
+  const macros = "Packages/com.unity.render-pipelines.core/ShaderLibrary/Macros.hlsl";
+  const line = lineWith(macros, "void FunctionName(inout float3 a, inout float3 b)");
+  const text = src(macros)[line - 1];
+  const use = { line, col: text.indexOf("a = b;") + 5 }; // the `b` of `a = b`, 1-based
+  const declared = `${macros}:${line}:${text.indexOf("float3 b)") + "float3 ".length + 1}`;
+  assert.deepEqual((await client.definition(macros, use)).map((l) => `${l.fileId}:${l.line}:${l.col}`), [declared]);
+  const hover = await client.hover(macros, use);
+  assert.equal(hover && `${hover.location.fileId}:${hover.location.line}:${hover.location.col}`, declared);
+});
+
 test("definition on an include literal opens the target file", async () => {
   const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
   const lines = src(lit);

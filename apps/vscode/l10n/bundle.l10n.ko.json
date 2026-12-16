@@ -1,0 +1,22 @@
+{
+  "Unity Shader Context": "Unity Shader 문맥",
+  "Unity Project": "Unity 프로젝트",
+  "Not in a Unity project": "Unity 프로젝트 밖의 파일",
+  "{0} is not text: set Asset Serialization to Force Text": "{0} 파일이 텍스트가 아닙니다. Asset Serialization을 Force Text로 설정하세요",
+  "{0} names an asset that is not there": "{0} 파일이 가리키는 에셋이 없습니다",
+  "Unity {0} not found: set unityShader.editorPath": "Unity {0} 에디터를 찾지 못했습니다. unityShader.editorPath를 설정하세요",
+  "No host shader": "호스트 셰이더 없음",
+  "URP template": "URP 템플릿",
+  "No open shader includes this file: it is analyzed alone.": "이 파일을 include하는 셰이더가 열려 있지 않아 혼자 분석합니다.",
+  "Shader: {0}": "셰이더: {0}",
+  "Shader: {0} (the open shader that includes this file)": "셰이더: {0} (이 파일을 include하는 열린 셰이더)",
+  "Pass: {0} (at the cursor)": "Pass: {0} (커서 위치)",
+  "Pass: {0}": "Pass: {0}",
+  "Platform: {0}, set in unityShader.platform": "플랫폼: {0}, unityShader.platform에서 정함",
+  "Platform: {0}, the editor's graphics API in the project's Player settings": "플랫폼: {0}, 프로젝트 Player 설정에 있는 에디터의 그래픽 API",
+  "Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)": "플랫폼: {0}, 에디터가 스스로 고르는 그래픽 API(Auto Graphics API)",
+  "Settings: URP's PC template, because {0} could not be read": "설정: URP의 PC 템플릿 ({0} 파일을 읽지 못했습니다)",
+  "Settings: none, the project does not use URP": "설정: 없음, 프로젝트가 URP를 쓰지 않습니다",
+  "Quality level: {0}, the editor's, with {1}": "품질 레벨: {0} (에디터가 쓰는 레벨), {1}",
+  "Quality level: {0}, the editor's, without URP": "품질 레벨: {0} (에디터가 쓰는 레벨), URP 없음"
+}

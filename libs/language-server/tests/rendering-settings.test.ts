@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { ProjectAnalyses } from "../src/project/project-analyses";
+import { environmentKeywords, readProjectRendering, readQualityLevel } from "../src/project/rendering-settings";
+import { parseUnityYaml } from "../src/project/unity-yaml";
+import { fixtureTree, testProject, unityProject } from "./fixture-tree";
+
+// A Unity project whose quality levels are URP's template Mobile and PC
+// assets, a Deferred+ asset with most settings changed, an asset with no
+// settings written (URP's defaults) and a level with no pipeline asset.
+const FIXTURE = fileURLToPath(new URL("./fixtures/urp-settings", import.meta.url));
+// What Unity 6000.7 reads from it: pnpm oracle:rendering-settings.
+const UNITY = JSON.parse(fs.readFileSync(`${FIXTURE}.unity.json`, "utf8")) as {
+  name: string;
+  pipelineAsset: string | null;
+  settings: Record<string, unknown> | null;
+  msaa: boolean | null;
+}[];
+
+const URP = [{ name: "com.unity.render-pipelines.universal" }];
+// The platform as a Windows editor of 6000.7 picks it for a project with no Player settings.
+const AUTO = { setting: "auto", os: "win32" as const };
+
+test("each quality level reads as Unity reads it", () => {
+  assert.equal(UNITY.length, 5);
+  UNITY.forEach((unity, level) => {
+    const read = readQualityLevel(FIXTURE, level);
+    assert.equal(read.pipelineAsset, unity.pipelineAsset, unity.name);
+    assert.deepEqual(read.environment?.settings ?? null, unity.settings, unity.name);
+    assert.equal(read.environment?.scene.msaa ?? null, unity.msaa, unity.name);
+  });
+});
+
+test("the editor's quality level gives the keywords shaders are analyzed under", () => {
+  const rendering = readProjectRendering(FIXTURE, URP, AUTO);
+  assert.deepEqual(rendering.qualityLevels, ["Mobile", "PC", "Deferred", "Defaults", "Built-in"]);
+  assert.equal(rendering.quality, 1);
+  assert.equal(rendering.pipelineAsset, "Assets/Settings/PC_RPAsset.asset");
+  assert.equal(rendering.source, "project");
+  assert.deepEqual(rendering.platform, { id: "d3d12", source: "editor-default" });
+  assert.deepEqual(rendering.keywords, ["@platform:d3d12", ...environmentKeywords(readQualityLevel(FIXTURE, 1).environment!, "d3d12")]);
+  assert.ok(rendering.keywords.includes("_CLUSTER_LIGHT_LOOP") && rendering.keywords.includes("_SCREEN_SPACE_OCCLUSION@forward"));
+  // Every file the environment came from, to read it again when one changes.
+  const files = rendering.files.map((file) => path.relative(FIXTURE, file).split(path.sep).join("/"));
+  for (const file of ["ProjectSettings/QualitySettings.asset", "ProjectSettings/GraphicsSettings.asset", "Assets/Settings/PC_RPAsset.asset",
+    "Assets/Settings/PC_Renderer.asset", "Assets/Settings/UniversalRenderPipelineGlobalSettings.asset"]) assert.ok(files.includes(file), file);
+});
+
+test("a file Unity did not write as text, or an asset that is not there, gives URP's PC template to a URP project", (t) => {
+  const quality = (guid: string) => [
+    "%YAML 1.1", "--- !u!47 &1", "QualitySettings:", "  m_CurrentQuality: 0", "  m_QualitySettings:",
+    "  - serializedVersion: 5", "    name: Only", `    customRenderPipeline: {fileID: 11400000, guid: ${guid}, type: 2}`, "",
+  ].join("\n");
+  const root = fixtureTree(t, {
+    ...unityProject("Binary"),
+    "Binary/ProjectSettings/QualitySettings.asset": "\0\0\0\0\0\0\0\u001a binary",
+    ...unityProject("Missing"),
+    "Missing/ProjectSettings/QualitySettings.asset": quality("0123456789abcdef0123456789abcdef"),
+  });
+  const binary = readProjectRendering(path.join(root, "Binary"), URP, AUTO);
+  assert.deepEqual(binary.notice, { reason: "binary", file: "ProjectSettings/QualitySettings.asset" });
+  assert.equal(binary.source, "preset");
+  assert.ok(binary.keywords.includes("_CLUSTER_LIGHT_LOOP"));
+  const missing = readProjectRendering(path.join(root, "Missing"), URP, AUTO);
+  assert.deepEqual([missing.notice, missing.source, missing.qualityLevels], [{ reason: "missing", file: "ProjectSettings/QualitySettings.asset" }, "preset", ["Only"]]);
+  // Without the URP package the project renders some other way: no URP keywords.
+  const withoutUrp = readProjectRendering(path.join(root, "Binary"), [], AUTO);
+  assert.deepEqual([withoutUrp.source, withoutUrp.keywords], ["none", ["@platform:d3d12"]]);
+});
+
+test("Unity's YAML: wrapped flow maps, lists at their key's indentation, quoted text and lines it wraps", () => {
+  const [object] = parseUnityYaml([
+    "%YAML 1.1",
+    "%TAG !u! tag:unity3d.com,2011:",
+    "--- !u!114 &11400000",
+    "MonoBehaviour:",
+    "  m_Shader: {fileID: 4800000, guid: cf852408f2e174538bcd9b7fda1c5ae7,",
+    "    type: 3}",
+    "  m_List:",
+    "  - {fileID: 1}",
+    "  - name: First",
+    "    value: 1",
+    "  m_Name: 'It''s'",
+    "  m_Long: a long text that Unity",
+    "    wraps onto the next line",
+    "  m_Nested:",
+    "    inner: {x: 0.5, y: [1, 2]}",
+    "  m_Last: 3",
+  ].join("\r\n"))!;
+  assert.equal(object.className, "MonoBehaviour");
+  assert.equal(object.fileId, "11400000");
+  assert.deepEqual(object.fields, {
+    m_Shader: { fileID: "4800000", guid: "cf852408f2e174538bcd9b7fda1c5ae7", type: "3" },
+    m_List: [{ fileID: "1" }, { name: "First", value: "1" }],
+    m_Name: "It's",
+    m_Long: "a long text that Unity",
+    m_Nested: { inner: { x: "0.5", y: ["1", "2"] } },
+    m_Last: "3",
+  });
+  assert.equal(parseUnityYaml("\0\0binary"), null);
+});
+
+test("a shader is analyzed under the keywords of its project's environment", async (t) => {
+  const shader = [
+    'Shader "Test/Layers"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM",
+    "            #pragma multi_compile _ _LIGHT_LAYERS", "            #if defined(_LIGHT_LAYERS)", "            float layers;",
+    "            #endif", "            ENDHLSL", "        }", "    }", "}",
+  ].join("\n");
+  const files: Record<string, string> = { "Project/Assets/Layers.shader": shader };
+  for (const name of ["ProjectSettings/QualitySettings.asset", "ProjectSettings/GraphicsSettings.asset", "Assets/Settings/PC_RPAsset.asset",
+    "Assets/Settings/PC_RPAsset.asset.meta", "Assets/Settings/PC_Renderer.asset", "Assets/Settings/PC_Renderer.asset.meta"]) {
+    files[`Project/${name}`] = fs.readFileSync(path.join(FIXTURE, name), "utf8");
+  }
+  const inactive = async (project: ReturnType<typeof testProject>) => {
+    const analyses = new ProjectAnalyses([project], process.platform);
+    const uri = pathToFileURL(path.join(project.root, "Assets", "Layers.shader")).href;
+    analyses.setDocument(uri, shader, 1);
+    return (await analyses.documentView(uri))!.view!.inactive;
+  };
+  assert.deepEqual(await inactive(testProject(t, files)), []);
+  assert.deepEqual((await inactive(testProject(t, { "Project/Assets/Layers.shader": shader }))).length, 1);
+});

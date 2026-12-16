@@ -33,7 +33,6 @@ import {
   listVirtualWorkspaceFolders,
   listVirtualWorkspaceFiles,
   persistVirtualWorkspaceState,
-  renameVirtualWorkspace,
   resetVirtualWorkspaceState,
   setVirtualWorkspaceLastOpenFileId,
   switchVirtualWorkspace,

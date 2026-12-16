@@ -41,7 +41,7 @@ Unity 셰이더는 같은 소스가 키워드 조합마다 다르게 컴파일�
 
 Unity의 URP Asset 인스펙터처럼 설정을 고르는 곳입니다. 고른 설정이 켜는 URP 키워드와 플랫폼 define으로 분석합니다.
 
-- **플랫폼**: 빌드 대상 그래픽 API(D3D11, Vulkan Android, Metal iOS 등). 플랫폼마다 Unity가 넣는 define(`SHADER_API_*`, `UNITY_NO_DXT5nm` 등)이 바뀝니다. 직접 측정하지 못한 플랫폼은 **추론** 표시가 붙습니다.
+- **플랫폼**: 빌드 대상 그래픽 API(D3D11, Vulkan Android, Metal iOS 등). 플랫폼마다 Unity가 넣는 define(`SHADER_API_*`, `UNITY_NO_DXT5nm` 등)이 바뀝니다. 직접 측정하지 못한 플랫폼은 **추론** 표시가 붙습니다. 기본은 D3D12입니다. 이 소스의 Unity 버전에서 Windows 에디터가 새 프로젝트를 그리는 API입니다.
 - **환경 프리셋**: URP 템플릿의 **PC Forward+**(PC_RPAsset), 같은 Asset의 렌더링 경로만 바꾼 **PC Forward**·**PC Deferred**·**PC Deferred+**, **Mobile Forward**(Mobile_RPAsset), URP 키워드를 모두 끄는 **끔**. 아래 그룹의 값을 하나라도 바꾸면 **사용자 지정**이 됩니다. 장면 가정, 플랫폼, Player · Graphics 설정은 그대로 둡니다.
 - 아래 그룹은 접힌 채로 시작하며, 제목을 누르면 펼쳐집니다. **Rendering / Lighting / Shadows / Renderer Features / Other**는 URP Asset과 Renderer의 설정입니다(렌더링 경로, 추가광, 그림자 캐스케이드, SSAO, 데칼 등). **Player · Graphics**는 색 공간, 노멀맵 인코딩처럼 키워드가 아닌 엔진 설정입니다. **장면 가정**은 설정만으로는 정해지지 않는 것들입니다. 주광이 그림자를 드리우는지, 쿠키가 달린 광원이 있는지, Mixed 광원의 조명 모드, 포그 등.
 

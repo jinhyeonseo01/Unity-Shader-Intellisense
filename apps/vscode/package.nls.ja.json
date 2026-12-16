@@ -1,0 +1,12 @@
+{
+  "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。",
+  "unityShader.platform.description": "シェーダーを解析するプラットフォームです。グラフィックス API とビルドターゲットの組み合わせで、`SHADER_API_*` とプラットフォームのマクロを決めます。`auto` は Unity エディターが描画に使うグラフィックス API です。プロジェクトの Player 設定にあるこの OS の一覧の先頭、Auto Graphics API が有効ならエディター自身が選ぶもの（Windows は Unity 6.1 から Direct3D 12、それより前は Direct3D 11、macOS は Metal、Linux は OpenGL Core）です。",
+  "unityShader.inactiveCode.opacity.description": "非アクティブなコードの見え方。0 で非表示、1 でアクティブなコードと同じになります。非アクティブなコードとは、現在のキーワードでプリプロセッサーがスキップする `#if` の分岐と、マクロ展開で捨てられる引数です。ディレクティブが判定し、現在のキーワードでは未定義のマクロ名も同じように薄く表示します。",
+  "unityShader.inactiveCode.background.description": "非アクティブなコードを薄く表示する代わりに、背景色 `unityShader.inactiveCodeBackground` で示します。",
+  "unityShader.inactiveCodeBackground.description": "設定 `unityShader.inactiveCode.background` がオンのときの、非アクティブなコードの背景色。",
+  "unityShader.diagnostics.unresolved.description": "解析で宣言が見つからない名前（`HLSL_UNRESOLVED`）の報告方法。`error`、`warning`、`information`、`hint` のいずれか、または報告しない場合は `off` を指定します。",
+  "unityShader.category": "Unity Shader",
+  "unityShader.showAnalysisState.title": "解析状態を表示",
+  "unityShader.semanticTokenModifiers.inactive": "現在のキーワードでプリプロセッサーがスキップするコード。拡張機能はこれを薄く表示もします (`unityShader.inactiveCode`)。",
+  "unityShader.semanticTokenModifiers.disabled": "ディレクティブが判定する位置で、現在のキーワードでは未定義のマクロまたはキーワード (`#if defined(_NORMALMAP)`)。拡張機能はこれを薄く表示もします (`unityShader.inactiveCode`)。"
+}

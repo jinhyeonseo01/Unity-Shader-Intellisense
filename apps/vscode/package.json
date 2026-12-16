@@ -1,0 +1,195 @@
+{
+  "name": "shader-intellisense-for-unity",
+  "displayName": "Shader IntelliSense for Unity",
+  "description": "Go to definition, hover, completion and diagnostics for Unity shaders (.shader, .hlsl, .cginc) in VS Code.",
+  "version": "0.0.1",
+  "publisher": "clerin",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git",
+    "directory": "apps/vscode"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "activationEvents": [
+    "onLanguage:hlsl",
+    "onLanguage:shaderlab"
+  ],
+  "main": "./dist/extension.js",
+  "l10n": "./l10n",
+  "contributes": {
+    "configurationDefaults": {
+      "files.readonlyInclude": {
+        "**/Library/PackageCache/**": true,
+        "**/Editor/Data/Resources/CGIncludes/**": true,
+        "**/Editor/Data/Resources/PackageManager/BuiltInPackages/**": true,
+        "**/Unity.app/Contents/Resources/CGIncludes/**": true,
+        "**/Unity.app/Contents/Resources/PackageManager/BuiltInPackages/**": true
+      }
+    },
+    "configuration": {
+      "properties": {
+        "unityShader.editorPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "%unityShader.editorPath.description%"
+        },
+        "unityShader.platform": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "d3d11",
+            "d3d11-uwp",
+            "d3d12",
+            "d3d12-uwp",
+            "gamecore-xboxone",
+            "gamecore-xboxseries",
+            "glcore-linux",
+            "glcore-windows",
+            "gles3-android",
+            "gles3-embedded-linux",
+            "gles3-qnx",
+            "gles3-web",
+            "gles3-windows",
+            "metal-ios",
+            "metal-macos",
+            "metal-tvos",
+            "metal-visionos",
+            "ps4",
+            "ps5",
+            "switch",
+            "switch2",
+            "vulkan-android",
+            "vulkan-embedded-linux",
+            "vulkan-linux",
+            "vulkan-qnx",
+            "vulkan-quest",
+            "vulkan-windows",
+            "webgpu-web"
+          ],
+          "default": "auto",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.platform.description%"
+        },
+        "unityShader.inactiveCode.opacity": {
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0,
+          "maximum": 1,
+          "markdownDescription": "%unityShader.inactiveCode.opacity.description%"
+        },
+        "unityShader.inactiveCode.background": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%unityShader.inactiveCode.background.description%"
+        },
+        "unityShader.diagnostics.unresolved": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint",
+            "off"
+          ],
+          "default": "warning",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.diagnostics.unresolved.description%"
+        }
+      }
+    },
+    "languages": [
+      {
+        "id": "hlsl",
+        "extensions": [".raytrace", ".urtshader"]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "hlsl",
+        "scopeName": "source.hlsl",
+        "path": "./dist/syntaxes/hlsl.tmLanguage.json"
+      },
+      {
+        "language": "shaderlab",
+        "scopeName": "source.shaderlab",
+        "path": "./dist/syntaxes/shaderlab.tmLanguage.json",
+        "embeddedLanguages": {
+          "meta.embedded.block.hlsl": "hlsl"
+        }
+      }
+    ],
+    "semanticTokenModifiers": [
+      {
+        "id": "inactive",
+        "description": "%unityShader.semanticTokenModifiers.inactive%"
+      },
+      {
+        "id": "disabled",
+        "description": "%unityShader.semanticTokenModifiers.disabled%"
+      }
+    ],
+    "colors": [
+      {
+        "id": "unityShader.inactiveCodeBackground",
+        "description": "%unityShader.inactiveCodeBackground.description%",
+        "defaults": {
+          "dark": "#00000040",
+          "light": "#00000014",
+          "highContrast": "#ffffff26",
+          "highContrastLight": "#00000026"
+        }
+      }
+    ],
+    "commands": [
+      {
+        "command": "unityShader.showAnalysisState",
+        "title": "%unityShader.showAnalysisState.title%",
+        "category": "%unityShader.category%"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "unityShader.showAnalysisState",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        }
+      ]
+    }
+  },
+  "files": [
+    "dist/extension.js",
+    "dist/server.js",
+    "dist/syntaxes/*.json",
+    "package.nls.json",
+    "package.nls.*.json",
+    "l10n/*.json",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "package": "node scripts/package.mjs",
+    "test:e2e": "node tests/e2e/run.mjs"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@clerin/shader-engine": "workspace:*",
+    "@clerin/shader-language-server": "workspace:*",
+    "@types/node": "^22.19.11",
+    "@types/vscode": "1.91.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.27.3",
+    "vscode-oniguruma": "1.7.0",
+    "vscode-textmate": "9.0.0"
+  }
+}

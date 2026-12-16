@@ -1,0 +1,22 @@
+{
+  "Unity Shader Context": "Contexte Unity Shader",
+  "Unity Project": "Projet Unity",
+  "Not in a Unity project": "Hors d'un projet Unity",
+  "{0} is not text: set Asset Serialization to Force Text": "{0} n'est pas au format texte : réglez Asset Serialization sur Force Text",
+  "{0} names an asset that is not there": "{0} fait référence à un asset introuvable",
+  "Unity {0} not found: set unityShader.editorPath": "Unity {0} introuvable : définissez unityShader.editorPath",
+  "No host shader": "Aucun shader hôte",
+  "URP template": "Modèle URP",
+  "No open shader includes this file: it is analyzed alone.": "Aucun shader ouvert n'inclut ce fichier : il est analysé seul.",
+  "Shader: {0}": "Shader : {0}",
+  "Shader: {0} (the open shader that includes this file)": "Shader : {0} (le shader ouvert qui inclut ce fichier)",
+  "Pass: {0} (at the cursor)": "Pass : {0} (au curseur)",
+  "Pass: {0}": "Pass : {0}",
+  "Platform: {0}, set in unityShader.platform": "Plateforme : {0}, définie dans unityShader.platform",
+  "Platform: {0}, the editor's graphics API in the project's Player settings": "Plateforme : {0}, l'API graphique de l'éditeur dans les paramètres Player du projet",
+  "Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)": "Plateforme : {0}, l'API graphique que l'éditeur choisit lui-même (Auto Graphics API)",
+  "Settings: URP's PC template, because {0} could not be read": "Paramètres : modèle PC d'URP, car {0} n'a pas pu être lu",
+  "Settings: none, the project does not use URP": "Paramètres : aucun, le projet n'utilise pas URP",
+  "Quality level: {0}, the editor's, with {1}": "Niveau de qualité : {0}, celui de l'éditeur, avec {1}",
+  "Quality level: {0}, the editor's, without URP": "Niveau de qualité : {0}, celui de l'éditeur, sans URP"
+}

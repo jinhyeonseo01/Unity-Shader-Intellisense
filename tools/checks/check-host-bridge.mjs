@@ -13,7 +13,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
-const { preprocessUnityPass, standaloneDefines } = await core("unit/unity-pass-unit.ts");
+const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, standaloneDefines } = await core("unit/unity-pass-unit.ts");
 const { buildHostIndex, defaultHost } = await core("unit/host-bridge.ts");
 const { ANALYSIS_HOST_FILE_IDS } = await core("unit/builtin-hosts.ts");
 const { parseHlsl } = await core("hlsl/parser.ts");
@@ -59,7 +59,7 @@ for (const fileId of headers.sort()) {
   totals.withHost += 1;
   const key = `${host.shaderFileId}:${host.subShaderIndex}:${host.passIndex}`;
   if (!hostCache.has(key)) {
-    const unit = preprocessUnityPass({ file: load(host.shaderFileId), subShaderIndex: host.subShaderIndex, passIndex: host.passIndex, platform: "d3d", stage: "fragment", keywords: [], resolveInclude, loadFile: load });
+    const unit = preprocessUnityPass({ file: load(host.shaderFileId), subShaderIndex: host.subShaderIndex, passIndex: host.passIndex, platform: DEFAULT_UNITY_PLATFORM, stage: "fragment", keywords: [], resolveInclude, loadFile: load });
     hostCache.set(key, { tokens: unit.result.tokens, bound: bindUnit(parseHlsl(unit.result.tokens), unit.result.tokens) });
   }
   const h = hostCache.get(key);

@@ -1,0 +1,22 @@
+{
+  "Unity Shader Context": "Контекст Unity Shader",
+  "Unity Project": "Проект Unity",
+  "Not in a Unity project": "Вне проекта Unity",
+  "{0} is not text: set Asset Serialization to Force Text": "{0} не в текстовом формате: установите Asset Serialization в Force Text",
+  "{0} names an asset that is not there": "{0} ссылается на несуществующий ассет",
+  "Unity {0} not found: set unityShader.editorPath": "Unity {0} не найден: задайте unityShader.editorPath",
+  "No host shader": "Нет шейдера-хоста",
+  "URP template": "Шаблон URP",
+  "No open shader includes this file: it is analyzed alone.": "Ни один открытый шейдер не включает этот файл: он анализируется отдельно.",
+  "Shader: {0}": "Шейдер: {0}",
+  "Shader: {0} (the open shader that includes this file)": "Шейдер: {0} (открытый шейдер, который включает этот файл)",
+  "Pass: {0} (at the cursor)": "Pass: {0} (под курсором)",
+  "Pass: {0}": "Pass: {0}",
+  "Platform: {0}, set in unityShader.platform": "Платформа: {0}, задана в unityShader.platform",
+  "Platform: {0}, the editor's graphics API in the project's Player settings": "Платформа: {0}, графический API редактора в настройках Player проекта",
+  "Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)": "Платформа: {0}, графический API, который редактор выбирает сам (Auto Graphics API)",
+  "Settings: URP's PC template, because {0} could not be read": "Настройки: шаблон PC из URP, так как не удалось прочитать {0}",
+  "Settings: none, the project does not use URP": "Настройки: нет, проект не использует URP",
+  "Quality level: {0}, the editor's, with {1}": "Уровень качества: {0}, уровень редактора, с {1}",
+  "Quality level: {0}, the editor's, without URP": "Уровень качества: {0}, уровень редактора, без URP"
+}

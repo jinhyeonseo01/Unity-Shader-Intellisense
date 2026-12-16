@@ -41,36 +41,6 @@ export type ViewerSymbolKind =
   | "unity-macro"
   | "unity-shader-variable";
 
-export type ViewerSourceKind = "user" | "builtin" | "generated";
-
-export type ViewerBranchState = "active" | "inactive" | "unknown";
-
-export type ViewerSymbol = {
-  symbolId: string;
-  symbolKey?: string;
-  fileId: string;
-  kind: ViewerSymbolKind;
-  name: string;
-  range: Range;
-  detail?: string;
-  signature?: string;
-  hover?: string;
-  scopeId?: string | null;
-  containerSymbolId?: string | null;
-  overloadGroupId?: string | null;
-  signatureHash?: string | null;
-  stageMask?: string[];
-  sourceKind?: ViewerSourceKind;
-  typeRefId?: string | null;
-  builtin?: boolean;
-  guardExpr?: string | null;
-  branchState?: ViewerBranchState;
-  declContext?: {
-    phase: "declaration" | "definition" | "unknown";
-    scopePath?: string[];
-  } | null;
-};
-
 // A file's source as the editor opens it (package files from Index v6,
 // workspace files from the workspace).
 export type ViewerFilePayload = {

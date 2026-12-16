@@ -1,0 +1,142 @@
+// Two items about the active shader file. The context item, in the status
+// bar, says where the file is analyzed: shader › pass · platform · quality
+// level, and in its tooltip where each of them comes from. The project item,
+// among the language status items (`{}` beside the language name, where the
+// user can pin it), gives the project's Unity and URP versions and turns into
+// a warning when the server could not read its settings or find its editor.
+import * as path from "node:path";
+import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
+import type { LanguageClient } from "vscode-languageclient/node";
+import { CONTEXT_REQUEST, type ContextParams, type ShaderContext } from "@clerin/shader-language-server/protocol";
+
+/** What the items show, for the e2e tests: they ask through a command. */
+export type ShownStatus = {
+  context: { text: string; tooltip: string } | null;
+  project: { text: string; detail: string; severity: "information" | "warning" };
+};
+
+const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
+
+export class StatusItems implements Disposable {
+  private readonly client: LanguageClient;
+  // The documents the server answers for.
+  private readonly selector: DocumentSelector;
+  private readonly context = window.createStatusBarItem("unityShader.context", StatusBarAlignment.Right, 100);
+  private readonly project: LanguageStatusItem;
+  private readonly subscriptions: Disposable[];
+  // Answers can come back out of order: only the last request's is shown.
+  private asked = 0;
+  private askedLine = -1;
+  private contextShown = false;
+
+  constructor(client: LanguageClient, selector: DocumentSelector) {
+    this.client = client;
+    this.selector = selector;
+    this.project = languages.createLanguageStatusItem("unityShader.project", selector);
+    this.context.name = l10n.t("Unity Shader Context");
+    this.project.name = l10n.t("Unity Project");
+    this.subscriptions = [
+      window.onDidChangeActiveTextEditor(() => this.refresh()),
+      // In a .shader the pass depends on the cursor's line.
+      window.onDidChangeTextEditorSelection(({ textEditor }) => {
+        if (textEditor === window.activeTextEditor && textEditor.document.languageId === "shaderlab" && textEditor.selection.active.line !== this.askedLine) {
+          this.refresh();
+        }
+      }),
+    ];
+  }
+
+  /** The server analyzed the document at `uri` again: its host, the project or its settings may have changed. */
+  viewed(uri: string): void {
+    if (window.activeTextEditor?.document.uri.toString() === uri) this.refresh();
+  }
+
+  /** Asks the server for the active file's context and shows it. */
+  refresh(): void {
+    const editor = window.activeTextEditor;
+    if (!editor || !languages.match(this.selector, editor.document)) {
+      this.asked++;
+      this.showContext(null);
+      return;
+    }
+    const ask = ++this.asked;
+    this.askedLine = editor.selection.active.line;
+    const params: ContextParams = { uri: editor.document.uri.toString(), line: this.askedLine };
+    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params).then(
+      (answer) => {
+        if (ask === this.asked) this.show(answer);
+      },
+      // The server stopped or is restarting; the next view it sends asks again.
+      () => undefined,
+    );
+  }
+
+  shown(): ShownStatus {
+    return {
+      context: this.contextShown ? { text: this.context.text, tooltip: String(this.context.tooltip) } : null,
+      project: {
+        text: this.project.text,
+        detail: this.project.detail ?? "",
+        severity: this.project.severity === LanguageStatusSeverity.Warning ? "warning" : "information",
+      },
+    };
+  }
+
+  dispose(): void {
+    this.subscriptions.forEach((subscription) => subscription.dispose());
+    this.context.dispose();
+    this.project.dispose();
+  }
+
+  private show(answer: ShaderContext | null): void {
+    this.showContext(answer);
+    if (!answer) {
+      this.project.text = l10n.t("Not in a Unity project");
+      this.project.detail = "";
+      this.project.severity = LanguageStatusSeverity.Information;
+      return;
+    }
+    const { root, editorVersion, editorFound, urpVersion } = answer.project;
+    const { notice } = answer.rendering;
+    const warnings: string[] = [];
+    if (notice?.reason === "binary") warnings.push(l10n.t("{0} is not text: set Asset Serialization to Force Text", notice.file));
+    if (notice?.reason === "missing") warnings.push(l10n.t("{0} names an asset that is not there", notice.file));
+    if (editorVersion && !editorFound) warnings.push(l10n.t("Unity {0} not found: set unityShader.editorPath", editorVersion));
+    this.project.text = [editorVersion ? `Unity ${editorVersion}` : "Unity", urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
+    this.project.detail = warnings.length > 0 ? warnings.join("; ") : path.basename(root);
+    this.project.severity = warnings.length > 0 ? LanguageStatusSeverity.Warning : LanguageStatusSeverity.Information;
+  }
+
+  private showContext(answer: ShaderContext | null): void {
+    this.contextShown = answer !== null;
+    if (!answer) {
+      this.context.hide();
+      return;
+    }
+    const { shader, pass, platform, rendering } = answer;
+    const ownShader = shader !== null && window.activeTextEditor?.document.languageId === "shaderlab";
+    const host = shader === null ? l10n.t("No host shader") : [fileName(shader), pass].filter(Boolean).join(" › ");
+    const quality = rendering.source === "preset" ? l10n.t("URP template") : rendering.quality;
+    this.context.text = [host, platform.id, quality].filter(Boolean).join(" · ");
+    // Plain text: values are file names and pass names, which Markdown could misread.
+    this.context.tooltip = [
+      shader === null
+        ? l10n.t("No open shader includes this file: it is analyzed alone.")
+        : ownShader ? l10n.t("Shader: {0}", shader) : l10n.t("Shader: {0} (the open shader that includes this file)", shader),
+      pass && (ownShader ? l10n.t("Pass: {0} (at the cursor)", pass) : l10n.t("Pass: {0}", pass)),
+      platform.source === "setting"
+        ? l10n.t("Platform: {0}, set in unityShader.platform", platform.id)
+        : platform.source === "player-settings"
+          ? l10n.t("Platform: {0}, the editor's graphics API in the project's Player settings", platform.id)
+          : l10n.t("Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)", platform.id),
+      rendering.source === "preset" && rendering.notice
+        ? l10n.t("Settings: URP's PC template, because {0} could not be read", rendering.notice.file)
+        : rendering.quality === null
+          ? l10n.t("Settings: none, the project does not use URP")
+          : rendering.pipelineAsset
+            ? l10n.t("Quality level: {0}, the editor's, with {1}", rendering.quality, rendering.pipelineAsset)
+            : l10n.t("Quality level: {0}, the editor's, without URP", rendering.quality),
+    ].filter(Boolean).join("\n");
+    this.context.show();
+  }
+}
