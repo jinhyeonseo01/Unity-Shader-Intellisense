@@ -67,9 +67,9 @@
 
 | 기준 | 목표 | 잴 방법 |
 |---|---|---|
-| 정의 이동 정확도 | 정확 ≥ 95%, 오답 ≤ 1% | 사이트의 `pnpm review:sample` 표본 방식을 프로젝트 셰이더로 |
+| 정의 이동 정확도 | 정확 ≥ 95%, 오답 ≤ 1% | `pnpm review:server-sample`(사이트 `pnpm review:sample`의 표본 방식을 프로젝트 셰이더로) |
 | 흐리게 = Unity 실제 컴파일 | 오라클 일치율이 사이트와 같음 | `check:oracle`, `check:environment-oracle` |
 | 입력 중 재분석(Lit 규모 Pass) | p95 30ms 이하 | `tools/checks/check-perf-core.mjs`를 확장 서버 기준으로 |
-| 자동 완성 응답 | p95 50ms 이하(색인 준비 후) | 서버 측 계측 |
-| 첫 분석(Lit 규모) | 1초 이하 | 같은 계측 |
-| 진단의 거짓 양성 | Unity가 오류를 내지 않는 패키지 셰이더에서 error 0 | 패키지 셰이더 전체를 돌리는 검사 |
+| 자동 완성 응답 | p95 50ms 이하(색인 준비 후) | `pnpm review:server-sample`의 표본 위치 |
+| 첫 분석(Lit 규모) | 1초 이하 | `pnpm review:server-sample` |
+| 진단의 거짓 양성 | Unity가 오류를 내지 않는 패키지 셰이더에서 error 0 | `pnpm review:server-sample`(패키지 셰이더 전체) |

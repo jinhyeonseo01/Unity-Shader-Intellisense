@@ -87,7 +87,7 @@
 | 1f. 진단과 흐리게: `publishDiagnostics`(0d의 진단 포함), `unityShader/fileView` 알림과 클라이언트 데코레이션, 알림을 모르는 클라이언트용 `Unnecessary` 진단 | 08 §1, §4, §10 | 200~400줄 | 꺼진 `#if` 구간이 흐려지고 `unityShader.inactiveCode.opacity`를 따른다. 패키지 셰이더를 열어도 error 진단이 없다. 디스크나 다른 문서의 변경이 닿는 열린 파일에만 진단과 흐리게를 다시 보내고, 시맨틱 토큰은 `workspace/semanticTokens/refresh`로 다시 묻게 한다(04 §5 전파) |
 | 1g. 정적 읽기로 기본 환경: 품질 레벨별 URP Asset·Renderer 값 | 05 §2 | 400~600줄 | 오라클 프로젝트에서 읽은 값이 Unity에서 본 값과 같다(다르면 차이를 기록). Force Text가 아니면 알리고 프리셋으로 대신한다. 환경이 바뀌면 시맨틱 토큰·진단·흐리게를 다시 보낸다 |
 | 1h. 상태 항목 두 개: 문맥(상태 표시줄, 셰이더 › Pass · 플랫폼 · 품질, 도움말에 값의 출처), 프로젝트(언어 상태 항목 `{}`, Unity·URP 버전과 경고), `unityShader/context` | 10 §1, 03 §4 | 100~150줄 | 활성 편집기와 `.shader`의 커서 Pass를 따라 바뀐다. 누르는 동작과 문맥을 바꾸는 UI는 4단계 |
-| 1i. 표본 검토와 측정 | 01 §6 | 150~200줄(도구) | 아래 1단계 완료 기준을 재서 기록한다. 정의 이동 표본은 사이트 `pnpm review:sample` 방식을 프로젝트 셰이더에 쓴다 |
+| 1i. 표본 검토와 측정 | 01 §6 | 150~200줄(도구) | 아래 1단계 완료 기준을 재서 기록한다(`pnpm review:server-sample`, `docs/reviews/`). 정의 이동 표본은 사이트 `pnpm review:sample` 방식을 프로젝트 셰이더에 쓴다 |
 
 순서: 1a → 1c → 1d → 1e → 1f. 1b는 1a 뒤 아무 때나. 1g는 1d 뒤 1e·1f와 나란히. 1h는 1e·1g 뒤. 1i는 마지막.
 
