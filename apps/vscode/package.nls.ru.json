@@ -3,6 +3,7 @@
   "unityShader.inactiveCode.opacity.description": "Насколько заметен неактивный код: от 0 (скрыт) до 1 (как активный код). Неактивный код — это ветви `#if`, которые препроцессор пропускает при текущих ключевых словах, и аргументы макросов, которые отбрасывает раскрытие.",
   "unityShader.inactiveCode.background.description": "Отмечать неактивный код цветом фона `unityShader.inactiveCodeBackground` вместо затемнения.",
   "unityShader.inactiveCodeBackground.description": "Фон неактивного кода, когда включён параметр `unityShader.inactiveCode.background`.",
+  "unityShader.diagnostics.unresolved.description": "Как сообщать об имени, для которого анализ не находит объявления (`HLSL_UNRESOLVED`): `error`, `warning`, `information` или `hint`; при `off` сообщения нет.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Показать состояние анализа",
   "unityShader.semanticTokenModifiers.inactive": "Код, который препроцессор пропускает при текущих ключевых словах. Расширение также затемняет его (`unityShader.inactiveCode`).",

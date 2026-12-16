@@ -3,6 +3,7 @@
   "unityShader.inactiveCode.opacity.description": "비활성 코드가 보이는 정도입니다. 0은 숨김, 1은 활성 코드와 같습니다. 비활성 코드는 지금 키워드에서 전처리기가 건너뛰는 `#if` 갈래와 매크로 전개가 버리는 인자입니다.",
   "unityShader.inactiveCode.background.description": "비활성 코드를 흐리게 하지 않고 배경색 `unityShader.inactiveCodeBackground`로 표시합니다.",
   "unityShader.inactiveCodeBackground.description": "설정 `unityShader.inactiveCode.background`를 켰을 때 비활성 코드의 배경색입니다.",
+  "unityShader.diagnostics.unresolved.description": "분석이 선언을 찾지 못한 이름(`HLSL_UNRESOLVED`)을 어떻게 알릴지 정합니다. `error`, `warning`, `information`, `hint` 중 하나이고, `off`이면 알리지 않습니다.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "분석 상태 보기",
   "unityShader.semanticTokenModifiers.inactive": "지금 키워드에서 전처리기가 건너뛰는 코드. 확장이 흐리게도 그린다(`unityShader.inactiveCode`).",

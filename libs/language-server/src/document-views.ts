@@ -6,7 +6,7 @@
 // at every key.
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
-import { documentDiagnostics, inactiveCode, inactiveDiagnostics } from "./features/file-view";
+import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
 import type { ProjectAnalyses } from "./project/project-analyses";
 import type { FileViewParams } from "./protocol";
 
@@ -23,6 +23,8 @@ export type ViewOptions = {
   fileView: boolean;
   /** How long after the last change the views are made. */
   delayMs: number;
+  /** The setting `unityShader.diagnostics.unresolved` for a document. */
+  unresolved(uri: string): Promise<UnresolvedSeverity>;
 };
 
 type OpenDocuments = { get(uri: string): TextDocument | undefined; all(): TextDocument[] };
@@ -119,11 +121,12 @@ export class DocumentViews {
     const document = this.documents.get(uri);
     if (!document) return [];
     const version = document.version;
+    const unresolved = await this.options.unresolved(uri);
     const found = await analyses.documentView(uri);
     const reaches = found?.reaches ?? [];
     if (this.changes.has(uri) || this.documents.get(uri)?.version !== version) return reaches;
     const view = found?.view ?? null;
-    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view) : [];
+    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved) : [];
     if (this.options.fileView) this.sink.fileView({ uri, version, ...inactiveCode(view) });
     else diagnostics.push(...inactiveDiagnostics(view, document));
     this.sink.diagnostics({ uri, version, diagnostics });

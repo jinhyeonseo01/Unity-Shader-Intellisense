@@ -20,8 +20,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 확장은 세 요청을 명령 팔레트에 없는 명령 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.documentAnalysis`로 내놓는다. 명령 `unityShader.inactiveCode`는 확장이 문서에 그린 비활성 코드의 범위와 모양을 준다. e2e 시험이 이 명령들을 쓴다.
 - 명령 팔레트의 명령은 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3) 하나다. 제목과 범주는 `package.nls*.json`에 있다.
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
-- 설정은 셋이다. 설명 문구는 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
-  - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는 설정은 이것뿐이다.
+- 설정은 넷이다. 설명 문구는 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
+  - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는다.
+  - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
 - 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
 
@@ -85,7 +86,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 - 서버는 프로젝트 목록을 처음 물을 때 읽는다. 아래 일이 생기면 그 결과를 버리고, 다음에 물을 때 다시 읽는다.
   - 감시하는 파일 가운데 셰이더 소스(§3.3)가 아닌 것이 바뀔 때: `**/ProjectSettings/ProjectVersion.txt`, `**/Packages/manifest.json`, `**/Packages/packages-lock.json`, `**/Library/PackageCache/*/package.json`
-  - `unityShader.editorPath` 설정이 바뀔 때. 서버는 이 설정만 등록해 변경을 받는다. 확장의 설정이 바뀌어도 프로젝트를 다시 읽지 않는다.
+  - 서버가 읽는 설정(`unityShader.editorPath`, `unityShader.diagnostics.unresolved`)이 바뀔 때. 서버는 이 둘만 등록해 변경을 받는다. 확장의 설정이 바뀌어도 프로젝트를 다시 읽지 않는다.
   - 워크스페이스 폴더가 바뀔 때
 - 프로젝트를 다시 읽으면 §3의 분석도 새로 만든다.
 - Unity가 패키지를 풀면서 파일을 한꺼번에 바꿔도 다시 읽기는 한 번이다.
@@ -205,6 +206,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 진단(`textDocument/publishDiagnostics`, 문서 버전과 함께)
   - 엔진 파일 뷰의 진단이다. 토큰, 비활성 코드와 같은 분석·버전·프로필에서 나온다.
   - 심각도 error·warning·info는 Error·Warning·Information, `code`는 엔진의 코드(`HLSL_UNKNOWN_TYPE` 등), `source`는 `unity-shader`다. 관련 위치는 `file://` URI로 바꾸고, 디스크에 없는 파일은 뺀다.
+  - `HLSL_UNRESOLVED`의 심각도는 문서의 `unityShader.diagnostics.unresolved` 설정을 따르고, `off`면 보내지 않는다. 서버는 뷰를 만들 때마다 문서 URI로 설정을 묻는다(`workspace/configuration`). 바뀌면 프로젝트를 다시 읽으므로(§2.4) 모든 뷰를 다시 보낸다.
   - 메시지는 사이트처럼 엔진의 영어다.
   - Unity가 관리하는 파일은 진단이 없다(§3.4). 닫힌 문서에는 빈 진단을 보낸다.
 - 비활성 코드
@@ -216,7 +218,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 모양은 `unityShader.inactiveCode.opacity`(0~1, 기본 0.5)의 투명도다. `unityShader.inactiveCode.background`를 켜면 투명도 대신 테마 색 `unityShader.inactiveCodeBackground`의 배경이다. 갈래는 줄 전체, 버려진 인자는 그 글자만 칠한다. 설정이 바뀌면 다시 그린다.
   - 진단이 아니라 데코레이션이라서 Problems 패널에 나오지 않고, 모양을 따로 정할 수 있다.
 - 저장소의 URP·Core 패키지를 편집할 수 있는 local 패키지로 두고 `Lit.shader`와 `Lighting.hlsl`을 열면 error 진단이 없다(단위 시험).
-- 아직 없는 것: 이름을 못 찾은 진단의 심각도 설정, 변형 전체 진단, 빠른 수정(코드 액션).
+- 아직 없는 것: 변형 전체 진단, 빠른 수정(코드 액션).
 
 ### 4.5 문법과 타이핑
 
@@ -256,6 +258,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
     - 시맨틱 토큰(헤더에서 호스트 Pass가 정한 매크로 포함), 분석 상태 보기
     - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정을 따르기
     - 진단이 헤더 편집, 호스트 셰이더 편집, 셰이더가 읽는 패키지 파일의 디스크 변경을 따라가기
+    - 선언을 못 찾은 이름의 심각도가 `unityShader.diagnostics.unresolved`를 따르기
     - 확장의 문법이 내장 문법 대신 ShaderLab과 프로그램 블록의 HLSL을 칠하기(`_workbench.captureSyntaxTokens`로 스코프 확인)
     - ShaderLab에서 `{`가 저절로 닫히고, 그 사이 Enter가 들여쓰기
   - 시험마다 확장을 직접 켜므로 앞 시험에 기대지 않는다.

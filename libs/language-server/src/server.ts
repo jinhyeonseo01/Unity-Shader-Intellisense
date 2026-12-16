@@ -33,6 +33,7 @@ import {
 import { completion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
 import { debugDump } from "./features/debug-dump";
 import { documentSymbols } from "./features/document-symbols";
+import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
 import { hover } from "./features/hover";
 import { declaration, definition } from "./features/navigation";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
@@ -81,6 +82,13 @@ async function editorPathSetting(projectRoot: string): Promise<string | null> {
     section: "unityShader.editorPath",
   });
   return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
+
+// Read for each view; a change of it reaches the views through
+// `onDidChangeConfiguration`, which sends them all again.
+async function unresolvedSetting(uri: string): Promise<UnresolvedSeverity> {
+  if (!capabilities.workspace?.configuration) return unresolvedSeverity(undefined);
+  return unresolvedSeverity(await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.unresolved" }));
 }
 
 async function readProjects(): Promise<UnityProject[]> {
@@ -157,7 +165,7 @@ connection.onInitialize((params) => {
       },
       error: (message) => connection.console.error(message),
     },
-    { fileView: experimental?.[FILE_VIEW_CAPABILITY] === true, delayMs: VIEW_DELAY_MS },
+    { fileView: experimental?.[FILE_VIEW_CAPABILITY] === true, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting },
   );
   return {
     capabilities: {
@@ -180,9 +188,10 @@ connection.onInitialized(() => {
       watchers: [...PROJECT_FILES, `**/*.{${SOURCE_EXTENSIONS.join(",")}}`].map((globPattern) => ({ globPattern })),
     });
   }
-  // The only setting the server reads; the others are the client's own.
+  // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
-    void connection.client.register(DidChangeConfigurationNotification.type, { section: "unityShader.editorPath" });
+    const section = ["unityShader.editorPath", "unityShader.diagnostics.unresolved"];
+    void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
     connection.workspace.onDidChangeWorkspaceFolders(async () => {
@@ -203,6 +212,7 @@ connection.onDidChangeWatchedFiles(({ changes }) => {
     projectsChanged();
   }
 });
+// Either setting: the projects are read again, and every view is sent again.
 connection.onDidChangeConfiguration(projectsChanged);
 
 documents.onDidOpen(({ document }) => views?.changed(document.uri, true));

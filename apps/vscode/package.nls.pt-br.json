@@ -3,6 +3,7 @@
   "unityShader.inactiveCode.opacity.description": "O quanto o código inativo fica visível, de 0 (oculto) a 1 (como o código ativo). Código inativo são os ramos `#if` que o pré-processador ignora com as palavras-chave atuais e os argumentos de macro que uma expansão descarta.",
   "unityShader.inactiveCode.background.description": "Marcar o código inativo com a cor de fundo `unityShader.inactiveCodeBackground` em vez de esmaecê-lo.",
   "unityShader.inactiveCodeBackground.description": "Fundo do código inativo quando a configuração `unityShader.inactiveCode.background` está ativada.",
+  "unityShader.diagnostics.unresolved.description": "Como informar um nome cuja declaração a análise não encontra (`HLSL_UNRESOLVED`): como `error`, `warning`, `information` ou `hint`; com `off` ele não é informado.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Mostrar o estado da análise",
   "unityShader.semanticTokenModifiers.inactive": "Código que o pré-processador ignora com as palavras-chave atuais. A extensão também o esmaece (`unityShader.inactiveCode`).",

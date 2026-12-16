@@ -15,24 +15,42 @@ const SOURCE = "unity-shader";
 
 const SEVERITIES = { error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information };
 
+/** How `HLSL_UNRESOLVED` is reported, as the setting `unityShader.diagnostics.unresolved` says; `off` drops it. */
+export type UnresolvedSeverity = "error" | "warning" | "information" | "hint" | "off";
+
+const UNRESOLVED_SEVERITIES: Record<UnresolvedSeverity, DiagnosticSeverity | null> = {
+  error: DiagnosticSeverity.Error,
+  warning: DiagnosticSeverity.Warning,
+  information: DiagnosticSeverity.Information,
+  hint: DiagnosticSeverity.Hint,
+  off: null,
+};
+
+/** The setting's value, or its default for a value it does not have. */
+export function unresolvedSeverity(value: unknown): UnresolvedSeverity {
+  return typeof value === "string" && Object.hasOwn(UNRESOLVED_SEVERITIES, value) ? (value as UnresolvedSeverity) : "warning";
+}
+
 const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol });
 
 /** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. */
-export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null): Diagnostic[] {
+export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity): Diagnostic[] {
   if (!view?.diagnostics || context.files.readOnly(context.fileId)) return [];
-  return view.diagnostics.map((found) => {
+  return view.diagnostics.flatMap((found) => {
+    const severity = found.code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[found.severity];
+    if (severity === null) return [];
     const related = (found.related ?? []).flatMap((at) => {
       const uri = fileUri(context.files, at.fileId);
       return uri ? [{ location: { uri, range: lspSpan(at) }, message: at.message }] : [];
     });
-    return {
+    return [{
       range: lspSpan(found),
-      severity: SEVERITIES[found.severity],
+      severity,
       code: found.code,
       source: SOURCE,
       message: found.message,
       ...(related.length > 0 ? { relatedInformation: related } : {}),
-    };
+    }];
   });
 }
 

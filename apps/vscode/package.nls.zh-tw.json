@@ -3,6 +3,7 @@
   "unityShader.inactiveCode.opacity.description": "非作用中程式碼的可見程度，0 為隱藏，1 與作用中程式碼相同。非作用中程式碼是指在目前關鍵字下前置處理器略過的 `#if` 分支，以及巨集展開捨棄的引數。",
   "unityShader.inactiveCode.background.description": "以背景色 `unityShader.inactiveCodeBackground` 標示非作用中程式碼，而不是將其調暗。",
   "unityShader.inactiveCodeBackground.description": "開啟設定 `unityShader.inactiveCode.background` 時非作用中程式碼的背景色。",
+  "unityShader.diagnostics.unresolved.description": "分析找不到宣告的名稱（`HLSL_UNRESOLVED`）如何回報：`error`、`warning`、`information` 或 `hint`；設為 `off` 則不回報。",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "顯示分析狀態",
   "unityShader.semanticTokenModifiers.inactive": "在目前關鍵字下前置處理器略過的程式碼。擴充功能也會將其調暗（`unityShader.inactiveCode`）。",

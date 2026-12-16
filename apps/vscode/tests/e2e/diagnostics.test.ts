@@ -1,6 +1,6 @@
 // Diagnostics and dimmed inactive code on the fixture's Features.shader and
-// the header it includes, after edits of either and a change on disk of a
-// package file the shader reads.
+// the header it includes, after edits of either, a change on disk of a
+// package file the shader reads, and changes of their settings.
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { DrawnInactiveCode } from "../../src/inactive-code";
@@ -69,6 +69,32 @@ test("diagnostics follow edits of a header and of the shader that hosts it", asy
   await edit(featuresShader(), (change, uri) => change.insert(uri, define.start, defineText));
   await waitFor(problems(featuresHeader()), (list) => list.length === 0, "the header has FEATURE_SCALE again");
 
+  for (const document of [shader, header]) {
+    await vscode.window.showTextDocument(document);
+    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+  }
+});
+
+test("a name with no declaration is reported as unityShader.diagnostics.unresolved says", async () => {
+  await activateExtension();
+  const shader = await vscode.workspace.openTextDocument(featuresShader());
+  const header = await vscode.workspace.openTextDocument(featuresHeader());
+  // Without FEATURE_SCALE in its host pass, the header has two names with no declaration.
+  await edit(featuresShader(), (change, uri) => change.delete(uri, shader.lineAt(29).range));
+  const severities = async () =>
+    vscode.languages.getDiagnostics(featuresHeader()).filter((diagnostic) => diagnostic.code === "HLSL_UNRESOLVED").map((diagnostic) => diagnostic.severity);
+  const twice = (severity: vscode.DiagnosticSeverity) => (list: vscode.DiagnosticSeverity[]) => JSON.stringify(list) === JSON.stringify([severity, severity]);
+  await waitFor(severities, twice(vscode.DiagnosticSeverity.Warning), "warnings by default");
+
+  const settings = () => vscode.workspace.getConfiguration("unityShader.diagnostics");
+  try {
+    await settings().update("unresolved", "error", vscode.ConfigurationTarget.Global);
+    await waitFor(severities, twice(vscode.DiagnosticSeverity.Error), "errors");
+    await settings().update("unresolved", "off", vscode.ConfigurationTarget.Global);
+    await waitFor(severities, (list) => list.length === 0, "not reported");
+  } finally {
+    await settings().update("unresolved", undefined, vscode.ConfigurationTarget.Global);
+  }
   for (const document of [shader, header]) {
     await vscode.window.showTextDocument(document);
     await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");

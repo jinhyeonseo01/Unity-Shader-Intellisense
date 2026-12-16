@@ -3,6 +3,7 @@
   "unityShader.inactiveCode.opacity.description": "How visible inactive code stays, from 0 (hidden) to 1 (like active code). Inactive code is the `#if` branches the preprocessor skips under the current keywords and the macro arguments an expansion drops.",
   "unityShader.inactiveCode.background.description": "Mark inactive code with the background color `unityShader.inactiveCodeBackground` instead of dimming it.",
   "unityShader.inactiveCodeBackground.description": "Background of inactive code when the setting `unityShader.inactiveCode.background` is on.",
+  "unityShader.diagnostics.unresolved.description": "How to report a name the analysis finds no declaration for (`HLSL_UNRESOLVED`): as an `error`, `warning`, `information` or `hint`, or `off` to not report it.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Show Analysis State",
   "unityShader.semanticTokenModifiers.inactive": "Code the preprocessor skips under the current keywords. The extension also dims it (`unityShader.inactiveCode`).",

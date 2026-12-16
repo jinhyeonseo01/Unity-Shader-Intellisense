@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { DiagnosticSeverity, DiagnosticTag, type Diagnostic } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { DocumentViews } from "../src/document-views";
+import type { UnresolvedSeverity } from "../src/features/file-view";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import type { FileViewParams, UnityProject } from "../src/protocol";
 import { MAIN_SHADER, testProject } from "./fixture-tree";
@@ -15,7 +16,7 @@ const OTHER = ["#if defined(NEVER)", "float a;", "#endif", '#include "Disk.hlsl"
 
 // An editor over one project: the documents it has open and what the server
 // sent it. Files are named by their path in the project (or an absolute path).
-function editor(project: UnityProject, fileView: boolean) {
+function editor(project: UnityProject, fileView: boolean, unresolved: UnresolvedSeverity = "warning") {
   const analyses = new ProjectAnalyses([project], process.platform);
   const open = new Map<string, TextDocument>();
   const diagnostics = new Map<string, Diagnostic[]>();
@@ -34,7 +35,7 @@ function editor(project: UnityProject, fileView: boolean) {
       refreshSemanticTokens: () => refreshes++,
       error: (message) => assert.fail(message),
     },
-    { fileView, delayMs: 0 },
+    { fileView, delayMs: 0, unresolved: async () => unresolved },
   );
   const uriOf = (file: string) => pathToFileURL(path.resolve(project.root, file)).href;
   const nameOf = (uri: string) => path.relative(project.root, fileURLToPath(uri)).split(path.sep).join("/");
@@ -130,6 +131,15 @@ test("a shader that starts including an open header can become its host", async 
   at.edit("Assets/Main.shader", MAIN_SHADER.replace("#define SCALE 2", ""));
   assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", "Assets/Main.shader"]);
   assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"]);
+});
+
+test("a name with no declaration is reported as the setting says", async (t) => {
+  for (const [setting, severity] of [["error", DiagnosticSeverity.Error], ["hint", DiagnosticSeverity.Hint], ["off", undefined]] as const) {
+    const at = editor(testProject(t, { "Project/Assets/Lib.hlsl": LIB }), true, setting);
+    at.open("Assets/Lib.hlsl", LIB);
+    await at.sent();
+    assert.deepEqual(at.diagnostics("Assets/Lib.hlsl")!.map((d) => [d.code, d.severity]), severity ? [["HLSL_UNRESOLVED", severity]] : [], setting);
+  }
 });
 
 test("a client that does not draw inactive code gets it as Unnecessary hints", async (t) => {
