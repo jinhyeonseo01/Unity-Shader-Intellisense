@@ -49,7 +49,7 @@ const { INCLUDE_LINE_RE, PACKAGE_SOURCE_DIRS } = await core("preprocess/include-
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { shaderStructureOutline } = await core("shaderlab/shaderlab-outline.ts");
-const { passKey, preprocessUnityPass, shaderLineOwners, standaloneSegments, standaloneDefines } = await core("unit/unity-pass-unit.ts");
+const { DEFAULT_UNITY_PLATFORM, passKey, preprocessUnityPass, shaderLineOwners, standaloneSegments, standaloneDefines } = await core("unit/unity-pass-unit.ts");
 const { defaultHost } = await core("unit/host-bridge.ts");
 const { ANALYSIS_HOST_FILE_IDS } = await core("unit/builtin-hosts.ts");
 const { UnitServices, titleParams } = await core("services/services.ts");
@@ -219,7 +219,7 @@ function analyzeUnitTask(task, { profileKeywords }) {
   if (task.kind === "pass") {
     const file = load(task.shaderFileId);
     const structure = parseShaderLab(file);
-    analyzeWith = (keywords) => preprocessUnityPass({ file, structure, subShaderIndex: task.subShaderIndex, passIndex: task.passIndex, platform: "d3d", stage: "fragment", keywords, resolveInclude, loadFile: load });
+    analyzeWith = (keywords) => preprocessUnityPass({ file, structure, subShaderIndex: task.subShaderIndex, passIndex: task.passIndex, platform: DEFAULT_UNITY_PLATFORM, stage: "fragment", keywords, resolveInclude, loadFile: load });
     label = task.key;
     const pass = { subShader: task.subShaderIndex, pass: task.passIndex };
     const unit = analyzeWith([]);
@@ -263,7 +263,7 @@ for (const shaderFileId of [...fileIds.filter((id) => id.endsWith(".shader")), .
   for (const sub of structure.subShaders) {
     for (const pass of sub.passes) {
       if (!pass.program) continue;
-      const unit = preprocessUnityPass({ file, structure, subShaderIndex: sub.index, passIndex: pass.index, platform: "d3d", stage: "fragment", keywords: [], resolveInclude, loadFile: load });
+      const unit = preprocessUnityPass({ file, structure, subShaderIndex: sub.index, passIndex: pass.index, platform: DEFAULT_UNITY_PLATFORM, stage: "fragment", keywords: [], resolveInclude, loadFile: load });
       if (!unit) continue;
       const groupsOfPass = parseKeywordGroups(unit.result.pragmas).map((g) => ({ directive: g.directive, options: g.options.filter((o) => o !== "_") }));
       for (const group of groupsOfPass) {
@@ -557,8 +557,8 @@ write("manifest.json", {
   packages: source.packages.map((p) => ({ name: p.name, version: p.version, sha1: p.sha1 })),
   editorVersion: source.editorVersion,
   profiles: [
-    { bit: 0, id: "default", platform: "d3d", stage: "fragment", keywords: [] },
-    ...profileKeywords.map((k, i) => ({ bit: i + 1, id: k, platform: "d3d", stage: "fragment", keywords: [k] })),
+    { bit: 0, id: "default", platform: DEFAULT_UNITY_PLATFORM, stage: "fragment", keywords: [] },
+    ...profileKeywords.map((k, i) => ({ bit: i + 1, id: k, platform: DEFAULT_UNITY_PLATFORM, stage: "fragment", keywords: [k] })),
   ],
   files: manifestFiles,
   includeGraph,

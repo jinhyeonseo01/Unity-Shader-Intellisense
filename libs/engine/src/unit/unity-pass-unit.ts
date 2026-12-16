@@ -84,7 +84,13 @@ export function unityPlatformDefines(id: UnityPlatformId | undefined, name: stri
 // Old ids: "d3d" was D3D11 on Windows, "gles3" OpenGL ES 3 on Android.
 const PLATFORM_ALIASES: Record<string, string> = { d3d: "d3d11", gles3: "gles3-android" };
 export type UnityPlatformId = string;
-export const DEFAULT_UNITY_PLATFORM = "d3d11";
+/**
+ * The platform when none is given: the site's default view and the index.
+ * It is what the Windows editor of the measured Unity version draws a new
+ * project with (Direct3D 12 since Unity 6.1), so the Scene view compiles the
+ * same branches.
+ */
+export const DEFAULT_UNITY_PLATFORM = "d3d12";
 export function resolveUnityPlatform(id: UnityPlatformId | undefined): string {
   const resolved = PLATFORM_ALIASES[id ?? ""] ?? id ?? DEFAULT_UNITY_PLATFORM;
   return MEASURED.platforms[resolved] ? resolved : DEFAULT_UNITY_PLATFORM;

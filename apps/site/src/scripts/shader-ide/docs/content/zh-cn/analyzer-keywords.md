@@ -41,7 +41,7 @@ Unity 着色器会针对每一种关键字组合分别编译。像 `#pragma mult
 
 在这里像 Unity 的 URP Asset Inspector 一样选择设置。IDE 会使用这些设置开启的 URP 关键字和平台 define 进行分析。
 
-- **平台**：构建目标的图形 API（D3D11、Vulkan Android、Metal iOS 等）。每个平台会改变 Unity 添加的 define（`SHADER_API_*`、`UNITY_NO_DXT5nm` 等）。无法直接测量的平台标有**推断**。
+- **平台**：构建目标的图形 API（D3D11、Vulkan Android、Metal iOS 等）。每个平台会改变 Unity 添加的 define（`SHADER_API_*`、`UNITY_NO_DXT5nm` 等）。无法直接测量的平台标有**推断**。默认为 D3D12：在这些源码所属的 Unity 版本中，Windows 编辑器用它绘制新项目。
 - **环境预设**：URP 模板的 **PC Forward+**（PC_RPAsset）、同一资源只换渲染路径的 **PC Forward**、**PC Deferred**、**PC Deferred+**、**Mobile Forward**（Mobile_RPAsset），以及关闭所有 URP 关键字的**关闭**。修改下方分组中的任一值，预设就会变为**自定义**。场景假设、平台和 Player · Graphics 设置保持不变。
 - 下方分组初始为折叠状态，点击标题即可展开。**Rendering / Lighting / Shadows / Renderer Features / Other** 是 URP Asset 与 Renderer 的设置（渲染路径、附加光源、阴影级联、SSAO、贴花等）。**Player · Graphics** 是颜色空间、法线贴图编码这类不是关键字的引擎设置。**场景假设**是仅靠设置无法决定的内容：主光源是否投射阴影、是否有带 cookie 的光源、Mixed 光源的光照模式、雾等。
 

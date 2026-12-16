@@ -46,7 +46,7 @@ Unity Shader IntelliSense analyzes shaders the way Unity compiles them: one shad
 |---|---|---|
 | **Use it to** | Read and learn Unity's shader source | Write shaders in your own Unity project |
 | **Where** | In the browser, nothing to install | VS Code (Marketplace, Open VSX) and other LSP editors |
-| **Unity version** | The latest: Unity 6000.7, URP and Core 17.7.0 | The one your project uses |
+| **Unity version** | The latest: Unity 6000.7, URP and Core 17.7.0 | The one your project uses, 6000.7 or later |
 | **Keywords** | You pick them: material presets, rendering environment | Read from your project, with previews on top |
 | **Get it** | [uslearn.clerindev.com](https://uslearn.clerindev.com/) | [Install](#install) 🚧 *not released yet* |
 
@@ -232,13 +232,11 @@ The language server is a program of its own and is also published on npm, so Neo
 
 <br />
 
-| Support | Unity | What you get |
-|---|---|---|
-| Tier 1 | The latest Unity 6 release and the latest LTS 🚧 *versions at release* | Everything: defines measured in that Unity version, the full rendering environment model |
-| Tier 2 | Other Unity 6 versions, 2022.3 LTS | Definition, hover, completion and dimming; defines from the nearest measured version; settings the model does not know are left out |
-| Not supported | Older versions | Runs, without accuracy guarantees |
+Unity 6000.7 and later. When a new Unity version comes out, it is measured and added: the defines Unity injects and the URP settings the rendering environment reads.
 
-With the Unity bridge, the extension takes the defines straight from your editor, whatever the tier.
+Versions older than 6000.7 are not supported. Their projects open, but are analyzed as Unity 6000.7.
+
+With the Unity bridge, the extension takes the defines straight from your editor.
 
 </details>
 
@@ -250,6 +248,7 @@ With the Unity bridge, the extension takes the defines straight from your editor
 | Setting | Default | What it does |
 |---|---|---|
 | `unityShader.editorPath` | found automatically | The Unity editor installation |
+| `unityShader.platform` | `auto` | The graphics API and build target shaders are read for; `auto` is the one the Unity editor draws with |
 | `unityShader.inactiveCode.opacity` | `0.5` | How much inactive code is dimmed |
 | `unityShader.inactiveCode.background` | `false` | Mark inactive code with a background color instead of dimming it |
 | `unityShader.diagnostics.variants` | `onSave` | Checking every variant: `off`, `onSave` or `background` |

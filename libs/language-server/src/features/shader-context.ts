@@ -1,7 +1,7 @@
 // Where a document is analyzed, for the extension's status bar: the shader
 // and pass whose code it is read in, the platform, and the project settings
 // its keywords come from.
-import { DEFAULT_UNITY_PLATFORM, passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
 import type { ShaderContext } from "../protocol";
@@ -29,7 +29,7 @@ export async function shaderContext({ project, service, fileId, profile }: Docum
     },
     shader,
     pass,
-    platform: DEFAULT_UNITY_PLATFORM,
+    platform: rendering.platform,
     rendering: {
       source: rendering.source,
       quality: rendering.quality === null ? null : (rendering.qualityLevels[rendering.quality] ?? null),

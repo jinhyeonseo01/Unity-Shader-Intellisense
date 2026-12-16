@@ -419,6 +419,14 @@ ENDHLSL
   assert.equal(words("vulkan-android", "vertex"), "vert_declared both_declared frag_on");
 });
 
+test("with no platform given, Unity's defines are Direct3D 12's, as the Windows editor draws a new project", async () => {
+  const { unityPredefines } = await import("../src/unit/unity-pass-unit");
+  const defaults = unityPredefines({});
+  assert.ok("SHADER_API_DX12" in defaults);
+  assert.ok(!("SHADER_API_DX11" in defaults));
+  assert.ok("SHADER_API_DX11" in unityPredefines({ platform: "d3d11" }));
+});
+
 test("pragmas in branches another platform takes count on every platform (DotsTargetProbe)", async () => {
   const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {

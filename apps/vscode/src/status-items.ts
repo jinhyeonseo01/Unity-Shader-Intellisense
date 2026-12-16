@@ -117,14 +117,18 @@ export class StatusItems implements Disposable {
     const ownShader = shader !== null && window.activeTextEditor?.document.languageId === "shaderlab";
     const host = shader === null ? l10n.t("No host shader") : [fileName(shader), pass].filter(Boolean).join(" › ");
     const quality = rendering.source === "preset" ? l10n.t("URP template") : rendering.quality;
-    this.context.text = [host, platform, quality].filter(Boolean).join(" · ");
+    this.context.text = [host, platform.id, quality].filter(Boolean).join(" · ");
     // Plain text: values are file names and pass names, which Markdown could misread.
     this.context.tooltip = [
       shader === null
         ? l10n.t("No open shader includes this file: it is analyzed alone.")
         : ownShader ? l10n.t("Shader: {0}", shader) : l10n.t("Shader: {0} (the open shader that includes this file)", shader),
       pass && (ownShader ? l10n.t("Pass: {0} (at the cursor)", pass) : l10n.t("Pass: {0}", pass)),
-      l10n.t("Platform: {0} (the default: the build target is not read from the project)", platform),
+      platform.source === "setting"
+        ? l10n.t("Platform: {0}, set in unityShader.platform", platform.id)
+        : platform.source === "player-settings"
+          ? l10n.t("Platform: {0}, the editor's graphics API in the project's Player settings", platform.id)
+          : l10n.t("Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)", platform.id),
       rendering.source === "preset" && rendering.notice
         ? l10n.t("Settings: URP's PC template, because {0} could not be read", rendering.notice.file)
         : rendering.quality === null

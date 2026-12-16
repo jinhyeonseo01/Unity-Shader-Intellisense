@@ -21,6 +21,8 @@ const UNITY = JSON.parse(fs.readFileSync(`${FIXTURE}.unity.json`, "utf8")) as {
 }[];
 
 const URP = [{ name: "com.unity.render-pipelines.universal" }];
+// The platform as a Windows editor of 6000.7 picks it for a project with no Player settings.
+const AUTO = { setting: "auto", os: "win32" as const };
 
 test("each quality level reads as Unity reads it", () => {
   assert.equal(UNITY.length, 5);
@@ -33,12 +35,13 @@ test("each quality level reads as Unity reads it", () => {
 });
 
 test("the editor's quality level gives the keywords shaders are analyzed under", () => {
-  const rendering = readProjectRendering(FIXTURE, URP);
+  const rendering = readProjectRendering(FIXTURE, URP, AUTO);
   assert.deepEqual(rendering.qualityLevels, ["Mobile", "PC", "Deferred", "Defaults", "Built-in"]);
   assert.equal(rendering.quality, 1);
   assert.equal(rendering.pipelineAsset, "Assets/Settings/PC_RPAsset.asset");
   assert.equal(rendering.source, "project");
-  assert.deepEqual(rendering.keywords, environmentKeywords(readQualityLevel(FIXTURE, 1).environment!));
+  assert.deepEqual(rendering.platform, { id: "d3d12", source: "editor-default" });
+  assert.deepEqual(rendering.keywords, ["@platform:d3d12", ...environmentKeywords(readQualityLevel(FIXTURE, 1).environment!, "d3d12")]);
   assert.ok(rendering.keywords.includes("_CLUSTER_LIGHT_LOOP") && rendering.keywords.includes("_SCREEN_SPACE_OCCLUSION@forward"));
   // Every file the environment came from, to read it again when one changes.
   const files = rendering.files.map((file) => path.relative(FIXTURE, file).split(path.sep).join("/"));
@@ -57,14 +60,15 @@ test("a file Unity did not write as text, or an asset that is not there, gives U
     ...unityProject("Missing"),
     "Missing/ProjectSettings/QualitySettings.asset": quality("0123456789abcdef0123456789abcdef"),
   });
-  const binary = readProjectRendering(path.join(root, "Binary"), URP);
+  const binary = readProjectRendering(path.join(root, "Binary"), URP, AUTO);
   assert.deepEqual(binary.notice, { reason: "binary", file: "ProjectSettings/QualitySettings.asset" });
   assert.equal(binary.source, "preset");
   assert.ok(binary.keywords.includes("_CLUSTER_LIGHT_LOOP"));
-  const missing = readProjectRendering(path.join(root, "Missing"), URP);
+  const missing = readProjectRendering(path.join(root, "Missing"), URP, AUTO);
   assert.deepEqual([missing.notice, missing.source, missing.qualityLevels], [{ reason: "missing", file: "ProjectSettings/QualitySettings.asset" }, "preset", ["Only"]]);
   // Without the URP package the project renders some other way: no URP keywords.
-  assert.deepEqual([readProjectRendering(path.join(root, "Binary"), []).source, readProjectRendering(path.join(root, "Binary"), []).keywords], ["none", []]);
+  const withoutUrp = readProjectRendering(path.join(root, "Binary"), [], AUTO);
+  assert.deepEqual([withoutUrp.source, withoutUrp.keywords], ["none", ["@platform:d3d12"]]);
 });
 
 test("Unity's YAML: wrapped flow maps, lists at their key's indentation, quoted text and lines it wraps", () => {

@@ -77,9 +77,17 @@ export function readEditorVersion(projectRoot: string): string | null {
   return text === null ? null : (/^m_EditorVersion:\s*(\S+)/m.exec(text)?.[1] ?? null);
 }
 
-export function readUnityProject(root: string, editorPathSetting: string | null, host: Host): UnityProject {
+/**
+ * The user's settings for reading a project: `unityShader.editorPath` (null:
+ * find the editor of the project's version) and `unityShader.platform` (a
+ * platform id, or `auto` for the editor's).
+ */
+export type ProjectOptions = { editorPath: string | null; platform: string };
+
+export function readUnityProject(root: string, options: ProjectOptions, host: Host): UnityProject {
   const editorVersion = readEditorVersion(root);
-  const editorPath = findUnityEditor(editorVersion, editorPathSetting, host);
+  const editorPath = findUnityEditor(editorVersion, options.editorPath, host);
   const packages = readPackages(root, editorPath, host.platform);
-  return { root, editorVersion, editorPath, packages, rendering: readProjectRendering(root, packages) };
+  const rendering = readProjectRendering(root, packages, { setting: options.platform, os: host.platform });
+  return { root, editorVersion, editorPath, packages, rendering };
 }

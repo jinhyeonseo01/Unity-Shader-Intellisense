@@ -82,8 +82,7 @@ export type ShaderContext = {
   shader: string | null;
   /** The pass of that shader, as the pass list labels it; null when it has no program pass. */
   pass: string | null;
-  /** The platform the keywords are for. */
-  platform: string;
+  platform: ProjectPlatform;
   rendering: {
     source: ProjectRendering["source"];
     /** The name of the quality level the editor uses, or null when the project has none. */
@@ -139,10 +138,28 @@ export type ProjectRendering = {
    */
   source: "project" | "preset" | "none";
   notice: RenderingNotice | null;
-  /** The keywords the environment turns on, as analysis profile tokens: `NAME`, or `NAME@<pass kind>` in one kind of pass. */
+  platform: ProjectPlatform;
+  /**
+   * The analysis profile tokens of the environment: the platform
+   * (`@platform:<id>`), then the keywords it turns on, `NAME`, or
+   * `NAME@<pass kind>` in one kind of pass.
+   */
   keywords: string[];
   /** The files read, as absolute paths: a change to one of them can change the environment. */
   files: string[];
+};
+
+/** The platform a project's shaders are analyzed for, and what chose it. */
+export type ProjectPlatform = {
+  /** The engine's platform id: a graphics API and a build target, such as d3d12 or metal-macos. */
+  id: string;
+  /**
+   * setting: `unityShader.platform` names it. player-settings: the first
+   * graphics API of the editor's OS in the project's Player settings, with
+   * Auto Graphics API off. editor-default: the API the editor picks itself,
+   * by its version and OS.
+   */
+  source: "setting" | "player-settings" | "editor-default";
 };
 
 /** Why a project's URP settings could not be read. */

@@ -30,7 +30,7 @@
 ```
 
 원칙:
-- **엔진 규칙은 엔진(`libs/engine`) 한 곳에.** 자동 완성, 진단 수집, 아웃라인, 프로필 결정처럼 지금 브라우저 쪽에 있는 엔진 로직을 `language-service/`로 옮긴다(02 §4.5). 사이트 워커와 언어 서버는 같은 모듈의 두 어댑터가 된다.
+- **엔진 규칙은 엔진(`libs/engine`) 한 곳에.** 자동 완성, 진단 수집, 아웃라인, 프로필 결정은 `language-service/`에 있다(06 §2). 사이트 워커와 언어 서버는 같은 모듈의 두 어댑터다.
 - **프로젝트 인식과 환경 읽기는 서버에.** 그래야 VS Code가 아닌 에디터에서도 같은 결과가 나온다. VS Code 확장에는 UI만 둔다.
 - **표준 LSP를 먼저.** 표준 메서드로 되는 것은 표준으로 하고, Unity 고유 정보(문맥, 키워드, 비활성 영역, 그래프)만 `unityShader/*`로 보낸다.
 
@@ -42,41 +42,28 @@
   - **백그라운드**(작업 스레드): 프로젝트 색인, 변형 전체 진단. 결과만 주 스레드로 보낸다. 입력이 들어오면 양보한다.
 - 요청마다 문서 버전을 붙이고, 낡은 결과는 버린다(사이트 워커와 같은 규칙). LSP `$/cancelRequest`를 단계 사이에서 확인한다(06 §3.4).
 
-## 3. 언어 서비스 API (초안)
+## 3. 언어 서비스 API
 
-엔진의 `language-service/`가 내보낼 모양이다. 좌표는 엔진 그대로 1-based 줄·열, UTF-16이다. LSP 어댑터가 경계에서 0-based로 바꾼다.
+엔진의 `language-service/language-service.ts`(`LanguageService`)가 있다. 좌표는 엔진 그대로 1-based 줄·열, UTF-16이고, LSP 어댑터가 경계에서 0-based로 바꾼다. 질의는 비동기이고 프로필(`QueryProfile`: 키워드, 호스트 Pass)을 받는다. 지금 메서드는 문서(`setDocument`, `removeDocument`, `hostFileChanged`), 위치 질의(`definition`, `declarations`, `references`, `hover`, `signatureHelp`, `completion`), 파일 전체(`documentSymbols`, `fileView`(진단 포함), `unitFiles`), 문맥(`keywordContext`, `analysisHost`, `passAt`, `autoHost`)이다. 남은 단계가 더할 모양:
 
 ```ts
 interface LanguageService {
-  // 문서
-  setDocument(fileId: string, text: string, version: number): void;
-  removeDocument(fileId: string): void;
+  // 2단계
+  requiredKeywords(fileId: string, at: Position, profile: QueryProfile): Promise<string[] | null>; // 그 줄을 켜는 가장 작은 키워드 조합(05 §3.3)
+  prepareRename(fileId: string, at: Position, profile: QueryProfile): Promise<Range | null>;
+  rename(fileId: string, at: Position, newName: string, profile: QueryProfile): Promise<WorkspaceEdit | null>;
+  foldingRanges(fileId: string): Promise<FoldingRange[]>;
+  callHierarchy(fileId: string, at: Position, profile: QueryProfile): Promise<CallHierarchy | null>;
 
-  // 위치 질의
-  completion(fileId: string, at: Position, trigger: CompletionTrigger): CompletionList;
-  resolveCompletion(item: CompletionItem): CompletionItem;          // 문서, include 편집을 늦게 채운다
-  hover(fileId: string, at: Position): HoverInfo | null;
-  definition(fileId: string, at: Position): Location[];
-  references(fileId: string, at: Position, includeDeclaration: boolean): ReferenceResult; // 색인 준비 여부 포함
-  signatureHelp(fileId: string, at: Position): SignatureHelp | null;
-  prepareRename(fileId: string, at: Position): Range | null;
-  rename(fileId: string, at: Position, newName: string): WorkspaceEdit | null;
-
-  // 파일 전체
-  fileView(fileId: string): FileView;          // 시맨틱 토큰, 비활성 줄·구간, 버려진 매크로 인자
-  diagnostics(fileId: string): Diagnostic[];   // 코드, 심각도, 관련 위치, 빠른 수정 데이터
-  documentSymbols(fileId: string): DocumentSymbol[]; // ShaderLab 계층 + HLSL 심볼
-  foldingRanges(fileId: string): FoldingRange[];
-  codeActions(fileId: string, range: Range, diagnostics: Diagnostic[]): CodeAction[];
-
-  // 프로젝트
+  // 3단계
+  resolveCompletion(item: CompletionItem): CompletionItem;  // 문서, include 편집을 늦게 채운다
   workspaceSymbols(query: string): SymbolRow[];
-  includeGraph(focus: string, options: GraphOptions): IncludeEdges;
 
-  // 문맥
-  analysisContext(fileId: string): AnalysisContext;   // 호스트 셰이더·Pass·후보, 키워드 그룹, 환경, 미리보기
-  requiredKeywords(fileId: string, at: Position): string[] | null; // 그 줄을 켜는 가장 작은 키워드 조합(05 §3.3)
+  // 4단계
   setPreview(scope: string, preview: Preview): void;
+
+  // 6단계
+  includeGraph(focus: string, options: GraphOptions): IncludeEdges;
 }
 ```
 
@@ -108,11 +95,13 @@ interface LanguageService {
 | `unityShader/variantReport` | 요청 | Pass별 키워드 그룹, 변형 수 추정, 변형 전체 진단 요약 |
 | `unityShader/indexStatus` | 알림 | 프로젝트 색인 진행률(상태 표시줄) |
 | `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
-| `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다(1a). 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
+| `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다. 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
 
 환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `workspace/inlayHint/refresh`, `workspace/codeLens/refresh`, `unityShader/fileView`를 보낸다.
 
-## 5. 설정 (초안)
+## 5. 설정
+
+지금 있는 설정(`unityShader.editorPath`, `unityShader.platform`, `unityShader.diagnostics.unresolved`, `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`)은 `docs/architecture/VSCODE_EXTENSION.md` §1에 있다. 아래는 나머지 단계까지 둘 설정이다.
 
 | 키 | 기본 | 뜻 |
 |---|---|---|
