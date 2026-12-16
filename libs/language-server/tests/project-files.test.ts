@@ -20,6 +20,7 @@ function projectAt(root: string): UnityProject {
       { name: "com.example.cached", version: "1.0.0", source: "registry", path: path.join(root, "Project", "Library", "PackageCache", "com.example.cached@1a2b"), readOnly: true },
       { name: "com.example.missing", version: "1.0.0", source: "registry", path: null, readOnly: true },
     ],
+    rendering: { qualityLevels: [], quality: null, pipelineAsset: null, source: "none", notice: null, keywords: [], files: [] },
   };
 }
 

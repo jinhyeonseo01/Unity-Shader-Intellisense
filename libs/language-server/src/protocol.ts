@@ -64,6 +64,8 @@ export type UnityProject = {
   editorPath: string | null;
   /** The packages of Packages/packages-lock.json, or null when there is no readable lock. */
   packages: UnityPackage[] | null;
+  /** The rendering environment the project sets, which its shaders are analyzed under. */
+  rendering: ProjectRendering;
 };
 
 export type UnityPackage = {
@@ -80,4 +82,36 @@ export type UnityPackage = {
   path: string | null;
   /** True for packages Unity keeps and overwrites: all but embedded and local ones. */
   readOnly: boolean;
+};
+
+export type ProjectRendering = {
+  /** The quality levels of ProjectSettings/QualitySettings.asset, by name. */
+  qualityLevels: string[];
+  /** The level the editor uses (`m_CurrentQuality`), as an index of `qualityLevels`, or null when there is none. */
+  quality: number | null;
+  /** The render pipeline asset of that level as a path in the project, or null when it has none (the Built-in Render Pipeline). */
+  pipelineAsset: string | null;
+  /**
+   * Where the environment comes from: the project's URP settings; URP's PC
+   * template, in place of settings that could not be read (`notice`); or
+   * nowhere, for a project that does not render with URP.
+   */
+  source: "project" | "preset" | "none";
+  notice: RenderingNotice | null;
+  /** The keywords the environment turns on, as analysis profile tokens: `NAME`, or `NAME@<pass kind>` in one kind of pass. */
+  keywords: string[];
+  /** The files read, as absolute paths: a change to one of them can change the environment. */
+  files: string[];
+};
+
+/** Why a project's URP settings could not be read. */
+export type RenderingNotice = {
+  /**
+   * binary: the file is not text-serialized (the project's Asset
+   * Serialization Mode is not Force Text). missing: the file names an asset by
+   * GUID that is not in Assets/ or Packages/.
+   */
+  reason: "binary" | "missing";
+  /** The file, as a path in the project. */
+  file: string;
 };

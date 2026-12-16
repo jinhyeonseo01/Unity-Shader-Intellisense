@@ -2,6 +2,7 @@
 // process; another editor can start it the same way and pick the transport on
 // the command line (--stdio, --node-ipc or --socket).
 import os from "node:os";
+import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   createConnection,
@@ -9,6 +10,7 @@ import {
   DidChangeWatchedFilesNotification,
   FileChangeType,
   ProposedFeatures,
+  type FileEvent,
   TextDocuments,
   TextDocumentSyncKind,
   type ClientCapabilities,
@@ -46,12 +48,15 @@ const connection = createConnection(ProposedFeatures.all);
 const documents = new TextDocuments(TextDocument);
 
 // The files whose change can change a project: its version, what it asks for,
-// what Unity resolved, and the packages Unity unpacks after a fresh clone.
+// what Unity resolved, the packages Unity unpacks after a fresh clone, and the
+// assets its rendering environment is read from. Unity writes many other
+// assets, so a change to an asset counts only if a project read it.
 const PROJECT_FILES = [
   "**/ProjectSettings/ProjectVersion.txt",
   "**/Packages/manifest.json",
   "**/Packages/packages-lock.json",
   "**/Library/PackageCache/*/package.json",
+  "**/*.asset",
 ];
 
 let capabilities: ClientCapabilities = {};
@@ -88,9 +93,16 @@ async function unresolvedSetting(uri: string): Promise<UnresolvedSeverity> {
 
 async function readProjects(): Promise<UnityProject[]> {
   const host = { platform: process.platform, env: process.env, home: os.homedir() };
-  return Promise.all(
+  const read = await Promise.all(
     findUnityProjects(workspaceFolders).map(async (root) => readUnityProject(root, await editorPathSetting(root), host)),
   );
+  for (const { root, rendering } of read) {
+    if (!rendering.notice) continue;
+    const why = rendering.notice.reason === "binary" ? "is not text-serialized (Asset Serialization is not Force Text)" : "names an asset that is not there";
+    const instead = rendering.source === "preset" ? "URP's PC template settings" : "no URP keywords";
+    connection.console.warn(`${root}: ${rendering.notice.file} ${why}; its shaders are analyzed with ${instead}.`);
+  }
+  return read;
 }
 
 function currentProjects(): Promise<UnityProject[]> {
@@ -124,6 +136,18 @@ function projectsChanged(): void {
   projects = undefined;
   analyses = undefined;
   views?.projectsChanged();
+}
+
+// Whether a project as last read took its rendering environment from one of
+// the changed files. Projects not read yet will read the files as they are.
+async function readByProjects(changes: FileEvent[]): Promise<boolean> {
+  const read = await projects?.catch(() => undefined);
+  const files = (read ?? []).flatMap((project) => project.rendering.files);
+  return changes.some((change) => {
+    if (!change.uri.startsWith("file:")) return false;
+    const changed = fileURLToPath(change.uri);
+    return files.some((file) => path.relative(file, changed) === "");
+  });
 }
 
 // A change applies to the analyses if they are built or being built; analyses
@@ -197,16 +221,20 @@ connection.onInitialized(() => {
 });
 
 // A change on disk to a shader source reaches the analyses that read it; a
-// change to any other watched file is a project change.
-connection.onDidChangeWatchedFiles(({ changes }) => {
-  if (changes.every((change) => isSourceFile(change.uri))) {
-    whenAnalyzed((built) => changes.forEach((change) => built.fileChanged(change.uri)));
-    // An open document is analyzed from its buffer, so saving it changes nothing.
-    for (const change of changes) {
-      if (!documents.get(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
-    }
-  } else {
+// change to any other watched file is a project change, but for assets no
+// project read.
+connection.onDidChangeWatchedFiles(async ({ changes }) => {
+  const others = changes.filter((change) => !isSourceFile(change.uri));
+  const assets = others.filter((change) => change.uri.endsWith(".asset"));
+  if (assets.length < others.length || (assets.length > 0 && (await readByProjects(assets)))) {
     projectsChanged();
+    return;
+  }
+  const sources = changes.filter((change) => isSourceFile(change.uri));
+  whenAnalyzed((built) => sources.forEach((change) => built.fileChanged(change.uri)));
+  // An open document is analyzed from its buffer, so saving it changes nothing.
+  for (const change of sources) {
+    if (!documents.get(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
   }
 });
 // Either setting: the projects are read again, and every view is sent again.

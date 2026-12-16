@@ -1,9 +1,11 @@
 // Finds the Unity projects of the workspace folders and reads what the server
-// needs of each: the editor version, the editor, and where its packages are.
+// needs of each: the editor version, the editor, where its packages are, and
+// the rendering environment its settings give.
 import fs from "node:fs";
 import path from "node:path";
 import type { UnityProject } from "../protocol";
 import { isFile, isFolder } from "./files";
+import { readProjectRendering } from "./rendering-settings";
 import { findUnityEditor, type Host } from "./unity-editor";
 import { readPackages } from "./unity-packages";
 
@@ -82,5 +84,6 @@ export function readEditorVersion(projectRoot: string): string | null {
 export function readUnityProject(root: string, editorPathSetting: string | null, host: Host): UnityProject {
   const editorVersion = readEditorVersion(root);
   const editorPath = findUnityEditor(editorVersion, editorPathSetting, host);
-  return { root, editorVersion, editorPath, packages: readPackages(root, editorPath, host.platform) };
+  const packages = readPackages(root, editorPath, host.platform);
+  return { root, editorVersion, editorPath, packages, rendering: readProjectRendering(root, packages) };
 }

@@ -67,6 +67,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - 색인은 프로파일 비트로 변형을 담는다: 비트 0 = 키워드 없음(기본 변형), 비트 k = 키워드 k 하나만 켬. 생성기는 Pass 단위마다 키워드 없이 한 번, 선언한 키워드마다 한 번씩 분석한다.
 - 일부 프로파일에만 있는 행은 마지막 원소로 마스크를 단다(`index-client/chunk.ts` `encodeProfileMask`: `null` 모두, `"-1,7"` 이 비트만 빼고, `"+3"` 이 비트에만). 여러 키워드를 고르면 서로 독립이라고 보고 근사한다(`rowInProfile`, 키워드 하나면 정확). 화면에 칠하는 결과는 근사를 쓰지 않는다: 키워드를 고르면 워커가 그 조합으로 다시 분석한다.
 - 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `profile/rendering-environment.ts`. 화면이 아니라 규칙이라 분석 코어에 있다)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
+  - 환경의 키워드는 Pass 종류(forward, gbuffer, depth-normals, other)마다 다를 수 있어 프로필의 키워드 목록에 토큰으로 싣는다: 모든 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`(`unit/unity-pass-unit.ts` `passKindKeywordTokens`, 나눌 때는 `splitProfileKeywords`). 사이트와 VS Code 확장(VSCODE_EXTENSION.md §2.4)이 같은 규칙을 쓴다.
 
 ## 4. Index v6
 

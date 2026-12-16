@@ -61,18 +61,17 @@ export class ProjectAnalyses {
 
   /**
    * Where an open document is analyzed: in the first project that holds it,
-   * under no keywords until the project's rendering environment and the
-   * preview give them. A header is analyzed in a pass of a .shader open
-   * beside it that includes it, by the index's rule; until the project index
-   * finds a header's hosts, these are the only ones known. Null: the document
-   * is in no project.
+   * under the keywords of the project's rendering environment. A header is
+   * analyzed in a pass of a .shader open beside it that includes it, by the
+   * index's rule; until the project index finds a header's hosts, these are
+   * the only ones known. Null: the document is in no project.
    */
   async documentContext(uri: string): Promise<DocumentContext | null> {
     const [located] = this.locate(uri);
     if (!located) return null;
     const { shaders, ...context } = located;
     const host = context.fileId.endsWith(".shader") ? null : await context.service.autoHost(context.fileId, [...shaders]);
-    return { ...context, profile: { keywords: [], host } };
+    return { ...context, profile: { keywords: context.project.rendering.keywords, host } };
   }
 
   /**

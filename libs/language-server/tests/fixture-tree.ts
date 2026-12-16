@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import type { TestContext } from "node:test";
 import type { UnityProject } from "../src/protocol";
+import { readProjectRendering } from "../src/project/rendering-settings";
 
 /** Writes the files (relative path → text) and returns the folder. A path ending in "/" is an empty folder. */
 export function fixtureTree(t: TestContext, files: Record<string, string>): string {
@@ -40,7 +41,8 @@ export function unityProject(folder: string, editorVersion = "6000.7.0f1"): Reco
  */
 export function testProject(t: TestContext, files: Record<string, string>, packages: UnityProject["packages"] = []): UnityProject {
   const root = fixtureTree(t, { ...unityProject("Project"), ...files });
-  return { root: path.join(root, "Project"), editorVersion: "6000.7.0f1", editorPath: null, packages };
+  const projectRoot = path.join(root, "Project");
+  return { root: projectRoot, editorVersion: "6000.7.0f1", editorPath: null, packages, rendering: readProjectRendering(projectRoot, packages) };
 }
 
 /** Assets/Main.shader of the tests: one pass that defines SCALE and then includes Lib.hlsl. */

@@ -69,7 +69,7 @@ test("the editor version is m_EditorVersion of ProjectVersion.txt", (t) => {
   assert.equal(readEditorVersion(path.join(root, "Assets")), null);
 });
 
-test("reading a project gives its version, editor and packages", (t) => {
+test("reading a project gives its version, editor, packages and rendering environment", (t) => {
   const root = fixtureTree(t, {
     ...unityProject("Game"),
     "Game/Packages/packages-lock.json": JSON.stringify({
@@ -95,5 +95,15 @@ test("reading a project gives its version, editor and packages", (t) => {
         readOnly: false,
       },
     ],
+    // No quality or graphics settings: the Built-in Render Pipeline, until either file appears.
+    rendering: {
+      qualityLevels: [],
+      quality: null,
+      pipelineAsset: null,
+      source: "none",
+      notice: null,
+      keywords: [],
+      files: [path.join(game, "ProjectSettings", "QualitySettings.asset"), path.join(game, "ProjectSettings", "GraphicsSettings.asset")],
+    },
   });
 });

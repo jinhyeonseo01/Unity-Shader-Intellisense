@@ -34,6 +34,7 @@
     "oracle:build": "node tools/oracle/build-preprocess-oracle.mjs",
     "oracle:templates": "node --import ./tools/_lib/ts-register.mjs tools/oracle/compile-templates.mjs",
     "oracle:shaderlab": "node tools/oracle/shaderlab-oracle.mjs",
+    "oracle:rendering-settings": "node tools/oracle/rendering-settings-oracle.mjs",
     "check:core-preprocess": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-core-preprocess-all.mjs",
     "review:sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-review-sample.mjs",
     "check:host-bridge": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-host-bridge.mjs",

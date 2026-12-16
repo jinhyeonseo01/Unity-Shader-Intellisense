@@ -10,7 +10,7 @@ import {
   resolveRenderingKeywords,
   type RenderingEnvironmentSettings,
 } from "../src/profile/rendering-environment";
-import { splitProfileKeywords } from "../src/unit/unity-pass-unit";
+import { passKindKeywordTokens, splitProfileKeywords } from "../src/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
 const keywords = (settings: RenderingEnvironmentSettings, platform: string, pass: "forward" | "gbuffer" | "depth-normals" = "forward") =>
@@ -81,6 +81,15 @@ test("profile tokens split into platform, settings and the keywords of a pass", 
   assert.deepEqual(split.settings, { lightmapEncoding: "low" });
   assert.deepEqual(split.keywords.sort(), ["_A", "_W"]);
   assert.deepEqual(splitProfileKeywords(["_F@forward"], null).keywords, ["_F"]);
+});
+
+test("keywords every pass kind has travel as names, the rest per pass kind", () => {
+  const tokens = passKindKeywordTokens((kind) => new Set(kind === "forward" ? ["_A", "_F"] : kind === "gbuffer" ? ["_A", "_G"] : ["_A"]));
+  assert.deepEqual(tokens.sort(), ["_A", "_F@forward", "_G@gbuffer"]);
+  const screen = passKindKeywordTokens((kind) => resolveRenderingKeywords(
+    { settings: { ...PC_TEMPLATE_SETTINGS, screenSpaceShadows: true }, scene: DEFAULT_SCENE_ASSUMPTIONS }, "d3d11", kind));
+  assert.ok(screen.includes("_MAIN_LIGHT_SHADOWS_SCREEN@forward") && screen.includes("_MAIN_LIGHT_SHADOWS_CASCADE@other"));
+  assert.deepEqual(splitProfileKeywords(screen, "ShadowCaster").keywords.filter((name) => name.startsWith("_MAIN")), ["_MAIN_LIGHT_SHADOWS_CASCADE"]);
 });
 
 test("the analyzer reads platform tokens", async () => {

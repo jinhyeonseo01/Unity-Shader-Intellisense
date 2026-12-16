@@ -1,6 +1,7 @@
 // Diagnostics and dimmed inactive code on the fixture's Features.shader and
 // the header it includes, after edits of either, a change on disk of a
-// package file the shader reads, and changes of their settings.
+// package file the shader reads, and changes of their settings and of the
+// project's URP settings.
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { DrawnInactiveCode } from "../../src/inactive-code";
@@ -60,6 +61,41 @@ test("the name of a keyword that is off is dimmed with the inactive branch", asy
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
   } finally {
     await vscode.workspace.fs.delete(file);
+  }
+});
+
+test("shaders are analyzed under the project's URP settings, read again when they change", async () => {
+  await activateExtension();
+  const file = projectFile("Assets", "Shaders", "Layers.shader");
+  const lines = ["            #if defined(_LIGHT_LAYERS)", "            float layers;", "            #endif"];
+  const shader = ['Shader "Examples/Layers"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM"];
+  shader.push("            #pragma multi_compile _ _LIGHT_LAYERS", ...lines, "            ENDHLSL", "        }", "    }", "}");
+  // One quality level whose URP Asset turns Rendering Layers on or off.
+  const guid = "4e5b7a9c1d3f5b7e9a1c3e5d7b9f1a3c";
+  const settings = projectFile("Assets", "Settings");
+  const quality = projectFile("ProjectSettings", "QualitySettings.asset");
+  const asset = projectFile("Assets", "Settings", "Test_RPAsset.asset");
+  const urpAsset = (layers: number) => ["%YAML 1.1", "--- !u!114 &11400000", "MonoBehaviour:",
+    "  m_Script: {fileID: 11500000, guid: bf2edee5c58d82540a51f03df9d42094, type: 3}", `  m_SupportsLightLayers: ${layers}`, ""].join("\n");
+  await writeText(file, shader.join("\n"));
+  try {
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+    // No quality settings: the Built-in Render Pipeline, where `_LIGHT_LAYERS` stays off.
+    const off = [[9, 0, 9, lines[1].length], [8, 24, 8, 37]];
+    const dimmed = (expected: number[][]) => (drawn: DrawnInactiveCode | null) => JSON.stringify(drawn?.ranges) === JSON.stringify(expected);
+    await waitFor(drawnOver(file), dimmed(off), "the branch is dimmed");
+    await writeText(projectFile("Assets", "Settings", "Test_RPAsset.asset.meta"), `fileFormatVersion: 2\nguid: ${guid}\n`);
+    await writeText(asset, urpAsset(1));
+    await writeText(quality, ["%YAML 1.1", "--- !u!47 &1", "QualitySettings:", "  m_CurrentQuality: 0", "  m_QualitySettings:",
+      "  - serializedVersion: 5", "    name: Test", `    customRenderPipeline: {fileID: 11400000, guid: ${guid}, type: 2}`, ""].join("\n"));
+    await waitFor(drawnOver(file), dimmed([]), "the branch is active under the project's URP Asset");
+    await writeText(asset, urpAsset(0));
+    await waitFor(drawnOver(file), dimmed(off), "the branch is dimmed once the asset turns Rendering Layers off");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+  } finally {
+    await vscode.workspace.fs.delete(file);
+    await vscode.workspace.fs.delete(settings, { recursive: true });
+    await vscode.workspace.fs.delete(quality);
   }
 });
 

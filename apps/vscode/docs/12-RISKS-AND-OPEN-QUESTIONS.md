@@ -42,7 +42,7 @@
 | R1 | 패키지 우선순위(`embedded`, `local`, `local-tarball`)가 lock에 기록되는 방식과 겹칠 때의 승자를 잘못 안다 | 엉뚱한 사본을 분석 | Unity 6000.7.0f1로 확인했다(04 §3). 단위 테스트가 그때 Unity가 쓴 lock으로 고정한다. 다른 Unity 버전은 지원 범위를 넓힐 때 확인 |
 | R2 | `Library/`가 없는 프로젝트(클론 직후) | 패키지 해석 실패 | 예비 경로와 안내 문구(04 §3) |
 | R3 | 에디터 위치 찾기 실패(Hub 추가 경로, macOS·Linux) | 내장 include 해석 불가 | 설정 + 안내. Windows의 Hub 기록 파일은 확인했다(04 §2). macOS·Linux는 §4 |
-| R4 | 에셋 YAML 필드가 URP 버전마다 다름, 바이너리 직렬화, 활성 빌드 타깃 읽기 | 기본 환경이 틀림 | 버전별 대응표(04 §6), 모르면 "모름", 브리지 우선 |
+| R4 | 에셋 YAML 필드가 URP 버전마다 다름, 바이너리 직렬화, 활성 빌드 타깃 읽기 | 기본 환경이 틀림 | 파일에 없는 필드는 Unity처럼 URP C#의 초기값으로 읽는다(Unity 6000.7.0f1이 읽은 값과 fixture로 대조). 바이너리 파일이나 없는 에셋은 알리고 PC 템플릿으로 대신한다. 빌드 타깃은 `Library/`의 바이너리 파일이라 읽지 못하고 기본 플랫폼을 쓴다. 버전별 대응표(04 §6), 브리지 우선 |
 | R5 | 분석하지 않은 패키지(Shader Graph 라이브러리, HDRP, 서드파티)의 정확도 | 정의·흐리게가 틀림 | 패키지별 표본 검토(사이트 `review:sample` 방식)를 단계 3 전에 |
 | R6 | 첫 분석 시간과 기억 장치, 색인 시간(사용자 PC, 많은 패키지) | 느린 확장 | `check-perf-core` 기준 측정을 서버에서, 캐시 상한(06 §3.3) |
 | R7 | 주입 define이 Unity 버전마다 다름 | 2등급 버전에서 흐리게가 틀림 | 버전별 실측 표, 브리지의 `defines.json`(05 §5) |
@@ -66,7 +66,6 @@
 | Webview에서 파일 아이콘 테마를 쓸 수 있나 | 10 §5 | 같음 |
 | macOS·Linux에서 Hub의 설정 폴더(`secondaryInstallPath.json`)와 에디터 폴더 구조. Windows는 확인했다 | 04 §2 | macOS·Linux에서 Hub로 설치해 보기 |
 | macOS 에디터의 CGIncludes 경로 | 04 §2 | 설치본 확인 |
-| 활성 빌드 타깃이 기록되는 파일과 형식 | 05 §2 | 오라클 프로젝트 |
 | `ShaderUtil.GetShaderMessages` 계열의 지원 버전과 줄 정보 | 05 §5 | 오라클 프로젝트 |
 | ShaderLab 대소문자 구분, 기본값 모양, `Queue` 식, `PackageRequirements` 동작, 같은 `LightMode` 두 Pass | 07 §2, §4, §5 | 잘못된 입력 묶음을 Unity로 가져오기(07 §6) |
 | 렌더 상태를 공개 API로 읽을 수 있나 | 07 §6 | 오라클 프로젝트 |
