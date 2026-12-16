@@ -32,6 +32,9 @@
 | 상태 표시줄: 개수와 내용, 누르면 뷰를 여나 QuickPick을 여나 | 10 §1 | 1h 전 |
 | 사이드바(확장 탭) 구성: 뷰의 수와 묶음, 렌더링 환경을 Webview 폼으로 둘지 트리 + QuickPick으로 둘지, 셰이더 라이브러리를 사이드바에 둘지 탐색기에 둘지, include 계층이 활성 편집기를 따를 때 고정하는 법 | 10 §2 | 4단계 전 |
 | 미리보기를 어디에 남기나(창을 다시 열어도 남는가, 작업 공간 상태인가 파일인가) | 05 §3 | 4단계 전 |
+| `.raytrace`·`.urtshader`: VS Code에 언어가 없어 서버가 받지 않고, 서버도 디스크 변경을 감시하지 않는다(`SOURCE_EXTENSIONS`). 언어 카탈로그는 `.urtshader`를 전체 분석, `.raytrace`를 2차로 둔다. 확장이 내장 `hlsl` 언어에 확장자를 더할지(`contributes.languages`), 엔진이 두 형식을 어디까지 읽는지 | 03 §7, 04 §5 | 2단계 전 |
+| 꺼진 매크로 이름(`macro.disabled`)의 모양: 지금은 `semanticTokenScopes`로 주석 스코프에 이어 테마의 주석 색으로 보인다. 사이트는 매크로 색을 흐리게 칠한다. 비활성 코드처럼 투명도 데코레이션으로 그리려면 `unityShader/fileView`에 그 위치를 더한다 | 03 §7, 08 §10 | 4단계(키워드 미리보기) 전 |
+| TextMate 문법의 상시 회귀 검사: 1b에서는 VS Code에 든 `vscode-textmate`로 패키지와 fixture의 셰이더 602개를 한 번 토큰화해 봤다(모든 파일이 바깥 상태로 끝남, 약 1.3초). Monarch의 `check-shaderlab-tokens`처럼 상시 검사로 두려면 `vscode-textmate`·`vscode-oniguruma`를 개발 의존성으로 더해야 한다(새 의존성) | 03 §7 | 문법을 다시 고치기 전 |
 | 서버가 쓰는 문장(호버의 안내, 키워드 상태, 비활성 코드를 진단으로 받는 클라이언트의 메시지)을 편집기 언어로 옮기는 방법: `initialize`의 `locale`과 서버 쪽 문구 표, 그 표를 어디에 두고 무엇으로 검사하나(사이트 `i18n`, `package.nls`와의 관계). 정할 때까지 서버의 호버와 시그니처 도움말에는 코드, 파일 이름, 소스 주석만 있다. 진단 메시지는 사이트처럼 엔진의 영어 그대로다 | 08 §8, 08 §9, 10 §6 | 4단계 전 |
 
 ## 3. 위험
@@ -52,6 +55,7 @@
 | R12 | 사이트와 확장이 같은 코어를 바꾸며 충돌 | 사이트 회귀, 확장 깨짐 | 한 저장소라 코어를 바꾸는 변경이 두 사용처를 함께 고치고, `pnpm verify`가 둘 다 검사한다(13 §4, §5) |
 | R13 | CI가 없어 외부 PR이나 급한 변경에서 검사를 빠뜨린다 | 회귀가 `main`에 들어간다 | 머지 전에 로컬에서 `pnpm verify`(엔진이 바뀌면 전부). 빠뜨림이 잦아지면 CI를 다시 본다(D11) |
 | R14 | pnpm workspace에서 VSIX 묶기 | VSIX에 파일이 빠지거나 `node_modules`가 들어가 커진다 | esbuild로 번들하고 `vsce package --no-dependencies`. 게시 전에 VSIX 내용 목록을 확인(13 §6.2) |
+| R15 | 문법 e2e 시험이 VS Code 내부 명령 `_workbench.captureSyntaxTokens`(VS Code의 colorizer 시험이 쓰는 것)로 스코프를 읽는다. 공개 API가 아니다 | VS Code를 올리면 시험이 깨질 수 있다 | e2e는 `engines.vscode`의 버전에서만 돈다(D14). 올릴 때 깨지면 문법 JSON을 직접 토큰화하는 검사(§2의 상시 회귀 검사)로 옮긴다 |
 
 ## 4. 확인 필요 (사실 확인)
 
