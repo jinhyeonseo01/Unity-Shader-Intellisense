@@ -52,6 +52,47 @@ export type FileViewParams = {
   disabledNames: Range[];
 };
 
+/**
+ * Request: where a document is analyzed, for the extension's status bar: its
+ * project, the shader and pass, the platform and the settings its keywords
+ * come from. Null for a document in no Unity project.
+ */
+export const CONTEXT_REQUEST = "unityShader/context";
+
+export type ContextParams = {
+  uri: string;
+  /** The cursor's line (0-based): in a .shader, the pass whose program holds it. */
+  line: number;
+};
+
+export type ShaderContext = {
+  project: {
+    root: string;
+    editorVersion: string | null;
+    /** Whether the install folder of that editor was found. */
+    editorFound: boolean;
+    /** The version of the URP package as the lock records it, or null when the project has none. */
+    urpVersion: string | null;
+  };
+  /**
+   * The .shader the document is analyzed in, as a file id: the document
+   * itself, the open shader picked to host a header, or null for a header
+   * analyzed alone.
+   */
+  shader: string | null;
+  /** The pass of that shader, as the pass list labels it; null when it has no program pass. */
+  pass: string | null;
+  /** The platform the keywords are for. */
+  platform: string;
+  rendering: {
+    source: ProjectRendering["source"];
+    /** The name of the quality level the editor uses, or null when the project has none. */
+    quality: string | null;
+    pipelineAsset: string | null;
+    notice: RenderingNotice | null;
+  };
+};
+
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 

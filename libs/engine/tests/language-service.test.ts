@@ -141,6 +141,28 @@ test("language service: a .shader document is its own analysis host", async () =
   assert.equal(await ls.analysisHost(LIB_ID, noProfile), false);
 });
 
+test("language service: a line of a .shader answers in the pass whose program holds it, shared code in its view pass", async () => {
+  const TWO_PASSES = [
+    'Shader "Test/Two"', "{", "    SubShader", "    {",
+    "        HLSLINCLUDE", "        float shared;", "        ENDHLSL",
+    "        Pass", "        {", '            Name "ShadowCaster"', "            HLSLPROGRAM", "            float a;", "            ENDHLSL", "        }",
+    "        Pass", "        {", '            Name "Lit"', '            Tags { "LightMode" = "UniversalForward" }', "            HLSLPROGRAM", "            float b;", "            ENDHLSL", "        }",
+    "    }", "}",
+  ].join("\n");
+  const { service: ls } = service();
+  ls.setDocument(SHADER_ID, TWO_PASSES, 1);
+  ls.setDocument(LIB_ID, "float x;", 1);
+  const shadow = { subShader: 0, pass: 0, label: "ShadowCaster" };
+  const lit = { subShader: 0, pass: 1, label: "Lit (UniversalForward)" };
+  assert.deepEqual(await ls.passAt(SHADER_ID, 12, noProfile), shadow);
+  assert.deepEqual(await ls.passAt(SHADER_ID, 20, noProfile), lit);
+  // Shared code and lines outside any program show as the Forward pass unless the profile picks another.
+  assert.deepEqual(await ls.passAt(SHADER_ID, 6, noProfile), lit);
+  assert.deepEqual(await ls.passAt(SHADER_ID, 1, noProfile), lit);
+  assert.deepEqual(await ls.passAt(SHADER_ID, 6, { keywords: [], host: { shader: SHADER_ID, pass: { subShader: 0, pass: 0 } } }), shadow);
+  assert.equal(await ls.passAt(LIB_ID, 1, noProfile), null);
+});
+
 test("language service: a header document is analyzed in the host pass the profile names", async () => {
   const HOSTS_ID = "Assets/Hosts.shader";
   const HOSTS = [

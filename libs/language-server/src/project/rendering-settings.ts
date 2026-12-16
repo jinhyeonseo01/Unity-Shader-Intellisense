@@ -29,7 +29,7 @@ const SCRIPTS = {
   screenSpaceShadows: "e32e72b6a3f58a24c9033e2b9275eea0", // Runtime/RendererFeatures/ScreenSpaceShadows.cs
   volumetricFog: "4c92a7d359db04753ad2be12cef90376", // Runtime/RendererFeatures/Fog/VolumetricFogRendererFeature.cs
 };
-const URP_PACKAGE = "com.unity.render-pipelines.universal";
+export const URP_PACKAGE = "com.unity.render-pipelines.universal";
 
 /** One quality level's environment: null when it renders without URP (the Built-in Render Pipeline or another pipeline). */
 export type QualityLevelEnvironment = { pipelineAsset: string | null; environment: RenderingEnvironment | null };

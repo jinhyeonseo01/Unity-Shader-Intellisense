@@ -266,6 +266,21 @@ export class LanguageService {
   }
 
   /**
+   * The pass that answers for `line` of a .shader: the pass whose program
+   * holds the line, else the one its shared code shows as. Null for any other
+   * file, and for a shader with no program pass.
+   */
+  async passAt(fileId: string, line: number, profile: QueryProfile): Promise<HostChoice | null> {
+    if (!fileId.endsWith(".shader")) return null;
+    await this.host.ready();
+    const text = await this.analyzer.sourceText(fileId);
+    if (text === null) return null;
+    const file = new SourceFile(fileId, text);
+    const owner = lineOwner(file, line, viewOf(fileId, profile));
+    return shaderViewPass(file, null).choices.find((choice) => passKey(choice) === owner) ?? null;
+  }
+
+  /**
    * The host pass of a header among the passes of `shaders` that include it
    * (read under no keywords), by the index's rule (`autoHostPass`); null when
    * none does. An editor without an index picks among the shaders it has open.

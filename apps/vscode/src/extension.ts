@@ -7,15 +7,18 @@ import { LanguageClient, TransportKind, type LanguageClientOptions, type ServerO
 import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
+  FILE_VIEW_NOTIFICATION,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type FileViewParams,
   type ServerStatus,
   type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { InactiveCode } from "./inactive-code";
+import { StatusItems } from "./status-items";
 
 let client: LanguageClient | undefined;
 
@@ -33,8 +36,15 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
   const inactiveCode = new InactiveCode(languageClient);
+  const statusItems = new StatusItems(languageClient);
   context.subscriptions.push(
     inactiveCode,
+    statusItems,
+    // A method has one handler: it hands each view to both.
+    languageClient.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
+      inactiveCode.show(view);
+      statusItems.viewed(view.uri);
+    }),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
     commands.registerCommand("unityShader.showAnalysisState", async () => {
       const document = window.activeTextEditor?.document;
@@ -51,8 +61,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
       languageClient.sendRequest<DocumentAnalysis>(DOCUMENT_ANALYSIS_REQUEST, { uri } satisfies DocumentAnalysisParams),
     ),
     commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
+    commands.registerCommand("unityShader.statusItems", () => statusItems.shown()),
   );
   await languageClient.start();
+  statusItems.refresh();
 }
 
 export function deactivate(): Promise<void> | undefined {

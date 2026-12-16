@@ -15,7 +15,7 @@ import {
   type TextEditorDecorationType,
 } from "vscode";
 import type { LanguageClient, StaticFeature } from "vscode-languageclient/node";
-import { FILE_VIEW_CAPABILITY, FILE_VIEW_NOTIFICATION, type FileViewParams } from "@clerin/shader-language-server/protocol";
+import { FILE_VIEW_CAPABILITY, type FileViewParams } from "@clerin/shader-language-server/protocol";
 
 const BACKGROUND_COLOR = "unityShader.inactiveCodeBackground";
 
@@ -44,10 +44,6 @@ export class InactiveCode implements Disposable {
   constructor(client: LanguageClient) {
     client.registerFeature(fileViewCapability);
     this.subscriptions = [
-      client.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
-        this.views.set(view.uri, view);
-        for (const editor of window.visibleTextEditors) if (editor.document.uri.toString() === view.uri) this.draw(editor);
-      }),
       // An editor that comes back into view has lost its decorations.
       window.onDidChangeVisibleTextEditors((editors) => editors.forEach((editor) => this.draw(editor))),
       workspace.onDidCloseTextDocument((document) => {
@@ -61,6 +57,12 @@ export class InactiveCode implements Disposable {
         window.visibleTextEditors.forEach((editor) => this.draw(editor));
       }),
     ];
+  }
+
+  /** Draws a view the server sent (`unityShader/fileView`) in the editors that show its document. */
+  show(view: FileViewParams): void {
+    this.views.set(view.uri, view);
+    for (const editor of window.visibleTextEditors) if (editor.document.uri.toString() === view.uri) this.draw(editor);
   }
 
   /** What is drawn over the document at `uri`; null when nothing is. The e2e tests ask through a command. */

@@ -19,16 +19,19 @@ import {
 } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
+  CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
+  type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
   type ServerStatus,
+  type ShaderContext,
   type UnityProject,
 } from "./protocol";
 import { completion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
@@ -38,6 +41,7 @@ import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-vie
 import { hover } from "./features/hover";
 import { declaration, definition } from "./features/navigation";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
+import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
@@ -259,6 +263,11 @@ connection.onDocumentSymbol(aboutDocument((context) => documentSymbols(context),
 connection.languages.semanticTokens.on(aboutDocument((context) => semanticTokens(context), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
+
+connection.onRequest(CONTEXT_REQUEST, async ({ uri, line }: ContextParams): Promise<ShaderContext | null> => {
+  const context = await (await currentAnalyses()).documentContext(uri);
+  return context ? shaderContext(context, line) : null;
+});
 
 connection.onRequest(
   DEBUG_DUMP_REQUEST,

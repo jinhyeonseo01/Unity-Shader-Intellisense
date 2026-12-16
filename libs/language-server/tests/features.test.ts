@@ -6,6 +6,7 @@ import { MarkupKind, type MarkupContent } from "vscode-languageserver/node";
 import { debugDump } from "../src/features/debug-dump";
 import { hover } from "../src/features/hover";
 import { definition } from "../src/features/navigation";
+import { shaderContext } from "../src/features/shader-context";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import { MAIN_SHADER, testProject } from "./fixture-tree";
 
@@ -48,4 +49,45 @@ test("an open header is analyzed in a pass of a shader open beside it, and answe
   assert.equal((await contextOf("Assets/Lib.hlsl")).profile.host, null);
   const outside = await debugDump(analyses, [project], pathToFileURL(path.join(project.root, "..", "Elsewhere.hlsl")).href);
   assert.match(outside, /^No Unity project holds this document\.$/m);
+});
+
+test("a document's context names its shader and pass, the platform and the settings its keywords come from", async (t) => {
+  const SHADER = [
+    'Shader "Test/Two"', "{", "    SubShader", "    {",
+    "        Pass", "        {", '            Name "ShadowCaster"', "            HLSLPROGRAM", '            #include "Lib.hlsl"', "            ENDHLSL", "        }",
+    "        Pass", "        {", '            Name "ForwardLit"', "            HLSLPROGRAM", '            #include "Lib.hlsl"', "            ENDHLSL", "        }",
+    "    }", "}",
+  ].join("\n");
+  const project = {
+    ...testProject(t, { "Project/Assets/Two.shader": SHADER, "Project/Assets/Lib.hlsl": LIB }),
+    packages: [{ name: "com.unity.render-pipelines.universal", version: "17.7.0", source: "builtin", path: null, readOnly: true }],
+    rendering: {
+      qualityLevels: ["Mobile", "PC"], quality: 1, pipelineAsset: null, source: "preset" as const,
+      notice: { reason: "binary" as const, file: "ProjectSettings/QualitySettings.asset" }, keywords: [], files: [],
+    },
+  };
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const uriOf = (fileId: string) => pathToFileURL(path.join(project.root, ...fileId.split("/"))).href;
+  const contextOf = async (fileId: string, line: number) => shaderContext((await analyses.documentContext(uriOf(fileId)))!, line);
+
+  analyses.setDocument(uriOf("Assets/Lib.hlsl"), LIB, 1);
+  const alone = await contextOf("Assets/Lib.hlsl", 0);
+  assert.deepEqual(alone, {
+    project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0" },
+    shader: null,
+    pass: null,
+    platform: "d3d11",
+    rendering: { source: "preset", quality: "PC", pipelineAsset: null, notice: { reason: "binary", file: "ProjectSettings/QualitySettings.asset" } },
+  });
+
+  analyses.setDocument(uriOf("Assets/Two.shader"), SHADER, 1);
+  const where = async (fileId: string, line: number) => {
+    const { shader, pass } = await contextOf(fileId, line);
+    return [shader, pass];
+  };
+  // A header takes the pass its host shader is picked for; a .shader the pass at the cursor, the Forward pass outside programs.
+  assert.deepEqual(await where("Assets/Lib.hlsl", 0), ["Assets/Two.shader", "ForwardLit"]);
+  assert.deepEqual(await where("Assets/Two.shader", 8), ["Assets/Two.shader", "ShadowCaster"]);
+  assert.deepEqual(await where("Assets/Two.shader", 15), ["Assets/Two.shader", "ForwardLit"]);
+  assert.deepEqual(await where("Assets/Two.shader", 0), ["Assets/Two.shader", "ForwardLit"]);
 });

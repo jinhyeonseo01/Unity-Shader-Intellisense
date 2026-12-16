@@ -18,7 +18,7 @@
 | 여러 Unity 프로젝트, 멀티 루트 | 프로젝트마다 `ProjectContext`를 둔다. 파일은 가장 가까운 프로젝트에 속한다 |
 | Unity 프로젝트가 아닌 폴더 | 단독 모드(§7) |
 
-- **보여 줄 것**: 상태 표시줄 `Unity 6000.7.0f1 · URP 17.7.0`. 누르면 해석한 패키지 목록과 경로(10 §3).
+- **보여 줄 것**: 언어 상태 항목(`{}`) `Unity 6000.7.0f1 · URP 17.7.0`, 설정을 못 읽었거나 에디터를 못 찾으면 경고(10 §1). 누르면 해석한 패키지 목록과 경로(10 §3).
 - **다시 읽을 때**: `ProjectVersion.txt`, `Packages/manifest.json`, `Packages/packages-lock.json`, `Library/PackageCache/*/package.json`이 바뀌면 패키지 표를 다시 만들고 관련 분석과 캐시를 무효화한다.
 
 ## 2. Unity 버전과 에디터 위치
