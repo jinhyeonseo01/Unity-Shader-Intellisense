@@ -41,7 +41,7 @@ Unity 著色器會針對每一種關鍵字組合分別編譯。像 `#pragma mult
 
 在這裡像 Unity 的 URP Asset Inspector 一樣選擇設定。IDE 會使用這些設定開啟的 URP 關鍵字與平台 define 進行分析。
 
-- **平台**：建置目標的圖形 API（D3D11、Vulkan Android、Metal iOS 等）。每個平台會改變 Unity 加入的 define（`SHADER_API_*`、`UNITY_NO_DXT5nm` 等）。無法直接量測的平台標有**推斷**。
+- **平台**：建置目標的圖形 API（D3D11、Vulkan Android、Metal iOS 等）。每個平台會改變 Unity 加入的 define（`SHADER_API_*`、`UNITY_NO_DXT5nm` 等）。無法直接量測的平台標有**推斷**。預設為 D3D12：在這些原始碼所屬的 Unity 版本中，Windows 編輯器用它繪製新專案。
 - **環境預設**：URP 範本的 **PC Forward+**（PC_RPAsset）、同一資產只換渲染路徑的 **PC Forward**、**PC Deferred**、**PC Deferred+**、**Mobile Forward**（Mobile_RPAsset），以及關閉所有 URP 關鍵字的**關閉**。修改下方群組中的任一值，預設就會變為**自訂**。場景假設、平台與 Player · Graphics 設定維持不變。
 - 下方群組一開始為收合狀態，按標題即可展開。**Rendering / Lighting / Shadows / Renderer Features / Other** 是 URP Asset 與 Renderer 的設定（渲染路徑、額外光源、陰影串接、SSAO、貼花等）。**Player · Graphics** 是色彩空間、法線貼圖編碼這類不是關鍵字的引擎設定。**場景假設**是只靠設定無法決定的內容：主光源是否投射陰影、是否有帶 cookie 的光源、Mixed 光源的光照模式、霧等。
 
