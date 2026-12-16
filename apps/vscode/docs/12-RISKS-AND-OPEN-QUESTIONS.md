@@ -24,6 +24,7 @@
 | D16 | VS Code e2e 시험은 `pnpm verify`에 들어간다(`verify:vscode`). 묶은 VSIX를 새 프로필에 설치하고, 지원하는 가장 오래된 VS Code에서 돈다 | 2026-12-16 | 13 §5 |
 | D17 | 편집기 동작: F12는 지금 프로필의 정의 하나, "선언으로 이동"은 꺼진 갈래까지 전부. `#pragma` 줄의 키워드 값은 CodeLens가 아니라 인레이 힌트. 비활성 흐리게는 전용 알림 + 데코레이션이고, 알림을 모르는 클라이언트에는 `Unnecessary` 진단. 패키지 파일은 실제 파일로 열고 `files.readonlyInclude`로 읽기 전용 | 2026-12-16 | 08 §7~§10, 04 §4 |
 | D18 | 키워드 값은 프로젝트(렌더링 환경, 머티리얼, 브리지)가 정하고 사용자는 미리보기로 바꿔 본다. Rider의 상호작용(키워드 상태 모양, 키워드 위 켜고 끄기, 꺼진 갈래 힌트, include 지점 문맥 표기, 되돌리기 범위, 단축키)은 가져오고, 값을 손으로만 고르는 모델은 따르지 않는다 | 2026-12-16 | 05 §3, 08 §9, 01 §4 |
+| D19 | TextMate 문법은 VS Code가 쓰는 토큰화기(`vscode-textmate`, `vscode-oniguruma`, `engines.vscode`에 든 버전)를 개발 의존성으로 두고 `verify:vscode`에서 상시 검사한다. 꺼진 매크로 이름은 토큰 색이 아니라 비활성 코드와 같은 흐림 데코레이션으로 그린다 | 2026-12-16 | 03 §7, 08 §10 |
 
 ## 2. 정할 것
 
@@ -33,7 +34,6 @@
 | 사이드바(확장 탭) 구성: 뷰의 수와 묶음, 렌더링 환경을 Webview 폼으로 둘지 트리 + QuickPick으로 둘지, 셰이더 라이브러리를 사이드바에 둘지 탐색기에 둘지, include 계층이 활성 편집기를 따를 때 고정하는 법 | 10 §2 | 4단계 전 |
 | 미리보기를 어디에 남기나(창을 다시 열어도 남는가, 작업 공간 상태인가 파일인가) | 05 §3 | 4단계 전 |
 | `.raytrace`·`.urtshader`: VS Code에 언어가 없어 서버가 받지 않고, 서버도 디스크 변경을 감시하지 않는다(`SOURCE_EXTENSIONS`). 언어 카탈로그는 `.urtshader`를 전체 분석, `.raytrace`를 2차로 둔다. 확장이 내장 `hlsl` 언어에 확장자를 더할지(`contributes.languages`), 엔진이 두 형식을 어디까지 읽는지 | 03 §7, 04 §5 | 2단계 전 |
-| TextMate 문법의 상시 회귀 검사: 1b에서는 VS Code에 든 `vscode-textmate`로 패키지와 fixture의 셰이더 602개를 한 번 토큰화해 봤다(모든 파일이 바깥 상태로 끝남, 약 1.3초). Monarch의 `check-shaderlab-tokens`처럼 상시 검사로 두려면 `vscode-textmate`·`vscode-oniguruma`를 개발 의존성으로 더해야 한다(새 의존성) | 03 §7 | 문법을 다시 고치기 전 |
 | 서버가 쓰는 문장(호버의 안내, 키워드 상태, 비활성 코드를 진단으로 받는 클라이언트의 메시지)을 편집기 언어로 옮기는 방법: `initialize`의 `locale`과 서버 쪽 문구 표, 그 표를 어디에 두고 무엇으로 검사하나(사이트 `i18n`, `package.nls`와의 관계). 정할 때까지 서버의 호버와 시그니처 도움말에는 코드, 파일 이름, 소스 주석만 있다. 진단 메시지는 사이트처럼 엔진의 영어 그대로다 | 08 §8, 08 §9, 10 §6 | 4단계 전 |
 
 ## 3. 위험
@@ -54,7 +54,7 @@
 | R12 | 사이트와 확장이 같은 코어를 바꾸며 충돌 | 사이트 회귀, 확장 깨짐 | 한 저장소라 코어를 바꾸는 변경이 두 사용처를 함께 고치고, `pnpm verify`가 둘 다 검사한다(13 §4, §5) |
 | R13 | CI가 없어 외부 PR이나 급한 변경에서 검사를 빠뜨린다 | 회귀가 `main`에 들어간다 | 머지 전에 로컬에서 `pnpm verify`(엔진이 바뀌면 전부). 빠뜨림이 잦아지면 CI를 다시 본다(D11) |
 | R14 | pnpm workspace에서 VSIX 묶기 | VSIX에 파일이 빠지거나 `node_modules`가 들어가 커진다 | esbuild로 번들하고 `vsce package --no-dependencies`. 게시 전에 VSIX 내용 목록을 확인(13 §6.2) |
-| R15 | 문법 e2e 시험이 VS Code 내부 명령 `_workbench.captureSyntaxTokens`(VS Code의 colorizer 시험이 쓰는 것)로 스코프를 읽는다. 공개 API가 아니다 | VS Code를 올리면 시험이 깨질 수 있다 | e2e는 `engines.vscode`의 버전에서만 돈다(D14). 올릴 때 깨지면 문법 JSON을 직접 토큰화하는 검사(§2의 상시 회귀 검사)로 옮긴다 |
+| R15 | 문법 e2e 시험이 VS Code 내부 명령 `_workbench.captureSyntaxTokens`(VS Code의 colorizer 시험이 쓰는 것)로 스코프를 읽는다. 공개 API가 아니다 | VS Code를 올리면 시험이 깨질 수 있다 | 스코프 검사는 Node에서 `vscode-textmate`로 한다(`scripts/check-grammars.mjs`). e2e는 VS Code가 확장의 문법을 쓰는지만 스코프 셋으로 보고, `engines.vscode`의 버전에서만 돈다(D14). 올릴 때 깨지면 이 시험만 고치거나 뺀다 |
 
 ## 4. 확인 필요 (사실 확인)
 

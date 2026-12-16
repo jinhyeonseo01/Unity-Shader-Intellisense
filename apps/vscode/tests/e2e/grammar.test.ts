@@ -6,6 +6,9 @@ import * as vscode from "vscode";
 import { activateExtension, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
+// Which scopes the grammars give is checked in Node (scripts/check-grammars.mjs);
+// here, that VS Code uses them: in place of its own grammars, with the HLSL
+// grammar inside a program block.
 const SHADER = [
   'Shader "Examples/Grammar"',
   "{",
@@ -15,9 +18,6 @@ const SHADER = [
   "    }",
   "    SubShader",
   "    {",
-  "        /* Render state */",
-  "        ZWrite [_ZWrite]",
-  "        Stencil { Ref 1 Pass Replace }",
   "        Pass",
   "        {",
   "            HLSLPROGRAM",
@@ -44,31 +44,20 @@ function scopesAt(tokens: Token[], text: string): string[] {
   return [];
 }
 
-test("the grammars color ShaderLab and the HLSL of its program blocks", async () => {
+test("VS Code colors ShaderLab and the HLSL of its program blocks with the extension's grammars", async () => {
   await activateExtension();
   const file = projectFile("Assets", "Shaders", "Grammar.shader");
   await writeText(file, SHADER);
   try {
     const tokens = await vscode.commands.executeCommand<Token[]>("_workbench.captureSyntaxTokens", file);
     const scopes = (text: string) => scopesAt(tokens, text);
+    // Scopes VS Code's own grammars do not give.
     const expected: [string, string][] = [
       ["HDR", "entity.other.attribute-name.shaderlab"],
-      ["_Color", "variable.other.property.shaderlab"],
-      ["Color)", "support.type.shaderlab"],
-      ["/* Render state */", "comment.block.shaderlab"],
-      ["ZWrite", "keyword.other.shaderlab"],
-      ["_ZWrite", "variable.other.property.shaderlab"],
-      ["Replace", "constant.language.shaderlab"],
-      ["HLSLPROGRAM", "keyword.other.shaderlab"],
-      // The scope names of VS Code's own grammars, so a theme colors them as before.
-      ["#pragma", "keyword.control.directive.hlsl"],
-      // Only the extension's grammar knows Unity's pragmas.
       ["vertex", "keyword.control.directive.pragma.hlsl"],
-      ["float4", "support.type.hlsl"],
-      ["SV_POSITION", "support.variable.semantic.hlsl"],
+      ["float4", "meta.embedded.block.hlsl"],
     ];
     for (const [text, scope] of expected) assert.ok(scopes(text).includes(scope), `${text} has ${scope}: ${scopes(text).join(" ")}`);
-    assert.ok(scopes("float4").includes("meta.embedded.block.hlsl"), "HLSL is embedded in the program block");
   } finally {
     await vscode.workspace.fs.delete(file);
   }

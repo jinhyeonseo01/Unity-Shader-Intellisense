@@ -54,7 +54,13 @@
         },
         "unityShader.diagnostics.unresolved": {
           "type": "string",
-          "enum": ["error", "warning", "information", "hint", "off"],
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint",
+            "off"
+          ],
           "default": "warning",
           "scope": "resource",
           "markdownDescription": "%unityShader.diagnostics.unresolved.description%"
@@ -137,6 +143,8 @@
     "@types/vscode": "1.91.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
-    "esbuild": "^0.27.3"
+    "esbuild": "^0.27.3",
+    "vscode-oniguruma": "1.7.0",
+    "vscode-textmate": "9.0.0"
   }
 }

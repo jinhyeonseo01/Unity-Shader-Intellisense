@@ -2,10 +2,12 @@
 // step of `pnpm verify`):
 //
 //   1. test:server  the language server's unit tests (libs/language-server/tests)
-//   2. build        bundles the extension, the language server and the e2e tests
-//                   (apps/vscode/scripts/build.mjs)
-//   3. package      checks the VSIX file list and packs it (scripts/package.mjs)
-//   4. e2e          installs the VSIX in the oldest VS Code the extension supports
+//   2. build        bundles the extension, the language server and the e2e tests,
+//                   and writes the grammars (apps/vscode/scripts/build.mjs)
+//   3. grammars     tokenizes a sample and every shader of Packages/ and the
+//                   fixtures with the grammars (scripts/check-grammars.mjs)
+//   4. package      checks the VSIX file list and packs it (scripts/package.mjs)
+//   5. e2e          installs the VSIX in the oldest VS Code the extension supports
 //                   and runs the tests there (tests/e2e/run.mjs); the first run
 //                   downloads that VS Code into apps/vscode/.vscode-test/
 
@@ -18,6 +20,7 @@ runCommandSuite({
   commands: [
     pnpmScript("test:server"),
     nodeCheck("apps/vscode/scripts/build.mjs"),
+    nodeCheck("apps/vscode/scripts/check-grammars.mjs"),
     nodeCheck("apps/vscode/scripts/package.mjs"),
     nodeCheck("apps/vscode/tests/e2e/run.mjs"),
   ],

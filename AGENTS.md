@@ -36,7 +36,7 @@ pnpm test:site              # site state tests
 pnpm test:server            # language server tests
 pnpm check:i18n             # translations complete
 pnpm build                  # static build
-pnpm verify:vscode          # VS Code extension: server tests, bundle, VSIX, e2e tests in VS Code
+pnpm verify:vscode          # VS Code extension: server tests, bundle, grammar check, VSIX, e2e tests in VS Code
 pnpm verify                 # everything, about 3 minutes
 ```
 
