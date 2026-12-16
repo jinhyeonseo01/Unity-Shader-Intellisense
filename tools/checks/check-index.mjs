@@ -81,7 +81,7 @@ for (const f of manifest.files) {
   for (const bit of profileBits) {
     const ids = new Set();
     for (const s of u.symbols) {
-      if (!rowInProfile(s[9], bit === 0 ? [] : [bit])) continue;
+      if (!rowInProfile(s[10], bit === 0 ? [] : [bit])) continue;
       if (ids.has(s[0])) duplicates += 1;
       ids.add(s[0]);
     }
@@ -100,7 +100,9 @@ const definition = (fileId, line, name) => {
   const id = u.refs[occ[3]];
   const declFile = declaringFile(id.includes("@") ? id.slice(0, id.indexOf("/", id.indexOf("#"))) : id);
   const sym = unitOf(declFile).symbols.find((s) => s[0] === id);
-  return sym ? `${declFile}:${sym[3]}` : null;
+  // The name's position when a macro wrote the name elsewhere (index-client `nameOf`).
+  const written = sym?.[9];
+  return sym ? (written ? `${written[3] ?? declFile}:${written[0]}` : `${declFile}:${sym[3]}`) : null;
 };
 const expect = (label, actual, expected) => { if (actual !== expected) errors.push(`${label}: ${actual} != ${expected}`); };
 // Lines are named by their text (packageLineWith), so a package update that only moves code keeps these.
@@ -108,11 +110,15 @@ const at = (fileId, text) => `${fileId}:${packageLineWith(fileId, text)}`;
 const LIT_FORWARD = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
 const LIT_INPUT = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
 const LIGHTING = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl";
+const MACROS = "Packages/com.unity.render-pipelines.core/ShaderLibrary/Macros.hlsl";
 expect("InitializeStandardLitSurfaceData", definition(LIT_FORWARD, packageLineWith(LIT_FORWARD, "InitializeStandardLitSurfaceData("), "InitializeStandardLitSurfaceData"),
   at(LIT_INPUT, "void InitializeStandardLitSurfaceData("));
 expect("_BaseMap", definition(LIT_INPUT, packageLineWith(LIT_INPUT, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"), at(LIT_INPUT, "TEXTURE2D(_BaseMap);"));
 expect("GetMainLight (InputData)", definition(LIGHTING, packageLineWith(LIGHTING, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"),
   at("Packages/com.unity.render-pipelines.universal/ShaderLibrary/RealtimeLights.hlsl", "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool"));
+// A parameter of a function TEMPLATE_SWAP writes: in the macro's body, not at TEMPLATE_SWAP(Swap) in Common.hlsl.
+expect("TEMPLATE_SWAP parameter", definition(MACROS, packageLineWith(MACROS, "void FunctionName(inout float3 a, inout float3 b)"), "b"),
+  at(MACROS, "void FunctionName(inout float3 a, inout float3 b)"));
 
 const bytes = (() => { let n = 0; const w = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) w(p); else n += fs.statSync(p).size; } }; w(a); return n; })();
 fs.rmSync(tmp, { recursive: true, force: true });

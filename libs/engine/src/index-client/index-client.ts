@@ -14,9 +14,13 @@ export type Position1 = { line: number; col: number }; // 1-based
 export type IndexLocation = { fileId: string; line: number; col: number; length: number };
 
 // [id, kind, name, line, col, length, type, parameters (a function's, or
-// `(...)` for a function-like macro), container]. Rows found in only some
+// `(...)` for a function-like macro), container, name position]. The line and
+// column are where the declaration sits in this file; the name position,
+// [line, col, length, fileId if another file], is where a macro wrote the
+// name instead (services `nameLocation`), else null. Rows found in only some
 // profiles end with a mask (`encodeProfileMask`).
-type SymbolRow = [string, string, string, number, number, number, string | null, TitleParam[] | "(...)" | null, string | null, string?];
+type NameRow = [number, number, number, string?];
+type SymbolRow = [string, string, string, number, number, number, string | null, TitleParam[] | "(...)" | null, string | null, NameRow | null, string?];
 type OccurrenceRow = [number, number, number, number, number, string?];
 type XrefEntry = [number, number, number, number, string?];
 type UnitFile = IndexUnitRows & {
@@ -46,6 +50,12 @@ export type ProfileSelection = readonly number[];
 export type RowSelection = ProfileSelection | "all";
 
 const inSelection = (mask: string | undefined, selection: RowSelection) => selection === "all" || rowInProfile(mask, selection);
+
+/** Where a symbol's name is written, as definition and hover answer: the row's name position, else the row's own. */
+function nameOf({ row, fileId }: { row: SymbolRow; fileId: string }): IndexLocation {
+  const name = row[9];
+  return name ? { fileId: name[3] ?? fileId, line: name[0], col: name[1], length: name[2] } : { fileId, line: row[3], col: row[4], length: row[5] };
+}
 
 export { rowInProfile };
 
@@ -112,7 +122,7 @@ export class IndexClient {
     if (!this.views.has(key)) {
       this.views.set(key, this.rawUnit(fileId).then((unit) => unit && {
         ...unit,
-        symbols: unit.symbols.filter((r) => rowInProfile(r[9], selection)),
+        symbols: unit.symbols.filter((r) => rowInProfile(r[10], selection)),
         occurrences: unit.occurrences.filter((r) => rowInProfile(r[5], selection)),
         macroOccurrences: unit.macroOccurrences.filter((r) => rowInProfile(r[5], selection)),
       }));
@@ -151,7 +161,7 @@ export class IndexClient {
       return target ? [{ fileId: target, line: 1, col: 1, length: 1 }] : [];
     }
     const s = await this.symbol(id, selection);
-    return s ? [{ fileId: s.fileId, line: s.row[3], col: s.row[4], length: s.row[5] }] : [];
+    return s ? [nameOf(s)] : [];
   }
 
   /** Target file of the `#include` literal (quotes included) at a 1-based position. */
@@ -185,11 +195,11 @@ export class IndexClient {
     const s = await this.symbol(hit.id, selection);
     let kind = symbolKindFromId(hit.id) ?? "symbol";
     if (!s) return null;
-    const [, , name, line, col, length, type, sig] = s.row;
+    const [, , name, , , , type, sig] = s.row;
     const title = symbolTitle(kind, name, type, sig);
     if (kind === "keyword") kind = "macro"; // a shader keyword is a macro when enabled
     return {
-      title: title.text, titleTypes: title.types, kind, location: { fileId: s.fileId, line, col, length },
+      title: title.text, titleTypes: title.types, kind, location: nameOf(s),
       ...(hit.role === ROLE_CODE.off ? { off: true } : {}),
       ...(hit.role === ROLE_CODE.unexpanded ? { unexpanded: true } : {}),
     };

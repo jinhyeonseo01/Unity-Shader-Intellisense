@@ -118,9 +118,10 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         const args = issue.args.map((t) => (t.k === "unknown" ? "?" : typeToString(t))).join(", ");
         const related = issue.candidates.flatMap((id) => {
           const s = bound.symbols.get(id);
-          const at = s && services.unit.result.files.get(s.location.fileId);
-          if (!s || !at) return [];
-          return [{ fileId: s.location.fileId, ...span(at, s.location), message: `Candidate: ${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` }];
+          const name = s && services.nameLocation(s.declToken);
+          const at = name && services.unit.result.files.get(name.fileId);
+          if (!s || !name || !at) return [];
+          return [{ fileId: name.fileId, ...span(at, name), message: `Candidate: ${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` }];
         });
         add("HLSL_NO_OVERLOAD", "error", range, `No overload of '${issue.name}' takes (${args}).`, related.length ? { related } : {});
         return;

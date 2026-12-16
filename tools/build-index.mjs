@@ -109,8 +109,18 @@ for (const id of fileIds) {
 const macroDeclarations = scanMacroDeclarations(fileIds.map((id) => load(id)).filter(Boolean));
 const declarations = macroDeclarationTable(macroDeclarations);
 // ---- child process: analyze one unit per task (pass 2 below) ----
-// Macro symbol row: [id, "macro" | "keyword", name, line, col, length, keyword directive, "(...)" if function-like, null].
-const macroSymbolRow = (def, p) => [def.id, def.directive ? "keyword" : "macro", def.name, p.line, p.col, def.location.end - def.location.start, def.directive, def.functionLike ? "(...)" : null, null];
+// Macro symbol row: [id, "macro" | "keyword", name, line, col, length, keyword directive, "(...)" if function-like, null (container), null (name position)].
+const macroSymbolRow = (def, p) => [def.id, def.directive ? "keyword" : "macro", def.name, p.line, p.col, def.location.end - def.location.start, def.directive, def.functionLike ? "(...)" : null, null, null];
+// Where a symbol's name is written when a macro wrote it away from where the
+// declaration sits in the file (services `nameLocation`): [line, col, length],
+// and the fileId when it is in another file; null when it is the row's own
+// position. Definition and hover answer there; the outline and search use the row's.
+const nameRow = (services, s, fileId) => {
+  const name = services.nameLocation(s.declToken);
+  if (name.fileId === s.location.fileId && name.start === s.location.start) return null;
+  const p = services.unit.result.files.get(name.fileId).positionOf(name.start);
+  return name.fileId === fileId ? [p.line, p.col, name.end - name.start] : [p.line, p.col, name.end - name.start, name.fileId];
+};
 
 /**
  * The rows `accumulate` reads for one file of one analysis (default: also its
@@ -131,7 +141,9 @@ function extractFile(fileId, services, isDefault) {
     const p = file.positionOf(s.location.start);
     // Parameters with their names and where their types are, as hover from a unit shows them.
     const sig = s.params ? titleParams(s) : null;
-    symbols.push([`${s.id}|${s.location.start}`, s.id, [s.id, s.kind, s.name, p.line, p.col, s.location.end - s.location.start, typeToString(s.type), sig, s.container]]);
+    const name = nameRow(services, s, fileId);
+    // The name's position is in the key: a profile whose macro writes the name elsewhere gets its own row.
+    symbols.push([`${s.id}|${s.location.start}${name ? `|${name.join(":")}` : ""}`, s.id, [s.id, s.kind, s.name, p.line, p.col, s.location.end - s.location.start, typeToString(s.type), sig, s.container, name]]);
   }
   const occurrences = [];
   for (const o of bound.occurrences) {
