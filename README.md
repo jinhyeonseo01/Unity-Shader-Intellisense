@@ -250,6 +250,7 @@ With the Unity bridge, the extension takes the defines straight from your editor
 | Setting | Default | What it does |
 |---|---|---|
 | `unityShader.editorPath` | found automatically | The Unity editor installation |
+| `unityShader.platform` | `auto` | The graphics API and build target shaders are read for; `auto` is the one the Unity editor draws with |
 | `unityShader.inactiveCode.opacity` | `0.5` | How much inactive code is dimmed |
 | `unityShader.inactiveCode.background` | `false` | Mark inactive code with a background color instead of dimming it |
 | `unityShader.diagnostics.variants` | `onSave` | Checking every variant: `off`, `onSave` or `background` |

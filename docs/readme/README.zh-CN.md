@@ -250,6 +250,7 @@ https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridg
 | 设置 | 默认值 | 作用 |
 |---|---|---|
 | `unityShader.editorPath` | 自动查找 | Unity 编辑器的安装位置 |
+| `unityShader.platform` | `auto` | 分析着色器所用的图形 API 与构建目标；`auto` 为 Unity 编辑器绘制所用的 API |
 | `unityShader.inactiveCode.opacity` | `0.5` | 非活动代码的弱化程度 |
 | `unityShader.diagnostics.variants` | `onSave` | 检查所有变体：`off`、`onSave` 或 `background` |
 | `unityShader.diagnostics.unresolved` | `warning` | 找不到声明的名称的严重级别 |

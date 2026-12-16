@@ -58,12 +58,13 @@ test("a document's context names its shader and pass, the platform and the setti
     "        Pass", "        {", '            Name "ForwardLit"', "            HLSLPROGRAM", '            #include "Lib.hlsl"', "            ENDHLSL", "        }",
     "    }", "}",
   ].join("\n");
+  const base = testProject(t, { "Project/Assets/Two.shader": SHADER, "Project/Assets/Lib.hlsl": LIB });
   const project = {
-    ...testProject(t, { "Project/Assets/Two.shader": SHADER, "Project/Assets/Lib.hlsl": LIB }),
+    ...base,
     packages: [{ name: "com.unity.render-pipelines.universal", version: "17.7.0", source: "builtin", path: null, readOnly: true }],
     rendering: {
-      qualityLevels: ["Mobile", "PC"], quality: 1, pipelineAsset: null, source: "preset" as const,
-      notice: { reason: "binary" as const, file: "ProjectSettings/QualitySettings.asset" }, keywords: [], files: [],
+      ...base.rendering, qualityLevels: ["Mobile", "PC"], quality: 1, source: "preset" as const,
+      notice: { reason: "binary" as const, file: "ProjectSettings/QualitySettings.asset" },
     },
   };
   const analyses = new ProjectAnalyses([project], process.platform);
@@ -76,7 +77,7 @@ test("a document's context names its shader and pass, the platform and the setti
     project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0" },
     shader: null,
     pass: null,
-    platform: "d3d11",
+    platform: { id: "d3d12", source: "editor-default" },
     rendering: { source: "preset", quality: "PC", pipelineAsset: null, notice: { reason: "binary", file: "ProjectSettings/QualitySettings.asset" } },
   });
 

@@ -45,7 +45,7 @@ import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
-import { findUnityProjects, readUnityProject } from "./project/unity-project";
+import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 
 const connection = createConnection(ProposedFeatures.all);
 // The open documents, kept equal to the editor's buffers by incremental edits.
@@ -79,13 +79,18 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
   return (folders ?? []).filter((folder) => folder.uri.startsWith("file:")).map((folder) => fileURLToPath(folder.uri));
 }
 
-async function editorPathSetting(projectRoot: string): Promise<string | null> {
-  if (!capabilities.workspace?.configuration) return null;
-  const value: unknown = await connection.workspace.getConfiguration({
-    scopeUri: pathToFileURL(projectRoot).href,
-    section: "unityShader.editorPath",
-  });
-  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+// The settings for reading a project, in the scope of its folder.
+async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
+  if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
+  const scopeUri = pathToFileURL(projectRoot).href;
+  const [editorPath, platform]: unknown[] = await connection.workspace.getConfiguration([
+    { scopeUri, section: "unityShader.editorPath" },
+    { scopeUri, section: "unityShader.platform" },
+  ]);
+  return {
+    editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
+    platform: typeof platform === "string" ? platform : "auto",
+  };
 }
 
 // Read for each view; a change of it reaches the views through
@@ -98,7 +103,7 @@ async function unresolvedSetting(uri: string): Promise<UnresolvedSeverity> {
 async function readProjects(): Promise<UnityProject[]> {
   const host = { platform: process.platform, env: process.env, home: os.homedir() };
   const read = await Promise.all(
-    findUnityProjects(workspaceFolders).map(async (root) => readUnityProject(root, await editorPathSetting(root), host)),
+    findUnityProjects(workspaceFolders).map(async (root) => readUnityProject(root, await projectOptions(root), host)),
   );
   for (const { root, rendering } of read) {
     if (!rendering.notice) continue;
@@ -213,7 +218,7 @@ connection.onInitialized(() => {
   }
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
-    const section = ["unityShader.editorPath", "unityShader.diagnostics.unresolved"];
+    const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.diagnostics.unresolved"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {

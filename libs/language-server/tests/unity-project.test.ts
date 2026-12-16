@@ -82,7 +82,7 @@ test("reading a project gives its version, editor, packages and rendering enviro
   });
   const game = path.join(root, "Game");
   const editor = path.join(root, "Editors", "6000.7.0f1");
-  assert.deepEqual(readUnityProject(game, editor, noHub), {
+  assert.deepEqual(readUnityProject(game, { editorPath: editor, platform: "auto" }, noHub), {
     root: game,
     editorVersion: "6000.7.0f1",
     editorPath: editor,
@@ -95,15 +95,17 @@ test("reading a project gives its version, editor, packages and rendering enviro
         readOnly: false,
       },
     ],
-    // No quality or graphics settings: the Built-in Render Pipeline, until either file appears.
+    // No settings files: the Built-in Render Pipeline on the graphics API the
+    // Linux editor picks itself, until a file appears.
     rendering: {
       qualityLevels: [],
       quality: null,
       pipelineAsset: null,
       source: "none",
       notice: null,
-      keywords: [],
-      files: [path.join(game, "ProjectSettings", "QualitySettings.asset"), path.join(game, "ProjectSettings", "GraphicsSettings.asset")],
+      platform: { id: "glcore-linux", source: "editor-default" },
+      keywords: ["@platform:glcore-linux"],
+      files: ["ProjectSettings.asset", "QualitySettings.asset", "GraphicsSettings.asset"].map((file) => path.join(game, "ProjectSettings", file)),
     },
   });
 });

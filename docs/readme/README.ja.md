@@ -250,6 +250,7 @@ Unity ブリッジがあれば、等級に関係なく自分のエディター�
 | 設定 | 既定値 | 内容 |
 |---|---|---|
 | `unityShader.editorPath` | 自動で検出 | Unity エディターのインストール場所 |
+| `unityShader.platform` | `auto` | シェーダーを解析するグラフィックス API とビルドターゲット。`auto` は Unity エディターが描画に使う API |
 | `unityShader.inactiveCode.opacity` | `0.5` | 非アクティブなコードを暗くする度合い |
 | `unityShader.diagnostics.variants` | `onSave` | すべてのバリアントの検査: `off`、`onSave`、`background` |
 | `unityShader.diagnostics.unresolved` | `warning` | 宣言が見つからない名前の重大度 |

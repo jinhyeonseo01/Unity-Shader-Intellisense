@@ -1,11 +1,11 @@
 // The rendering environment a Unity project sets, read from its text-
 // serialized files without Unity: the quality level the editor uses, that
 // level's URP Asset (else the Graphics settings' one), the asset's default
-// renderer with its renderer features, and URP's graphics settings. A field a
-// file does not have takes the value URP's C# gives it, as Unity does when it
-// loads the file. The rest of the environment stays the engine's default: the
-// scene (fog, mixed lighting) and XR are not project settings, and Unity keeps
-// the build target in binary files under Library/.
+// renderer with its renderer features, URP's graphics settings, and the
+// platform the editor draws with (editor-platform.ts). A field a file does not
+// have takes the value URP's C# gives it, as Unity does when it loads the
+// file. The rest of the environment stays the engine's default: the scene
+// (fog, mixed lighting) and XR are not project settings.
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -15,8 +15,9 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "@clerin/shader-engine/profile/rendering-environment";
-import { DEFAULT_UNITY_PLATFORM, passKindKeywordTokens } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { passKindKeywordTokens, platformToken } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, RenderingNotice } from "../protocol";
+import { projectPlatform } from "./editor-platform";
 import { readText } from "./files";
 import { isMap, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
 
@@ -234,18 +235,37 @@ export function readQualityLevel(root: string, level: number | null): QualityLev
   return { ...readLevel(reader, levels, level ?? current), files: reader.files };
 }
 
-/** The keywords an environment turns on, as profile tokens, on the default platform. */
-export function environmentKeywords(environment: RenderingEnvironment): string[] {
-  return passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, DEFAULT_UNITY_PLATFORM, kind)).sort();
+/** The keywords an environment turns on on a platform, as profile tokens. */
+export function environmentKeywords(environment: RenderingEnvironment, platform: string): string[] {
+  return passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, platform, kind)).sort();
 }
 
 /**
- * What the server analyzes a project's files under: the environment of the
- * editor's quality level. A project whose files cannot be read gets URP's PC
- * template if it has the URP package, else no environment.
+ * What decides a project's platform: `unityShader.platform` (a platform id or
+ * `auto`), the project's editor version and the OS the editor runs on.
  */
-export function readProjectRendering(root: string, packages: readonly { name: string }[] | null): ProjectRendering {
+export type PlatformChoice = { setting: string; editorVersion: string | null; os: NodeJS.Platform };
+
+/**
+ * What the server analyzes a project's files under: the environment of the
+ * editor's quality level, on the editor's platform. A project whose files
+ * cannot be read gets URP's PC template if it has the URP package, else no
+ * environment.
+ */
+export function readProjectRendering(root: string, packages: readonly { name: string }[] | null, choice: PlatformChoice): ProjectRendering {
   const reader = new ProjectReader(root);
+  // A Player settings file that is not text leaves the editor's own pick; the
+  // other settings files are then not text either, and their notice says so.
+  const platform = projectPlatform(choice.setting, choice.editorVersion, choice.os, () => {
+    try {
+      return reader.objects("ProjectSettings/ProjectSettings.asset")?.[0]?.fields;
+    } catch (error) {
+      if (error instanceof Unreadable) return undefined;
+      throw error;
+    }
+  });
+  const tokens = (environment: RenderingEnvironment | null) =>
+    [platformToken(platform.id), ...(environment ? environmentKeywords(environment, platform.id) : [])];
   let qualityLevels: string[] = [];
   let quality: number | null = null;
   try {
@@ -253,12 +273,13 @@ export function readProjectRendering(root: string, packages: readonly { name: st
     qualityLevels = levels.map((level) => (typeof level.name === "string" ? level.name : ""));
     quality = current;
     const { pipelineAsset, environment } = readLevel(reader, levels, current);
-    const keywords = environment ? environmentKeywords(environment) : [];
-    return { qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, keywords, files: reader.files };
+    return {
+      qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, platform, keywords: tokens(environment), files: reader.files,
+    };
   } catch (error) {
     if (!(error instanceof Unreadable)) throw error;
     const urp = packages?.some((unityPackage) => unityPackage.name === URP_PACKAGE) ?? false;
-    const keywords = urp ? environmentKeywords({ settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS }) : [];
-    return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, keywords, files: reader.files };
+    const keywords = tokens(urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null);
+    return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, platform, keywords, files: reader.files };
   }
 }

@@ -37,12 +37,16 @@ export function unityProject(folder: string, editorVersion = "6000.7.0f1"): Reco
 
 /**
  * A Unity project at `Project/` of a new tree that also holds `files`, as the
- * server reads it: with these packages and no editor install found.
+ * server reads it on Windows, whatever the machine (the platform `auto` picks
+ * depends on the editor's OS): with these packages, no editor install found
+ * and `unityShader.platform` set to `platform`.
  */
-export function testProject(t: TestContext, files: Record<string, string>, packages: UnityProject["packages"] = []): UnityProject {
+export function testProject(t: TestContext, files: Record<string, string>, packages: UnityProject["packages"] = [], platform = "auto"): UnityProject {
   const root = fixtureTree(t, { ...unityProject("Project"), ...files });
   const projectRoot = path.join(root, "Project");
-  return { root: projectRoot, editorVersion: "6000.7.0f1", editorPath: null, packages, rendering: readProjectRendering(projectRoot, packages) };
+  const editorVersion = "6000.7.0f1";
+  const rendering = readProjectRendering(projectRoot, packages, { setting: platform, editorVersion, os: "win32" });
+  return { root: projectRoot, editorVersion, editorPath: null, packages, rendering };
 }
 
 /** Assets/Main.shader of the tests: one pass that defines SCALE and then includes Lib.hlsl. */

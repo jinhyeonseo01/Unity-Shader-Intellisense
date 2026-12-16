@@ -6,7 +6,7 @@
 
 | 층 | 예 | 출처 |
 |---|---|---|
-| 플랫폼 | `SHADER_API_D3D11`, `SHADER_API_MOBILE` | 활성 빌드 타깃 |
+| 플랫폼 | `SHADER_API_D3D11`, `SHADER_API_MOBILE` | 에디터가 그리는 그래픽 API(Scene·Game 뷰). 빌드는 빌드 타깃의 API |
 | URP 설정 | `_MAIN_LIGHT_SHADOWS`, `_ADDITIONAL_LIGHTS`, `_FORWARD_PLUS`, 디퍼드 | 현재 품질 레벨의 URP Asset, Renderer, Renderer Feature |
 | 장면 | 포그 모드, 혼합 조명(`LIGHTMAP_SHADOW_MIXING`, `SHADOWS_SHADOWMASK`) | 장면 조명 설정. 장면마다 다르다 |
 | 머티리얼, 오브젝트 | `_NORMALMAP`, `_ALPHATEST_ON`, `LIGHTMAP_ON`, `INSTANCING_ON` | 머티리얼 칸(§3.4), 렌더러 상태 |
@@ -22,7 +22,8 @@ Unity 에셋은 기본 직렬화 설정에서 텍스트 YAML이다.
 
 한계:
 - 필드 이름이 URP 버전마다 바뀔 수 있다(04 §6의 버전별 대응표).
-- 활성 빌드 타깃은 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, Unity 6의 `BuildProfileContext.asset`)에 있어 읽지 못한다(6000.7.0f1에서 확인). 정적 읽기의 플랫폼은 기본값이고, 바꾸는 것은 미리보기(§3)나 에디터 브리지(§5)다.
+- 정적 읽기의 플랫폼은 에디터가 그리는 그래픽 API다: Player 설정(`ProjectSettings.asset`의 `m_BuildTargetGraphicsAPIs`)에서 에디터 OS 목록의 첫 API, Auto Graphics API면 에디터가 버전과 OS로 고르는 API. 설정 `unityShader.platform`이 앞선다. 규칙과 근거는 `docs/architecture/VSCODE_EXTENSION.md` §2.4. 그래픽 하드웨어 때문에 다음 API로 넘어가거나 명령줄로 강제한 것은 모르고, 브리지(§5)가 에디터의 실제 API를 알려 주면 `auto`는 그것을 따른다.
+- 활성 빌드 타깃은 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, Unity 6의 `BuildProfileContext.asset`)에 있어 읽지 못한다(6000.7.0f1에서 확인). 빌드 타깃의 갈래는 설정이나 미리보기(§3)로 본다.
 - 런타임에 스크립트가 켜는 전역 키워드는 알 수 없다.
 - 바이너리 직렬화 프로젝트는 읽지 못한다. "Force Text가 아님"을 알리고 프리셋으로 대신한다.
 
@@ -40,7 +41,7 @@ Unity 에셋은 기본 직렬화 설정에서 텍스트 YAML이다.
 
 ### 3.1 상태 표시줄과 뷰
 
-- 상태 표시줄: `Lit.shader › ForwardLit · d3d11 · PC High · Rock.mat · 미리보기 2`. 누르면 사이드바의 문맥 뷰로 간다(10 §2).
+- 상태 표시줄: `Lit.shader › ForwardLit · d3d12 · PC High · Rock.mat · 미리보기 2`. 누르면 사이드바의 문맥 뷰로 간다(10 §2).
 - 고를 수 있는 것: 품질 레벨(URP Asset), 플랫폼, 장면 가정(포그, 혼합 조명), 머티리얼 칸(§3.4), 호스트 Pass.
 - **키워드 토글**: 지금 파일의 키워드 그룹(`multi_compile*`, `shader_feature*`)을 체크 박스 트리로 켜고 끈다. 한 그룹은 하나만 켜진다(엔진 `profile/keyword-selection.ts`). 프로젝트 값과 다른 항목에는 "미리보기" 표시를 붙인다.
 - **편집기 안**: `#pragma` 줄 끝 인레이 힌트(그 그룹의 지금 값, 누르면 고르기), 키워드 이름 위 코드 액션(켜기·끄기), 키워드 이름의 상태 모양, Pass 머리 위 CodeLens "ForwardLit · UniversalForward · 변형 약 N개"(08 §9).
@@ -118,7 +119,7 @@ Pass마다 `multi_compile*` 그룹 크기의 곱, `shader_feature*`는 "프로�
 
 | 파일 | 쓰는 때 | 내용 |
 |---|---|---|
-| `environment.json` | 에디터 로드, 품질 레벨·Render Pipeline·빌드 타깃 변경 | 활성 빌드 타깃, 품질 레벨, URP Asset·Renderer 값, 전역 키워드(`Shader.enabledGlobalKeywords`) |
+| `environment.json` | 에디터 로드, 품질 레벨·Render Pipeline·빌드 타깃 변경 | 에디터의 그래픽 API(`SystemInfo.graphicsDeviceType`), 활성 빌드 타깃, 품질 레벨, URP Asset·Renderer 값, 전역 키워드(`Shader.enabledGlobalKeywords`) |
 | `selection.json` | 머티리얼 선택 | 고른 머티리얼의 셰이더와 키워드("이 머티리얼로 보기") |
 | `compile-messages.json` | 셰이더 가져오기(import) 뒤 | 셰이더별 컴파일 오류·경고(파일, 줄, 메시지, 플랫폼). `ShaderUtil.GetShaderMessages` 계열(**확인 필요**: 지원 버전과 줄 정보) |
 | `defines.json` | 에디터 버전이 바뀔 때 | 그 에디터의 주입 define(사이트 `tools/oracle/`의 DefineProbe와 같은 측정) |

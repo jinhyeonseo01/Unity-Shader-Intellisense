@@ -250,6 +250,7 @@ Unity 브리지가 있으면 등급과 상관없이 내 에디터에서 define�
 | 설정 | 기본값 | 하는 일 |
 |---|---|---|
 | `unityShader.editorPath` | 자동으로 찾음 | Unity 에디터 설치 위치 |
+| `unityShader.platform` | `auto` | 셰이더를 읽을 그래픽 API와 빌드 타깃. `auto`는 Unity 에디터가 그리는 API |
 | `unityShader.inactiveCode.opacity` | `0.5` | 비활성 코드를 흐리게 하는 정도 |
 | `unityShader.diagnostics.variants` | `onSave` | 모든 변형 검사: `off`, `onSave`, `background` |
 | `unityShader.diagnostics.unresolved` | `warning` | 선언을 찾지 못한 이름의 심각도 |

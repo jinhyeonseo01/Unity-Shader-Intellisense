@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 
-const EXTENSION_ID = "clerin.shader-intellisense-for-unity";
+export const EXTENSION_ID = "clerin.shader-intellisense-for-unity";
 
 /** Resolves once the extension runs, with its server and its commands. */
 export async function activateExtension(): Promise<void> {

@@ -61,13 +61,13 @@ const timed = async (work) => {
 };
 
 const host = { platform: process.platform, env: process.env, home: os.homedir() };
-const oracle = readUnityProject(args.project, null, host);
+const oracle = readUnityProject(args.project, { editorPath: null, platform: "auto" }, host);
 const urpFolder = oracle.packages?.find((p) => p.name === URP)?.path;
 if (!urpFolder) {
   console.error(`[server-review-sample] ${args.project} has no ${URP} on disk: open it in Unity once so that Library/PackageCache holds it.`);
   process.exit(1);
 }
-const fixture = readUnityProject(path.join(repoRoot, "apps", "vscode", "fixtures", "basic"), null, host);
+const fixture = readUnityProject(path.join(repoRoot, "apps", "vscode", "fixtures", "basic"), { editorPath: null, platform: "auto" }, host);
 
 const uriOf = (file) => pathToFileURL(file).href;
 const textOf = (file) => fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");

@@ -13,7 +13,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 |---|---|
 | `unityShader/serverStatus` | 서버가 가진 열린 문서와 각 문서의 마지막 버전 |
 | `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
-| `unityShader/context` | 문서 하나(`uri`)를 어디서 분석하나(§4.6): 프로젝트(루트, 에디터 버전과 찾았는지, URP 버전), 셰이더와 Pass, 플랫폼, 렌더링 환경의 출처·품질 레벨·파이프라인 에셋·알림. `.shader`에서는 커서 줄(`line`)의 Pass다. 프로젝트 밖 파일이면 `null`이다 |
+| `unityShader/context` | 문서 하나(`uri`)를 어디서 분석하나(§4.6): 프로젝트(루트, 에디터 버전과 찾았는지, URP 버전), 셰이더와 Pass, 플랫폼과 그 출처, 렌더링 환경의 출처·품질 레벨·파이프라인 에셋·알림. `.shader`에서는 커서 줄(`line`)의 Pass다. 프로젝트 밖 파일이면 `null`이다 |
 | `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
 | `unityShader/debugDump` | 문서 하나(`uri`)의 분석 상태를 적은 글(§4.3) |
 | `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4) |
@@ -22,8 +22,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 확장이 실행 중에 보이는 글(상태 항목)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지 검사한다.
 - 명령 팔레트의 명령은 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3) 하나다. 제목과 범주는 `package.nls*.json`에 있다.
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
-- 설정은 넷이다. 설명 문구는 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
+- 설정은 다섯이다. 설명 문구는 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
   - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는다.
+  - `unityShader.platform`: 셰이더를 분석할 플랫폼. `auto`(기본)와 엔진이 잰 플랫폼 ID(`UNITY_PLATFORM_IDS`)다. 범위는 `resource`다. 서버가 읽는다(§2.4). 목록이 엔진과 같은지는 e2e 시험이 본다.
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
 - 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
@@ -98,10 +99,17 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 광원 감쇠: 전역 설정에 항목이 없으면, 품질 레벨과 Graphics 설정이 가리키는 URP Asset 가운데 하나라도 예전 필드(`m_LightFalloffMode`)가 Quadratic이면 Quadratic이다. Unity는 `Assets/`의 URP Asset을 모두 본다(`URPLightFalloffSettings.MigrateLightFalloffMode`).
   - Decal의 Automatic은 DBuffer 표면 데이터가 늘 Albedo+Normal+MAOS다(URP `GetDBufferSettings`).
   - MSAA(`_WRITE_RENDERING_LAYERS`를 쓰는 Pass를 가른다)는 URP Asset의 `m_MSAA`에서 읽는다.
-- 읽지 않는 것: 장면(포그, 혼합 조명, 쿠키 광원, 추가광)은 엔진의 기본 가정이고 XR 모바일은 끔이다. 플랫폼은 기본(d3d11)이다. Unity는 활성 빌드 타깃을 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, `BuildProfileContext.asset`)에 둔다.
+- 플랫폼(`editor-platform.ts`)은 에디터가 그리는 그래픽 API다. Scene·Game 뷰가 그 API로 셰이더를 컴파일하기 때문이다.
+  - 설정 `unityShader.platform`이 플랫폼 ID면 그것이다(출처 `setting`). 이때 Player 설정은 읽지 않는다.
+  - `auto`면 `ProjectSettings/ProjectSettings.asset`의 `m_BuildTargetGraphicsAPIs`에서 에디터 OS의 목록(`WindowsStandaloneSupport`, `MacStandaloneSupport`, `LinuxStandaloneSupport`)을 본다. Auto Graphics API가 꺼져 있으면(`m_Automatic: 0`) 목록에서 엔진에 플랫폼이 있는 첫 API다(출처 `player-settings`). `m_APIs`는 `GraphicsDeviceType` 값을 32비트 리틀 엔디언 16진수로 이어 쓴 것이고, 새 에디터는 끝에 형식 글자(`i`)를 붙인다.
+  - 켜져 있거나 목록이 없으면 에디터가 스스로 고르는 API다(출처 `editor-default`): Windows는 Unity 6.1부터 d3d12, 그 전은 d3d11, macOS는 metal-macos, Linux는 glcore-linux. 버전을 못 읽으면 새 버전으로 본다.
+  - 근거: Unity 매뉴얼("Configure graphics APIs")은 에디터가 자기 OS 설정의 목록 첫 API를 쓰고, 다른 플랫폼의 목록은 빌드에만 쓴다고 한다. 에디터 로그로 잰 것도 같다: Windows 목록을 `[D3D11, D3D12]`로 정한 6000.6 프로젝트는 Direct3D 11로, Windows 목록이 없는 6000.6 프로젝트는 Direct3D 12로 그렸다. "What's new in Unity 6.1"은 새 Windows 프로젝트의 기본이 DirectX 12라고 한다. Linux는 오라클 프로젝트(6000.7)의 자동 목록이 OpenGL Core가 먼저이고, 매뉴얼은 Vulkan이 기본인 곳을 Android로만 적는다.
+  - 활성 빌드 타깃은 쓰지 않는다. 에디터의 API를 바꾸지 않고, Unity는 그것을 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, `BuildProfileContext.asset`)에 둔다. 그래픽 하드웨어가 첫 API를 못 쓰면 Unity는 다음 API로 넘어가지만 서버는 알 수 없다. 명령줄 `-force-d3d11` 같은 강제도 모른다.
+  - Player 설정 파일이 텍스트가 아니면 에디터가 고르는 API다. 그때는 다른 설정 파일도 텍스트가 아니라 알림이 나온다.
+- 읽지 않는 것: 장면(포그, 혼합 조명, 쿠키 광원, 추가광)은 엔진의 기본 가정이고 XR 모바일은 끔이다.
 - 필요한 파일이 텍스트 직렬화가 아니면(Asset Serialization이 Force Text가 아님) `binary`, 참조한 에셋이 없으면 `missing`을 `rendering.notice`에 담는다. 그때 URP 패키지가 있는 프로젝트는 URP 템플릿의 PC 설정으로, 없는 프로젝트는 환경 없이 분석한다. 파일 하나만 빠져도 환경 전체를 템플릿으로 바꾼다. 섞으면 어느 값이 프로젝트 것인지 알 수 없다. 알림은 서버 출력과 분석 상태 보기(§4.3)에 나온다.
-- 결과는 `UnityProject.rendering`이다: 품질 레벨 이름, 쓰는 레벨, 파이프라인 에셋 경로, 출처(`project`, `preset`, `none`), 알림, 키워드, 읽은 파일.
-  - 키워드는 분석 프로필 토큰이다. 모든 Pass 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`다(엔진 `passKindKeywordTokens`, 사이트와 같은 규칙).
+- 결과는 `UnityProject.rendering`이다: 품질 레벨 이름, 쓰는 레벨, 파이프라인 에셋 경로, 출처(`project`, `preset`, `none`), 알림, 플랫폼(ID와 출처), 키워드, 읽은 파일.
+  - 키워드는 분석 프로필 토큰이다. 첫째가 플랫폼 `@platform:<ID>`다. URP 환경이 없어도 있다. 환경 키워드는 그 플랫폼에서 푼다(플랫폼마다 다른 키워드가 있다). 모든 Pass 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`다(엔진 `passKindKeywordTokens`, 사이트와 같은 규칙).
   - 키워드는 선언한 단위에서만 정의되므로(엔진 `unity-pass-unit.ts`) URP 키워드를 선언하지 않는 셰이더에는 영향이 없다.
 - YAML 읽기(`unity-yaml.ts`)는 Unity가 쓰는 부분만 다룬다: `--- !u!<클래스> &<fileID>` 문서, 블록 맵과 목록(목록은 키와 같은 들여쓰기), 여러 줄로 감싼 흐름 맵, 따옴표 문자열. 모르는 줄(감싼 긴 문자열)은 건너뛴다. 의존성을 더하지 않으려고 직접 썼다.
 - 확인: 서버 시험 fixture `libs/language-server/tests/fixtures/urp-settings`를 Unity 6000.7.0f1이 읽은 값(`pnpm oracle:rendering-settings`가 쓰는 `urp-settings.unity.json`)과 비교한다. 품질 레벨 다섯(URP 템플릿의 Mobile과 PC, 설정 대부분을 바꾼 Deferred+, 필드를 쓰지 않은 에셋, 파이프라인 없는 레벨)이 모두 같다. 오라클은 Unity가 에셋을 고쳐 쓰므로 fixture의 복사본에서 돈다.
@@ -111,7 +119,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 서버는 프로젝트 목록을 처음 물을 때 읽는다. 아래 일이 생기면 그 결과를 버리고, 다음에 물을 때 다시 읽는다.
   - 감시하는 파일 가운데 셰이더 소스(§3.3)가 아닌 것이 바뀔 때: `**/ProjectSettings/ProjectVersion.txt`, `**/Packages/manifest.json`, `**/Packages/packages-lock.json`, `**/Library/PackageCache/*/package.json`
   - 렌더링 환경을 읽은 파일(`rendering.files`, 없던 파일 포함)이 바뀔 때. `**/*.asset`을 감시하지만, Unity는 다른 에셋도 자주 쓰므로 어느 프로젝트도 읽지 않은 에셋의 변경은 무시한다.
-  - 서버가 읽는 설정(`unityShader.editorPath`, `unityShader.diagnostics.unresolved`)이 바뀔 때. 서버는 이 둘만 등록해 변경을 받는다. 확장의 설정이 바뀌어도 프로젝트를 다시 읽지 않는다.
+  - 서버가 읽는 설정(`unityShader.editorPath`, `unityShader.platform`, `unityShader.diagnostics.unresolved`)이 바뀔 때. 서버는 이 셋만 등록해 변경을 받는다. 확장의 설정이 바뀌어도 프로젝트를 다시 읽지 않는다.
   - 워크스페이스 폴더가 바뀔 때
 - 프로젝트를 다시 읽으면 §3의 분석도 새로 만든다.
 - Unity가 패키지를 풀면서 파일을 한꺼번에 바꿔도 다시 읽기는 한 번이다.
@@ -209,8 +217,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`)는 `hlsl`·`shaderlab` 편집기에서 명령 팔레트에 나온다. 활성 파일의 `unityShader/debugDump`를 받아 제목 없는 편집기에 연다. 버그 보고에 붙이는 용도다.
 - 내용은 로그처럼 영어로 쓴다(`debug-dump.ts`):
   - 문서 URI, Node 버전과 OS
-  - 프로젝트 루트, 에디터 버전과 폴더, 패키지(이름, lock 버전, source, 읽기 전용, 폴더), 렌더링 환경(출처, 품질 레벨, 파이프라인 에셋, 읽지 못한 파일)
-  - 파일 ID, 호스트(셰이더, SubShader, Pass), 플랫폼, 키워드
+  - 프로젝트 루트, 에디터 버전과 폴더, 패키지(이름, lock 버전, source, 읽기 전용, 폴더), 렌더링 환경(출처, 품질 레벨, 파이프라인 에셋, 읽지 못한 파일, 플랫폼과 출처)
+  - 파일 ID, 호스트(셰이더, SubShader, Pass), 키워드(플랫폼 토큰 포함)
   - 주입 매크로와 값(엔진 `unitFiles`의 `injected`)
   - 읽은 파일과 디스크 경로, 찾지 못한 include
   - 아웃라인, 진단
@@ -268,10 +276,10 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 코드는 서버의 `features/shader-context.ts`(무엇을), 확장의 `status-items.ts`(보이기)에 있다. 활성 편집기가 `hlsl`·`shaderlab` 파일일 때 둘이 보인다.
 
-- 문맥 항목(상태 표시줄 오른쪽): `셰이더 › Pass · 플랫폼 · 품질 레벨`(예: `Lit.shader › ForwardLit · d3d11 · PC`).
+- 문맥 항목(상태 표시줄 오른쪽): `셰이더 › Pass · 플랫폼 · 품질 레벨`(예: `Lit.shader › ForwardLit · d3d12 · PC`).
   - `.shader`는 커서가 있는 줄의 Pass다. 프로그램 밖 줄(공유 코드, Properties)은 공유 코드가 보이는 Pass(엔진 `passAt`, 기본은 Forward Pass)다. 헤더는 호스트로 고른 열린 셰이더의 Pass다(§4.1). 호스트가 없으면 "호스트 셰이더 없음"이다.
   - 렌더링 환경이 PC 템플릿(§2.4)이면 품질 레벨 대신 "URP 템플릿"이다. URP를 쓰지 않는 프로젝트는 품질 레벨이 빠진다.
-  - 도움말(일반 글)에 값마다 어디서 왔는지 적는다: 이 파일인지 이 파일을 include하는 열린 셰이더인지, 커서의 Pass인지, 플랫폼은 기본값이고 빌드 타깃은 읽지 않는다는 것, 에디터가 쓰는 품질 레벨과 파이프라인 에셋 또는 템플릿을 쓴 까닭.
+  - 도움말(일반 글)에 값마다 어디서 왔는지 적는다: 이 파일인지 이 파일을 include하는 열린 셰이더인지, 커서의 Pass인지, 플랫폼을 정한 곳(설정, Player 설정, 에디터가 스스로 고름), 에디터가 쓰는 품질 레벨과 파이프라인 에셋 또는 템플릿을 쓴 까닭.
   - 누르는 동작은 없다. 문맥을 바꾸는 UI(미리보기)가 생기면 그것을 연다.
 - 프로젝트 항목(언어 상태 항목, 언어 이름 옆 `{}`): `Unity 6000.7.0f1 · URP 17.7.0`. 세부 글은 프로젝트 폴더 이름이다.
   - 경고가 있으면 심각도가 Warning이 되고 세부 글이 경고다: 설정 파일이 텍스트가 아님(Force Text로 바꾸라는 안내), 설정이 가리키는 에셋이 없음, 그 버전의 에디터를 못 찾음(`unityShader.editorPath` 안내). VS Code가 `{}`에 경고 표시를 띄우고, 사용자는 항목을 상태 표시줄에 고정할 수 있다.
@@ -301,6 +309,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
     - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정을 따르기, 꺼진 키워드 이름이 갈래와 함께 흐려지기
     - 프로젝트에 URP 설정(품질 설정과 URP Asset)을 쓰고 고치면 키워드와 흐리게가 따라가기
     - 문맥 항목이 활성 편집기와 커서의 Pass를 따라가고, 프로젝트 항목이 읽지 못한 설정을 경고하기
+    - 플랫폼이 `unityShader.platform`을 따르고, 설정 목록이 엔진이 잰 플랫폼과 같기
     - 진단이 헤더 편집, 호스트 셰이더 편집, 셰이더가 읽는 패키지 파일의 디스크 변경을 따라가기
     - 선언을 못 찾은 이름의 심각도가 `unityShader.diagnostics.unresolved`를 따르기
     - VS Code가 내장 문법 대신 확장의 문법으로 ShaderLab과 프로그램 블록의 HLSL을 칠하기(`_workbench.captureSyntaxTokens`로 내장 문법에 없는 스코프 셋 확인)

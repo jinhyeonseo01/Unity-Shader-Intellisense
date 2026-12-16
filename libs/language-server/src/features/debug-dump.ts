@@ -1,11 +1,10 @@
 // The analysis state of one document as text, to attach to a bug report: the
 // project, how its packages resolved and the rendering environment its
-// keywords come from, where the document is analyzed (host pass, platform,
-// keywords, the macros the pass starts with), the files it read and where they are on
+// keywords come from (with the platform), where the document is analyzed
+// (host pass, keywords, the macros the pass starts with), the files it read and where they are on
 // disk, the includes that found no file, its outline and its diagnostics.
 // Plain English lines, like a log.
-import { DEFAULT_UNITY_PLATFORM } from "@clerin/shader-engine/unit/unity-pass-unit";
-import type { ProjectRendering, UnityProject } from "../protocol";
+import type { ProjectPlatform, ProjectRendering, UnityProject } from "../protocol";
 import type { ProjectAnalyses } from "../project/project-analyses";
 
 export async function debugDump(analyses: ProjectAnalyses, projects: UnityProject[], uri: string): Promise<string> {
@@ -26,7 +25,6 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
     "",
     `File id: ${fileId}`,
     `Host: ${profile.host ? `${profile.host.shader}, SubShader ${profile.host.pass?.subShader ?? "auto"} pass ${profile.host.pass?.pass ?? "auto"}` : "none"}`,
-    `Platform: ${DEFAULT_UNITY_PLATFORM}`,
     `Keywords: ${profile.keywords.length > 0 ? profile.keywords.join(" ") : "none"}`,
   );
   const read = await service.unitFiles(fileId, profile);
@@ -41,11 +39,18 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
   return lines.join("\n");
 }
 
+const PLATFORM_SOURCES: Record<ProjectPlatform["source"], string> = {
+  "setting": "unityShader.platform",
+  "player-settings": "the editor's graphics API in Player settings",
+  "editor-default": "the graphics API the editor picks itself",
+};
+
 function renderingLines(rendering: ProjectRendering): string[] {
   const level = rendering.quality === null ? "no quality levels" : `quality level ${rendering.quality} "${rendering.qualityLevels[rendering.quality]}"`;
   const source = { project: "read from the project", preset: "URP's PC template", none: "none (no URP)" }[rendering.source];
   return [
     `  Rendering environment: ${source}; ${level}, pipeline asset ${rendering.pipelineAsset ?? "none"}`,
+    `  Platform: ${rendering.platform.id} (${PLATFORM_SOURCES[rendering.platform.source]})`,
     ...(rendering.notice ? [`  Not read: ${rendering.notice.file} (${rendering.notice.reason})`] : []),
   ];
 }
