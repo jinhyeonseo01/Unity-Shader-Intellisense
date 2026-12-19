@@ -104,6 +104,21 @@ test("contextual completion transports path edits and snippets through the packe
   assert.equal(alpha.insertText.value, "Blend SrcAlpha OneMinusSrcAlpha");
 });
 
+test("ShaderLab diagnostics, hover and folding are available without a compiled Pass", async () => {
+  await activateExtension();
+  const uri = projectFile("Assets", "Shaders", "RenderState.shader");
+  await writeText(uri, ['Shader "Test/State" {', "SubShader {", "    ZWrite Maybe", "    Cull Back", "}", "}"].join("\n"));
+  const doc = await vscode.workspace.openTextDocument(uri);
+  await vscode.window.showTextDocument(doc);
+  const diagnostics = await waitFor(() => vscode.languages.getDiagnostics(uri),
+    (items) => items.some(({ code }) => code === "SL_BAD_VALUE"), "ShaderLab publishes the invalid render state");
+  assert.equal(diagnostics.find(({ code }) => code === "SL_BAD_VALUE")?.range.start.line, 2);
+  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, at(doc, "ZWrite"));
+  assert.ok(hovers.some((value) => value.contents.some((entry) => typeof entry === "object" && entry.value.includes("SL-ZWrite.html"))));
+  const folds = await vscode.commands.executeCommand<vscode.FoldingRange[]>("vscode.executeFoldingRangeProvider", uri);
+  assert.ok(folds.some(({ start, end }) => start === 1 && end === 3));
+});
+
 test("signature help shows the overloads of the call around the cursor", async () => {
   const { shader } = await openFeatures();
   const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(

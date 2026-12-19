@@ -214,6 +214,7 @@ connection.onInitialize((params) => {
       completionProvider: { triggerCharacters: COMPLETION_TRIGGERS },
       signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
       documentSymbolProvider: true,
+      foldingRangeProvider: true,
       semanticTokensProvider: { legend: SEMANTIC_TOKENS_LEGEND, full: true },
       workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
     },
@@ -278,6 +279,9 @@ connection.onCompletion(aboutDocument((context, { position, context: request }, 
   completion(context, position, current, request?.triggerCharacter, capabilities.textDocument?.completion?.completionItem?.snippetSupport), []));
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
+connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
+  (await context.service.foldingRanges(context.fileId, current)).map(({ startLine, endLine }) =>
+    ({ startLine: startLine - 1, endLine: endLine - 1 })), []));
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);

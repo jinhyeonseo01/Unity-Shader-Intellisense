@@ -47,6 +47,32 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("ShaderLab diagnostics, hover and folds work before any pass can compile", async () => {
+  const { service: ls } = service();
+  const text = [
+    'Shader "Test/State" {',
+    "Properties {",
+    '    _Count ("Count", Float) = "white" {}',
+    "}",
+    "SubShader {",
+    "    ZWrite Maybe",
+    "    ZTest Disabled",
+    "    Cull [_Cull]",
+    "    UnknownState On",
+    "}",
+    "}",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const view = await ls.fileView(SHADER_ID, noProfile);
+  assert.deepEqual(view?.diagnostics?.map(({ code, line }) => [code, line]), [
+    ["SL_PROPERTY_DEFAULT", 3], ["SL_BAD_VALUE", 6], ["SL_UNKNOWN_COMMAND", 9],
+  ]);
+  assert.equal((await ls.hover(SHADER_ID, at(text, 6, "ZWrite"), noProfile))?.manualPage, "SL-ZWrite");
+  assert.deepEqual((await ls.foldingRanges(SHADER_ID)).sort((a, b) => a.startLine - b.startLine), [
+    { startLine: 1, endLine: 10 }, { startLine: 2, endLine: 3 }, { startLine: 5, endLine: 9 },
+  ]);
+});
+
 test("completion recognizes directives, Unity pragmas and declared condition keywords", async () => {
   const { service: ls } = service();
   const text = [

@@ -17,6 +17,7 @@ import type { HoverInfo, UnitServices } from "../services/services";
 import { fileViewFromUnits, type FileView } from "../services/file-view";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { SourceFile } from "../text/source-file";
 import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../unit/package-units";
 import { passKey, type PassId } from "../unit/unity-pass-unit";
@@ -39,7 +40,7 @@ export type FileLocation = { fileId: string; line: number; col: number; length: 
 /** The profile a query is answered under: selected keywords, and the host pass of a header (for a .shader: the pass its shared code shows as). */
 export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | null };
 
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[] };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**
@@ -152,6 +153,17 @@ export class LanguageService {
   }
 
   async hover(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {
+    if (fileId.endsWith(".shader")) {
+      const file = await this.analyzer.sourceFile(fileId);
+      if (!file || !current()) return null;
+      const offset = file.offsetOf(at);
+      const doc = parseShaderLab(file);
+      const token = doc.tokens.find((entry) => entry.start <= offset && offset < entry.end);
+      const name = token && doc.keywords.get(token.start);
+      const help = name && SHADERLAB_HELP[name];
+      if (name && help) return { title: name, titleTypes: [], kind: "shaderlab", type: null,
+        doc: help[0], manualPage: help[1], location: null };
+    }
     const { unit, condition, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null || !current()) return null;
@@ -246,6 +258,12 @@ export class LanguageService {
     return sortedRows(out);
   }
 
+  async foldingRanges(fileId: string, current = () => true): Promise<Array<{ startLine: number; endLine: number }>> {
+    if (!fileId.endsWith(".shader")) return [];
+    const file = await this.analyzer.sourceFile(fileId);
+    return file && current() ? parseShaderLab(file).folds : [];
+  }
+
   /**
    * One profile's semantic tokens and inactive ranges from every unit of the
    * file. A document also carries its diagnostics, so that markers come from
@@ -277,6 +295,16 @@ export class LanguageService {
     const read = includeDependencies ? this.filesReadBy(fileId, units) : undefined;
     if (document) {
       const diagnostics: Diagnostic[] = [];
+      const file = fileId.endsWith(".shader") ? await this.analyzer.sourceFile(fileId) : null;
+      if (!current() || document !== this.documents.get(fileId)) return null;
+      if (file) {
+        for (const issue of parseShaderLab(file).errors) {
+          const start = file.positionOf(issue.start);
+          const end = file.positionOf(Math.min(issue.end, file.text.length));
+          diagnostics.push({ code: issue.code ?? "SL_PARSE", severity: issue.code ? "error" : "warning", message: issue.message,
+            line: start.line, col: start.col, endLine: end.line, endCol: end.col });
+        }
+      }
       const seen = new Set<string>();
       for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
       return { view: { ...view, diagnostics }, read };

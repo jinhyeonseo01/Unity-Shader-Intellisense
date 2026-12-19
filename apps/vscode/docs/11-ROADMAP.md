@@ -56,7 +56,7 @@
 | 작업 | 문서 | 규모 | 완료 기준 |
 |---|---|---|---|
 | 2e. 문맥별 자동 완성 구현 완료. 시맨틱, 지시문, include 경로, pragma 인자, ShaderLab, 스니펫 | 08 §2.2, 07 §5 | 완료 | 문맥별 엔진 시험과 VS Code e2e 통과. 표본 200곳의 완성 p95 2.9 ms. [검증 기록](../../../docs/reviews/completion-stage-2e-2026-12-20.md) |
-| 2f. ShaderLab 진단과 호버. `SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`, `SL_PROPERTY_DEFAULT`. 2e의 명령·값 표에 진단의 인자 규칙과 호버 설명 및 Unity 매뉴얼 링크를 더한다. Properties ↔ HLSL 검사와 셰이더 이름이 필요한 진단(`SL_USEPASS_NOT_FOUND` 등)은 3·4단계 | 08 §4.2, §8, 07 §5, §6 | 300~500줄 | 패키지 셰이더 전체에서 ShaderLab 진단 error 0. 일부러 깨뜨린 셰이더 묶음을 Unity로 가져와 나온 오류와 진단 위치가 같다(07 §6) |
+| 2f. ShaderLab 진단과 호버, ShaderLab 블록 접기 구현 | 08 §4.2, §8, 07 §5, §6 | 구현 | `SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`, `SL_PROPERTY_DEFAULT` 및 닫힌 CST 블록 범위를 검사한다. Unity 대조와 일반 회귀 시험은 이번 묶음에서 한 번에 실행한다. |
 | 2g. 이름 바꾸기, 접기, 호출 계층: 현재 분석만으로 참조 범위를 확정할 수 있는 지역·매개변수·구조체·함수 이름 바꾸기(진입 함수의 `#pragma` 줄 포함, 패키지 심볼은 거절), 접기 범위(ShaderLab 블록, `#if` 구간, 함수), `callHierarchy/*`. 프로젝트 전체 변경은 3h, 셰이더·Pass는 3i, Properties 연결은 4단계 | 08 §1, §5.3, 06 §4 | 300~600줄 | 기능마다 엔진 시험과 e2e 하나. 가려진 이름은 유지하고 범위를 확정할 수 없으면 편집을 거절한다 |
 | 2h. 레이 트레이싱 셰이더 분석(지금은 색만): `.urtshader`는 Core 임포터처럼 소스를 컴퓨트 방식(`UNIFIED_RT_BACKEND_COMPUTE` + `ComputeRaygenShader.hlsl`)과 하드웨어 방식으로 감싸 Pass처럼 두고 컴퓨트 방식을 기본 보기로 분석한다. `.raytrace`와 하드웨어 방식은 DXR 내장 함수·타입·semantic(`TraceRay`, `RayDesc`, `DispatchRaysIndex`, `ReportHit`, `SV_RayPayload` 등)을 엔진에 넣은 뒤 | 03 §7, 04 §5 | 200~400줄(컴퓨트 방식), DXR 표는 따로 | Core의 `.urtshader` 19개를 열면 error 진단 0, 정의 이동 표본이 맞다. DXR 뒤에는 HDRP의 `.raytrace` 12개도 |
 

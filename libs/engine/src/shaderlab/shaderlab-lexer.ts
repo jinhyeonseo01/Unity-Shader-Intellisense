@@ -14,7 +14,10 @@ export type ShaderLabToken = {
   newlineBefore: boolean; // the trivia before the token holds a line break
 };
 
-export type ShaderLabError = { start: number; end: number; message: string };
+export type ShaderLabError = {
+  start: number; end: number; message: string;
+  code?: "SL_UNKNOWN_COMMAND" | "SL_BAD_VALUE" | "SL_PROPERTY_DEFAULT";
+};
 
 const PROGRAM_OPENERS = new Set(["HLSLPROGRAM", "HLSLINCLUDE", "CGPROGRAM", "CGINCLUDE"]);
 // A program block ends at the first line that starts with its closing keyword.

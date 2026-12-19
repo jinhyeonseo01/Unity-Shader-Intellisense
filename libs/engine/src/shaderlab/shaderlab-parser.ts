@@ -8,7 +8,7 @@
 
 import type { SourceFile } from "../text/source-file";
 import { lexShaderLab, type ShaderLabError, type ShaderLabToken } from "./shaderlab-lexer";
-import { shaderLabCommand, type ShaderLabContext } from "./shaderlab-tables";
+import { shaderLabCommand, shaderLabValues, type ShaderLabContext } from "./shaderlab-tables";
 
 export type ProgramBlock = {
   kind: "program" | "include";
@@ -103,6 +103,8 @@ export type ShaderDocument = {
   programBlocks: ProgramBlock[]; // all, in source order
   tokens: ShaderLabToken[];
   errors: ShaderLabError[];
+  keywords: Map<number, string>;
+  folds: Array<{ startLine: number; endLine: number }>;
 };
 
 const PROGRAM_OPENERS = new Set(["HLSLPROGRAM", "HLSLINCLUDE", "CGPROGRAM", "CGINCLUDE"]);
@@ -136,7 +138,8 @@ class Parser {
     this.file = file;
     const { tokens, errors } = lexShaderLab(file.text);
     this.tokens = tokens;
-    this.doc = { name: null, properties: [], includes: [], subShaders: [], fallbacks: [], customEditors: [], dependencies: [], programBlocks: [], tokens, errors };
+    this.doc = { name: null, properties: [], includes: [], subShaders: [], fallbacks: [], customEditors: [], dependencies: [],
+      programBlocks: [], tokens, errors, keywords: new Map(), folds: [] };
   }
 
   parse(): ShaderDocument {
@@ -144,6 +147,7 @@ class Parser {
     while (this.peek().kind !== "eof") {
       const t = this.peek();
       if (this.isWord(t, "Shader")) {
+        this.doc.keywords.set(t.start, "Shader");
         this.next();
         if (shaders++ > 0) this.error(t, "A .shader file holds one Shader.");
         const name = this.string("the shader name");
@@ -288,6 +292,8 @@ class Parser {
           // A Built-in pipeline pass that copies the screen; it has no program.
           this.next();
           const end = this.isPunct(this.peek(), "{") ? this.skip() : t.end;
+          const close = this.tokens[this.pos - 1];
+          if (this.isPunct(close, "}")) this.fold(t, close);
           sub.commands.push({ name: "GrabPass", line: this.lineOf(t), start: t.start, end, args: [], block: null });
           return;
         }
@@ -418,8 +424,17 @@ class Parser {
     if (!this.expect(")")) return this.skipLine();
     decl.end = this.previousEnd();
     if (!this.expect("=")) return this.skipLine();
+    const defaultStart = this.peek().start;
     decl.default = this.propertyDefault();
     decl.end = this.previousEnd();
+    if (decl.default && known) {
+      const kind = ["Color", "Vector"].includes(known) ? "vector"
+        : ["2D", "2DArray", "3D", "Cube", "CubeArray"].includes(known) ? "texture" : "number";
+      if (decl.default.kind !== kind || (decl.default.kind === "vector" && ![3, 4].includes(decl.default.values.length))) {
+        this.doc.errors.push({ code: "SL_PROPERTY_DEFAULT", start: defaultStart, end: decl.end,
+          message: "Invalid default for a " + known + " property." });
+      }
+    }
   }
 
   private propertyDefault(): PropertyDefault | null {
@@ -477,15 +492,31 @@ class Parser {
   private command(context: ShaderLabContext, keyword: ShaderLabToken): ShaderLabCommandNode {
     this.next();
     const spec = shaderLabCommand(context, keyword.text);
-    if (!spec) this.error(keyword, `Unknown ShaderLab command '${keyword.text}'.`);
+    if (!spec) this.error(keyword, "Unknown ShaderLab command '" + keyword.text + "'.", "SL_UNKNOWN_COMMAND");
+    else this.doc.keywords.set(keyword.start, spec.name);
     const node: ShaderLabCommandNode = { name: spec?.name ?? keyword.text, line: this.lineOf(keyword), start: keyword.start, end: keyword.end, args: [], block: null };
     while (true) {
       const t = this.peek();
-      if (t.kind === "eof" || this.isPunct(t, "{") || this.isPunct(t, "}")) break;
+      if (t.kind === "eof" || this.isPunct(t, "{") || this.isPunct(t, "}") || this.isProgramOpener(t)) break;
       if (t.newlineBefore && this.tokens[this.pos - 1].text !== ",") break;
       if (t.kind === "word" && shaderLabCommand(context, t.text)) break;
       node.args.push(this.argument());
       node.end = this.previousEnd();
+    }
+    if (spec) {
+      const name = spec.name.toLowerCase();
+      const prefix: string[] = [];
+      for (const [index, arg] of node.args.entries()) {
+        const allowed = shaderLabValues(context, name, prefix);
+        const target = (name === "blend" || name === "blendop") && index === 0 && /^\d+$/.test(arg.text);
+        const mask = name === "colormask" && /^[RGBA]+$/i.test(arg.text);
+        if (allowed.length && !arg.property && !target && !mask && arg.text !== ","
+          && !allowed.some((value) => value.toLowerCase() === arg.text.toLowerCase())) {
+          this.doc.errors.push({ code: "SL_BAD_VALUE", start: arg.start, end: arg.end,
+            message: "Invalid value '" + arg.text + "' for " + spec.name + "." });
+        }
+        prefix.push(arg.text);
+      }
     }
     if (this.isPunct(this.peek(), "{")) {
       if (spec?.block) {
@@ -522,11 +553,13 @@ class Parser {
 
   private program(): ProgramBlock {
     const opener = this.next();
+    this.doc.keywords.set(opener.start, opener.text);
     if (this.peek().kind === "program") this.next();
     const closer = this.peek();
     const closed = closer.kind === "word" && (closer.text === "ENDHLSL" || closer.text === "ENDCG");
     if (closed) {
       this.next();
+      this.fold(opener, closer);
       const expected = opener.text.startsWith("CG") ? "ENDCG" : "ENDHLSL";
       if (closer.text !== expected) this.error(closer, `'${opener.text}' ends with ${expected}.`);
     }
@@ -562,6 +595,7 @@ class Parser {
       }
       if (this.isPunct(t, "}")) {
         this.next();
+        this.fold(owner, t);
         return t.end;
       }
       const before = this.pos;
@@ -639,7 +673,15 @@ class Parser {
   }
 
   private commandName(context: ShaderLabContext, t: ShaderLabToken): string | undefined {
-    return t.kind === "word" ? shaderLabCommand(context, t.text)?.name : undefined;
+    const name = t.kind === "word" ? shaderLabCommand(context, t.text)?.name : undefined;
+    if (name) this.doc.keywords.set(t.start, name);
+    return name;
+  }
+
+  private fold(open: ShaderLabToken, close: ShaderLabToken): void {
+    const startLine = this.lineOf(open);
+    const endLine = this.lineOf(close) - 1;
+    if (endLine > startLine) this.doc.folds.push({ startLine, endLine });
   }
 
   private isProgramOpener(t: ShaderLabToken): boolean {
@@ -672,8 +714,8 @@ class Parser {
     return this.file.lineOf(t.start);
   }
 
-  private error(t: ShaderLabToken, message: string): void {
-    this.doc.errors.push({ start: t.start, end: Math.max(t.end, t.start + 1), message });
+  private error(t: ShaderLabToken, message: string, code?: ShaderLabError["code"]): void {
+    this.doc.errors.push({ start: t.start, end: Math.max(t.end, t.start + 1), message, code });
   }
 }
 
