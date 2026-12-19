@@ -111,7 +111,8 @@ export class PackageUnits {
     this.analyzer = analyzer;
     const count = options.maxEntries ?? 64;
     this.cache = new UnitCache(count, options.analysisBytes ?? UNIT_CACHE_BYTES,
-      ({ unit }) => estimatePreprocessBytes(unit.result) + unit.result.tokens.length * 176 + unit.bound.symbols.size * 512);
+      ({ unit }) => estimatePreprocessBytes(unit.result) + unit.result.tokens.length * 176 + unit.bound.symbols.size * 512
+        + unit.ast.semanticSites.length * 64);
     this.passFiles = new UnitCache(count, options.hostBytes ?? HOST_CACHE_BYTES,
       (paths) => paths.reduce((bytes, path) => bytes + 48 + path.length * 2, 128));
   }

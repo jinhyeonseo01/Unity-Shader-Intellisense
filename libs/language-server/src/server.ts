@@ -274,7 +274,8 @@ documents.onDidClose(({ document }) => {
 connection.onDefinition(aboutDocument((context, { position }, current) => definition(context, position, current), []));
 connection.onDeclaration(aboutDocument((context, { position }, current) => declaration(context, position, current), []));
 connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
-connection.onCompletion(aboutDocument((context, { position }, current) => completion(context, position, current), []));
+connection.onCompletion(aboutDocument((context, { position, context: request }, current) =>
+  completion(context, position, current, request?.triggerCharacter, capabilities.textDocument?.completion?.completionItem?.snippetSupport), []));
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));

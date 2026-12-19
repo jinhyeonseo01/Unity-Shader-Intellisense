@@ -71,7 +71,11 @@ export class WorkspaceAnalyzer {
 
   /** Text of a file (workspace overlay or fetched source), loading it if needed. */
   async sourceText(fileId: string): Promise<string | null> {
-    if (this.files.has(fileId)) return this.files.get(fileId)?.text ?? null;
+    return (await this.sourceFile(fileId))?.text ?? null;
+  }
+
+  async sourceFile(fileId: string): Promise<SourceFile | null> {
+    if (this.files.has(fileId)) return this.load(fileId);
     let read = this.loading.get(fileId);
     if (!read) {
       const builtin = analysisHostSource(fileId);
@@ -82,7 +86,7 @@ export class WorkspaceAnalyzer {
       const text = await read;
       // An edit or a disk change may have superseded this read while it waited.
       if (this.loading.get(fileId) === read) this.files.set(fileId, text === null ? null : new SourceFile(fileId, text));
-      return this.files.get(fileId)?.text ?? null;
+      return this.load(fileId);
     } finally {
       if (this.loading.get(fileId) === read) this.loading.delete(fileId);
     }

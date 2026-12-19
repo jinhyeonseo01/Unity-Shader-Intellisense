@@ -37,7 +37,7 @@
 
 ### 2.2 문맥별 후보
 
-2e에서 먼저 `#` 지시문, `#pragma` 이름, 조건 지시문의 선언 키워드와 주입 define 완성을 넣었다. 아래의 시맨틱, include 경로, pragma 인자, ShaderLab과 스니펫은 다음 작업이다.
+2e는 아래 문맥을 공통 엔진에서 처리한다. VS Code와 웹 워크스페이스는 후보의 교체 범위와 스니펫을 각 편집기에 전달한다. include하지 않은 심볼과 프로젝트 전체의 선언 키워드는 3단계 색인으로 연다(§3, 09).
 
 | 문맥 | 판정 | 후보 |
 |---|---|---|
@@ -45,14 +45,14 @@
 | 멤버 `식.` | 파서의 빈 Member 노드 | 바인더가 계산한 `식`의 타입으로: 구조체 필드·메서드, 벡터 스위즐(한 성분과 앞에서 이어지는 조합 `xy`·`xyz`·`rg`·`rgb` ...만, 성분 수까지. 조합을 전부 내면 수백 개라 목록이 묻힌다), 객체 메서드(`Sample`, `Load`, `GetDimensions` ... 그 타입에 있는 것만). `a.b.`, `arr[i].`, `GetMainLight().`도 된다 |
 | 타입 자리 | 선언 시작, 캐스트, 매개변수 | 타입 이름만(내장 + 구조체 + typedef + 타입 매크로 `real3` 등) |
 | 생성자 `float3(` | — | 시그니처 도움말로 성분 조합(`float3(float2, float)` ...)을 보인다 |
-| 시맨틱 `: ` | 매개변수·필드·함수 뒤 `:` | `SV_POSITION`, `SV_Target[n]`, `SV_Depth`, `SV_VertexID`, `SV_InstanceID`, `SV_IsFrontFace`, `TEXCOORDn`, `NORMAL`, `TANGENT`, `COLOR` ... 스테이지에 맞는 것을 위로 |
+| 시맨틱 `:` | 파서가 매개변수·구조체 필드·함수 반환값의 시맨틱으로 읽은 자리 | `SV_POSITION`, `SV_Target0`–`7`, `SV_Depth`, `SV_VertexID`, `SV_InstanceID`, `SV_IsFrontFace`, `TEXCOORD0`–`15`, `NORMAL`, `TANGENT`, `COLOR` 등. 진입점 pragma가 알려 주는 스테이지의 후보를 우선한다 |
 | 전처리 지시문 `#` | 줄 첫 `#` 뒤 | 지시문 이름, Unity 전용(`#include_with_pragmas`, `#pragma`) |
-| `#include "` | 문자열 안 | 프로젝트와 패키지의 논리 경로(04 §4). 폴더 단위로 이어 간다 |
-| `#pragma ` | — | `vertex`, `fragment`, `target`, `require`, `multi_compile*`, `shader_feature*`, `dynamic_branch*`, `instancing_options`, `prefer_hlslcc`, `exclude_renderers`, `only_renderers` ... 그 뒤 인자: 진입 함수 이름, target 값, URP가 쓰는 키워드 집합(색인의 `keywords.json` 대응) |
-| `defined(`, `#if ` | 조건 지시문 | 이 단위와 프로젝트가 선언한 키워드, 매크로 |
+| `#include`, `#include_with_pragmas` | 큰따옴표 또는 꺾쇠 안 | 상대 경로, `Assets/`, `Packages/`, 내장 헤더의 논리 경로(04 §4). 현재 폴더의 자식 중 경로에서 입력 중인 부분을 완성한다 |
+| `#pragma ` | 지시문 이름 및 알려진 인자 자리 | 진입 함수, target, GPU 요구 기능, 렌더러, 인스턴싱 옵션과 이 단위의 선언 키워드. `#pragma require`의 콜론 뒤와 `#pragma target`의 숫자 뒤는 키워드 자리다 |
+| `defined(`, `#if ` | 조건 지시문 | 이 단위의 선언 키워드와 주입 매크로 |
 | `[` 렌더 상태 값 | ShaderLab | Properties 이름(07 §5) |
 | ShaderLab | ShaderLab CST 위치 | 블록 키워드, 명령, 열거 값, 태그 이름·값, 속성 타입·속성(attribute) |
-| 스니펫 | 빈 줄 | URP Pass 뼈대(ForwardLit, ShadowCaster, DepthOnly, DepthNormals, Meta), `CBUFFER_START(UnityPerMaterial)` 블록, 텍스처·샘플러 쌍. 사이트의 URP 템플릿에서 만든다. ShaderLab 자리에 따라 SubShader 안에서는 Pass 뼈대, Pass 안에서는 `Blend` 프리셋(알파, 미리 곱한 알파, 더하기, 곱하기) |
+| 스니펫 | 빈 줄 | SubShader 안에서 URP Lit의 include를 찾으면 Pass 뼈대(ForwardLit, ShadowCaster, DepthOnly, DepthNormals, Meta), Pass 안에서는 `Blend` 프리셋(알파, 미리 곱한 알파, 더하기, 곱하기). HLSL 선언 자리에서 관련 매크로를 찾으면 `CBUFFER_START(UnityPerMaterial)` 블록과 텍스처·샘플러 쌍. Pass 뼈대는 웹 템플릿과 ShaderLab 출력기를 공유하며, 기본 Lit 입력 헤더를 스니펫 탭으로 바꿀 수 있다 |
 
 ## 3. 아직 include하지 않은 심볼과 include 자동 추가
 

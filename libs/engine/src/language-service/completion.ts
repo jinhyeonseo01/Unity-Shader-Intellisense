@@ -20,7 +20,22 @@ import { OBJECT_TYPE_RE, parseNumericTypeName, typeToString, type Type } from ".
 import { intrinsicNames } from "../types/builtins";
 import { methodNames } from "../types/builtin-signatures";
 
-export type CompletionItem = { label: string; kind: string; detail: string; sortText: string };
+export type CompletionItem = {
+  label: string; kind: string; detail: string; sortText: string;
+  /** A single-line replacement with 1-based UTF-16 columns, end exclusive. */
+  edit?: { startCol: number; endCol: number; text: string };
+  snippet?: true;
+};
+
+export function prefixItems(names: Iterable<string>, kind: string, before: string, after: string, col: number,
+  rank: (name: string) => number = () => 0): CompletionItem[] {
+  const prefix = before.toLowerCase();
+  const edit = { startCol: col - before.length, endCol: col + after.length };
+  return [...new Set(names)].filter((name) => name.toLowerCase().startsWith(prefix))
+    .map((label) => ({ label, kind, detail: "", sortText: String(rank(label)) + label,
+      edit: { ...edit, text: label } }))
+    .sort((a, b) => a.sortText.localeCompare(b.sortText));
+}
 
 const SCALAR_TYPES = ["bool", "int", "uint", "half", "float", "double", "min16float", "min10float", "min16int", "min12int", "min16uint"];
 const SIZES = [1, 2, 3, 4];

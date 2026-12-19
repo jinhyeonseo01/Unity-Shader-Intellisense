@@ -27,7 +27,10 @@ import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
 import { cursorProfiles, lineIsInactive } from "./cursor-profile";
-import { directiveCompletions } from "./directive-completion";
+import { directiveAt, directiveCompletions } from "./directive-completion";
+import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
+import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
+import { shaderLabCompletions } from "./shaderlab-completion";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
 export type Position = { line: number; col: number };
@@ -61,6 +64,8 @@ export type LanguageServiceHost = ProjectHost & {
   declarations(): MacroDeclarationTable | null;
   /** The analysis context of a package file's index unit; null for a file the index does not know. */
   packageContext(fileId: string): Promise<PackageContext | null>;
+  /** Immediate children of a Unity logical directory. Open buffers are added by the service. */
+  listDirectory?(directory: string): Promise<readonly IncludeDirectoryEntry[]>;
   /** Resolves once `exists` and `declarations` answer from loaded data. */
   ready(): Promise<void>;
 };
@@ -162,13 +167,46 @@ export class LanguageService {
     return unit && offset !== null && keywords !== null && current() ? signatureHelp(unit, fileId, offset) : null;
   }
 
-  async completion(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<CompletionItem[]> {
-    const base = await this.unitAt(fileId, at.line, profile, current);
-    if (!base || !current()) return [];
-    const directive = directiveCompletions(base, fileId, at.line, at.col);
-    if (directive) return directive;
-    const { unit, keywords } = await this.cursorUnit(fileId, at.line, profile, current, base);
-    return unit && keywords !== null && current() ? completionsAt(unit, fileId, at.line, at.col) : [];
+  async completion(fileId: string, at: Position, profile: QueryProfile, current = () => true,
+    trigger?: string): Promise<CompletionItem[]> {
+    const document = this.documents.get(fileId);
+    const valid = () => current() && document === this.documents.get(fileId);
+    const file = await this.analyzer.sourceFile(fileId);
+    if (!file || !valid() || at.line < 1 || at.line > file.lineCount || at.col < 1 || at.col > file.lineText(at.line).length + 1) return [];
+    const exists = (id: string) => this.documents.has(id) || this.host.exists(id);
+    if (fileId.toLowerCase().endsWith(".shader")) {
+      await this.host.ready();
+      if (!valid()) return [];
+      const shaderLab = shaderLabCompletions(file, at.line, at.col, exists);
+      if (shaderLab !== undefined) return shaderLab;
+    }
+    const directive = directiveAt(file, at.line, at.col);
+    if (directive && (directive.name === "include" || directive.name === "include_with_pragmas")) {
+      const path = /^\s*([<"])(.*)$/.exec(directive.rest);
+      if (path && !path[2].includes(path[1] === '"' ? '"' : ">")) {
+        const items = await includeCompletions(file, at.line, at.col, path[2], path[1], async (directory) => [
+          ...includeDirectoryEntries(this.documents.keys(), directory),
+          ...(await this.host.listDirectory?.(directory) ?? []),
+        ], exists);
+        return valid() ? items : [];
+      }
+    }
+    if (directive && (!directive.rest || (directive.name === "pragma" && /^\s+\w*$/.test(directive.rest)))) {
+      return directiveCompletions(file, at.line, at.col, directive.name, directive.rest);
+    }
+    const contextualOnly = !!trigger && trigger !== "." && trigger !== "_" && trigger !== "#";
+    if (contextualOnly && !directive && trigger !== ":") return [];
+    const base = await this.unitAt(fileId, at.line, profile, valid);
+    if (!valid()) return [];
+    if (directive && directive.name !== "pragma") {
+      return directiveCompletions(file, at.line, at.col, directive.name, directive.rest, base);
+    }
+    const { unit, keywords } = base ? await this.cursorUnit(fileId, at.line, profile, valid, base) : { unit: null, keywords: [] };
+    if (!valid()) return [];
+    if (directive) return directiveCompletions(file, at.line, at.col, directive.name, directive.rest, unit);
+    if (!unit || keywords === null) return [];
+    return semanticCompletions(unit, file, at.line, at.col) ?? (contextualOnly ? []
+      : [...completionsAt(unit, fileId, at.line, at.col), ...hlslSnippets(unit, file, at.line, at.col)]);
   }
 
   /** Additional keywords for the current line, or null when the search did not activate it. */

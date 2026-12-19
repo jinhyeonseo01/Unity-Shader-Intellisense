@@ -3,6 +3,7 @@
 // of the call around it.
 import {
   CompletionItemKind,
+  InsertTextFormat,
   MarkupKind,
   type CompletionItem,
   type Position,
@@ -24,20 +25,32 @@ const KINDS: Record<string, CompletionItemKind> = {
   macro: CompletionItemKind.Constant,
   type: CompletionItemKind.Class,
   keyword: CompletionItemKind.Keyword,
+  value: CompletionItemKind.Value,
+  file: CompletionItemKind.File,
+  folder: CompletionItemKind.Folder,
+  snippet: CompletionItemKind.Snippet,
 };
 
-/** Characters after which the editor asks for a member or a directive. */
-export const COMPLETION_TRIGGERS = [".", "#"];
+export const COMPLETION_TRIGGERS = [".", "#", ":", "[", '"', "<", "/"];
 
 // The engine leaves out only names whose letters do not appear in order, so
 // the editor's own matching of further typing finds everything it would.
-export async function completion(context: DocumentContext, position: Position, current?: () => boolean): Promise<CompletionItem[]> {
-  const items = await context.service.completion(context.fileId, enginePosition(position), context.profile, current);
-  return items.map((item) => ({
+export async function completion(context: DocumentContext, position: Position, current?: () => boolean,
+  trigger?: string, snippets = false): Promise<CompletionItem[]> {
+  const items = await context.service.completion(context.fileId, enginePosition(position), context.profile, current, trigger);
+  return items.filter((item) => snippets || !item.snippet).map((item) => ({
     label: item.label,
     kind: KINDS[item.kind] ?? CompletionItemKind.Text,
     ...(item.detail ? { detail: item.detail } : {}),
     sortText: item.sortText,
+    ...(item.snippet ? { insertTextFormat: InsertTextFormat.Snippet } : {}),
+    ...(item.edit ? { textEdit: {
+      range: {
+        start: { line: position.line, character: item.edit.startCol - 1 },
+        end: { line: position.line, character: item.edit.endCol - 1 },
+      },
+      newText: item.edit.text,
+    } } : {}),
   }));
 }
 

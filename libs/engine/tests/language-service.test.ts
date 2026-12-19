@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LanguageService, type LanguageServiceHost } from "../src/language-service/language-service";
+import { includeDirectoryEntries } from "../src/language-service/include-completion";
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
 import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
@@ -30,6 +31,7 @@ const PACKAGE_ID = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/
 function service(packages: Record<string, { text: string; context: PackageContext }> = {}) {
   const fetched: string[] = [];
   const host: LanguageServiceHost = {
+    listDirectory: async (directory) => includeDirectoryEntries(Object.keys(packages), directory),
     fetchSource: async (fileId) => {
       fetched.push(fileId);
       return packages[fileId]?.text ?? null;
@@ -65,6 +67,92 @@ test("completion recognizes directives, Unity pragmas and declared condition key
   assert.ok((await labels(2, "#pragma sha")).includes("shader_feature_local"));
   assert.ok((await labels(3, "#if defined(NORMAL_D")).includes("NORMAL_DETAIL"));
   assert.ok(!(await labels(7, "#pragma verte")).includes("vertex"));
+});
+
+function markedCompletion(ls: LanguageService, fileId: string, marked: string, version = 1) {
+  const lines = marked.split("\n");
+  const line = lines.findIndex((text) => text.includes("|")) + 1;
+  const col = lines[line - 1].indexOf("|") + 1;
+  ls.setDocument(fileId, marked.replace("|", ""), version);
+  return ls.completion(fileId, { line, col }, noProfile);
+}
+
+test("semantic and pragma proposals use declarations and replace only the active argument", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Scope.hlsl";
+  const source = "#pragma fragment Paint\n#pragma shader_feature_local _ DETAIL_ON\n"
+    + "struct Input { float2 uv : TEXCOORD0; };\nfloat4 Paint(float2 uv : TEXCOORD0) : SV_Target0 { return 0; }\n";
+  let version = 0;
+  const query = (text: string) => markedCompletion(ls, id, text, ++version);
+  for (const text of [source.replace("TEXCOORD0", "TEX|COORD0"), source.replace("uv : TEXCOORD0)", "uv : TEX|COORD0)")]) {
+    assert.ok((await query(text)).some(({ label }) => label === "TEXCOORD15"));
+  }
+  const outputs = await query(source.replace("SV_Target0", "SV_|Target0"));
+  assert.equal(outputs[0].label, "SV_Target");
+  assert.ok(outputs.some(({ label, edit }) => label === "SV_Target7" && edit?.endCol === edit!.startCol + "SV_Target0".length));
+  assert.ok((await query("float4 Unfinished() : SV_|")).some(({ label }) => label === "SV_Target"));
+  assert.ok(!(await query("float Demo() { return true ? 1 : SV_|; }")).some(({ label }) => label === "SV_Target"));
+  assert.deepEqual((await query(source.replace("fragment Paint", "fragment Pa|int"))).map(({ label }) => label), ["Paint"]);
+  assert.equal((await query(source + "#pragma target 4.|0\n")).find(({ label }) => label === "4.5")?.edit?.endCol, 19);
+  assert.deepEqual((await query(source + "#pragma require integers : DETAIL_|\n")).map(({ label }) => label), ["DETAIL_ON"]);
+  assert.deepEqual((await query(source + "#pragma only_renderers d3d11 vu|\n")).map(({ label }) => label), ["vulkan"]);
+  assert.deepEqual((await query(source + "#pragma instancing_options procedural:Pa|\n")).map(({ label }) => label), ["Paint"]);
+});
+
+test("include proposals walk one logical directory and preserve path separators and delimiters", async () => {
+  const { service: ls, fetched } = service({ [PACKAGE_ID]: { text: "", context: { kind: "unhosted" } } });
+  const id = "Assets/Shaders/Include.hlsl";
+  ls.setDocument("Assets/Shaders/Common/Light.hlsl", "", 1);
+  const folder = await markedCompletion(ls, id, '#include "Co|mmon/Light.hlsl"');
+  assert.deepEqual(folder[0].edit, { startCol: 11, endCol: 17, text: "Common" });
+  const file = await markedCompletion(ls, id, "#include_with_pragmas <Common/Li|ght.hlsl>", 2);
+  assert.equal(file[0].label, "Light.hlsl");
+  assert.equal(file[0].edit?.text, "Light.hlsl");
+  assert.deepEqual(await markedCompletion(ls, id, '#include "../../|', 3), []);
+  assert.deepEqual((await markedCompletion(ls, id, '#include "Packages/com.unity.|', 4)).map(({ label }) => label),
+    ["com.unity.render-pipelines.universal/"]);
+  assert.deepEqual(fetched, []);
+});
+
+test("URP pass snippets use the stock Lit entry points and only offer available includes", async () => {
+  const directory = "Packages/com.unity.render-pipelines.universal/Shaders/";
+  const { service: ls } = service(Object.fromEntries(["LitInput", "DepthOnlyPass"].map((name) =>
+    [directory + name + ".hlsl", { text: "", context: { kind: "unhosted" } }])));
+  const items = await markedCompletion(ls, SHADER_ID, 'Shader "Test/URP" { SubShader {\n    |\n} }');
+  const snippets = items.filter((item) => item.snippet);
+  assert.deepEqual(snippets.map(({ label }) => label), ["Pass DepthOnly"]);
+  assert.match(snippets[0].edit!.text, /"LightMode" = "DepthOnly"/);
+  assert.match(snippets[0].edit!.text, /#pragma vertex DepthOnlyVertex\n\s+#pragma fragment DepthOnlyFragment/);
+});
+
+test("ShaderLab completion follows blocks, quotes and property slots before a pass can compile", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const query = (text: string) => markedCompletion(ls, SHADER_ID, text, ++version);
+  const head = 'Shader "Test/Completion" { ';
+  assert.ok((await query(head + "Sub|")).some(({ label }) => label === "SubShader"));
+  assert.ok((await query(head + 'Properties { [Hi|] _Cull ("Culling", Float) = 2 }')).some(({ label }) => label === "HideInInspector"));
+  assert.ok((await query(head + 'Properties { _MainTex ("Texture", 2|D) = "white" {} }')).some(({ label }) => label === "2D"));
+  assert.deepEqual((await query(head + 'Properties { _Cull ("Cull", Float) = 2 } SubShader { Pass { Cull [_Cu|ll] } }'))
+    .map(({ label }) => label), ["_Cull"]);
+  assert.deepEqual((await query(head + "SubShader { Pass { Stencil { Pass Re|place } } }")).map(({ label }) => label), ["Replace"]);
+  const tags = await query(head + 'SubShader { Pass { Tags { "LightMode" = "UniversalFo|rward" } } }');
+  assert.equal(tags[0].edit?.text, "UniversalForward");
+  assert.deepEqual(await query(head + 'SubShader { Tags { "LightMode" = "UniversalFo|" } }'), []);
+  assert.deepEqual(await query(head + "/* SubShader { Pass { Cull B| } } */"), []);
+  const blends = await query(head + "SubShader { Pass {\n    |\n} }");
+  assert.equal(blends.find(({ label }) => label === "Blend Alpha")?.edit?.text, "Blend SrcAlpha OneMinusSrcAlpha");
+  assert.ok(!blends.some(({ label }) => label === "Pass ForwardLit"));
+});
+
+test("HLSL snippets are offered on blank declaration lines with the corresponding macros", async () => {
+  const { service: ls } = service();
+  const macros = "#define TEXTURE2D(n) Texture2D n\n#define SAMPLER(n) SamplerState n\n"
+    + "#define CBUFFER_START(n) cbuffer n {\n#define CBUFFER_END }\n";
+  const labels = (items: Awaited<ReturnType<typeof ls.completion>>) => items.filter((item) => item.snippet).map(({ label }) => label);
+  assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "|\nfloat value;")),
+    ["CBUFFER_START(UnityPerMaterial)", "TEXTURE2D / SAMPLER"]);
+  assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "float f() {\n    |\n    return 0;\n}", 2)), []);
 });
 
 test("cursor queries confirm the smallest declared keyword combination without changing the view", async () => {

@@ -46,6 +46,21 @@ export class ProjectFiles {
     return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
   }
 
+  async listDirectory(directory: string) {
+    if (directory === "Packages") return this.roots.filter(({ id }) => id.startsWith("Packages/"))
+      .map(({ id }) => ({ name: id.slice("Packages/".length), directory: true }));
+    if (/[\\:]|(?:^|\/)\.{1,2}(?:\/|$)/.test(directory)) return [];
+    const folder = this.pathOf(directory);
+    if (!folder) return [];
+    try {
+      const entries = await fs.promises.readdir(folder, { withFileTypes: true });
+      return entries.filter((entry) => entry.isDirectory() || entry.isFile())
+        .map((entry) => ({ name: entry.name, directory: entry.isDirectory() }));
+    } catch {
+      return [];
+    }
+  }
+
   /** The file id of a disk path; null when no root folder holds it. */
   fileIdOf(filePath: string): string | null {
     for (const root of this.roots) {
@@ -71,6 +86,7 @@ export class ProjectFiles {
  */
 export function diskProjectHost(files: ProjectFiles): LanguageServiceHost {
   return {
+    listDirectory: (directory) => files.listDirectory(directory),
     yieldAnalysis: () => new Promise((resolve) => setImmediate(resolve)),
     async fetchSource(fileId) {
       const file = files.pathOf(fileId);

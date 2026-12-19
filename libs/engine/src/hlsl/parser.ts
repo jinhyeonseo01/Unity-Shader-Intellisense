@@ -6,7 +6,7 @@
 import type { PPToken } from "../preprocess/preprocessor";
 import type {
   Block, CBufferDecl, Decl, Declarator, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
-  StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, VarDecl,
+  SemanticSite, StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, VarDecl,
 } from "./ast";
 
 const SCALAR_RE = /^(bool|int|uint|dword|half|float|double|min16float|min10float|min16int|min12int|min16uint|int16_t|uint16_t|int32_t|uint32_t|int64_t|uint64_t|float16_t|float32_t|float64_t)([1-4](x[1-4])?)?$/;
@@ -42,6 +42,7 @@ type ParserPrefix = {
   typeNames: string[];
   decls: Decl[];
   errors: ParseError[];
+  semanticSites: SemanticSite[];
   skipped: number;
   replacements: Array<[number, PPToken]>;
 };
@@ -62,6 +63,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   const saved = prefix && parserPrefixes.get(prefix);
   let pos = saved?.pos ?? 0;
   const errors: ParseError[] = saved?.errors.slice() ?? [];
+  const semanticSites = saved?.semanticSites.slice() ?? [];
   let skipped = saved?.skipped ?? 0;
   const typeNames = new Set<string>(saved?.typeNames ?? initialNames);
   const replacements: ParserPrefix["replacements"] = [];
@@ -240,10 +242,13 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   };
 
   // ---- declarators ----
-  const parseSemanticTail = (target: { semantic: string | null; register?: string | null }) => {
+  const parseSemanticTail = (target: { semantic: string | null; register?: string | null },
+    role?: SemanticSite["role"], owner?: string) => {
     while (at(":")) {
+      const colon = pos;
       pos += 1;
       const t = peek();
+      if (role && t?.text !== "register" && t?.text !== "packoffset") semanticSites.push({ colon, role, owner });
       if (!t) return;
       if ((t.text === "register" || t.text === "packoffset") && at("(", 1)) {
         const start = pos;
@@ -275,7 +280,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return dims;
   };
 
-  const parseDeclarator = (): Declarator | null => {
+  const parseDeclarator = (field = false): Declarator | null => {
     const first = pos;
     const nameTok = peek();
     if (!nameTok || nameTok.kind !== "identifier" || atDeclarationLine()) {
@@ -284,7 +289,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     }
     pos += 1;
     const d: Declarator = { name: nameTok.text, nameToken: pos - 1, arrayDims: parseArrayDims(), semantic: null, register: null, init: null, first, last: first };
-    parseSemanticTail(d);
+    parseSemanticTail(d, field ? "field" : undefined);
     if (at("<")) {
       // annotations `<...>` (legacy effect syntax): skip
       let depth = 0;
@@ -329,7 +334,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       while (!eof() && !at("}") && !atDeclarationLine()) {
         const before = pos;
         // fields and (HLSL 2021) member functions share the top-level grammar
-        const member = parseTopLevel();
+        const member = parseTopLevel(true);
         if (member?.kind === "VarDecl") fields.push(member);
         else if (member?.kind === "FunctionDecl") methods.push(member);
         if (pos === before) pos += 1;
@@ -347,7 +352,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return { kind: "StructDecl", name, nameToken, fields, methods, trailing, ...span(first) };
   };
 
-  function parseVarDecl(first: number, modifiers: string[]): VarDecl | null {
+  function parseVarDecl(first: number, modifiers: string[], field = false): VarDecl | null {
     if (at("struct") && (at("{", 1) || at("{", 2))) {
       // struct definition used as a member type is rare; treat as nested struct decl
       parseStruct(pos);
@@ -357,7 +362,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     if (!type) return null;
     const declarators: Declarator[] = [];
     for (;;) {
-      const d = parseDeclarator();
+      const d = parseDeclarator(field);
       if (!d) return null;
       declarators.push(d);
       if (at(",")) {
@@ -372,7 +377,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return { kind: "VarDecl", modifiers, type, declarators, ...span(first) };
   }
 
-  const parseParams = (): Param[] => {
+  const parseParams = (owner: string): Param[] => {
     const params: Param[] = [];
     expect("(");
     if (at("void") && at(")", 1)) pos += 1;
@@ -392,7 +397,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
           pos += 1;
         }
         p.arrayDims = parseArrayDims();
-        parseSemanticTail(p);
+        parseSemanticTail(p, "parameter", owner);
         if (at("=")) {
           pos += 1;
           p.init = parseAssignment();
@@ -443,7 +448,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   };
 
   // ---- top level ----
-  const parseTopLevel = (): Decl | null => {
+  const parseTopLevel = (field = false): Decl | null => {
     const first = pos;
     skipAttributes();
     const t = peek();
@@ -497,7 +502,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         // `real4 ADD_FUNC_SUFFIX(F)(...)`. No declaration; parsing goes on
         // after the parentheses, so a buffer's members are still read.
         pos = close + 1;
-        parseSemanticTail(holder);
+        parseSemanticTail(holder, "return", qualifiedName);
         if (!at("{") && !at(";")) {
           error("expected '{' or ';' after a function's parameters");
           pos = close + 1;
@@ -505,11 +510,11 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         }
       }
       pos = nameIndex + 1;
-      const params = parseParams();
+      const params = parseParams(qualifiedName);
       // A parameter list the parser cannot read (an unexpanded
       // `TEXTURE2D_PARAM(t, s)`) still ends at its `)`: the body is read.
       if (close !== null) pos = close + 1;
-      parseSemanticTail(holder);
+      parseSemanticTail(holder, close === null ? "return" : undefined, qualifiedName);
       let body: Block | null = null;
       if (at("{")) body = parseBlock();
       else expect(";");
@@ -519,7 +524,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       } as FunctionDecl;
     }
     pos = typeStart;
-    const decl = parseVarDecl(first, modifiers);
+    const decl = parseVarDecl(first, modifiers, field);
     if (!decl) recover(false);
     return decl;
   };
@@ -857,7 +862,8 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   }
 
   const decls: Decl[] = saved?.decls.slice() ?? [];
-  let boundary: { pos: number; decls: number; errors: number; skipped: number; types: number; replacements: number } | undefined;
+  let boundary: { pos: number; decls: number; errors: number; semanticSites: number; skipped: number;
+    types: number; replacements: number } | undefined;
   // `namespace N { ... }` (HLSL 2021): declarations are flattened into the unit.
   const parseDeclList = (insideNamespace: boolean) => {
     while (!eof()) {
@@ -879,16 +885,18 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       }
       // Recovery and type lookahead can cross the boundary between files.
       if (!insideNamespace && prefix && !saved && pos <= prefix.length && furthest < prefix.length)
-        boundary = { pos, decls: decls.length, errors: errors.length, skipped, types: typeNames.size, replacements: replacements.length };
+        boundary = { pos, decls: decls.length, errors: errors.length, semanticSites: semanticSites.length,
+          skipped, types: typeNames.size, replacements: replacements.length };
     }
   };
   parseDeclList(false);
-  const ast = { decls, errors, skippedTokens: skipped, tokenCount: tokens.length };
+  const ast = { decls, errors, skippedTokens: skipped, tokenCount: tokens.length, semanticSites };
   if (prefix && boundary) {
     const at = boundary;
     parserPrefixes.set(prefix, {
       pos: at.pos, typeNames: [...typeNames].slice(0, at.types), decls: decls.slice(0, at.decls),
       errors: errors.slice(0, at.errors), skipped: at.skipped, replacements: replacements.slice(0, at.replacements),
+      semanticSites: semanticSites.slice(0, at.semanticSites),
     });
   }
   const checkpoint = prefix && parserPrefixes.get(prefix);

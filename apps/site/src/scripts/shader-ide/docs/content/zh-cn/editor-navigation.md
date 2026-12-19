@@ -3,7 +3,7 @@ title: 阅读代码与跳转到定义
 summary: 悬停、跳转到定义、大纲，以及链接、嵌入与导出
 section: reading
 order: 20
-updated: 2026-12-08
+updated: 2026-12-20
 aliases: [intellisense-basics]
 ---
 
@@ -37,7 +37,7 @@ Shaders 页面中的文件是只读的，但阅读所需的功能都能用。包
 ## 编辑器的其他功能
 
 - `Ctrl(Cmd)+F` 查找，`Ctrl(Cmd)+G` 跳到行，`F1` 命令列表。
-- `Ctrl(Cmd)+Space`：打开补全列表（在工作区中很方便）。
+- 在工作区中按 `Ctrl(Cmd)+Space`，可以补全 HLSL 语义、include 路径、pragma 参数以及 ShaderLab 的值和标签。支持的代码块也会在空行上提供代码片段。
 - 缩放：编辑器下方状态栏右侧的 `−` / `100%` / `+`，或 `Ctrl(Cmd)`+滚轮、`Ctrl(Cmd)+=`、`-`、`0`。缩放在 50% 到 200% 之间（窄屏从 25% 起）按固定档位变化；点击数字或按 `Ctrl(Cmd)+0` 回到默认值（宽屏 100%，窄屏 50%）。
 - 在当前关键字下不会编译的 `#if` 块会变淡。关键字在 [分析器与关键字](?doc=analyzer-keywords) 中选择。
 

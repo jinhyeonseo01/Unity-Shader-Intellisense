@@ -3,7 +3,7 @@ title: Code lesen und zu Definitionen springen
 summary: Hover, Gehe zu Definition, Gliederung sowie Link, Einbettung und Export
 section: reading
 order: 20
-updated: 2026-12-08
+updated: 2026-12-20
 aliases: [intellisense-basics]
 ---
 
@@ -37,7 +37,7 @@ Während Sie in einem Arbeitsbereich einen Aufruf tippen, zeigt ein Feld über d
 ## Weitere Editorfunktionen
 
 - `Ctrl(Cmd)+F` Suchen, `Ctrl(Cmd)+G` Gehe zu Zeile, `F1` Befehlsliste.
-- `Ctrl(Cmd)+Space`: die Vervollständigungsliste öffnen (praktisch in den Arbeitsbereichen).
+- In Arbeitsbereichen öffnet `Ctrl(Cmd)+Space` Vorschläge für HLSL-Semantiken, Include-Pfade, Pragma-Argumente und ShaderLab-Werte und -Tags. In einer Leerzeile eines unterstützten Blocks erscheinen auch Codevorlagen.
 - Zoom: `−` / `100%` / `+` rechts in der Statusleiste unter dem Editor, oder `Ctrl(Cmd)`+Mausrad, `Ctrl(Cmd)+=`, `-`, `0`. Der Zoom bewegt sich in festen Stufen von 50 % bis 200 % (auf schmalen Bildschirmen ab 25 %); die Zahl und `Ctrl(Cmd)+0` stellen den Standard wieder her (100 % auf breiten, 50 % auf schmalen Bildschirmen).
 - `#if`-Blöcke, die mit den aktuellen Schlüsselwörtern nicht kompiliert werden, sind abgeblendet. Die Schlüsselwörter wählen Sie unter [Analyzer und Schlüsselwörter](?doc=analyzer-keywords).
 

@@ -19,6 +19,7 @@
 
 import { unitKey } from "@clerin/shader-engine/index-client/chunk";
 import { LanguageService, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { includeDirectoryEntries } from "@clerin/shader-engine/language-service/include-completion";
 import type { AnalysisHost, PackageContext } from "@clerin/shader-engine/unit/package-units";
 import { analysisHostIncludes, isAnalysisHost } from "@clerin/shader-engine/unit/builtin-hosts";
 import { PROJECT_ASSETS_PREFIX } from "@clerin/shader-engine/preprocess/include-resolver";
@@ -31,6 +32,7 @@ type Request = {
   workspace?: Array<[string, string]>;
   keywords?: string[]; // selected keyword profile (default: none)
   host?: AnalysisHost | null;
+  trigger?: string;
 };
 
 // The index folder comes from the main thread ("init"), which read
@@ -164,6 +166,10 @@ async function startSourceProgress(req: Request): Promise<void> {
 const isWorkspaceFile = (fileId: string) => fileId.startsWith(PROJECT_ASSETS_PREFIX);
 
 const service = new LanguageService({
+  listDirectory: async (directory) => {
+    await loadPackageFiles();
+    return includeDirectoryEntries(packageFiles ?? [], directory);
+  },
   ready: () => Promise.all([loadDeclarations(), loadPackageFiles()]).then(() => undefined),
   declarations: () => declarations,
   // Workspace files are the service's documents; only package files are asked about.
@@ -219,7 +225,7 @@ function handle(req: Request): Promise<unknown> {
     case "references": return service.references(req.fileId, at, profile);
     case "hover": return service.hover(req.fileId, at, profile);
     case "signature": return service.signatureHelp(req.fileId, at, profile);
-    case "completion": return service.completion(req.fileId, at, profile);
+    case "completion": return service.completion(req.fileId, at, profile, undefined, req.trigger);
     case "outline": return service.documentSymbols(req.fileId, profile);
     case "fileView": return service.fileView(req.fileId, profile);
     case "keywordContext": return service.keywordContext(req.fileId, profile);

@@ -77,6 +77,33 @@ test("completion offers the members of the expression's type and the names visib
   assert.equal(kindOf(names, "FEATURE_SCALE"), vscode.CompletionItemKind.Constant);
 });
 
+test("contextual completion transports path edits and snippets through the packed extension", async () => {
+  await activateExtension();
+  const uri = projectFile("Assets", "Shaders", "Completion.shader");
+  const include = '#include "Features.hlsl"';
+  await writeText(uri, [
+    'Shader "Test/Completion" { SubShader { Pass {',
+    "    ",
+    "HLSLPROGRAM",
+    include,
+    "float4 frag() : SV_Target { return 0; }",
+    "ENDHLSL",
+    "} } }",
+  ].join("\n"));
+  const shader = await vscode.workspace.openTextDocument(uri);
+  const completions = async (position: vscode.Position) =>
+    (await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position)).items;
+  const files = await completions(at(shader, include, 0, '#include "Fea'.length));
+  const header = files.find(({ label }) => label === "Features.hlsl");
+  assert.equal(header?.kind, vscode.CompletionItemKind.File);
+  assert.ok(header?.range instanceof vscode.Range);
+  assert.equal(shader.getText(header.range), "Features.hlsl");
+  const pass = await completions(new vscode.Position(1, 4));
+  const alpha = pass.find(({ label }) => label === "Blend Alpha");
+  assert.ok(alpha?.insertText instanceof vscode.SnippetString);
+  assert.equal(alpha.insertText.value, "Blend SrcAlpha OneMinusSrcAlpha");
+});
+
 test("signature help shows the overloads of the call around the cursor", async () => {
   const { shader } = await openFeatures();
   const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(

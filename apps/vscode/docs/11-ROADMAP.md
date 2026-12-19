@@ -2,7 +2,7 @@
 
 규모는 새로 쓰는 줄 수의 대략이다(테스트와 fixture는 따로). 모든 단계를 이 저장소에서 한다.
 
-0단계(코어 준비, 2026-12-16)와 1단계(MVP, 2026-12-17)는 끝났다. 지금 동작은 `docs/architecture/`(확장은 `VSCODE_EXTENSION.md`)에 있다. 2단계는 2d까지 완료했고 2e의 지시문 완성을 시작했다. 3단계는 작업 순서와 완료 기준을 먼저 정했다. 2단계를 마칠 때 실제 증분 분석 구조를 보고 3단계의 구현 범위와 규모를 조정한다. 4단계부터는 앞 단계가 끝날 때 세부 작업으로 나눈다.
+0단계(코어 준비, 2026-12-16)와 1단계(MVP, 2026-12-17)는 끝났다. 지금 동작은 `docs/architecture/`(확장은 `VSCODE_EXTENSION.md`)에 있다. 2e까지 구현했고 2f의 ShaderLab 진단과 호버가 다음 작업이다. 3단계는 작업 순서와 완료 기준을 먼저 정했다. 2단계를 마칠 때 실제 증분 분석 구조를 보고 3단계의 구현 범위와 규모를 조정한다. 4단계부터는 앞 단계가 끝날 때 세부 작업으로 나눈다.
 
 ## 사이트와 확장에 미치는 영향
 
@@ -55,14 +55,14 @@
 
 | 작업 | 문서 | 규모 | 완료 기준 |
 |---|---|---|---|
-| 2e. 자동 완성 나머지 문맥. `#`, `#pragma` 이름, 조건부 키워드·주입 define 완성은 추가했다. 시맨틱, `#include` 논리 경로, pragma 인자, ShaderLab 자리, 스니펫은 남았다 | 08 §2.2, 07 §5 | 500~800줄(전체) | 문맥마다 엔진 시험, 확장 e2e 하나. 표본 위치 완성 p95 50ms 이하(`pnpm review:server-sample`) |
-| 2f. ShaderLab 진단과 호버: `SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`(열거 값), `SL_PROPERTY_DEFAULT`(기본값 모양). 명령·값 표(`shaderlab/shaderlab-tables.ts`)에 값과 설명을 더하고, 명령 호버에 Unity 매뉴얼 링크. Properties ↔ HLSL 검사와 셰이더 이름이 필요한 진단(`SL_USEPASS_NOT_FOUND` 등)은 3·4단계 | 08 §4.2, §8, 07 §5, §6 | 300~500줄 | 패키지 셰이더 전체에서 ShaderLab 진단 error 0. 일부러 깨뜨린 셰이더 묶음을 Unity로 가져와 나온 오류와 진단 위치가 같다(07 §6) |
+| 2e. 문맥별 자동 완성 구현 완료. 시맨틱, 지시문, include 경로, pragma 인자, ShaderLab, 스니펫 | 08 §2.2, 07 §5 | 완료 | 문맥별 엔진 시험과 VS Code e2e 통과. 표본 200곳의 완성 p95 2.9 ms. [검증 기록](../../../docs/reviews/completion-stage-2e-2026-12-20.md) |
+| 2f. ShaderLab 진단과 호버. `SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`, `SL_PROPERTY_DEFAULT`. 2e의 명령·값 표에 진단의 인자 규칙과 호버 설명 및 Unity 매뉴얼 링크를 더한다. Properties ↔ HLSL 검사와 셰이더 이름이 필요한 진단(`SL_USEPASS_NOT_FOUND` 등)은 3·4단계 | 08 §4.2, §8, 07 §5, §6 | 300~500줄 | 패키지 셰이더 전체에서 ShaderLab 진단 error 0. 일부러 깨뜨린 셰이더 묶음을 Unity로 가져와 나온 오류와 진단 위치가 같다(07 §6) |
 | 2g. 이름 바꾸기, 접기, 호출 계층: 현재 분석만으로 참조 범위를 확정할 수 있는 지역·매개변수·구조체·함수 이름 바꾸기(진입 함수의 `#pragma` 줄 포함, 패키지 심볼은 거절), 접기 범위(ShaderLab 블록, `#if` 구간, 함수), `callHierarchy/*`. 프로젝트 전체 변경은 3h, 셰이더·Pass는 3i, Properties 연결은 4단계 | 08 §1, §5.3, 06 §4 | 300~600줄 | 기능마다 엔진 시험과 e2e 하나. 가려진 이름은 유지하고 범위를 확정할 수 없으면 편집을 거절한다 |
 | 2h. 레이 트레이싱 셰이더 분석(지금은 색만): `.urtshader`는 Core 임포터처럼 소스를 컴퓨트 방식(`UNIFIED_RT_BACKEND_COMPUTE` + `ComputeRaygenShader.hlsl`)과 하드웨어 방식으로 감싸 Pass처럼 두고 컴퓨트 방식을 기본 보기로 분석한다. `.raytrace`와 하드웨어 방식은 DXR 내장 함수·타입·semantic(`TraceRay`, `RayDesc`, `DispatchRaysIndex`, `ReportHit`, `SV_RayPayload` 등)을 엔진에 넣은 뒤 | 03 §7, 04 §5 | 200~400줄(컴퓨트 방식), DXR 표는 따로 | Core의 `.urtshader` 19개를 열면 error 진단 0, 정의 이동 표본이 맞다. DXR 뒤에는 HDRP의 `.raytrace` 12개도 |
 
-2b는 비교 시험과 측정부터 준비하고 전처리기, 파서, 바인더 순으로 나눈다(06 §3.2). 단계마다 바뀐 경로의 비교 시험을 먼저 실행하고, 통합할 때 전체 검증과 Unity 대조를 실행한다. 스냅숏의 메모리 사용량은 도입 시점부터 재고 2c에서 상한과 취소 동작을 정한다. 2d는 캐시가 프로필을 구분하므로 시작할 수 있다. 2e와 2f는 ShaderLab 표를 공유하므로 2f를 먼저 하면 2e가 쉽다. 2g와 2h는 독립적으로 진행할 수 있다.
+2b는 전처리기, 파서, 바인더 순서로 증분 분석을 도입했다(06 §3.2). 2c에서 스냅숏 메모리 상한과 취소를, 2d에서 커서 프로필을 연결했다. 2e의 자동 완성 범위와 편집 위치는 08 §2.2에 정리했다. 2f는 이때 추가한 ShaderLab 후보 표를 활용한다. 2g와 2h는 독립적으로 진행할 수 있다.
 
-- 2e의 남은 문맥과 2f~2h의 규모는 위 작업 행에서 본다.
+
 - 완료하려면 전체 분석과의 비교에서 차이가 없고 편집·취소 뒤에 최신 결과만 표시해야 한다. 확인할 수 없는 상태에서는 전체 분석으로 돌아간다. 그 조건에서 Lit 규모 단일 Pass 재분석 p95 30ms 이하(`pnpm check:perf-core`), 완성 p95 50ms 이하와 패키지 셰이더의 ShaderLab 진단 error 0(`pnpm review:server-sample`)을 확인해 `docs/reviews/`에 기록한다.
 
 ## 3. 프로젝트 색인과 include 자동 추가

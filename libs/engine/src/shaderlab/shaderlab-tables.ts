@@ -77,3 +77,52 @@ const BY_CONTEXT = new Map(
 export function shaderLabCommand(context: ShaderLabContext, word: string): ShaderLabCommand | undefined {
   return BY_CONTEXT.get(context)?.get(word.toLowerCase());
 }
+
+const COMPARISONS = ["Never", "Less", "Equal", "LEqual", "Greater", "NotEqual", "GEqual", "Always"];
+const TOGGLES = ["On", "Off"];
+const BLEND_FACTORS = ["Zero", "One", "DstColor", "SrcColor", "OneMinusDstColor", "SrcAlpha",
+  "OneMinusSrcColor", "DstAlpha", "OneMinusDstAlpha", "SrcAlphaSaturate", "OneMinusSrcAlpha"];
+const BLEND_OPS = ["Add", "Sub", "RevSub", "Min", "Max", "LogicalClear", "LogicalSet", "LogicalCopy",
+  "LogicalCopyInverted", "LogicalNoop", "LogicalInvert", "LogicalAnd", "LogicalNand", "LogicalOr", "LogicalNor",
+  "LogicalXor", "LogicalEquiv", "LogicalAndReverse", "LogicalAndInverted", "LogicalOrReverse", "LogicalOrInverted",
+  "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn", "HardLight", "SoftLight",
+  "Difference", "Exclusion", "HSLHue", "HSLSaturation", "HSLColor", "HSLLuminosity"];
+const STENCIL_OPS = ["Keep", "Zero", "Replace", "IncrSat", "DecrSat", "Invert", "IncrWrap", "DecrWrap"];
+const VALUES: Record<string, readonly string[]> = {
+  cull: ["Off", "Front", "Back"], zwrite: TOGGLES, zclip: TOGGLES, alphatomask: TOGGLES, conservative: TOGGLES,
+  lighting: TOGGLES, separatespecular: TOGGLES, ztest: COMPARISONS, fallback: ["Off"],
+  colormask: ["0", "R", "G", "B", "A", "RG", "RB", "RA", "GB", "GA", "BA", "RGB", "RGA", "RBA", "GBA", "RGBA"],
+  mode: ["Off", "Global", "Linear", "Exp", "Exp2"],
+};
+
+export function shaderLabValues(context: ShaderLabContext, command: string, args: readonly string[]): readonly string[] {
+  if (command === "blend" || command === "blendop") {
+    const factors = /^\d+$/.test(args[0] ?? "") ? args.slice(1) : args;
+    if (command === "blendop") return factors.length === 0 || (factors.length === 2 && factors[1] === ",") ? BLEND_OPS : [];
+    if (!factors.length) return ["Off", ...BLEND_FACTORS];
+    if (factors[0].toLowerCase() === "off") return [];
+    return factors.length === 1 || (factors[2] === "," && factors.length < 5) ? BLEND_FACTORS : [];
+  }
+  if (args.length) return [];
+  if (context === "stencil") {
+    if (/^comp(?:front|back)?$/.test(command)) return COMPARISONS;
+    if (/^(?:pass|fail|zfail)(?:front|back)?$/.test(command)) return STENCIL_OPS;
+  }
+  return VALUES[command] ?? [];
+}
+
+export const SUBSHADER_TAGS: Readonly<Record<string, readonly string[]>> = {
+  RenderPipeline: ["UniversalPipeline", "HDRenderPipeline"],
+  RenderType: ["Opaque", "Transparent", "TransparentCutout", "Background", "Overlay", "TreeOpaque", "TreeTransparentCutout"],
+  Queue: ["Background", "Geometry", "AlphaTest", "Transparent", "Overlay"],
+  DisableBatching: ["True", "False", "LODFading"],
+  ForceNoShadowCasting: ["True", "False"], IgnoreProjector: ["True", "False"],
+  CanUseSpriteAtlas: ["True", "False"], PreviewType: ["Sphere", "Plane", "Skybox"],
+};
+
+export const PASS_TAGS: Readonly<Record<string, readonly string[]>> = {
+  LightMode: ["SRPDefaultUnlit", "UniversalForward", "UniversalForwardOnly", "UniversalGBuffer", "ShadowCaster", "DepthOnly",
+    "DepthNormals", "DepthNormalsOnly", "Meta", "Universal2D", "MotionVectors", "XRMotionVectors", "ForwardBase", "ForwardAdd",
+    "Deferred", "Vertex", "VertexLM", "VertexLMRGBM"],
+  PassFlags: ["OnlyDirectional"], RequireOptions: ["SoftVegetation"],
+};

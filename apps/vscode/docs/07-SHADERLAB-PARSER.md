@@ -16,7 +16,7 @@
 
 ## 3. 명령·값 표
 
-명령·값 표는 데이터다(엔진의 `builtin-signatures.ts`처럼). 지금 `shaderlab/shaderlab-tables.ts`에는 블록마다 받는 명령 이름과 그 명령이 여는 블록만 있다. 2단계(11 2e, 2f)에서 더할 것: 명령의 인자 모양과 열거 값, 태그 이름과 알려진 값(URP `LightMode`: `UniversalForward`, `UniversalForwardOnly`, `UniversalGBuffer`, `ShadowCaster`, `DepthOnly`, `DepthNormals`, `DepthNormalsOnly`, `Meta`, `Universal2D`, `SRPDefaultUnlit`, `MotionVectors`, `XRMotionVectors` 등. 목록은 URP 소스에서 모아 근거를 단다), 속성(attribute) 이름, 설명 한 문장과 Unity 매뉴얼 페이지.
+`shaderlab/shaderlab-tables.ts`는 블록마다 받는 명령과 그 명령이 여는 블록, 자동 완성에 쓰이는 렌더 상태 열거 값과 태그 이름·값을 담는다. URP `LightMode` 후보는 패키지 소스의 Pass 태그를 따른다. 속성 타입은 파서의 기존 표를 사용한다. 2f에서 진단의 명령 인자 규칙과 호버의 설명·Unity 매뉴얼 링크를 보강한다.
 
 ## 4. 번역 단위와의 연결
 

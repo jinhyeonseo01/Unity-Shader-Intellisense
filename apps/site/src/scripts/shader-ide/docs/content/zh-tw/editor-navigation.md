@@ -3,7 +3,7 @@ title: 閱讀程式碼與跳至定義
 summary: 滑鼠懸停、跳至定義、大綱，以及連結、內嵌與匯出
 section: reading
 order: 20
-updated: 2026-12-08
+updated: 2026-12-20
 aliases: [intellisense-basics]
 ---
 
@@ -37,7 +37,7 @@ Shaders 頁面中的檔案是唯讀的，但閱讀所需的功能都能用。套
 ## 編輯器的其他功能
 
 - `Ctrl(Cmd)+F` 尋找，`Ctrl(Cmd)+G` 跳至行，`F1` 命令清單。
-- `Ctrl(Cmd)+Space`：開啟自動完成清單（在工作區中很方便）。
+- 在工作區按 `Ctrl(Cmd)+Space`，可以補全 HLSL 語意、include 路徑、pragma 引數，以及 ShaderLab 的值和標籤。支援的區塊也會在空白列上提供程式碼片段。
 - 縮放：編輯器下方狀態列右側的 `−` / `100%` / `+`，或 `Ctrl(Cmd)`+滾輪、`Ctrl(Cmd)+=`、`-`、`0`。縮放在 50% 到 200% 之間（窄螢幕從 25% 起）依固定級距變化；按一下數字或按 `Ctrl(Cmd)+0` 回到預設值（寬螢幕 100%，窄螢幕 50%）。
 - 在目前關鍵字下不會編譯的 `#if` 區塊會被淡化。關鍵字在 [分析器與關鍵字](?doc=analyzer-keywords) 中選擇。
 
