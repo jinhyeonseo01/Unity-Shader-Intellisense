@@ -14,6 +14,7 @@ import {
   TextDocuments,
   TextDocumentSyncKind,
   type CancellationToken,
+  type CallHierarchyItem,
   type ClientCapabilities,
   type TextDocumentIdentifier,
   type WorkspaceFolder,
@@ -38,6 +39,7 @@ import {
 import { completion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
 import { debugDump } from "./features/debug-dump";
 import { documentSymbols } from "./features/document-symbols";
+import { callEdges, callOrigin, prepareCalls, prepareRename, rename } from "./features/editing";
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
 import { hover } from "./features/hover";
 import { declaration, definition } from "./features/navigation";
@@ -215,6 +217,8 @@ connection.onInitialize((params) => {
       signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
       documentSymbolProvider: true,
       foldingRangeProvider: true,
+      renameProvider: { prepareProvider: true },
+      callHierarchyProvider: true,
       semanticTokensProvider: { legend: SEMANTIC_TOKENS_LEGEND, full: true },
       workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
     },
@@ -280,8 +284,29 @@ connection.onCompletion(aboutDocument((context, { position, context: request }, 
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
 connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
-  (await context.service.foldingRanges(context.fileId, current)).map(({ startLine, endLine }) =>
+  (await context.service.foldingRanges(context.fileId, context.profile, current)).map(({ startLine, endLine }) =>
     ({ startLine: startLine - 1, endLine: endLine - 1 })), []));
+connection.onPrepareRename(aboutDocument((context, { position }, current) => prepareRename(context, position, current), null));
+connection.onRenameRequest(aboutDocument((context, { textDocument, position, newName }, current) => {
+  const version = documents.get(textDocument.uri)?.version;
+  return version === undefined ? Promise.resolve(null) : rename(context, textDocument.uri, version, position, newName,
+    capabilities.workspace?.workspaceEdit?.documentChanges === true, current);
+}, null));
+connection.languages.callHierarchy.onPrepare(aboutDocument((context, { textDocument, position }, current) => {
+  const version = documents.get(textDocument.uri)?.version;
+  return version === undefined ? Promise.resolve([]) : prepareCalls(context, { uri: textDocument.uri, position, version }, current);
+}, []));
+
+function callsFor(item: CallHierarchyItem, token: CancellationToken, direction: "incoming" | "outgoing") {
+  const origin = callOrigin(item);
+  if (!origin) return Promise.resolve([]);
+  return aboutDocument((context, _params, current) => documents.get(origin.uri)?.version === origin.version
+    ? callEdges(context, origin, item, direction, current) : Promise.resolve([]), [])({ textDocument: { uri: origin.uri } }, token);
+}
+connection.languages.callHierarchy.onIncomingCalls(async ({ item }, token) =>
+  (await callsFor(item, token, "incoming")).map(({ node, fromRanges }) => ({ from: node, fromRanges })));
+connection.languages.callHierarchy.onOutgoingCalls(async ({ item }, token) =>
+  (await callsFor(item, token, "outgoing")).map(({ node, fromRanges }) => ({ to: node, fromRanges })));
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);

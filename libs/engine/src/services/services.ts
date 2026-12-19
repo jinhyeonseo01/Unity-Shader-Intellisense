@@ -177,6 +177,12 @@ export class UnitServices {
     return { symbol: id ? this.unit.bound.symbols.get(id) : undefined, token: e.token };
   }
 
+  /** A bound name written at this position, excluding inferred macro body links. */
+  boundNameAt(fileId: string, offset: number): { symbol: BoundSymbol; token: number } | null {
+    const hit = this.symbolAt(fileId, offset);
+    return hit?.symbol && hit.token !== undefined ? { symbol: hit.symbol, token: hit.token } : null;
+  }
+
   /**
    * The unit token just before `offset` in `fileId`: the token before the
    * first token of the file that starts at or after `offset` (so a word being

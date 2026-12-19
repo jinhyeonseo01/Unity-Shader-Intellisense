@@ -209,7 +209,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `textDocument/declaration` | 그 이름의 선언 전부(엔진 `declarations`): 단위가 읽은 파일의 `#define` 줄(꺼진 갈래 포함), 같은 이름의 함수(오버로드와 프로토타입). 꺼진 갈래 안의 함수는 파싱하지 않아 빠진다 |
 | `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름(레지스트리와 builtin은 lock 버전도), 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
 | `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2) |
-| `textDocument/foldingRange` | ShaderLab CST에서 닫힌 블록과 프로그램 범위를 가져온다. |
+| `textDocument/foldingRange` | ShaderLab CST의 닫힌 블록, 원본 HLSL의 조건부 분기, 파싱한 함수 범위. |
+| `textDocument/prepareRename`, `textDocument/rename` | 열린 Assets 문서의 바인딩과 원본 토큰을 함께 확인한다. 이름 가림과 오버로드를 구분하고, 대상·범위를 확정할 수 없거나 새 이름이 충돌하면 편집을 만들지 않는다. |
+| `callHierarchy/*` | 같은 분석 단위의 바인더가 해석한 호출에서 들어오는 방향과 나가는 방향을 계산한다. 두 방향을 탐색할 때 최초 요청의 문서·Pass를 유지한다. |
 | ShaderLab 호버와 진단 | 명령 설명과 Unity 매뉴얼 링크, 알 수 없는 명령·열거 값·기본값 모양. 컴파일할 Pass가 없는 문서에도 적용한다. |
 | `textDocument/signatureHelp` | 둘러싼 호출의 오버로드, 고른 오버로드와 지금 인자. 오버로드마다 선언 위 주석과 위치. 트리거 문자는 `(`, `,` |
 | `textDocument/documentSymbol` | `.shader`의 SubShader·Pass와 파일이 분석되는 모든 단위의 최상위 선언·매크로. 선언은 그 자리를 품은 SubShader나 Pass 아래에 놓여 빵부스러기가 `SubShader 0 › ForwardLit › frag`가 된다. SubShader·Pass의 범위는 블록 전체(엔진 아웃라인 행의 `end`), 선언의 범위는 이름이다 |

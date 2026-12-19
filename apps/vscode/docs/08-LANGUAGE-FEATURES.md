@@ -17,7 +17,7 @@
 | 키워드·호스트·환경 선택 UI | 사이드바 뷰, 상태 표시줄(10). 편집기 안에서는 인레이 힌트와 코드 액션(§9) | 중간~높음 | 05 §3, 10 |
 | include 그래프, 심볼 검색 | Webview 탭, `workspace/symbol`, 트리 뷰 | 중간 | 10 |
 | — (새로) | `textDocument/declaration` | 낮음 | 꺼진 갈래까지 모든 정의와 오버로드(§7) |
-| — (새로) | `textDocument/rename`, `prepareRename` | 중간 | 스코프 트리(06 §4). 패키지 파일 안 심볼은 바꾸지 않는다 |
+| 이름 바꾸기 | `textDocument/rename`, `prepareRename` | 구현 | 현재 단위에서 확인한 지역·매개변수와 .shader 내부 함수·구조체. 진입 함수는 pragma도 바꾼다. |
 | — (새로) | `callHierarchy/*` | 낮음 | 바인더의 호출 occurrence로 |
 | — (새로) | `textDocument/foldingRange` | 낮음 | ShaderLab 블록, `#if` 구간, 함수 |
 | — (새로) | `textDocument/codeAction` | 중간 | §5, 키워드 켜고 끄기(§9) |

@@ -119,6 +119,26 @@ test("ShaderLab diagnostics, hover and folding are available without a compiled 
   assert.ok(folds.some(({ start, end }) => start === 1 && end === 3));
 });
 
+test("rename, function folding and call hierarchy use the active unit in VS Code", async () => {
+  await activateExtension();
+  const uri = projectFile("Assets", "Shaders", "Editing.hlsl");
+  await writeText(uri, [
+    "float Scale(float value) { return value; }",
+    "float Entry(float input) {",
+    "#if 1", "    return Scale(input);", "#endif", "}",
+  ].join("\n"));
+  const doc = await vscode.workspace.openTextDocument(uri);
+  const edit = await vscode.commands.executeCommand<vscode.WorkspaceEdit>("vscode.executeDocumentRenameProvider",
+    uri, at(doc, "input"), "sourceValue");
+  assert.deepEqual(edit.get(uri).map((entry) => [entry.range.start.line, entry.newText]), [[1, "sourceValue"], [3, "sourceValue"]]);
+  const folds = await vscode.commands.executeCommand<vscode.FoldingRange[]>("vscode.executeFoldingRangeProvider", uri);
+  assert.ok(folds.some(({ start, end }) => start === 1 && end === 4));
+  const [root] = await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>("vscode.prepareCallHierarchy", uri, at(doc, "Scale"));
+  assert.equal(root.name, "Scale");
+  const callers = await vscode.commands.executeCommand<vscode.CallHierarchyIncomingCall[]>("vscode.provideIncomingCalls", root);
+  assert.deepEqual(callers.map(({ from, fromRanges }) => [from.name, fromRanges.length]), [["Entry", 1]]);
+});
+
 test("signature help shows the overloads of the call around the cursor", async () => {
   const { shader } = await openFeatures();
   const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(

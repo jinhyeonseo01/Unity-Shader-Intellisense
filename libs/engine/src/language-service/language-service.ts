@@ -32,11 +32,15 @@ import { directiveAt, directiveCompletions } from "./directive-completion";
 import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
 import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
 import { shaderLabCompletions } from "./shaderlab-completion";
+import { callHierarchy } from "./call-hierarchy";
+import { renameLocations } from "./rename";
+import { hlslFolds } from "./source-structure";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
 export type Position = { line: number; col: number };
 /** Where an answer points: a 1-based start and a length on that line. */
 export type FileLocation = { fileId: string; line: number; col: number; length: number };
+export type FileSpan = { fileId: string; line: number; col: number; endLine: number; endCol: number };
 /** The profile a query is answered under: selected keywords, and the host pass of a header (for a .shader: the pass its shared code shows as). */
 export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | null };
 
@@ -258,10 +262,54 @@ export class LanguageService {
     return sortedRows(out);
   }
 
-  async foldingRanges(fileId: string, current = () => true): Promise<Array<{ startLine: number; endLine: number }>> {
-    if (!fileId.endsWith(".shader")) return [];
+  async foldingRanges(fileId: string, profile: QueryProfile, current = () => true): Promise<Array<{ startLine: number; endLine: number }>> {
+    const document = this.documents.get(fileId);
     const file = await this.analyzer.sourceFile(fileId);
-    return file && current() ? parseShaderLab(file).folds : [];
+    if (!file || !current()) return [];
+    const units = await this.unitsOf(fileId, profile, current);
+    if (!current() || document !== this.documents.get(fileId)) return [];
+    const shaderLab = fileId.endsWith(".shader") ? parseShaderLab(file).folds : [];
+    const ranges = [...shaderLab, ...hlslFolds(file, units ?? [])];
+    return [...new Map(ranges.map((range) => [range.startLine + ":" + range.endLine, range])).values()]
+      .sort((a, b) => a.startLine - b.startLine || b.endLine - a.endLine);
+  }
+
+  async rename(fileId: string, at: Position, profile: QueryProfile, newName?: string, current = () => true):
+    Promise<{ name: string; selection: FileSpan; locations: FileSpan[] } | null> {
+    const document = this.documents.get(fileId);
+    if (!document || !fileId.startsWith("Assets/")) return null;
+    const primary = await this.unitAt(fileId, at.line, profile, current);
+    const file = primary?.unit.result.files.get(fileId);
+    if (!primary || !file || !current()) return null;
+    const units = fileId.endsWith(".shader") ? await this.unitsOf(fileId, profile, current) : [];
+    if (!units || !current() || document !== this.documents.get(fileId)) return null;
+    const rename = renameLocations(file, file.offsetOf(at), primary, units, newName);
+    if (!rename) return null;
+    const span = (loc: Location): FileSpan => {
+      const start = file.positionOf(loc.start);
+      const end = file.positionOf(loc.end);
+      return { fileId, ...start, endLine: end.line, endCol: end.col };
+    };
+    return { name: rename.name, selection: span(rename.selection), locations: rename.locations.map(span) };
+  }
+
+  async callHierarchy(fileId: string, at: Position, profile: QueryProfile, direction: "prepare" | "incoming" | "outgoing",
+    target = { fileId, at }, current = () => true) {
+    const document = this.documents.get(fileId);
+    const unit = await this.unitAt(fileId, at.line, profile, current);
+    const file = unit?.unit.result.files.get(target.fileId);
+    if (!unit || !file || !current() || document !== this.documents.get(fileId)) return null;
+    const offset = file.offsetOf(target.at);
+    const graph = callHierarchy(unit, { fileId: target.fileId, start: offset, end: offset }, direction);
+    if (!graph) return null;
+    const span = (loc: Location): FileSpan => {
+      const source = unit.unit.result.files.get(loc.fileId)!;
+      const start = source.positionOf(loc.start);
+      const end = source.positionOf(loc.end);
+      return { fileId: loc.fileId, ...start, endLine: end.line, endCol: end.col };
+    };
+    const node = (item: typeof graph.node) => ({ name: item.name, selection: span(item.selection), body: span(item.body) });
+    return { node: node(graph.node), edges: graph.edges.map((edge) => ({ node: node(edge.node), sites: edge.sites.map(span) })) };
   }
 
   /**

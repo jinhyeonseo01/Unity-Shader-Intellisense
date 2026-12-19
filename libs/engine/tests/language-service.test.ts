@@ -68,9 +68,48 @@ test("ShaderLab diagnostics, hover and folds work before any pass can compile", 
     ["SL_PROPERTY_DEFAULT", 3], ["SL_BAD_VALUE", 6], ["SL_UNKNOWN_COMMAND", 9],
   ]);
   assert.equal((await ls.hover(SHADER_ID, at(text, 6, "ZWrite"), noProfile))?.manualPage, "SL-ZWrite");
-  assert.deepEqual((await ls.foldingRanges(SHADER_ID)).sort((a, b) => a.startLine - b.startLine), [
+  assert.deepEqual(await ls.foldingRanges(SHADER_ID, noProfile), [
     { startLine: 1, endLine: 10 }, { startLine: 2, endLine: 3 }, { startLine: 5, endLine: 9 },
   ]);
+});
+
+test("rename respects shadowing, refuses captures and leaves unproven branches alone", async () => {
+  const { service: ls } = service();
+  const text = "float Test(float value) {\n    { float value = 1; value += 2; }\n    return value;\n}";
+  ls.setDocument(LIB_ID, text, 1);
+  const query = (name: string) => ls.rename(LIB_ID, at(text, 1, "value"), noProfile, name);
+  assert.deepEqual((await query("inputValue"))?.locations.map(({ line }) => line), [1, 3]);
+  assert.equal(await query("return"), null);
+  assert.equal(await query("Test"), null);
+  ls.setDocument(LIB_ID, text.replace("    return value;", "#if UNKNOWN\n    value += 3;\n#endif\n    return value;"), 2);
+  assert.equal(await query("inputValue"), null);
+});
+
+test("rename includes a shader's entry pragma and leaves distinct overloads alone", async () => {
+  const { service: ls } = service();
+  const text = ['Shader "Test/Edit" { SubShader { Pass {', "HLSLPROGRAM", "#pragma fragment Shade",
+    "float Scale(float a) { return a; }", "float3 Scale(float3 a) { return a; }",
+    "float4 Shade() : SV_Target { return Scale(1.0); }", "ENDHLSL", "} } }"].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const entry = await ls.rename(SHADER_ID, at(text, 3, "Shade"), noProfile, "Render");
+  assert.deepEqual(entry?.locations.map(({ line }) => line), [3, 6]);
+  const overload = await ls.rename(SHADER_ID, at(text, 4, "Scale"), noProfile, "ScaleScalar");
+  assert.deepEqual(overload?.locations.map(({ line }) => line), [4, 6]);
+});
+
+test("call hierarchy groups resolved calls and folds nested conditionals in source order", async () => {
+  const { service: ls } = service();
+  const text = [
+    "float Value() { return 1; }", "float Read() {",
+    "#if UNKNOWN", "    return 2;", "#else", "    return Value() + Value();", "#endif", "}",
+  ].join("\n");
+  ls.setDocument(LIB_ID, text, 1);
+  const outgoing = await ls.callHierarchy(LIB_ID, at(text, 2, "Read"), noProfile, "outgoing");
+  assert.deepEqual(outgoing?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Value", 2]]);
+  const incoming = await ls.callHierarchy(LIB_ID, at(text, 1, "Value"), noProfile, "incoming");
+  assert.deepEqual(incoming?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Read", 2]]);
+  assert.deepEqual(await ls.foldingRanges(LIB_ID, noProfile),
+    [{ startLine: 2, endLine: 7 }, { startLine: 3, endLine: 4 }, { startLine: 5, endLine: 6 }]);
 });
 
 test("completion recognizes directives, Unity pragmas and declared condition keywords", async () => {
