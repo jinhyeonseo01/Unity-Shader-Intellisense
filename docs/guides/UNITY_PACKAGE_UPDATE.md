@@ -86,6 +86,11 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
     - builtin 데이터(intrinsic, 객체 메서드)는 Unity 버전이 아니라 HLSL/DXC 버전에 묶여 있다
 
 ### 3.6 재생성과 검증
+
+전처리 기본 표본과 렌더링 환경 표본은 각각 줄·조건부 줄·파일 일치율 100%를 유지한다. 원본 파일이 빠지거나 한 줄이라도 어긋나면 검사에 실패한다. 대조 방법을 바꿀 때는 `--write`로 저장한 두 결과에서 사례 수와 실제 비교 줄 수(`comparedLines`, `conditionalLines`)도 확인한다.
+
+Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 번호를 붙인다. 이 상수만 있는 첫 블록은 원문으로 세지 않는다. Unity 6000.7.1f1에서 URP의 대체 셰이더가 다시 Core의 `FallbackShader.shader`를 가리킨다. 이 경우 원시 출력의 첫 블록이 17행을 차지하지만, 실제 17행의 매크로는 빈 문자열로 풀린다. 대조기는 패키지 전체에서 대체 셰이더를 찾고 저장소에 동기화한 내장 CGIncludes까지 읽는다. `--sources`로 PackageCache를 지정할 때도 내장 헤더는 저장소에서 읽으므로 에디터 버전을 먼저 맞춘다.
+
 - Unity 실측 데이터를 새 에디터로 다시 뽑는다. 모두 `tools/oracle/unity-project`를 배치 실행하고, 실행 뒤에는 `git checkout -- tools/oracle/unity-project/Assets/UniversalRenderPipelineGlobalSettings.asset`으로 Unity가 고친 설정 파일을 되돌린다. 새 에디터로 처음 열 때 Unity가 프로젝트 에셋을 올리는 변경(예: `DefaultVolumeProfile.asset`)은 커밋한다. 아래 순서대로 한다
   - 주입 define: `DefineProbe.Run`·`DefineProbe.RunExtra` → `node tools/oracle/summarize-define-probe.mjs` → `pnpm check:unity-defines`(절차와 근거: `docs/reviews/unity-injected-defines-2026-12-01.md`). 먼저 하는 까닭: Unity가 새로 넣는 define이 있으면 분석기가 그 값을 알아야 나머지 대조가 맞는다. 17.7.0은 `KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS`·`KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING`을 새로 넣었고 `<키워드>_KEYWORD_DECLARED`의 값이 플래그 비트(`(1 << 0)`)가 되었다. 이 값을 모르면 `#if (X_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_...)` 구간이 모두 비활성으로 잘못 나온다
   - 전처리 정답: `-executeMethod OracleExport.Run` → `pnpm oracle:build` → `pnpm check:oracle`

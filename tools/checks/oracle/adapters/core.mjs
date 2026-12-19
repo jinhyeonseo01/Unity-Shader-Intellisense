@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-export async function createAdapter({ repoRoot, readSource }) {
+export async function createAdapter({ repoRoot, readSource, packageDirs }) {
   const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
   const { SourceFile } = await core("text/source-file.ts");
   const { createIncludeResolver } = await core("preprocess/include-resolver.ts");
@@ -23,22 +23,18 @@ export async function createAdapter({ repoRoot, readSource }) {
   };
   const resolveInclude = createIncludeResolver({ exists: (fileId) => loadFile(fileId) !== null });
 
-  // Shader name -> fileId, from the .shader sources in Packages/.
+  // A URP fallback can itself fall back to a shader in Core. Discover both
+  // from the same package roots as readSource, including with --sources.
   const shaderByName = new Map();
-  const urpShaders = path.join(repoRoot, "Packages", "com.unity.render-pipelines.universal", "Shaders");
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(abs);
-      else if (entry.name.endsWith(".shader")) {
-        const fileId = `Packages/com.unity.render-pipelines.universal/Shaders/${path.relative(urpShaders, abs).replace(/\\/g, "/")}`;
-        const file = loadFile(fileId);
-        const structure = parseShaderLab(file);
-        if (structure.name) shaderByName.set(structure.name, { file, structure });
-      }
+  for (const [root, dir] of Object.entries(packageDirs)) {
+    if (!fs.existsSync(dir)) continue;
+    for (const relative of fs.readdirSync(dir, { recursive: true })) {
+      if (!relative.endsWith(".shader")) continue;
+      const file = loadFile(`${root}/${relative.replace(/\\/g, "/")}`);
+      const structure = parseShaderLab(file);
+      if (structure.name) shaderByName.set(structure.name, { file, structure });
     }
-  };
-  walk(urpShaders);
+  }
 
   // Unity appends the fallback shader's subshaders (recursively) after the shader's own.
   const subShaderChain = (name, seen = new Set()) => {

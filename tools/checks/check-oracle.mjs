@@ -26,6 +26,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fromRanges, ORACLE_PACKAGES } from "../oracle/build-preprocess-oracle.mjs";
+import { BUILTIN_INCLUDE_ROOT, PACKAGE_SOURCE_DIRS } from "../../libs/engine/src/preprocess/include-resolver.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const defaultOraclePath = path.join(repoRoot, "tools", "checks", "oracle", "preprocess", "oracle.json");
@@ -38,10 +39,13 @@ const thresholdsPath = path.join(repoRoot, "tools", "checks", "thresholds.json")
 let packageDirs = packageDirsIn(path.join(repoRoot, "Packages"));
 function packageDirsIn(root) {
   const entries = fs.existsSync(root) ? fs.readdirSync(root) : [];
-  return Object.fromEntries(ORACLE_PACKAGES.map((name) => {
+  const dirs = Object.fromEntries(ORACLE_PACKAGES.map((name) => {
     const found = entries.find((entry) => entry === name) ?? entries.find((entry) => entry.startsWith(`${name}@`));
     return [`Packages/${name}`, path.join(root, found ?? name)];
   }));
+  // The editor's CGIncludes live outside a Unity project's PackageCache.
+  dirs[BUILTIN_INCLUDE_ROOT] = path.join(repoRoot, PACKAGE_SOURCE_DIRS[BUILTIN_INCLUDE_ROOT]);
+  return dirs;
 }
 
 function parseArgs(argv) {
@@ -173,7 +177,7 @@ async function loadAdapter(name) {
   const mod = await import(pathToFileURL(modulePath).href);
   // Platform, stage and setting defines come from the core's measured data
   // (unity-defines.generated.ts), not from this check.
-  return mod.createAdapter({ repoRoot, readSource });
+  return mod.createAdapter({ repoRoot, readSource, packageDirs });
 }
 
 async function main() {
@@ -279,8 +283,13 @@ async function main() {
   }
 
   if (args.thresholds) {
-    const thresholds = JSON.parse(fs.readFileSync(thresholdsPath, "utf8"))[args.thresholdsKey || "preprocessOracle"] || {};
+    const key = args.thresholdsKey || "preprocessOracle";
+    const thresholds = JSON.parse(fs.readFileSync(thresholdsPath, "utf8"))[key];
+    if (!thresholds) throw new Error(`unknown thresholds: ${key}`);
     const failures = [];
+    if (summary.missingSourceFiles) failures.push(`missing source files: ${summary.missingSourceFiles}`);
+    // A single mismatch in millions of lines rounds to 100% in the report.
+    if (thresholds.lineAgreementPct === 100 && totals.lines !== totals.match) failures.push(`${totals.lines - totals.match} mismatched lines`);
     if (summary.lineAgreementPct < (thresholds.lineAgreementPct ?? 0)) failures.push(`line agreement ${summary.lineAgreementPct}% < ${thresholds.lineAgreementPct}%`);
     if (summary.conditionalLineAgreementPct < (thresholds.conditionalLineAgreementPct ?? 0)) failures.push(`conditional line agreement ${summary.conditionalLineAgreementPct}% < ${thresholds.conditionalLineAgreementPct}%`);
     if (summary.fileExactPct < (thresholds.fileExactPct ?? 0)) failures.push(`file exact ${summary.fileExactPct}% < ${thresholds.fileExactPct}%`);
