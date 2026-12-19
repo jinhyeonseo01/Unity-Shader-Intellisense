@@ -19,10 +19,11 @@
 │ 작업 스레드(worker_threads): 프로젝트 색인, 변형 전체 진단                 │
 └──────────────────────────────┬──────────────────────────────────────────┘
 ┌ engine (사이트와 공유, 순수 TS) ─────────────────────────────────────────┐
-│ language-service/  완성, 진단, 코드 액션, 심볼, 호버, 시그니처, 파일 뷰   │  ← 새로
-│ project/           ProjectHost, 논리 경로, 패키지 표                       │  ← 새로
-│ shaderlab/         ShaderLab CST 파서                                     │  ← 교체(07)
-│ text lexer preprocess hlsl bind types profile unit services index-client  │  ← 유지 + 06의 변경
+│ language-service/  완성, 진단, 코드 액션, 심볼, 호버, 시그니처, 파일 뷰   │
+│ project/           ProjectHost, 논리 경로, 패키지 표                       │
+│ index/             단위별 색인 생성과 조회 규칙(3a, 09 §3)              │
+│ shaderlab/         ShaderLab CST 파서                                     │
+│ text lexer preprocess hlsl bind types profile unit services index-client  │
 └─────────────────────────────────────────────────────────────────────────┘
 ┌ Unity 에디터 브리지 (선택, C# UPM 패키지) ──────────────────────────────┐
 │ Library/<확장 이름>/environment.json, compile-messages.json 를 쓴다(05)    │
@@ -71,11 +72,13 @@ interface LanguageService {
 
 | 주입 | 사이트 | 확장 |
 |---|---|---|
-| `ProjectHost`(파일 읽기, 존재, 목록, 패키지 표) | 색인 `sources/` fetch, 고정 패키지 3개 + CGIncludes | 디스크, `packages-lock.json` 해석(04) |
+| `ProjectHost`(파일 읽기·존재 확인, 06 §6) | 색인 `sources/`와 브라우저 워크스페이스 | 디스크와 Unity가 해석한 패키지 경로(04 §3) |
 | 미리 계산한 답 | Index v6(패키지 파일 + 기본 프로필) | 프로젝트 색인(09) |
 | 환경 | 사용자가 고른 프리셋 | 프로젝트 설정 + 미리보기(05) |
 
-지금 사이트의 `index-v6-bridge.ts`가 "색인으로 답할까, 워커로 분석할까"를 정한다. 이 정책은 "미리 계산한 답이 이 질의의 프로필과 정확히 같을 때만 쓴다"는 한 규칙으로 언어 서비스 안에 둔다. 사이트와 확장이 같은 규칙을 쓴다.
+현재 사이트에서는 `index-v6-bridge.ts`가 색인과 워커 중 어디에 질의할지 고른다. 3단계에서는 공통 엔진이 단위별 색인을 만들고 질의에 재사용할 수 있는지 판단한다. 사이트 도구는 Index v6을 정적 파일로 쓰고, 언어 서버는 실제 프로젝트에서 편집기 버퍼와 디스크 변경을 반영해 색인을 갱신한다. VS Code 클라이언트는 진행 상태와 검색 범위를 표시한다.
+
+미리 계산한 답을 그대로 쓰려면 프로필뿐 아니라 원문·의존 경로·분석 환경까지 일치해야 한다(09 §6). 참조 후보 검증은 09 §5, 자동 편집 조건은 08 §3.3과 §5.3을 따른다.
 
 ## 4. 사용자 정의 프로토콜
 
@@ -93,7 +96,7 @@ interface LanguageService {
 | `unityShader/symbolDetail` | 요청 | 이름 하나의 모든 정의, 시그니처, 매크로 전개, 사용처 수, 설명(심볼 상세 탭) |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | Pass별 키워드 그룹, 변형 수 추정, 변형 전체 진단 요약 |
-| `unityShader/indexStatus` | 알림 | 프로젝트 색인 진행률(상태 표시줄) |
+| `unityShader/indexStatus` | 알림 | 프로젝트별 색인 진행률과 상태(꺼짐·색인 중·준비됨·복구 중), 검색 가능한 범위(09 §1) |
 | `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
 | `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다. 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
 
@@ -106,6 +109,7 @@ interface LanguageService {
 | 키 | 기본 | 뜻 |
 |---|---|---|
 | `unityShader.editorPath` | 자동 | Unity 에디터 설치 폴더(04 §2) |
+| `unityShader.platform` | `auto` | 프로젝트에서 분석에 쓸 그래픽 API(05 §2) |
 | `unityShader.diagnostics.unresolved` | `warning` | 선언을 못 찾은 이름의 심각도 |
 | `unityShader.diagnostics.variants` | `onSave` | 변형 전체 진단: `off`, `onSave`, `background` |
 | `unityShader.preview.scope` | `shader` | 미리보기 범위: 셰이더 파일마다, 또는 프로젝트 전체 |
@@ -130,7 +134,7 @@ libs/
 apps/vscode/
   src/                 vscode-languageclient, 뷰, 명령, 데코레이션, 상태 표시줄
   webviews/            그래프, 심볼 상세, 변형 보고서, 렌더링 환경 폼
-  textmate/            .tmLanguage.json (엔진의 언어 카탈로그에서 생성)
+  dist/                클라이언트·서버 번들과 생성된 TextMate 문법
   fixtures/            테스트용 작은 Unity 프로젝트들
 unity-bridge/          Unity 에디터 패키지(C#, UPM)
 ```

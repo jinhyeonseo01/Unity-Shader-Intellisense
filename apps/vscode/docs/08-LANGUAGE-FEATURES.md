@@ -5,7 +5,7 @@
 | 사이트(Monaco) | LSP / VS Code | 난이도 | 비고 |
 |---|---|---|---|
 | `registerDefinitionProvider` | `textDocument/definition` | 낮음 | 지금 프로필에서 그 자리가 쓰는 정의(§7). 결과가 실제 파일이고, PackageCache 파일은 읽기 전용으로 열린다(04 §4) |
-| `registerReferenceProvider` | `textDocument/references` | 낮음~중간 | 프로젝트 전체는 프로젝트 색인(09). 준비 전에는 열린 단위만 주고 "색인 중"을 알린다 |
+| `registerReferenceProvider` | `textDocument/references` | 낮음~중간 | 3e에서 프로젝트 참조를 확인한다(09 §5). 색인이 준비되지 않으면 열린 단위에서 확인한 위치를 반환하고 검색 범위를 알린다 |
 | `registerHoverProvider` | `textDocument/hover` | 낮음 | §8. 오버로드 펼치기(Monaco `canIncreaseVerbosity`)에 해당하는 API는 VS Code 1.91 정식 API에 없다(`@types/vscode` 1.91에 없음). 호버 코드 블록의 "분석기 타입 색칠"(`setHoverCodeTypes`)은 Monaco 전용이라 빠진다 |
 | `registerCompletionItemProvider` | `textDocument/completion` + `completionItem/resolve` | 중간 | 다시 쓴다(§2) |
 | `registerSignatureHelpProvider` | `textDocument/signatureHelp` | 낮음 | 구조가 같다. 색인의 오버로드도 보인다(§3) |
@@ -58,7 +58,7 @@
 
 - 프로젝트 색인(09)이 이름 → 정의 행(파일, 종류, 시그니처, 오버로드, 설명)을 준다. 이 단위에 없는 이름이면 후보에 넣고 `labelDetails.description`에 "+ include `Lighting.hlsl`"을 붙인다. 오버로드가 여럿이면 하나의 항목에 오버로드 수를 보이고, 시그니처 도움말에서 모두 보인다.
 - URP만 해도 이런 심볼이 수천 개라 처음부터 섞으면 목록이 묻힌다. 식별자를 두 글자 이상 입력했을 때만 넣고(그 전에는 `isIncomplete`로 다시 묻게 한다), `sortText`로 이 단위에서 보이는 후보들 뒤에 둔다. `unityShader.completion.autoInclude`를 끄면 넣지 않는다.
-- **이미 include했지만 꺼진 심볼**: 단위의 include 닫힘 안에 있지만 지금 프로필의 `#if`로 빠진 심볼은 include를 넣지 않는다. `labelDetails.description`에 "`_ADDITIONAL_LIGHTS`일 때"를 붙이고, 고르면 이름만 넣는다. 취소선(`CompletionItemTag.Deprecated`)은 "쓰면 안 된다"로 읽히므로 쓰지 않는다. 어떤 키워드가 켜는지는 색인의 프로필 마스크로 안다(사이트 Index v6와 같은 방식).
+- **이미 include했지만 꺼진 심볼**: 단위의 include 닫힘 안에 있지만 지금 프로필의 `#if`로 빠진 심볼은 include를 넣지 않는다. `labelDetails.description`에 "`_ADDITIONAL_LIGHTS`일 때"를 붙이고, 고르면 이름만 넣는다. 취소선(`CompletionItemTag.Deprecated`)은 "쓰면 안 된다"로 읽히므로 쓰지 않는다. 색인의 프로필 마스크로 조건 후보를 찾고 실제 키워드 조합으로 확인한다(09 §5).
 
 ### 3.2 어느 헤더를 넣나
 
@@ -69,13 +69,13 @@
 2. **진입 헤더**를 고른다: 패키지 셰이더(`.shader`)의 프로그램 블록이 직접 include하는 헤더 중, 그 셰이더들의 Pass 단위에서 실제로 S를 보이게 하는 것. 그런 헤더가 여럿이면 직접 include하는 셰이더 수가 많은 것, 같으면 include 닫힘이 작은 것, 같으면 경로순.
 3. 진입 헤더가 없으면 F.
 4. 넣을 헤더의 **선행 조건**(그 헤더를 include하는 패키지 셰이더들이 늘 먼저 include하는 헤더, 예: `Core.hlsl`)이 지금 단위에 없으면 함께 넣는다.
-5. 진입 헤더 표는 프로젝트 색인을 만들 때 한 번 계산한다(09 §3).
+5. 진입 헤더 표는 처음 색인을 만들 때 계산하고 선언이나 include 관계가 바뀌면 영향을 받는 행을 다시 계산한다(09 §6).
 
 ### 3.3 어디에 넣나
 
 - `.hlsl`: 마지막 `#include` 줄 뒤. 없으면 include guard 안 첫 줄.
 - `.shader`: 커서가 있는 프로그램 블록(`HLSLPROGRAM`) 또는 그 Pass가 쓰는 `HLSLINCLUDE` 중, 같은 패키지의 include가 이미 있는 블록. 여러 Pass가 함께 쓰는 블록에 넣으면 다른 Pass에도 들어간다는 것을 `detail`에 적는다. ShaderLab CST가 블록 위치를 준다(07).
-- 편집은 `additionalTextEdits`로 준다. 같은 것을 빠른 수정(§5)으로도 준다.
+- 자동 추가와 빠른 수정은 최신 버퍼에 후보 편집을 가상으로 적용해 확인한다. 원하는 선언으로 연결되고 공유 블록을 쓰는 다른 Pass에도 새 오류가 없을 때만 `additionalTextEdits`나 빠른 수정을 제공한다. 확인하지 못하면 이름 완성만 제공한다.
 
 ## 4. 진단
 
@@ -84,7 +84,7 @@
 | 코드 | 내용 | 심각도(제안) | 지금 |
 |---|---|---|---|
 | `HLSL_UNKNOWN_TYPE` | 알 수 없는 타입 이름(`Vector3 p`) | error | 파스 오류 + 미해결 둘 |
-| `HLSL_UNRESOLVED` | 선언을 못 찾은 이름. 색인에 있으면 "include하지 않음"으로 바꿔 말한다 | warning(설정) | 있음 |
+| `HLSL_UNRESOLVED` | 선언을 못 찾은 이름. 진입 헤더를 추가해 해당 선언으로 연결됨을 확인하면 "include하지 않음"으로 바꿔 말한다 | warning(설정) | 있음 |
 | `HLSL_NOT_INCLUDED` | 프로젝트에 있지만 include하지 않은 심볼 | error | 없음 |
 | `HLSL_INACTIVE_SYMBOL` | include했지만 지금 프로필에서 꺼진 심볼 | warning | 없음 |
 | `HLSL_NO_OVERLOAD` | 맞는 오버로드 없음, 후보 목록을 관련 위치로 | error | 바인더만 안다 |
@@ -144,9 +144,16 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 
 ### 5.3 리팩터링
 
-- 이름 바꾸기: 지역·매개변수·구조체·함수·Properties(HLSL 쪽 같이). 패키지(읽기 전용) 심볼은 거절한다.
+- 2g에서는 지역 변수·매개변수 등 현재 분석으로 참조 범위를 확정할 수 있는 심볼만 바꾼다. 구조체와 함수도 같은 조건을 적용한다. 다른 파일이나 Pass에 걸치면 3h의 프로젝트 검증을 거친다. Properties와 HLSL을 함께 바꾸는 기능은 4단계 연결 검사와 함께 넣는다.
 - 진입 함수: `#pragma vertex X`, `#pragma fragment X`(Built-in의 `#pragma surface X`)의 함수 이름을 바꾸면 pragma 줄도 함께 바꾼다.
 - Pass 이름(`Name "ForwardLit"`)을 바꾸면 `UsePass "셰이더/PASS"` 참조도 바꾸고, `UsePass` 쪽은 대문자로 쓴다(Unity가 대문자로 비교한다, 09 §2). 셰이더 이름(`Shader "…"`)을 바꾸면 `Fallback`, `UsePass`, C#의 `Shader.Find`(§11)를 함께 바꾼다.
+
+**이름 변경을 허용하는 조건**
+
+1. `prepareRename`에서 대상 선언과 편집 가능한 원문 범위를 확인한다. 읽기 전용 패키지와 원문 위치를 하나로 정할 수 없는 매크로 전개는 거절한다.
+2. `rename`에서 최신 상태로 다시 확인한다. 09 §5의 후보 중 같은 선언에 바인딩된 위치만 고른다. 가려진 동명 심볼과 다른 오버로드는 건드리지 않는다. 비활성 분기, 다른 호스트 Pass, 매크로 호출과 위의 ShaderLab·C# 연결까지 해당 변경의 영향 범위를 확인한다.
+3. 가상 편집 후 이름 충돌과 참조 대상 변경을 검사한다. 변경안 반환 직전에 열린 문서 버전과 닫힌 파일 내용, 분석 환경을 대조한다. 바뀐 입력이 있거나 확인하지 못한 참조·읽기 전용 수정 대상이 남으면 이유를 알리고 편집 전체를 보류한다. 확인한 파일만 부분 변경하지 않는다.
+
 - "함수로 추출"은 범위 밖으로 둔다.
 
 ## 6. 그 밖의 표시

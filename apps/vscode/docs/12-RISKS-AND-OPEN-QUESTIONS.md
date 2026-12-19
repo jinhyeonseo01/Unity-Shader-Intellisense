@@ -20,12 +20,13 @@
 | D12 | 라이브러리 패키지는 `libs/`에 둔다(`packages/` 아님: 대소문자를 가리지 않는 Windows·macOS에서 Unity의 `Packages/`와 같은 폴더다). 패키지 이름은 `@clerin/shader-*` | 2026-12-16 | 13 §3, 03 §6 |
 | D13 | 1단계 의존성: `vscode-languageserver` 11, `vscode-languageserver-textdocument`, `vscode-languageclient` 12, esbuild 0.27(사이트와 같은 줄), `@vscode/test-electron`, `@vscode/vsce`, `@types/vscode`. mocha는 쓰지 않는다(e2e 실행기는 작게 직접). `ovsx`는 첫 게시 때 | 2026-12-16 | 03 §6 |
 | D14 | 최소 VS Code는 1.91(`vscode-languageclient` 12가 요구하는 버전). `engines.vscode`, `@types/vscode`, e2e 시험의 VS Code 버전을 함께 올린다 | 2026-12-16 | `apps/vscode/AGENTS.md` |
-| D15 | 언어 ID는 VS Code 내장 `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`)과 `shaderlab`(`.shader`)을 쓴다. 확장은 언어를 새로 등록하지 않는다. 문법은 카탈로그에서 만들어 내장 문법을 대신한다(같은 scopeName). 내장에 없는 `.raytrace`·`.urtshader`는 `hlsl`에 확장자만 더하고, 서버는 분석하지 않는다 | 2026-12-16 | 03 §7 |
+| D15 | 언어 ID는 VS Code 내장 `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`)과 `shaderlab`(`.shader`)을 쓴다. 확장은 언어를 새로 등록하지 않는다. 문법은 카탈로그에서 만들어 내장 문법을 대신한다(같은 scopeName). 내장에 없는 `.raytrace`·`.urtshader`는 `hlsl`에 확장자만 더하고, 2h 전까지 서버는 분석하지 않는다 | 2026-12-16 | 03 §7 |
 | D16 | VS Code e2e 시험은 `pnpm verify`에 들어간다(`verify:vscode`). 묶은 VSIX를 새 프로필에 설치하고, 지원하는 가장 오래된 VS Code에서 돈다 | 2026-12-16 | 13 §5 |
 | D17 | 편집기 동작: F12는 지금 프로필의 정의 하나, "선언으로 이동"은 꺼진 갈래까지 전부. `#pragma` 줄의 키워드 값은 CodeLens가 아니라 인레이 힌트. 비활성 흐리게는 전용 알림 + 데코레이션이고, 알림을 모르는 클라이언트에는 `Unnecessary` 진단. 패키지 파일은 실제 파일로 열고 `files.readonlyInclude`로 읽기 전용 | 2026-12-16 | 08 §7~§10, 04 §4 |
 | D18 | 키워드 값은 프로젝트(렌더링 환경, 머티리얼, 브리지)가 정하고 사용자는 미리보기로 바꿔 본다. Rider의 상호작용(키워드 상태 모양, 키워드 위 켜고 끄기, 꺼진 갈래 힌트, include 지점 문맥 표기, 되돌리기 범위, 단축키)은 가져오고, 값을 손으로만 고르는 모델은 따르지 않는다 | 2026-12-16 | 05 §3, 08 §9, 01 §4 |
 | D19 | TextMate 문법은 VS Code가 쓰는 토큰화기(`vscode-textmate`, `vscode-oniguruma`, `engines.vscode`에 든 버전)를 개발 의존성으로 두고 `verify:vscode`에서 상시 검사한다. 꺼진 매크로 이름은 토큰 색이 아니라 비활성 코드와 같은 흐림 데코레이션으로 그린다 | 2026-12-16 | 03 §7, 08 §10 |
 | D20 | 머티리얼 키워드는 셰이더마다 하나인 머티리얼 칸이 정한다. 기본값은 새 머티리얼(Properties 기본값과 키워드 드로어로 계산)이고, 프로젝트 `.mat`, URP 셰이더 내장 프리셋(오라클로 측정), 사용자 프리셋, 브리지가 넘기는 선택한 머티리얼로 바꾼다. 여러 머티리얼을 합치거나 말없이 하나를 고르지 않는다 | 2026-12-17 | 05 §3.4, 11 3~5단계 |
+| D21 | 웹과 언어 서버가 색인 생성 규칙을 공유한다. 저장하지 않은 편집과 현재 환경을 우선하며, 색인은 참조 후보를 찾는 데 쓴다. 변경 범위를 확정하지 못하면 자동 편집을 보류한다 | 2026-12-19 | 03 §3, 09 §5, §6, 08 §5.3 |
 
 ## 2. 정할 것
 
@@ -54,6 +55,9 @@
 | R13 | CI가 없어 외부 PR이나 급한 변경에서 검사를 빠뜨린다 | 회귀가 `main`에 들어간다 | 머지 전에 로컬에서 `pnpm verify`(엔진이 바뀌면 전부). 빠뜨림이 잦아지면 CI를 다시 본다(D11) |
 | R14 | pnpm workspace에서 VSIX 묶기 | VSIX에 파일이 빠지거나 `node_modules`가 들어가 커진다 | esbuild로 번들하고 `vsce package --no-dependencies`. 게시 전에 VSIX 내용 목록을 확인(13 §6.2) |
 | R15 | 문법 e2e 시험이 VS Code 내부 명령 `_workbench.captureSyntaxTokens`(VS Code의 colorizer 시험이 쓰는 것)로 스코프를 읽는다. 공개 API가 아니다 | VS Code를 올리면 시험이 깨질 수 있다 | 스코프 검사는 Node에서 `vscode-textmate`로 한다(`scripts/check-grammars.mjs`). e2e는 VS Code가 확장의 문법을 쓰는지만 스코프 셋으로 보고, `engines.vscode`의 버전에서만 돈다(D14). 올릴 때 깨지면 이 시험만 고치거나 뺀다 |
+| R16 | 단일 키워드 색인에 조합 조건이나 매크로로 만든 참조가 빠진다 | 검색 누락과 불완전한 이름 변경 | 조건 두 개, 토큰 결합, 동명 오버로드 사례를 별도 기대 위치와 대조한다. 확인할 수 없는 범위가 있으면 편집을 반환하지 않는다(09 §5, 08 §5.3) |
+| R17 | 색인 중 편집·재열기·경로 변경·환경 전환이 일어난다 | 이전 결과가 최신 문서를 덮는다 | 늦게 완료하는 작업을 시험에서 재현한다. 새로 만든 전체 색인과 증분 결과를 같은 입력으로 비교한다(09 §6) |
+| R18 | 같은 버전의 로컬 패키지 내용이 다르거나 캐시 쓰기가 중단된다 | 프로젝트 간 결과 혼입, 재시작 후 일부 참조 누락 | 두 프로젝트로 격리를 검사한다. 손상된 캐시는 원본에서 다시 만들고 복구 중 현장 기능을 확인한다(09 §3, §6) |
 
 ## 4. 확인 필요 (사실 확인)
 

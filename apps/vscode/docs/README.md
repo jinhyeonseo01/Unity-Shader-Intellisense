@@ -21,13 +21,13 @@
 | [docs/06-CORE-CHANGES.md](06-CORE-CHANGES.md) | 분석기 코어: 지킬 것과 새 일이 따를 규칙, 남은 변경(증분 분석과 취소) |
 | [docs/07-SHADERLAB-PARSER.md](07-SHADERLAB-PARSER.md) | ShaderLab 파서 위의 기능: Unity가 읽는 방식, 명령·값 표, 여는 기능, 검증 |
 | [docs/08-LANGUAGE-FEATURES.md](08-LANGUAGE-FEATURES.md) | LSP 기능 대응, 자동 완성 문맥, include 자동 추가, 진단 목록, 코드 액션, 정의와 선언, 호버, 편집기 안 키워드 표시, 비활성 흐리게, C# 문자열의 셰이더 이름·키워드 |
-| [docs/09-PROJECT-INDEX.md](09-PROJECT-INDEX.md) | 프로젝트 색인: 패키지·Assets 색인과 캐시, 참조, 심볼 검색, 역 include 그래프 |
+| [docs/09-PROJECT-INDEX.md](09-PROJECT-INDEX.md) | 프로젝트 색인 생성·갱신, 참조 후보 검증, 버퍼 우선순위와 복구 |
 | [docs/10-UI.md](10-UI.md) | 사이드바·편집기 탭·패널·상태 표시줄의 역할 분리, 그래프와 심볼 검색 이식 |
 | [docs/11-ROADMAP.md](11-ROADMAP.md) | 남은 단계, 2단계 작업 단위, 단계별 완료 기준과 규모 |
 | [docs/12-RISKS-AND-OPEN-QUESTIONS.md](12-RISKS-AND-OPEN-QUESTIONS.md) | 정한 것, 정할 것(UI 구성), 위험, 확인 필요 목록 |
 | [docs/13-REPO-LAYOUT.md](13-REPO-LAYOUT.md) | 저장소 구조: 한 저장소 안의 패키지, 경계 규칙, 검사, 사이트·확장 배포 |
 
-처음 읽는다면 01 → 03 → 11 순서가 빠르다. 다음 작업을 시작할 때는 11 §2의 그 단위 행과 거기 적힌 문서 절을 보고, 지금 코드는 `docs/architecture/`에서 확인한다.
+처음 읽는다면 01 → 03 → 11 순서로 본다. 구현된 동작은 [현재 확장 구조](../../../docs/architecture/VSCODE_EXTENSION.md), 작업 순서와 완료 기준은 [로드맵](11-ROADMAP.md), 결정과 미해결 위험은 [12](12-RISKS-AND-OPEN-QUESTIONS.md)에 둔다. 색인을 다룰 때는 [09 §5~6](09-PROJECT-INDEX.md#5-참조의-정확도)과 [08 §5.3](08-LANGUAGE-FEATURES.md#53-리팩터링)을 함께 본다.
 
 ## 쓰는 규칙
 

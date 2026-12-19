@@ -29,7 +29,7 @@
 
 기존 HLSL·ShaderLab 확장 대부분은 헤더를 혼자 파싱하거나 이름으로 추측한다. 이 확장은 다음으로 구별된다. 각 항목의 상세는 괄호의 문서에 있다.
 
-1. **Unity처럼 컴파일한다.** 분석 단위가 Pass 하나의 번역 단위다. 플랫폼·스테이지·타깃 define은 Unity에서 잰 값이고, `#if`는 정확히 평가한다(근사 없음). 정확도는 Unity 전처리기 출력(오라클)과 대조해 지킨다. 지금 문맥(호스트 셰이더 › Pass · 플랫폼 · 품질 레벨 · 미리보기 키워드)을 늘 화면에 보인다. (02, 05)
+1. **Unity처럼 컴파일한다.** 분석 단위가 Pass 하나의 번역 단위다. 플랫폼·스테이지·타깃 define은 Unity에서 잰 값이고, `#if`는 정확히 평가한다(근사 없음). 정확도는 Unity 전처리기 출력(오라클)과 대조해 지킨다. 지금 문맥(호스트 셰이더 › Pass · 플랫폼 · 품질 레벨 · 미리보기 키워드)을 늘 화면에 보인다. (05, 06)
 2. **변형(variant)을 안다.** 키워드 값은 프로젝트의 실제 설정(URP Asset·Renderer, 머티리얼)에서 오고, 사용자는 그 위에서 미리보기로 켜고 꺼 본다. 지금 프로필에서 꺼진 코드를 흐리게 보이고, 그 줄을 켜는 조건을 알려 준다. 커서가 꺼진 구간에 들어가면 그 구간을 켜는 키워드로 분석해 자동 완성이 끊기지 않는다. 다른 변형에서만 나는 오류도 백그라운드에서 찾아 "`_NORMALMAP`일 때만"이라고 알린다. Pass별 변형 수도 추정한다. (05)
 3. **ShaderLab과 HLSL과 머티리얼을 잇는다.** Properties ↔ `CBUFFER_START(UnityPerMaterial)` 변수, `[Toggle(_KW)]` ↔ `#pragma shader_feature _KW`, SRP Batcher 호환(모든 Pass의 `UnityPerMaterial`이 같은가), `UsePass`·`Fallback` 이동, 그 셰이더를 쓰는 머티리얼. (07, 08)
 4. **아직 include하지 않은 것도 안다.** 프로젝트 색인으로 URP·Core 전체의 함수와 오버로드를 자동 완성에 보이고, 고르면 알맞은 헤더(선언 파일이 아니라 보통 include하는 진입 헤더)를 알맞은 블록에 넣는다. include는 됐지만 키워드 때문에 꺼진 심볼은 include를 넣지 않고 "`_ADDITIONAL_LIGHTS`일 때만"이라고 보인다. (08, 09)
@@ -64,8 +64,9 @@
 | 기준 | 목표 | 잴 방법 |
 |---|---|---|
 | 정의 이동 정확도 | 정확 ≥ 95%, 오답 ≤ 1% | `pnpm review:server-sample`(사이트 `pnpm review:sample`의 표본 방식을 프로젝트 셰이더로) |
-| 흐리게 = Unity 실제 컴파일 | 오라클 일치율이 사이트와 같음 | `check:oracle`, `check:environment-oracle` |
-| 입력 중 재분석(Lit 규모 Pass) | p95 30ms 이하 | `tools/checks/check-perf-core.mjs`를 확장 서버 기준으로 |
-| 자동 완성 응답 | p95 50ms 이하(색인 준비 후) | `pnpm review:server-sample`의 표본 위치 |
-| 첫 분석(Lit 규모) | 1초 이하 | `pnpm review:server-sample` |
+| 전처리 활성 줄 | 기본·렌더링 환경 실측 표본의 불일치 0줄 | `pnpm check:oracle`, `pnpm check:environment-oracle` |
+| 입력 중 재분석(Lit 규모 Pass 하나) | p95 30ms 이하 | `pnpm check:perf-core`. 파일 끝 주석과 함수 안 편집은 구분해 잰다(06 §3.2) |
+| 자동 완성 응답 | p95 50ms 이하 | `pnpm review:server-sample`의 표본 위치. 2단계 현장 완성과 3단계 색인 준비 후 완성을 구분한다 |
+| 첫 정의 이동(Lit의 ForwardLit Pass) | 1초 이하 | `pnpm review:server-sample`. 모든 Pass의 첫 뷰 시간은 따로 기록한다 |
+| 프로젝트 참조·편집 | 확인한 범위를 표시하고 잘못된 편집 0건 | 3e·3h의 기대 위치와 편집 거절 시험(11 §3) |
 | 진단의 거짓 양성 | Unity가 오류를 내지 않는 패키지 셰이더에서 error 0 | `pnpm review:server-sample`(패키지 셰이더 전체) |

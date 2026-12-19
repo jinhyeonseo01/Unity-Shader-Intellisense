@@ -6,7 +6,7 @@
 
 - 같은 사람이 엔진, 사이트, 확장을 함께 고친다.
 - 코어 API는 0~5단계 내내 바뀐다(06). 호환 층을 두지 않으므로, 코어를 바꾸는 변경은 사이트와 확장의 사용처까지 한 PR에서 고친다. 저장소가 나뉘면 같은 변경이 엔진 PR → 배포 → 사이트 PR → 확장 PR이 된다.
-- 엔진의 정확도를 지키는 자원(`Packages/`, 오라클, 골든 테스트)과 그 엔진을 쓰는 두 제품이 한 번의 `pnpm verify`로 함께 검사된다.
+- 엔진의 정확도를 확인하는 자원(`Packages/`, 오라클, 골든 테스트)을 공유한다. 두 제품의 통합 검사와 별도 실측 대조는 §5를 따른다.
 - 언어 도구에서 흔한 구조다. Tailwind CSS IntelliSense, Vue·Svelte의 language-tools, rust-analyzer가 공통 코어와 VS Code 확장을 한 저장소에 둔다.
 
 고르지 않은 방법:
@@ -40,11 +40,19 @@ tools/               색인 생성, 오라클, 엔진 검사, 패키지 동기�
 docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 ```
 
-라이브러리 폴더 이름은 `libs/`다. `packages/`로 하면 파일 이름의 대소문자를 가리지 않는 Windows와 macOS에서 Unity 소스 폴더 `Packages/`와 같은 폴더가 된다(12 §1 D12). 패키지 이름은 `@clerin/shader-engine`, `@clerin/shader-site`이고, 앞으로 `@clerin/shader-language-server` 식으로 붙인다.
+라이브러리 폴더 이름은 `libs/`다. `packages/`로 하면 파일 이름의 대소문자를 가리지 않는 Windows와 macOS에서 Unity 소스 폴더 `Packages/`와 같은 폴더가 된다(12 §1 D12). 패키지 이름은 `@clerin/shader-engine`, `@clerin/shader-site`, `@clerin/shader-language-server`다.
 
 `src/scripts/reference-graph/`(그래프)는 지금 `apps/site/`에 있고, 6단계 전에 데이터 소스·테마·문구를 밖에서 받게 바꾸며 `libs/include-graph/`로 옮긴다.
 
 언어 카탈로그(`unity-language-catalog.json`)는 엔진의 `data/`에 있다. 사이트의 Monarch 문법과 확장의 TextMate 문법이 함께 읽는다.
+
+3단계의 색인 코드 배치안은 다음과 같다. 구체적인 파일명은 3a에서 정한다.
+
+| 위치 | 역할 |
+|---|---|
+| `libs/engine/src/index/` | 단위별 색인 생성과 조회, 심볼·참조·include 관계. 디스크와 스레드에 의존하지 않는다 |
+| `libs/language-server/src/indexing/` | 프로젝트별 작업 예약, 파일 변경 반영, 캐시 저장·복구, 버퍼와 색인 결과 통합 |
+| `tools/build-index.mjs` | 같은 엔진 함수를 호출해 웹용 Index v6 파일을 생성한다 |
 
 ## 4. 경계 규칙
 
@@ -60,7 +68,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 ## 5. 검사
 
 - CI는 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다(12 §1 D11). 외부 PR은 머지 전에 직접 돌려 본다.
-- 루트 `pnpm verify`가 모든 패키지를 검사한다. 바뀐 곳만 돌릴 수 있게 패키지별 스크립트(예: `verify:site`, `verify:vscode`)도 둔다. `libs/engine/`, `Packages/`, `tools/`가 바뀌면 전부 돌린다(엔진은 사이트와 확장 둘 다 쓴다).
+- 개발 중에는 바뀐 경로의 시험을 먼저 돌린다. 통합 전에는 `pnpm typecheck`와 `pnpm verify`를 돌린다. `verify`에는 사이트 빌드·검사와 `verify:vscode`가 들어간다. 전처리나 Unity 실측 입력이 바뀌면 `pnpm check:oracle`, `pnpm check:environment-oracle`을 별도로 실행한다. 측정은 성능을 평가할 때 한다.
 
 | 자원 | 둘 곳 | 비고 |
 |---|---|---|
