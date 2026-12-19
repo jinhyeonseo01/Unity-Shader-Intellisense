@@ -31,36 +31,52 @@ export type WorkspaceAnalyzerOptions = {
   declarations?: () => MacroDeclarationTable | null;
 };
 
+type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; dependencies?: Set<string> };
+
 export class WorkspaceAnalyzer {
   private readonly options: WorkspaceAnalyzerOptions;
   private readonly files = new Map<string, SourceFile | null>();
-  private readonly overlays = new Map<string, string>(); // live editor text by fileId
-
-  private readonly resolveInclude: (literal: string, fromFileId: string, angled: boolean) => string | null;
+  private readonly loading = new Map<string, Promise<string | null>>();
 
   constructor(options: WorkspaceAnalyzerOptions) {
     this.options = options;
-    this.resolveInclude = createIncludeResolver({ exists: options.exists ?? (() => true) });
   }
 
   setDocument(fileId: string, text: string): void {
-    this.overlays.set(fileId, text);
+    this.loading.delete(fileId);
     this.files.set(fileId, new SourceFile(fileId, text));
   }
 
   /** Forget a file (closed, changed on disk, deleted or renamed); the next analysis fetches it again. */
   removeDocument(fileId: string): void {
-    this.overlays.delete(fileId);
+    this.loading.delete(fileId);
     this.files.delete(fileId);
+  }
+
+  /** Keep open documents and sources still needed by cached units. */
+  retainFiles(keep: ReadonlySet<string>): void {
+    // A pass lookup can still be loading its root before it has a cached unit.
+    // Pending reads remove themselves when they settle.
+    for (const id of this.files.keys()) if (!keep.has(id)) this.files.delete(id);
   }
 
   /** Text of a file (workspace overlay or fetched source), loading it if needed. */
   async sourceText(fileId: string): Promise<string | null> {
-    if (!this.files.has(fileId)) {
-      const text = this.overlays.get(fileId) ?? analysisHostSource(fileId) ?? (await this.options.fetchSource(fileId));
-      this.files.set(fileId, text === null ? null : new SourceFile(fileId, text));
+    if (this.files.has(fileId)) return this.files.get(fileId)?.text ?? null;
+    let read = this.loading.get(fileId);
+    if (!read) {
+      const builtin = analysisHostSource(fileId);
+      read = builtin === null ? this.options.fetchSource(fileId) : Promise.resolve(builtin);
+      this.loading.set(fileId, read);
     }
-    return this.files.get(fileId)?.text ?? null;
+    try {
+      const text = await read;
+      // An edit or a disk change may have superseded this read while it waited.
+      if (this.loading.get(fileId) === read) this.files.set(fileId, text === null ? null : new SourceFile(fileId, text));
+      return this.files.get(fileId)?.text ?? null;
+    } finally {
+      if (this.loading.get(fileId) === read) this.loading.delete(fileId);
+    }
   }
 
   private load = (fileId: string): SourceFile | null => this.files.get(fileId) ?? null;
@@ -71,10 +87,7 @@ export class WorkspaceAnalyzer {
       if (inc.targetFileId && !this.files.has(inc.targetFileId)) missing.add(inc.targetFileId);
     }
     if (missing.size === 0) return false;
-    await Promise.all([...missing].map(async (fileId) => {
-      const text = this.overlays.get(fileId) ?? (await this.options.fetchSource(fileId));
-      this.files.set(fileId, text === null ? null : new SourceFile(fileId, text));
-    }));
+    await Promise.all([...missing].map((fileId) => this.sourceText(fileId)));
     return true;
   }
 
@@ -87,7 +100,7 @@ export class WorkspaceAnalyzer {
   async analyze(
     fileId: string,
     cursorLine = 1,
-    options: { keywords?: string[]; pass?: { subShader: number; pass: number } } = {},
+    options: AnalysisOptions = {},
   ): Promise<{ services: UnitServices; rounds: number; passName: string | null } | null> {
     const run = await this.preprocessUnit(fileId, cursorLine, options);
     if (!run) return null;
@@ -95,7 +108,7 @@ export class WorkspaceAnalyzer {
   }
 
   /** Files of a unit, preprocessed only (no parse or binding): which headers a pass includes. */
-  async unitFiles(fileId: string, options: { keywords?: string[]; pass?: { subShader: number; pass: number } } = {}): Promise<string[] | null> {
+  async unitFiles(fileId: string, options: AnalysisOptions = {}): Promise<string[] | null> {
     const run = await this.preprocessUnit(fileId, 1, options);
     return run ? [...run.result.files.keys()] : null;
   }
@@ -103,12 +116,19 @@ export class WorkspaceAnalyzer {
   private async preprocessUnit(
     fileId: string,
     cursorLine: number,
-    options: { keywords?: string[]; pass?: { subShader: number; pass: number } },
+    options: AnalysisOptions,
   ): Promise<{ result: PreprocessResult; rounds: number; passName: string | null; pass: { subShader: number; pass: number } | null } | null> {
     await this.sourceText(fileId);
     const file = this.load(fileId);
     if (!file) return null;
     const maxRounds = this.options.maxRounds ?? 32;
+    // A new file can resolve a missing include or shadow a built-in header.
+    const resolveInclude = createIncludeResolver({
+      exists: (id) => {
+        options.dependencies?.add(id);
+        return this.options.exists?.(id) ?? true;
+      },
+    });
     // Keywords may carry the rendering environment (profile tokens): platform,
     // settings and keywords of one pass kind.
     const tokens = options.keywords ?? this.options.keywords ?? [];
@@ -118,6 +138,9 @@ export class WorkspaceAnalyzer {
     };
 
     const runOnce = (): { result: PreprocessResult; passName: string | null; pass: { subShader: number; pass: number } | null } | null => {
+      // A newly loaded header can disable a branch tried in the previous round.
+      options.dependencies?.clear();
+      options.dependencies?.add(fileId);
       if (fileId.endsWith(".shader")) {
         const structure = parseShaderLab(file);
         let target: { sub: number; pass: number; name: string | null } | null = null;
@@ -136,7 +159,7 @@ export class WorkspaceAnalyzer {
         const unit = preprocessUnityPass({
           editorVersion: this.options.editorVersion,
           file, structure, subShaderIndex: target.sub, passIndex: target.pass, platform, stage: "fragment",
-          keywords, settings, resolveInclude: this.resolveInclude, loadFile: this.load,
+          keywords, settings, resolveInclude, loadFile: this.load,
         });
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
@@ -147,7 +170,7 @@ export class WorkspaceAnalyzer {
           ...standaloneDefines(platform, settings, this.options.editorVersion),
           ...Object.fromEntries(keywords.map((k) => [k, "1"])),
         },
-        resolveInclude: this.resolveInclude,
+        resolveInclude,
         loadFile: this.load,
       });
       return { result, passName: null, pass: null };
@@ -156,6 +179,7 @@ export class WorkspaceAnalyzer {
     let rounds = 0;
     let run = runOnce();
     while (run && rounds < maxRounds && (await this.fetchMissing(run.result))) {
+      if (this.load(fileId) !== file) return null;
       rounds += 1;
       run = runOnce();
     }

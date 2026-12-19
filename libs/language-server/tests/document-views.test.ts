@@ -74,6 +74,33 @@ function editor(project: UnityProject, fileView: boolean, unresolved: Unresolved
 
 const codes = (list: Diagnostic[] | undefined) => (list ?? []).map((d) => `${d.code} ${d.range.start.line + 1}:${d.range.start.character + 1}`);
 
+test("opening a missing include only refreshes documents that tried its path", async (t) => {
+  const at = editor(testProject(t, {}), true);
+  at.open("Assets/A.hlsl", '#include "Missing.hlsl"');
+  at.open("Assets/B.hlsl", '#include "Absent.hlsl"');
+  await at.sent();
+  at.open("Assets/Missing.hlsl", "");
+  assert.deepEqual(await at.sent(), ["Assets/A.hlsl", "Assets/Missing.hlsl"]);
+  assert.deepEqual(codes(at.diagnostics("Assets/A.hlsl")), []);
+});
+
+test("a local header shadowing a built-in refreshes the including document's diagnostics", async (t) => {
+  const resources = process.platform === "darwin" ? "Unity.app/Contents/Resources" : "Editor/Data/Resources";
+  const project = testProject(t, { [`Editor/${resources}/CGIncludes/Lib.hlsl`]: "#define VALUE 1" });
+  project.editorPath = path.resolve(project.root, "../Editor");
+  const at = editor(project, true);
+  const main = "Assets/Main.hlsl";
+  at.open(main, '#include "Lib.hlsl"\nfloat x = VALUE;');
+  await at.sent();
+  assert.deepEqual(codes(at.diagnostics(main)), []);
+  at.open("Assets/Lib.hlsl", "float other;");
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", main]);
+  assert.deepEqual(codes(at.diagnostics(main)), ["HLSL_UNRESOLVED 2:11"]);
+  at.close("Assets/Lib.hlsl");
+  assert.deepEqual(await at.sent(), [main]);
+  assert.deepEqual(codes(at.diagnostics(main)), []);
+});
+
 test("a change sends views to the open documents it reaches, and only to those", async (t) => {
   const files = { "Project/Assets/Main.shader": MAIN_SHADER, "Project/Assets/Lib.hlsl": LIB, "Project/Assets/Other.hlsl": OTHER };
   const at = editor(testProject(t, { ...files, "Project/Assets/Disk.hlsl": "#define DISK 1" }), true);

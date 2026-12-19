@@ -35,6 +35,20 @@ function units() {
   return new PackageUnits(analyzer);
 }
 
+test("the unit limit evicts the least recently used profile without clearing the others", async () => {
+  const analyzer = new WorkspaceAnalyzer({ fetchSource: async () => null });
+  const file = "Assets/Lib.hlsl";
+  analyzer.setDocument(file, "float value;");
+  const units = new PackageUnits(analyzer, { maxEntries: 2 });
+  const a = await units.analyze(file, ["A"]);
+  const b = await units.analyze(file, ["B"]);
+  assert.ok(a && b && a !== b);
+  assert.equal(await units.analyze(file, ["A"]), a);
+  await units.analyze(file, ["C"]);
+  assert.equal(await units.analyze(file, ["A"]), a);
+  assert.notEqual(await units.analyze(file, ["B"]), b);
+});
+
 test("host passes: the passes that include a header, the index rule's pick, and a chosen pass", async () => {
   const packageUnits = units();
   const shader = "Assets/Host.shader";

@@ -2,7 +2,7 @@
 
 열려 있는 Unity 프로젝트를 이해하는 셰이더 편집 확장 "Shader IntelliSense for Unity"(게시자 `clerin`)의 개발 계획 문서 묶음이다. 작성 2026-12-15. 확장은 사이트와 같은 이 저장소의 `apps/vscode/`에 있다([13-REPO-LAYOUT.md](13-REPO-LAYOUT.md)).
 
-- 지금 상태: **0단계(엔진 준비)와 1단계(MVP) 끝**(2026-12-16, 2026-12-17). 다음은 2단계(타이핑 경험)이고, 작업 단위 2a~2h로 나눠 두었다(11 §2). 확장이 지금 어떻게 동작하는지는 [`docs/architecture/VSCODE_EXTENSION.md`](../../../docs/architecture/VSCODE_EXTENSION.md)에 있다.
+- 지금 상태는 **2a(캐시 범위와 동시 요청 공유)까지 완료**다. 다음은 2b(증분 분석)다. [로드맵 §2](11-ROADMAP.md#2-타이핑-경험), [2a 검증 결과](../../../docs/reviews/analysis-cache-2026-12-19.md), [현재 확장 구조](../../../docs/architecture/VSCODE_EXTENSION.md)를 참고한다.
 - 지원하는 Unity는 6000.7과 그 뒤 버전이다(01 §5).
 - 문서에서 "사이트 저장소"는 이 저장소를 말한다. 이 폴더 안의 문서끼리는 상대 링크로 잇는다.
 

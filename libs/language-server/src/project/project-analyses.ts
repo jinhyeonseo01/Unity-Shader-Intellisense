@@ -21,9 +21,8 @@ type Located = Project & { fileId: string };
 /** An open document's project, its file id there, and the profile its questions are answered under. */
 export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile };
 
-// What the last view of an open document read: the files of its analysis,
-// and whether an include of it found no file.
-type Reads = { service: LanguageService; fileId: string; files: Set<string>; unresolved: boolean };
+// Keep other paths tried separate: only files actually read can gain a host.
+type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
 
 export class ProjectAnalyses {
   private readonly projects: Project[];
@@ -91,7 +90,7 @@ export class ProjectAnalyses {
     const read = await context.service.unitFiles(context.fileId, context.profile);
     const files = new Set(read?.files ?? [context.fileId]);
     const before = this.reads.get(uri)?.files;
-    this.reads.set(uri, { service: context.service, fileId: context.fileId, files, unresolved: (read?.unresolved.length ?? 0) > 0 });
+    this.reads.set(uri, { service: context.service, fileId: context.fileId, files, candidates: new Set(read?.candidates) });
     const reaches = !before ? [] : [...this.reads]
       .filter(([document, other]) => document !== uri && other.service === context.service && files.has(other.fileId) && !before.has(other.fileId))
       .map(([document]) => document);
@@ -103,9 +102,9 @@ export class ProjectAnalyses {
    * change, as their last views read: those that read it. For a .shader
    * (headers pick their host among the open shaders): every header when it
    * comes or goes, else the headers analyzed alone, which it may now host.
-   * For a file that came or went (`presence`: created or deleted on disk,
-   * opened or closed), also those with an include that found no file. An
-   * edit that makes a shader include an open header reaches the header only
+   * A path tried before a match can now shadow it, and a missing include
+   * can now resolve. An edit that makes a shader include an open header
+   * reaches the header only
    * through the shader's new view (`documentView`).
    */
   reachedBy(uri: string, presence: boolean): string[] {
@@ -116,7 +115,7 @@ export class ProjectAnalyses {
         const header = !read.fileId.endsWith(".shader");
         const hostless = header && ![...read.files].some((file) => file.endsWith(".shader"));
         const host = fileId.endsWith(".shader") && (presence ? header : hostless);
-        if (read.files.has(fileId) || host || (presence && read.unresolved)) reached.add(document);
+        if (read.files.has(fileId) || host || read.candidates.has(fileId)) reached.add(document);
       }
     }
     return [...reached];

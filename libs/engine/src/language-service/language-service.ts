@@ -1,7 +1,7 @@
 // The engine's entry point for an editor: documents go in, answers to
 // position and file queries come out, in 1-based lines and columns. The
 // site's analysis worker is an adapter over it (messages in, calls out); the
-// VS Code language server will be another. What a query needs beyond the
+// VS Code language server is another. What a query needs beyond the
 // documents (package sources, whether a file exists, the index's analysis
 // context of a package file) comes from the host.
 //
@@ -41,7 +41,7 @@ export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
  * stage, shader target, Unity version, declared keywords), by name, with the
  * values the end of the unit has.
  */
-export type UnitFiles = { files: string[]; unresolved: string[]; injected: [string, string][] };
+export type UnitFiles = { files: string[]; candidates: string[]; unresolved: string[]; injected: [string, string][] };
 export type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
 export type KeywordContext = { keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] };
 export type HostChoice = PassId & { label: string };
@@ -60,22 +60,14 @@ export type LanguageServiceHost = ProjectHost & {
   ready(): Promise<void>;
 };
 
-type PassProgram = { key: string; startLine: number };
-
 export class LanguageService {
   private readonly host: LanguageServiceHost;
   private readonly analyzer: WorkspaceAnalyzer;
   private readonly packageUnits: PackageUnits;
-  // Which passes of a shader include a header document, read from the
-  // documents: emptied when any document changes.
-  private readonly documentHosts: PackageUnits;
+  private pruneAfterView = false;
   private readonly documents = new Map<string, { text: string; version: number }>();
-  // Analyses of document units by `fileId[@pass program start line]|keywords`,
-  // and of the host passes headers are analyzed in by `shader#pass|keywords`.
-  // Emptied when any document changes, since any unit may include it.
-  private readonly units = new Map<string, UnitServices>();
   // Program passes of each .shader document, for the version they were read from.
-  private readonly programs = new Map<string, { version: number; passes: PassProgram[] }>();
+  private readonly programs = new Map<string, { version: number; passes: PassId[] }>();
   private declarationSites: { table: MacroDeclarationTable; positions: Map<string, Position> } | null = null;
 
   constructor(host: LanguageServiceHost) {
@@ -87,7 +79,6 @@ export class LanguageService {
       fetchSource: (fileId) => host.fetchSource(fileId),
     });
     this.packageUnits = new PackageUnits(this.analyzer);
-    this.documentHosts = new PackageUnits(this.analyzer);
   }
 
   // ---- documents ----
@@ -95,10 +86,10 @@ export class LanguageService {
   /** Open or change a document. A call with the version the document already has changes nothing. */
   setDocument(fileId: string, text: string, version: number): void {
     if (this.documents.get(fileId)?.version === version) return;
+    if (this.documents.has(fileId)) this.pruneAfterView = true;
     this.documents.set(fileId, { text, version });
     this.analyzer.setDocument(fileId, text);
-    this.units.clear();
-    this.documentHosts.clear();
+    this.packageUnits.invalidate(fileId);
   }
 
   /** Close a document. The next analysis reads the file from the host, if it is still there. */
@@ -106,8 +97,8 @@ export class LanguageService {
     if (!this.documents.delete(fileId)) return;
     this.analyzer.removeDocument(fileId);
     this.programs.delete(fileId);
-    this.units.clear();
-    this.documentHosts.clear();
+    this.packageUnits.invalidate(fileId);
+    this.packageUnits.releaseUnusedFiles(this.documents.keys());
   }
 
   /**
@@ -118,9 +109,8 @@ export class LanguageService {
   hostFileChanged(fileId: string): void {
     if (this.documents.has(fileId)) return;
     this.analyzer.removeDocument(fileId);
-    this.units.clear();
-    this.packageUnits.clear();
-    this.documentHosts.clear();
+    this.packageUnits.invalidate(fileId);
+    this.pruneAfterView = true;
   }
 
   // ---- position queries ----
@@ -188,31 +178,42 @@ export class LanguageService {
    * file the index does not know.
    */
   async fileView(fileId: string, profile: QueryProfile): Promise<FileViewAnswer | null> {
+    const document = this.documents.get(fileId);
     const units = await this.unitsOf(fileId, profile);
-    if (!units) return null;
+    if (!units || document !== this.documents.get(fileId)) return null;
+    // Wait for all passes to rebuild their include sets before discarding
+    // sources. Most headers are still needed after a one-character edit.
+    if (document && this.pruneAfterView) {
+      this.packageUnits.releaseUnusedFiles(this.documents.keys());
+      this.pruneAfterView = false;
+    }
     const view = fileViewFromUnits(units, fileId, viewOf(fileId, profile));
-    if (!this.documents.has(fileId)) return view;
+    if (!document) return view;
     const diagnostics: Diagnostic[] = [];
     const seen = new Set<string>();
     for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
     return { ...view, diagnostics };
   }
 
-  /** What the file's units read: their files, the file first, the include literals that found no file, and the macros they start with. Null: a package file the index does not know. */
+  /** Files read, other paths tried, unresolved include literals and initial macros. Null for a package file the index does not know. */
   async unitFiles(fileId: string, profile: QueryProfile): Promise<UnitFiles | null> {
     const units = await this.unitsOf(fileId, profile);
     if (!units) return null;
     const files = new Set([fileId]);
+    const paths = new Set<string>();
     const unresolved = new Set<string>();
     const injected = new Map<string, string>();
-    for (const { unit } of units) {
+    for (const services of units) {
+      const { unit } = services;
+      for (const id of this.packageUnits.dependenciesOf(services)) paths.add(id);
       for (const id of unit.result.files.keys()) files.add(id);
       for (const include of unit.result.includes) if (include.targetFileId === null) unresolved.add(include.literal);
       for (const macro of unit.result.finalMacros.values()) {
         if (macro.predefined && !injected.has(macro.name)) injected.set(macro.name, macro.body.map((token) => token.text).join(" "));
       }
     }
-    return { files: [...files], unresolved: [...unresolved], injected: [...injected].sort(([a], [b]) => a.localeCompare(b)) };
+    const candidates = [...paths].filter((id) => !files.has(id));
+    return { files: [...files], candidates, unresolved: [...unresolved], injected: [...injected].sort(([a], [b]) => a.localeCompare(b)) };
   }
 
   // Keywords the file's units declare (`#pragma multi_compile*`,
@@ -291,7 +292,7 @@ export class LanguageService {
   async autoHost(fileId: string, shaders: readonly string[]): Promise<AnalysisHost | null> {
     await this.host.ready();
     const candidates = [];
-    for (const shader of shaders) candidates.push({ shader, choices: await this.documentHosts.hostPasses(fileId, shader) });
+    for (const shader of shaders) candidates.push({ shader, choices: await this.packageUnits.hostPasses(fileId, shader) });
     const picked = autoHostAmong(candidates);
     return picked ? { shader: picked.shader, pass: { subShader: picked.choice.subShader, pass: picked.choice.pass } } : null;
   }
@@ -303,7 +304,14 @@ export class LanguageService {
     await this.host.ready();
     const keywords = normalized(profile.keywords);
     if (this.documents.has(fileId)) {
-      return (await this.hostedUnit(fileId, profile.host, keywords)) ?? this.documentUnit(fileId, this.unitLineOf(fileId, line, viewOf(fileId, profile)), keywords);
+      const hosted = await this.hostedUnit(fileId, profile.host, keywords);
+      if (hosted) return hosted;
+      const document = this.documents.get(fileId);
+      if (!document) return null;
+      if (!fileId.endsWith(".shader")) return this.packageUnits.analyze(fileId, keywords);
+      const owner = lineOwner(new SourceFile(fileId, document.text), line, viewOf(fileId, profile));
+      const pass = this.shaderPasses(fileId).find((p) => passKey(p) === owner);
+      return pass ? this.packageUnits.analyze(fileId, keywords, pass) : null;
     }
     return (await this.packageUnitsOf(fileId, keywords, profile.host, line))?.[0] ?? null;
   }
@@ -315,23 +323,14 @@ export class LanguageService {
     if (!this.documents.has(fileId)) return this.packageUnitsOf(fileId, keywords, profile.host);
     const hosted = await this.hostedUnit(fileId, profile.host, keywords);
     if (hosted) return [hosted];
-    const lines = fileId.endsWith(".shader") ? this.shaderPasses(fileId).map((p) => p.startLine) : [1];
+    if (!this.documents.has(fileId)) return null;
+    const passes = fileId.endsWith(".shader") ? this.shaderPasses(fileId) : [undefined];
     const out: UnitServices[] = [];
-    for (const line of lines) {
-      const unit = await this.documentUnit(fileId, line, keywords);
+    for (const pass of passes) {
+      const unit = await this.packageUnits.analyze(fileId, keywords, pass);
       if (unit) out.push(unit);
     }
     return out;
-  }
-
-  private async documentUnit(fileId: string, unitLine: number, keywords: string[]): Promise<UnitServices | null> {
-    const key = `${fileId.endsWith(".shader") ? `${fileId}@${unitLine}` : fileId}|${keywords.join(",")}`;
-    const cached = this.units.get(key);
-    if (cached) return cached;
-    const analyzed = await this.analyzer.analyze(fileId, unitLine, { keywords });
-    if (!analyzed) return null;
-    this.units.set(key, analyzed.services);
-    return analyzed.services;
   }
 
   /**
@@ -341,18 +340,9 @@ export class LanguageService {
    */
   private async hostedUnit(fileId: string, host: AnalysisHost | null, keywords: string[]): Promise<UnitServices | null> {
     if (!host || fileId.endsWith(".shader")) return null;
-    const pass = host.pass ?? (await this.documentHosts.hostPass(fileId, host)).active;
+    const pass = host.pass ?? (await this.packageUnits.hostPass(fileId, host)).active;
     if (!pass) return null;
-    // A host shader open as a document shares the analyses of its own passes.
-    const program = this.documents.has(host.shader) ? this.shaderPasses(host.shader).find((p) => p.key === passKey(pass)) : undefined;
-    let unit: UnitServices | null | undefined;
-    if (program) {
-      unit = await this.documentUnit(host.shader, program.startLine, keywords);
-    } else {
-      const key = `${host.shader}#${passKey(pass)}|${keywords.join(",")}`;
-      unit = this.units.get(key) ?? (await this.analyzer.analyze(host.shader, 1, { keywords, pass }))?.services;
-      if (unit) this.units.set(key, unit);
-    }
+    const unit = await this.packageUnits.analyze(host.shader, keywords, pass);
     return unit?.unit.result.files.has(fileId) ? unit : null;
   }
 
@@ -363,21 +353,14 @@ export class LanguageService {
   }
 
   // Program passes of a .shader document (each is its own translation unit).
-  private shaderPasses(fileId: string): PassProgram[] {
+  private shaderPasses(fileId: string): PassId[] {
     const document = this.documents.get(fileId)!;
     const cached = this.programs.get(fileId);
     if (cached?.version === document.version) return cached.passes;
     const passes = parseShaderLab(new SourceFile(fileId, document.text)).subShaders
-      .flatMap((sub) => sub.passes.flatMap((pass) => (pass.program ? [{ key: passKey({ subShader: sub.index, pass: pass.index }), startLine: pass.program.startLine }] : [])));
+      .flatMap((sub) => sub.passes.flatMap((pass) => (pass.program ? [{ subShader: sub.index, pass: pass.index }] : [])));
     this.programs.set(fileId, { version: document.version, passes });
     return passes;
-  }
-
-  // The pass of a .shader document that owns `line` under the view pass (`lineOwner`), as its program start line.
-  private unitLineOf(fileId: string, line: number, view: PassId | null): number {
-    if (!fileId.endsWith(".shader")) return line;
-    const owner = lineOwner(new SourceFile(fileId, this.documents.get(fileId)!.text), line, view);
-    return this.shaderPasses(fileId).find((p) => p.key === owner)?.startLine ?? line;
   }
 
   // ---- positions ----

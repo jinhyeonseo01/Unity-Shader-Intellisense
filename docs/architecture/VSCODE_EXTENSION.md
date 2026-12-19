@@ -162,13 +162,13 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 셰이더 소스 `**/*.{shader,compute,hlsl,hlsli,cginc}`를 감시한다. 디스크에서 바뀌거나 생기거나 지워지면 언어 서비스의 `hostFileChanged`를 부른다.
   - 그 파일을 다시 읽고, 찾지 못했던 include는 다시 찾는다.
   - 열린 문서면 버퍼가 우선이므로 아무것도 하지 않는다.
-  - 언어 서비스는 분석 결과를 모두 버린다. 어느 단위가 그 파일을 읽었는지 따지지 않는다.
+  - 엔진은 바뀐 파일에 의존하는 분석과 호스트 후보 목록만 버린다. 이미 읽은 파일과 include를 찾을 때 확인한 경로를 함께 추적한다.
 - 다른 확장자의 include 파일, 작업 폴더 밖의 파일(에디터 폴더, 프로젝트 밖 local 패키지)은 디스크 변경을 보지 못한다.
 - 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)의 문서만 분석한다. 편집기가 HLSL로 여는 다른 파일(`.fx`, `.raytrace`, `.urtshader`)은 어느 프로젝트에도 들지 않아 기능과 진단이 없다.
   - 두 레이 트레이싱 형식은 구문은 HLSL이지만 Unity가 다르게 컴파일한다. `.urtshader`는 Core의 임포터가 같은 소스를 컴퓨트 방식(`UNIFIED_RT_BACKEND_COMPUTE`, `#pragma kernel`)과 하드웨어 방식(`UNIFIED_RT_BACKEND_HARDWARE`, `[shader("raygeneration")]`)으로 감싸 두 번 컴파일한다. `.raytrace`(HDRP)는 DXR 내장 함수와 타입(`TraceRay`, `RayDesc`, `SV_RayPayload` 등)을 쓰는데 엔진이 아직 모른다.
   - 그대로 분석하면 감싸는 define과 DXR 이름이 없어 거짓 진단이 나오므로, 분석을 붙일 때까지 색만 준다.
 - 분석은 질문이 올 때, 그리고 진단과 비활성 코드를 보낼 때 한다. 바뀐 파일이 닿는 열린 문서만 다시 분석해 보낸다(§4.4).
-- 한 번 읽은 파일은 닿는 문서가 없어져도 캐시에 남는다.
+- 같은 Pass와 프로필의 동시 요청은 분석을 공유한다. 문서를 닫거나 편집 뒤 파일 뷰를 만들면 열린 문서와 캐시에서 더 이상 쓰지 않는 원문을 정리한다(`ANALYSIS_AND_INDEX.md` §2).
 
 ### 3.4 읽기 전용 파일
 
@@ -236,7 +236,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 바뀐 문서 자신과, 마지막 분석이 그 파일을 읽은 열린 문서
   - `.shader`면 헤더(호스트를 열린 셰이더에서 고르므로, §4.1): 열리거나 닫히거나 디스크에서 생기거나 지워질 때는 모든 헤더, 편집할 때는 호스트 없는 헤더(이제 include할 수 있다)
   - 새 분석이 전에 읽지 않던 열린 문서를 읽으면 그 문서. 다른 셰이더에서 분석되던 헤더를 이 셰이더가 새로 include하면 그 Pass가 호스트가 될 수 있다. 같은 차례에 분석한다(`ProjectAnalyses.documentView`의 `reaches`)
-  - 생기거나 지워진 파일이면 찾지 못한 include가 있는 문서
+  - 마지막 분석이 include를 찾으며 확인한 후보 경로가 바뀌면 그 문서. 찾지 못한 헤더가 생긴 경우와 내장 헤더보다 먼저 찾는 상대 경로에 파일이 생긴 경우를 모두 포함한다. 후보 경로는 실제로 읽은 파일과 구별해 호스트 선정과 분석 상태 표시에서 제외한다.
   - 프로젝트를 다시 읽으면 모든 열린 문서
 - 편집하지 않은 문서에 보낸 것이 있으면 `workspace/semanticTokens/refresh`를 보낸다(클라이언트가 지원할 때). 편집한 문서의 토큰은 편집기가 스스로 다시 묻는다.
 - 진단(`textDocument/publishDiagnostics`, 문서 버전과 함께)

@@ -1,4 +1,5 @@
-// Units a package file is analyzed in, under any keyword profile, in the same
+// Documents and package files share a unit for the same shader, pass and
+// keywords. A package file is analyzed in the same
 // context the Index v6 generator used (its unit's `context`): the default
 // host pass of a header, every pass of a .shader with its own passes, or the
 // file alone. The worker and `check:file-view` share this, so a runtime view
@@ -28,33 +29,75 @@ export type HostPassChoice = PassId & { name: string; label: string; fileCount: 
 
 type PassRef = { subShader: number; pass: number; startLine: number; endLine: number };
 
+// Both pass discovery and full analysis depend on the paths tried during
+// preprocessing. Publish the promise before any other request can start work.
+class UnitCache<T> {
+  private readonly entries = new Map<string, { dependencies: Set<string>; result: Promise<T | null> }>();
+
+  get(key: string, root: string, run: (dependencies: Set<string>) => Promise<T | null>, limit = Infinity): Promise<T | null> {
+    const cached = this.entries.get(key);
+    if (cached) {
+      this.entries.delete(key);
+      this.entries.set(key, cached);
+      return cached.result;
+    }
+    if (this.entries.size >= limit) this.entries.delete(this.entries.keys().next().value!);
+    const dependencies = new Set([root]);
+    const result = run(dependencies);
+    this.entries.set(key, { dependencies, result });
+    const forget = () => {
+      if (this.entries.get(key)?.result === result) this.entries.delete(key);
+    };
+    result.then((value) => { if (value === null) forget(); }, forget);
+    return result;
+  }
+
+  invalidate(fileId: string): void {
+    for (const [key, entry] of this.entries) if (entry.dependencies.has(fileId)) this.entries.delete(key);
+  }
+
+  collectFiles(files: Set<string>): void {
+    for (const { dependencies } of this.entries.values()) for (const id of dependencies) files.add(id);
+  }
+}
+
 export class PackageUnits {
   private readonly analyzer: WorkspaceAnalyzer;
   private readonly maxEntries: number;
-  private readonly cache = new Map<string, Promise<UnitServices | null>>();
+  private readonly cache = new UnitCache<UnitServices>();
+  // A view can outlive its cache entry while it waits for the other passes.
+  private readonly paths = new WeakMap<UnitServices, ReadonlySet<string>>();
   // Files of each host pass unit under no keywords, by `shader|subShader.pass`.
-  private readonly passFiles = new Map<string, Promise<string[] | null>>();
+  private readonly passFiles = new UnitCache<string[]>();
 
   constructor(analyzer: WorkspaceAnalyzer, options: { maxEntries?: number } = {}) {
     this.analyzer = analyzer;
     this.maxEntries = options.maxEntries ?? 64;
   }
 
-  /** Forget cached analyses (a source they read changed). */
-  clear(): void {
-    this.cache.clear();
-    this.passFiles.clear();
+  invalidate(fileId: string): void {
+    this.cache.invalidate(fileId);
+    this.passFiles.invalidate(fileId);
   }
 
-  private analyze(fileId: string, keywords: readonly string[], pass?: { subShader: number; pass: number }): Promise<UnitServices | null> {
+  releaseUnusedFiles(documents: Iterable<string>): void {
+    const keep = new Set(documents);
+    this.cache.collectFiles(keep);
+    this.passFiles.collectFiles(keep);
+    this.analyzer.retainFiles(keep);
+  }
+
+  dependenciesOf(unit: UnitServices): Iterable<string> {
+    return this.paths.get(unit) ?? [];
+  }
+
+  analyze(fileId: string, keywords: readonly string[], pass?: PassId): Promise<UnitServices | null> {
     const key = `${fileId}|${pass ? `${pass.subShader}.${pass.pass}` : ""}|${keywords.join(",")}`;
-    let entry = this.cache.get(key);
-    if (!entry) {
-      if (this.cache.size >= this.maxEntries) this.cache.clear();
-      entry = this.analyzer.analyze(fileId, 1, { keywords: [...keywords], pass }).then((r) => r?.services ?? null);
-      this.cache.set(key, entry);
-    }
-    return entry;
+    return this.cache.get(key, fileId, async (dependencies) => {
+      const result = await this.analyzer.analyze(fileId, 1, { keywords: [...keywords], pass, dependencies });
+      if (result) this.paths.set(result.services, dependencies);
+      return result?.services ?? null;
+    }, this.maxEntries);
   }
 
   /** Program passes of a .shader (each is its own translation unit). */
@@ -83,12 +126,8 @@ export class PackageUnits {
       for (const pass of sub.passes) {
         if (!pass.program) continue;
         const key = `${shader}|${sub.index}.${pass.index}`;
-        let files = this.passFiles.get(key);
-        if (!files) {
-          files = this.analyzer.unitFiles(shader, { keywords: [], pass: { subShader: sub.index, pass: pass.index } });
-          this.passFiles.set(key, files);
-        }
-        const included = await files;
+        const included = await this.passFiles.get(key, shader, (dependencies) =>
+          this.analyzer.unitFiles(shader, { keywords: [], pass: { subShader: sub.index, pass: pass.index }, dependencies }));
         if (!included?.includes(fileId)) continue;
         const row = outline.get(`${shader}#pass:${sub.index}.${pass.index}`);
         const name = row?.name ?? pass.name ?? `Pass ${pass.index}`;

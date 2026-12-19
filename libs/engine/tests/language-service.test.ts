@@ -4,6 +4,7 @@ import { LanguageService, type LanguageServiceHost } from "../src/language-servi
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
 import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
 const SHADER = [
   'Shader "Test/Main"',
@@ -75,6 +76,181 @@ test("language service: a change to an included document reaches the documents i
   assert.equal((await ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile))?.title, "half4 Tint(half x)");
   ls.removeDocument(LIB_ID);
   assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), []);
+});
+
+test("cached answers match a fresh service across nested include and keyword changes", async () => {
+  const { service: live } = service();
+  const nested = "Assets/Nested.hlsl";
+  const shader = SHADER.replace('#include', '#pragma shader_feature_local _ USE_HALF\n            #include');
+  const pos = at(shader, 11, "Tint");
+  const documents = new Map<string, string>([[SHADER_ID, shader], [LIB_ID, '#include "Nested.hlsl"']]);
+  for (const [id, text] of documents) live.setDocument(id, text, 1);
+  const header = ["#if defined(USE_HALF)", "half4 Tint(half x) { return x; }", "#else",
+    "float4 Tint(float x) { return x; }", "#endif"].join("\n");
+  let version = 1;
+  for (const text of [null, header, "\n" + header, null, header]) {
+    version++;
+    if (text === null) {
+      documents.delete(nested);
+      live.removeDocument(nested);
+    } else {
+      documents.set(nested, text);
+      live.setDocument(nested, text, version);
+    }
+    for (const keywords of [[], ["USE_HALF"]]) {
+      const profile = { keywords, host: null };
+      const { service: fresh } = service();
+      for (const [id, source] of documents) fresh.setDocument(id, source, version);
+      const answers = async (ls: LanguageService) => ({
+        view: await ls.fileView(SHADER_ID, profile),
+        files: await ls.unitFiles(SHADER_ID, profile),
+        definition: await ls.definition(SHADER_ID, pos, profile),
+        hover: await ls.hover(SHADER_ID, pos, profile),
+        references: await ls.references(SHADER_ID, pos, profile),
+        completion: await ls.completion(SHADER_ID, { ...pos, col: pos.col + 2 }, profile),
+        signature: await ls.signatureHelp(SHADER_ID, { ...pos, col: pos.col + 5 }, profile),
+        symbols: await ls.documentSymbols(SHADER_ID, profile),
+      });
+      const actual = await answers(live);
+      assert.deepEqual(actual, await answers(fresh));
+      assert.equal(actual.hover?.title, !text ? undefined : keywords.length ? "half4 Tint(half x)" : "float4 Tint(float x)");
+    }
+  }
+});
+
+test("only the final preprocessing round determines which paths to watch", async () => {
+  const { service: ls } = service({ [LIB_ID]: { text: "#define FOUND 1", context: { kind: "standalone" } } });
+  const source = '#include "Lib.hlsl"\n#ifndef FOUND\n#include "Missing.hlsl"\n#endif';
+  ls.setDocument("Assets/A.hlsl", source, 1);
+  const read = await ls.unitFiles("Assets/A.hlsl", noProfile);
+  assert.deepEqual(read?.files, ["Assets/A.hlsl", LIB_ID]);
+  assert.deepEqual(read?.candidates, []);
+});
+
+test("closing an unrelated document keeps an in-flight pass lookup", async () => {
+  let started!: () => void;
+  let finish!: (text: string) => void;
+  const reading = new Promise<void>((resolve) => { started = resolve; });
+  const pending = new Promise<string>((resolve) => { finish = resolve; });
+  const ls = new LanguageService({
+    fetchSource: async () => { started(); return pending; },
+    exists: () => true,
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => undefined,
+  });
+  ls.setDocument(LIB_ID, "", 1);
+  const pass = ls.passAt(SHADER_ID, 10, noProfile);
+  await reading;
+  ls.removeDocument(LIB_ID);
+  finish(SHADER);
+  assert.equal((await pass)?.pass, 0);
+});
+
+test("a late include read cannot replace a newer unit or an open header", async () => {
+  for (const edit of ["root", "header", "disk"]) {
+    let started!: () => void;
+    let finish!: (text: string) => void;
+    const reading = new Promise<void>((resolve) => { started = resolve; });
+    const first = new Promise<string>((resolve) => { finish = resolve; });
+    let reads = 0;
+    const ls = new LanguageService({
+      fetchSource: async () => {
+        started();
+        return ++reads === 1 ? first : "half value;";
+      },
+      exists: (id) => id === LIB_ID,
+      declarations: () => null,
+      packageContext: async () => null,
+      ready: async () => undefined,
+    });
+    const root = "Assets/A.hlsl";
+    const source = '#include "Lib.hlsl"\nfloat A(){return value;}';
+    const hover = async () => (await ls.hover(root, at(source, 2, edit === "root" ? "A" : "value"), noProfile))?.title;
+    ls.setDocument(root, source, 1);
+    const pending = hover();
+    await reading;
+    if (edit === "root") ls.setDocument(root, "\nhalf  A(){return 1;}", 2);
+    else if (edit === "header") ls.setDocument(LIB_ID, "half value;", 1);
+    else ls.hostFileChanged(LIB_ID);
+    const expected = edit === "root" ? "half A()" : "half value";
+    assert.equal(await hover(), expected);
+    finish("float value;");
+    await pending;
+    assert.equal(await hover(), expected, edit);
+    ls.setDocument(root, source + "\n", 3);
+    assert.equal(await hover(), edit === "root" ? "float A()" : expected, edit);
+  }
+});
+
+test("requests share a pass and edits keep unrelated units and host choices", async (t) => {
+  const analyses = t.mock.method(WorkspaceAnalyzer.prototype, "analyze");
+  const hosts = t.mock.method(WorkspaceAnalyzer.prototype, "unitFiles");
+  const { service: ls } = service();
+  const other = "Assets/Other.shader";
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  ls.setDocument(other, SHADER.replace("Lib.hlsl", "Other.hlsl"), 1);
+  const host = () => ls.autoHost(LIB_ID, [SHADER_ID, other]);
+  assert.equal(await host(), null);
+  await Promise.all([ls.fileView(SHADER_ID, noProfile), ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile)]);
+  assert.equal(analyses.mock.callCount(), 1);
+  await ls.fileView(other, noProfile);
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  assert.equal((await host())?.shader, SHADER_ID);
+  assert.equal(hosts.mock.callCount(), 3);
+  await ls.fileView(other, noProfile);
+  await ls.fileView(SHADER_ID, noProfile);
+  assert.equal(analyses.mock.callCount(), 3);
+  ls.removeDocument(LIB_ID);
+  assert.equal(await host(), null);
+});
+
+test("a failed source read can be retried", async () => {
+  let attempts = 0;
+  const ls = new LanguageService({
+    fetchSource: async () => {
+      if (++attempts === 1) throw new Error("temporary failure");
+      return "float4 Tint(float x) { return x; }";
+    },
+    exists: (id) => id === LIB_ID,
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => undefined,
+  });
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  await assert.rejects(ls.fileView(SHADER_ID, noProfile), /temporary failure/);
+  assert.ok((await ls.unitFiles(SHADER_ID, noProfile))?.files.includes(LIB_ID));
+});
+
+test("an edit frees unused source text but keeps headers still in use", async () => {
+  const { service: ls, fetched } = service({
+    [LIB_ID]: { text: "float value;", context: { kind: "standalone" } },
+  });
+  const other = "Assets/Other.hlsl";
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  ls.setDocument(other, '#include "Lib.hlsl"', 1);
+  await Promise.all([ls.fileView(SHADER_ID, noProfile), ls.fileView(other, noProfile)]);
+  ls.removeDocument(other);
+  ls.setDocument(SHADER_ID, SHADER + "\n", 2);
+  await ls.fileView(SHADER_ID, noProfile);
+  assert.deepEqual(fetched, [LIB_ID]);
+  ls.setDocument(SHADER_ID, SHADER.replace('#include "Lib.hlsl"', ""), 3);
+  await ls.fileView(SHADER_ID, noProfile);
+  ls.setDocument(SHADER_ID, SHADER, 4);
+  await ls.fileView(SHADER_ID, noProfile);
+  assert.deepEqual(fetched, [LIB_ID, LIB_ID]);
+});
+
+test("opening a relative header shadows the built-in include until close", async () => {
+  const builtin = "<BUILTIN>/Lib.hlsl";
+  const { service: ls } = service({ [builtin]: { text: "float value;", context: { kind: "standalone" } } });
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  const files = async () => (await ls.unitFiles(SHADER_ID, noProfile))?.files;
+  assert.ok((await files())?.includes(builtin));
+  ls.setDocument(LIB_ID, "half value;", 1);
+  assert.ok((await files())?.includes(LIB_ID));
+  ls.removeDocument(LIB_ID);
+  assert.ok((await files())?.includes(builtin));
 });
 
 test("language service: a host file that changed, appeared or went away is read again", async () => {
