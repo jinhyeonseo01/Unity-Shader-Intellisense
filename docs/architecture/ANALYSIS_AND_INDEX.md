@@ -53,6 +53,8 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 **워크스페이스 파일**(`unit/workspace-analyzer.ts`): 전처리기는 include를 동기로 읽는데 브라우저에서는 패키지 원문이 네트워크로 온다. 그래서 전처리 → 못 읽은 include 모으기 → 받아 오기를 include 닫힘이 찰 때까지 되풀이한다. `.shader`는 커서가 있는 Pass(없으면 첫 Pass) 하나, `.hlsl`은 플랫폼 define과 함께 혼자 분석한다.
 
+워크스페이스 분석은 include에서 돌아와 조건 스택과 매크로 토큰 대기가 비어 있는 지점의 상태를 보관한다. 다음 편집에서 주입 define, 원본 접두부와 위치, include 해석과 읽은 헤더가 일치하면 이어서 처리한다. 파서는 접두부 안에서만 읽어 끝낸 최상위 선언을 재사용하고, 바인더는 그 선언에 대한 전역 스코프와 미해결 호출을 복원한다. 뒤에서 선언한 함수에 대한 호출은 새 분석에서 다시 결정한다. 전처리 상태는 워크스페이스마다 최근 6개까지 보관한다.
+
 **언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 서비스를 부른다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 열린 문서는 편집기 버퍼가 우선이다. 닫으면(`removeDocument`) 다음 분석부터 호스트의 원문을 읽는다.
 
 **분석 캐시**(`unit/package-units.ts`): 문서와 패키지 파일에 같은 규칙을 쓴다. 파일 ID, Pass, 정렬한 키워드가 같은 요청은 진행 중인 분석도 공유한다. 분석 결과는 기본 64개까지 두고 오래 쓰지 않은 것부터 뺀다. 헤더 호스트를 고르는 Pass별 include 목록은 키워드 없이 별도로 저장한다.

@@ -84,6 +84,7 @@ export type PreprocessInput = {
   // set swapped in for this platform's platform macros. Only pragmas are
   // taken from such branches (marked `otherPlatform`).
   otherPlatforms?: { isPlatformMacro: (name: string) => boolean; defineSets: readonly Readonly<Record<string, string>>[] };
+  incremental?: { cache: PreprocessPrefixCache; probeInclude: PreprocessInput["resolveInclude"] };
 };
 
 export type LineRange = { startLine: number; endLine: number };
@@ -129,6 +130,66 @@ type Context = {
   pragmasHonored: boolean;
 };
 
+type DropCandidate = { fileId: string; start: number; end: number; tokens: PPToken[]; definition: MacroDefinition };
+type Prefix = {
+  segments: Segment[];
+  otherPlatforms: PreprocessInput["otherPlatforms"];
+  offset: number;
+  consumed: readonly Token[];
+  guard: Pick<Context, "guardState" | "guardName">;
+  result: PreprocessResult;
+  guardedFiles: Map<string, string>;
+  once: Set<string>;
+  dropped: DropCandidate[];
+  reached: Map<string, Map<number, boolean>>;
+};
+
+// Keep the initial pragma scan and its derived define sets for recent passes.
+// All entries belong to one workspace and use the same platform scan tables.
+export class PreprocessPrefixCache {
+  private readonly entries = new Map<string, Prefix>();
+
+  get(key: string): Prefix | undefined {
+    const prefix = this.entries.get(key);
+    if (prefix) this.set(key, prefix);
+    return prefix;
+  }
+
+  set(key: string, prefix: Prefix): void {
+    this.entries.delete(key);
+    this.entries.set(key, prefix);
+    if (this.entries.size > 6) this.entries.delete(this.entries.keys().next().value!);
+  }
+
+  clear(): void { this.entries.clear(); }
+}
+
+const prefixes = new WeakMap<PreprocessResult, PPToken[]>();
+
+export function takePreprocessPrefix(result: PreprocessResult): readonly PPToken[] | undefined {
+  const prefix = prefixes.get(result);
+  // The completed unit can outlive the entry in the workspace prefix cache.
+  prefixes.delete(result);
+  return prefix;
+}
+
+function copyResult(source: PreprocessResult): PreprocessResult {
+  return {
+    tokens: source.tokens.slice(),
+    files: new Map(source.files),
+    evidenceLines: new Map([...source.evidenceLines].map(([id, lines]) => [id, new Set(lines)])),
+    inactiveRanges: new Map([...source.inactiveRanges].map(([id, ranges]) => [id, ranges.slice()])),
+    includes: source.includes.slice(),
+    macroDefinitions: source.macroDefinitions.slice(),
+    macroUses: source.macroUses.slice(),
+    macroBodyUses: source.macroBodyUses.slice(),
+    pragmas: source.pragmas.slice(),
+    droppedArgs: [],
+    diagnostics: source.diagnostics.slice(),
+    finalMacros: new Map(source.finalMacros),
+  };
+}
+
 function toPP(token: Token): PPToken {
   return { ...token, hideSet: null, expansion: null, origin: undefined }; // one object shape for all tokens
 }
@@ -163,8 +224,13 @@ function stringize(tokens: PPToken[]): string {
 
 export function preprocess(input: PreprocessInput): PreprocessResult {
   const maxDepth = input.maxIncludeDepth ?? 200;
-  const macros = new Map<string, MacroDefinition>();
-  const result: PreprocessResult = {
+  const last = input.segments.at(-1);
+  const cache = input.incremental?.cache;
+  const key = cache && last ? JSON.stringify([input.segments.map((s) => [s.file.fileId, s.start]), input.predefined, maxDepth]) : "";
+  const previous = cache?.get(key);
+  const tokens = previous && last ? fileTokens(last.file, last.start, last.end) : undefined;
+  const resume = previous && last && tokens && canResume(previous, last, tokens) ? previous : undefined;
+  const result: PreprocessResult = resume ? copyResult(resume.result) : {
     tokens: [],
     files: new Map(),
     evidenceLines: new Map(),
@@ -176,10 +242,33 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
     pragmas: [],
     droppedArgs: [],
     diagnostics: [],
-    finalMacros: macros,
+    finalMacros: new Map(),
   };
-  const guardedFiles = new Map<string, string>(); // fileId -> guard macro
-  const pragmaOnceFiles = new Set<string>();
+  const macros = result.finalMacros;
+  const guardedFiles = new Map(resume?.guardedFiles);
+  const pragmaOnceFiles = new Set(resume?.once);
+
+  function canResume(prefix: Prefix, segment: Segment, lexed: readonly Token[]): boolean {
+    if (prefix.otherPlatforms !== input.otherPlatforms) return false;
+    const old = prefix.segments.at(-1)!;
+    if (prefix.offset > (segment.end ?? segment.file.text.length)
+      || segment.file.text.slice(0, prefix.offset) !== old.file.text.slice(0, prefix.offset)) return false;
+    if (input.segments.slice(0, -1).some((s, i) => {
+      const p = prefix.segments[i];
+      return s.end !== p.end || s.file.text.slice(0, s.end) !== p.file.text.slice(0, p.end);
+    })) return false;
+    const count = prefix.consumed.length;
+    if (lexed.length < count || (lexed[count] && (!lexed[count].atLineStart || lexed[count].start < prefix.offset))) return false;
+    if (prefix.consumed.some((t, i) => t.text !== lexed[i].text || t.end !== lexed[i].end || t.start !== lexed[i].start
+      || t.kind !== lexed[i].kind || t.atLineStart !== lexed[i].atLineStart || t.leadingSpace !== lexed[i].leadingSpace)) return false;
+    return prefix.result.includes.every((inc) => {
+      const { literal, fromFileId, angled, targetFileId } = inc;
+      if (input.incremental!.probeInclude(literal, fromFileId, angled) !== targetFileId) return false;
+      // Reading the root as a header creates a dependency on its entire text.
+      return !targetFileId || (targetFileId !== segment.file.fileId
+        && (inc.skippedByGuard || input.loadFile(targetFileId) === prefix.result.files.get(targetFileId)));
+    });
+  }
 
   const synthFiles = new Map<string, SourceFile>();
   const lexText = (text: string, fileId: string): Token[] => {
@@ -199,7 +288,7 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
     location: { fileId: PREDEFINED_FILE, start: 0, end: 0 },
     predefined: true,
   });
-  for (const [name, value] of Object.entries(input.predefined ?? {})) macros.set(name, predefinedMacro(name, value));
+  if (!resume) for (const [name, value] of Object.entries(input.predefined ?? {})) macros.set(name, predefinedMacro(name, value));
   const otherPlatforms = input.otherPlatforms;
   const altMacroSets = (otherPlatforms?.defineSets ?? []).map((set) => Object.entries(set).map(([name, value]) => predefinedMacro(name, value)));
   // While evaluating a condition for another platform nothing is recorded.
@@ -327,10 +416,9 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
   // call written in source is a candidate; after expansion, a candidate none
   // of whose tokens reaches the output (or is stringized, pasted, or names a
   // macro that expands to nothing) was dropped.
-  type DropCandidate = { fileId: string; start: number; end: number; tokens: PPToken[]; definition: MacroDefinition };
-  const dropCandidates: DropCandidate[] = [];
+  const dropCandidates: DropCandidate[] = resume?.dropped.slice() ?? [];
   // fileId -> start of each candidate token -> whether it reached the output
-  const reached = new Map<string, Map<number, boolean>>();
+  const reached = new Map<string, Map<number, boolean>>([...resume?.reached ?? []].map(([id, starts]) => [id, new Map(starts)]));
   const originOf = (t: PPToken): Origin => t.origin ?? t;
   const markReached = (o: Origin) => {
     if (quiet) return;
@@ -527,15 +615,34 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
     }
   }
 
+  let checkpoint = resume;
+  let atLastSegment = false;
+  let atOutputBoundary = false;
+  const remember = (ctx: Context, offset: number) => {
+    if (!cache || checkpoint || !atLastSegment || !atOutputBoundary || stack.length !== 1
+      || ctx.frames.length || !result.includes.some((inc) => inc.targetFileId !== null)) return;
+    checkpoint = {
+      segments: input.segments, otherPlatforms: input.otherPlatforms, offset, consumed: ctx.tokens.slice(0, ctx.index),
+      guard: { guardState: ctx.guardState, guardName: ctx.guardName },
+      result: copyResult(result), guardedFiles: new Map(guardedFiles), once: new Set(pragmaOnceFiles),
+      dropped: dropCandidates.slice(), reached: new Map([...reached].map(([id, starts]) => [id, new Map(starts)])),
+    };
+    cache.set(key, checkpoint);
+  };
+
   // Source of text tokens from the context stack; handles directives and skipping.
   const textSource: TokenSource = (() => {
     const pending: PPToken[] = [];
     return {
       next: (): PPToken | null => {
-        if (pending.length > 0) return pending.pop()!;
+        if (pending.length > 0) {
+          atOutputBoundary = false;
+          return pending.pop()!;
+        }
         while (stack.length > 0) {
           const ctx = stack[stack.length - 1];
           if (ctx.index >= ctx.tokens.length) {
+            remember(ctx, last?.end ?? ctx.file.text.length);
             if (ctx.frames.length > 0) {
               const last = ctx.tokens[ctx.tokens.length - 1];
               diag(ctx.file.fileId, last?.start ?? 0, last?.end ?? 0, "unterminated conditional directive");
@@ -551,9 +658,11 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
             handleDirective(ctx, token);
             continue;
           }
+          if (token.atLineStart) remember(ctx, token.start);
           ctx.index += 1;
           if (ctx.guardState === "start" || ctx.guardState === "closed") ctx.guardState = "invalid";
           if (!isActive(ctx)) continue;
+          atOutputBoundary = false;
           return toPP(token);
         }
         return null;
@@ -858,9 +967,17 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
   }
 
   // ---- main loop ----
-  for (const segment of input.segments) {
+  if (resume) {
+    for (const inc of resume.result.includes) input.resolveInclude(inc.literal, inc.fromFileId, inc.angled);
+    for (const segment of input.segments) result.files.set(segment.file.fileId, segment.file);
+  }
+  const segments = resume ? [last!] : input.segments;
+  for (const [index, segment] of segments.entries()) {
+    atLastSegment = index === segments.length - 1;
     pushFile(segment.file, segment.start, segment.end);
+    if (resume) Object.assign(stack[0], resume.guard, { index: resume.consumed.length });
     for (;;) {
+      atOutputBoundary = true;
       const t = expandNext(textSource, false);
       if (!t) break;
       result.tokens.push(t);
@@ -868,6 +985,7 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
     }
   }
   collectDroppedArgs();
+  if (checkpoint) prefixes.set(result, checkpoint.result.tokens);
 
   return result;
 }

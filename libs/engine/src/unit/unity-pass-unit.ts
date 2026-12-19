@@ -36,7 +36,7 @@ function dynamicBranchSegment(builtinConstants: readonly string[], dynamicKeywor
   ];
   return lines.length > 0 ? { file: new SourceFile(UNITY_GENERATED_FILE_ID, lines.map((l) => `${l}\n`).join("")) } : null;
 }
-import { preprocess, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
+import { preprocess, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
 import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 
 // Defines Unity injects, from tools/oracle (DefineProbe.cs, DefineProbeExtra.cs
@@ -263,6 +263,7 @@ function pragmaDefines(platformId: UnityPlatformId | undefined, pragma: string):
 }
 
 export type PassUnitInput = {
+  incremental?: PreprocessInput["incremental"];
   file: SourceFile;
   structure?: ShaderDocument;
   subShaderIndex: number;
@@ -527,6 +528,7 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
     resolveInclude: input.resolveInclude,
     loadFile: input.loadFile,
     otherPlatforms: PRAGMA_SCAN_PLATFORMS,
+    incremental: input.incremental,
   });
 
   // Pragmas (target, keyword declarations) can sit in conditional code and in

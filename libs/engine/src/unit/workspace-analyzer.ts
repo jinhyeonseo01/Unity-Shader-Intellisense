@@ -8,7 +8,7 @@
 
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { SourceFile } from "../text/source-file";
-import { preprocess, type PreprocessResult } from "../preprocess/preprocessor";
+import { preprocess, PreprocessPrefixCache, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords, standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
@@ -37,6 +37,7 @@ export class WorkspaceAnalyzer {
   private readonly options: WorkspaceAnalyzerOptions;
   private readonly files = new Map<string, SourceFile | null>();
   private readonly loading = new Map<string, Promise<string | null>>();
+  private readonly prefixes = new PreprocessPrefixCache();
 
   constructor(options: WorkspaceAnalyzerOptions) {
     this.options = options;
@@ -51,6 +52,7 @@ export class WorkspaceAnalyzer {
   removeDocument(fileId: string): void {
     this.loading.delete(fileId);
     this.files.delete(fileId);
+    this.prefixes.clear();
   }
 
   /** Keep open documents and sources still needed by cached units. */
@@ -102,7 +104,7 @@ export class WorkspaceAnalyzer {
     cursorLine = 1,
     options: AnalysisOptions = {},
   ): Promise<{ services: UnitServices; rounds: number; passName: string | null } | null> {
-    const run = await this.preprocessUnit(fileId, cursorLine, options);
+    const run = await this.preprocessUnit(fileId, cursorLine, options, this.prefixes);
     if (!run) return null;
     return { services: UnitServices.analyze(run.result, this.options.declarations?.() ?? null, run.pass), rounds: run.rounds, passName: run.passName };
   }
@@ -117,18 +119,12 @@ export class WorkspaceAnalyzer {
     fileId: string,
     cursorLine: number,
     options: AnalysisOptions,
+    prefixCache?: PreprocessPrefixCache,
   ): Promise<{ result: PreprocessResult; rounds: number; passName: string | null; pass: { subShader: number; pass: number } | null } | null> {
     await this.sourceText(fileId);
     const file = this.load(fileId);
     if (!file) return null;
     const maxRounds = this.options.maxRounds ?? 32;
-    // A new file can resolve a missing include or shadow a built-in header.
-    const resolveInclude = createIncludeResolver({
-      exists: (id) => {
-        options.dependencies?.add(id);
-        return this.options.exists?.(id) ?? true;
-      },
-    });
     // Keywords may carry the rendering environment (profile tokens): platform,
     // settings and keywords of one pass kind.
     const tokens = options.keywords ?? this.options.keywords ?? [];
@@ -141,6 +137,22 @@ export class WorkspaceAnalyzer {
       // A newly loaded header can disable a branch tried in the previous round.
       options.dependencies?.clear();
       options.dependencies?.add(fileId);
+      // Probing a stale checkpoint must not add its old include paths to the
+      // current view. Use the same existence observations for both resolvers.
+      const checked = new Map<string, boolean>();
+      const exists = (id: string) => {
+        const known = checked.get(id);
+        if (known !== undefined) return known;
+        const present = this.options.exists?.(id) ?? true;
+        checked.set(id, present);
+        return present;
+      };
+      const probeInclude = createIncludeResolver({ exists });
+      const resolveInclude = createIncludeResolver({ exists: (id) => {
+        options.dependencies?.add(id);
+        return exists(id);
+      } });
+      const incremental = prefixCache && { cache: prefixCache, probeInclude };
       if (fileId.endsWith(".shader")) {
         const structure = parseShaderLab(file);
         let target: { sub: number; pass: number; name: string | null } | null = null;
@@ -159,7 +171,7 @@ export class WorkspaceAnalyzer {
         const unit = preprocessUnityPass({
           editorVersion: this.options.editorVersion,
           file, structure, subShaderIndex: target.sub, passIndex: target.pass, platform, stage: "fragment",
-          keywords, settings, resolveInclude, loadFile: this.load,
+          keywords, settings, resolveInclude, loadFile: this.load, incremental,
         });
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
@@ -172,6 +184,7 @@ export class WorkspaceAnalyzer {
         },
         resolveInclude,
         loadFile: this.load,
+        incremental,
       });
       return { result, passName: null, pass: null };
     };

@@ -2,13 +2,13 @@
 // definition, references, hover, and the inactive-branch notice.
 // Positions are (fileId, offset) in original source text.
 
-import type { Location, PreprocessResult } from "../preprocess/preprocessor";
+import { takePreprocessPrefix, type Location, type PreprocessResult } from "../preprocess/preprocessor";
 import { symbolTitle, type SymbolTitle, type TitleParam, type TitleSpan } from "./symbol-title";
 import type { TranslationUnitAst } from "../hlsl/ast";
 import type { SourceFile } from "../text/source-file";
 import { bindBodyNames, bindMacros, bindUnit, tokenLocation, visibleSymbols, type BindResult, type BodyNameOccurrence, type BoundSymbol, type MacroSymbol } from "../bind/binder";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
-import { parseHlsl } from "../hlsl/parser";
+import { parseHlsl, takeParsedPrefix } from "../hlsl/parser";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
 
@@ -127,8 +127,8 @@ export class UnitServices {
 
   /** `declarations`: the package sources' macro declaration sites (macro-declarations.ts). */
   static analyze(result: PreprocessResult, declarations?: MacroDeclarationTable | null, pass: AnalyzedUnit["pass"] = null): UnitServices {
-    const ast = parseHlsl(result.tokens);
-    const bound = bindUnit(ast, result.tokens);
+    const ast = parseHlsl(result.tokens, [], takePreprocessPrefix(result));
+    const bound = bindUnit(ast, result.tokens, takeParsedPrefix(ast));
     const macros = bindMacros(result, declarations);
     return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), pass });
   }

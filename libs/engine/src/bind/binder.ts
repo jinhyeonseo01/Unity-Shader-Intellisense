@@ -123,22 +123,42 @@ export function literalType(text: string, literalKind: string): Type {
   return /[uU]/.test(text) ? T.scalar("uint") : T.scalar("int");
 }
 
-export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult {
-  const symbols = new Map<string, BoundSymbol>();
-  const occurrences: Occurrence[] = [];
-  const tokenTypes = new Map<number, Type>();
-  const calls: CallResolution[] = [];
-  const unresolved: number[] = [];
-  const pendingCalls: Array<{ token: number; name: string; args: Type[] }> = [];
-  const scopes: Array<Map<string, BoundSymbol[]>> = [new Map()];
+type PendingCall = { token: number; name: string; args: Type[] };
+type BindPrefix = {
+  symbols: Map<string, BoundSymbol>;
+  occurrences: Occurrence[];
+  tokenTypes: Map<number, Type>;
+  calls: CallResolution[];
+  unresolved: number[];
+  pendingCalls: PendingCall[];
+  globals: Map<string, BoundSymbol[]>;
+  scopes: BindScope[];
+  memberObjects: Map<number, Type>;
+  issues: BindIssue[];
+  structFields: Map<string, Map<string, BoundSymbol>>;
+  structMethods: Map<string, BoundSymbol[]>;
+};
+
+const bindPrefixes = new WeakMap<readonly Decl[], BindPrefix>();
+
+export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: readonly Decl[]): BindResult {
+  const saved = prefix && bindPrefixes.get(prefix);
+  const symbols = new Map(saved?.symbols);
+  const occurrences: Occurrence[] = saved?.occurrences.slice() ?? [];
+  const tokenTypes = new Map(saved?.tokenTypes);
+  const calls: CallResolution[] = saved?.calls.slice() ?? [];
+  const unresolved: number[] = saved?.unresolved.slice() ?? [];
+  const pendingCalls: PendingCall[] = saved?.pendingCalls.slice() ?? [];
+  const scopes: Array<Map<string, BoundSymbol[]>> = [new Map(saved?.globals)];
   const globals = scopes[0];
   // The scope tree, and the tree node of each entry of `scopes`.
-  const scopeTree: BindScope[] = [{ parent: null, first: 0, last: Math.max(0, tokens.length - 1), symbols: [] }];
+  const scopeTree: BindScope[] = [{ parent: null, first: 0, last: Math.max(0, tokens.length - 1), symbols: saved?.scopes[0].symbols.slice() ?? [] }];
+  if (saved) for (let i = 1; i < saved.scopes.length; i++) scopeTree.push(saved.scopes[i]);
   const scopeNodes: number[] = [0];
-  const memberObjects = new Map<number, Type>();
-  const issues: BindIssue[] = [];
-  const structFields = new Map<string, Map<string, BoundSymbol>>();
-  const structMethods = new Map<string, BoundSymbol[]>();
+  const memberObjects = new Map(saved?.memberObjects);
+  const issues: BindIssue[] = saved?.issues.slice() ?? [];
+  const structFields = new Map(saved?.structFields);
+  const structMethods = new Map(saved?.structMethods);
 
   const declare = (kind: SymbolKind, name: string, declToken: number, container: string | null, typeName: string | null, type: Type, idSuffix = ""): BoundSymbol => {
     const location = tokenLocation(tokens[declToken]);
@@ -152,15 +172,14 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     symbols.set(id, symbol);
     if (kind === "field") {
       if (container) {
-        const fields = structFields.get(container) ?? new Map();
+        const fields = new Map(structFields.get(container));
         fields.set(name, symbol);
         structFields.set(container, fields);
       }
     } else if (!(kind === "function" && container)) {
       const scope = scopes[scopes.length - 1];
-      const list = scope.get(name) ?? [];
-      list.push(symbol);
-      scope.set(name, list);
+      const list = scope.get(name);
+      scope.set(name, list ? [...list, symbol] : [symbol]);
       scopeTree[scopeNodes[scopeNodes.length - 1]].symbols.push(id);
     }
     occurrences.push({ token: declToken, symbolId: id, role: "decl" });
@@ -490,9 +509,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     const labels = fn.params.map((p, i) => paramLabel(p, paramTypes[i], tokens));
     symbol.params = { types: paramTypes, required, labels: labels.map((l) => l.label), labelTypes: labels.map((l) => l.type) };
     if (container) {
-      const list = structMethods.get(container) ?? [];
-      list.push(symbol);
-      structMethods.set(container, list);
+      const list = structMethods.get(container);
+      structMethods.set(container, list ? [...list, symbol] : [symbol]);
     }
     if (!fn.body) {
       symbol.prototype = true;
@@ -564,7 +582,22 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     }
   }
 
-  ast.decls.forEach(bindDecl);
+  let first = 0;
+  if (prefix) {
+    first = prefix.length;
+    if (!saved) {
+      prefix.forEach(bindDecl);
+      // Forward calls in the prefix can resolve to declarations in the suffix.
+      // Save the pending calls before resolving them against the whole unit.
+      bindPrefixes.set(prefix, {
+        symbols: new Map(symbols), occurrences: occurrences.slice(), tokenTypes: new Map(tokenTypes),
+        calls: calls.slice(), unresolved: unresolved.slice(), pendingCalls: pendingCalls.slice(),
+        globals: new Map(globals), scopes: [{ ...scopeTree[0], symbols: scopeTree[0].symbols.slice() }, ...scopeTree.slice(1)],
+        memberObjects: new Map(memberObjects), issues: issues.slice(), structFields: new Map(structFields), structMethods: new Map(structMethods),
+      });
+    }
+  }
+  for (let i = first; i < ast.decls.length; i++) bindDecl(ast.decls[i]);
 
   // Calls to functions defined later in the unit.
   for (const call of pendingCalls) {
@@ -761,15 +794,20 @@ export function bindMacros(result: PreprocessResult, declarations?: MacroDeclara
 export type BodyNameOccurrence = { location: Location; symbolId: string };
 
 export function bindBodyNames(result: PreprocessResult, bound: BindResult, macros: { occurrences: MacroOccurrence[] }): BodyNameOccurrence[] {
-  const key = (fileId: string, start: number) => `${fileId}:${start}`;
+  if (result.macroBodyUses.length === 0) return [];
+  const sites = new Map<string, Set<number>>();
+  for (const { member, location } of result.macroBodyUses) {
+    if (member) continue;
+    let starts = sites.get(location.fileId);
+    if (!starts) sites.set(location.fileId, (starts = new Set()));
+    starts.add(location.start);
+  }
   // Body names an expansion reached (the expansion decides) or bindMacros linked.
-  const taken = new Set(result.tokens.map((t) => key(t.fileId, t.start)));
-  for (const o of macros.occurrences) taken.add(key(o.location.fileId, o.location.start));
+  for (const t of result.tokens) sites.get(t.fileId)?.delete(t.start);
+  for (const o of macros.occurrences) sites.get(o.location.fileId)?.delete(o.location.start);
   const out: BodyNameOccurrence[] = [];
   for (const use of result.macroBodyUses) {
-    const k = key(use.location.fileId, use.location.start);
-    if (use.member || taken.has(k)) continue;
-    taken.add(k);
+    if (use.member || !sites.get(use.location.fileId)?.delete(use.location.start)) continue;
     const declared = bound.globals.get(use.name) ?? [];
     const distinct = new Set(declared.map((d) => d.id.replace(/~\d+$/, "")));
     if (distinct.size === 1) out.push({ location: use.location, symbolId: declared[0].id });

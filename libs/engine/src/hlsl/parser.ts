@@ -37,17 +37,49 @@ export function isBuiltinTypeName(name: string): boolean {
   return SCALAR_RE.test(name) || OBJECT_RE.test(name);
 }
 
-export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> = []): TranslationUnitAst {
-  let pos = 0;
-  const errors: ParseError[] = [];
-  let skipped = 0;
-  const typeNames = new Set<string>(initialTypeNames);
+type ParserPrefix = {
+  pos: number;
+  typeNames: string[];
+  decls: Decl[];
+  errors: ParseError[];
+  skipped: number;
+  replacements: Array<[number, PPToken]>;
+};
 
-  const peek = (offset = 0): PPToken | undefined => tokens[pos + offset];
-  const at = (text: string, offset = 0) => tokens[pos + offset]?.text === text;
-  const eof = () => pos >= tokens.length;
+const parserPrefixes = new WeakMap<readonly PPToken[], ParserPrefix>();
+const declarationPrefixes = new WeakMap<TranslationUnitAst, readonly Decl[]>();
+
+export function takeParsedPrefix(ast: TranslationUnitAst): readonly Decl[] | undefined {
+  const prefix = declarationPrefixes.get(ast);
+  declarationPrefixes.delete(ast);
+  return prefix;
+}
+
+export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> = [], prefix?: readonly PPToken[]): TranslationUnitAst {
+  const initialNames = [...initialTypeNames];
+  // Only the workspace path supplies a prefix, and it uses no initial types.
+  if (initialNames.length) prefix = undefined;
+  const saved = prefix && parserPrefixes.get(prefix);
+  let pos = saved?.pos ?? 0;
+  const errors: ParseError[] = saved?.errors.slice() ?? [];
+  let skipped = saved?.skipped ?? 0;
+  const typeNames = new Set<string>(saved?.typeNames ?? initialNames);
+  const replacements: ParserPrefix["replacements"] = [];
+  if (saved) for (const [i, token] of saved.replacements) tokens[i] = token;
+  let furthest = -1;
+  const read = (i: number): PPToken | undefined => {
+    if (prefix && i > furthest) furthest = i;
+    return tokens[i];
+  };
+
+  const peek = (offset = 0): PPToken | undefined => read(pos + offset);
+  const at = (text: string, offset = 0) => read(pos + offset)?.text === text;
+  const eof = () => read(pos) === undefined;
   const span = (first: number): Span => ({ first, last: Math.max(first, pos - 1) });
-  const error = (message: string) => errors.push({ token: Math.min(pos, tokens.length - 1), message });
+  const error = (message: string) => {
+    read(pos);
+    errors.push({ token: Math.min(pos, tokens.length - 1), message });
+  };
   const expect = (text: string): boolean => {
     if (at(text)) {
       pos += 1;
@@ -63,21 +95,21 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   // Code being typed leaves blocks, parameter lists and expressions open;
   // they end before such a line instead of swallowing the declarations below.
   const atDeclarationLine = (i = pos): boolean => {
-    const t = tokens[i];
+    const t = read(i);
     if (!t || t.expansion || !t.atLineStart || t.leadingSpace) return false;
     let j = i;
-    while (MODIFIERS.has(tokens[j]?.text ?? "")) j += 1;
-    if (["struct", "cbuffer", "tbuffer"].includes(tokens[j]?.text ?? "")) return tokens[j + 1]?.kind === "identifier" && tokens[j + 2]?.text === "{";
-    return tokens[j]?.kind === "identifier" && tokens[j + 1]?.kind === "identifier" && tokens[j + 2]?.text === "(";
+    while (MODIFIERS.has(read(j)?.text ?? "")) j += 1;
+    if (["struct", "cbuffer", "tbuffer"].includes(read(j)?.text ?? "")) return read(j + 1)?.kind === "identifier" && read(j + 2)?.text === "{";
+    return read(j)?.kind === "identifier" && read(j + 1)?.kind === "identifier" && read(j + 2)?.text === "(";
   };
 
   // Consumes `A::B::C` (HLSL 2021 qualified names) starting at an identifier;
   // returns the joined name. `pos` ends after the last identifier.
   const readQualifiedName = (): string => {
-    let name = tokens[pos].text;
+    let name = peek()!.text;
     pos += 1;
     while (at("::") && peek(1)?.kind === "identifier") {
-      name += `::${tokens[pos + 1].text}`;
+      name += `::${peek(1)!.text}`;
       pos += 2;
     }
     return name;
@@ -100,7 +132,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         atBoundary = true;
         break;
       }
-      const t = tokens[pos].text;
+      const t = peek()!.text;
       if (t === "{" || t === "(" || t === "[") depth += 1;
       else if (t === ")" || t === "]") depth = Math.max(0, depth - 1);
       else if (t === "}") {
@@ -128,15 +160,15 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   // typed, read as before.
   const closingParen = (open: number): number | null => {
     let depth = 0;
-    for (let i = open; i < tokens.length; i += 1) {
-      const t = tokens[i].text;
+    for (let i = open; ; i += 1) {
+      const t = read(i)?.text;
+      if (t === undefined) return null;
       if (t === "(") depth += 1;
       else if (t === ")") {
         depth -= 1;
         if (depth === 0) return i;
       } else if (t === ";" || t === "{" || t === "}") return null;
     }
-    return null;
   };
 
   const skipAttributes = () => {
@@ -180,7 +212,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       if (at(">")) pos += 1;
       else if (at(">>")) {
         // `Buffer<vector<float,4>>`: split the token logically
-        tokens[pos] = { ...tokens[pos], text: ">" };
+        const replacement = { ...tokens[pos], text: ">" };
+        tokens[pos] = replacement;
+        if (prefix && !saved && pos < prefix.length) replacements.push([pos, replacement]);
       }
       type.last = pos - 1;
     }
@@ -822,7 +856,8 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return { kind: "InitList", items, ...span(first) };
   }
 
-  const decls: Decl[] = [];
+  const decls: Decl[] = saved?.decls.slice() ?? [];
+  let boundary: { pos: number; decls: number; errors: number; skipped: number; types: number; replacements: number } | undefined;
   // `namespace N { ... }` (HLSL 2021): declarations are flattened into the unit.
   const parseDeclList = (insideNamespace: boolean) => {
     while (!eof()) {
@@ -833,17 +868,30 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       if (at("namespace") && peek(1)?.kind === "identifier" && at("{", 2)) {
         pos += 3;
         parseDeclList(true);
-        continue;
+      } else {
+        const before = pos;
+        const decl = parseTopLevel();
+        if (decl) decls.push(decl);
+        if (pos === before) {
+          error(`unexpected token '${peek()?.text}'`);
+          recover(false);
+        }
       }
-      const before = pos;
-      const decl = parseTopLevel();
-      if (decl) decls.push(decl);
-      if (pos === before) {
-        error(`unexpected token '${peek()?.text}'`);
-        recover(false);
-      }
+      // Recovery and type lookahead can cross the boundary between files.
+      if (!insideNamespace && prefix && !saved && pos <= prefix.length && furthest < prefix.length)
+        boundary = { pos, decls: decls.length, errors: errors.length, skipped, types: typeNames.size, replacements: replacements.length };
     }
   };
   parseDeclList(false);
-  return { decls, errors, skippedTokens: skipped, tokenCount: tokens.length };
+  const ast = { decls, errors, skippedTokens: skipped, tokenCount: tokens.length };
+  if (prefix && boundary) {
+    const at = boundary;
+    parserPrefixes.set(prefix, {
+      pos: at.pos, typeNames: [...typeNames].slice(0, at.types), decls: decls.slice(0, at.decls),
+      errors: errors.slice(0, at.errors), skipped: at.skipped, replacements: replacements.slice(0, at.replacements),
+    });
+  }
+  const checkpoint = prefix && parserPrefixes.get(prefix);
+  if (checkpoint) declarationPrefixes.set(ast, checkpoint.decls);
+  return ast;
 }

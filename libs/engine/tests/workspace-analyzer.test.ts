@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
-import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
+import { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords } from "../src/unit/unity-pass-unit";
+import { createIncludeResolver, PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
+import { UnitServices } from "../src/services/services";
+import { SourceFile } from "../src/text/source-file";
 let fetches = 0;
 const fetchSource = async (fileId: string) => {
   fetches += 1;
@@ -76,6 +79,102 @@ test("a patch update preserves the previous project's platform defines", async (
     analyzer.setDocument("Assets/A.hlsl", "#if UNITY_PLATFORM_SUPPORTS_WAVE_64\nfloat wave;\n#endif");
     const unit = await analyzer.analyze("Assets/A.hlsl");
     assert.equal(unit?.services.unit.result.tokens.some((token) => token.text === "wave"), wave64, editorVersion);
+  }
+});
+
+test("resumed passes match full analysis across source, header and profile changes", async () => {
+  const fileId = "Assets/A.shader";
+  const builtin = "<BUILTIN>/Support.hlsl";
+  const common = "Assets/Shared.hlsl";
+  const local = "Assets/Support.hlsl";
+  const disk = new Map([[builtin, "#pragma once\n#define BUILTIN 1\nBuffer<vector<float,4>> values;\nfloat Forward(float x) { return After(x); }"]]);
+  const options = { fetchSource: async (id: string) => disk.get(id) ?? null, exists: (id: string) => disk.has(id) };
+  const live = new WorkspaceAnalyzer(options);
+  const source = [
+    'Shader "Test/A" { SubShader { Pass { HLSLPROGRAM',
+    "#pragma shader_feature_local _ DETAIL",
+    "#define SCALE 2",
+    '#include "Shared.hlsl"',
+    'float After(float x) { return x * SCALE; }',
+    "#if defined(DETAIL)",
+    "half Extra = 5;",
+    "#endif",
+    "float4 frag() : SV_Target { return Forward(1); }",
+    "ENDHLSL } } }",
+  ].join("\n");
+  const shared = [
+    "#ifndef SHARED",
+    "#define SHARED",
+    '#include "Support.hlsl"',
+    "#define IGNORE(x) 0",
+    "float hidden = IGNORE(missing);",
+    "#if !defined(BUILTIN)",
+    "half ExtraHeader = 2;",
+    "#endif",
+    "#endif",
+  ].join("\n");
+  disk.set(common, shared);
+  let original: Awaited<ReturnType<typeof live.analyze>>;
+  for (const [i, shader] of [source, source.replace("Forward(1)", "Forward(2)"), source.replace("Forward(1)", "Forward(3, 4)"),
+    source.replace("float After(float x)", "half After(half x)"), source.replace("return Forward(1);", "return Forward(1;"),
+    source.replace("SCALE 2", "SCALE 3"), source, source, source, source,
+    source.replace("float After(float x)", "#pragma target 5.0\nfloat After(float x)")].entries()) {
+    if (i === 6) disk.set(local, "half Forward(half x) { return x; }");
+    if (i === 7) { disk.delete(local); live.removeDocument(local); }
+    if (i === 8) { disk.set(common, shared.replace("missing", "unused")); live.removeDocument(common); }
+    const keywords = i === 9 ? ["DETAIL", "@platform:vulkan-windows"] : [];
+    const pos = shader.lastIndexOf("Forward(") + 1;
+    live.setDocument(fileId, shader);
+    const dependencies = new Set<string>();
+    const analyzed = await live.analyze(fileId, 9, { keywords, dependencies });
+    const a = analyzed!.services;
+    const expectedDependencies = new Set([fileId]);
+    const resolveInclude = createIncludeResolver({ exists: (id) => {
+      expectedDependencies.add(id);
+      return options.exists(id);
+    } });
+    const profile = splitProfileKeywords(keywords, null);
+    const preprocessed = preprocessUnityPass({
+      file: new SourceFile(fileId, shader),
+      subShaderIndex: 0, passIndex: 0, stage: "fragment",
+      platform: profile.platform ?? DEFAULT_UNITY_PLATFORM, keywords: profile.keywords, settings: profile.settings,
+      resolveInclude,
+      loadFile: (id) => disk.has(id) ? new SourceFile(id, disk.get(id)!) : null,
+    })!;
+    const b = UnitServices.analyze(preprocessed.result, null, { subShader: 0, pass: 0 });
+    const { files, ...output } = a.unit.result;
+    const { files: expectedFiles, ...expected } = b.unit.result;
+    assert.deepEqual([...files].map(([id, file]) => [id, file.text]), [...expectedFiles].map(([id, file]) => [id, file.text]), "files " + i);
+    assert.deepEqual(output, expected, "preprocessing " + i);
+    assert.deepEqual(a.unit.ast, b.unit.ast, "AST " + i);
+    assert.deepEqual(a.unit.bound, b.unit.bound, "bindings " + i);
+    assert.deepEqual(a.unit.macros, b.unit.macros, "macros " + i);
+    assert.deepEqual(a.unit.bodyNames, b.unit.bodyNames, "macro body names " + i);
+    assert.deepEqual(dependencies, expectedDependencies, "include candidates " + i);
+    assert.deepEqual(a.definition(fileId, pos), b.definition(fileId, pos));
+    assert.deepEqual(a.hover(fileId, pos), b.hover(fileId, pos));
+    if (i === 0) original = analyzed;
+    if (i === 1) {
+      const first = original!.services.unit;
+      const representative = (tokens: typeof output.tokens) => tokens.find((token) => token.fileId === builtin && token.text === "Forward");
+      assert.equal(representative(output.tokens), representative(first.result.tokens), "header token reused");
+      assert.equal(a.unit.ast.decls[0], first.ast.decls[0], "header declaration reused");
+      const id = first.bound.globals.get("Forward")![0].id;
+      assert.equal(a.unit.bound.symbols.get(id), first.bound.symbols.get(id), "header binding reused");
+    }
+    if (i === 10) assert.equal(output.finalMacros.get("SHADER_TARGET")?.body[0].text, "50");
+  }
+  assert.ok(original!.services.unit.result.tokens.some((t) => t.fileId === fileId && t.text === "1"));
+});
+
+test("preprocessing resumes without breaking a macro call across an include boundary", async () => {
+  const fileId = "Assets/Cross.hlsl";
+  const header = "Assets/Macro.hlsl";
+  const analyzer = new WorkspaceAnalyzer({ fetchSource: async (id) => id === header ? "#define WRAP(x) x\nWRAP" : null });
+  for (const [operand, expected] of [[1, "1"], [2, "2"]]) {
+    analyzer.setDocument(fileId, `#include "Macro.hlsl"\n(float a = ${operand};)\nfloat b = 0;\n`);
+    const unit = (await analyzer.analyze(fileId))!.services.unit;
+    assert.deepEqual(unit.result.tokens.map((t) => t.text), ["float", "a", "=", expected, ";", "float", "b", "=", "0", ";"]);
   }
 });
 
