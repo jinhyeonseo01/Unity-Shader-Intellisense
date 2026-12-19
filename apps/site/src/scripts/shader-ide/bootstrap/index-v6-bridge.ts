@@ -515,7 +515,7 @@ export async function indexSearchEntries(): Promise<ViewerIndexSymbolEntry[] | n
 }
 
 // ---- workspace (editable) files: the analysis engine in a module worker ----
-const WORKSPACE_FILE_RE = /^Assets\/.*\.(hlsl|hlsli|cginc|shader|compute)$/i;
+const WORKSPACE_FILE_RE = /^Assets\/.*\.(hlsl|hlsli|cginc|shader|compute|urtshader)$/i;
 let worker: Worker | null = null;
 let nextRequestId = 1;
 const pending = new Map<number, (value: unknown) => void>();

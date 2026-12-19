@@ -13,11 +13,10 @@ import { builtInIncludesFolder } from "./unity-editor";
 
 /**
  * The shader sources Unity compiles and includes, the files the server
- * analyzes. Other files an editor may call HLSL (`.fx`, the ray tracing
- * shaders `.raytrace` and `.urtshader`, which Unity compiles with defines and
- * entry points of their own) are in no project.
+ * analyzes. Effect files and hardware ray tracing shaders (`.fx` and
+ * `.raytrace`) have only editor grammar support.
  */
-export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc"];
+export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc", "urtshader"];
 
 /** Whether a path or URI names a shader source (`SOURCE_EXTENSIONS`). */
 export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());

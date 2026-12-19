@@ -11,10 +11,12 @@ import { SourceFile } from "../text/source-file";
 import { preprocessSteps, PreprocessPrefixCache, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
-import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, splitProfileKeywords, standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
+import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
+  standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
 import { finishCooperatively, finishSteps } from "./analysis-steps";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
+import { unifiedComputeSegments } from "./unified-ray-tracing";
 
 export type WorkspaceAnalyzerOptions = {
   fetchSource: (fileId: string) => Promise<string | null>; // package and workspace sources
@@ -198,6 +200,13 @@ export class WorkspaceAnalyzer {
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
       const { platform, settings, keywords } = profileOf(null);
+      if (fileId.toLowerCase().endsWith(".urtshader")) {
+        const unit = await run(preprocessUnityProgramSteps({
+          segments: unifiedComputeSegments(file), minimumTarget: 50, stage: "compute", editorVersion: this.options.editorVersion,
+          platform, settings, keywords, resolveInclude, loadFile: this.load, incremental,
+        }, !!yieldAnalysis));
+        return unit ? { result: unit.result, passName: null, pass: null } : null;
+      }
       const result = await run(preprocessSteps({
         segments: standaloneSegments(file),
         predefined: {

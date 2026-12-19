@@ -98,7 +98,7 @@ export function resolveUnityPlatform(id: UnityPlatformId | undefined): string {
   return MEASURED.platforms[resolved] ? resolved : DEFAULT_UNITY_PLATFORM;
 }
 
-export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry";
+export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" | "compute";
 
 // The editor the defines were measured with, which is the editor the package
 // sources come from (Packages/UNITY_PACKAGE_SOURCE.json; `pnpm check:unity-defines`
@@ -246,7 +246,8 @@ export function unityPredefines(options: { platform?: UnityPlatformId; stage?: U
     ...MEASURED.previousPlatformDefines[version]?.[id],
     ...settingDefines(platform, options.settings),
     ...targetDefines(platform, shaderTarget),
-    ...Object.fromEntries((MEASURED.stageDefines[stage] ?? []).map((n) => [n, "1"])),
+    ...Object.fromEntries((stage === "compute" ? ["SHADER_STAGE_COMPUTE"] : MEASURED.stageDefines[stage] ?? [])
+      .map((name) => [name, "1"])),
     SHADER_TARGET: String(shaderTarget),
     UNITY_VERSION: unityVersionDefine(version),
   };
@@ -522,8 +523,21 @@ export function* preprocessUnityPassSteps(input: PassUnitInput, interruptible = 
   const structure = input.structure ?? parseShaderLab(input.file);
   const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex);
   if (!segments) return null;
+  return yield* preprocessUnityProgramSteps({ ...input, segments }, interruptible);
+}
+
+type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex"> & {
+  segments: Segment[];
+  minimumTarget?: number;
+};
+
+/** A Unity shader program assembled from source segments with their own coordinates. */
+export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interruptible = true):
+  Generator<void, { result: PreprocessResult; facts: PragmaFacts }> {
+  const { segments, minimumTarget = 25 } = input;
   const base = (shaderTarget: number): Record<string, string> => ({
-    ...unityPredefines({ platform: input.platform, stage: input.stage, shaderTarget, settings: input.settings, editorVersion: input.editorVersion }),
+    ...unityPredefines({ platform: input.platform, stage: input.stage, shaderTarget: Math.max(shaderTarget, minimumTarget),
+      settings: input.settings, editorVersion: input.editorVersion }),
     ...Object.fromEntries(input.keywords.filter((k) => NAMED_DEFINE_SET.has(k)).map((k) => [k, "1"])),
     ...(input.extraDefines ?? {}),
   });

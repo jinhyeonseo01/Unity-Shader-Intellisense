@@ -5,6 +5,7 @@ import { includeDirectoryEntries } from "../src/language-service/include-complet
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
 import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
+import { COMPUTE_RAYGEN_HEADER } from "../src/unit/unified-ray-tracing";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
 const SHADER = [
@@ -110,6 +111,26 @@ test("call hierarchy groups resolved calls and folds nested conditionals in sour
   assert.deepEqual(incoming?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Read", 2]]);
   assert.deepEqual(await ls.foldingRanges(LIB_ID, noProfile),
     [{ startLine: 2, endLine: 7 }, { startLine: 3, endLine: 4 }, { startLine: 5, endLine: 6 }]);
+});
+
+test("a unified ray tracing shader uses the compute branch, user source and kernel include in order", async () => {
+  const header = "#pragma kernel Main\n[numthreads(1, 1, 1)] void Main() { UserEntry(); }";
+  const { service: ls } = service({ [COMPUTE_RAYGEN_HEADER]: { text: header, context: { kind: "unhosted" } } });
+  const id = "Assets/Unified.urtshader";
+  const text = [
+    "#if defined(UNIFIED_RT_BACKEND_COMPUTE) && defined(SHADER_STAGE_COMPUTE) && !defined(SHADER_STAGE_FRAGMENT)",
+    "void UserEntry() {}", "#else", "void HardwareOnly() {}", "#endif", "void Caller() { UserEntry(); }",
+  ].join("\n");
+  ls.setDocument(id, text, 1);
+  const read = await ls.unitFiles(id, noProfile);
+  assert.ok(read?.files.includes(COMPUTE_RAYGEN_HEADER));
+  assert.deepEqual(read?.unresolved, []);
+  assert.deepEqual(await ls.definition(id, at(text, 6, "UserEntry"), noProfile),
+    [{ fileId: id, line: 2, col: 6, length: 9 }]);
+  const incoming = await ls.callHierarchy(id, at(text, 2, "UserEntry"), noProfile, "incoming");
+  assert.deepEqual(incoming?.edges.map(({ node }) => node.name).sort(), ["Caller", "Main"]);
+  const view = await ls.fileView(id, noProfile);
+  assert.deepEqual(view?.diagnostics, []);
 });
 
 test("completion recognizes directives, Unity pragmas and declared condition keywords", async () => {

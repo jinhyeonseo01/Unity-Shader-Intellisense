@@ -139,6 +139,17 @@ test("rename, function folding and call hierarchy use the active unit in VS Code
   assert.deepEqual(callers.map(({ from, fromRanges }) => [from.name, fromRanges.length]), [["Entry", 1]]);
 });
 
+test("unified ray tracing shader navigation uses the compute branch and original source positions", async () => {
+  await activateExtension();
+  const uri = projectFile("Assets", "Shaders", "Unified.urtshader");
+  await writeText(uri, [
+    "#ifdef UNIFIED_RT_BACKEND_COMPUTE", "float ComputeValue() { return 1; }", "#else",
+    "float HardwareValue() { return 2; }", "#endif", "float Current() { return ComputeValue(); }",
+  ].join("\n"));
+  const doc = await vscode.workspace.openTextDocument(uri);
+  assert.deepEqual(await definitions(doc, at(doc, "ComputeValue", 1)), [uri.fsPath + ":2"]);
+});
+
 test("signature help shows the overloads of the call around the cursor", async () => {
   const { shader } = await openFeatures();
   const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(

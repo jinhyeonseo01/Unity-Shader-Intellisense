@@ -5,7 +5,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 ## 1. 프로세스와 메시지
 
 - 확장(`apps/vscode/src/extension.ts`)은 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
-- 언어는 VS Code에 원래 있는 것을 쓰고 새로 등록하지 않는다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`는 `hlsl`, `.shader`는 `shaderlab`이다. 레이 트레이싱 셰이더 `.raytrace`·`.urtshader`는 확장이 내장 `hlsl` 언어에 확장자를 더해(`contributes.languages`) HLSL로 칠한다. 서버는 이 둘을 분석하지 않는다(§3.3).
+- 확장은 VS Code 내장 언어 ID를 사용한다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`와 `.urtshader`는 HLSL로 분석하고, `.shader`는 ShaderLab과 HLSL을 분석한다. `.raytrace`는 확장이 내장 `hlsl` 언어에 추가해 문법 색을 표시한다(§3.3).
 - 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의·선언 이동, 호버, 완성, 시그니처 도움말, 아웃라인, 시맨틱 토큰을 답하고, 열린 문서의 진단과 비활성 코드를 보낸다(§4).
 - LSP 밖 메시지는 `src/protocol.ts`에 있다. 이름과 타입만 있고, 확장도 이 모듈을 가져다 쓴다.
 
@@ -164,8 +164,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 열린 문서면 버퍼가 우선이므로 아무것도 하지 않는다.
   - 엔진은 바뀐 파일에 의존하는 분석과 호스트 후보 목록만 버린다. 이미 읽은 파일과 include를 찾을 때 확인한 경로를 함께 추적한다.
 - 다른 확장자의 include 파일, 작업 폴더 밖의 파일(에디터 폴더, 프로젝트 밖 local 패키지)은 디스크 변경을 보지 못한다.
-- 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)의 문서만 분석한다. 편집기가 HLSL로 여는 다른 파일(`.fx`, `.raytrace`, `.urtshader`)은 어느 프로젝트에도 들지 않아 기능과 진단이 없다.
-  - 두 레이 트레이싱 형식은 구문은 HLSL이지만 Unity가 다르게 컴파일한다. `.urtshader`는 Core의 임포터가 같은 소스를 컴퓨트 방식(`UNIFIED_RT_BACKEND_COMPUTE`, `#pragma kernel`)과 하드웨어 방식(`UNIFIED_RT_BACKEND_HARDWARE`, `[shader("raygeneration")]`)으로 감싸 두 번 컴파일한다. `.raytrace`(HDRP)는 DXR 내장 함수와 타입(`TraceRay`, `RayDesc`, `SV_RayPayload` 등)을 쓰는데 엔진이 아직 모른다.
+- 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)만 분석한다. `.fx`와 `.raytrace`에는 편집기의 HLSL 문법을 적용한다.
+  - `.urtshader`는 Core 임포터의 컴퓨트 템플릿을 따른다. `UNIFIED_RT_BACKEND_COMPUTE`를 정의하고 원본 뒤에 `ComputeRaygenShader.hlsl`을 `#include_with_pragmas`로 붙인다. 생성한 앞뒤 코드는 별도 소스로 유지해 원본 위치와 include 무효화의 기준을 보존한다. 하드웨어 백엔드와 `.raytrace`는 DXR 분석을 도입한 뒤 지원한다.
   - 그대로 분석하면 감싸는 define과 DXR 이름이 없어 거짓 진단이 나오므로, 분석을 붙일 때까지 색만 준다.
 - 분석은 질문이 올 때, 그리고 진단과 비활성 코드를 보낼 때 한다. 바뀐 파일이 닿는 열린 문서만 다시 분석해 보낸다(§4.4).
 - 같은 Pass와 프로필의 동시 요청은 분석을 공유한다. 문서를 닫거나 편집 뒤 파일 뷰를 만들면 열린 문서와 캐시에서 더 이상 쓰지 않는 원문을 정리한다(`ANALYSIS_AND_INDEX.md` §2).
@@ -320,7 +320,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
     - 진단이 헤더 편집, 호스트 셰이더 편집, 셰이더가 읽는 패키지 파일의 디스크 변경을 따라가기
     - 선언을 못 찾은 이름의 심각도가 `unityShader.diagnostics.unresolved`를 따르기
     - VS Code가 내장 문법 대신 확장의 문법으로 ShaderLab과 프로그램 블록의 HLSL을 칠하기(`_workbench.captureSyntaxTokens`로 내장 문법에 없는 스코프 셋 확인)
-    - `.raytrace`·`.urtshader`가 `hlsl`로 열려 칠해지기(분석이 없는 것은 서버 단위 시험)
+    - 두 레이 트레이싱 확장자가 `hlsl`로 열리는 것을 확인한다. `.urtshader`의 컴퓨트 분기는 엔진 시험과 Core 패키지 표본(`pnpm check:urtshader`)에서 확인한다.
     - ShaderLab에서 `{`가 저절로 닫히고, 그 사이 Enter가 들여쓰기
   - 시험마다 확장을 직접 켜므로 앞 시험에 기대지 않는다.
 - 문법 검사(`apps/vscode/scripts/check-grammars.mjs`): build가 쓴 문법 JSON을 VS Code가 쓰는 토큰화기(`vscode-textmate`, `vscode-oniguruma`, 1.91에 든 버전과 같은 9.0.0·1.7.0, 개발 의존성)로 읽는다.

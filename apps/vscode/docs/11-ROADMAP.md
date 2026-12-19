@@ -58,7 +58,7 @@
 | 2e. 문맥별 자동 완성 구현 완료. 시맨틱, 지시문, include 경로, pragma 인자, ShaderLab, 스니펫 | 08 §2.2, 07 §5 | 완료 | 문맥별 엔진 시험과 VS Code e2e 통과. 표본 200곳의 완성 p95 2.9 ms. [검증 기록](../../../docs/reviews/completion-stage-2e-2026-12-20.md) |
 | 2f. ShaderLab 진단과 호버, ShaderLab 블록 접기 구현 | 08 §4.2, §8, 07 §5, §6 | 구현 | `SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`, `SL_PROPERTY_DEFAULT` 및 닫힌 CST 블록 범위를 검사한다. Unity 대조와 일반 회귀 시험은 이번 묶음에서 한 번에 실행한다. |
 | 2g. 범위를 확정할 수 있는 이름 바꾸기, ShaderLab·조건부 분기·함수 접기, 현재 분석 단위의 호출 계층 구현 | 08 §1, §5.3, 06 §4 | 구현 | 가려진 이름과 다른 오버로드 보존, 불확실한 변경 차단, VS Code 요청과 응답 검증. 프로젝트 전체 변경은 3h, 셰이더와 Pass 이름은 3i에서 진행한다. |
-| 2h. 레이 트레이싱 셰이더 분석(지금은 색만): `.urtshader`는 Core 임포터처럼 소스를 컴퓨트 방식(`UNIFIED_RT_BACKEND_COMPUTE` + `ComputeRaygenShader.hlsl`)과 하드웨어 방식으로 감싸 Pass처럼 두고 컴퓨트 방식을 기본 보기로 분석한다. `.raytrace`와 하드웨어 방식은 DXR 내장 함수·타입·semantic(`TraceRay`, `RayDesc`, `DispatchRaysIndex`, `ReportHit`, `SV_RayPayload` 등)을 엔진에 넣은 뒤 | 03 §7, 04 §5 | 200~400줄(컴퓨트 방식), DXR 표는 따로 | Core의 `.urtshader` 19개를 열면 error 진단 0, 정의 이동 표본이 맞다. DXR 뒤에는 HDRP의 `.raytrace` 12개도 |
+| 2h. `.urtshader` 컴퓨트 분석을 먼저 구현. Unity Core 임포터의 compute define, 원본 소스, raygen 커널 include 순서로 분석한다. 하드웨어 백엔드와 `.raytrace`는 DXR 함수·타입·시맨틱 도입 뒤에 진행한다. | 03 §7, 04 §5 | 컴퓨트 구현 | 설치된 Core의 `.urtshader`를 검사하고 컴퓨트 분기의 정의 이동을 대조한다(`pnpm check:urtshader`). |
 
 2b는 전처리기, 파서, 바인더 순서로 증분 분석을 도입했다(06 §3.2). 2c에서 스냅숏 메모리 상한과 취소를, 2d에서 커서 프로필을 연결했다. 2e의 자동 완성 범위와 편집 위치는 08 §2.2에 정리했다. 2f는 이때 추가한 ShaderLab 후보 표를 활용한다. 2g와 2h는 독립적으로 진행할 수 있다.
 
