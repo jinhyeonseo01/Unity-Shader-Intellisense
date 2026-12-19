@@ -4,7 +4,7 @@
 // which defines FEATURE_SCALE before the include.
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
-import { activateExtension, colorsHeader, featuresHeader, featuresShader } from "./extension";
+import { activateExtension, colorsHeader, featuresHeader, featuresShader, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 /** The shader and its header open, the shader first so that the header has its host. */
@@ -84,6 +84,33 @@ test("signature help shows the overloads of the call around the cursor", async (
   assert.deepEqual(help.signatures.map((signature) => signature.label).sort(), ["float Scale(float value)", "float3 Scale(float3 value)"]);
   assert.equal(help.signatures[help.activeSignature].label, "float Scale(float value)");
   assert.equal(help.activeParameter, 0);
+});
+
+test("editing inactive code offers hover, completion and signatures in a cursor profile", async () => {
+  await activateExtension();
+  const uri = projectFile("Assets", "Shaders", "CursorProfile.shader");
+  await writeText(uri, [
+    'Shader "Test/CursorProfile" { SubShader { Pass { HLSLPROGRAM',
+    "#pragma shader_feature_local _ _NORMALMAP",
+    "#if defined(_NORMALMAP)",
+    "float DotNormal(float value) { return value; }",
+    "float4 frag() : SV_Target { return DotNormal(1); }",
+    "#endif",
+    "ENDHLSL } } }",
+  ].join("\n"));
+  const shader = await vscode.workspace.openTextDocument(uri);
+  const position = at(shader, "DotNormal(1)");
+  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, position);
+  const markdown = hovers.flatMap((entry) => entry.contents.map((content) => typeof content === "string" ? content : content.value)).join("\n");
+  assert.match(markdown, /float DotNormal\(float value\)/);
+  assert.match(markdown, /\+_NORMALMAP/);
+  const completion = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
+  assert.ok(completion.items.some((item) => item.label === "DotNormal"));
+  const signature = await vscode.commands.executeCommand<vscode.SignatureHelp>(
+    "vscode.executeSignatureHelpProvider", uri, at(shader, "DotNormal(1)", 0, "DotNormal(".length), "(",
+  );
+  assert.equal(signature.signatures[0].label, "float DotNormal(float value)");
+  assert.deepEqual(await definitions(shader, position), []);
 });
 
 test("the outline nests a shader's declarations in its SubShader and pass, and lists a header's", async () => {

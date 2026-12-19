@@ -111,19 +111,21 @@ export function createMonacoProviderRegistry(
             const defined = indexedHover.location ? `${indexedHover.location.fileId}:${indexedHover.location.line}` : "";
             const overloads = indexedHover.overloads ?? [];
             const many = overloads.length > 1;
+            const activation = indexedHover.activationKeywords ?? [];
             // The title and the overloads in the hover code language, which colors the analyzer's type spans as types.
             setHoverCodeTypes([indexedHover, ...overloads].map((l) => ({ text: l.title, types: l.titleTypes })));
             const code = (lines: Array<Pick<CoreHover, "title">>) => ({ value: `\`\`\`${HOVER_CODE_LANGUAGE}\n${lines.map((l) => l.title).join("\n")}\n\`\`\`` });
             const hover: languages.Hover = {
               contents: [
+                ...(activation.length ? [{ value: activation.map((keyword) => `\`+${keyword}\``).join(" ") }] : []),
                 code([indexedHover]),
                 ...(indexedHover.doc ? [{ value: commentMarkdown(indexedHover.doc) }] : []),
-                indexedHover.location
+                ...(indexedHover.kind === "condition" ? [] : [indexedHover.location && !activation.length
                   ? {
                     value: `${indexedHover.kind} · [\`${defined}\`](command:${HOVER_GO_TO_DEFINITION_COMMAND_ID}?${encodeURIComponent(JSON.stringify([position.lineNumber, position.column]))})`,
                     isTrusted: { enabledCommands: [HOVER_GO_TO_DEFINITION_COMMAND_ID] },
                   }
-                  : { value: `${indexedHover.kind} · \`${defined}\`` },
+                  : { value: defined ? `${indexedHover.kind} · \`${defined}\`` : indexedHover.kind }]),
                 ...(many ? [{ value: `*${getViewerText(state.locale, "hover.overloads", { count: String(overloads.length) })}*` }] : []),
                 ...(many && level > 0 ? [code(overloads)] : []),
                 ...(indexedHover.off ? [{ value: `*${getViewerText(state.locale, "hover.macroOff")}*` }] : []),

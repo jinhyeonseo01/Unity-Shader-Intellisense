@@ -9,6 +9,8 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 
 Unity 著色器會針對每一種關鍵字組合分別編譯。像 `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE` 這樣宣告的關鍵字是否開啟，決定了哪些 `#if` 區塊參與編譯、哪些被拿掉。IDE 用你選擇的關鍵字求值 `#if`，並 **把不會編譯的區塊淡化**。跳至定義和滑鼠懸停也會跟隨開啟的分支。
 
+在工作區中，懸停提示、自動完成和簽章說明可以為游標所在的非作用中行暫時啟用一組關鍵字。懸停提示會以 `+` 標示暫時加入的關鍵字。程式碼淡化和移至定義仍遵循分析器中選取的設定。
+
 [![在目前關鍵字下不會編譯的 #if 區塊被淡化](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 選擇這些關鍵字的地方就是 **分析器**。

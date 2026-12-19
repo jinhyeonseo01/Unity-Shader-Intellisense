@@ -25,6 +25,7 @@ import { completionsAt, type CompletionItem } from "./completion";
 import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
+import { cursorProfiles, lineIsInactive } from "./cursor-profile";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
 export type Position = { line: number; col: number };
@@ -33,7 +34,7 @@ export type FileLocation = { fileId: string; line: number; col: number; length: 
 /** The profile a query is answered under: selected keywords, and the host pass of a header (for a .shader: the pass its shared code shows as). */
 export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | null };
 
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[] };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**
@@ -141,23 +142,48 @@ export class LanguageService {
     return { locations: this.positions(unit, unit.references(fileId, offset)), unitFiles: [...unit.unit.result.files.keys()] };
   }
 
-  async hover(fileId: string, at: Position, profile: QueryProfile): Promise<HoverAnswer | null> {
-    const unit = await this.unitAt(fileId, at.line, profile);
+  async hover(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {
+    const { unit, condition, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
-    if (!unit || offset === null) return null;
+    if (!unit || offset === null || !current()) return null;
     const h = unit.hover(fileId, offset);
-    return h ? { ...h, location: h.location ? this.position(unit, h.location) : null } : null;
+    if (h) return { ...h, location: h.location ? this.position(unit, h.location) : null,
+      ...(keywords?.length ? { activationKeywords: keywords } : {}) };
+    return condition ? { title: condition, titleTypes: [], kind: "condition", location: null, type: null } : null;
   }
 
-  async signatureHelp(fileId: string, at: Position, profile: QueryProfile): Promise<SignatureHelp | null> {
-    const unit = await this.unitAt(fileId, at.line, profile);
+  async signatureHelp(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<SignatureHelp | null> {
+    const { unit, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
-    return unit && offset !== null ? signatureHelp(unit, fileId, offset) : null;
+    return unit && offset !== null && keywords !== null && current() ? signatureHelp(unit, fileId, offset) : null;
   }
 
-  async completion(fileId: string, at: Position, profile: QueryProfile): Promise<CompletionItem[]> {
-    const unit = await this.unitAt(fileId, at.line, profile);
-    return unit ? completionsAt(unit, fileId, at.line, at.col) : [];
+  async completion(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<CompletionItem[]> {
+    const { unit, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
+    return unit && keywords !== null && current() ? completionsAt(unit, fileId, at.line, at.col) : [];
+  }
+
+  /** Additional keywords for the current line, or null when the search did not activate it. */
+  async requiredKeywords(fileId: string, at: Position, profile: QueryProfile): Promise<string[] | null> {
+    return (await this.cursorUnit(fileId, at.line, profile, () => true)).keywords;
+  }
+
+  private async cursorUnit(fileId: string, line: number, profile: QueryProfile, current: () => boolean):
+    Promise<{ unit: UnitServices | null; condition: string | null; keywords: string[] | null }> {
+    const unit = await this.unitAt(fileId, line, profile);
+    const file = unit?.unit.result.files.get(fileId);
+    if (!unit || !file || !current()) return { unit: null, condition: null, keywords: null };
+    if (!lineIsInactive(unit, fileId, line)) return { unit, condition: null, keywords: [] };
+    const { condition, combinations } = cursorProfiles(unit, file, line, profile.keywords);
+    for (const keywords of combinations) {
+      if (!current()) break;
+      const alternate = await this.unitAt(fileId, line, { ...profile, keywords: [...profile.keywords, ...keywords] });
+      if (!current()) break;
+      if (alternate?.unit.result.files.get(fileId) !== file
+        || alternate.unit.pass?.subShader !== unit.unit.pass?.subShader || alternate.unit.pass?.pass !== unit.unit.pass?.pass) continue;
+      if (!lineIsInactive(alternate, fileId, line)) return { unit: alternate, condition, keywords };
+    }
+    return { unit, condition: condition || unit.inactiveCondition(fileId, line, file), keywords: null };
   }
 
   // ---- whole-file queries ----

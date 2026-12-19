@@ -31,8 +31,8 @@ export const COMPLETION_TRIGGERS = ["."];
 
 // The engine leaves out only names whose letters do not appear in order, so
 // the editor's own matching of further typing finds everything it would.
-export async function completion(context: DocumentContext, position: Position): Promise<CompletionItem[]> {
-  const items = await context.service.completion(context.fileId, enginePosition(position), context.profile);
+export async function completion(context: DocumentContext, position: Position, current?: () => boolean): Promise<CompletionItem[]> {
+  const items = await context.service.completion(context.fileId, enginePosition(position), context.profile, current);
   return items.map((item) => ({
     label: item.label,
     kind: KINDS[item.kind] ?? CompletionItemKind.Text,
@@ -43,8 +43,8 @@ export async function completion(context: DocumentContext, position: Position): 
 
 export const SIGNATURE_TRIGGERS = ["(", ","];
 
-export async function signatureHelp(context: DocumentContext, position: Position): Promise<SignatureHelp | null> {
-  const help = await context.service.signatureHelp(context.fileId, enginePosition(position), context.profile);
+export async function signatureHelp(context: DocumentContext, position: Position, current?: () => boolean): Promise<SignatureHelp | null> {
+  const help = await context.service.signatureHelp(context.fileId, enginePosition(position), context.profile, current);
   if (!help || help.signatures.length === 0) return null;
   return {
     activeSignature: help.activeSignature,

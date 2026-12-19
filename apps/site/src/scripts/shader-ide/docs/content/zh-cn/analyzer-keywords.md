@@ -9,6 +9,8 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 
 Unity 着色器会针对每一种关键字组合分别编译。像 `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE` 这样声明的关键字是否开启，决定了哪些 `#if` 块参与编译、哪些被去掉。IDE 用你选择的关键字求值 `#if`，并 **把不会编译的块变淡**。跳转到定义和悬停也跟随开启的分支。
 
+在工作区中，悬停提示、自动补全和签名帮助可以为光标所在的非活动行临时启用一组关键字。悬停提示用 `+` 标出临时添加的关键字。代码变暗和跳转到定义仍遵循分析器中选择的配置。
+
 [![在当前关键字下不会编译的 #if 块变淡](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 选择这些关键字的地方就是 **分析器**。

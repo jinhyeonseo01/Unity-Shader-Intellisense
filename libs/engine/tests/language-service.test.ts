@@ -45,6 +45,45 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("cursor queries confirm the smallest declared keyword combination without changing the view", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Keywords" { SubShader { Pass { Name "ForwardLit" HLSLPROGRAM',
+    "#pragma shader_feature_local _ NORMAL",
+    "#pragma multi_compile_local _ DETAIL OTHER",
+    "float4 frag() : SV_Target {",
+    "#if defined(NORMAL)",
+    "#if defined(DETAIL)",
+    "float branchValue = sin(0.5);",
+    "return branchValue;",
+    "#endif",
+    "#endif",
+    "#if defined(UNDECLARED)",
+    "return never;",
+    "#endif",
+    "return 0;",
+    "}",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const view = await ls.fileView(SHADER_ID, noProfile);
+  const branch = at(shader, 8, "branchValue");
+  assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, noProfile), ["DETAIL", "NORMAL"]);
+  const hovered = await ls.hover(SHADER_ID, branch, noProfile);
+  assert.equal(hovered?.title, "float branchValue");
+  assert.deepEqual(hovered?.activationKeywords, ["DETAIL", "NORMAL"]);
+  assert.ok((await ls.completion(SHADER_ID, { ...branch, col: branch.col + 4 }, noProfile)).some((item) => item.label === "branchValue"));
+  assert.ok((await ls.signatureHelp(SHADER_ID, { line: 7, col: at(shader, 7, "sin(").col + 4 }, noProfile))?.signatures.length);
+  assert.deepEqual(await ls.definition(SHADER_ID, branch, noProfile), []);
+  assert.deepEqual(await ls.fileView(SHADER_ID, noProfile), view);
+  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER"], host: null }), null);
+  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@forward"], host: null }), null);
+  assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@gbuffer"], host: null }), ["DETAIL", "NORMAL"]);
+  const never = at(shader, 12, "never");
+  assert.equal(await ls.requiredKeywords(SHADER_ID, never, noProfile), null);
+  assert.equal((await ls.hover(SHADER_ID, never, noProfile))?.title, "#if defined(UNDECLARED)");
+});
+
 test("editing a header stops an obsolete analysis between phases", async () => {
   let entered!: () => void;
   let resume!: () => void;

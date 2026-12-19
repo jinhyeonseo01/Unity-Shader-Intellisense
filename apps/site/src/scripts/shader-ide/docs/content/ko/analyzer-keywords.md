@@ -9,6 +9,8 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 
 Unity 셰이더는 같은 소스가 키워드 조합마다 다르게 컴파일됩니다. `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE`처럼 선언된 키워드가 켜졌는지에 따라 `#if` 구간이 들어가거나 빠집니다. IDE는 지금 고른 키워드로 `#if`를 계산해 **컴파일되지 않는 구간을 흐리게** 보이고, 정의 이동과 호버도 켜진 쪽을 기준으로 합니다.
 
+워크스페이스에서 커서가 비활성 줄에 있으면 호버·자동 완성·시그니처 도움말은 그 줄을 켤 수 있는 임시 키워드 조합을 사용합니다. 호버에는 추가한 키워드 앞에 `+`가 붙습니다. 비활성 흐리기와 정의 이동은 분석기에서 선택한 프로필을 따릅니다.
+
 [![현재 키워드로 컴파일되지 않는 #if 구간이 흐리게 보인다](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 이 키워드 설정을 고르는 곳이 **분석기**입니다.
