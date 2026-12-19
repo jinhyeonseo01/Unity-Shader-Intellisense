@@ -43,7 +43,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
      - `Library`, `Temp`, `Logs`, `obj`, `UserSettings`, `node_modules`와 `.`으로 시작하는 폴더는 건너뛴다.
      - 찾은 프로젝트의 안쪽은 더 찾지 않는다.
 - 여러 워크스페이스 폴더가 같은 프로젝트를 가리키면 한 번만 넣는다. 프로젝트가 없으면 빈 목록이다.
-- 에디터 버전은 `ProjectVersion.txt`의 `m_EditorVersion`이다(예: `6000.7.0f1`).
+- 에디터 버전은 `ProjectVersion.txt`의 `m_EditorVersion`이다. 이 버전으로 `UNITY_VERSION`을 정한다. 에디터를 못 찾거나 설정으로 다른 설치 경로를 지정해도 프로젝트의 버전은 바뀌지 않는다.
 
 ### 2.2 에디터 (`unity-editor.ts`)
 
@@ -321,7 +321,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `Packages/`와 fixture의 셰이더·헤더 602개(약 12만 줄)가 모두 바깥 상태로 끝나는지(열린 규칙이 남지 않는지). 1.5초쯤 걸린다.
   - e2e는 VS Code가 이 문법을 쓰는지만 본다. 내부 명령이라 VS Code를 올릴 때 깨질 수 있는 부분을 줄였다.
 - `pnpm verify:vscode`는 test:server → build → 문법 검사 → package → e2e 순서로 돌고, `pnpm verify`의 마지막 단계다.
-- 표본과 측정(`tools/checks/build-server-review-sample.mjs`, `pnpm review:server-sample`): 서버의 `ProjectAnalyses`와 기능 함수를 LSP 전송 없이 불러 디스크의 Unity 프로젝트에서 잰다. `pnpm verify`에는 들지 않는다. 오라클 프로젝트의 `Library/PackageCache`에 URP가 있어야 하기 때문이다.
+- 표본과 측정(`tools/checks/build-server-review-sample.mjs`, `pnpm review:server-sample`): 서버의 `ProjectAnalyses`와 기능 함수를 LSP 전송 없이 불러 디스크의 Unity 프로젝트에서 잰다. `pnpm verify`에는 들지 않는다. 오라클 프로젝트의 `Library/PackageCache`에 URP가 있어야 한다. 해당 버전 에디터의 `CGIncludes/UnityCG.cginc`를 찾지 못하면 내장 타입을 잘못 진단하므로 측정을 시작하지 않는다.
   - 정의 이동 표본: 오라클 프로젝트에서 연 URP 셰이더 다섯(Lit, SimpleLit, Unlit, ComplexLit, TerrainLit)과 fixture의 셰이더를 각자 새 서버 상태에서 열고, 그 분석이 읽는 파일도 모두 문서로 연다. 시맨틱 토큰이 붙은 이름과 선언을 못 찾은 이름에서 seed로 200곳을 골라 정의 이동, 호버, 완성을 부르고 판정 열이 빈 검토 표(`docs/reviews/server-definition-sample-<날짜>.md`)를 쓴다.
   - 시간: Lit.shader의 첫 뷰, 첫 정의 이동, 편집 뒤 뷰, 표본 위치의 정의 이동·호버·완성
   - render pipeline과 Shader Graph 패키지의 `.shader`를 하나씩 열어 error 진단을 센다.

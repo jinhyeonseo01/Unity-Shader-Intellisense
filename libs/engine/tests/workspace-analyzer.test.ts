@@ -57,6 +57,28 @@ test("workspace .shader: include closure fetched on demand, cross-file navigatio
   assert.equal(s.hover("<WS>/MyLit.shader", offset(15, "color"))?.title.startsWith("half3 color"), true);
 });
 
+test("the project editor sets UNITY_VERSION for passes and standalone files", async () => {
+  for (const [editorVersion, expected] of [["6000.7.0f1", "60070000"], ["6000.7.1f1", "60070001"]]) {
+    const analyzer = new WorkspaceAnalyzer({ fetchSource, editorVersion });
+    const source = "#if UNITY_VERSION == " + expected + "\nfloat match;\n#endif";
+    analyzer.setDocument("Assets/A.hlsl", source);
+    analyzer.setDocument("Assets/A.shader", 'Shader "A" { SubShader { Pass { HLSLPROGRAM\n' + source + "\nENDHLSL } } }");
+    for (const id of ["Assets/A.hlsl", "Assets/A.shader"]) {
+      const unit = await analyzer.analyze(id);
+      assert.ok(unit?.services.unit.result.tokens.some((token) => token.text === "match"), editorVersion + " " + id);
+    }
+  }
+});
+
+test("a patch update preserves the previous project's platform defines", async () => {
+  for (const [editorVersion, wave64] of [["6000.7.0f1", true], ["6000.7.1f1", false], ["6000.7.2f1", false]] as const) {
+    const analyzer = new WorkspaceAnalyzer({ fetchSource, editorVersion, platform: "ps5" });
+    analyzer.setDocument("Assets/A.hlsl", "#if UNITY_PLATFORM_SUPPORTS_WAVE_64\nfloat wave;\n#endif");
+    const unit = await analyzer.analyze("Assets/A.hlsl");
+    assert.equal(unit?.services.unit.result.tokens.some((token) => token.text === "wave"), wave64, editorVersion);
+  }
+});
+
 test("workspace edits re-analyze from the live text", async () => {
   const analyzer = new WorkspaceAnalyzer({ fetchSource });
   analyzer.setDocument("<WS>/Helper.hlsl", "#define SCALE 2\nfloat Twice(float x) { return x * SCALE; }\nfloat y = Twice(1);\n");

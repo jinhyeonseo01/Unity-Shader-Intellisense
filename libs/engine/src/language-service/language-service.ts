@@ -50,6 +50,8 @@ export type AnalysisHostAnswer = { indexShader: string; shader: string; choices:
 
 /** The project's files (documents always exist), and what the index knows of its packages. */
 export type LanguageServiceHost = ProjectHost & {
+  /** The project's editor version. The site uses the version of its source packages. */
+  editorVersion?: string;
   /** Macro declaration sites of the package sources, the table the index was built with. Read at each analysis. */
   declarations(): MacroDeclarationTable | null;
   /** The analysis context of a package file's index unit; null for a file the index does not know. */
@@ -79,6 +81,7 @@ export class LanguageService {
   constructor(host: LanguageServiceHost) {
     this.host = host;
     this.analyzer = new WorkspaceAnalyzer({
+      editorVersion: host.editorVersion,
       declarations: () => host.declarations(),
       exists: (fileId) => this.documents.has(fileId) || host.exists(fileId),
       fetchSource: (fileId) => host.fetchSource(fileId),

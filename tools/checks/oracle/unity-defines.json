@@ -1,9 +1,16 @@
 {
   "schema": 1,
-  "unityVersion": "6000.7.0f1",
-  "unityVersionDefine": "60070000",
-  "exportedAt": "2026-12-15T05:00:44.4579686Z",
-  "extraExportedAt": "2026-12-15T05:08:26.2413521Z",
+  "unityVersion": "6000.7.1f1",
+  "unityVersionDefine": "60070001",
+  "previousPlatformDefines": {
+    "6000.7.0": {
+      "ps5": {
+        "UNITY_PLATFORM_SUPPORTS_WAVE_64": "1"
+      }
+    }
+  },
+  "exportedAt": "2026-12-18T23:44:24.6147930Z",
+  "extraExportedAt": "2026-12-18T23:51:34.2458688Z",
   "note": "Measured with tools/oracle DefineProbe.cs (PreprocessVariant; source \"preprocess\") and DefineProbeExtra.cs (compiled programs, source \"compile\"; editor BuiltinShaderDefine sets for the \"inferred\" platforms). base = Default pass, vertex program, shader target 2.5, without target, stage and setting defines.",
   "stageDefines": {
     "vertex": [
@@ -3131,7 +3138,6 @@
         "UNITY_LIGHT_PROBE_PROXY_VOLUME",
         "UNITY_PBS_USE_BRDF1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH",
-        "UNITY_PLATFORM_SUPPORTS_WAVE_64",
         "UNITY_SPECCUBE_BLENDING",
         "UNITY_SPECCUBE_BOX_PROJECTION",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS"
@@ -3159,7 +3165,6 @@
         "UNITY_PBS_USE_BRDF1": "1",
         "UNITY_PLATFORM_PS5": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_PLATFORM_SUPPORTS_WAVE_64": "1",
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1"
@@ -4938,7 +4943,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -4980,7 +4985,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5023,7 +5028,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5066,7 +5071,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5112,7 +5117,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5158,7 +5163,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5206,7 +5211,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5254,7 +5259,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5302,7 +5307,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5350,7 +5355,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5398,7 +5403,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5446,7 +5451,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5494,7 +5499,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5543,7 +5548,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5592,7 +5597,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5641,7 +5646,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5690,7 +5695,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5739,7 +5744,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5788,7 +5793,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5837,7 +5842,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5886,7 +5891,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5935,7 +5940,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -5976,7 +5981,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6017,7 +6022,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6059,7 +6064,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6101,7 +6106,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6143,7 +6148,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6185,7 +6190,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6230,7 +6235,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6275,7 +6280,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6320,7 +6325,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6365,7 +6370,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6410,7 +6415,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6448,7 +6453,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6487,7 +6492,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6529,7 +6534,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6574,7 +6579,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6612,7 +6617,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6651,7 +6656,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6693,7 +6698,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6738,7 +6743,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6779,7 +6784,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6820,7 +6825,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6862,7 +6867,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6904,7 +6909,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6946,7 +6951,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -6988,7 +6993,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7033,7 +7038,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7078,7 +7083,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7123,7 +7128,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7168,7 +7173,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7213,7 +7218,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7251,7 +7256,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7290,7 +7295,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7332,7 +7337,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7377,7 +7382,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7417,7 +7422,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7457,7 +7462,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7498,7 +7503,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7539,7 +7544,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7580,7 +7585,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7621,7 +7626,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7665,7 +7670,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7709,7 +7714,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7753,7 +7758,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7797,7 +7802,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7841,7 +7846,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7880,7 +7885,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7920,7 +7925,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -7963,7 +7968,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8009,7 +8014,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_ANDROID": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8048,7 +8053,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8087,7 +8092,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8127,7 +8132,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8167,7 +8172,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8207,7 +8212,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8247,7 +8252,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_IOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8289,7 +8294,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8331,7 +8336,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8374,7 +8379,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8417,7 +8422,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8460,7 +8465,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8503,7 +8508,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8542,7 +8547,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8581,7 +8586,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8621,7 +8626,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8661,7 +8666,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8701,7 +8706,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8741,7 +8746,7 @@
         "UNITY_NO_SCREENSPACE_SHADOWS": "1",
         "UNITY_PBS_USE_BRDF2": "1",
         "UNITY_PLATFORM_TVOS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8782,7 +8787,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8823,7 +8828,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8865,7 +8870,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8907,7 +8912,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8949,7 +8954,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -8991,7 +8996,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9029,7 +9034,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9067,7 +9072,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9106,7 +9111,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9145,7 +9150,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9187,7 +9192,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9229,7 +9234,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9273,7 +9278,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9317,7 +9322,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9361,7 +9366,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9405,7 +9410,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9449,7 +9454,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9493,7 +9498,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9537,7 +9542,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9582,7 +9587,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9627,7 +9632,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9672,7 +9677,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9717,7 +9722,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9762,7 +9767,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9807,7 +9812,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9852,7 +9857,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9897,7 +9902,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9942,7 +9947,7 @@
         "UNITY_PBS_USE_BRDF3": "1",
         "UNITY_PLATFORM_SUPPORTS_DEPTH_FETCH": "1",
         "UNITY_PLATFORM_UWP": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -9980,7 +9985,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -10019,7 +10024,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -10061,7 +10066,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     },
     {
@@ -10106,7 +10111,7 @@
         "UNITY_SPECCUBE_BLENDING": "1",
         "UNITY_SPECCUBE_BOX_PROJECTION": "1",
         "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": "1",
-        "UNITY_VERSION": "60070000"
+        "UNITY_VERSION": "60070001"
       }
     }
   ],

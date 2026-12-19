@@ -23,6 +23,7 @@ export type WorkspaceAnalyzerOptions = {
   // built-in include roots (e.g. `#include "UnityCG.cginc"`).
   exists?: (fileId: string) => boolean;
   platform?: UnityPlatformId;
+  editorVersion?: string;
   keywords?: string[];
   maxRounds?: number;
   // Macro declaration sites of the package sources (macro-declarations.ts):
@@ -133,6 +134,7 @@ export class WorkspaceAnalyzer {
         if (!target) return null;
         const { platform, settings, keywords } = profileOf(target.name);
         const unit = preprocessUnityPass({
+          editorVersion: this.options.editorVersion,
           file, structure, subShaderIndex: target.sub, passIndex: target.pass, platform, stage: "fragment",
           keywords, settings, resolveInclude: this.resolveInclude, loadFile: this.load,
         });
@@ -142,7 +144,7 @@ export class WorkspaceAnalyzer {
       const result = preprocess({
         segments: standaloneSegments(file),
         predefined: {
-          ...standaloneDefines(platform, settings),
+          ...standaloneDefines(platform, settings, this.options.editorVersion),
           ...Object.fromEntries(keywords.map((k) => [k, "1"])),
         },
         resolveInclude: this.resolveInclude,

@@ -451,6 +451,11 @@ function main() {
     schema: 1,
     unityVersion: probe.unityVersion,
     unityVersionDefine: defaultVertex?.UNITY_VERSION ?? null,
+    // Earlier probes share the current tables except for these platform base
+    // defines. The PS5 entry comes from the editor's BuiltinShaderDefine set.
+    previousPlatformDefines: {
+      "6000.7.0": { ps5: { UNITY_PLATFORM_SUPPORTS_WAVE_64: "1" } },
+    },
     exportedAt: probe.exportedAt,
     extraExportedAt: extra?.exportedAt ?? null,
     note: "Measured with tools/oracle DefineProbe.cs (PreprocessVariant; source \"preprocess\") and DefineProbeExtra.cs (compiled programs, source \"compile\"; editor BuiltinShaderDefine sets for the \"inferred\" platforms). base = Default pass, vertex program, shader target 2.5, without target, stage and setting defines.",
@@ -480,6 +485,7 @@ function main() {
     "/* eslint-disable */",
     `export const UNITY_MEASURED_DEFINES = ${JSON.stringify({
       unityVersion: fixture.unityVersion,
+      previousPlatformDefines: fixture.previousPlatformDefines,
       stageDefines,
       implicitKeywords,
       keywordTargetMinimum: fixture.keywordTargetMinimum,

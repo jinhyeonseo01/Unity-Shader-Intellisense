@@ -60,6 +60,7 @@ type MeasuredPlatform = {
 };
 type MeasuredData = {
   unityVersion: string;
+  previousPlatformDefines: Readonly<Record<string, Readonly<Record<string, DefineMap>>>>;
   stageDefines: Readonly<Record<string, readonly string[]>>;
   implicitKeywords: readonly string[];
   keywordTargetMinimum: Readonly<Record<string, number>>;
@@ -233,17 +234,20 @@ function settingDefines(platform: MeasuredPlatform, settings: UnitySettings | un
  * Everything Unity predefines for one program before any pragma-driven define:
  * platform, stage, shader target and settings (plus UNITY_VERSION).
  */
-export function unityPredefines(options: { platform?: UnityPlatformId; stage?: UnityStage; shaderTarget?: number; settings?: UnitySettings }): Record<string, string> {
-  const platform = MEASURED.platforms[resolveUnityPlatform(options.platform)];
+export function unityPredefines(options: { platform?: UnityPlatformId; stage?: UnityStage; shaderTarget?: number; settings?: UnitySettings; editorVersion?: string }): Record<string, string> {
+  const id = resolveUnityPlatform(options.platform);
+  const platform = MEASURED.platforms[id];
+  const version = options.editorVersion?.match(/^\d+\.\d+\.\d+/)?.[0] ?? UNITY_SOURCE_EDITOR_VERSION;
   const shaderTarget = options.shaderTarget ?? 25;
   const stage = options.stage ?? "fragment";
   return {
     ...platform.base,
+    ...MEASURED.previousPlatformDefines[version]?.[id],
     ...settingDefines(platform, options.settings),
     ...targetDefines(platform, shaderTarget),
     ...Object.fromEntries((MEASURED.stageDefines[stage] ?? []).map((n) => [n, "1"])),
     SHADER_TARGET: String(shaderTarget),
-    UNITY_VERSION: unityVersionDefine(UNITY_SOURCE_EDITOR_VERSION),
+    UNITY_VERSION: unityVersionDefine(version),
   };
 }
 
@@ -267,6 +271,7 @@ export type PassUnitInput = {
   stage: UnityStage;
   keywords: string[];
   settings?: UnitySettings;
+  editorVersion?: string;
   extraDefines?: Record<string, string>; // extra macros on top of the platform (tests, experiments)
   resolveInclude: (literal: string, fromFileId: string, angled: boolean) => string | null;
   loadFile: (fileId: string) => SourceFile | null;
@@ -295,8 +300,8 @@ export function standaloneSegments(file: SourceFile): Segment[] {
 }
 
 /** Predefined macros for a file analyzed alone (no pass): the platform, the fragment stage, target 4.5. */
-export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLATFORM, settings?: UnitySettings): Record<string, string> {
-  return unityPredefines({ platform, stage: "fragment", shaderTarget: 45, settings });
+export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLATFORM, settings?: UnitySettings, editorVersion?: string): Record<string, string> {
+  return unityPredefines({ platform, stage: "fragment", shaderTarget: 45, settings, editorVersion });
 }
 
 export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number): Segment[] | null {
@@ -511,7 +516,7 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
   const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex);
   if (!segments) return null;
   const base = (shaderTarget: number): Record<string, string> => ({
-    ...unityPredefines({ platform: input.platform, stage: input.stage, shaderTarget, settings: input.settings }),
+    ...unityPredefines({ platform: input.platform, stage: input.stage, shaderTarget, settings: input.settings, editorVersion: input.editorVersion }),
     ...Object.fromEntries(input.keywords.filter((k) => NAMED_DEFINE_SET.has(k)).map((k) => [k, "1"])),
     ...(input.extraDefines ?? {}),
   });

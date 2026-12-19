@@ -42,6 +42,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 - Shader / SubShader / Pass의 `HLSLINCLUDE`가 먼저, 그다음 Pass 프로그램(`HLSLPROGRAM`/`CGPROGRAM`).
 - 플랫폼·스테이지·타깃·설정 define은 Unity 전처리기가 내는 그대로 넣는다. 값은 Unity에서 잰 표(`unit/unity-defines.generated.ts`, `tools/oracle/`의 DefineProbe → `summarize-define-probe.mjs`로 생성, 손으로 고치지 않는다).
+- `UNITY_VERSION`은 프로젝트의 에디터 버전으로 계산한다. 언어 서버는 프로젝트마다 언어 서비스를 하나씩 만들 때 버전을 넘긴다. 사이트와 색인, 프로젝트 버전을 읽지 못한 경우에는 패키지를 가져온 에디터 버전을 쓴다. Pass와 단독 헤더 모두 같은 규칙을 따른다.
 - 플랫폼을 주지 않으면 `DEFAULT_UNITY_PLATFORM`(d3d12)이다. 잰 Unity 버전(6000.7)의 Windows 에디터가 새 프로젝트를 그리는 API이고(Unity 6.1부터 Direct3D 12), 그래서 Scene 뷰가 컴파일하는 갈래와 같다. 사이트의 기본 보기와 색인(`tools/build-index.mjs`의 프로필)이 이 플랫폼이다. VS Code 확장은 프로젝트마다 에디터의 API를 읽는다(`VSCODE_EXTENSION.md` §2.4).
 - `SHADER_TARGET`은 `#pragma target`에서. `INSTANCING_ON`이나 스테레오 키워드는 Unity처럼 3.5로 올린다.
 - 요청한 키워드는 그 단위가 `multi_compile*`/`shader_feature*`로 선언했을 때만 `#define`한다. 아무것도 요청하지 않은 그룹은 첫 옵션. `dynamic_branch*`는 `static const int`(합성 파일 `<unity>/DynamicBranchKeywords.hlsl`)로 넣고 `#define`하지 않는다.

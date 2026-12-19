@@ -33,6 +33,7 @@ const notes = [];
 // 1. Generated core data = fixture projection (same fields, same order as the summarizer writes).
 const projection = {
   unityVersion: fixture.unityVersion,
+  previousPlatformDefines: fixture.previousPlatformDefines,
   stageDefines: fixture.stageDefines,
   implicitKeywords: fixture.implicitKeywords,
   keywordTargetMinimum: fixture.keywordTargetMinimum,

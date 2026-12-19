@@ -33,7 +33,8 @@ export class ProjectAnalyses {
   constructor(projects: UnityProject[], platform: NodeJS.Platform) {
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
-      return { project, files, service: new LanguageService(diskProjectHost(files)), shaders: new Set<string>() };
+      const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined });
+      return { project, files, service, shaders: new Set<string>() };
     });
   }
 
