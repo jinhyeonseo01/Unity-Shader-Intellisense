@@ -71,6 +71,7 @@ export class ProjectFiles {
  */
 export function diskProjectHost(files: ProjectFiles): LanguageServiceHost {
   return {
+    yieldAnalysis: () => new Promise((resolve) => setImmediate(resolve)),
     async fetchSource(fileId) {
       const file = files.pathOf(fileId);
       if (!file) return null;

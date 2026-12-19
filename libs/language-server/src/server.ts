@@ -13,6 +13,7 @@ import {
   type FileEvent,
   TextDocuments,
   TextDocumentSyncKind,
+  type CancellationToken,
   type ClientCapabilities,
   type TextDocumentIdentifier,
   type WorkspaceFolder,
@@ -43,6 +44,7 @@ import { declaration, definition } from "./features/navigation";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
+import { answerDocumentRequest } from "./document-request";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
@@ -70,6 +72,7 @@ let workspaceFolders: string[] = [];
 let projects: Promise<UnityProject[]> | undefined;
 // Built on the projects as last read, with the documents open then.
 let analyses: Promise<ProjectAnalyses> | undefined;
+let analysisGeneration = 0;
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
 // Views are made once the changes pause this long, as typing does between words.
@@ -142,6 +145,7 @@ function currentAnalyses(): Promise<ProjectAnalyses> {
 }
 
 function projectsChanged(): void {
+  analysisGeneration++;
   projects = undefined;
   analyses = undefined;
   views?.projectsChanged();
@@ -162,16 +166,22 @@ async function readByProjects(changes: FileEvent[]): Promise<boolean> {
 // A change applies to the analyses if they are built or being built; analyses
 // built later read the documents and the disk as they are then.
 function whenAnalyzed(change: (built: ProjectAnalyses) => void): void {
+  analysisGeneration++;
   analyses?.then(change, () => undefined);
 }
 
 // A question about an open document, answered where it is analyzed; `none`
 // for a document in no Unity project. Edits reach the analyses before a
 // question that follows them: both wait on the same promise, in order.
-function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(answer: (context: DocumentContext, params: P) => Promise<R>, none: R) {
-  return async (params: P): Promise<R> => {
-    const context = await (await currentAnalyses()).documentContext(params.textDocument.uri);
-    return context ? answer(context, params) : none;
+function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(answer: (context: DocumentContext, params: P, current: () => boolean) => Promise<R>, none: R) {
+  return (params: P, token: CancellationToken): Promise<R> => {
+    const generation = analysisGeneration;
+    return answerDocumentRequest(token, () => analysisGeneration === generation, async (current) => {
+      const built = await currentAnalyses();
+      if (!current()) return none;
+      const context = await built.documentContext(params.textDocument.uri);
+      return context && current() ? answer(context, params, current) : none;
+    });
   };
 }
 
@@ -239,11 +249,11 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
     projectsChanged();
     return;
   }
-  const sources = changes.filter((change) => isSourceFile(change.uri));
-  whenAnalyzed((built) => sources.forEach((change) => built.fileChanged(change.uri)));
+  const sources = changes.filter((change) => isSourceFile(change.uri) && !documents.get(change.uri));
+  if (sources.length) whenAnalyzed((built) => sources.forEach((change) => built.fileChanged(change.uri)));
   // An open document is analyzed from its buffer, so saving it changes nothing.
   for (const change of sources) {
-    if (!documents.get(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
+    views?.changed(change.uri, change.type !== FileChangeType.Changed);
   }
 });
 // Either setting: the projects are read again, and every view is sent again.
@@ -251,7 +261,9 @@ connection.onDidChangeConfiguration(projectsChanged);
 
 documents.onDidOpen(({ document }) => views?.changed(document.uri, true));
 documents.onDidChangeContent(({ document }) => {
-  whenAnalyzed((built) => built.setDocument(document.uri, document.getText(), document.version));
+  const { uri, version } = document;
+  const text = document.getText();
+  whenAnalyzed((built) => built.setDocument(uri, text, version));
   views?.changed(document.uri);
 });
 documents.onDidClose(({ document }) => {

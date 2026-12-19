@@ -26,12 +26,13 @@ export type WorkspaceAnalyzerOptions = {
   editorVersion?: string;
   keywords?: string[];
   maxRounds?: number;
+  yieldAnalysis?: () => Promise<void>;
   // Macro declaration sites of the package sources (macro-declarations.ts):
   // names that are off in a profile resolve to them. Read at each analysis.
   declarations?: () => MacroDeclarationTable | null;
 };
 
-type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; dependencies?: Set<string> };
+type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; dependencies?: Set<string>; cancelled?: () => boolean };
 
 export class WorkspaceAnalyzer {
   private readonly options: WorkspaceAnalyzerOptions;
@@ -105,8 +106,13 @@ export class WorkspaceAnalyzer {
     options: AnalysisOptions = {},
   ): Promise<{ services: UnitServices; rounds: number; passName: string | null } | null> {
     const run = await this.preprocessUnit(fileId, cursorLine, options, this.prefixes);
-    if (!run) return null;
-    return { services: UnitServices.analyze(run.result, this.options.declarations?.() ?? null, run.pass), rounds: run.rounds, passName: run.passName };
+    if (!run || options.cancelled?.()) return null;
+    const declarations = this.options.declarations?.() ?? null;
+    const yieldAnalysis = this.options.yieldAnalysis;
+    const services = yieldAnalysis && options.cancelled
+      ? await UnitServices.analyzeCooperatively(run.result, declarations, run.pass, yieldAnalysis, options.cancelled)
+      : UnitServices.analyze(run.result, declarations, run.pass);
+    return services ? { services, rounds: run.rounds, passName: run.passName } : null;
   }
 
   /** Files of a unit, preprocessed only (no parse or binding): which headers a pass includes. */
@@ -122,6 +128,7 @@ export class WorkspaceAnalyzer {
     prefixCache?: PreprocessPrefixCache,
   ): Promise<{ result: PreprocessResult; rounds: number; passName: string | null; pass: { subShader: number; pass: number } | null } | null> {
     await this.sourceText(fileId);
+    if (options.cancelled?.()) return null;
     const file = this.load(fileId);
     if (!file) return null;
     const maxRounds = this.options.maxRounds ?? 32;
@@ -192,7 +199,7 @@ export class WorkspaceAnalyzer {
     let rounds = 0;
     let run = runOnce();
     while (run && rounds < maxRounds && (await this.fetchMissing(run.result))) {
-      if (this.load(fileId) !== file) return null;
+      if (options.cancelled?.() || this.load(fileId) !== file) return null;
       rounds += 1;
       run = runOnce();
     }

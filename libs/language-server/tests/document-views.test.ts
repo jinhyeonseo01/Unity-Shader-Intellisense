@@ -74,6 +74,59 @@ function editor(project: UnityProject, fileView: boolean, unresolved: Unresolved
 
 const codes = (list: Diagnostic[] | undefined) => (list ?? []).map((d) => `${d.code} ${d.range.start.line + 1}:${d.range.start.character + 1}`);
 
+test("a view in flight when the project changes is discarded and retried", async (t) => {
+  const project = testProject(t, {});
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const uri = pathToFileURL(path.join(project.root, "Assets", "Live.hlsl")).href;
+  const document = TextDocument.create(uri, "hlsl", 1, "float live;");
+  analyses.setDocument(uri, document.getText(), document.version);
+  const published: number[] = [];
+  const views = new DocumentViews(
+    async () => analyses,
+    { get: () => document, all: () => [document] },
+    { diagnostics: () => {}, fileView: ({ version }) => published.push(version), refreshSemanticTokens: () => {}, error: assert.fail },
+    { fileView: true, delayMs: 0, unresolved: async () => "warning" },
+  );
+  const view = analyses.documentView.bind(analyses);
+  let ran = 0;
+  t.mock.method(analyses, "documentView", async (...args: Parameters<typeof view>) => {
+    const old = await view(...args);
+    if (++ran === 1) views.projectsChanged();
+    return old;
+  });
+  views.changed(uri);
+  await views.settled();
+  assert.equal(ran, 2);
+  assert.deepEqual(published, [1]);
+});
+
+test("a discarded view still schedules the header it reached before another edit", async (t) => {
+  const project = testProject(t, {});
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const open = ["Main", "Header"].map((name) =>
+    TextDocument.create(pathToFileURL(path.join(project.root, "Assets", name + ".hlsl")).href, "hlsl", 1, "float value;"));
+  const [main, header] = open;
+  const published: string[] = [];
+  const views = new DocumentViews(
+    async () => analyses,
+    { get: (uri) => open.find((document) => document.uri === uri), all: () => open },
+    { diagnostics: () => {}, fileView: ({ uri }) => published.push(uri), refreshSemanticTokens: () => {}, error: assert.fail },
+    { fileView: true, delayMs: 0, unresolved: async () => "warning" },
+  );
+  const view = analyses.documentView.bind(analyses);
+  let first = true;
+  t.mock.method(analyses, "documentView", async (...args: Parameters<typeof view>) => {
+    const result = (await view(...args))!;
+    if (!first) return result;
+    first = false;
+    views.changed(pathToFileURL(path.join(project.root, "Assets", "Unrelated.hlsl")).href);
+    return { ...result, reaches: [header.uri] };
+  });
+  views.changed(main.uri);
+  await views.settled();
+  assert.deepEqual(published, [main.uri, header.uri]);
+});
+
 test("opening a missing include only refreshes documents that tried its path", async (t) => {
   const at = editor(testProject(t, {}), true);
   at.open("Assets/A.hlsl", '#include "Missing.hlsl"');

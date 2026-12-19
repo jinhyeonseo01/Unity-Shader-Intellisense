@@ -82,12 +82,14 @@ export class ProjectAnalyses {
    * a first analysis, since opening a document reaches the headers it can
    * host. Null: the document is in no project.
    */
-  async documentView(uri: string): Promise<{ context: DocumentContext; view: FileViewAnswer | null; reaches: string[] } | null> {
+  async documentView(uri: string, current = () => true): Promise<{ context: DocumentContext; view: FileViewAnswer | null; reaches: string[] } | null> {
     const context = await this.documentContext(uri);
-    if (!context) return null;
+    if (!context || !current()) return null;
     // One after the other: the second answers from the analysis the first made.
     const view = await context.service.fileView(context.fileId, context.profile);
+    if (!current()) return null;
     const read = await context.service.unitFiles(context.fileId, context.profile);
+    if (!current()) return null;
     const files = new Set(read?.files ?? [context.fileId]);
     const before = this.reads.get(uri)?.files;
     this.reads.set(uri, { service: context.service, fileId: context.fileId, files, candidates: new Set(read?.candidates) });

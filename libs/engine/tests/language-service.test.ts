@@ -45,6 +45,36 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("editing a header stops an obsolete analysis between phases", async () => {
+  let entered!: () => void;
+  let resume!: () => void;
+  const waiting = new Promise<void>((resolve) => { entered = resolve; });
+  const paused = new Promise<void>((resolve) => { resume = resolve; });
+  let first = true;
+  const ls = new LanguageService({
+    fetchSource: async () => null,
+    exists: () => false,
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => {},
+    async yieldAnalysis() {
+      if (!first) return;
+      first = false;
+      entered();
+      await paused;
+    },
+  });
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  const hover = () => ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile);
+  const old = hover();
+  await waiting;
+  ls.setDocument(LIB_ID, "half4 Tint(half x) { return x; }", 2);
+  resume();
+  assert.equal(await old, null);
+  assert.equal((await hover())?.title, "half4 Tint(half x)");
+});
+
 test("language service: documents answer through their includes", async () => {
   const { service: ls } = service();
   ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
