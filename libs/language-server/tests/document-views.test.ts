@@ -243,7 +243,7 @@ test("unified ray tracing shaders are analyzed as compute programs while other H
   for (const name of ["Trace.raytrace", "Unified.urtshader", "Effect.fx"]) at.open(`Assets/${name}`, text);
   assert.equal((await at.sent()).length, 3);
   for (const name of ["Trace.raytrace", "Effect.fx"]) assert.deepEqual(at.diagnostics(`Assets/${name}`), [], name);
-  assert.ok(at.diagnostics("Assets/Unified.urtshader").some(({ code }) => code === "URT_COMPUTE_HEADER"));
+  assert.ok(at.diagnostics("Assets/Unified.urtshader")?.some(({ code }) => code === "URT_COMPUTE_HEADER"));
 });
 
 test("a name with no declaration is reported as the setting says", async (t) => {

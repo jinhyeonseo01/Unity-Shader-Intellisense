@@ -3,7 +3,7 @@ title: Рабочие области
 summary: Пишите и меняйте шейдеры в виртуальной папке Assets прямо в браузере
 section: workspace
 order: 10
-updated: 2026-12-15
+updated: 2026-12-20
 aliases: [workspace-files]
 ---
 
@@ -41,7 +41,7 @@ aliases: [workspace-files]
 | `.shader` (uGUI Image / Canvas UI) | UI-шейдер, который поддерживает трафарет Mask, `UNITY_UI_CLIP_RECT` и `UNITY_UI_ALPHACLIP` |
 | `.shader` (URP Fullscreen Blit / PostFX) | Полноэкранный эффект на основе `Blit.hlsl` из Core (`Vert`, `_BlitTexture`) |
 | `.shader` (URP Particles Unlit) | Шейдер частиц, полностью расписанный в файле: цвет вершин, режим смешивания, туман и мягкие частицы |
-| `.urtshader` (Unified RT wrapper) | Точка входа Unified Ray Tracing и подключаемый рядом `.hlsl` |
+| `.urtshader` (Unified RT) | Точка входа Unified Ray Tracing и связанный файл HLSL. Анализ использует вычислительный бэкенд. |
 | `.hlsl` (URP helper include) | Вспомогательная функция основного света на `Core.hlsl` и `Lighting.hlsl` |
 | `.hlsl` (Shader Graph Custom Function) | Пользовательская функция Shader Graph в режиме File (`_float` и `_half`) |
 | `.hlsli` / `.cginc` | Общий вспомогательный файл с include guard |

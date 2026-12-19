@@ -37,7 +37,8 @@ for (const entry of shaders) {
     assert.ok(index >= 0, fileId + " contains the sampled call");
     const definitions = await service.definition(fileId,
       { line: index + 1, col: lines[index].indexOf("TraceRayClosestHit(") + 1 }, profile);
-    assert.ok(definitions.some((definition) => definition.fileId.endsWith("/TraceRay.hlsl")), fileId + " resolves the compute trace call");
+    assert.ok(definitions.some((definition) => definition.fileId.endsWith("/TraceRayProbeVolume.hlsl")),
+      fileId + " resolves the compute trace call to the Core probe-volume helper");
     sampledDefinition = true;
   }
   analyses.closeDocument(uri);
