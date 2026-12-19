@@ -79,7 +79,7 @@ export function shaderLabCommand(context: ShaderLabContext, word: string): Shade
 }
 
 const COMPARISONS = ["Never", "Less", "Equal", "LEqual", "Greater", "NotEqual", "GEqual", "Always"];
-const TOGGLES = ["On", "Off"];
+const TOGGLES = ["On", "Off", "True", "False"];
 const BLEND_FACTORS = ["Zero", "One", "DstColor", "SrcColor", "OneMinusDstColor", "SrcAlpha",
   "OneMinusSrcColor", "DstAlpha", "OneMinusDstAlpha", "SrcAlphaSaturate", "OneMinusSrcAlpha"];
 const BLEND_OPS = ["Add", "Sub", "RevSub", "Min", "Max", "LogicalClear", "LogicalSet", "LogicalCopy",
@@ -90,7 +90,7 @@ const BLEND_OPS = ["Add", "Sub", "RevSub", "Min", "Max", "LogicalClear", "Logica
 const STENCIL_OPS = ["Keep", "Zero", "Replace", "IncrSat", "DecrSat", "Invert", "IncrWrap", "DecrWrap"];
 const VALUES: Record<string, readonly string[]> = {
   cull: ["Off", "Front", "Back"], zwrite: TOGGLES, zclip: TOGGLES, alphatomask: TOGGLES, conservative: TOGGLES,
-  lighting: TOGGLES, separatespecular: TOGGLES, ztest: ["Disabled", ...COMPARISONS], fallback: ["Off"],
+  lighting: TOGGLES, separatespecular: TOGGLES, ztest: ["Disabled", "Off", ...COMPARISONS], fallback: ["Off"],
   colormask: ["0", "R", "G", "B", "A", "RG", "RB", "RA", "GB", "GA", "BA", "RGB", "RGA", "RBA", "GBA", "RGBA"],
   mode: ["Off", "Global", "Linear", "Exp", "Exp2"],
 };
