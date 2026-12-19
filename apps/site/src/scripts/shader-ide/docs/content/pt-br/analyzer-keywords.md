@@ -11,6 +11,8 @@ Um shader da Unity compila de um jeito diferente para cada combinação de palav
 
 Nos espaços de trabalho, as informações ao passar o cursor, o preenchimento automático e a ajuda de assinatura podem usar uma combinação temporária de palavras-chave para a linha inativa sob o cursor. As informações exibem um `+` antes de cada palavra-chave adicionada. O perfil do analisador continua controlando o esmaecimento e a navegação até a definição.
 
+No espaço de trabalho, o preenchimento após `#` e `#pragma` lista diretivas. Nas condições `#if`, sugere as palavras-chave declaradas e as macros predefinidas do Pass.
+
 [![Blocos #if que não compilam com as palavras-chave atuais ficam esmaecidos](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 O **Analisador** é onde você escolhe essas palavras-chave.

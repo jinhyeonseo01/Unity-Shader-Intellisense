@@ -11,6 +11,8 @@ A Unity shader compiles differently for each combination of keywords. Whether a 
 
 In Workspaces, hover, completion and signature help can use a temporary keyword combination for the inactive line under the cursor. The hover lists any added keywords with a `+`. The selected analyzer profile still controls dimming and go to definition.
 
+While writing in a workspace, completion after `#` and `#pragma` lists directive names. In `#if` conditions it offers the pass’s declared keywords and injected defines.
+
 [![#if blocks that do not compile with the current keywords are dimmed](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 The **Analyzer** is where you pick those keywords.

@@ -9,6 +9,7 @@ import type { SourceFile } from "../text/source-file";
 import { bindBodyNames, bindMacros, bindUnit, tokenLocation, visibleSymbols, type BindResult, type BodyNameOccurrence, type BoundSymbol, type MacroSymbol } from "../bind/binder";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseHlsl, takeParsedPrefix } from "../hlsl/parser";
+import { finishCooperatively, finishSteps } from "../unit/analysis-steps";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
 
@@ -127,29 +128,20 @@ export class UnitServices {
 
   /** `declarations`: the package sources' macro declaration sites (macro-declarations.ts). */
   static analyze(result: PreprocessResult, declarations?: MacroDeclarationTable | null, pass: AnalyzedUnit["pass"] = null): UnitServices {
-    const steps = UnitServices.analyzeSteps(result, declarations, pass);
-    for (;;) {
-      const step = steps.next();
-      if (step.done) return step.value;
-    }
+    return finishSteps(UnitServices.analyzeSteps(result, declarations, pass));
   }
 
   static async analyzeCooperatively(
     result: PreprocessResult, declarations: MacroDeclarationTable | null, pass: AnalyzedUnit["pass"],
     yieldAnalysis: () => Promise<void>, cancelled: () => boolean,
   ): Promise<UnitServices | null> {
-    const steps = UnitServices.analyzeSteps(result, declarations, pass);
-    for (;;) {
-      await yieldAnalysis();
-      if (cancelled()) return null;
-      const step = steps.next();
-      if (step.done) return step.value;
-    }
+    return finishCooperatively(UnitServices.analyzeSteps(result, declarations, pass), yieldAnalysis, cancelled);
   }
 
   private static *analyzeSteps(
     result: PreprocessResult, declarations: MacroDeclarationTable | null | undefined, pass: AnalyzedUnit["pass"],
   ): Generator<void, UnitServices> {
+    yield;
     const ast = parseHlsl(result.tokens, [], takePreprocessPrefix(result));
     yield;
     const bound = bindUnit(ast, result.tokens, takeParsedPrefix(ast));

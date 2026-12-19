@@ -5,7 +5,7 @@
 // user can pin it), gives the project's Unity and URP versions and turns into
 // a warning when the server could not read its settings or find its editor.
 import * as path from "node:path";
-import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
+import { CancellationTokenSource, l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, workspace, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import { CONTEXT_REQUEST, type ContextParams, type ShaderContext } from "@clerin/shader-language-server/protocol";
 
@@ -27,6 +27,9 @@ export class StatusItems implements Disposable {
   // Answers can come back out of order: only the last request's is shown.
   private asked = 0;
   private askedLine = -1;
+  private askedUri: string | undefined;
+  private request: CancellationTokenSource | undefined;
+  private shownContext: ShaderContext | null = null;
   private contextShown = false;
 
   constructor(client: LanguageClient, selector: DocumentSelector) {
@@ -37,37 +40,57 @@ export class StatusItems implements Disposable {
     this.project.name = l10n.t("Unity Project");
     this.subscriptions = [
       window.onDidChangeActiveTextEditor(() => this.refresh()),
-      // In a .shader the pass depends on the cursor's line.
+      // Pass selection and inactive code both depend on the cursor's line.
       window.onDidChangeTextEditorSelection(({ textEditor }) => {
-        if (textEditor === window.activeTextEditor && textEditor.document.languageId === "shaderlab" && textEditor.selection.active.line !== this.askedLine) {
+        if (textEditor === window.activeTextEditor && textEditor.selection.active.line !== this.askedLine) {
           this.refresh();
         }
+      }),
+      workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
+        if (!contentChanges.length || document !== window.activeTextEditor?.document) return;
+        this.asked++;
+        this.stopRequest();
+        this.clearCursorProfile();
       }),
     ];
   }
 
   /** The server analyzed the document at `uri` again: its host, the project or its settings may have changed. */
-  viewed(uri: string): void {
-    if (window.activeTextEditor?.document.uri.toString() === uri) this.refresh();
+  viewed(uri: string, version: number): void {
+    const document = window.activeTextEditor?.document;
+    if (document?.uri.toString() === uri && document.version === version) this.refresh();
   }
 
   /** Asks the server for the active file's context and shows it. */
   refresh(): void {
     const editor = window.activeTextEditor;
+    this.stopRequest();
     if (!editor || !languages.match(this.selector, editor.document)) {
       this.asked++;
+      this.askedUri = undefined;
       this.showContext(null);
       return;
     }
     const ask = ++this.asked;
     this.askedLine = editor.selection.active.line;
     const params: ContextParams = { uri: editor.document.uri.toString(), line: this.askedLine };
-    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params).then(
+    if (params.uri !== this.askedUri) this.showContext(null);
+    else this.clearCursorProfile();
+    this.askedUri = params.uri;
+    const request = new CancellationTokenSource();
+    this.request = request;
+    const finish = () => {
+      if (this.request !== request) return;
+      this.request = undefined;
+      request.dispose();
+    };
+    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params, request.token).then(
       (answer) => {
+        finish();
         if (ask === this.asked) this.show(answer);
       },
       // The server stopped or is restarting; the next view it sends asks again.
-      () => undefined,
+      finish,
     );
   }
 
@@ -83,9 +106,22 @@ export class StatusItems implements Disposable {
   }
 
   dispose(): void {
+    this.asked++;
+    this.stopRequest();
     this.subscriptions.forEach((subscription) => subscription.dispose());
     this.context.dispose();
     this.project.dispose();
+  }
+
+  private stopRequest(): void {
+    const request = this.request;
+    this.request = undefined;
+    request?.cancel();
+    request?.dispose();
+  }
+
+  private clearCursorProfile(): void {
+    if (this.shownContext?.cursorKeywords?.length) this.showContext({ ...this.shownContext, cursorKeywords: [] });
   }
 
   private show(answer: ShaderContext | null): void {
@@ -108,22 +144,25 @@ export class StatusItems implements Disposable {
   }
 
   private showContext(answer: ShaderContext | null): void {
+    this.shownContext = answer;
     this.contextShown = answer !== null;
     if (!answer) {
       this.context.hide();
       return;
     }
-    const { shader, pass, platform, rendering } = answer;
+    const { shader, pass, platform, rendering, cursorKeywords } = answer;
     const ownShader = shader !== null && window.activeTextEditor?.document.languageId === "shaderlab";
     const host = shader === null ? l10n.t("No host shader") : [fileName(shader), pass].filter(Boolean).join(" › ");
     const quality = rendering.source === "preset" ? l10n.t("URP template") : rendering.quality;
-    this.context.text = [host, platform.id, quality].filter(Boolean).join(" · ");
+    const cursor = cursorKeywords?.length ? l10n.t("Cursor profile {0}", cursorKeywords.map((keyword) => `+${keyword}`).join(" ")) : null;
+    this.context.text = [host, platform.id, quality, cursor].filter(Boolean).join(" · ");
     // Plain text: values are file names and pass names, which Markdown could misread.
     this.context.tooltip = [
       shader === null
         ? l10n.t("No open shader includes this file: it is analyzed alone.")
         : ownShader ? l10n.t("Shader: {0}", shader) : l10n.t("Shader: {0} (the open shader that includes this file)", shader),
       pass && (ownShader ? l10n.t("Pass: {0} (at the cursor)", pass) : l10n.t("Pass: {0}", pass)),
+      cursor,
       platform.source === "setting"
         ? l10n.t("Platform: {0}, set in unityShader.platform", platform.id)
         : platform.source === "player-settings"

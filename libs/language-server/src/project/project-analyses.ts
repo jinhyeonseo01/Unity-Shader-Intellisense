@@ -24,15 +24,18 @@ export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile
 // Keep other paths tried separate: only files actually read can gain a host.
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
 
+export const DEFAULT_SERVER_CACHE_BYTES = 4 * 1024 ** 3;
+
 export class ProjectAnalyses {
   private readonly projects: Project[];
   // By document URI.
   private readonly reads = new Map<string, Reads>();
 
-  constructor(projects: UnityProject[], platform: NodeJS.Platform) {
+  constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES) {
+    const projectCacheBytes = Math.floor(cacheBudgetBytes / Math.max(1, projects.length));
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
-      const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined });
+      const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, projectCacheBytes);
       return { project, files, service, shaders: new Set<string>() };
     });
   }
@@ -66,11 +69,11 @@ export class ProjectAnalyses {
    * index's rule; until the project index finds a header's hosts, these are
    * the only ones known. Null: the document is in no project.
    */
-  async documentContext(uri: string): Promise<DocumentContext | null> {
+  async documentContext(uri: string, current = () => true): Promise<DocumentContext | null> {
     const [located] = this.locate(uri);
     if (!located) return null;
     const { shaders, ...context } = located;
-    const host = context.fileId.endsWith(".shader") ? null : await context.service.autoHost(context.fileId, [...shaders]);
+    const host = context.fileId.endsWith(".shader") ? null : await context.service.autoHost(context.fileId, [...shaders], current);
     return { ...context, profile: { keywords: context.project.rendering.keywords, host } };
   }
 
@@ -83,13 +86,11 @@ export class ProjectAnalyses {
    * host. Null: the document is in no project.
    */
   async documentView(uri: string, current = () => true): Promise<{ context: DocumentContext; view: FileViewAnswer | null; reaches: string[] } | null> {
-    const context = await this.documentContext(uri);
+    const context = await this.documentContext(uri, current);
     if (!context || !current()) return null;
-    // One after the other: the second answers from the analysis the first made.
-    const view = await context.service.fileView(context.fileId, context.profile);
+    const answer = await context.service.fileViewWithDependencies(context.fileId, context.profile, current);
     if (!current()) return null;
-    const read = await context.service.unitFiles(context.fileId, context.profile);
-    if (!current()) return null;
+    const { view = null, read } = answer ?? {};
     const files = new Set(read?.files ?? [context.fileId]);
     const before = this.reads.get(uri)?.files;
     this.reads.set(uri, { service: context.service, fileId: context.fileId, files, candidates: new Set(read?.candidates) });

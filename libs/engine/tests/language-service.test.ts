@@ -45,6 +45,28 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("completion recognizes directives, Unity pragmas and declared condition keywords", async () => {
+  const { service: ls } = service();
+  const text = [
+    'Shader "Test/Directives" { SubShader { Pass { HLSLPROGRAM',
+    "#pragma shader_feature_local _ NORMAL_DETAIL",
+    "#if defined(NORMAL_DETAIL)",
+    "float active;",
+    "#endif",
+    "/*",
+    "#pragma vertex hidden",
+    "*/",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const labels = async (line: number, prefix: string) =>
+    (await ls.completion(SHADER_ID, { line, col: prefix.length + 1 }, noProfile)).map((item) => item.label);
+  assert.deepEqual(await labels(2, "#pr"), ["pragma"]);
+  assert.ok((await labels(2, "#pragma sha")).includes("shader_feature_local"));
+  assert.ok((await labels(3, "#if defined(NORMAL_D")).includes("NORMAL_DETAIL"));
+  assert.ok(!(await labels(7, "#pragma verte")).includes("vertex"));
+});
+
 test("cursor queries confirm the smallest declared keyword combination without changing the view", async () => {
   const { service: ls } = service();
   const shader = [

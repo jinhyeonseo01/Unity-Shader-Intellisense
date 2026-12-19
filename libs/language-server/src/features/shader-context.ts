@@ -6,7 +6,7 @@ import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
 import type { ShaderContext } from "../protocol";
 
-export async function shaderContext({ project, service, fileId, profile }: DocumentContext, line: number): Promise<ShaderContext> {
+export async function shaderContext({ project, service, fileId, profile }: DocumentContext, line: number, current = () => true): Promise<ShaderContext> {
   let shader: string | null = null;
   let pass: string | null = null;
   if (fileId.endsWith(".shader")) {
@@ -20,6 +20,7 @@ export async function shaderContext({ project, service, fileId, profile }: Docum
     pass = (host && hostPass && host.choices.find((choice) => passKey(choice) === passKey(hostPass))?.label) || null;
   }
   const { rendering } = project;
+  const cursorKeywords = current() ? await service.requiredKeywords(fileId, { line: line + 1, col: 1 }, profile, current) : null;
   return {
     project: {
       root: project.root,
@@ -29,6 +30,7 @@ export async function shaderContext({ project, service, fileId, profile }: Docum
     },
     shader,
     pass,
+    ...(cursorKeywords?.length ? { cursorKeywords } : {}),
     platform: rendering.platform,
     rendering: {
       source: rendering.source,

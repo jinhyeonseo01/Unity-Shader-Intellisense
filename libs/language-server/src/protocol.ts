@@ -82,6 +82,8 @@ export type ShaderContext = {
   shader: string | null;
   /** The pass of that shader, as the pass list labels it; null when it has no program pass. */
   pass: string | null;
+  /** Keywords added only for cursor queries on this line. */
+  cursorKeywords?: string[];
   platform: ProjectPlatform;
   rendering: {
     source: ProjectRendering["source"];

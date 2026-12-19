@@ -179,7 +179,7 @@ function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(an
     return answerDocumentRequest(token, () => analysisGeneration === generation, async (current) => {
       const built = await currentAnalyses();
       if (!current()) return none;
-      const context = await built.documentContext(params.textDocument.uri);
+      const context = await built.documentContext(params.textDocument.uri, current);
       return context && current() ? answer(context, params, current) : none;
     });
   };
@@ -271,19 +271,22 @@ documents.onDidClose(({ document }) => {
   views?.closed(document.uri);
 });
 
-connection.onDefinition(aboutDocument((context, { position }) => definition(context, position), []));
-connection.onDeclaration(aboutDocument((context, { position }) => declaration(context, position), []));
+connection.onDefinition(aboutDocument((context, { position }, current) => definition(context, position, current), []));
+connection.onDeclaration(aboutDocument((context, { position }, current) => declaration(context, position, current), []));
 connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
 connection.onCompletion(aboutDocument((context, { position }, current) => completion(context, position, current), []));
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
-connection.onDocumentSymbol(aboutDocument((context) => documentSymbols(context), []));
-connection.languages.semanticTokens.on(aboutDocument((context) => semanticTokens(context), { data: [] }));
+connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
+connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
 
-connection.onRequest(CONTEXT_REQUEST, async ({ uri, line }: ContextParams): Promise<ShaderContext | null> => {
-  const context = await (await currentAnalyses()).documentContext(uri);
-  return context ? shaderContext(context, line) : null;
+connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> => {
+  const generation = analysisGeneration;
+  return answerDocumentRequest(token, () => generation === analysisGeneration, async (current) => {
+    const context = await (await currentAnalyses()).documentContext(uri, current);
+    return context && current() ? shaderContext(context, line, current) : null;
+  });
 });
 
 connection.onRequest(

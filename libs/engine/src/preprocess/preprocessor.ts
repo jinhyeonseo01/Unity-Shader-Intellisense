@@ -13,6 +13,8 @@
 import { fileTokens, lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import { SourceFile } from "../text/source-file";
+import { finishSteps } from "../unit/analysis-steps";
+import { AnalysisCache, PREFIX_CACHE_BYTES } from "../unit/analysis-cache";
 import { evaluateExpression } from "./expr-eval";
 
 export type Location = { fileId: string; start: number; end: number };
@@ -147,21 +149,34 @@ type Prefix = {
 // Keep the initial pragma scan and its derived define sets for recent passes.
 // All entries belong to one workspace and use the same platform scan tables.
 export class PreprocessPrefixCache {
-  private readonly entries = new Map<string, Prefix>();
+  private readonly entries: AnalysisCache<Prefix>;
+
+  constructor(bytes = PREFIX_CACHE_BYTES) {
+    this.entries = new AnalysisCache(6, bytes);
+  }
 
   get(key: string): Prefix | undefined {
-    const prefix = this.entries.get(key);
-    if (prefix) this.set(key, prefix);
-    return prefix;
+    return this.entries.get(key);
   }
 
   set(key: string, prefix: Prefix): void {
-    this.entries.delete(key);
-    this.entries.set(key, prefix);
-    if (this.entries.size > 6) this.entries.delete(this.entries.keys().next().value!);
+    // A prefix can also own parser and binder state keyed by its token array.
+    this.entries.set(key, prefix, estimatePreprocessBytes(prefix.result) + 240 * prefix.result.tokens.length
+      + 64 * (prefix.consumed.length + prefix.dropped.length + [...prefix.reached.values()].reduce((n, starts) => n + starts.size, 0)));
   }
 
   clear(): void { this.entries.clear(); }
+}
+
+export function estimatePreprocessBytes(result: PreprocessResult): number {
+  let bytes = 2048 + result.tokens.length * 160;
+  // Charge shared sources to each entry so references cannot undercount them.
+  for (const file of result.files.values()) bytes += 8 * file.text.length + 256;
+  for (const lines of result.evidenceLines.values()) bytes += 64 + lines.size * 32;
+  for (const ranges of result.inactiveRanges.values()) bytes += 64 + ranges.length * 64;
+  for (const macro of result.finalMacros.values()) bytes += 160 + macro.body.length * 112;
+  return bytes + 144 * (result.includes.length + result.macroDefinitions.length + result.macroUses.length +
+    result.macroBodyUses.length + result.pragmas.length + result.droppedArgs.length + result.diagnostics.length);
 }
 
 const prefixes = new WeakMap<PreprocessResult, PPToken[]>();
@@ -223,6 +238,11 @@ function stringize(tokens: PPToken[]): string {
 }
 
 export function preprocess(input: PreprocessInput): PreprocessResult {
+  return finishSteps(preprocessSteps(input, false));
+}
+
+const INCLUDE_BOUNDARY = Symbol();
+export function* preprocessSteps(input: PreprocessInput, interruptible = true): Generator<void, PreprocessResult> {
   const maxDepth = input.maxIncludeDepth ?? 200;
   const last = input.segments.at(-1);
   const cache = input.incremental?.cache;
@@ -363,7 +383,7 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
   };
 
   // ---- macro expansion ----
-  type TokenSource = { next: () => PPToken | null; pushBack: (tokens: PPToken[]) => void };
+  type TokenSource = { next: () => PPToken | null | typeof INCLUDE_BOUNDARY; pushBack: (tokens: PPToken[]) => void };
 
   const makeArraySource = (tokens: PPToken[]): TokenSource => {
     const pending: PPToken[] = [];
@@ -387,11 +407,20 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
   };
 
   // Collects macro arguments after '(' has been consumed. Returns null if unterminated.
-  const collectArgs = (source: TokenSource, macro: MacroDefinition): { args: PPToken[][]; rparen: PPToken } | null => {
+  function* afterInclude(source: TokenSource): Generator<void, PPToken | null> {
+    for (;;) {
+      yield;
+      const token = source.next();
+      if (token !== INCLUDE_BOUNDARY) return token;
+    }
+  }
+
+  function* collectArgs(source: TokenSource, macro: MacroDefinition): Generator<void, { args: PPToken[][]; rparen: PPToken } | null> {
     const args: PPToken[][] = [[]];
     let depth = 0;
     for (;;) {
-      const t = source.next();
+      const next = source.next();
+      const t = next === INCLUDE_BOUNDARY ? yield* afterInclude(source) : next;
       if (!t) return null;
       if (t.text === "(" && t.kind === "punct") depth += 1;
       else if (t.text === ")" && t.kind === "punct") {
@@ -554,7 +583,7 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
     const source = makeArraySource(tokens);
     const out: PPToken[] = [];
     for (;;) {
-      const t = expandNext(source, ifExpression);
+      const t = finishSteps(expandNext(source, ifExpression));
       if (!t) break;
       out.push(t);
     }
@@ -569,20 +598,25 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
   }
 
   // Returns the next fully expanded token from `source`.
-  function expandNext(source: TokenSource, ifExpression: boolean): PPToken | null {
+  function* expandNext(source: TokenSource, ifExpression: boolean, first?: ReturnType<TokenSource["next"]>): Generator<void, PPToken | null> {
     for (;;) {
-      const t = source.next();
+      const next = first === undefined ? source.next() : first;
+      first = undefined;
+      const t = next === INCLUDE_BOUNDARY ? yield* afterInclude(source) : next;
       if (!t) return null;
       if (t.kind !== "identifier") return t;
       if (ifExpression && t.text === "defined") {
-        let operand = source.next();
+        const nextOperand = source.next();
+        let operand = nextOperand === INCLUDE_BOUNDARY ? yield* afterInclude(source) : nextOperand;
         let parenthesized = false;
         if (operand?.text === "(") {
           parenthesized = true;
-          operand = source.next();
+          const nextName = source.next();
+          operand = nextName === INCLUDE_BOUNDARY ? yield* afterInclude(source) : nextName;
         }
         if (parenthesized) {
-          const close = source.next();
+          const nextClose = source.next();
+          const close = nextClose === INCLUDE_BOUNDARY ? yield* afterInclude(source) : nextClose;
           if (close && close.text !== ")") source.pushBack([close]);
         }
         const name = operand?.kind === "identifier" ? operand.text : "";
@@ -598,12 +632,13 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
         pushExpansion(source, t, substitute(macro, [], hs, expansion, t.leadingSpace, originOf(t)));
         continue;
       }
-      const lookahead = source.next();
+      const nextArg = source.next();
+      const lookahead = nextArg === INCLUDE_BOUNDARY ? yield* afterInclude(source) : nextArg;
       if (!lookahead || lookahead.text !== "(") {
         if (lookahead) source.pushBack([lookahead]);
         return t;
       }
-      const collected = collectArgs(source, macro);
+      const collected = yield* collectArgs(source, macro);
       if (!collected) {
         diag(t.fileId, t.start, t.end, `unterminated invocation of macro '${t.text}'`);
         return t;
@@ -616,6 +651,7 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
   }
 
   let checkpoint = resume;
+  let pendingInclude: { file: SourceFile; pragmasHonored: boolean } | undefined;
   let atLastSegment = false;
   let atOutputBoundary = false;
   const remember = (ctx: Context, offset: number) => {
@@ -627,14 +663,18 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
       result: copyResult(result), guardedFiles: new Map(guardedFiles), once: new Set(pragmaOnceFiles),
       dropped: dropCandidates.slice(), reached: new Map([...reached].map(([id, starts]) => [id, new Map(starts)])),
     };
-    cache.set(key, checkpoint);
   };
 
   // Source of text tokens from the context stack; handles directives and skipping.
   const textSource: TokenSource = (() => {
     const pending: PPToken[] = [];
     return {
-      next: (): PPToken | null => {
+      next: (): PPToken | null | typeof INCLUDE_BOUNDARY => {
+        if (pendingInclude) {
+          const { file, pragmasHonored } = pendingInclude;
+          pendingInclude = undefined;
+          pushFile(file, undefined, undefined, pragmasHonored);
+        }
         if (pending.length > 0) {
           atOutputBoundary = false;
           return pending.pop()!;
@@ -656,6 +696,9 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
           if (token.kind === "hash") {
             ctx.index += 1;
             handleDirective(ctx, token);
+            // The macro consumer can still be looking ahead across this include.
+            // Suspend without returning a fabricated token or an end of input.
+            if (pendingInclude) return INCLUDE_BOUNDARY;
             continue;
           }
           if (token.atLineStart) remember(ctx, token.start);
@@ -963,7 +1006,9 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
       diag(ctx.file.fileId, hash.start, hash.end, `cannot read include: ${target}`);
       return;
     }
-    pushFile(file, undefined, undefined, ctx.pragmasHonored && withPragmas);
+    const pragmasHonored = ctx.pragmasHonored && withPragmas;
+    if (interruptible) pendingInclude = { file, pragmasHonored };
+    else pushFile(file, undefined, undefined, pragmasHonored);
   }
 
   // ---- main loop ----
@@ -978,14 +1023,24 @@ export function preprocess(input: PreprocessInput): PreprocessResult {
     if (resume) Object.assign(stack[0], resume.guard, { index: resume.consumed.length });
     for (;;) {
       atOutputBoundary = true;
-      const t = expandNext(textSource, false);
+      const first = textSource.next();
+      if (!first) break;
+      let t: PPToken | null;
+      if (first !== INCLUDE_BOUNDARY && (first.kind !== "identifier" || !macros.has(first.text))) t = first;
+      else {
+        const expansion = expandNext(textSource, false, first);
+        t = interruptible ? yield* expansion : finishSteps(expansion);
+      }
       if (!t) break;
       result.tokens.push(t);
       addEvidence(t);
     }
   }
   collectDroppedArgs();
-  if (checkpoint) prefixes.set(result, checkpoint.result.tokens);
+  if (checkpoint) {
+    if (!resume) cache?.set(key, checkpoint);
+    prefixes.set(result, checkpoint.result.tokens);
+  }
 
   return result;
 }

@@ -8,10 +8,11 @@
 
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { SourceFile } from "../text/source-file";
-import { preprocess, PreprocessPrefixCache, type PreprocessResult } from "../preprocess/preprocessor";
+import { preprocessSteps, PreprocessPrefixCache, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
-import { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords, standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
+import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, splitProfileKeywords, standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
+import { finishCooperatively, finishSteps } from "./analysis-steps";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
 
@@ -27,6 +28,7 @@ export type WorkspaceAnalyzerOptions = {
   keywords?: string[];
   maxRounds?: number;
   yieldAnalysis?: () => Promise<void>;
+  prefixBytes?: number;
   // Macro declaration sites of the package sources (macro-declarations.ts):
   // names that are off in a profile resolve to them. Read at each analysis.
   declarations?: () => MacroDeclarationTable | null;
@@ -38,19 +40,23 @@ export class WorkspaceAnalyzer {
   private readonly options: WorkspaceAnalyzerOptions;
   private readonly files = new Map<string, SourceFile | null>();
   private readonly loading = new Map<string, Promise<string | null>>();
-  private readonly prefixes = new PreprocessPrefixCache();
+  private readonly prefixes: PreprocessPrefixCache;
+  private sourceGeneration = 0;
 
   constructor(options: WorkspaceAnalyzerOptions) {
     this.options = options;
+    this.prefixes = new PreprocessPrefixCache(options.prefixBytes);
   }
 
   setDocument(fileId: string, text: string): void {
+    this.sourceGeneration++;
     this.loading.delete(fileId);
     this.files.set(fileId, new SourceFile(fileId, text));
   }
 
   /** Forget a file (closed, changed on disk, deleted or renamed); the next analysis fetches it again. */
   removeDocument(fileId: string): void {
+    this.sourceGeneration++;
     this.loading.delete(fileId);
     this.files.delete(fileId);
     this.prefixes.clear();
@@ -140,7 +146,11 @@ export class WorkspaceAnalyzer {
       return { ...split, platform: split.platform ?? this.options.platform ?? DEFAULT_UNITY_PLATFORM };
     };
 
-    const runOnce = (): { result: PreprocessResult; passName: string | null; pass: { subShader: number; pass: number } | null } | null => {
+    const yieldAnalysis = this.options.yieldAnalysis;
+    const generation = this.sourceGeneration;
+    const obsolete = () => options.cancelled?.() === true || this.load(fileId) !== file ||
+      (!options.dependencies && this.sourceGeneration !== generation);
+    const runOnce = async (): Promise<{ result: PreprocessResult; passName: string | null; pass: { subShader: number; pass: number } | null } | null> => {
       // A newly loaded header can disable a branch tried in the previous round.
       options.dependencies?.clear();
       options.dependencies?.add(fileId);
@@ -160,6 +170,7 @@ export class WorkspaceAnalyzer {
         return exists(id);
       } });
       const incremental = prefixCache && { cache: prefixCache, probeInclude };
+      const run = <T>(steps: Generator<void, T>) => yieldAnalysis ? finishCooperatively(steps, yieldAnalysis, obsolete) : finishSteps(steps);
       if (fileId.endsWith(".shader")) {
         const structure = parseShaderLab(file);
         let target: { sub: number; pass: number; name: string | null } | null = null;
@@ -175,15 +186,15 @@ export class WorkspaceAnalyzer {
         }
         if (!target) return null;
         const { platform, settings, keywords } = profileOf(target.name);
-        const unit = preprocessUnityPass({
+        const unit = await run(preprocessUnityPassSteps({
           editorVersion: this.options.editorVersion,
           file, structure, subShaderIndex: target.sub, passIndex: target.pass, platform, stage: "fragment",
           keywords, settings, resolveInclude, loadFile: this.load, incremental,
-        });
+        }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
       const { platform, settings, keywords } = profileOf(null);
-      const result = preprocess({
+      const result = await run(preprocessSteps({
         segments: standaloneSegments(file),
         predefined: {
           ...standaloneDefines(platform, settings, this.options.editorVersion),
@@ -192,17 +203,17 @@ export class WorkspaceAnalyzer {
         resolveInclude,
         loadFile: this.load,
         incremental,
-      });
-      return { result, passName: null, pass: null };
+      }, !!yieldAnalysis));
+      return result ? { result, passName: null, pass: null } : null;
     };
 
     let rounds = 0;
-    let run = runOnce();
+    let run = await runOnce();
     while (run && rounds < maxRounds && (await this.fetchMissing(run.result))) {
       if (options.cancelled?.() || this.load(fileId) !== file) return null;
       rounds += 1;
-      run = runOnce();
+      run = await runOnce();
     }
-    return run ? { ...run, rounds } : null;
+    return run && !obsolete() ? { ...run, rounds } : null;
   }
 }

@@ -45,7 +45,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     // A method has one handler: it hands each view to both.
     languageClient.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
       inactiveCode.show(view);
-      statusItems.viewed(view.uri);
+      statusItems.viewed(view.uri, view.version);
     }),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
     commands.registerCommand("unityShader.showAnalysisState", async () => {

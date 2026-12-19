@@ -11,6 +11,8 @@ Un shader Unity se compile différemment pour chaque combinaison de mots-clés. 
 
 Dans les espaces de travail, le survol, la complétion et l’aide à la signature peuvent utiliser une combinaison temporaire de mots-clés pour la ligne inactive sous le curseur. Le survol affiche un `+` devant chaque mot-clé ajouté. Le profil de l’analyseur continue de contrôler l’atténuation et l’accès à la définition.
 
+Dans les espaces de travail, la complétion après `#` et `#pragma` liste les directives. Dans une condition `#if`, elle propose les mots-clés déclarés et les macros prédéfinies de la passe.
+
 [![Les blocs #if qui ne se compilent pas avec les mots-clés actuels sont estompés](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 C'est dans l'**Analyseur** que vous choisissez ces mots-clés.

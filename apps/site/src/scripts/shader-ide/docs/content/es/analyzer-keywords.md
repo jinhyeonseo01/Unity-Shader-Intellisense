@@ -11,6 +11,8 @@ Un shader de Unity se compila de forma distinta para cada combinación de palabr
 
 En los espacios de trabajo, la información al pasar el puntero, el autocompletado y la ayuda de firma pueden usar una combinación temporal de palabras clave para la línea inactiva del cursor. La información al pasar el puntero muestra un `+` delante de cada palabra clave añadida. El perfil del analizador sigue controlando el atenuado y el salto a la definición.
 
+En los espacios de trabajo, el autocompletado de `#` y `#pragma` muestra nombres de directivas. En las condiciones `#if` sugiere las palabras clave declaradas y las macros predefinidas del Pass.
+
 [![Los bloques #if que no se compilan con las palabras clave actuales aparecen atenuados](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 Esas palabras clave se eligen en el **Analizador**.

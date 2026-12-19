@@ -4,6 +4,7 @@
 // which defines FEATURE_SCALE before the include.
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
+import type { ShownStatus } from "../../src/status-items";
 import { activateExtension, colorsHeader, featuresHeader, featuresShader, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
@@ -111,6 +112,15 @@ test("editing inactive code offers hover, completion and signatures in a cursor 
   );
   assert.equal(signature.signatures[0].label, "float DotNormal(float value)");
   assert.deepEqual(await definitions(shader, position), []);
+  const editor = await vscode.window.showTextDocument(shader);
+  const status = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
+  editor.selection = new vscode.Selection(position, position);
+  await waitFor(status, (shown) => !!shown.context?.text.includes("+_NORMALMAP"), "the status bar shows the cursor profile");
+  const pragma = at(shader, "#pragma shader_feature_local", 0, "#pragma shader_".length);
+  editor.selection = new vscode.Selection(pragma, pragma);
+  await waitFor(status, (shown) => !!shown.context && !shown.context.text.includes("+_NORMALMAP"), "the status bar clears the cursor profile");
+  const pragmas = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, pragma);
+  assert.ok(pragmas.items.some((item) => item.label === "shader_feature_local"));
 });
 
 test("the outline nests a shader's declarations in its SubShader and pass, and lists a header's", async () => {

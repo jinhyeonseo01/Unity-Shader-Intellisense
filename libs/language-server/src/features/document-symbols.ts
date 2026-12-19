@@ -19,8 +19,8 @@ const KINDS: Record<string, SymbolKind> = {
 
 const before = (a: Position, b: Position) => a.line < b.line || (a.line === b.line && a.character < b.character);
 
-export async function documentSymbols(context: DocumentContext): Promise<DocumentSymbol[]> {
-  const rows = await context.service.documentSymbols(context.fileId, context.profile);
+export async function documentSymbols(context: DocumentContext, current?: () => boolean): Promise<DocumentSymbol[]> {
+  const rows = await context.service.documentSymbols(context.fileId, context.profile, current);
   const roots: DocumentSymbol[] = [];
   // The blocks that hold the row being placed, outermost first. Rows come in source order.
   const open: DocumentSymbol[] = [];

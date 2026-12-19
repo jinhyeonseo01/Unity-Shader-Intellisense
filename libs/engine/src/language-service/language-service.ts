@@ -21,11 +21,13 @@ import { SourceFile } from "../text/source-file";
 import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../unit/package-units";
 import { passKey, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
+import { workspaceCacheBudget } from "../unit/analysis-cache";
 import { completionsAt, type CompletionItem } from "./completion";
 import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
 import { cursorProfiles, lineIsInactive } from "./cursor-profile";
+import { directiveCompletions } from "./directive-completion";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
 export type Position = { line: number; col: number };
@@ -73,16 +75,18 @@ export class LanguageService {
   private readonly programs = new Map<string, { version: number; passes: PassId[] }>();
   private declarationSites: { table: MacroDeclarationTable; positions: Map<string, Position> } | null = null;
 
-  constructor(host: LanguageServiceHost) {
+  constructor(host: LanguageServiceHost, cacheBudgetBytes?: number) {
     this.host = host;
+    const budget = workspaceCacheBudget(cacheBudgetBytes);
     this.analyzer = new WorkspaceAnalyzer({
       yieldAnalysis: host.yieldAnalysis,
+      prefixBytes: budget.prefixBytes,
       editorVersion: host.editorVersion,
       declarations: () => host.declarations(),
       exists: (fileId) => this.documents.has(fileId) || host.exists(fileId),
       fetchSource: (fileId) => host.fetchSource(fileId),
     });
-    this.packageUnits = new PackageUnits(this.analyzer);
+    this.packageUnits = new PackageUnits(this.analyzer, budget);
   }
 
   // ---- documents ----
@@ -119,16 +123,16 @@ export class LanguageService {
 
   // ---- position queries ----
 
-  async definition(fileId: string, at: Position, profile: QueryProfile): Promise<FileLocation[]> {
-    const unit = await this.unitAt(fileId, at.line, profile);
+  async definition(fileId: string, at: Position, profile: QueryProfile, current?: () => boolean): Promise<FileLocation[]> {
+    const unit = await this.unitAt(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return [];
     return this.positions(unit, unit.definition(fileId, offset));
   }
 
   /** Every declaration of the name, also in branches the profile skips (`UnitServices.declarations`). */
-  async declarations(fileId: string, at: Position, profile: QueryProfile): Promise<FileLocation[]> {
-    const unit = await this.unitAt(fileId, at.line, profile);
+  async declarations(fileId: string, at: Position, profile: QueryProfile, current?: () => boolean): Promise<FileLocation[]> {
+    const unit = await this.unitAt(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return [];
     return this.positions(unit, unit.declarations(fileId, offset));
@@ -159,25 +163,29 @@ export class LanguageService {
   }
 
   async completion(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<CompletionItem[]> {
-    const { unit, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
+    const base = await this.unitAt(fileId, at.line, profile, current);
+    if (!base || !current()) return [];
+    const directive = directiveCompletions(base, fileId, at.line, at.col);
+    if (directive) return directive;
+    const { unit, keywords } = await this.cursorUnit(fileId, at.line, profile, current, base);
     return unit && keywords !== null && current() ? completionsAt(unit, fileId, at.line, at.col) : [];
   }
 
   /** Additional keywords for the current line, or null when the search did not activate it. */
-  async requiredKeywords(fileId: string, at: Position, profile: QueryProfile): Promise<string[] | null> {
-    return (await this.cursorUnit(fileId, at.line, profile, () => true)).keywords;
+  async requiredKeywords(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<string[] | null> {
+    return (await this.cursorUnit(fileId, at.line, profile, current)).keywords;
   }
 
-  private async cursorUnit(fileId: string, line: number, profile: QueryProfile, current: () => boolean):
+  private async cursorUnit(fileId: string, line: number, profile: QueryProfile, current: () => boolean, base?: UnitServices):
     Promise<{ unit: UnitServices | null; condition: string | null; keywords: string[] | null }> {
-    const unit = await this.unitAt(fileId, line, profile);
+    const unit = base ?? await this.unitAt(fileId, line, profile, current);
     const file = unit?.unit.result.files.get(fileId);
     if (!unit || !file || !current()) return { unit: null, condition: null, keywords: null };
     if (!lineIsInactive(unit, fileId, line)) return { unit, condition: null, keywords: [] };
     const { condition, combinations } = cursorProfiles(unit, file, line, profile.keywords);
     for (const keywords of combinations) {
       if (!current()) break;
-      const alternate = await this.unitAt(fileId, line, { ...profile, keywords: [...profile.keywords, ...keywords] });
+      const alternate = await this.unitAt(fileId, line, { ...profile, keywords: [...profile.keywords, ...keywords] }, current);
       if (!current()) break;
       if (alternate?.unit.result.files.get(fileId) !== file
         || alternate.unit.pass?.subShader !== unit.unit.pass?.subShader || alternate.unit.pass?.pass !== unit.unit.pass?.pass) continue;
@@ -189,8 +197,8 @@ export class LanguageService {
   // ---- whole-file queries ----
 
   /** Top-level declarations of every unit of the file; a .shader adds its SubShader / Pass rows. */
-  async documentSymbols(fileId: string, profile: QueryProfile): Promise<OutlineRow[]> {
-    const units = await this.unitsOf(fileId, profile);
+  async documentSymbols(fileId: string, profile: QueryProfile, current?: () => boolean): Promise<OutlineRow[]> {
+    const units = await this.unitsOf(fileId, profile, current);
     const out = new Map<string, OutlineRow>();
     if (fileId.endsWith(".shader")) {
       const text = await this.analyzer.sourceText(fileId);
@@ -206,28 +214,46 @@ export class LanguageService {
    * the same analysis, version and profile as the tokens. Null: a package
    * file the index does not know.
    */
-  async fileView(fileId: string, profile: QueryProfile): Promise<FileViewAnswer | null> {
+  async fileView(fileId: string, profile: QueryProfile, current?: () => boolean): Promise<FileViewAnswer | null> {
+    return (await this.analyzeView(fileId, profile, false, current))?.view ?? null;
+  }
+
+  async fileViewWithDependencies(fileId: string, profile: QueryProfile, current?: () => boolean): Promise<{ view: FileViewAnswer; read: UnitFiles } | null> {
+    const answer = await this.analyzeView(fileId, profile, true, current);
+    return answer?.read ? { view: answer.view, read: answer.read } : null;
+  }
+
+  private async analyzeView(fileId: string, profile: QueryProfile, includeDependencies: boolean, current = () => true):
+    Promise<{ view: FileViewAnswer; read?: UnitFiles } | null> {
     const document = this.documents.get(fileId);
-    const units = await this.unitsOf(fileId, profile);
-    if (!units || document !== this.documents.get(fileId)) return null;
+    const units = await this.unitsOf(fileId, profile, current);
+    if (!units || !current() || document !== this.documents.get(fileId)) return null;
     // Wait for all passes to rebuild their include sets before discarding
     // sources. Most headers are still needed after a one-character edit.
-    if (document && this.pruneAfterView) {
+    const evicted = this.packageUnits.takeEvictions();
+    if (evicted || (document && this.pruneAfterView)) {
       this.packageUnits.releaseUnusedFiles(this.documents.keys());
       this.pruneAfterView = false;
     }
     const view = fileViewFromUnits(units, fileId, viewOf(fileId, profile));
-    if (!document) return view;
-    const diagnostics: Diagnostic[] = [];
-    const seen = new Set<string>();
-    for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
-    return { ...view, diagnostics };
+    const read = includeDependencies ? this.filesReadBy(fileId, units) : undefined;
+    if (document) {
+      const diagnostics: Diagnostic[] = [];
+      const seen = new Set<string>();
+      for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
+      return { view: { ...view, diagnostics }, read };
+    }
+    return { view, read };
   }
 
   /** Files read, other paths tried, unresolved include literals and initial macros. Null for a package file the index does not know. */
   async unitFiles(fileId: string, profile: QueryProfile): Promise<UnitFiles | null> {
     const units = await this.unitsOf(fileId, profile);
     if (!units) return null;
+    return this.filesReadBy(fileId, units);
+  }
+
+  private filesReadBy(fileId: string, units: UnitServices[]): UnitFiles {
     const files = new Set([fileId]);
     const paths = new Set<string>();
     const unresolved = new Set<string>();
@@ -318,10 +344,13 @@ export class LanguageService {
    * (read under no keywords), by the index's rule (`autoHostPass`); null when
    * none does. An editor without an index picks among the shaders it has open.
    */
-  async autoHost(fileId: string, shaders: readonly string[]): Promise<AnalysisHost | null> {
+  async autoHost(fileId: string, shaders: readonly string[], current = () => true): Promise<AnalysisHost | null> {
     await this.host.ready();
     const candidates = [];
-    for (const shader of shaders) candidates.push({ shader, choices: await this.packageUnits.hostPasses(fileId, shader) });
+    for (const shader of shaders) {
+      if (!current()) return null;
+      candidates.push({ shader, choices: await this.packageUnits.hostPasses(fileId, shader, current) });
+    }
     const picked = autoHostAmong(candidates);
     return picked ? { shader: picked.shader, pass: { subShader: picked.choice.subShader, pass: picked.choice.pass } } : null;
   }
@@ -329,34 +358,37 @@ export class LanguageService {
   // ---- units ----
 
   /** The unit that answers for `line` of the file. */
-  private async unitAt(fileId: string, line: number, profile: QueryProfile): Promise<UnitServices | null> {
+  private async unitAt(fileId: string, line: number, profile: QueryProfile, current = () => true): Promise<UnitServices | null> {
     await this.host.ready();
+    if (!current()) return null;
     const keywords = normalized(profile.keywords);
     if (this.documents.has(fileId)) {
-      const hosted = await this.hostedUnit(fileId, profile.host, keywords);
+      const hosted = await this.hostedUnit(fileId, profile.host, keywords, current);
       if (hosted) return hosted;
       const document = this.documents.get(fileId);
       if (!document) return null;
-      if (!fileId.endsWith(".shader")) return this.packageUnits.analyze(fileId, keywords);
+      if (!fileId.endsWith(".shader")) return this.packageUnits.analyze(fileId, keywords, undefined, current);
       const owner = lineOwner(new SourceFile(fileId, document.text), line, viewOf(fileId, profile));
       const pass = this.shaderPasses(fileId).find((p) => passKey(p) === owner);
-      return pass ? this.packageUnits.analyze(fileId, keywords, pass) : null;
+      return pass ? this.packageUnits.analyze(fileId, keywords, pass, current) : null;
     }
-    return (await this.packageUnitsOf(fileId, keywords, profile.host, line))?.[0] ?? null;
+    return (await this.packageUnitsOf(fileId, keywords, profile.host, line, current))?.[0] ?? null;
   }
 
   /** Every unit of the file: one per program pass of a .shader, else the file's. Null: a package file the index does not know. */
-  private async unitsOf(fileId: string, profile: QueryProfile): Promise<UnitServices[] | null> {
+  private async unitsOf(fileId: string, profile: QueryProfile, current = () => true): Promise<UnitServices[] | null> {
     await this.host.ready();
+    if (!current()) return null;
     const keywords = normalized(profile.keywords);
-    if (!this.documents.has(fileId)) return this.packageUnitsOf(fileId, keywords, profile.host);
-    const hosted = await this.hostedUnit(fileId, profile.host, keywords);
+    if (!this.documents.has(fileId)) return this.packageUnitsOf(fileId, keywords, profile.host, undefined, current);
+    const hosted = await this.hostedUnit(fileId, profile.host, keywords, current);
     if (hosted) return [hosted];
     if (!this.documents.has(fileId)) return null;
     const passes = fileId.endsWith(".shader") ? this.shaderPasses(fileId) : [undefined];
     const out: UnitServices[] = [];
     for (const pass of passes) {
-      const unit = await this.packageUnits.analyze(fileId, keywords, pass);
+      if (!current()) return null;
+      const unit = await this.packageUnits.analyze(fileId, keywords, pass, current);
       if (unit) out.push(unit);
     }
     return out;
@@ -367,18 +399,18 @@ export class LanguageService {
    * auto pass when the profile names none). Null when that pass does not
    * include the header: it is then analyzed alone.
    */
-  private async hostedUnit(fileId: string, host: AnalysisHost | null, keywords: string[]): Promise<UnitServices | null> {
+  private async hostedUnit(fileId: string, host: AnalysisHost | null, keywords: string[], current: () => boolean): Promise<UnitServices | null> {
     if (!host || fileId.endsWith(".shader")) return null;
-    const pass = host.pass ?? (await this.packageUnits.hostPass(fileId, host)).active;
+    const pass = host.pass ?? (await this.packageUnits.hostPass(fileId, host, current)).active;
     if (!pass) return null;
-    const unit = await this.packageUnits.analyze(host.shader, keywords, pass);
+    const unit = await this.packageUnits.analyze(host.shader, keywords, pass, current);
     return unit?.unit.result.files.has(fileId) ? unit : null;
   }
 
   // Units of a package file in the context the index used (shared with check:file-view).
-  private async packageUnitsOf(fileId: string, keywords: string[], host: AnalysisHost | null, line?: number): Promise<UnitServices[] | null> {
+  private async packageUnitsOf(fileId: string, keywords: string[], host: AnalysisHost | null, line: number | undefined, current: () => boolean): Promise<UnitServices[] | null> {
     const context = await this.host.packageContext(fileId);
-    return context ? this.packageUnits.unitsFor(fileId, context, keywords, line, host) : null;
+    return context ? this.packageUnits.unitsFor(fileId, context, keywords, line, host, current) : null;
   }
 
   // Program passes of a .shader document (each is its own translation unit).

@@ -11,6 +11,8 @@ Ein Unity-Shader wird für jede Kombination von Schlüsselwörtern anders kompil
 
 Im Arbeitsbereich können Hover, Vervollständigung und Signaturhilfe eine temporäre Schlüsselwortkombination für die inaktive Zeile am Cursor verwenden. Im Hover steht vor jedem zusätzlich verwendeten Schlüsselwort ein `+`. Das ausgewählte Analyseprofil steuert weiterhin die Abdunklung und den Sprung zur Definition.
 
+Im Arbeitsbereich bietet die Vervollständigung nach `#` und `#pragma` Direktiven an. In `#if`-Bedingungen schlägt sie deklarierte Schlüsselwörter und vordefinierte Makros des Passes vor.
+
 [![#if-Blöcke, die mit den aktuellen Schlüsselwörtern nicht kompiliert werden, sind abgeblendet](/images/ide-help/inactive-code.webp)](/images/ide-help/inactive-code.webp)
 
 Diese Schlüsselwörter wählen Sie im **Analyzer**.

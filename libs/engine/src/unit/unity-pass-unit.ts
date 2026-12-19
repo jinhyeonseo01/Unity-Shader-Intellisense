@@ -36,7 +36,8 @@ function dynamicBranchSegment(builtinConstants: readonly string[], dynamicKeywor
   ];
   return lines.length > 0 ? { file: new SourceFile(UNITY_GENERATED_FILE_ID, lines.map((l) => `${l}\n`).join("")) } : null;
 }
-import { preprocess, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
+import { preprocessSteps, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
+import { finishSteps } from "./analysis-steps";
 import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 
 // Defines Unity injects, from tools/oracle (DefineProbe.cs, DefineProbeExtra.cs
@@ -513,6 +514,11 @@ export function effectiveKeywords(facts: Pick<PragmaFacts, "keywordGroups">, req
 }
 
 export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessResult; facts: PragmaFacts } | null {
+  return finishSteps(preprocessUnityPassSteps(input, false));
+}
+
+export function* preprocessUnityPassSteps(input: PassUnitInput, interruptible = true):
+  Generator<void, { result: PreprocessResult; facts: PragmaFacts } | null> {
   const structure = input.structure ?? parseShaderLab(input.file);
   const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex);
   if (!segments) return null;
@@ -522,14 +528,14 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
     ...(input.extraDefines ?? {}),
   });
   let generated: Segment | null = null;
-  const run = (predefined: Record<string, string>) => preprocess({
+  const run = (predefined: Record<string, string>) => preprocessSteps({
     segments: generated ? [generated, ...segments] : segments,
     predefined,
     resolveInclude: input.resolveInclude,
     loadFile: input.loadFile,
     otherPlatforms: PRAGMA_SCAN_PLATFORMS,
     incremental: input.incremental,
-  });
+  }, interruptible);
 
   // Pragmas (target, keyword declarations) can sit in conditional code and in
   // includes, so iterate until the derived defines stop changing (max 4 runs).
@@ -555,7 +561,7 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
 
   const enabledIn = (defines: Record<string, string>, wanted: Iterable<string>) => new Set([...wanted].filter((k) => defines[k] === "1"));
   let predefined: Record<string, string> = base(25);
-  let result = run(predefined);
+  let result = yield* run(predefined);
   let facts = readPragmaFacts(result, enabledIn(predefined, input.keywords), input.platform);
   for (let iteration = 0; iteration < 3; iteration += 1) {
     const next = derive(facts);
@@ -567,7 +573,7 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
     if (signature(next) === signature(predefined) && !generatedChanged) break;
     generated = nextGenerated;
     predefined = next;
-    result = run(predefined);
+    result = yield* run(predefined);
     facts = readPragmaFacts(result, enabledIn(predefined, effectiveKeywords(facts, input.keywords)), input.platform);
   }
   return { result, facts };

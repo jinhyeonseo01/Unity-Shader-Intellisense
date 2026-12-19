@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 import { PackageUnits } from "../src/unit/package-units";
+import { AnalysisCache, MiB, workspaceCacheBudget } from "../src/unit/analysis-cache";
 
 const pass = (name: string, tags: string, includes: string[], marker: string) => [
   "        Pass",
@@ -14,6 +15,69 @@ const pass = (name: string, tags: string, includes: string[], marker: string) =>
   "            ENDHLSL",
   "        }",
 ];
+
+test("byte pressure evicts least recently used entries and oversized entries are never retained", () => {
+  const cache = new AnalysisCache<number>(64, 10);
+  cache.set("a", 1, 4);
+  cache.set("b", 2, 4);
+  assert.equal(cache.get("a"), 1);
+  assert.equal(cache.set("c", 3, 5), true);
+  assert.equal(cache.get("b"), undefined);
+  cache.set("oversized", 4, 11);
+  assert.equal(cache.get("oversized"), undefined);
+  assert.equal(cache.get("a"), 1);
+  assert.equal(cache.get("c"), 3);
+});
+
+test("a project's cache categories fit within its share of the budget", () => {
+  assert.deepEqual(workspaceCacheBudget(), { prefixBytes: 128 * MiB, hostBytes: 4 * MiB, analysisBytes: 256 * MiB });
+  for (const bytes of [0, 32 * MiB, 120 * MiB, 4096 * MiB]) {
+    const { analysisBytes, hostBytes, prefixBytes } = workspaceCacheBudget(bytes);
+    assert.ok(analysisBytes >= 0 && hostBytes >= 0 && prefixBytes >= 0);
+    assert.ok(analysisBytes + hostBytes + prefixBytes <= bytes);
+  }
+});
+
+test("an oversized analysis is still shared in flight and returns its full result", async () => {
+  const analyzer = new WorkspaceAnalyzer({ fetchSource: async () => null });
+  const file = "Assets/Large.hlsl";
+  analyzer.setDocument(file, "float current;");
+  const units = new PackageUnits(analyzer, { analysisBytes: 1 });
+  const pending = units.analyze(file, []);
+  assert.equal(units.analyze(file, []), pending);
+  const first = await pending;
+  assert.ok(first?.unit.bound.globals.has("current"));
+  assert.notEqual(await units.analyze(file, []), first);
+});
+
+test("cooperative analysis stops only after its last waiter leaves", async () => {
+  for (const keepSecond of [true, false]) {
+    let reachInclude!: () => void;
+    let resume!: () => void;
+    const reached = new Promise<void>((resolve) => { reachInclude = resolve; });
+    const paused = new Promise<void>((resolve) => { resume = resolve; });
+    const analyzer = new WorkspaceAnalyzer({
+      fetchSource: async () => null,
+      async yieldAnalysis() { reachInclude(); await paused; },
+    });
+    const file = "Assets/Main.hlsl";
+    analyzer.setDocument(file, '#include "Header.hlsl"\nfloat value;');
+    analyzer.setDocument("Assets/Header.hlsl", "float headerValue;");
+    const units = new PackageUnits(analyzer);
+    let firstCurrent = true;
+    let secondCurrent = true;
+    const first = units.analyze(file, [], undefined, () => firstCurrent);
+    await reached;
+    const second = units.analyze(file, [], undefined, () => secondCurrent);
+    assert.equal(first, second);
+    firstCurrent = false;
+    secondCurrent = keepSecond;
+    resume();
+    const completed = await second;
+    if (keepSecond) assert.ok(completed?.unit.bound.globals.has("headerValue"));
+    else assert.equal(completed, null);
+  }
+});
 
 const HOST = [
   'Shader "Test/Host"',

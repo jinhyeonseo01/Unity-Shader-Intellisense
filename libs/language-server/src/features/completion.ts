@@ -26,8 +26,8 @@ const KINDS: Record<string, CompletionItemKind> = {
   keyword: CompletionItemKind.Keyword,
 };
 
-/** Characters after which the editor asks for completion with no word typed: a member. */
-export const COMPLETION_TRIGGERS = ["."];
+/** Characters after which the editor asks for a member or a directive. */
+export const COMPLETION_TRIGGERS = [".", "#"];
 
 // The engine leaves out only names whose letters do not appear in order, so
 // the editor's own matching of further typing finds everything it would.

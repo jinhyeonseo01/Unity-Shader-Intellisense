@@ -7,7 +7,32 @@ import { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, splitProfileKeywords } fro
 import { createIncludeResolver, PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
 import { UnitServices } from "../src/services/services";
 import { SourceFile } from "../src/text/source-file";
+import { preprocess, preprocessSteps } from "../src/preprocess/preprocessor";
+import { finishCooperatively } from "../src/unit/analysis-steps";
 let fetches = 0;
+
+test("cooperative include boundaries preserve macro lookahead and allow stopping before nested includes", async () => {
+  const root = new SourceFile("Assets/Main.hlsl", '#define DECL(x) x\nDECL\n#include "Arguments.hlsl"\nfloat tail;');
+  const args = new SourceFile("Assets/Arguments.hlsl", '(\n#include "Body.hlsl"\n)');
+  const body = new SourceFile("Assets/Body.hlsl", "float value;");
+  const files = new Map([args, body].map((file) => [file.fileId, file]));
+  const reads: string[] = [];
+  const input = {
+    segments: [{ file: root }],
+    resolveInclude: (literal: string) => "Assets/" + literal,
+    loadFile: (id: string) => { reads.push(id); return files.get(id) ?? null; },
+  };
+  const expected = preprocess(input);
+  assert.deepEqual(expected.tokens.map((t) => t.text), ["float", "value", ";", "float", "tail", ";"]);
+  let boundaries = 0;
+  const actual = await finishCooperatively(preprocessSteps(input), async () => { boundaries++; }, () => false);
+  assert.deepEqual(actual, expected);
+  assert.equal(boundaries, 2);
+  reads.length = 0;
+  let cancelled = false;
+  assert.equal(await finishCooperatively(preprocessSteps(input), async () => { cancelled = true; }, () => cancelled), null);
+  assert.deepEqual(reads, [args.fileId]);
+});
 const fetchSource = async (fileId: string) => {
   fetches += 1;
   const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
