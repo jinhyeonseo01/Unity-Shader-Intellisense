@@ -157,7 +157,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 ### 프로젝트 전체 색인
 
-`unityShader/projectIndex` 요청은 이미 인식한 절대 프로젝트 루트를 지정한다. `ProjectAnalyses.projectIndex`는 그 프로젝트의 열린 버퍼를 스냅숏으로 복사하고 `ProjectFiles`에서 디스크의 셰이더 파일을 열거한다. `indexing/project-index.ts`가 프로젝트 전용 분석기를 사용해 현재 렌더링 문맥의 선언·참조·정적 include와 실제로 펼친 include를 수집한다. 요청 취소나 서버가 관찰한 입력 변경으로 유효성을 잃으면 진행 중인 결과를 반환하지 않는다. 이후 증분 갱신의 입력으로 단위별 의존 파일과 시도한 경로를 보관한다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
+`unityShader/projectIndex` 요청은 이미 인식한 절대 프로젝트 루트를 지정한다. `ProjectAnalyses.projectIndex`는 그 프로젝트의 열린 버퍼를 스냅숏으로 복사하고 `ProjectFiles`에서 디스크의 셰이더 파일을 열거한다. `indexing/project-index.ts`가 현재 렌더링 문맥의 선언·참조·include를 수집한다.
+
+두 번째 요청부터 파일의 원문과 후보 경로의 존재 여부를 확인해 이전 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 새 단위에 포함되거나 더 이상 포함되지 않는 헤더는 단독 분석 여부를 다시 정한다. 요청이 유효할 때만 프로젝트별 완료 스냅숏을 교체하고, 도중에 버퍼나 프로젝트가 바뀌었거나 더 최근 요청이 결과를 반영했으면 이전 작업을 버린다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
 
 ### 3.3 열린 문서와 디스크 변경
 

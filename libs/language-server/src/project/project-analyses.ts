@@ -27,6 +27,8 @@ export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile
 // Keep other paths tried separate: only files actually read can gain a host.
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
 
+type IndexState = { revision: number; requested: number; published: number; completed: ProjectIndex | null };
+
 export const DEFAULT_SERVER_CACHE_BYTES = 4 * 1024 ** 3;
 
 function projectKeywords(project: UnityProject, fileId: string): string[] {
@@ -37,6 +39,7 @@ function projectKeywords(project: UnityProject, fileId: string): string[] {
 
 export class ProjectAnalyses {
   private readonly projects: Project[];
+  private readonly indices = new Map<ProjectFiles, IndexState>();
   // By document URI.
   private readonly reads = new Map<string, Reads>();
 
@@ -51,24 +54,34 @@ export class ProjectAnalyses {
 
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
-    for (const { service, fileId, shaders } of this.locate(uri)) {
+    for (const { files, service, fileId, shaders } of this.locate(uri)) {
       service.setDocument(fileId, text, version);
       if (fileId.endsWith(".shader")) shaders.add(fileId);
+      this.indexInputChanged(files);
     }
   }
 
   /** Close a document: analyses read the file from the disk again. */
   closeDocument(uri: string): void {
     this.reads.delete(uri);
-    for (const { service, fileId, shaders } of this.locate(uri)) {
+    for (const { files, service, fileId, shaders } of this.locate(uri)) {
       service.removeDocument(fileId);
       shaders.delete(fileId);
+      this.indexInputChanged(files);
     }
   }
 
   /** A file changed on disk, was created or was deleted. */
   fileChanged(uri: string): void {
-    for (const { service, fileId } of this.locate(uri)) service.hostFileChanged(fileId);
+    for (const { files, service, fileId } of this.locate(uri)) {
+      service.hostFileChanged(fileId);
+      this.indexInputChanged(files);
+    }
+  }
+
+  private indexInputChanged(files: ProjectFiles): void {
+    const state = this.indices.get(files);
+    if (state) state.revision += 1;
   }
 
   /**
@@ -87,24 +100,34 @@ export class ProjectAnalyses {
     return { ...context, profile: { keywords: projectKeywords(context.project, context.fileId), host } };
   }
 
-  /** Read a full index for an explicitly selected project, including its closed sources. */
+  /** Index one explicitly selected project, publishing only a completed and current snapshot. */
   async projectIndex(projectRoot: string, current = () => true): Promise<ProjectIndex | null> {
     if (typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) || !current()) return null;
     const selected = this.projects.find(({ project }) => path.relative(project.root, projectRoot) === "");
     if (!selected) return null;
     const { project, files, service } = selected;
+    const state = this.indices.get(files) ?? { revision: 0, requested: 0, published: 0, completed: null };
+    this.indices.set(files, state);
+    const { revision, completed: previous } = state;
+    const request = ++state.requested;
+    const canPublish = () => current() && state.revision === revision && state.published <= request;
     const openDocuments = service.snapshotOpenDocuments();
-    const fileIds = await files.sourceFileIds(current);
-    if (!current()) return null;
-    return buildProjectIndex({
+    const fileIds = await files.sourceFileIds(canPublish);
+    if (!canPublish()) return null;
+    const index = await buildProjectIndex({
       projectRoot: project.root,
       fileIds,
       openDocuments,
       host: diskProjectHost(files),
       editorVersion: project.editorVersion ?? undefined,
       keywordsFor: (fileId) => projectKeywords(project, fileId),
-      current,
+      current: canPublish,
+      previous,
     });
+    if (!index || !canPublish()) return null;
+    state.completed = index;
+    state.published = request;
+    return index;
   }
 
   /**

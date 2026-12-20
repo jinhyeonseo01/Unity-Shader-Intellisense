@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { ROLE_CODE } from "@clerin/shader-engine/services/file-view";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import { readUnityProject } from "../src/project/unity-project";
-import { fixtureTree, packageJson, unityProject } from "./fixture-tree";
+import { fixtureTree, packageJson, unityProject, writeFile } from "./fixture-tree";
 
 const packageName = "com.example.shared";
 const packageHeader = `Packages/${packageName}/Header.hlsl`;
@@ -74,6 +75,14 @@ test("full indices include closed shaders, resolved packages and their reference
     assert.ok(program.files.get(assetHeader)?.occurrences.some(([, , , , , id, role]) => id === packageId && role === ROLE_CODE.call));
     assert.ok(![...program.files.values()].some(({ symbols }) => symbols.some(([, , row]) => row[2].endsWith(other))));
   }
+  const changed = path.join(roots[0], "Assets/Unhosted.hlsl");
+  writeFile(changed, "float OnlyInFirst;");
+  analyses.fileChanged(pathToFileURL(changed).href);
+  const first = await analyses.projectIndex(roots[0]);
+  const second = await analyses.projectIndex(roots[1]);
+  assert.ok(first && second && results[1]);
+  assert.ok(first.units.some(({ files }) => files.get("Assets/Unhosted.hlsl")?.symbols.some(([, , row]) => row[2] === "OnlyInFirst")));
+  assert.equal(second.units[0], results[1].units[0]);
   assert.equal(await analyses.projectIndex(root), null);
 });
 
@@ -93,4 +102,153 @@ test("a full rebuild takes the open buffer and returns to the disk after close",
   analyses.closeDocument(uri);
   assert.deepEqual(await symbols(), ["LocalGame"]);
   assert.equal(await analyses.projectIndex(projectRoot, () => false), null);
+});
+
+test("incremental rows and reverse lookups agree with a fresh index through editor and disk changes", async (t) => {
+  const main = "Assets/Shaders/Main.shader";
+  const helper = "Assets/Shaders/Helper.hlsl";
+  const builtin = "<BUILTIN>/Shared.cginc";
+  const local = "Assets/Shaders/Shared.cginc";
+  const moved = "Assets/Shaders/Moved.cginc";
+  const added = "Assets/Shaders/Later.hlsl";
+  const quiet = "Assets/Shaders/Quiet.hlsl";
+  const extra = "Assets/Shaders/Extra.inc";
+  const untouched = "Assets/Unrelated.compute";
+  const shaderText = (shared: string) => [
+    'Shader "Test/Incremental" { SubShader { Pass {',
+    "HLSLPROGRAM",
+    `#include "${shared}"`,
+    '#include "Helper.hlsl"',
+    '#include "Later.hlsl"',
+    "#if 0",
+    '#include "Quiet.hlsl"',
+    "#endif",
+    "float Entry() { return Shared() + Helper(); }",
+    "ENDHLSL",
+    "} } }",
+  ].join("\n");
+  const editorResources = process.platform === "darwin" ? "Unity.app/Contents/Resources" : "Editor/Data/Resources";
+  const root = fixtureTree(t, {
+    ...unityProject("Game"),
+    [`Game/${main}`]: shaderText("Shared.cginc"),
+    [`Game/${helper}`]: '#include "Extra.inc"\nfloat Helper() { return Extra(); }',
+    [`Game/${extra}`]: "float Extra() { return 1; }",
+    [`Game/${untouched}`]: "float Unrelated;",
+    [`Editor/${editorResources}/CGIncludes/Shared.cginc`]: "float Shared() { return 1; }",
+  });
+  const projectRoot = path.join(root, "Game");
+  const project = { ...read(projectRoot), editorPath: path.join(root, "Editor") };
+  const makeAnalyses = () => new ProjectAnalyses([project], process.platform);
+  const analyses = makeAnalyses();
+  const diskPath = (id: string) => path.join(projectRoot, id);
+  const uri = (id: string) => pathToFileURL(diskPath(id)).href;
+  const overlay = new Map<string, { text: string; version: number }>();
+  const edit = (id: string, text: string, version: number) => {
+    overlay.set(id, { text, version });
+    analyses.setDocument(uri(id), text, version);
+  };
+  const close = (id: string) => {
+    overlay.delete(id);
+    analyses.closeDocument(uri(id));
+  };
+  const write = (id: string, text: string) => {
+    writeFile(diskPath(id), text);
+    analyses.fileChanged(uri(id));
+  };
+  const compare = async () => {
+    const fresh = makeAnalyses();
+    for (const [id, { text, version }] of overlay) fresh.setDocument(uri(id), text, version);
+    const index = await analyses.projectIndex(projectRoot);
+    assert.ok(index);
+    assert.deepEqual(index, await fresh.projectIndex(projectRoot));
+    return index;
+  };
+
+  let index = await compare();
+  const unrelated = index.units.find(({ fileId }) => fileId === untouched);
+  const mainUnit = () => index.units.find(({ fileId }) => fileId === main);
+  const check = async (changed: boolean) => {
+    const before = mainUnit();
+    index = await compare();
+    assert.equal(index.units.find(({ fileId }) => fileId === untouched), unrelated);
+    if (changed) assert.notEqual(mainUnit(), before);
+    else assert.equal(mainUnit(), before);
+  };
+  assert.ok(index.includedBy.has(builtin));
+  assert.ok(index.triedBy.has(local));
+  assert.ok(index.triedBy.has(added));
+  assert.ok(!index.includedBy.has(local) && !index.triedBy.has(builtin));
+  await check(false);
+
+  const stale = analyses.projectIndex(projectRoot);
+  edit(helper, "float Helper() { return 4; }\nfloat Unsaved;", 1);
+  assert.equal(await stale, null);
+  await check(true);
+  assert.ok(mainUnit()?.files.get(helper)?.symbols.some(([, , row]) => row[2] === "Unsaved"));
+  assert.ok(!index.files.has(extra));
+  close(helper);
+  await check(true);
+  assert.ok(index.files.has(extra));
+  assert.ok(!mainUnit()?.files.get(helper)?.symbols.some(([, , row]) => row[2] === "Unsaved"));
+
+  // Text outside the shader-extension watch list is still an observed input.
+  writeFile(diskPath(extra), "float Extra() { return 2; }\nfloat FromDisk;");
+  await check(true);
+  assert.ok(mainUnit()?.files.get(extra)?.symbols.some(([, , row]) => row[2] === "FromDisk"));
+  write(quiet, "float Quiet;");
+  await check(false);
+  assert.ok(index.files.get(main)?.some(({ targetFileId }) => targetFileId === quiet));
+  assert.ok(!index.includedBy.has(quiet) && !index.triedBy.has(quiet));
+  write(added, "float Later;");
+  await check(true);
+  assert.ok(index.includedBy.has(added) && !index.triedBy.has(added));
+
+  write(local, "float Shared() { return 2; }\nfloat LocalMarker;");
+  await check(true);
+  assert.ok(index.includedBy.has(local) && !index.includedBy.has(builtin));
+  assert.ok(index.units.some(({ fileId }) => fileId === builtin));
+  fs.renameSync(diskPath(local), diskPath(moved));
+  analyses.fileChanged(uri(local));
+  analyses.fileChanged(uri(moved));
+  await check(true);
+  assert.ok(index.includedBy.has(builtin) && index.triedBy.has(local) && !index.files.has(local) && index.files.has(moved));
+  edit(main, shaderText("Moved.cginc"), 1);
+  await check(true);
+  assert.ok(index.includedBy.has(moved) && !index.includedBy.has(builtin));
+  close(main);
+  await check(true);
+  assert.ok(index.includedBy.has(builtin) && !index.includedBy.has(moved));
+  fs.unlinkSync(diskPath(added));
+  analyses.fileChanged(uri(added));
+  await check(true);
+  assert.ok(index.triedBy.has(added) && !index.includedBy.has(added) && !index.files.has(added));
+});
+
+test("a changed external macro declaration rebinds only units that could consult it", async (t) => {
+  const reader = "Assets/Reader.hlsl";
+  const definition = "Assets/Flags.hlsl";
+  const stable = "Assets/Stable.hlsl";
+  const root = fixtureTree(t, {
+    ...unityProject("Game"),
+    [`Game/${reader}`]: "#if defined(FEATURE)\nfloat Active;\n#endif\nfloat Reader;",
+    [`Game/${definition}`]: "#define OTHER 1",
+    [`Game/${stable}`]: "float Stable;",
+  });
+  const projectRoot = path.join(root, "Game");
+  const project = read(projectRoot);
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const before = await analyses.projectIndex(projectRoot);
+  assert.ok(before);
+  assert.ok(before.macroUsers.has("FEATURE"));
+  assert.ok(!before.includedBy.has(definition));
+  const file = path.join(projectRoot, definition);
+  writeFile(file, "#define FEATURE 1");
+  analyses.fileChanged(pathToFileURL(file).href);
+  const after = await analyses.projectIndex(projectRoot);
+  assert.ok(after);
+  assert.deepEqual(after, await new ProjectAnalyses([project], process.platform).projectIndex(projectRoot));
+  const unitOf = (index: typeof after, id: string) => index.units.find(({ fileId }) => fileId === id);
+  assert.equal(unitOf(after, stable), unitOf(before, stable));
+  assert.notEqual(unitOf(after, reader), unitOf(before, reader));
+  assert.ok(unitOf(after, reader)?.files.get(reader)?.macroOccurrences.some(({ external }) => external?.[0] === definition));
 });

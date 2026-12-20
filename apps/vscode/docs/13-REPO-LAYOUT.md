@@ -51,7 +51,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 | 위치 | 역할 |
 |---|---|
 | `libs/engine/src/index/` | `unit-index.ts`의 단위별 심볼·참조와 `static-includes.ts`의 정적 include 스캔. 디스크와 스레드에 의존하지 않는다 |
-| `libs/language-server/src/indexing/` | `project-index.ts`의 프로젝트별 전체 색인 생성. 파일 변경 반영, 작업 예약, 캐시 저장·복구는 3c·3d에서 연결 |
+| `libs/language-server/src/indexing/` | `project-index.ts`의 프로젝트별 전체 색인과 증분 갱신. 작업 예약과 캐시 저장·복구는 3d에서 연결 |
 | `tools/build-index.mjs` | 같은 엔진 함수를 호출해 웹용 Index v6 파일을 생성한다 |
 
 ## 4. 경계 규칙
