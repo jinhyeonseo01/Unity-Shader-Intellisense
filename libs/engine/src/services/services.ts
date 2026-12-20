@@ -314,7 +314,7 @@ export class UnitServices {
     return [...out.values()];
   }
 
-  private boundReferenceTarget(symbol: BoundSymbol): ReferenceTarget {
+  boundReferenceTarget(symbol: BoundSymbol): ReferenceTarget {
     const spelling = this.nameLocation(symbol.declToken);
     const owner = symbol.container === null ? undefined : this.unit.bound.symbols.get(symbol.container);
     return referenceTarget("hlsl", symbol.name, symbol.location, [symbol.kind, spelling.fileId, spelling.start, spelling.end,

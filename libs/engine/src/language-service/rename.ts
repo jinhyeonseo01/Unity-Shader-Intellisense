@@ -1,10 +1,10 @@
 import catalog from "../../data/unity-language-catalog.json" with { type: "json" };
 import type { BoundSymbol } from "../bind/binder";
 import { isBuiltinTypeName } from "../hlsl/parser";
-import { fileTokens, lex } from "../lexer/lexer";
+import { fileTokens } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
-import type { UnitServices } from "../services/services";
+import type { ReferenceTarget, UnitServices } from "../services/services";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
@@ -16,12 +16,12 @@ const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...int
   ...("class interface namespace template enum using public private protected operator sizeof union this asm " +
     "true false struct typedef cbuffer tbuffer register packoffset vector matrix technique technique10 technique11").split(" ")]);
 
-function sourceTokens(file: SourceFile): Token[] {
-  return file.fileId.endsWith(".shader") ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => lex(file, { start, end }))
-    : lex(file);
+function sourceTokens(file: SourceFile): readonly Token[] {
+  return file.fileId.toLowerCase().endsWith(".shader") ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => fileTokens(file, start, end))
+    : fileTokens(file);
 }
 
-function pragmaEntry(tokens: Token[], index: number): string | undefined {
+function pragmaEntry(tokens: readonly Token[], index: number): string | undefined {
   const [hash, pragma, stage, entry] = tokens.slice(index - 3, index + 1);
   return hash?.kind === "hash" && pragma?.text === "pragma" && ENTRY_PRAGMAS.has(stage?.text)
     && !pragma.atLineStart && !stage.atLineStart && !entry.atLineStart ? stage.text : undefined;
@@ -33,6 +33,147 @@ function entrySymbol(unit: UnitServices, file: SourceFile, token: Token, stage: 
   if (!honored) return;
   const functions = unit.unit.bound.globals.get(token.text)?.filter((symbol) => symbol.kind === "function" && !symbol.prototype);
   return functions?.length === 1 ? functions[0] : undefined;
+}
+
+export function validRenameName(name: string): boolean {
+  return /^[A-Za-z_]\w*$/.test(name) && !RESERVED.has(name) && !isBuiltinTypeName(name);
+}
+
+export type ProjectRenameTarget = ReferenceTarget & { declaration: Location; signature?: string };
+
+export function projectRenameSelection(unit: UnitServices, file: SourceFile, offset: number):
+  { target: ProjectRenameTarget; selection: Location } | null {
+  const raw = sourceTokens(file);
+  const index = raw.findIndex((token) => token.kind === "identifier" && token.start <= offset && offset < token.end);
+  if (index < 0) return null;
+  const token = raw[index];
+  const stage = pragmaEntry(raw, index);
+  const binding = unit.boundNameAt(file.fileId, offset);
+  const symbol = stage ? entrySymbol(unit, file, token, stage) : binding?.symbol;
+  if (!symbol || symbol.container !== null || symbol.prototype || symbol.name !== token.text) return null;
+  const at = binding && directLocation(unit, binding.token);
+  if (!stage && (!at || at.fileId !== file.fileId || at.start !== token.start)) return null;
+  const declaration = directLocation(unit, symbol.declToken);
+  if (!declaration) return null;
+  return {
+    target: { ...unit.boundReferenceTarget(symbol), declaration, signature: symbol.kind === "function" ? functionKey(symbol) : undefined },
+    selection: { fileId: file.fileId, start: token.start, end: token.end },
+  };
+}
+
+export function renameSpellings(file: SourceFile, name: string): Location[] {
+  if (!file.text.includes(name)) return [];
+  return sourceTokens(file).filter((token) => token.kind === "identifier" && token.text === name)
+    .map(({ start, end }) => ({ fileId: file.fileId, start, end }));
+}
+
+export const renameLocationKey = ({ fileId, start }: Location): string => JSON.stringify([fileId, start]);
+
+/** Keep editing positions distinct from navigation's projected macro locations. */
+export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarget):
+  { changes: Location[]; other: Location[]; unresolved: Location[] } | null {
+  const { bound, result, bodyNames, ast } = unit.unit;
+  if (ast.errors.length || [...bound.symbols.values()].some((symbol) => symbol.prototype && functionKey(symbol) === target.signature)) return null;
+  // The editor analyzes a ShaderLab pass in its fragment context. A stage
+  // macro could change bindings while leaving the same spellings in place.
+  if (unit.unit.pass && [...result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
+    sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")))) return null;
+  const owners = new Set([...bound.symbols.values()].filter((symbol) => symbol.name === target.name &&
+    unit.boundReferenceTarget(symbol).key === target.key).map(({ id }) => id));
+  if (bodyNames.some(({ symbolId }) => owners.has(symbolId))) return null;
+  const uncertain = new Set(bound.calls.filter((call) => call.ambiguous).map(({ token }) => token));
+  for (const issue of bound.issues) if (issue.kind === "noOverload") uncertain.add(issue.token);
+  const changes: Location[] = [];
+  const other: Location[] = [];
+  const unresolved: Location[] = [];
+  const classified = new Set<number>();
+  for (const occurrence of bound.occurrences) {
+    const token = result.tokens[occurrence.token];
+    const at = directLocation(unit, occurrence.token);
+    if (owners.has(occurrence.symbolId)) {
+      if (!at || token.text !== target.name || uncertain.has(occurrence.token)) return null;
+      changes.push(at);
+    } else if (at && token.text === target.name && !uncertain.has(occurrence.token)) {
+      other.push(at);
+    } else {
+      continue;
+    }
+    classified.add(occurrence.token);
+  }
+  for (const [i, token] of result.tokens.entries()) {
+    if (token.text !== target.name || classified.has(i)) continue;
+    const at = directLocation(unit, i);
+    if (at) unresolved.push(at);
+  }
+  if (target.signature) for (const file of result.files.values()) {
+    if (!file.text.includes(target.name)) continue;
+    const tokens = sourceTokens(file);
+    for (const [i, token] of tokens.entries()) {
+      if (token.text !== target.name) continue;
+      const stage = pragmaEntry(tokens, i);
+      if (!stage) continue;
+      const line = file.lineOf(token.start);
+      if (!result.pragmas.some((pragma) => pragma.honored && !pragma.otherPlatform && pragma.fileId === file.fileId && pragma.line === line)) continue;
+      const entry = entrySymbol(unit, file, token, stage);
+      const at = { fileId: file.fileId, start: token.start, end: token.end };
+      if (entry && owners.has(entry.id)) changes.push(at);
+      else (entry ? other : unresolved).push(at);
+    }
+  }
+  return { changes, other, unresolved };
+}
+
+/** Both units run the same pass/profile, with an overlay for the proposed edit. */
+export function keepsRenameBindings(before: UnitServices, after: UnitServices, edits: ReadonlySet<string>, name: string): boolean {
+  const old = before.unit;
+  const next = after.unit;
+  if (next.ast.errors.length || old.result.tokens.length !== next.result.tokens.length ||
+    old.result.includes.length !== next.result.includes.length ||
+    old.result.pragmas.length !== next.result.pragmas.length ||
+    next.result.diagnostics.some((diagnostic) => !old.result.diagnostics.some((base) => base.fileId === diagnostic.fileId &&
+      base.severity === diagnostic.severity && base.message === diagnostic.message))) return false;
+  for (const [i, include] of old.result.includes.entries()) {
+    const other = next.result.includes[i];
+    if (include.fromFileId !== other.fromFileId || include.targetFileId !== other.targetFileId || include.literal !== other.literal ||
+      include.skippedByGuard !== other.skippedByGuard) return false;
+  }
+  for (const [i, pragma] of old.result.pragmas.entries()) {
+    const other = next.result.pragmas[i];
+    if (pragma.fileId !== other.fileId || pragma.line !== other.line || pragma.honored !== other.honored ||
+      pragma.otherPlatform !== other.otherPlatform) return false;
+    if (pragma.text === other.text) continue;
+    const [stage, entry] = pragma.text.split(/\s+/, 2);
+    if (!ENTRY_PRAGMAS.has(stage) || other.text !== pragma.text.replace(/^(\S+\s+)\S+/, (_, prefix: string) => prefix + name)) return false;
+    const from = old.result.files.get(pragma.fileId);
+    const to = next.result.files.get(pragma.fileId);
+    if (!from || !to) return false;
+    const find = (file: SourceFile, text: string) => {
+      const tokens = sourceTokens(file);
+      return tokens.find((token, j) => token.text === text && file.lineOf(token.start) === pragma.line && pragmaEntry(tokens, j) === stage);
+    };
+    const written = find(from, entry);
+    const renamed = find(to, name);
+    if (!written || !renamed || !edits.has(renameLocationKey({ ...written, fileId: from.fileId }))) return false;
+    const declaration = entrySymbol(before, from, written, stage);
+    if (!declaration || entrySymbol(after, to, renamed, stage)?.declToken !== declaration.declToken) return false;
+  }
+  for (const [i, token] of old.result.tokens.entries()) {
+    const other = next.result.tokens[i];
+    const at = directLocation(before, i);
+    const replacement = at && edits.has(renameLocationKey(at)) ? name : token.text;
+    if (other.text !== replacement || token.fileId !== other.fileId || !!token.expansion !== !!other.expansion) return false;
+  }
+  const binding = (unit: UnitServices) => new Set(unit.unit.bound.occurrences.map(({ token, role, symbolId }) =>
+    `${token}:${role}:${unit.unit.bound.symbols.get(symbolId)?.declToken}`));
+  const beforeBindings = binding(before);
+  const afterBindings = binding(after);
+  const unresolved = new Set(old.bound.unresolved);
+  const issues = new Set(old.bound.issues.map((issue) => `${issue.kind}:${"token" in issue ? issue.token : issue.first}`));
+  const calls = new Map(old.bound.calls.map(({ token, ambiguous }) => [token, ambiguous]));
+  return beforeBindings.size === afterBindings.size && [...beforeBindings].every((site) => afterBindings.has(site)) &&
+    next.bound.unresolved.every((token) => unresolved.has(token)) &&
+    next.bound.issues.every((issue) => issues.has(`${issue.kind}:${"token" in issue ? issue.token : issue.first}`)) &&
+    next.bound.calls.every(({ token, ambiguous }) => !ambiguous || calls.get(token) === true);
 }
 
 export function renameLocations(file: SourceFile, offset: number, primary: UnitServices, units: readonly UnitServices[], newName?: string):
@@ -51,7 +192,7 @@ export function renameLocations(file: SourceFile, offset: number, primary: UnitS
   const local = symbol.kind === "parameter" || (symbol.kind === "variable" && !!symbol.container);
   const privateGlobal = (symbol.kind === "function" || symbol.kind === "struct") && !symbol.container && file.fileId.endsWith(".shader");
   if (!local && !privateGlobal) return null;
-  if (newName !== undefined && (!/^[A-Za-z_]\w*$/.test(newName) || RESERVED.has(newName) || isBuiltinTypeName(newName))) return null;
+  if (newName !== undefined && !validRenameName(newName)) return null;
 
   const enclosing = local ? primary.unit.bound.symbols.get(symbol.container!) : undefined;
   const scope = enclosing && functionDeclarations(primary).find((fn) => fn.nameToken === enclosing.declToken && fn.body);

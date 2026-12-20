@@ -167,6 +167,21 @@ test("rename includes a shader's entry pragma and leaves distinct overloads alon
   assert.deepEqual(overload?.locations.map(({ line }) => line), [4, 6]);
 });
 
+test("a project rename target at a call names its original global declaration", async () => {
+  const { service: ls } = service();
+  const library = "float Tint(float x) { return x; }\nfloat3 Tint(float3 x) { return x; }";
+  ls.setDocument(LIB_ID, library, 1);
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  const call = await ls.projectRenameTarget(SHADER_ID, at(SHADER, 10, "Tint"), noProfile);
+  const declaration = await ls.projectRenameTarget(LIB_ID, at(library, 1, "Tint"), noProfile);
+  const overload = await ls.projectRenameTarget(LIB_ID, at(library, 2, "Tint"), noProfile);
+  assert.ok(call && declaration && overload);
+  assert.deepEqual(call.target, declaration.target);
+  assert.notEqual(call.target.key, overload.target.key);
+  assert.equal(call.selection.fileId, SHADER_ID);
+  assert.equal(call.target.declaration.fileId, LIB_ID);
+});
+
 test("rename rejects an overload whose call can bind to a different declaration in another variant", async () => {
   const { service: ls } = service();
   const text = ['Shader "Test/ProfileRename" { SubShader { Pass {', "HLSLPROGRAM",

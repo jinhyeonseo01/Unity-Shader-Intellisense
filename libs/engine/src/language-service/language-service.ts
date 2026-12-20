@@ -34,7 +34,7 @@ import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
 import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
 import { shaderLabCompletions } from "./shaderlab-completion";
 import { callHierarchy } from "./call-hierarchy";
-import { renameLocations } from "./rename";
+import { projectRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
 import { hlslFolds } from "./source-structure";
 
 export type { ReferenceTarget } from "../services/services";
@@ -309,6 +309,20 @@ export class LanguageService {
       return { fileId, ...start, endLine: end.line, endCol: end.col };
     };
     return { name: rename.name, selection: span(rename.selection), locations: rename.locations.map(span) };
+  }
+
+  async projectRenameTarget(fileId: string, at: Position, profile: QueryProfile, current = () => true):
+    Promise<{ target: ProjectRenameTarget; selection: FileSpan } | null> {
+    const document = this.documents.get(fileId);
+    if (!document) return null;
+    const unit = await this.unitAt(fileId, at.line, profile, current);
+    const file = unit?.unit.result.files.get(fileId);
+    if (!unit || !file || !current() || document !== this.documents.get(fileId)) return null;
+    const found = projectRenameSelection(unit, file, file.offsetOf(at));
+    if (!found) return null;
+    const start = file.positionOf(found.selection.start);
+    const end = file.positionOf(found.selection.end);
+    return { target: found.target, selection: { fileId, ...start, endLine: end.line, endCol: end.col } };
   }
 
   async callHierarchy(fileId: string, at: Position, profile: QueryProfile, direction: "prepare" | "incoming" | "outgoing",

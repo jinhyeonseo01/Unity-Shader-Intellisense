@@ -187,6 +187,14 @@ export class ProjectAnalyses<T = unknown> {
       (isShaderHeader(located.fileId) || (located.project.autoInclude !== false && !located.files.readOnly(located.fileId)));
   }
 
+  /** Shared package files may affect another project's independent bindings. */
+  hasSingleProjectFile(uri: string, root: string): boolean {
+    if (!uri.startsWith("file:")) return false;
+    const file = fileURLToPath(uri);
+    const owners = this.projects.filter(({ files }) => files.fileIdOf(file) !== null);
+    return owners.length === 1 && owners[0].project.root === root;
+  }
+
   async suggestIncludes({ project, files, fileId, service, profile }: DocumentContext,
     query: Pick<AutoIncludeQuery, "positions" | "completion" | "visibleNames">, current: () => boolean, signal?: AbortSignal,
   ): Promise<IncludeSuggestion[]> {

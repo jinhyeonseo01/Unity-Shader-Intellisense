@@ -48,7 +48,7 @@ import { projectCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGE
 import { includeActions } from "./features/include-actions";
 import { debugDump } from "./features/debug-dump";
 import { documentSymbols } from "./features/document-symbols";
-import { callEdges, callOrigin, prepareCalls, prepareRename, rename } from "./features/editing";
+import { callEdges, callOrigin, prepareCalls, prepareRename, renameAcrossFiles } from "./features/editing";
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
 import { hover } from "./features/hover";
 import { declaration, definition } from "./features/navigation";
@@ -385,12 +385,15 @@ connection.onDocumentSymbol(aboutDocument((context, _params, current) => documen
 connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
   (await context.service.foldingRanges(context.fileId, context.profile, current)).map(({ startLine, endLine }) =>
     ({ startLine: startLine - 1, endLine: endLine - 1 })), []));
-connection.onPrepareRename(aboutDocument((context, { position }, current) => prepareRename(context, position, current), null));
-connection.onRenameRequest(aboutDocument((context, { textDocument, position, newName }, current) => {
-  const version = documents.get(textDocument.uri)?.version;
-  return version === undefined ? Promise.resolve(null) : rename(context, textDocument.uri, version, position, newName,
-    capabilities.workspace?.workspaceEdit?.documentChanges === true, current);
-}, null));
+connection.onPrepareRename(({ textDocument, position }, token) => answerSearch(token, async (built, _signal, current) => {
+  const context = await built.documentContext(textDocument.uri, current);
+  return context && current() ? prepareRename(built, context, position, capabilities.workspace?.workspaceEdit?.documentChanges === true, current) : null;
+}));
+connection.onRenameRequest(({ textDocument, position, newName }, token) => answerSearch(token, async (built, signal, current) => {
+  const context = await built.documentContext(textDocument.uri, current);
+  return context && current() ? renameAcrossFiles(built, context, textDocument.uri, position, newName, documents,
+    capabilities.workspace?.workspaceEdit?.documentChanges === true, signal, current) : null;
+}));
 connection.languages.callHierarchy.onPrepare(aboutDocument((context, { textDocument, position }, current) => {
   const version = documents.get(textDocument.uri)?.version;
   return version === undefined ? Promise.resolve([]) : prepareCalls(context, { uri: textDocument.uri, position, version }, current);

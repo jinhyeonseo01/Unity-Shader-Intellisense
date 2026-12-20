@@ -21,6 +21,7 @@ export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc",
 export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());
 
 export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.test(fileId);
+export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
 
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.
@@ -40,13 +41,26 @@ export class ProjectFiles {
     return this.rootOf(fileId)?.readOnly ?? false;
   }
 
+  async writableSource(fileId: string): Promise<boolean> {
+    const file = this.pathOf(fileId);
+    if (!file || this.readOnly(fileId)) return false;
+    try {
+      const stat = await fs.promises.stat(file);
+      if (!stat.isFile() || (stat.mode & 0o222) === 0) return false;
+      await fs.promises.access(file, fs.constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** The disk path of a file id; null when its root is no folder of the project (a package not on disk, no editor). */
   pathOf(fileId: string): string | null {
     const root = this.rootOf(fileId);
     return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
   }
 
-  async listDirectory(directory: string) {
+  async listDirectory(directory: string, strict = false) {
     if (directory === "Packages") return this.roots.filter(({ id }) => id.startsWith("Packages/"))
       .map(({ id }) => ({ name: id.slice("Packages/".length), directory: true }));
     if (/[\\:]|(?:^|\/)\.{1,2}(?:\/|$)/.test(directory)) return [];
@@ -56,18 +70,19 @@ export class ProjectFiles {
       const entries = await fs.promises.readdir(folder, { withFileTypes: true });
       return entries.filter((entry) => entry.isDirectory() || entry.isFile())
         .map((entry) => ({ name: entry.name, directory: entry.isDirectory() }));
-    } catch {
+    } catch (error) {
+      if (strict && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       return [];
     }
   }
 
   /** Shader sources under Unity's resolved roots, in logical path order. */
-  async sourceFileIds(current: () => boolean): Promise<string[]> {
+  async sourceFileIds(current: () => boolean, strict = false): Promise<string[]> {
     const pending = this.roots.map(({ id }) => id);
     const files: string[] = [];
     while (pending.length && current()) {
       const directory = pending.pop()!;
-      for (const entry of await this.listDirectory(directory)) {
+      for (const entry of await this.listDirectory(directory, strict)) {
         const id = `${directory}/${entry.name}`;
         if (entry.directory) pending.push(id);
         else if (isSourceFile(id)) files.push(id);
