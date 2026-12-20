@@ -93,6 +93,49 @@ export function projectOccurrence(symbolId: string, role: number): Pick<Semantic
 
 // [line, col, length, symbolId, role code]
 type Row = [number, number, number, string, number];
+type OccurrenceRole = keyof typeof ROLE_CODE;
+type OccurrenceVisitor = (line: number, col: number, length: number, symbolId: string, role: OccurrenceRole, offset: number) => void;
+
+export function unitLineFilter(pass: PassId | null, owners: ReadonlyMap<number, string> | null): (line: number) => boolean {
+  const own = pass ? passKey(pass) : null;
+  return (line) => own === null || (owners?.get(line) ?? own) === own;
+}
+
+/** Unmerged occurrences for one file, in the same order in both projections. */
+export function visitUnitFileOccurrences(
+  services: UnitServices, file: SourceFile, owned: (line: number) => boolean,
+  identifier: OccurrenceVisitor, macro: OccurrenceVisitor,
+): void {
+  const { result, bound, bodyNames, macros } = services.unit;
+  for (const occurrence of bound.occurrences) {
+    const token = result.tokens[occurrence.token];
+    if (token.fileId !== file.fileId) continue;
+    const { line, col } = file.positionOf(token.start);
+    if (owned(line)) identifier(line, col, token.end - token.start, occurrence.symbolId, occurrence.role, token.start);
+  }
+  for (const { location, symbolId } of bodyNames) {
+    if (location.fileId !== file.fileId) continue;
+    const { line, col } = file.positionOf(location.start);
+    if (owned(line)) identifier(line, col, location.end - location.start, symbolId, "unexpanded", location.start);
+  }
+  for (const { location, symbolId, role } of macros.occurrences) {
+    if (location.fileId !== file.fileId || !symbolId) continue;
+    const { line, col } = file.positionOf(location.start);
+    if (owned(line)) macro(line, col, location.end - location.start, symbolId, role, location.start);
+  }
+}
+
+export function appendUnitFileInactive(
+  services: UnitServices, file: SourceFile, owned: (line: number) => boolean, ranges: InactiveRange[], spans: InactiveSpan[],
+): void {
+  const { inactiveRanges, droppedArgs, files } = services.unit.result;
+  for (const range of inactiveRanges.get(file.fileId) ?? []) ranges.push(...ownedRuns(range, owned));
+  for (const arg of droppedArgs) {
+    if (arg.fileId !== file.fileId) continue;
+    const span = inactiveSpanOf(file, arg, (id) => files.get(id));
+    if (owned(span.startLine)) spans.push(span);
+  }
+}
 
 function buildView(fileId: string, rows: Row[], inactive: InactiveRange[], spans: InactiveSpan[]): FileView {
   const tokens: SemanticToken[] = [];
@@ -128,38 +171,17 @@ export function fileViewFromUnits(units: readonly UnitServices[], fileId: string
     if (!file) continue;
     const pass = fileId.endsWith(".shader") ? services.unit.pass : null;
     if (pass) owners ??= shaderLineOwners(parseShaderLab(file), view);
-    const own = pass ? passKey(pass) : null;
-    const owned = (line: number) => own === null || (owners?.get(line) ?? own) === own;
-    const tokens = services.unit.result.tokens;
-    for (const o of services.unit.bound.occurrences) {
-      const t = tokens[o.token];
-      if (t.fileId !== fileId) continue;
-      const p = file.positionOf(t.start);
-      if (owned(p.line)) identifiers.push([p.line, p.col, t.end - t.start, o.symbolId, ROLE_CODE[o.role]]);
-    }
-    for (const o of services.unit.bodyNames) {
-      if (o.location.fileId !== fileId) continue;
-      const p = file.positionOf(o.location.start);
-      if (owned(p.line)) identifiers.push([p.line, p.col, o.location.end - o.location.start, o.symbolId, ROLE_CODE.unexpanded]);
-    }
-    for (const o of services.unit.macros.occurrences) {
-      if (o.location.fileId !== fileId || !o.symbolId) continue;
-      const p = file.positionOf(o.location.start);
-      if (owned(p.line)) macros.push([p.line, p.col, o.location.end - o.location.start, o.symbolId, ROLE_CODE[o.role]]);
-    }
-    for (const r of services.unit.result.inactiveRanges.get(fileId) ?? []) inactive.push(...ownedRuns(r, owned));
-    const files = services.unit.result.files;
-    for (const d of services.unit.result.droppedArgs) {
-      if (d.fileId !== fileId) continue;
-      const span = inactiveSpanOf(file, d, (id) => files.get(id));
-      if (owned(span.startLine)) spans.push(span);
-    }
+    const owned = unitLineFilter(pass, owners);
+    visitUnitFileOccurrences(services, file, owned,
+      (line, col, length, symbolId, role) => identifiers.push([line, col, length, symbolId, ROLE_CODE[role]]),
+      (line, col, length, symbolId, role) => macros.push([line, col, length, symbolId, ROLE_CODE[role]]));
+    appendUnitFileInactive(services, file, owned, inactive, spans);
   }
   return buildView(fileId, [...identifiers, ...macros], inactive, spans);
 }
 
 /** The runs of `range` whose lines `owned` keeps. */
-export function ownedRuns(range: InactiveRange, owned: (line: number) => boolean): InactiveRange[] {
+function ownedRuns(range: InactiveRange, owned: (line: number) => boolean): InactiveRange[] {
   const out: InactiveRange[] = [];
   let start: number | null = null;
   for (let line = range.startLine; line <= range.endLine + 1; line += 1) {

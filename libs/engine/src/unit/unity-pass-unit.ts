@@ -308,6 +308,23 @@ export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLAT
   return unityPredefines({ platform, stage: "fragment", shaderTarget: 45, settings, editorVersion });
 }
 
+/** Inputs for an ordinary standalone source in either a snapshot or an editor. */
+export function standaloneInput({
+  file, platform, settings, editorVersion, keywords = [], ...hooks
+}: Omit<PreprocessInput, "segments" | "predefined"> & {
+  file: SourceFile;
+  platform?: UnityPlatformId;
+  settings?: UnitySettings;
+  editorVersion?: string;
+  keywords?: readonly string[];
+}): PreprocessInput {
+  return {
+    ...hooks,
+    segments: standaloneSegments(file),
+    predefined: { ...standaloneDefines(platform, settings, editorVersion), ...Object.fromEntries(keywords.map((k) => [k, "1"])) },
+  };
+}
+
 export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number): Segment[] | null {
   const sub = structure.subShaders[subShaderIndex];
   const pass = sub?.passes[passIndex];

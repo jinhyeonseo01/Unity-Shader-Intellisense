@@ -1,0 +1,115 @@
+import type { BoundSymbol, MacroSymbol } from "../bind/binder";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import {
+  appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, visitUnitFileOccurrences,
+  type InactiveRange, type InactiveSpan, type InactiveSpanRow,
+} from "../services/file-view";
+import { titleParams, type UnitServices } from "../services/services";
+import type { TitleParam } from "../services/symbol-title";
+import type { Position, SourceFile } from "../text/source-file";
+import { typeToString } from "../types/type";
+import { shaderLineOwners } from "../unit/unity-pass-unit";
+
+export type IndexSymbolRow = [
+  id: string, kind: string, name: string, line: number, col: number, length: number, type: string | null,
+  parameters: TitleParam[] | "(...)" | null, container: string | null,
+  namePosition: [line: number, col: number, length: number, fileId?: string] | null,
+];
+
+type Declaration = [key: string, symbolId: string, row: IndexSymbolRow];
+type Occurrence = [key: string, offset: number, line: number, col: number, length: number, symbolId: string, role: number];
+type MacroOccurrence = {
+  key: string;
+  slot: number;
+  row: [line: number, col: number, length: number];
+  symbolId: string;
+  role: number;
+  decl: Declaration | null;
+  external: [fileId: string, ...Declaration] | null;
+};
+
+export type UnitFileIndex = {
+  symbols: Declaration[];
+  occurrences: Occurrence[];
+  macroOccurrences: MacroOccurrence[];
+  inactive: Array<[startLine: number, endLine: number]>;
+  inactiveSpans: InactiveSpanRow[];
+};
+
+function macroSymbolRow(def: MacroSymbol, position: Position): IndexSymbolRow {
+  return [def.id, def.directive ? "keyword" : "macro", def.name, position.line, position.col,
+    def.location.end - def.location.start, def.directive, def.functionLike ? "(...)" : null, null, null];
+}
+
+function nameRow(services: UnitServices, symbol: BoundSymbol, fileId: string): IndexSymbolRow[9] {
+  const name = services.nameLocation(symbol.declToken);
+  if (name.fileId === symbol.location.fileId && name.start === symbol.location.start) return null;
+  const position = services.unit.result.files.get(name.fileId)!.positionOf(name.start);
+  const row: [number, number, number] = [position.line, position.col, name.end - name.start];
+  return name.fileId === fileId ? row : [...row, name.fileId];
+}
+
+/**
+ * Project one analyzed unit onto one source file. A pass owns only part of a
+ * .shader's file view. Keep every declaration, since its code may use a
+ * symbol declared on a shared line owned by another pass.
+ */
+export function collectUnitFileIndex(
+  services: UnitServices, file: SourceFile, sourceOf: (fileId: string) => SourceFile | null, includeInactive: boolean,
+): UnitFileIndex {
+  const { fileId } = file;
+  const { bound, macros, pass } = services.unit;
+  const owners = pass && fileId.endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
+  const owned = unitLineFilter(pass, owners);
+  const symbols: Declaration[] = [];
+  for (const symbol of bound.symbols.values()) {
+    if (symbol.location.fileId !== fileId) continue;
+    const position = file.positionOf(symbol.location.start);
+    const name = nameRow(services, symbol, fileId);
+    // A profile whose macro writes the name elsewhere has a distinct declaration row.
+    const key = `${symbol.id}|${symbol.location.start}${name ? `|${name.join(":")}` : ""}`;
+    symbols.push([key, symbol.id, [symbol.id, symbol.kind, symbol.name, position.line, position.col,
+      symbol.location.end - symbol.location.start, typeToString(symbol.type), symbol.params ? titleParams(symbol) : null,
+      symbol.container, name]]);
+  }
+  const occurrences: Occurrence[] = [];
+  const macroOccurrences: MacroOccurrence[] = [];
+  visitUnitFileOccurrences(services, file, owned,
+    (line, col, length, symbolId, role, offset) => {
+      // Another profile may expand the same spelling into a read.
+      const key = `${offset}|${symbolId}${role === "unexpanded" ? "|unexpanded" : ""}`;
+      occurrences.push([key, offset, line, col, length, symbolId, ROLE_CODE[role]]);
+    },
+    (line, col, length, symbolId, role, offset) => {
+      const def = macros.symbols.get(symbolId);
+      // A keyword's use can be a condition in one profile and off in another.
+      const entry: MacroOccurrence = {
+        key: `${offset}|${symbolId}|${role}`,
+        slot: offset,
+        row: [line, col, length],
+        symbolId,
+        role: ROLE_CODE[role],
+        decl: null,
+        external: null,
+      };
+      if (role === "decl" && def) entry.decl = [`${def.id}|${offset}`, def.id, macroSymbolRow(def, { line, col })];
+      if (def?.external) {
+        const declaringFile = sourceOf(def.location.fileId);
+        if (declaringFile) {
+          entry.external = [def.location.fileId, `${def.id}|${def.location.start}`, def.id,
+            macroSymbolRow(def, declaringFile.positionOf(def.location.start))];
+        }
+      }
+      macroOccurrences.push(entry);
+    });
+  const inactive: InactiveRange[] = [];
+  const spans: InactiveSpan[] = [];
+  if (includeInactive) appendUnitFileInactive(services, file, owned, inactive, spans);
+  return {
+    symbols,
+    occurrences,
+    macroOccurrences,
+    inactive: inactive.map((range) => [range.startLine, range.endLine]),
+    inactiveSpans: spans.map(inactiveSpanRow),
+  };
+}

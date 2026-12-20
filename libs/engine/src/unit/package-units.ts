@@ -27,7 +27,7 @@ export type PackageContext = { kind: string; shader?: string; subShader?: number
 export type AnalysisHost = { shader: string; pass: PassId | null };
 
 /** A pass of a host `.shader` whose unit includes the header, as the pass selector lists it. */
-export type HostPassChoice = PassId & { name: string; label: string; fileCount: number };
+export type HostPassChoice = PassId & { passName: string | null; label: string; fileCount: number };
 
 type PassRef = { subShader: number; pass: number; startLine: number; endLine: number };
 const keepAnalysis = () => true;
@@ -182,7 +182,7 @@ export class PackageUnits {
         choices.push({
           subShader: sub.index,
           pass: pass.index,
-          name,
+          passName: pass.name,
           label: passListLabel({ name, lightMode: pass.lightMode, subShader: sub.index }, structure.subShaders.length),
           fileCount: included.filter((id) => id !== shader && !id.startsWith("<unity>")).length,
         });
@@ -279,8 +279,8 @@ export function autoHostPass(shader: string, choices: readonly HostPassChoice[])
 /** The pass the same rule picks among the passes of several shaders that include a header. */
 export function autoHostAmong(shaders: readonly { shader: string; choices: readonly HostPassChoice[] }[]): { shader: string; choice: HostPassChoice } | null {
   const hosts = shaders.flatMap(({ shader, choices }) => choices.map((c): HostPass & { choice: HostPassChoice } => ({
-    shaderFileId: shader, subShaderIndex: c.subShader, passIndex: c.pass, passName: c.name, fileCount: c.fileCount, choice: c,
+    shaderFileId: shader, subShaderIndex: c.subShader, passIndex: c.pass, passName: c.passName, fileCount: c.fileCount, choice: c,
   })));
-  const picked = defaultHost(new Map([["", hosts]]), "") as (HostPass & { choice: HostPassChoice }) | null;
+  const picked = defaultHost(hosts);
   return picked ? { shader: picked.shaderFileId, choice: picked.choice } : null;
 }

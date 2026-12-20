@@ -7,6 +7,7 @@
 // other "Forward" pass, then the pass with the smallest unit (fewest files)
 // for a stable, focused context; ties break on shader path and pass index.
 
+import type { PreprocessInput, PragmaRecord } from "../preprocess/preprocessor";
 import type { SourceFile } from "../text/source-file";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { analysisHostRank } from "./builtin-hosts";
@@ -23,12 +24,15 @@ export type HostPass = {
 export type HostIndex = Map<string, HostPass[]>; // header fileId -> pass units that include it
 
 export function buildHostIndex(params: {
-  shaderFileIds: string[];
+  shaderFileIds: readonly string[];
   loadFile: (fileId: string) => SourceFile | null;
-  resolveInclude: (literal: string, fromFileId: string, angled: boolean) => string | null;
+  resolveInclude: PreprocessInput["resolveInclude"];
   platform?: UnityPlatformId;
+  indexedFile?: (fileId: string) => boolean;
+  onPass?: (host: HostPass, pragmas: readonly PragmaRecord[]) => void;
 }): HostIndex {
   const index: HostIndex = new Map();
+  const indexedFile = params.indexedFile ?? ((id) => !id.startsWith("<unity>"));
   for (const shaderFileId of params.shaderFileIds) {
     const file = params.loadFile(shaderFileId);
     if (!file) continue;
@@ -42,8 +46,9 @@ export function buildHostIndex(params: {
           resolveInclude: params.resolveInclude, loadFile: params.loadFile,
         });
         if (!unit) continue;
-        const files = [...unit.result.files.keys()].filter((id) => id !== shaderFileId && !id.startsWith("<unity>"));
+        const files = [...unit.result.files.keys()].filter((id) => id !== shaderFileId && indexedFile(id));
         const host: HostPass = { shaderFileId, subShaderIndex: sub.index, passIndex: pass.index, passName: pass.name, fileCount: files.length };
+        params.onPass?.(host, unit.result.pragmas);
         for (const id of files) {
           const list = index.get(id) ?? [];
           list.push(host);
@@ -55,8 +60,7 @@ export function buildHostIndex(params: {
   return index;
 }
 
-export function defaultHost(index: HostIndex, headerFileId: string): HostPass | null {
-  const hosts = index.get(headerFileId);
+export function defaultHost<T extends HostPass>(hosts: readonly T[] | undefined): T | null {
   if (!hosts || hosts.length === 0) return null;
   const score = (h: HostPass) => {
     const rank = analysisHostRank(h.shaderFileId);

@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./index/static-includes": "./src/index/static-includes.ts",
+    "./index/unit-index": "./src/index/unit-index.ts",
     "./index-client/chunk": "./src/index-client/chunk.ts",
     "./index-client/index-client": "./src/index-client/index-client.ts",
     "./language-service/completion": "./src/language-service/completion.ts",

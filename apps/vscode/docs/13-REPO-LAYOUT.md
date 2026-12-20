@@ -46,11 +46,11 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 언어 카탈로그(`unity-language-catalog.json`)는 엔진의 `data/`에 있다. 사이트의 Monarch 문법과 확장의 TextMate 문법이 함께 읽는다.
 
-3단계의 색인 코드 배치안은 다음과 같다. 구체적인 파일명은 3a에서 정한다.
+3단계의 색인 코드는 분석 규칙과 호스트별 수집·저장으로 나뉜다.
 
 | 위치 | 역할 |
 |---|---|
-| `libs/engine/src/index/` | 단위별 색인 생성과 조회, 심볼·참조·include 관계. 디스크와 스레드에 의존하지 않는다 |
+| `libs/engine/src/index/` | `unit-index.ts`의 단위별 심볼·참조와 `static-includes.ts`의 정적 include 스캔. 디스크와 스레드에 의존하지 않는다 |
 | `libs/language-server/src/indexing/` | 프로젝트별 작업 예약, 파일 변경 반영, 캐시 저장·복구, 버퍼와 색인 결과 통합 |
 | `tools/build-index.mjs` | 같은 엔진 함수를 호출해 웹용 Index v6 파일을 생성한다 |
 

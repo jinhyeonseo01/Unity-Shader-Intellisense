@@ -1,13 +1,13 @@
 // Macro expansion for the symbol pages.
 // Each macro is invoked with its own parameter names after its definition
 // file, preprocessed the way the index analyzes the file alone
-// (`standaloneSegments`, d3d fragment, no keywords). The result shows what a
+// (`standaloneInput`, d3d fragment, no keywords). The result shows what a
 // use of the macro turns into once the macros in its body are expanded too.
 
 import path from "node:path";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { preprocess } from "@clerin/shader-engine/preprocess/preprocessor";
-import { standaloneDefines, standaloneSegments } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { standaloneInput } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { createPackageSourceFiles } from "../../../../tools/_lib/package-source-files.mjs";
 
 const SYNTHETIC_ID = "<symbol-page>/macro-expansion.hlsl";
@@ -46,22 +46,16 @@ const invocationOf = (definition) => {
 export function expandMacrosOfFile(fileId, names) {
   const file = load(fileId);
   if (!file || names.length === 0) return new Map();
-  const base = preprocess({
-    segments: standaloneSegments(file),
-    predefined: standaloneDefines(),
-    resolveInclude,
-    loadFile: load,
-  });
+  const input = standaloneInput({ file, resolveInclude, loadFile: load });
+  const base = preprocess(input);
   const invoked = names
     .map((name) => base.finalMacros.get(name))
     .filter((definition) => definition && definition.location.fileId === fileId);
   if (invoked.length === 0) return new Map();
   const synthetic = new SourceFile(SYNTHETIC_ID, invoked.map(invocationOf).join("\n") + "\n");
   const result = preprocess({
-    segments: [...standaloneSegments(file), { file: synthetic }],
-    predefined: standaloneDefines(),
-    resolveInclude,
-    loadFile: load,
+    ...input,
+    segments: [...input.segments, { file: synthetic }],
   });
   const byLine = invoked.map(() => []);
   for (const token of result.tokens) {

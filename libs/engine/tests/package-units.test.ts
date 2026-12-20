@@ -145,3 +145,28 @@ test("host passes: a header is analyzed in the chosen pass, else the auto pass",
   assert.deepEqual(await markers(null), ["inForward"]);
   assert.deepEqual(await markers({ subShader: 0, pass: 2 }), ["inMeta"]);
 });
+
+test("host passes rank the source Name when duplicate names have distinct outline labels", async () => {
+  const shader = "Assets/Lit.shader";
+  const header = "Assets/A.hlsl";
+  const sources = new Map([
+    [shader, [
+      'Shader "Test/Lit" { SubShader {',
+      ...pass("ForwardLit", "UniversalForward", ["A.hlsl", "Extra.hlsl"], "first"),
+      ...pass("ForwardLit", "UniversalForward", ["A.hlsl"], "second"),
+      "} }",
+    ].join("\n")],
+    [header, "float sharedValue;"],
+    ["Assets/Extra.hlsl", "float extraValue;"],
+  ]);
+  const analyzer = new WorkspaceAnalyzer({
+    fetchSource: async (id) => sources.get(id) ?? null,
+    exists: (id) => sources.has(id),
+  });
+  const host = await new PackageUnits(analyzer).hostPass(header, { shader, pass: null });
+  assert.deepEqual(host.choices.map(({ label, fileCount }) => [label, fileCount]), [
+    ["ForwardLit (UniversalForward)", 2],
+    ["ForwardLit #2 (UniversalForward)", 1],
+  ]);
+  assert.equal(host.auto?.pass, 1);
+});

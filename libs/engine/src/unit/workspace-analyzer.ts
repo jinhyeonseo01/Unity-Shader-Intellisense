@@ -12,7 +12,7 @@ import { preprocessSteps, PreprocessPrefixCache, type PreprocessResult } from ".
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
-  standaloneDefines, standaloneSegments, type UnityPlatformId } from "./unity-pass-unit";
+  standaloneInput, type UnityPlatformId } from "./unity-pass-unit";
 import { finishCooperatively, finishSteps } from "./analysis-steps";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
@@ -213,16 +213,10 @@ export class WorkspaceAnalyzer {
         }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: null, pass: null } : null;
       }
-      const result = await run(preprocessSteps({
-        segments: standaloneSegments(file),
-        predefined: {
-          ...standaloneDefines(platform, settings, this.options.editorVersion),
-          ...Object.fromEntries(keywords.map((k) => [k, "1"])),
-        },
-        resolveInclude,
-        loadFile: this.load,
-        incremental,
-      }, !!yieldAnalysis));
+      const result = await run(preprocessSteps(standaloneInput({
+        file, platform, settings, editorVersion: this.options.editorVersion, keywords,
+        resolveInclude, loadFile: this.load, incremental,
+      }), !!yieldAnalysis));
       return result ? { result, passName: null, pass: null } : null;
     };
 
