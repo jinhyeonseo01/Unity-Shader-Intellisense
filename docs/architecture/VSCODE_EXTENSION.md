@@ -5,7 +5,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 ## 1. 프로세스와 메시지
 
 - 확장(`apps/vscode/src/extension.ts`)은 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
-- 확장은 VS Code 내장 언어 ID를 사용한다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`와 `.urtshader`는 HLSL로 분석하고, `.shader`는 ShaderLab과 HLSL을 분석한다. `.raytrace`는 확장이 내장 `hlsl` 언어에 추가해 문법 색을 표시한다(§3.3).
+- 확장은 VS Code 내장 언어 ID를 사용한다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.urtshader`와 `.raytrace`는 HLSL, `.shader`는 ShaderLab과 HLSL을 분석한다(§3.3).
 - 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의·선언 이동, 호버, 완성, 시그니처 도움말, 아웃라인, 시맨틱 토큰을 답하고, 열린 문서의 진단과 비활성 코드를 보낸다(§4).
 - LSP 밖 메시지는 `src/protocol.ts`에 있다. 이름과 타입만 있고, 확장도 이 모듈을 가져다 쓴다.
 
@@ -164,9 +164,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 열린 문서면 버퍼가 우선이므로 아무것도 하지 않는다.
   - 엔진은 바뀐 파일에 의존하는 분석과 호스트 후보 목록만 버린다. 이미 읽은 파일과 include를 찾을 때 확인한 경로를 함께 추적한다.
 - 다른 확장자의 include 파일, 작업 폴더 밖의 파일(에디터 폴더, 프로젝트 밖 local 패키지)은 디스크 변경을 보지 못한다.
-- 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)만 분석한다. `.fx`와 `.raytrace`에는 편집기의 HLSL 문법을 적용한다.
+- 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)를 분석한다. `.fx`에는 편집기의 HLSL 문법을 적용한다.
   - `.urtshader`는 Core 임포터의 컴퓨트 템플릿을 따른다. `UNIFIED_RT_BACKEND_COMPUTE`를 정의하고 원본 뒤에 `ComputeRaygenShader.hlsl`을 `#include_with_pragmas`로 붙인다. 생성한 앞뒤 코드는 별도 소스로 유지해 원본 위치와 include 무효화의 기준을 보존한다. 하드웨어 백엔드와 `.raytrace`는 DXR 분석을 도입한 뒤 지원한다.
-  - 그대로 분석하면 감싸는 define과 DXR 이름이 없어 거짓 진단이 나오므로, 분석을 붙일 때까지 색만 준다.
+  - `.raytrace`는 독립된 DXR 단위다. 공통 레이 트레이싱 단계 및 `.raytrace` 임포트에 해당하는 두 define을 켜고, pragma와 include를 일반 Unity 프로그램 경로에서 해석한다. 엔진은 DXR 함수와 광선 레코드, 인라인 레이 쿼리의 반환 타입과 시그니처를 제공한다.
 - 분석은 질문이 올 때, 그리고 진단과 비활성 코드를 보낼 때 한다. 바뀐 파일이 닿는 열린 문서만 다시 분석해 보낸다(§4.4).
 - 같은 Pass와 프로필의 동시 요청은 분석을 공유한다. 문서를 닫거나 편집 뒤 파일 뷰를 만들면 열린 문서와 캐시에서 더 이상 쓰지 않는 원문을 정리한다(`ANALYSIS_AND_INDEX.md` §2).
 - LSP 취소는 해당 요청의 응답 대기를 끝낸다. 공유 분석은 유효한 요청이 기다리는 동안 계속한다. 편집·파일 감시·프로젝트 설정이 바뀌면 이전 상태에서 시작한 위치 질의 결과는 버린다.

@@ -150,6 +150,19 @@ test("unified ray tracing shader navigation uses the compute branch and original
   assert.deepEqual(await definitions(doc, at(doc, "ComputeValue", 1)), [uri.fsPath + ":2"]);
 });
 
+test("native ray tracing files provide DXR hover and navigation in the installed extension", async () => {
+  await activateExtension();
+  const uri = projectFile("Assets", "Shaders", "NativeDXR.raytrace");
+  await writeText(uri, [
+    "#if SHADER_STAGE_RAYTRACING", "uint3 Pixel() { return DispatchRaysIndex(); }",
+    '[shader("raygeneration")] void Trace() { uint3 pixel = Pixel(); }', "#endif",
+  ].join("\n"));
+  const doc = await vscode.workspace.openTextDocument(uri);
+  assert.deepEqual(await definitions(doc, at(doc, "Pixel", 1)), [uri.fsPath + ":2"]);
+  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, at(doc, "DispatchRaysIndex"));
+  assert.ok(hovers.some(({ contents }) => contents.some((entry) => typeof entry === "object" && entry.value.includes("uint3 DispatchRaysIndex()"))));
+});
+
 test("signature help shows the overloads of the call around the cursor", async () => {
   const { shader } = await openFeatures();
   const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(

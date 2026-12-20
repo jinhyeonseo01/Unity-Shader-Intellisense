@@ -149,6 +149,6 @@ unity-bridge/          Unity 에디터 패키지(C#, UPM)
 
 - 키워드 목록은 엔진의 언어 카탈로그 JSON과 어휘 목록(`text/highlight-lexicon.ts`)에서 빌드 때 생성한다. 사이트의 Monarch 문법도 같은 둘을 읽는다(손으로 두 벌을 관리하지 않는다).
 - `.shader`는 ShaderLab 문법이 바깥이고, `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`, `HLSLINCLUDE`, `CGINCLUDE` 안을 HLSL 문법에 넘긴다(embedded language).
-- VS Code는 `hlsl`과 `shaderlab`을 내장한다. 확장은 두 언어 ID를 사용하고 `.urtshader`와 `.raytrace`를 `hlsl`에 추가한다. `.urtshader`는 Unity Core 임포터의 컴퓨트 프로그램을 분석하며, 하드웨어 방식과 `.raytrace`의 분석은 DXR 지원 뒤에 붙인다. 확장이 내는 문법은 Unity pragma, 시맨틱과 렌더 상태 값도 칠한다.
+- VS Code는 `hlsl`과 `shaderlab`을 내장한다. 확장은 두 언어 ID를 사용하고 `.urtshader`와 `.raytrace`를 `hlsl`에 추가한다. `.raytrace`는 DXR 단위로 분석한다. 확장이 내는 문법은 Unity pragma, 시맨틱과 렌더 상태 값도 칠한다.
 - 언어 설정(괄호 자동 닫기, Enter 들여쓰기, 주석 토글): 내장 `shaderlab`·`hlsl`의 언어 설정이 이미 다룬다(`{` 자동 닫기, `{}` 사이 Enter 들여쓰기, Rider 2023.2의 ShaderLab 타이핑 보조에 해당). 확장은 `language-configuration.json`을 더하지 않는다.
 - 시맨틱 토큰 수정자 `inactive`, `disabled`는 `package.json`의 `semanticTokenModifiers`에 등록한다. 꺼진 매크로 이름(`disabled`)은 토큰 색 대신 비활성 코드와 같은 흐림 데코레이션으로 그린다(08 §10). 주석 색이면 테마마다 "주석 처리됨"으로 읽히고, 흐림이면 `unityShader.inactiveCode` 설정 하나로 모양이 맞춰진다.

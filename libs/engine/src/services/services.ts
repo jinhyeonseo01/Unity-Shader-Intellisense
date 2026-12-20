@@ -12,6 +12,7 @@ import { parseHlsl, takeParsedPrefix } from "../hlsl/parser";
 import { finishCooperatively, finishSteps } from "../unit/analysis-steps";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
+import { dxrIntrinsics } from "../types/dxr";
 
 const defineNamesCache = new WeakMap<SourceFile, Map<string, number[]>>();
 /**
@@ -35,6 +36,7 @@ export type AnalyzedUnit = {
   bound: BindResult;
   macros: ReturnType<typeof bindMacros>;
   bodyNames: BodyNameOccurrence[]; // names of replacement lists the unit never expands
+  rayTracing: boolean;
   pass: { subShader: number; pass: number } | null; // the .shader pass this unit compiles; null for a file alone
 };
 
@@ -144,10 +146,11 @@ export class UnitServices {
     yield;
     const ast = parseHlsl(result.tokens, [], takePreprocessPrefix(result));
     yield;
-    const bound = bindUnit(ast, result.tokens, takeParsedPrefix(ast));
+    const rayTracing = result.finalMacros.has("SHADER_STAGE_RAY_TRACING");
+    const bound = bindUnit(ast, result.tokens, takeParsedPrefix(ast), rayTracing);
     yield;
     const macros = bindMacros(result, declarations);
-    return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), pass });
+    return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), rayTracing, pass });
   }
 
   private entryAt(fileId: string, offset: number): Entry | null {
@@ -324,6 +327,13 @@ export class UnitServices {
     }
     const type = hit.token !== undefined ? this.unit.bound.tokenTypes.get(hit.token) : undefined;
     const s = hit.symbol;
+    if (!s && this.unit.rayTracing && hit.token !== undefined && type) {
+      const builtin = dxrIntrinsics.get(this.unit.result.tokens[hit.token].text);
+      if (builtin?.result === type) {
+        const { head, params } = builtin.signature;
+        return { title: head + "(" + params.join(", ") + ")", titleTypes: [], kind: "function", type: typeToString(type), location: null };
+      }
+    }
     if (!s) return type ? { title: typeToString(type), titleTypes: [[0, typeToString(type).length]], kind: "expression", type: typeToString(type), location: null } : null;
     const doc = this.docAt(s.location);
     const extras = { ...(doc ? { doc } : {}), ...(hit.unexpanded ? { unexpanded: true } : {}) };

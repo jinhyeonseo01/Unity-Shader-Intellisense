@@ -10,6 +10,7 @@
 //   other      the type itself (`float2`, `SamplerState`, ...)
 
 import { typeToString, type Type } from "./type";
+import { dxrIntrinsics, rayQueryMethods } from "./dxr";
 
 export type BuiltinSignature = { head: string; params: string[] };
 
@@ -143,8 +144,9 @@ define("WaveReadLaneAt", "T WaveReadLaneAt(T expr, uint laneIndex)");
 define("QuadReadAcrossX QuadReadAcrossY QuadReadAcrossDiagonal", "T $(T localValue)");
 define("QuadReadLaneAt", "T QuadReadLaneAt(T sourceValue, uint quadLaneID)");
 
-export function intrinsicSignatures(name: string): BuiltinSignature[] {
-  return INTRINSICS.get(name) ?? [];
+export function intrinsicSignatures(name: string, rayTracing = false): BuiltinSignature[] {
+  const dxr = rayTracing && dxrIntrinsics.get(name);
+  return INTRINSICS.get(name) ?? (dxr ? [dxr.signature] : []);
 }
 
 // ---- object methods ----
@@ -249,6 +251,9 @@ const METHOD_NAMES = [
 
 /** The methods of an object type, each with its first overload (completion lists them). */
 export function methodNames(object: Type): Array<{ name: string; first: BuiltinSignature }> {
+  if (object.k === "object" && object.name === "RayQuery") {
+    return [...rayQueryMethods].map(([name, entry]) => ({ name, first: entry.signature }));
+  }
   return METHOD_NAMES.flatMap((name) => {
     const [first] = methodSignatures(object, name);
     return first ? [{ name, first }] : [];
@@ -258,6 +263,10 @@ export function methodNames(object: Type): Array<{ name: string; first: BuiltinS
 /** Overloads of `object.method(...)`, the head without the object (`float4 Sample`). */
 export function methodSignatures(object: Type, method: string): BuiltinSignature[] {
   if (object.k !== "object") return [];
+  if (object.name === "RayQuery") {
+    const operation = rayQueryMethods.get(method);
+    return operation ? [operation.signature] : [];
+  }
   const elemType = object.args[0];
   const elem = elemType ? typeToString(elemType) : "float4";
   const base = elemType && (elemType.k === "scalar" || elemType.k === "vector") ? elemType.base : "float";

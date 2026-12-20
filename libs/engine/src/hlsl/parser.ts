@@ -4,6 +4,7 @@
 // expressions. Recovery is panic mode: skip to `;` / `}` and continue.
 
 import type { PPToken } from "../preprocess/preprocessor";
+import { DXR_TYPES } from "../types/type";
 import type {
   Block, CBufferDecl, Decl, Declarator, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
   SemanticSite, StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, VarDecl,
@@ -34,7 +35,7 @@ const NOT_MEMBER_NAMES = new Set([
 ]);
 
 export function isBuiltinTypeName(name: string): boolean {
-  return SCALAR_RE.test(name) || OBJECT_RE.test(name);
+  return SCALAR_RE.test(name) || OBJECT_RE.test(name) || DXR_TYPES.includes(name);
 }
 
 type ParserPrefix = {
@@ -197,7 +198,20 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const type: TypeRef = { kind: "TypeRef", name: typeName, nameToken: pos - 1 === nameIndex ? nameIndex : pos - 1, templateArgs: [], first, last: pos - 1 };
     if (at("<") && (isBuiltinTypeName(typeName) || typeNames.has(typeName))) {
       pos += 1;
-      while (!eof() && !at(">")) {
+      if (typeName === "RayQuery") {
+        // The template argument is a constant expression, often a bitmask of named flags.
+        const start = pos;
+        let parentheses = 0;
+        while (!eof() && ![";", "{", "}"].includes(peek()!.text)) {
+          const text = peek()!.text;
+          if (parentheses === 0 && [">", ">>", ")", ","].includes(text)) break;
+          if (text === "(") parentheses += 1;
+          else if (text === ")") parentheses -= 1;
+          pos += 1;
+        }
+        if (pos > start) type.templateArgs.push({ kind: "IntArg", value: tokens.slice(start, pos).map((token) => token.text).join("") });
+        else error("expected ray query flags");
+      } else while (!eof() && !at(">")) {
         if (peek()?.kind === "number") {
           type.templateArgs.push({ kind: "IntArg", value: peek()!.text });
           pos += 1;

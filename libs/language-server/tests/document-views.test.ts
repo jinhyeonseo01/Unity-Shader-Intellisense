@@ -236,13 +236,14 @@ test("the name of a keyword that is off is dimmed where a directive tests it", a
   assert.deepEqual(disabledNames, [{ start: { line: 4, character: 12 }, end: { line: 4, character: 18 } }]);
 });
 
-test("unified ray tracing shaders are analyzed as compute programs while other HLSL-like extensions have no analysis", async (t) => {
+test("native ray tracing and unified compute sources are analyzed", async (t) => {
   const text = "float x = UNKNOWN;";
   const files = Object.fromEntries(["Trace.raytrace", "Unified.urtshader", "Effect.fx"].map((name) => [`Project/Assets/${name}`, text]));
   const at = editor(testProject(t, files), true);
   for (const name of ["Trace.raytrace", "Unified.urtshader", "Effect.fx"]) at.open(`Assets/${name}`, text);
   assert.equal((await at.sent()).length, 3);
-  for (const name of ["Trace.raytrace", "Effect.fx"]) assert.deepEqual(at.diagnostics(`Assets/${name}`), [], name);
+  assert.deepEqual(at.diagnostics("Assets/Effect.fx"), []);
+  assert.ok(at.diagnostics("Assets/Trace.raytrace")?.some(({ code }) => code === "HLSL_UNRESOLVED"));
   assert.ok(at.diagnostics("Assets/Unified.urtshader")?.some(({ code }) => code === "URT_COMPUTE_HEADER"));
 });
 

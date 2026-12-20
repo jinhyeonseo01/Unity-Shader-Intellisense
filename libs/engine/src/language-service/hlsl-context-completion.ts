@@ -21,6 +21,11 @@ export function semanticCompletions(services: UnitServices, file: SourceFile, li
     return !token.expansion && token.fileId === file.fileId && token.start === offset;
   });
   if (!site) return;
+  const dxrSemantic = /^sv_(?:raypayload|intersectionattributes)$/i;
+  if (services.unit.rayTracing && site.role === "parameter") {
+    return prefixItems(SEMANTICS, "value", hit[1], /^\w*/.exec(text.slice(col - 1))![0], col,
+      (name) => dxrSemantic.test(name) ? 0 : 1);
+  }
   const stages = new Set(result.pragmas.flatMap((pragma) => {
     const [stage, entry] = pragma.text.split(/\s+/);
     return pragma.honored && entry === site.owner ? [stage] : [];
@@ -31,7 +36,7 @@ export function semanticCompletions(services: UnitServices, file: SourceFile, li
     : stages.has("fragment") ? /^sv_(?:position|isfrontface|sampleindex)|^texcoord/i
     : stages.has("kernel") ? /^sv_(?:dispatchthreadid|groupid|groupindex|groupthreadid)$/i
     : /^(?:position|normal|tangent|texcoord|color|sv_vertexid|sv_instanceid)/i;
-  return prefixItems(SEMANTICS, "value", hit[1], /^\w*/.exec(text.slice(col - 1))![0], col,
+  return prefixItems(SEMANTICS.filter((name) => !dxrSemantic.test(name)), "value", hit[1], /^\w*/.exec(text.slice(col - 1))![0], col,
     (name) => (fragmentReturn && /^sv_target/i.test(name)) ? 0 : preferred.test(name) ? 1 : 2);
 }
 

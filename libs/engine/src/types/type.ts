@@ -11,7 +11,7 @@ export type Type =
   | { k: "vector"; key: string; base: ScalarBase; n: number }
   | { k: "matrix"; key: string; base: ScalarBase; rows: number; cols: number }
   | { k: "struct"; key: string; name: string; symbolId: string }
-  | { k: "object"; key: string; name: string; args: Type[] }
+  | { k: "object"; key: string; name: string; args: Type[]; valueArg?: string }
   | { k: "array"; key: string; elem: Type; size: number | null }
   | { k: "void"; key: string }
   | { k: "string"; key: string }
@@ -32,7 +32,10 @@ export const T = {
   vector: (base: ScalarBase, n: number) => (n === 1 ? T.scalar(base) : intern({ k: "vector", key: `${base}${n}`, base, n })),
   matrix: (base: ScalarBase, rows: number, cols: number) => intern({ k: "matrix", key: `${base}${rows}x${cols}`, base, rows, cols }),
   struct: (name: string, symbolId: string) => intern({ k: "struct", key: `struct ${symbolId}`, name, symbolId }),
-  object: (name: string, args: Type[] = []) => intern({ k: "object", key: args.length ? `${name}<${args.map((a) => a.key).join(",")}>` : name, name, args }),
+  object: (name: string, args: Type[] = [], valueArg?: string) => {
+    const parameters = valueArg ?? args.map((arg) => arg.key).join(",");
+    return intern({ k: "object", key: parameters ? name + "<" + parameters + ">" : name, name, args, valueArg });
+  },
   array: (elem: Type, size: number | null) => intern({ k: "array", key: `${elem.key}[${size ?? ""}]`, elem, size }),
   void: intern({ k: "void", key: "void" }),
   string: intern({ k: "string", key: "string" }),
@@ -57,6 +60,8 @@ export function parseNumericTypeName(name: string): Type | null {
 
 export const OBJECT_TYPE_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(Array)?|Texture2DMS(Array)?|Buffer|StructuredBuffer|ByteAddressBuffer)|AppendStructuredBuffer|ConsumeStructuredBuffer|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|texture|Texture|ConstantBuffer|RaytracingAccelerationStructure|FeedbackTexture2D(Array)?)$/;
 
+export const DXR_TYPES = ["RaytracingAccelerationStructure", "RayQuery", "RayDesc", "BuiltInTriangleIntersectionAttributes"];
+
 export function isNumeric(t: Type): t is Extract<Type, { k: "scalar" | "vector" | "matrix" }> {
   return t.k === "scalar" || t.k === "vector" || t.k === "matrix";
 }
@@ -80,6 +85,7 @@ export function withBase(t: Type, base: ScalarBase): Type {
 }
 
 export function typeToString(t: Type): string {
+  if (t.k === "object" && t.valueArg !== undefined) return t.key;
   if (t.k === "struct") return t.name;
   if (t.k === "array") return `${typeToString(t.elem)}[${t.size ?? ""}]`;
   if (t.k === "object") return t.args.length ? `${t.name}<${t.args.map(typeToString).join(", ")}>` : t.name;

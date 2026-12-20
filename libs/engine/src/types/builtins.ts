@@ -2,6 +2,7 @@
 // return-type rules over argument types (data, not heuristics).
 
 import { T, baseOf, commonType, isNumeric, withBase, type Type } from "./type";
+import { dxrIntrinsics, rayQueryMethods } from "./dxr";
 
 type Rule = (args: Type[]) => Type;
 
@@ -63,9 +64,9 @@ function floatOrCommon(a: Type[]): Type {
   return c;
 }
 
-export function intrinsicReturnType(name: string, args: Type[]): Type | null {
+export function intrinsicReturnType(name: string, args: Type[], rayTracing = false): Type | null {
   const rule = RULES[name];
-  return rule ? rule(args) : null;
+  return rule ? rule(args) : rayTracing ? dxrIntrinsics.get(name)?.result ?? null : null;
 }
 
 // ---- object methods ----
@@ -76,6 +77,7 @@ function elementType(object: Extract<Type, { k: "object" }>): Type {
 export function methodReturnType(object: Type, method: string): Type | null {
   if (object.k !== "object") return null;
   const name = object.name;
+  if (name === "RayQuery") return rayQueryMethods.get(method)?.result ?? null;
   const elem = elementType(object);
   if (/Texture|^texture/.test(name)) {
     switch (method) {
@@ -131,7 +133,7 @@ export function swizzleType(base: Type, member: string): Type | null {
   return null;
 }
 
-export function intrinsicNames(): string[] {
-  return Object.keys(RULES).sort();
+export function intrinsicNames(rayTracing = false): string[] {
+  return [...Object.keys(RULES), ...(rayTracing ? dxrIntrinsics.keys() : [])].sort();
 }
 

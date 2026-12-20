@@ -98,7 +98,7 @@ export function resolveUnityPlatform(id: UnityPlatformId | undefined): string {
   return MEASURED.platforms[resolved] ? resolved : DEFAULT_UNITY_PLATFORM;
 }
 
-export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" | "compute";
+export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" | "compute" | "raytracing";
 
 // The editor the defines were measured with, which is the editor the package
 // sources come from (Packages/UNITY_PACKAGE_SOURCE.json; `pnpm check:unity-defines`
@@ -246,7 +246,8 @@ export function unityPredefines(options: { platform?: UnityPlatformId; stage?: U
     ...MEASURED.previousPlatformDefines[version]?.[id],
     ...settingDefines(platform, options.settings),
     ...targetDefines(platform, shaderTarget),
-    ...Object.fromEntries((stage === "compute" ? ["SHADER_STAGE_COMPUTE"] : MEASURED.stageDefines[stage] ?? [])
+    ...Object.fromEntries((stage === "compute" ? ["SHADER_STAGE_COMPUTE"]
+      : stage === "raytracing" ? ["SHADER_STAGE_RAY_TRACING"] : MEASURED.stageDefines[stage] ?? [])
       .map((name) => [name, "1"])),
     SHADER_TARGET: String(shaderTarget),
     UNITY_VERSION: unityVersionDefine(version),
@@ -405,7 +406,7 @@ const PRAGMA_SCAN_PLATFORMS = {
 };
 
 // Stage-specific keyword pragmas: `multi_compile_vertex`, `shader_feature_local_fragment` ...
-const STAGE_PRAGMA_SUFFIX = /_(vertex|fragment|hull|domain|geometry)$/;
+const STAGE_PRAGMA_SUFFIX = /_(vertex|fragment|hull|domain|geometry|raytracing)$/;
 
 // `#pragma require` capabilities measured by the probe (other capabilities add nothing measured).
 const REQUIRE_PRAGMAS: Record<string, string> = { native16bit: "require Native16Bit", wavebasic: "require WaveBasic" };

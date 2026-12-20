@@ -48,6 +48,40 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("DXR source binds ray records, flags, inline queries and an intrinsic beside a user overload", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Example.raytrace";
+  const text = [
+    "#if SHADER_STAGE_RAY_TRACING && SHADER_STAGE_RAYTRACING && !defined(SHADER_STAGE_FRAGMENT)",
+    "RaytracingAccelerationStructure Scene;",
+    "struct Payload { float hit; };",
+    "void TraceRay(uint custom) {}",
+    "[shader(\"raygeneration\")] void Entry() {",
+    "    RayDesc ray; Payload payload;",
+    "    RayQuery<(RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_TRIANGLES)> query;",
+    "    query.TraceRayInline(Scene, RAY_FLAG_NONE, 255, ray);",
+    "    ray.Origin = query.CommittedObjectRayOrigin();",
+    "    TraceRay(Scene, RAY_FLAG_NONE, 255, 0, 1, 0, ray, payload);",
+    "    TraceRay(1);",
+    "    uint3 index = DispatchRaysIndex();",
+    "}", "#endif",
+  ].join("\n");
+  ls.setDocument(id, text, 1);
+  assert.deepEqual((await ls.fileView(id, noProfile))?.diagnostics, []);
+  assert.equal((await ls.hover(id, at(text, 9, "Origin"), noProfile))?.type, "float3");
+  assert.equal((await ls.hover(id, at(text, 12, "DispatchRaysIndex"), noProfile))?.title, "uint3 DispatchRaysIndex()");
+  assert.equal((await ls.definition(id, at(text, 11, "TraceRay"), noProfile))[0]?.line, 4);
+  assert.deepEqual(await ls.definition(id, at(text, 10, "TraceRay"), noProfile), []);
+  const position = at(text, 8, "TraceRayInline(");
+  assert.equal((await ls.signatureHelp(id, { line: 8, col: position.col + "TraceRayInline(".length }, noProfile))
+    ?.signatures[0].parameters.length, 4);
+  const member = at(text, 9, "Origin");
+  assert.ok((await ls.completion(id, member, noProfile)).some(({ label }) => label === "TMax"));
+
+  ls.setDocument(LIB_ID, "uint3 Test() { return DispatchRaysIndex(); }", 1);
+  assert.ok((await ls.fileView(LIB_ID, noProfile))?.diagnostics?.some(({ code }) => code === "HLSL_UNRESOLVED"));
+});
+
 test("ShaderLab diagnostics, hover and folds work before any pass can compile", async () => {
   const { service: ls } = service();
   const text = [

@@ -16,6 +16,8 @@ import type { Location, MacroDefinition, PPToken, PreprocessResult } from "../pr
 import type { Block, Decl, Expr, FunctionDecl, Param, Stmt, TranslationUnitAst, TypeRef, VarDecl } from "../hlsl/ast";
 import { T, OBJECT_TYPE_RE, commonType, conversionCost, isNumeric, parseNumericTypeName, typeToString, withBase, type Type } from "../types/type";
 import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
+import { dxrIntrinsics, dxrRecordFields, dxrValueNames } from "../types/dxr";
+import { DXR_TYPES } from "../types/type";
 import { isBuiltinTypeName } from "../hlsl/parser";
 import { declarationSymbolId, keywordSitesOfPragmaLine, type MacroDeclaration, type MacroDeclarationTable } from "../profile/macro-declarations";
 import { isAnalysisHost } from "../unit/builtin-hosts";
@@ -125,6 +127,7 @@ export function literalType(text: string, literalKind: string): Type {
 
 type PendingCall = { token: number; name: string; args: Type[] };
 type BindPrefix = {
+  rayTracing: boolean;
   symbols: Map<string, BoundSymbol>;
   occurrences: Occurrence[];
   tokenTypes: Map<number, Type>;
@@ -141,8 +144,9 @@ type BindPrefix = {
 
 const bindPrefixes = new WeakMap<readonly Decl[], BindPrefix>();
 
-export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: readonly Decl[]): BindResult {
-  const saved = prefix && bindPrefixes.get(prefix);
+export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: readonly Decl[], rayTracing = false): BindResult {
+  const cached = prefix && bindPrefixes.get(prefix);
+  const saved = cached?.rayTracing === rayTracing ? cached : undefined;
   const symbols = new Map(saved?.symbols);
   const occurrences: Occurrence[] = saved?.occurrences.slice() ?? [];
   const tokenTypes = new Map(saved?.tokenTypes);
@@ -229,6 +233,12 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       occurrences.push({ token: ref.nameToken, symbolId: named.id, role: "type" });
       return named.type;
     }
+    if (DXR_TYPES.includes(ref.name)) {
+      const flags = ref.name === "RayQuery" && args[0]?.kind === "IntArg" ? args[0].value : undefined;
+      const type = T.object(ref.name, [], flags);
+      tokenTypes.set(ref.nameToken, type);
+      return type;
+    }
     if (OBJECT_TYPE_RE.test(ref.name) || /^(RW|RasterizerOrdered)/.test(ref.name)) {
       return T.object(ref.name, args.filter((a): a is TypeRef => a.kind === "TypeRef").map(resolveTypeName));
     }
@@ -275,10 +285,19 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     issues.push({ kind: "noOverload", token, name, candidates: functions.filter((f) => !f.prototype).map((f) => f.id), args });
   };
 
-  const resolveCall = (nameToken: number, name: string, candidates: BoundSymbol[] | null, args: Type[]): Type => {
+  const resolveCall = (nameToken: number, name: string, candidates: BoundSymbol[] | null, args: Type[], member = false): Type => {
     const functions = (candidates ?? []).filter((s) => s.kind === "function");
+    const dxr = rayTracing && !member ? dxrIntrinsics.get(name) : undefined;
+    const recordIntrinsic = (intrinsic: Type) => {
+      calls.push({ token: nameToken, symbolId: null, candidates: 0, ambiguous: false, intrinsic: true });
+      tokenTypes.set(nameToken, intrinsic);
+      return intrinsic;
+    };
     if (functions.length > 0) {
       const { symbol, ambiguous, matched } = pickOverload(functions, args);
+      // Core overloads TraceRay for its wrapper. The eight-argument call inside
+      // the wrapper resolves to the DXR intrinsic if no user overload matches.
+      if (!matched && dxr?.signature.params.length === args.length) return recordIntrinsic(dxr.result);
       if (!matched) noOverload(nameToken, name, functions, args);
       calls.push({ token: nameToken, symbolId: symbol?.id ?? null, candidates: functions.length, ambiguous, intrinsic: false });
       if (symbol) {
@@ -288,12 +307,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       }
       return T.unknown;
     }
-    const intrinsic = intrinsicReturnType(name, args);
-    if (intrinsic) {
-      calls.push({ token: nameToken, symbolId: null, candidates: 0, ambiguous: false, intrinsic: true });
-      tokenTypes.set(nameToken, intrinsic);
-      return intrinsic;
-    }
+    const intrinsic = intrinsicReturnType(name, args, rayTracing && !member);
+    if (intrinsic) return recordIntrinsic(intrinsic);
     pendingCalls.push({ token: nameToken, name, args });
     return T.unknown;
   };
@@ -310,6 +325,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
         return field.type;
       }
       return T.unknown;
+    }
+    const field = t.k === "object" ? dxrRecordFields.get(t.name)?.get(name) : undefined;
+    if (field) {
+      tokenTypes.set(token, field);
+      return field;
     }
     const swizzled = swizzleType(t, name);
     if (swizzled) {
@@ -342,6 +362,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
           return pick.kind === "function" ? T.unknown : pick.type;
         }
         if (expr.name === "true" || expr.name === "false") return T.scalar("bool");
+        if (dxrValueNames.has(expr.name)) {
+          const type = T.scalar("uint");
+          tokenTypes.set(expr.token, type);
+          return type;
+        }
         unresolved.push(expr.token);
         return T.unknown;
       }
@@ -356,7 +381,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
           const method = expr.callee.name;
           if (objectType.k === "struct") {
             const methods = (structMethods.get(objectType.symbolId) ?? []).filter((m) => m.name === method);
-            return resolveCall(expr.callee.token, method, methods, args);
+            return resolveCall(expr.callee.token, method, methods, args, true);
           }
           const builtin = methodReturnType(objectType, method);
           if (builtin) {
@@ -590,6 +615,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       // Forward calls in the prefix can resolve to declarations in the suffix.
       // Save the pending calls before resolving them against the whole unit.
       bindPrefixes.set(prefix, {
+        rayTracing,
         symbols: new Map(symbols), occurrences: occurrences.slice(), tokenTypes: new Map(tokenTypes),
         calls: calls.slice(), unresolved: unresolved.slice(), pendingCalls: pendingCalls.slice(),
         globals: new Map(globals), scopes: [{ ...scopeTree[0], symbols: scopeTree[0].symbols.slice() }, ...scopeTree.slice(1)],
