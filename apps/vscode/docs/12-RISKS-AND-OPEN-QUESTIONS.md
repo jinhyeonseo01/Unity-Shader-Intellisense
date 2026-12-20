@@ -20,7 +20,7 @@
 | D12 | 라이브러리 패키지는 `libs/`에 둔다(`packages/` 아님: 대소문자를 가리지 않는 Windows·macOS에서 Unity의 `Packages/`와 같은 폴더다). 패키지 이름은 `@clerin/shader-*` | 2026-12-16 | 13 §3, 03 §6 |
 | D13 | 1단계 의존성: `vscode-languageserver` 11, `vscode-languageserver-textdocument`, `vscode-languageclient` 12, esbuild 0.27(사이트와 같은 줄), `@vscode/test-electron`, `@vscode/vsce`, `@types/vscode`. mocha는 쓰지 않는다(e2e 실행기는 작게 직접). `ovsx`는 첫 게시 때 | 2026-12-16 | 03 §6 |
 | D14 | 최소 VS Code는 1.91(`vscode-languageclient` 12가 요구하는 버전). `engines.vscode`, `@types/vscode`, e2e 시험의 VS Code 버전을 함께 올린다 | 2026-12-16 | `apps/vscode/AGENTS.md` |
-| D15 | 언어 ID는 VS Code 내장 `hlsl`(`.hlsl`, `.hlsli`, `.cginc`, `.compute`)과 `shaderlab`(`.shader`)을 쓴다. 확장은 언어를 새로 등록하지 않는다. 문법은 카탈로그에서 만들어 내장 문법을 대신한다(같은 scopeName). 내장에 없는 `.raytrace`·`.urtshader`는 `hlsl`에 확장자만 더하고, 2h 전까지 서버는 분석하지 않는다 | 2026-12-16 | 03 §7 |
+| D15 | 언어 ID는 VS Code 내장 `hlsl`과 `shaderlab`을 쓴다. 문법은 카탈로그에서 만들어 같은 scopeName으로 제공한다. `.raytrace`와 `.urtshader`도 `hlsl`로 열리며 서버는 2h부터 해당 Unity 임포트 방식으로 분석한다 | 2026-12-20 | 03 §7 |
 | D16 | VS Code e2e 시험은 `pnpm verify`에 들어간다(`verify:vscode`). 묶은 VSIX를 새 프로필에 설치하고, 지원하는 가장 오래된 VS Code에서 돈다 | 2026-12-16 | 13 §5 |
 | D17 | 편집기 동작: F12는 지금 프로필의 정의 하나, "선언으로 이동"은 꺼진 갈래까지 전부. `#pragma` 줄의 키워드 값은 CodeLens가 아니라 인레이 힌트. 비활성 흐리게는 전용 알림 + 데코레이션이고, 알림을 모르는 클라이언트에는 `Unnecessary` 진단. 패키지 파일은 실제 파일로 열고 `files.readonlyInclude`로 읽기 전용 | 2026-12-16 | 08 §7~§10, 04 §4 |
 | D18 | 키워드 값은 프로젝트(렌더링 환경, 머티리얼, 브리지)가 정하고 사용자는 미리보기로 바꿔 본다. Rider의 상호작용(키워드 상태 모양, 키워드 위 켜고 끄기, 꺼진 갈래 힌트, include 지점 문맥 표기, 되돌리기 범위, 단축키)은 가져오고, 값을 손으로만 고르는 모델은 따르지 않는다 | 2026-12-16 | 05 §3, 08 §9, 01 §4 |
@@ -44,7 +44,7 @@
 | R2 | `Library/`가 없는 프로젝트(클론 직후) | 패키지 해석 실패 | 예비 경로와 안내 문구(04 §3) |
 | R3 | 에디터 위치 찾기 실패(Hub 추가 경로, macOS·Linux) | 내장 include 해석 불가 | 설정 + 안내. Windows의 Hub 기록 파일은 확인했다(04 §2). macOS·Linux는 §4 |
 | R4 | 에셋 YAML 필드가 URP 버전마다 다름, 바이너리 직렬화, 활성 빌드 타깃 읽기 | 기본 환경이 틀림 | 파일에 없는 필드는 Unity처럼 URP C#의 초기값으로 읽는다(Unity 6000.7.0f1이 읽은 값과 fixture로 대조). 바이너리 파일이나 없는 에셋은 알리고 PC 템플릿으로 대신한다. 빌드 타깃은 `Library/`의 바이너리 파일이라 읽지 못한다. 플랫폼은 Player 설정에서 에디터가 그리는 그래픽 API로 읽는다(05 §2). 버전별 대응표(04 §6), 브리지 우선 |
-| R5 | 분석하지 않은 패키지(Shader Graph 라이브러리, HDRP, 서드파티)의 정확도 | 정의·흐리게가 틀림 | 패키지별 표본 검토(사이트 `review:sample` 방식)를 단계 3 전에 |
+| R5 | 검토 범위가 좁은 패키지(Shader Graph 라이브러리, HDRP, 서드파티)의 정확도 | 정의·흐리게가 틀림 | HDRP의 DXR 셰이더는 2h에서 표본 검증했다. 3단계 색인에 들어가기 전에 패키지별로 일반 HLSL·ShaderLab 표본과 탐색 결과를 확인한다 |
 | R6 | 첫 분석 시간과 기억 장치, 색인 시간(사용자 PC, 많은 패키지) | 느린 확장 | `check-perf-core` 기준 측정을 서버에서, 캐시 상한(06 §3.3) |
 | R7 | 주입 define이 Unity 버전마다 다름 | 6000.7 뒤 버전에서 흐리게가 틀림 | 버전별 실측 표(04 §6), 브리지의 `defines.json`(05 §5) |
 | R8 | 증분 분석(접두 스냅숏)이 전처리기·파서·바인더 구조를 크게 바꾼다 | 회귀 | 사이트 `check:oracle`, `check:file-view --profiles`, 골든 테스트가 모두 같은 결과인지로 지킨다. 스냅숏 있음/없음 결과 비교 테스트 |

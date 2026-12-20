@@ -2,7 +2,7 @@
 
 규모는 새로 쓰는 줄 수의 대략이다(테스트와 fixture는 따로). 모든 단계를 이 저장소에서 한다.
 
-0단계(코어 준비, 2026-12-16)와 1단계(MVP, 2026-12-17)는 끝났다. 지금 동작은 `docs/architecture/`(확장은 `VSCODE_EXTENSION.md`)에 있다. 2h까지 구현했다. 3단계는 프로젝트 색인과 include 자동 추가부터 진행하며, 이후 단계는 앞 단계가 끝날 때 세부 작업으로 나눈다.
+0단계(코어 준비, 2026-12-16), 1단계(MVP, 2026-12-17), 2단계(타이핑 경험, 2026-12-20)를 완료했다. 지금 동작은 `docs/architecture/`(확장은 `VSCODE_EXTENSION.md`)에 있다. 3단계는 프로젝트 색인과 include 자동 추가부터 진행하며, 이후 단계는 앞 단계가 끝날 때 세부 작업으로 나눈다.
 
 ## 사이트와 확장에 미치는 영향
 
@@ -47,7 +47,7 @@
 
 ## 2. 타이핑 경험
 
-2단계는 `dev`에서 뗀 브랜치 `vscode/stage-2`에서 한다.
+2단계 작업과 통합 검토는 `dev`에서 뗀 브랜치 `vscode/stage-2`에서 완료했다.
 
 2a에서 바뀐 파일에 의존하는 분석만 지우고 같은 Pass의 동시 요청을 합쳤다. 2b에서 전처리·파싱·바인딩을 안전한 경계부터 재개했다. [2b 검증 결과](../../../docs/reviews/analysis-cache-2026-12-19.md#2b-증분-분석)는 전체 분석과의 대조, 단일 Pass의 함수 본문 편집 p95 28.3ms, 메모리 표본을 담고 있다.
 
@@ -58,14 +58,9 @@
 | 2e. 문맥별 자동 완성 구현 완료. 시맨틱, 지시문, include 경로, pragma 인자, ShaderLab, 스니펫 | 08 §2.2, 07 §5 | 완료 | 문맥별 엔진 시험과 VS Code e2e 통과. 표본 200곳의 완성 p95 2.9 ms. [검증 기록](../../../docs/reviews/completion-stage-2e-2026-12-20.md) |
 | 2f. ShaderLab 진단과 호버, ShaderLab 블록 접기 | 08 §4.2, §8, 07 §5, §6 | 완료 | 오류 예제 3개의 줄이 Unity와 일치했다. 확장 e2e에서 진단·호버·접기를 확인했다. |
 | 2g. 범위를 확정할 수 있는 이름 바꾸기, ShaderLab·조건부 분기·함수 접기, 현재 분석 단위의 호출 계층 | 08 §1, §5.3, 06 §4 | 완료 | 가려진 이름과 다른 오버로드를 보존하고 불확실한 변경을 차단한다. 프로젝트 전체 변경은 3h, 셰이더와 Pass 이름은 3i에서 진행한다. |
-| 2h. `.urtshader` 컴퓨트·하드웨어 백엔드와 `.raytrace` DXR 분석. `unityShader.unifiedRayTracingBackend`로 Unified RT 백엔드를 선택한다. | 03 §7, 04 §5 | 구현 | Core의 두 백엔드와 HDRP의 `.raytrace` 파일에서 오류 진단과 정의 이동을 확인한다(`pnpm check:urtshader`, `pnpm check:raytrace`). |
+| 2h. `.urtshader` 컴퓨트·하드웨어 백엔드와 `.raytrace` DXR 분석. `unityShader.unifiedRayTracingBackend`로 Unified RT 백엔드를 선택한다. | 03 §7, 04 §5 | 완료 | Core 19개를 양쪽 백엔드에서, HDRP의 `.raytrace` 12개를 DXR로 확인했다. 오류 진단과 미해결 include가 없었으며 각 경로의 패키지 정의 이동이 통과했다(`pnpm check:urtshader`, `pnpm check:raytrace`). |
 
-2b는 전처리기, 파서, 바인더 순서로 증분 분석을 도입했다(06 §3.2). 2c에서 스냅숏 메모리 상한과 취소를, 2d에서 커서 프로필을 연결했다. 2e의 자동 완성 범위와 편집 위치는 08 §2.2에 정리했다. 2f는 이때 추가한 ShaderLab 후보 표를 활용한다. 2g와 2h는 독립적으로 진행할 수 있다.
-
-[2f·2g·2h 컴퓨트 검증 기록](../../../docs/reviews/editor-stage-2f-2h-2026-12-20.md)에 Unity 대조, 통합 검증과 Core 셰이더 표본 결과를 정리했다.
-
-
-- 완료하려면 전체 분석과의 비교에서 차이가 없고 편집·취소 뒤에 최신 결과만 표시해야 한다. 확인할 수 없는 상태에서는 전체 분석으로 돌아간다. 그 조건에서 Lit 규모 단일 Pass 재분석 p95 30ms 이하(`pnpm check:perf-core`), 완성 p95 50ms 이하와 패키지 셰이더의 ShaderLab 진단 error 0(`pnpm review:server-sample`)을 확인해 `docs/reviews/`에 기록한다.
+전체 분석 대조와 편집·취소 뒤 결과 갱신을 확인했다. Lit 단일 Pass 본문 편집 재분석은 p95 22.5 ms로 기준 30 ms를 충족했다. 완성은 p95 3.0 ms로 기준 50 ms를 충족했고, 설치 패키지 셰이더 120개의 ShaderLab error 진단은 0건이었다. 공통 엔진 변경의 웹 영향과 자가진단에서 찾아 수정한 세 결함을 [2단계 통합 검토](../../../docs/reviews/stage-2-integration-2026-12-20.md)에 기록했다. ShaderLab 오류 위치의 Unity 대조는 [2f·2g·2h 컴퓨트 검증 기록](../../../docs/reviews/editor-stage-2f-2h-2026-12-20.md)에 있다.
 
 ## 3. 프로젝트 색인과 include 자동 추가
 
