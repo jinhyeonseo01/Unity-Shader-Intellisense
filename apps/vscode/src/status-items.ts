@@ -1,4 +1,4 @@
-// Two items about the active shader file. The context item, in the status
+// Items about the active shader file. The context item, in the status
 // bar, says where the file is analyzed: shader › pass · platform · quality
 // level, and in its tooltip where each of them comes from. The project item,
 // among the language status items (`{}` beside the language name, where the
@@ -7,12 +7,13 @@
 import * as path from "node:path";
 import { CancellationTokenSource, l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, workspace, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
-import { CONTEXT_REQUEST, type ContextParams, type ShaderContext } from "@clerin/shader-language-server/protocol";
+import { CONTEXT_REQUEST, type ContextParams, type IndexStatus, type ShaderContext } from "@clerin/shader-language-server/protocol";
 
 /** What the items show, for the e2e tests: they ask through a command. */
 export type ShownStatus = {
   context: { text: string; tooltip: string } | null;
   project: { text: string; detail: string; severity: "information" | "warning" };
+  index: IndexStatus | null;
 };
 
 const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
@@ -22,6 +23,8 @@ export class StatusItems implements Disposable {
   // The documents the server answers for.
   private readonly selector: DocumentSelector;
   private readonly context = window.createStatusBarItem("unityShader.context", StatusBarAlignment.Right, 100);
+  private readonly index = window.createStatusBarItem("unityShader.index", StatusBarAlignment.Right, 99);
+  private readonly indexStatuses = new Map<string, IndexStatus>();
   private readonly project: LanguageStatusItem;
   private readonly subscriptions: Disposable[];
   // Answers can come back out of order: only the last request's is shown.
@@ -37,6 +40,7 @@ export class StatusItems implements Disposable {
     this.selector = selector;
     this.project = languages.createLanguageStatusItem("unityShader.project", selector);
     this.context.name = l10n.t("Unity Shader Context");
+    this.index.name = l10n.t("Unity Shader Index");
     this.project.name = l10n.t("Unity Project");
     this.subscriptions = [
       window.onDidChangeActiveTextEditor(() => this.refresh()),
@@ -59,6 +63,11 @@ export class StatusItems implements Disposable {
   viewed(uri: string, version: number): void {
     const document = window.activeTextEditor?.document;
     if (document?.uri.toString() === uri && document.version === version) this.refresh();
+  }
+
+  indexed(status: IndexStatus): void {
+    this.indexStatuses.set(status.projectRoot, status);
+    this.showIndex();
   }
 
   /** Asks the server for the active file's context and shows it. */
@@ -102,6 +111,7 @@ export class StatusItems implements Disposable {
         detail: this.project.detail ?? "",
         severity: this.project.severity === LanguageStatusSeverity.Warning ? "warning" : "information",
       },
+      index: this.activeIndex(),
     };
   }
 
@@ -110,6 +120,7 @@ export class StatusItems implements Disposable {
     this.stopRequest();
     this.subscriptions.forEach((subscription) => subscription.dispose());
     this.context.dispose();
+    this.index.dispose();
     this.project.dispose();
   }
 
@@ -145,6 +156,7 @@ export class StatusItems implements Disposable {
 
   private showContext(answer: ShaderContext | null): void {
     this.shownContext = answer;
+    this.showIndex();
     this.contextShown = answer !== null;
     if (!answer) {
       this.context.hide();
@@ -177,5 +189,34 @@ export class StatusItems implements Disposable {
             : l10n.t("Quality level: {0}, the editor's, without URP", rendering.quality),
     ].filter(Boolean).join("\n");
     this.context.show();
+  }
+
+  private activeIndex(): IndexStatus | null {
+    const root = this.shownContext?.project.root;
+    return root ? this.indexStatuses.get(root) ?? null : null;
+  }
+
+  private showIndex(): void {
+    const status = this.activeIndex();
+    if (!status || status.state === "off") {
+      this.index.hide();
+      return;
+    }
+    switch (status.state) {
+      case "indexing":
+        this.index.text = "$(sync~spin) " + (status.total === null
+          ? l10n.t("Indexing shaders") : l10n.t("Indexing shaders {0}/{1}", status.done, status.total));
+        break;
+      case "recovering":
+        this.index.text = "$(sync~spin) " + l10n.t("Recovering shader index");
+        break;
+      case "ready":
+        this.index.text = "$(check) " + l10n.t("Shader index ready");
+        break;
+      case "failed":
+        this.index.text = "$(warning) " + l10n.t("Shader indexing failed");
+        break;
+    }
+    this.index.show();
   }
 }

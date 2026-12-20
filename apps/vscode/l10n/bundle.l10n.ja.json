@@ -1,4 +1,10 @@
 {
+  "Unity Shader Index": "Unity シェーダーインデックス",
+  "Indexing shaders": "シェーダーをインデックス化中",
+  "Indexing shaders {0}/{1}": "シェーダーをインデックス化中 {0}/{1}",
+  "Recovering shader index": "シェーダーインデックスを復元中",
+  "Shader index ready": "シェーダーインデックスの準備完了",
+  "Shader indexing failed": "シェーダーのインデックス化に失敗しました",
   "Cursor profile {0}": "カーソルのプロファイル {0}",
   "Unity Shader Context": "Unity Shader コンテキスト",
   "Unity Project": "Unity プロジェクト",

@@ -26,6 +26,7 @@ import {
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
+  INDEX_STATUS_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
@@ -35,6 +36,7 @@ import {
   type DocumentAnalysisParams,
   type ProjectIndexParams,
   type ProjectIndexSummary,
+  type ServerInitialization,
   type ServerStatus,
   type ShaderContext,
   type UnityProject,
@@ -50,6 +52,7 @@ import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-toke
 import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
 import { answerDocumentRequest } from "./document-request";
+import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
@@ -76,7 +79,8 @@ let workspaceFolders: string[] = [];
 // files at once when it resolves packages, and this reads them once after.
 let projects: Promise<UnityProject[]> | undefined;
 // Built on the projects as last read, with the documents open then.
-let analyses: Promise<ProjectAnalyses> | undefined;
+let analyses: Promise<ProjectAnalyses<ProjectIndexSummary>> | undefined;
+let indexStoragePath: string | undefined;
 let analysisGeneration = 0;
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
@@ -91,15 +95,17 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
 async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
   const scopeUri = pathToFileURL(projectRoot).href;
-  const [editorPath, platform, unifiedRayTracingBackend]: unknown[] = await connection.workspace.getConfiguration([
+  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled]: unknown[] = await connection.workspace.getConfiguration([
     { scopeUri, section: "unityShader.editorPath" },
     { scopeUri, section: "unityShader.platform" },
     { scopeUri, section: "unityShader.unifiedRayTracingBackend" },
+    { scopeUri, section: "unityShader.index.enabled" },
   ]);
   return {
     editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
     platform: typeof platform === "string" ? platform : "auto",
     unifiedRayTracingBackend: unifiedRayTracingBackend === "hardware" ? "hardware" : "compute",
+    indexEnabled: indexEnabled !== false,
   };
 }
 
@@ -136,11 +142,17 @@ function currentProjects(): Promise<UnityProject[]> {
   return projects;
 }
 
-function currentAnalyses(): Promise<ProjectAnalyses> {
+function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
   if (!analyses) {
     const building = currentProjects().then((list) => {
-      const built = new ProjectAnalyses(list, process.platform);
+      const built = new ProjectAnalyses(list, process.platform, undefined, {
+        runner: new IndexWorker(path.join(__dirname, "index-worker.js"), indexStoragePath),
+        status: (status) => void connection.sendNotification(INDEX_STATUS_NOTIFICATION, status),
+        error: (message) => connection.console.error(message),
+      });
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
+      if (analyses === building) built.startIndexing();
+      else built.dispose();
       return built;
     });
     analyses = building;
@@ -151,11 +163,22 @@ function currentAnalyses(): Promise<ProjectAnalyses> {
   return analyses;
 }
 
+function startBackgroundIndex(): void {
+  void currentAnalyses().catch((error: unknown) => connection.console.error(String(error)));
+}
+
+function disposeAnalyses(): void {
+  const previous = analyses;
+  analyses = undefined;
+  void previous?.then((built) => built.dispose(), () => undefined);
+}
+
 function projectsChanged(): void {
   analysisGeneration++;
   projects = undefined;
-  analyses = undefined;
+  disposeAnalyses();
   views?.projectsChanged();
+  startBackgroundIndex();
 }
 
 // Whether a project as last read took its rendering environment from one of
@@ -196,6 +219,8 @@ connection.onInitialize((params) => {
   const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
   connection.console.info(`Started for ${client} on Node ${process.version}.`);
   capabilities = params.capabilities;
+  const storage = (params.initializationOptions as ServerInitialization | undefined)?.indexStoragePath;
+  indexStoragePath = typeof storage === "string" && path.isAbsolute(storage) ? storage : undefined;
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
   const experimental = capabilities.experimental as Record<string, unknown> | undefined;
@@ -214,7 +239,7 @@ connection.onInitialize((params) => {
   );
   return {
     capabilities: {
-      textDocumentSync: TextDocumentSyncKind.Incremental,
+      textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental, save: true },
       definitionProvider: true,
       declarationProvider: true,
       hoverProvider: true,
@@ -238,7 +263,7 @@ connection.onInitialized(() => {
   }
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
-    const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved"];
+    const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved", "unityShader.index.enabled"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -247,7 +272,9 @@ connection.onInitialized(() => {
       projectsChanged();
     });
   }
+  startBackgroundIndex();
 });
+connection.onShutdown(disposeAnalyses);
 
 // A change on disk to a shader source reaches the analyses that read it; a
 // change to any other watched file is a project change, but for assets no
@@ -279,6 +306,9 @@ documents.onDidChangeContent(({ document }) => {
 documents.onDidClose(({ document }) => {
   whenAnalyzed((built) => built.closeDocument(document.uri));
   views?.closed(document.uri);
+});
+documents.onDidSave(({ document }) => {
+  void analyses?.then((built) => built.documentSaved(document.uri), () => undefined);
 });
 
 connection.onDefinition(aboutDocument((context, { position }, current) => definition(context, position, current), []));
@@ -318,15 +348,8 @@ connection.onRequest(PROJECTS_REQUEST, currentProjects);
 
 connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> => {
   const generation = analysisGeneration;
-  return answerDocumentRequest(token, () => generation === analysisGeneration, async (current) => {
-    const index = await (await currentAnalyses()).projectIndex(projectRoot, current);
-    return index && {
-      projectRoot: index.projectRoot,
-      fileIds: [...index.files.keys()],
-      unitCount: index.units.length,
-      unreadableFiles: index.unreadableFiles,
-    };
-  });
+  return answerDocumentRequest(token, () => generation === analysisGeneration,
+    async (current) => (await currentAnalyses()).projectIndex(projectRoot, current));
 });
 
 connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> => {

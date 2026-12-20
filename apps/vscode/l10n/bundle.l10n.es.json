@@ -1,4 +1,10 @@
 {
+  "Unity Shader Index": "Índice de sombreadores de Unity",
+  "Indexing shaders": "Indexando sombreadores",
+  "Indexing shaders {0}/{1}": "Indexando sombreadores {0}/{1}",
+  "Recovering shader index": "Recuperando el índice de sombreadores",
+  "Shader index ready": "Índice de sombreadores listo",
+  "Shader indexing failed": "Error al indexar los sombreadores",
   "Cursor profile {0}": "Perfil del cursor {0}",
   "Unity Shader Context": "Contexto de Unity Shader",
   "Unity Project": "Proyecto de Unity",

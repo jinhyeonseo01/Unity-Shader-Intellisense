@@ -1,4 +1,10 @@
 {
+  "Unity Shader Index": "Unity 著色器索引",
+  "Indexing shaders": "正在建立著色器索引",
+  "Indexing shaders {0}/{1}": "正在建立著色器索引 {0}/{1}",
+  "Recovering shader index": "正在復原著色器索引",
+  "Shader index ready": "著色器索引已就緒",
+  "Shader indexing failed": "無法建立著色器索引",
   "Cursor profile {0}": "游標設定 {0}",
   "Unity Shader Context": "Unity Shader 情境",
   "Unity Project": "Unity 專案",

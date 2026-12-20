@@ -6,10 +6,10 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
-import { HARDWARE_RAY_TRACING_PROFILE } from "@clerin/shader-engine/unit/unified-ray-tracing";
-import { buildProjectIndex, type ProjectIndex } from "../indexing/project-index";
-import type { DocumentAnalysis, UnityProject } from "../protocol";
+import type { IndexRunner } from "../indexing/index-job";
+import type { DocumentAnalysis, IndexStatus, UnityProject } from "../protocol";
 import { diskProjectHost, isSourceFile, ProjectFiles } from "./project-files";
+import { projectKeywords } from "./project-keywords";
 
 type Project = {
   project: UnityProject;
@@ -27,23 +27,32 @@ export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile
 // Keep other paths tried separate: only files actually read can gain a host.
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
 
-type IndexState = { revision: number; requested: number; published: number; completed: ProjectIndex | null };
+type IndexState<T> = {
+  revision: number;
+  timer?: ReturnType<typeof setTimeout>;
+  active?: { cancel: AbortController; result: Promise<T | null> };
+};
+type ProjectIndexing<T> = {
+  runner: IndexRunner<T>;
+  status?: (status: IndexStatus) => void;
+  error?: (message: string) => void;
+};
 
 export const DEFAULT_SERVER_CACHE_BYTES = 4 * 1024 ** 3;
 
-function projectKeywords(project: UnityProject, fileId: string): string[] {
-  const keywords = project.rendering.keywords;
-  return fileId.toLowerCase().endsWith(".urtshader") && project.unifiedRayTracingBackend === "hardware"
-    ? [...keywords, HARDWARE_RAY_TRACING_PROFILE] : keywords;
-}
-
-export class ProjectAnalyses {
+export class ProjectAnalyses<T = unknown> {
   private readonly projects: Project[];
-  private readonly indices = new Map<ProjectFiles, IndexState>();
+  private readonly platform: NodeJS.Platform;
+  private readonly indexing?: ProjectIndexing<T>;
+  private readonly indices = new Map<ProjectFiles, IndexState<T>>();
+  private background = false;
+  private disposed = false;
   // By document URI.
   private readonly reads = new Map<string, Reads>();
 
-  constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES) {
+  constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES, indexing?: ProjectIndexing<T>) {
+    this.platform = platform;
+    this.indexing = indexing;
     const projectCacheBytes = Math.floor(cacheBudgetBytes / Math.max(1, projects.length));
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
@@ -54,34 +63,78 @@ export class ProjectAnalyses {
 
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
-    for (const { files, service, fileId, shaders } of this.locate(uri)) {
+    for (const { project, files, service, fileId, shaders } of this.locate(uri)) {
       service.setDocument(fileId, text, version);
       if (fileId.endsWith(".shader")) shaders.add(fileId);
-      this.indexInputChanged(files);
+      this.indexInputChanged(project, files);
     }
   }
 
   /** Close a document: analyses read the file from the disk again. */
   closeDocument(uri: string): void {
     this.reads.delete(uri);
-    for (const { files, service, fileId, shaders } of this.locate(uri)) {
+    for (const { project, files, service, fileId, shaders } of this.locate(uri)) {
       service.removeDocument(fileId);
       shaders.delete(fileId);
-      this.indexInputChanged(files);
+      this.indexInputChanged(project, files);
     }
+  }
+
+  /** A saved overlay may now be persisted in the project index. */
+  documentSaved(uri: string): void {
+    for (const { project, files } of this.locate(uri)) this.indexInputChanged(project, files);
   }
 
   /** A file changed on disk, was created or was deleted. */
   fileChanged(uri: string): void {
-    for (const { files, service, fileId } of this.locate(uri)) {
+    for (const { project, files, service, fileId } of this.locate(uri)) {
       service.hostFileChanged(fileId);
-      this.indexInputChanged(files);
+      this.indexInputChanged(project, files);
     }
   }
 
-  private indexInputChanged(files: ProjectFiles): void {
+  private indexInputChanged(project: UnityProject, files: ProjectFiles): void {
     const state = this.indices.get(files);
-    if (state) state.revision += 1;
+    if (!state) return;
+    state.revision += 1;
+    state.active?.cancel.abort();
+    if (this.background) this.scheduleIndex(project, state);
+  }
+
+  startIndexing(): void {
+    if (!this.indexing || this.disposed) return;
+    this.background = true;
+    for (const { project, files } of this.projects) this.scheduleIndex(project, this.indexState(files));
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    for (const state of this.indices.values()) {
+      clearTimeout(state.timer);
+      state.active?.cancel.abort();
+    }
+    this.indexing?.runner.dispose();
+  }
+
+  private indexState(files: ProjectFiles): IndexState<T> {
+    const state = this.indices.get(files) ?? { revision: 0 };
+    this.indices.set(files, state);
+    return state;
+  }
+
+  private scheduleIndex(project: UnityProject, state: IndexState<T>): void {
+    const waiting = state.timer !== undefined;
+    clearTimeout(state.timer);
+    if (project.indexEnabled === false) {
+      this.indexing?.status?.({ projectRoot: project.root, state: "off", done: 0, total: null });
+      return;
+    }
+    if (!waiting) this.indexing?.status?.({ projectRoot: project.root, state: "indexing", done: 0, total: null });
+    state.timer = setTimeout(() => {
+      state.timer = undefined;
+      void this.projectIndex(project.root).catch((error: unknown) =>
+        this.indexing?.error?.(`Project index for ${project.root}: ${error instanceof Error ? error.message : String(error)}`));
+    }, 400);
   }
 
   /**
@@ -101,33 +154,42 @@ export class ProjectAnalyses {
   }
 
   /** Index one explicitly selected project, publishing only a completed and current snapshot. */
-  async projectIndex(projectRoot: string, current = () => true): Promise<ProjectIndex | null> {
-    if (typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) || !current()) return null;
+  async projectIndex(projectRoot: string, current = () => true): Promise<T | null> {
+    const indexing = this.indexing;
+    if (!indexing || this.disposed || typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) || !current()) return null;
     const selected = this.projects.find(({ project }) => path.relative(project.root, projectRoot) === "");
-    if (!selected) return null;
+    if (!selected || selected.project.indexEnabled === false) return null;
     const { project, files, service } = selected;
-    const state = this.indices.get(files) ?? { revision: 0, requested: 0, published: 0, completed: null };
-    this.indices.set(files, state);
-    const { revision, completed: previous } = state;
-    const request = ++state.requested;
-    const canPublish = () => current() && state.revision === revision && state.published <= request;
-    const openDocuments = service.snapshotOpenDocuments();
-    const fileIds = await files.sourceFileIds(canPublish);
-    if (!canPublish()) return null;
-    const index = await buildProjectIndex({
-      projectRoot: project.root,
-      fileIds,
-      openDocuments,
-      host: diskProjectHost(files),
-      editorVersion: project.editorVersion ?? undefined,
-      keywordsFor: (fileId) => projectKeywords(project, fileId),
-      current: canPublish,
-      previous,
-    });
-    if (!index || !canPublish()) return null;
-    state.completed = index;
-    state.published = request;
-    return index;
+    const state = this.indexState(files);
+    clearTimeout(state.timer);
+    state.timer = undefined;
+    const revision = state.revision;
+    if (!state.active || state.active.cancel.signal.aborted) {
+      const cancel = new AbortController();
+      const valid = () => !this.disposed && !cancel.signal.aborted && state.revision === revision;
+      let last: IndexStatus = { projectRoot: project.root, state: "indexing", done: 0, total: null };
+      indexing.status?.(last);
+      const result = Promise.resolve().then(() => valid() ? indexing.runner.run({
+        project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(),
+      }, cancel.signal, valid, (progress) => {
+        if (!valid()) return;
+        last = { projectRoot: project.root, ...progress };
+        indexing.status?.(last);
+      }) : null).then((index) => {
+        if (!valid() || !index) return null;
+        indexing.status?.({ ...last, state: "ready" });
+        return index;
+      }, (error: unknown) => {
+        if (!valid()) return null;
+        indexing.status?.({ ...last, state: "failed" });
+        throw error;
+      }).finally(() => {
+        if (state.active?.cancel === cancel) state.active = undefined;
+      });
+      state.active = { cancel, result };
+    }
+    const index = await state.active.result;
+    return current() && state.revision === revision && !this.disposed ? index : null;
   }
 
   /**

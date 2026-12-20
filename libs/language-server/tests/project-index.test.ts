@@ -4,8 +4,11 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { ROLE_CODE } from "@clerin/shader-engine/services/file-view";
+import { runIndexJob, type IndexRunner } from "../src/indexing/index-job";
+import type { ProjectIndex } from "../src/indexing/project-index";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import { readUnityProject } from "../src/project/unity-project";
+import type { UnityProject } from "../src/protocol";
 import { fixtureTree, packageJson, unityProject, writeFile } from "./fixture-tree";
 
 const packageName = "com.example.shared";
@@ -48,10 +51,25 @@ const read = (root: string) => readUnityProject(root, { editorPath: null, platfo
   platform: "linux", env: {}, home: path.join(root, "no-hub"),
 });
 
+function analysesOf(projects: UnityProject[]) {
+  const completed = new Map<string, ProjectIndex>();
+  const runner: IndexRunner<ProjectIndex> = {
+    async run(job, signal, current) {
+      const valid = () => !signal.aborted && current();
+      const index = await runIndexJob(job, completed.get(job.project.root) ?? null, valid);
+      if (!index || !valid()) return null;
+      completed.set(job.project.root, index);
+      return index;
+    },
+    dispose() {},
+  };
+  return new ProjectAnalyses(projects, process.platform, undefined, { runner });
+}
+
 test("full indices include closed shaders, resolved packages and their references without crossing project roots", async (t) => {
   const root = fixtureTree(t, { ...projectSources("First"), ...projectSources("Second") });
   const roots = [path.join(root, "First"), path.join(root, "Second")];
-  const analyses = new ProjectAnalyses(roots.map(read), process.platform);
+  const analyses = analysesOf(roots.map(read));
   const results = await Promise.all(roots.map((projectRoot) => analyses.projectIndex(projectRoot)));
   for (const [i, index] of results.entries()) {
     const tag = i === 0 ? "First" : "Second";
@@ -89,7 +107,7 @@ test("full indices include closed shaders, resolved packages and their reference
 test("a full rebuild takes the open buffer and returns to the disk after close", async (t) => {
   const root = fixtureTree(t, projectSources("Game"));
   const projectRoot = path.join(root, "Game");
-  const analyses = new ProjectAnalyses([read(projectRoot)], process.platform);
+  const analyses = analysesOf([read(projectRoot)]);
   const uri = pathToFileURL(path.join(projectRoot, assetHeader)).href;
   const symbols = async () => {
     const index = await analyses.projectIndex(projectRoot);
@@ -138,7 +156,7 @@ test("incremental rows and reverse lookups agree with a fresh index through edit
   });
   const projectRoot = path.join(root, "Game");
   const project = { ...read(projectRoot), editorPath: path.join(root, "Editor") };
-  const makeAnalyses = () => new ProjectAnalyses([project], process.platform);
+  const makeAnalyses = () => analysesOf([project]);
   const analyses = makeAnalyses();
   const diskPath = (id: string) => path.join(projectRoot, id);
   const uri = (id: string) => pathToFileURL(diskPath(id)).href;
@@ -236,7 +254,7 @@ test("a changed external macro declaration rebinds only units that could consult
   });
   const projectRoot = path.join(root, "Game");
   const project = read(projectRoot);
-  const analyses = new ProjectAnalyses([project], process.platform);
+  const analyses = analysesOf([project]);
   const before = await analyses.projectIndex(projectRoot);
   assert.ok(before);
   assert.ok(before.macroUsers.has("FEATURE"));
@@ -246,7 +264,7 @@ test("a changed external macro declaration rebinds only units that could consult
   analyses.fileChanged(pathToFileURL(file).href);
   const after = await analyses.projectIndex(projectRoot);
   assert.ok(after);
-  assert.deepEqual(after, await new ProjectAnalyses([project], process.platform).projectIndex(projectRoot));
+  assert.deepEqual(after, await analysesOf([project]).projectIndex(projectRoot));
   const unitOf = (index: typeof after, id: string) => index.units.find(({ fileId }) => fileId === id);
   assert.equal(unitOf(after, stable), unitOf(before, stable));
   assert.notEqual(unitOf(after, reader), unitOf(before, reader));

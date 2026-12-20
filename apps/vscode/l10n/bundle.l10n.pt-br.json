@@ -1,4 +1,10 @@
 {
+  "Unity Shader Index": "Índice de shaders do Unity",
+  "Indexing shaders": "Indexando shaders",
+  "Indexing shaders {0}/{1}": "Indexando shaders {0}/{1}",
+  "Recovering shader index": "Recuperando o índice de shaders",
+  "Shader index ready": "Índice de shaders pronto",
+  "Shader indexing failed": "Falha ao indexar shaders",
   "Cursor profile {0}": "Perfil do cursor {0}",
   "Unity Shader Context": "Contexto do Unity Shader",
   "Unity Project": "Projeto Unity",

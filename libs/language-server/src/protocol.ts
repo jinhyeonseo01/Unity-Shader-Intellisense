@@ -109,6 +109,17 @@ export type ProjectIndexSummary = {
   unreadableFiles: readonly string[];
 };
 
+export const INDEX_STATUS_NOTIFICATION = "unityShader/indexStatus";
+
+export type IndexStatus = {
+  projectRoot: string;
+  state: "off" | "indexing" | "recovering" | "ready" | "failed";
+  done: number;
+  total: number | null;
+};
+
+export type ServerInitialization = { indexStoragePath?: string };
+
 export type UnityProject = {
   /** The folder that holds Assets/, Packages/ and ProjectSettings/. */
   root: string;
@@ -122,6 +133,8 @@ export type UnityProject = {
   rendering: ProjectRendering;
   /** The selected Unified Ray Tracing program. An absent setting uses compute. */
   unifiedRayTracingBackend?: "compute" | "hardware";
+  /** Whether to build the project index in the background. Defaults to true. */
+  indexEnabled?: boolean;
 };
 
 export type UnityPackage = {

@@ -13,18 +13,22 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 |---|---|
 | `unityShader/serverStatus` | 서버가 가진 열린 문서와 각 문서의 마지막 버전 |
 | `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
+| `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
+| `unityShader/indexStatus` | 서버가 보내는 프로젝트별 색인 상태와 처리한 소스 수·전체 수. 열거 전에는 전체 수가 `null`이다 |
 | `unityShader/context` | 문서 하나(`uri`)를 어디서 분석하나(§4.6): 프로젝트(루트, 에디터 버전과 찾았는지, URP 버전), 셰이더와 Pass, 플랫폼과 그 출처, 렌더링 환경의 출처·품질 레벨·파이프라인 에셋·알림. `.shader`에서는 커서 줄(`line`)의 Pass다. 프로젝트 밖 파일이면 `null`이다 |
 | `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
 | `unityShader/debugDump` | 문서 하나(`uri`)의 분석 상태를 적은 글(§4.3) |
 | `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4) |
 
-- 확장은 세 요청을 명령 팔레트에 없는 명령 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.documentAnalysis`로 내놓는다. 명령 `unityShader.inactiveCode`는 확장이 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 두 상태 항목이 보이는 글을 준다. e2e 시험이 이 명령들을 쓴다.
+- e2e 시험은 명령 팔레트에 없는 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.projectIndex`, `unityShader.documentAnalysis`를 쓴다. `unityShader.inactiveCode`는 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 상태 항목의 표시 내용을 준다.
 - 확장이 실행 중에 보이는 글(상태 항목)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지 검사한다.
 - 명령 팔레트의 명령은 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3) 하나다. 제목과 범주는 `package.nls*.json`에 있다.
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
-- 설정은 다섯이다. 설명 문구는 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
+- 설정 설명은 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
   - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는다.
   - `unityShader.platform`: 셰이더를 분석할 플랫폼. `auto`(기본)와 엔진이 잰 플랫폼 ID(`UNITY_PLATFORM_IDS`)다. 범위는 `resource`다. 서버가 읽는다(§2.4). 목록이 엔진과 같은지는 e2e 시험이 본다.
+  - `unityShader.unifiedRayTracingBackend`: `.urtshader`의 분석 백엔드. `compute`(기본) 또는 `hardware`다. 범위는 `resource`다.
+  - `unityShader.index.enabled`: 프로젝트 백그라운드 색인. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
 - 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
@@ -150,16 +154,16 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 프로젝트마다 엔진의 `LanguageService`를 하나 둔다. 두 프로젝트의 `Assets/...`는 ID가 같아도 다른 파일이기 때문이다.
 - 호스트(`diskProjectHost`)는 부를 때마다 디스크를 읽는다. 읽은 내용은 언어 서비스가 들고 있다가, 서버가 그 파일이 바뀌었다고 알리면 버린다.
   - 파일 앞의 BOM은 뗀다. 편집기는 BOM 없이 보이므로 위치가 맞아야 한다.
-  - 실시간 언어 서비스는 열린 셰이더에서 패키지 파일의 호스트를 찾는다. 프로젝트 전체 스냅숏은 아래의 색인 요청으로 생성하며, 이를 호스트 선택에 연결하는 작업은 3f다.
+  - 실시간 언어 서비스는 열린 셰이더에서 패키지 파일의 호스트를 찾는다. 백그라운드 프로젝트 색인을 호스트 선택에 연결하는 작업은 3f다.
 - 두 프로젝트가 함께 쓰는 파일(프로젝트 밖 local 패키지)은 두 서비스 모두에 문서와 변경으로 넘긴다. 질문은 앞 프로젝트가 답한다.
 - 분석은 프로젝트 렌더링 환경의 키워드로 한다(§2.4). 미리보기가 생기면 그 위에 더한다. 헤더는 옆에 열린 셰이더의 Pass 안에서 분석한다(§4.1).
-- 프로젝트를 아직 읽지 않았으면 문서 이벤트는 버린다. 처음 분석이 필요할 때 프로젝트를 읽고, 그때 열린 문서를 모두 넘긴다.
+- 서버는 초기화가 끝나면 프로젝트를 읽으면서 열린 문서를 모은다. 함께 들어오는 문서 이벤트와 질의는 같은 프로젝트 준비 작업을 기다린다.
 
 ### 프로젝트 전체 색인
 
-`unityShader/projectIndex` 요청은 이미 인식한 절대 프로젝트 루트를 지정한다. `ProjectAnalyses.projectIndex`는 그 프로젝트의 열린 버퍼를 스냅숏으로 복사하고 `ProjectFiles`에서 디스크의 셰이더 파일을 열거한다. `indexing/project-index.ts`가 현재 렌더링 문맥의 선언·참조·include를 수집한다.
+서버는 프로젝트가 준비되면 백그라운드 색인을 예약한다. `unityShader/projectIndex` 요청은 인식한 절대 프로젝트 루트를 지정해 해당 작업을 시작하거나 실행 중인 작업을 기다린다. `ProjectAnalyses`는 열린 버퍼 스냅숏을 넘긴다. 작업 스레드(`dist/index-worker.js`)가 디스크 파일을 열거하고 `indexing/project-index.ts`로 현재 문맥의 선언·참조·include를 수집한다. 작업 스레드는 스냅숏을 보관하고 서버로 진행 상태와 요약을 보낸다.
 
-두 번째 요청부터 파일의 원문과 후보 경로의 존재 여부를 확인해 이전 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 새 단위에 포함되거나 더 이상 포함되지 않는 헤더는 단독 분석 여부를 다시 정한다. 요청이 유효할 때만 프로젝트별 완료 스냅숏을 교체하고, 도중에 버퍼나 프로젝트가 바뀌었거나 더 최근 요청이 결과를 반영했으면 이전 작업을 버린다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
+파일 원문과 후보 경로의 존재 여부가 같으면 직전에 승인한 스냅숏이나 디스크 캐시의 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 버퍼·감시 파일·설정이 바뀌면 이전 작업을 취소한다. 현재 리비전에 해당하는 작업만 스냅숏 교체를 승인한다. 저장하지 않은 버퍼의 스냅숏은 메모리에서 쓴다. 디스크 캐시는 별도 파일에 완전히 쓴 뒤 최신 리비전을 확인한 서버가 이름을 바꿔 공개한다. 잘렸거나 손상된 캐시는 원본에서 재생성한다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
 
 ### 3.3 열린 문서와 디스크 변경
 
@@ -287,7 +291,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 ### 4.6 상태 항목
 
-코드는 서버의 `features/shader-context.ts`(무엇을), 확장의 `status-items.ts`(보이기)에 있다. 활성 편집기가 `hlsl`·`shaderlab` 파일일 때 둘이 보인다.
+코드는 서버의 `features/shader-context.ts`와 `ProjectAnalyses`, 확장의 `status-items.ts`에 있다. 활성 편집기의 셰이더 파일에 따라 항목을 표시한다.
 
 - 문맥 항목(상태 표시줄 오른쪽): `셰이더 › Pass · 플랫폼 · 품질 레벨`(예: `Lit.shader › ForwardLit · d3d12 · PC`).
   - `.shader`는 커서가 있는 줄의 Pass다. 프로그램 밖 줄(공유 코드, Properties)은 공유 코드가 보이는 Pass(엔진 `passAt`, 기본은 Forward Pass)다. 헤더는 호스트로 고른 열린 셰이더의 Pass다(§4.1). 호스트가 없으면 "호스트 셰이더 없음"이다.
@@ -297,15 +301,15 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 프로젝트 항목(언어 상태 항목, 언어 이름 옆 `{}`): `Unity 6000.7.0f1 · URP 17.7.0`. 세부 글은 프로젝트 폴더 이름이다.
   - 경고가 있으면 심각도가 Warning이 되고 세부 글이 경고다: 설정 파일이 텍스트가 아님(Force Text로 바꾸라는 안내), 설정이 가리키는 에셋이 없음, 그 버전의 에디터를 못 찾음(`unityShader.editorPath` 안내). VS Code가 `{}`에 경고 표시를 띄우고, 사용자는 항목을 상태 표시줄에 고정할 수 있다.
   - 프로젝트 밖 파일이면 "Unity 프로젝트 밖의 파일"이다.
+- 색인 항목(상태 표시줄 오른쪽)은 활성 셰이더의 프로젝트에서 색인 중·복구 중·완료·실패를 표시한다. 소스 수가 확인되면 처리한 수와 전체 수를 함께 표시한다. 색인을 끄면 숨긴다.
 - 다시 묻는 때: 활성 편집기가 바뀔 때, `.shader`에서 커서가 다른 줄로 갈 때, 활성 문서의 `unityShader/fileView`가 올 때. 마지막 알림은 분석마다 오므로 호스트, 프로젝트, 설정이 바뀐 것을 따라간다. 늦게 온 앞 요청의 답은 버린다.
 - `unityShader/fileView` 알림은 확장이 한 곳에서 받아 비활성 코드와 상태 항목에 넘긴다. 클라이언트는 메시지마다 처리기를 하나만 둔다.
 
 ## 5. 묶기와 시험
 
-- `apps/vscode/scripts/build.mjs`는 esbuild로 확장, 서버, e2e 시험을 각각 CJS 파일 하나로 묶는다. 대상은 node20이고 `vscode` 모듈만 밖에 둔다. 문법 생성기도 esbuild로 묶어 그 자리에서 돌린다(§4.5). 엔진의 TypeScript와 JSON을 읽기 때문이다.
+- `apps/vscode/scripts/build.mjs`는 esbuild로 확장, 서버, 색인 작업 스레드, e2e 시험을 각각 CJS 파일 하나로 묶는다. 대상은 node20이고 `vscode` 모듈만 밖에 둔다. 문법 생성기도 esbuild로 묶어 그 자리에서 돌린다(§4.5). 엔진의 TypeScript와 JSON을 읽기 때문이다.
 - `apps/vscode/scripts/package.mjs`는 VSIX 파일 목록이 예상과 다르면 실패하고, 같으면 `out/`에 VSIX를 만든다.
-  - 예상 목록은 28개 파일이다: LICENSE, README, package.json, package.nls 10개, l10n 번역 9개, dist 4개(확장, 서버, 문법 둘). `node_modules`는 들어가지 않는다.
-  - 크기는 약 300KB다. 압축 전 크기는 `dist/extension.js` 985KB, `dist/server.js` 863KB(분석 엔진 포함)이고, 축소하지 않는다.
+  - 패키지에는 LICENSE, README, package.json, package.nls 10개, l10n 번역 9개, dist 번들 셋과 문법 둘이 들어간다.
 - 단위 시험은 `libs/language-server/tests/`에 있고 `pnpm test:server`로 돌린다. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다. 진단 시험 하나는 저장소의 `Packages/`에 있는 URP를 읽는다. 렌더링 환경 시험은 `tests/fixtures/urp-settings`와 Unity가 읽은 값을 쓴다(§2.4).
 - e2e 시험은 `apps/vscode/tests/e2e/`에 있다.
   - VSIX를 VS Code 1.91의 새 프로필에 설치한다.

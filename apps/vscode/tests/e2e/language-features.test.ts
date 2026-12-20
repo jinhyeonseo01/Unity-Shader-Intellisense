@@ -77,6 +77,38 @@ test("completion offers the members of the expression's type and the names visib
   assert.equal(kindOf(names, "FEATURE_SCALE"), vscode.CompletionItemKind.Constant);
 });
 
+test("definition, hover and completion answer while the project index is running", async () => {
+  const { shader } = await openFeatures();
+  await vscode.window.showTextDocument(shader);
+  const shown = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
+  await waitFor(shown, ({ index }) => index?.state === "ready", "the initial project index is ready");
+
+  const heavy = projectFile("Assets", "Shaders", "IndexWork.compute");
+  const source = Array.from({ length: 4000 }, (_, n) => `float IndexWork${n}(float value) { return value + ${n}; }`).join("\n");
+  try {
+    await writeText(heavy, source);
+    await waitFor(shown, ({ index }) => index?.state === "indexing" && index.total !== null && index.done < index.total,
+      "the packaged worker reports files left to index");
+
+    const call = at(shader, "Scale(0.5)");
+    const member = at(shader, "surface.albedo =", 0, "surface.".length);
+    const [locations, hovers, completions] = await Promise.all([
+      definitions(shader, call),
+      vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", shader.uri, call),
+      vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", shader.uri, member),
+    ]);
+    const active = (await shown()).index;
+    assert.equal(active?.state, "indexing");
+    assert.deepEqual(locations, [`${featuresHeader().fsPath}:11`]);
+    assert.ok(hovers.some(({ contents }) => contents.some((content) =>
+      (typeof content === "string" ? content : content.value).includes("float Scale(float value)"))));
+    assert.ok(completions.items.some(({ label, kind }) => label === "albedo" && kind === vscode.CompletionItemKind.Field));
+    await waitFor(shown, ({ index }) => index?.state === "ready", "the worker publishes the finished index", 20_000);
+  } finally {
+    await vscode.workspace.fs.delete(heavy);
+  }
+});
+
 test("contextual completion transports path edits and snippets through the packed extension", async () => {
   await activateExtension();
   const uri = projectFile("Assets", "Shaders", "Completion.shader");

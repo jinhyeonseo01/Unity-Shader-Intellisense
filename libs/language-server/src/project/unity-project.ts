@@ -86,6 +86,7 @@ export type ProjectOptions = {
   editorPath: string | null;
   platform: string;
   unifiedRayTracingBackend?: UnityProject["unifiedRayTracingBackend"];
+  indexEnabled?: boolean;
 };
 
 export function readUnityProject(root: string, options: ProjectOptions, host: Host): UnityProject {
@@ -94,5 +95,6 @@ export function readUnityProject(root: string, options: ProjectOptions, host: Ho
   const packages = readPackages(root, editorPath, host.platform);
   const rendering = readProjectRendering(root, packages, { setting: options.platform, os: host.platform });
   return { root, editorVersion, editorPath, packages, rendering,
-    ...(options.unifiedRayTracingBackend === "hardware" ? { unifiedRayTracingBackend: "hardware" } : {}) };
+    ...(options.unifiedRayTracingBackend === "hardware" ? { unifiedRayTracingBackend: "hardware" } : {}),
+    ...(options.indexEnabled === false ? { indexEnabled: false } : {}) };
 }

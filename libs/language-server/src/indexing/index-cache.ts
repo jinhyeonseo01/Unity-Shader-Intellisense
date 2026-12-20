@@ -1,0 +1,62 @@
+import { createHash } from "node:crypto";
+import { mkdir, open, readFile, unlink } from "node:fs/promises";
+import path from "node:path";
+import { deserialize, serialize } from "node:v8";
+import type { IndexJob } from "./index-job";
+import type { ProjectIndex } from "./project-index";
+
+const SCHEMA = 1;
+const DIGEST_BYTES = 32;
+const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
+
+export function indexCacheFile(directory: string, root: string, platform: NodeJS.Platform): string {
+  const key = platform === "win32" ? root.toLowerCase() : root;
+  return path.join(directory, createHash("sha256").update(key).digest("hex") + ".index");
+}
+
+export function indexCacheIdentity({ project, platform }: IndexJob, engine: string): string {
+  const { root, editorVersion, editorPath, packages, rendering, unifiedRayTracingBackend } = project;
+  // The builder rechecks source text and candidate presence, including for
+  // packages that have been changed without changing their version.
+  return JSON.stringify([SCHEMA, engine, platform, root, editorVersion, editorPath, packages,
+    rendering.keywords, unifiedRayTracingBackend ?? "compute"]);
+}
+
+export type IndexCacheRead = { index: ProjectIndex | null; damaged: boolean };
+
+export async function readIndexCache(file: string, identity: string, root: string): Promise<IndexCacheRead> {
+  try {
+    const stored = await readFile(file);
+    const data = stored.subarray(DIGEST_BYTES);
+    if (!digest(data).equals(stored.subarray(0, DIGEST_BYTES))) return { index: null, damaged: true };
+    const entry = deserialize(data) as { identity?: unknown; index?: ProjectIndex } | null;
+    if (entry?.identity !== identity) return { index: null, damaged: false };
+    const index = entry.index;
+    const valid = index?.projectRoot === root && Array.isArray(index.units) && index.files instanceof Map &&
+      index.includedBy instanceof Map && index.triedBy instanceof Map && index.macroUsers instanceof Map &&
+      index.observations?.inventory instanceof Map && index.observations.sources instanceof Map &&
+      index.observations.candidates instanceof Map && index.observations.declarations instanceof Map &&
+      Array.isArray(index.unreadableFiles);
+    return valid ? { index, damaged: false } : { index: null, damaged: true };
+  } catch (error) {
+    return { index: null, damaged: (error as NodeJS.ErrnoException).code !== "ENOENT" };
+  }
+}
+
+/** Write and close a sibling file. Only the server can publish it as current. */
+export async function stageIndexCache(temporary: string, identity: string, index: ProjectIndex): Promise<void> {
+  const data = serialize({ identity, index });
+  await mkdir(path.dirname(temporary), { recursive: true });
+  const handle = await open(temporary, "wx", 0o600);
+  try {
+    await handle.writeFile(digest(data));
+    await handle.writeFile(data);
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+export async function discardIndexCache(temporary: string): Promise<void> {
+  await unlink(temporary).catch(() => undefined);
+}

@@ -85,6 +85,12 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.unifiedRayTracingBackend.description%"
         },
+        "unityShader.index.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.index.enabled.description%"
+        },
         "unityShader.inactiveCode.opacity": {
           "type": "number",
           "default": 0.5,
@@ -173,6 +179,7 @@
   },
   "files": [
     "dist/extension.js",
+    "dist/index-worker.js",
     "dist/server.js",
     "dist/syntaxes/*.json",
     "package.nls.json",

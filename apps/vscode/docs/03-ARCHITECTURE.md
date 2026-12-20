@@ -40,7 +40,7 @@
 - 언어 서버는 별도 Node 프로세스다(VS Code가 `vscode-languageclient`로 띄운다).
 - 분석은 동기 코드라 긴 작업이 이벤트 루프를 막는다. 그래서 둘로 나눈다.
   - **대화형**(서버 주 스레드): 열린 문서의 증분 분석과 질의. 증분 분석(06 §3)으로 짧게 유지한다.
-  - **백그라운드**(작업 스레드): 프로젝트 색인, 변형 전체 진단. 결과만 주 스레드로 보낸다. 입력이 들어오면 양보한다.
+  - **백그라운드**(작업 스레드): 프로젝트 색인과 디스크 캐시를 처리한다. 서버는 열린 버퍼 스냅숏을 넘기고 진행 상태와 요약을 받는다. 입력이 바뀌면 공유 취소 플래그를 세우고, 최신 리비전의 완료 결과를 승인한다. 변형 전체 진단은 4단계다.
 - 요청마다 문서 버전을 붙이고, 낡은 결과는 버린다(사이트 워커와 같은 규칙). LSP `$/cancelRequest`를 단계 사이에서 확인한다(06 §3.4).
 
 ## 3. 언어 서비스 API
@@ -76,7 +76,7 @@ interface LanguageService {
 | 미리 계산한 답 | Index v6(패키지 파일 + 기본 프로필) | 프로젝트 색인(09) |
 | 환경 | 사용자가 고른 프리셋 | 프로젝트 설정 + 미리보기(05) |
 
-사이트에서는 `index-v6-bridge.ts`가 색인과 워커 중 어디에 질의할지 고른다. 사이트 도구는 공통 엔진의 단위별 색인과 정적 include 스캔 결과를 Index v6 파일로 기록한다. 언어 서버는 같은 함수로 닫힌 파일을 포함한 프로젝트별 색인을 요청 시 생성하고 다음 요청에서 영향받은 단위만 갱신한다. 백그라운드 실행과 VS Code의 진행 상태는 3d에서 연결한다.
+사이트에서는 `index-v6-bridge.ts`가 색인과 워커 중 어디에 질의할지 고른다. 사이트 도구는 공통 엔진의 단위별 색인과 정적 include 스캔 결과를 Index v6 파일로 기록한다. 언어 서버의 작업 스레드는 같은 함수로 닫힌 파일을 포함한 프로젝트별 색인을 백그라운드에서 만들고, 바뀐 입력의 영향을 받는 단위만 갱신한다.
 
 미리 계산한 답을 그대로 쓰려면 프로필뿐 아니라 원문·의존 경로·분석 환경까지 일치해야 한다(09 §6). 참조 후보 검증은 09 §5, 자동 편집 조건은 08 §3.3과 §5.3을 따른다.
 
@@ -97,7 +97,7 @@ interface LanguageService {
 | `unityShader/symbolDetail` | 요청 | 이름 하나의 모든 정의, 시그니처, 매크로 전개, 사용처 수, 설명(심볼 상세 탭) |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | Pass별 키워드 그룹, 변형 수 추정, 변형 전체 진단 요약 |
-| `unityShader/indexStatus` | 알림 | 프로젝트별 색인 진행률과 상태(꺼짐·색인 중·준비됨·복구 중), 검색 가능한 범위(09 §1) |
+| `unityShader/indexStatus` | 알림 | 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패). 검색 범위는 3e에서 연결한다(09 §5) |
 | `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
 | `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다. 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
 
@@ -105,7 +105,7 @@ interface LanguageService {
 
 ## 5. 설정
 
-지금 있는 설정(`unityShader.editorPath`, `unityShader.platform`, `unityShader.diagnostics.unresolved`, `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`)은 `docs/architecture/VSCODE_EXTENSION.md` §1에 있다. 아래는 나머지 단계까지 둘 설정이다.
+현재 설정은 `docs/architecture/VSCODE_EXTENSION.md` §1에 있다. 아래에 이후 추가할 설정도 함께 정리한다.
 
 | 키 | 기본 | 뜻 |
 |---|---|---|

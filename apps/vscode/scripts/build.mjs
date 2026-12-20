@@ -28,6 +28,11 @@ await Promise.all([
     entryPoints: [fileURLToPath(import.meta.resolve("@clerin/shader-language-server/server"))],
     outfile: "dist/server.js",
   }),
+  esbuild.build({
+    ...common,
+    entryPoints: [fileURLToPath(import.meta.resolve("@clerin/shader-language-server/index-worker"))],
+    outfile: "dist/index-worker.js",
+  }),
   esbuild.build({ ...common, entryPoints: ["tests/e2e/index.ts"], outfile: "dist/tests/e2e.js", external: ["vscode"] }),
   writeGrammars(),
 ]);

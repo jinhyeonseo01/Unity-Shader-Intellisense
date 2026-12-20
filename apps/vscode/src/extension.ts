@@ -8,6 +8,7 @@ import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_NOTIFICATION,
+  INDEX_STATUS_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
@@ -15,9 +16,11 @@ import {
   type DocumentAnalysis,
   type DocumentAnalysisParams,
   type FileViewParams,
+  type IndexStatus,
   type ProjectIndexParams,
   type ProjectIndexSummary,
   type ServerStatus,
+  type ServerInitialization,
   type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { InactiveCode } from "./inactive-code";
@@ -37,7 +40,13 @@ let client: LanguageClient | undefined;
 export async function activate(context: ExtensionContext): Promise<void> {
   const serverModule = context.asAbsolutePath(path.join("dist", "server.js"));
   const serverOptions: ServerOptions = { module: serverModule, transport: TransportKind.ipc };
-  const clientOptions: LanguageClientOptions = { documentSelector: SHADER_DOCUMENTS };
+  const storage = context.storageUri ?? context.globalStorageUri;
+  const clientOptions: LanguageClientOptions = {
+    documentSelector: SHADER_DOCUMENTS,
+    initializationOptions: {
+      indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
+    } satisfies ServerInitialization,
+  };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
   const inactiveCode = new InactiveCode(languageClient);
@@ -50,6 +59,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       inactiveCode.show(view);
       statusItems.viewed(view.uri, view.version);
     }),
+    languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => statusItems.indexed(status)),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
     commands.registerCommand("unityShader.showAnalysisState", async () => {
       const document = window.activeTextEditor?.document;

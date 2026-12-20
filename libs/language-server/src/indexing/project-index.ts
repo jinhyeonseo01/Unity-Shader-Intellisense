@@ -48,6 +48,7 @@ type IndexInput = {
   keywordsFor: (fileId: string) => string[];
   current: () => boolean;
   previous?: ProjectIndex | null;
+  progress?: (done: number, total: number) => void;
 };
 
 function isHeader(fileId: string): boolean {
@@ -183,11 +184,15 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
 
   // A header reached by a Unity program keeps its actual bindings there.
   // Headers with no such context still contribute their standalone rows.
+  let done = 0;
+  const advance = () => input.progress?.(++done, sources.size);
+  input.progress?.(0, sources.size);
   for (const file of sources.values()) {
     if (!current()) return null;
     if (isHeader(file.fileId)) continue;
     if (!file.fileId.toLowerCase().endsWith(".shader")) {
       await analyze(file, null, true);
+      advance();
       continue;
     }
     for (const sub of parseShaderLab(file).subShaders) {
@@ -196,10 +201,13 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
         if (pass.program) await analyze(file, { subShader: sub.index, pass: pass.index }, true);
       }
     }
+    advance();
   }
   for (const file of sources.values()) {
     if (!current()) return null;
-    if (isHeader(file.fileId) && !hostedHeaders.has(file.fileId)) await analyze(file, null, false);
+    if (!isHeader(file.fileId)) continue;
+    if (!hostedHeaders.has(file.fileId)) await analyze(file, null, false);
+    advance();
   }
   if (!current()) return null;
 
