@@ -1,6 +1,7 @@
 import { INCLUDE_LINE_RE } from "../preprocess/include-resolver";
 import type { PreprocessInput } from "../preprocess/preprocessor";
 import type { SourceFile } from "../text/source-file";
+import { fileTokens } from "../lexer/lexer";
 
 export type StaticInclude = {
   line: number;
@@ -27,4 +28,23 @@ export function collectStaticIncludes(file: SourceFile, resolveInclude: Preproce
     });
   }
   return includes;
+}
+
+/** A macro, splice or other directive the literal line scanner could not model. */
+export function hasUnmodeledIncludes(file: SourceFile, includes: readonly StaticInclude[]): boolean {
+  if (!file.text.includes("#")) return false;
+  const lines = new Map(includes.map(({ line, literal }) => [line, literal]));
+  const tokens = fileTokens(file);
+  return tokens.some((token, i) => {
+    const name = tokens[i + 1]?.text;
+    if (token.kind !== "hash" || (name !== "include" && name !== "include_with_pragmas")) return false;
+    const line = file.lineOf(token.start);
+    const end = file.lineStartOffset(line) + file.lineText(line).length;
+    const first = tokens[i + 2];
+    const literal = lines.get(line);
+    if (!literal || !first || first.end > end) return true;
+    if (first.kind === "string") return first.text !== `"${literal}"`;
+    if (first.text !== "<") return true;
+    return file.text.slice(first.end, end).split(">", 1)[0] !== literal;
+  });
 }

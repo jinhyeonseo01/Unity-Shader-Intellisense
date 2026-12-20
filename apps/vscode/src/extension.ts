@@ -11,6 +11,7 @@ import {
   INDEX_STATUS_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
+  SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -19,6 +20,7 @@ import {
   type IndexStatus,
   type ProjectIndexParams,
   type ProjectIndexSummary,
+  type SearchScope,
   type ServerStatus,
   type ServerInitialization,
   type UnityProject,
@@ -45,6 +47,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     documentSelector: SHADER_DOCUMENTS,
     initializationOptions: {
       indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
+      searchScope: true,
     } satisfies ServerInitialization,
   };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
@@ -60,6 +63,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       statusItems.viewed(view.uri, view.version);
     }),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => statusItems.indexed(status)),
+    languageClient.onNotification(SEARCH_SCOPE_NOTIFICATION, (scope: SearchScope) => statusItems.searched(scope)),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
     commands.registerCommand("unityShader.showAnalysisState", async () => {
       const document = window.activeTextEditor?.document;

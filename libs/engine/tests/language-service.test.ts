@@ -48,6 +48,26 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("project reference targets distinguish overloads and macro definitions at their expansion sites", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Overloads.hlsl";
+  const text = [
+    "float Pick(float x) { return x; }",
+    "float3 Pick(float3 x) { return x; }",
+    "#define APPLY(x) Pick(x)",
+    "float First() { return APPLY(1.0); }",
+    "float3 Other() { return APPLY(float3(1,2,3)); }",
+    "#undef APPLY",
+    "#define APPLY(x) (x)",
+    "float Last() { return APPLY(3); }",
+  ].join("\n");
+  ls.setDocument(id, text, 1);
+  const references = await ls.referenceSearch(id, at(text, 1, "Pick"), noProfile, false);
+  assert.deepEqual(references?.locations.map(({ line, col }) => [line, col]), [[4, at(text, 4, "APPLY").col]]);
+  const macro = await ls.referenceSearch(id, at(text, 3, "APPLY"), noProfile, true);
+  assert.deepEqual(macro?.locations.map(({ line }) => line).sort((a, b) => a - b), [3, 4, 5, 6]);
+});
+
 test("DXR source binds ray records, flags, inline queries and an intrinsic beside a user overload", async () => {
   const { service: ls } = service();
   const id = "Assets/Example.raytrace";

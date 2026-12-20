@@ -14,6 +14,12 @@ import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
 import { dxrIntrinsics } from "../types/dxr";
 
+export type ReferenceTarget = { key: string; fileId: string; name: string; kind: "hlsl" | "macro" | "keyword" };
+
+function referenceTarget(kind: ReferenceTarget["kind"], name: string, at: Location, detail?: unknown): ReferenceTarget {
+  return { kind, name, fileId: at.fileId, key: JSON.stringify([kind, name, at.fileId, at.start, at.end, detail]) };
+}
+
 const defineNamesCache = new WeakMap<SourceFile, Map<string, number[]>>();
 /**
  * Where `file` names `name` in a `#define`, as offsets, in any branch:
@@ -306,6 +312,68 @@ export class UnitServices {
     }
     for (const loc of this.bodyNamesBySymbol.get(hit.symbol.id) ?? []) out.set(`${loc.fileId}:${loc.start}`, loc);
     return [...out.values()];
+  }
+
+  private boundReferenceTarget(symbol: BoundSymbol): ReferenceTarget {
+    const spelling = this.nameLocation(symbol.declToken);
+    const owner = symbol.container === null ? undefined : this.unit.bound.symbols.get(symbol.container);
+    return referenceTarget("hlsl", symbol.name, symbol.location, [symbol.kind, spelling.fileId, spelling.start, spelling.end,
+      owner ? [owner.name, owner.location.fileId, owner.location.start] : null, symbol.params?.types.map((type) => type.key)]);
+  }
+
+  referenceTargetAt(fileId: string, offset: number): ReferenceTarget | null {
+    const hit = this.symbolAt(fileId, offset);
+    if (hit?.symbol && !hit.unexpanded) return this.boundReferenceTarget(hit.symbol);
+    const macro = hit?.macro;
+    if (!macro || macro.predefined || macro.external || (hit.off && !macro.directive)) return null;
+    const target = referenceTarget(macro.directive ? "keyword" : "macro", macro.name, macro.location);
+    const covers = (location: Location) => location.fileId === fileId && location.start <= offset && offset < location.end;
+    if (macro.directive || covers(macro.location)) return target;
+    const uses = this.unit.result.macroUses.filter(({ location }) => covers(location));
+    // A spelling in a replacement list may refer to a different definition
+    // at each expansion, or have only a guessed binding.
+    return uses.length && uses.every(({ definition }) => definition && !definition.predefined &&
+      referenceTarget("macro", definition.name, definition.location).key === target.key) ? target : null;
+  }
+
+  /** Positions with an actual binding to the same source declaration in this unit. */
+  confirmedReferences(target: ReferenceTarget, includeDeclaration: boolean): Location[] {
+    if (target.kind === "macro") {
+      const { macroUses, macroDefinitions } = this.unit.result;
+      const matches = (definition: typeof macroDefinitions[number]) => !definition.predefined && definition.name === target.name &&
+        referenceTarget("macro", definition.name, definition.location).key === target.key;
+      return [
+        ...macroUses.filter(({ definition }) => definition && matches(definition)).map(({ location, expansion }) => expansion ?? location),
+        ...(includeDeclaration ? macroDefinitions.filter(matches).map(({ location }) => location) : []),
+      ];
+    }
+    if (target.kind === "keyword") {
+      const { symbols, occurrences } = this.unit.macros;
+      const ids = new Set([...symbols.values()].filter((macro) => !macro.external && macro.directive && macro.name === target.name &&
+        referenceTarget("keyword", macro.name, macro.location).key === target.key).map(({ id }) => id));
+      if (!ids.size) return [];
+      const written = new Map(this.unit.result.macroUses.filter((use) => use.name === target.name)
+        .map((use) => [`${use.location.fileId}:${use.location.start}`, use]));
+      return occurrences.flatMap(({ symbolId, location, role }) => {
+        if (!symbolId || !ids.has(symbolId)) return [];
+        if (role === "decl") return includeDeclaration ? [location] : [];
+        const use = written.get(`${location.fileId}:${location.start}`);
+        return use ? [use.expansion ?? location] : [];
+      });
+    }
+    const locations: Location[] = [];
+    for (const symbol of this.unit.bound.symbols.values()) {
+      if (symbol.name !== target.name || this.boundReferenceTarget(symbol).key !== target.key) continue;
+      for (const i of this.referencesBySymbol.get(symbol.id) ?? []) {
+        if (i === symbol.declToken && !includeDeclaration) continue;
+        const token = this.unit.result.tokens[i];
+        const file = this.unit.result.files.get(token.fileId);
+        // A replacement-list token can bind differently at each invocation.
+        const generated = token.origin || file?.text.slice(token.start, token.end) !== token.text;
+        locations.push(i !== symbol.declToken && generated && token.expansion ? token.expansion : this.nameLocation(i));
+      }
+    }
+    return locations;
   }
 
   /**

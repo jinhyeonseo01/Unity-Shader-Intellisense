@@ -1,4 +1,7 @@
 {
+  "Workspace symbols searched in {0}/{1} projects. Results may be incomplete.": "已在 {0}/{1} 個專案中搜尋工作區符號。結果可能不完整。",
+  "References checked in the current shader unit only.": "僅檢查目前著色器單元中的參考。",
+  "Project references checked in {0}/{1} units. Results may be incomplete.": "已在 {0}/{1} 個單元中檢查專案參考。結果可能不完整。",
   "Unity Shader Index": "Unity 著色器索引",
   "Indexing shaders": "正在建立著色器索引",
   "Indexing shaders {0}/{1}": "正在建立著色器索引 {0}/{1}",

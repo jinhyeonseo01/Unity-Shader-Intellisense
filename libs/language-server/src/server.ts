@@ -29,6 +29,7 @@ import {
   INDEX_STATUS_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
+  SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
   type ContextParams,
   type DebugDumpParams,
@@ -36,6 +37,7 @@ import {
   type DocumentAnalysisParams,
   type ProjectIndexParams,
   type ProjectIndexSummary,
+  type SearchScope,
   type ServerInitialization,
   type ServerStatus,
   type ShaderContext,
@@ -48,6 +50,7 @@ import { callEdges, callOrigin, prepareCalls, prepareRename, rename } from "./fe
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
 import { hover } from "./features/hover";
 import { declaration, definition } from "./features/navigation";
+import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
@@ -81,6 +84,7 @@ let projects: Promise<UnityProject[]> | undefined;
 // Built on the projects as last read, with the documents open then.
 let analyses: Promise<ProjectAnalyses<ProjectIndexSummary>> | undefined;
 let indexStoragePath: string | undefined;
+let reportsSearchScope = false;
 let analysisGeneration = 0;
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
@@ -215,12 +219,38 @@ function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(an
   };
 }
 
+function reportSearchScope(scope: SearchScope): void {
+  if (reportsSearchScope) {
+    void connection.sendNotification(SEARCH_SCOPE_NOTIFICATION, scope);
+  } else if (scope.state !== "ready") {
+    const coverage = scope.total === null ? "the current shader unit only" : `${scope.checked}/${scope.total} ${scope.kind === "symbols" ? "projects" : "units"}`;
+    connection.console.info(`Shader ${scope.kind} searched ${coverage} (${scope.state}).`);
+  }
+}
+
+async function answerSearch<R>(token: CancellationToken,
+  answer: (built: ProjectAnalyses, signal: AbortSignal, current: () => boolean) => Promise<R>,
+): Promise<R> {
+  const generation = analysisGeneration;
+  const cancel = new AbortController();
+  const subscription = token.onCancellationRequested(() => cancel.abort());
+  try {
+    return await answerDocumentRequest(token, () => analysisGeneration === generation,
+      async (current) => answer(await currentAnalyses(), cancel.signal, current));
+  } finally {
+    cancel.abort();
+    subscription.dispose();
+  }
+}
+
 connection.onInitialize((params) => {
   const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
   connection.console.info(`Started for ${client} on Node ${process.version}.`);
   capabilities = params.capabilities;
-  const storage = (params.initializationOptions as ServerInitialization | undefined)?.indexStoragePath;
+  const initialization = params.initializationOptions as ServerInitialization | undefined;
+  const storage = initialization?.indexStoragePath;
   indexStoragePath = typeof storage === "string" && path.isAbsolute(storage) ? storage : undefined;
+  reportsSearchScope = initialization?.searchScope === true;
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
   const experimental = capabilities.experimental as Record<string, unknown> | undefined;
@@ -242,6 +272,8 @@ connection.onInitialize((params) => {
       textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental, save: true },
       definitionProvider: true,
       declarationProvider: true,
+      referencesProvider: true,
+      workspaceSymbolProvider: true,
       hoverProvider: true,
       completionProvider: { triggerCharacters: COMPLETION_TRIGGERS },
       signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
@@ -313,6 +345,16 @@ documents.onDidSave(({ document }) => {
 
 connection.onDefinition(aboutDocument((context, { position }, current) => definition(context, position, current), []));
 connection.onDeclaration(aboutDocument((context, { position }, current) => declaration(context, position, current), []));
+connection.onReferences(({ textDocument, position, context }, token) => answerSearch(token, async (built, signal, current) => {
+  const { locations, scope } = await projectReferences(built, textDocument.uri, position, context.includeDeclaration, signal, current);
+  if (scope && current()) reportSearchScope(scope);
+  return locations;
+}));
+connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (built, signal, current) => {
+  const { symbols, scope } = await workspaceSymbols(built, query, signal);
+  if (current()) reportSearchScope(scope);
+  return symbols;
+}));
 connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
 connection.onCompletion(aboutDocument((context, { position, context: request }, current) =>
   completion(context, position, current, request?.triggerCharacter, capabilities.textDocument?.completion?.completionItem?.snippetSupport), []));

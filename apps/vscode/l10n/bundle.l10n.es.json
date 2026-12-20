@@ -1,4 +1,7 @@
 {
+  "Workspace symbols searched in {0}/{1} projects. Results may be incomplete.": "Se buscaron símbolos del área de trabajo en {0}/{1} proyectos. Los resultados pueden estar incompletos.",
+  "References checked in the current shader unit only.": "Solo se comprobaron las referencias de la unidad de sombreador actual.",
+  "Project references checked in {0}/{1} units. Results may be incomplete.": "Se comprobaron las referencias del proyecto en {0}/{1} unidades. Los resultados pueden estar incompletos.",
   "Unity Shader Index": "Índice de sombreadores de Unity",
   "Indexing shaders": "Indexando sombreadores",
   "Indexing shaders {0}/{1}": "Indexando sombreadores {0}/{1}",

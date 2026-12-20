@@ -1,4 +1,4 @@
-import { collectStaticIncludes, type StaticInclude } from "@clerin/shader-engine/index/static-includes";
+import { collectStaticIncludes, hasUnmodeledIncludes, type StaticInclude } from "@clerin/shader-engine/index/static-includes";
 import { collectUnitFileIndex, type UnitFileIndex } from "@clerin/shader-engine/index/unit-index";
 import type { LanguageServiceHost } from "@clerin/shader-engine/language-service/language-service";
 import { createIncludeResolver } from "@clerin/shader-engine/preprocess/include-resolver";
@@ -31,6 +31,7 @@ type Observations = {
 export type ProjectIndex = {
   projectRoot: string;
   files: ReadonlyMap<string, readonly StaticInclude[]>;
+  unmodeledIncludes: ReadonlySet<string>;
   units: readonly ProjectIndexUnit[];
   unreadableFiles: readonly string[];
   includedBy: ReverseUnits;
@@ -218,16 +219,19 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const candidates = new Map([...triedBy.keys()].map((id) => [id, exists(id)]));
   const resolveInclude = createIncludeResolver({ exists });
   const files = new Map<string, StaticInclude[]>();
+  const unmodeledIncludes = new Set<string>();
   for (const id of [...new Set([...sources.keys(), ...includedBy.keys()])].sort()) {
     if (!current()) return null;
     const source = sources.get(id) ?? await analyzer.sourceFile(id);
     if (!source) return null;
     observedSources.set(id, source.text);
-    files.set(id, collectStaticIncludes(source, resolveInclude));
+    const includes = collectStaticIncludes(source, resolveInclude);
+    files.set(id, includes);
+    if (hasUnmodeledIncludes(source, includes)) unmodeledIncludes.add(id);
   }
   if (!current()) return null;
   return {
-    projectRoot: input.projectRoot, files, units, unreadableFiles, includedBy, triedBy, macroUsers,
+    projectRoot: input.projectRoot, files, unmodeledIncludes, units, unreadableFiles, includedBy, triedBy, macroUsers,
     observations: { inventory, sources: observedSources, candidates, declarations },
   };
 }

@@ -77,7 +77,7 @@ test("completion offers the members of the expression's type and the names visib
   assert.equal(kindOf(names, "FEATURE_SCALE"), vscode.CompletionItemKind.Constant);
 });
 
-test("definition, hover and completion answer while the project index is running", async () => {
+test("editor requests answer while indexing and reference search reports its local scope", async () => {
   const { shader } = await openFeatures();
   await vscode.window.showTextDocument(shader);
   const shown = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
@@ -103,9 +103,45 @@ test("definition, hover and completion answer while the project index is running
     assert.ok(hovers.some(({ contents }) => contents.some((content) =>
       (typeof content === "string" ? content : content.value).includes("float Scale(float value)"))));
     assert.ok(completions.items.some(({ label, kind }) => label === "albedo" && kind === vscode.CompletionItemKind.Field));
+    const local = await vscode.commands.executeCommand<vscode.Location[]>("vscode.executeReferenceProvider", shader.uri, call);
+    assert.ok(where(local).includes(`${shader.uri.fsPath}:${call.line + 1}`));
+    await waitFor(shown, ({ search }) => search?.kind === "references" && search.state === "indexing" && search.total === null,
+      "the reference search reports it checked the current unit only");
     await waitFor(shown, ({ index }) => index?.state === "ready", "the worker publishes the finished index", 20_000);
   } finally {
     await vscode.workspace.fs.delete(heavy);
+  }
+});
+
+test("the installed extension searches closed variant references and workspace symbols", async () => {
+  await activateExtension();
+  const library = projectFile("Assets", "Shaders", "ProjectRefShared.hlsl");
+  const closed = projectFile("Assets", "Shaders", "ProjectRefClosed.shader");
+  try {
+    await writeText(library, "float ProjectRefExact(float x) { return x; }\nfloat3 ProjectRefExact(float3 x) { return x; }\n");
+    await writeText(closed, [
+      'Shader "Fixture/ProjectRef" { SubShader { Pass {',
+      "HLSLPROGRAM",
+      '#include "ProjectRefShared.hlsl"',
+      "#pragma shader_feature_local _ A",
+      "#pragma shader_feature_local _ B",
+      "#if defined(A) && defined(B)",
+      "float Wanted() { return ProjectRefExact(1.0); }",
+      "float3 Other() { return ProjectRefExact(float3(1,2,3)); }",
+      "#endif",
+      "ENDHLSL",
+      "} } }",
+    ].join("\n"));
+    const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(library));
+    const symbols = () => vscode.commands.executeCommand<vscode.SymbolInformation[]>("vscode.executeWorkspaceSymbolProvider", "ProjectRefExact");
+    const rows = await waitFor(symbols, (rows) => rows.length === 2, "workspace symbols include both declarations");
+    assert.deepEqual(rows.map(({ location }) => location.range.start.line).sort(), [0, 1]);
+    const locations = await vscode.commands.executeCommand<vscode.Location[]>(
+      "vscode.executeReferenceProvider", library, at(editor.document, "ProjectRefExact"));
+    assert.deepEqual(where(locations).filter((loc) => loc.startsWith(closed.fsPath)), [`${closed.fsPath}:7`]);
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await Promise.allSettled([vscode.workspace.fs.delete(library), vscode.workspace.fs.delete(closed)]);
   }
 });
 

@@ -97,7 +97,8 @@ interface LanguageService {
 | `unityShader/symbolDetail` | 요청 | 이름 하나의 모든 정의, 시그니처, 매크로 전개, 사용처 수, 설명(심볼 상세 탭) |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | Pass별 키워드 그룹, 변형 수 추정, 변형 전체 진단 요약 |
-| `unityShader/indexStatus` | 알림 | 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패). 검색 범위는 3e에서 연결한다(09 §5) |
+| `unityShader/indexStatus` | 알림 | 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패) |
+| `unityShader/searchScope` | 알림 | 표준 `textDocument/references`와 `workspace/symbol` 결과가 확인한 범위. VS Code는 일부 범위만 확인한 경우 상태 표시줄로 알린다(09 §5) |
 | `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
 | `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다. 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
 

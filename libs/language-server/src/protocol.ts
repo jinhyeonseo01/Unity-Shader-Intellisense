@@ -118,7 +118,14 @@ export type IndexStatus = {
   total: number | null;
 };
 
-export type ServerInitialization = { indexStoragePath?: string };
+export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
+
+export type SearchScope = {
+  state: IndexStatus["state"] | "partial";
+  checked: number;
+} & ({ kind: "references"; total: number | null } | { kind: "symbols"; total: number });
+
+export type ServerInitialization = { indexStoragePath?: string; searchScope?: boolean };
 
 export type UnityProject = {
   /** The folder that holds Assets/, Packages/ and ProjectSettings/. */

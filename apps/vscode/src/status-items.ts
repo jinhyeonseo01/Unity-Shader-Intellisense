@@ -7,13 +7,14 @@
 import * as path from "node:path";
 import { CancellationTokenSource, l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, workspace, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
-import { CONTEXT_REQUEST, type ContextParams, type IndexStatus, type ShaderContext } from "@clerin/shader-language-server/protocol";
+import { CONTEXT_REQUEST, type ContextParams, type IndexStatus, type SearchScope, type ShaderContext } from "@clerin/shader-language-server/protocol";
 
 /** What the items show, for the e2e tests: they ask through a command. */
 export type ShownStatus = {
   context: { text: string; tooltip: string } | null;
   project: { text: string; detail: string; severity: "information" | "warning" };
   index: IndexStatus | null;
+  search: SearchScope | null;
 };
 
 const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
@@ -34,6 +35,8 @@ export class StatusItems implements Disposable {
   private request: CancellationTokenSource | undefined;
   private shownContext: ShaderContext | null = null;
   private contextShown = false;
+  private search: SearchScope | null = null;
+  private searchMessage?: Disposable;
 
   constructor(client: LanguageClient, selector: DocumentSelector) {
     this.client = client;
@@ -68,6 +71,18 @@ export class StatusItems implements Disposable {
   indexed(status: IndexStatus): void {
     this.indexStatuses.set(status.projectRoot, status);
     this.showIndex();
+  }
+
+  searched(scope: SearchScope): void {
+    this.search = scope;
+    this.searchMessage?.dispose();
+    this.searchMessage = undefined;
+    if (scope.state === "ready") return;
+    const text = scope.kind === "symbols"
+      ? l10n.t("Workspace symbols searched in {0}/{1} projects. Results may be incomplete.", scope.checked, scope.total)
+      : scope.total === null ? l10n.t("References checked in the current shader unit only.")
+        : l10n.t("Project references checked in {0}/{1} units. Results may be incomplete.", scope.checked, scope.total);
+    this.searchMessage = window.setStatusBarMessage(text, 8_000);
   }
 
   /** Asks the server for the active file's context and shows it. */
@@ -112,6 +127,7 @@ export class StatusItems implements Disposable {
         severity: this.project.severity === LanguageStatusSeverity.Warning ? "warning" : "information",
       },
       index: this.activeIndex(),
+      search: this.search,
     };
   }
 
@@ -121,6 +137,7 @@ export class StatusItems implements Disposable {
     this.subscriptions.forEach((subscription) => subscription.dispose());
     this.context.dispose();
     this.index.dispose();
+    this.searchMessage?.dispose();
     this.project.dispose();
   }
 

@@ -4,13 +4,20 @@ import { Worker } from "node:worker_threads";
 import type { ProjectIndexSummary } from "../protocol";
 import { discardIndexCache, indexCacheFile } from "./index-cache";
 import type { IndexJob, IndexRunner, ReportProgress } from "./index-job";
-import type { FromIndexWorker, IndexBuild, ToIndexWorker } from "./index-worker-messages";
+import type { FromIndexWorker, IndexBuild, IndexSearch, ToIndexWorker } from "./index-worker-messages";
+import type { IndexQuery, IndexQueryResult } from "./index-search";
 
 type Request = {
   build: IndexBuild;
   current: () => boolean;
   progress: ReportProgress;
   resolve: (summary: ProjectIndexSummary | null) => void;
+  reject: (error: Error) => void;
+  detach: () => void;
+};
+type SearchRequest = {
+  message: IndexSearch;
+  resolve: (result: IndexQueryResult | null) => void;
   reject: (error: Error) => void;
   detach: () => void;
 };
@@ -21,11 +28,40 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
   private readonly cacheDirectory?: string;
   private worker?: Worker;
   private readonly pending = new Map<string, Request>();
+  private readonly searches = new Map<string, SearchRequest>();
+  private readonly snapshots = new Map<string, string>();
   private disposed = false;
 
   constructor(filename: string, cacheDirectory?: string) {
     this.filename = filename;
     this.cacheDirectory = cacheDirectory;
+  }
+
+  search(root: string, query: IndexQuery, signal: AbortSignal): Promise<IndexQueryResult | null> {
+    const worker = this.worker;
+    const snapshot = this.snapshots.get(root);
+    if (!worker || !snapshot || signal.aborted || this.disposed) return Promise.resolve(null);
+    const id = randomUUID();
+    const message: IndexSearch = {
+      type: "search", id, root, snapshot, query,
+      cancelled: new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)),
+    };
+    return new Promise((resolve, reject) => {
+      const cancel = () => {
+        Atomics.store(message.cancelled, 0, 1);
+        this.finishSearch(id);
+        resolve(null);
+      };
+      signal.addEventListener("abort", cancel, { once: true });
+      this.searches.set(id, { message, resolve, reject, detach: () => signal.removeEventListener("abort", cancel) });
+      worker.ref();
+      try {
+        worker.postMessage(message);
+      } catch (error) {
+        this.finishSearch(id);
+        reject(error);
+      }
+    });
   }
 
   run(job: IndexJob, signal: AbortSignal, current: () => boolean, progress: ReportProgress): Promise<ProjectIndexSummary | null> {
@@ -76,6 +112,14 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
 
   private receive(worker: Worker, reply: FromIndexWorker): void {
     if (worker !== this.worker) return;
+    const search = this.searches.get(reply.id);
+    if (search && (reply.type === "found" || reply.type === "error")) {
+      this.finishSearch(reply.id);
+      if (reply.type === "error") search.reject(new Error(reply.message));
+      else search.resolve(this.snapshots.get(search.message.root) === search.message.snapshot ? reply.result : null);
+      return;
+    }
+    if (reply.type === "found") return;
     const request = this.pending.get(reply.id);
     if (!request) return;
     const { build, current, progress } = request;
@@ -98,18 +142,35 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
       try { renameSync(build.cache.temporary, build.cache.file); } catch { /* The worker removes the staging file. */ }
     }
     worker.postMessage({ type: "settled", id: reply.id, accepted: summary !== null } satisfies ToIndexWorker);
+    if (summary) this.snapshots.set(summary.projectRoot, reply.id);
     request.resolve(summary);
   }
 
   private finish(id: string): void {
     this.pending.get(id)?.detach();
     this.pending.delete(id);
-    if (!this.pending.size) this.worker?.unref();
+    this.unrefIdle();
+  }
+
+  private finishSearch(id: string): void {
+    this.searches.get(id)?.detach();
+    this.searches.delete(id);
+    this.unrefIdle();
+  }
+
+  private unrefIdle(): void {
+    if (!this.pending.size && !this.searches.size) this.worker?.unref();
   }
 
   private fail(worker: Worker, error?: Error): void {
     if (worker !== this.worker) return;
     this.worker = undefined;
+    this.snapshots.clear();
+    for (const [id, request] of this.searches) {
+      this.finishSearch(id);
+      if (error) request.reject(error);
+      else request.resolve(null);
+    }
     for (const [id, request] of this.pending) {
       const cache = request.build.cache;
       if (error && cache) void discardIndexCache(cache.temporary);

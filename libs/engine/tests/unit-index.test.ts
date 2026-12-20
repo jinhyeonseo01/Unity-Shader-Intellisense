@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { collectStaticIncludes } from "../src/index/static-includes";
+import { collectStaticIncludes, hasUnmodeledIncludes } from "../src/index/static-includes";
 import { collectUnitFileIndex } from "../src/index/unit-index";
 import { createIncludeResolver } from "../src/preprocess/include-resolver";
 import { macroDeclarationTable, scanMacroDeclarations } from "../src/profile/macro-declarations";
@@ -46,4 +46,14 @@ test("index projection accepts a project's live unit and retains inactive includ
     { line: 3, col: 24, literal: "Missing.hlsl", targetFileId: null, withPragmas: true },
     { line: 6, col: 11, literal: "include", targetFileId: null, withPragmas: false },
   ]);
+});
+
+test("the literal graph marks macro includes and spliced directives as unknown", () => {
+  const literal = new SourceFile("Main.hlsl", '#include "Lib.hlsl"\n');
+  const macro = new SourceFile("Main.hlsl", '#define PATH "Lib.hlsl"\n#include PATH\n');
+  const spliced = new SourceFile("Main.hlsl", '#include \\\n "Lib.hlsl"\n');
+  const resolve = (name: string) => name;
+  assert.equal(hasUnmodeledIncludes(literal, collectStaticIncludes(literal, resolve)), false);
+  assert.equal(hasUnmodeledIncludes(macro, collectStaticIncludes(macro, resolve)), true);
+  assert.equal(hasUnmodeledIncludes(spliced, collectStaticIncludes(spliced, resolve)), true);
 });

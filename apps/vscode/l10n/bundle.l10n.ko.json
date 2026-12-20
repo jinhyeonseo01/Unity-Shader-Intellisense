@@ -1,4 +1,7 @@
 {
+  "Workspace symbols searched in {0}/{1} projects. Results may be incomplete.": "프로젝트 {0}/{1}개에서 작업공간 심볼을 검색했습니다. 결과에 누락이 있을 수 있습니다.",
+  "References checked in the current shader unit only.": "현재 셰이더 단위에서만 참조를 확인했습니다.",
+  "Project references checked in {0}/{1} units. Results may be incomplete.": "단위 {0}/{1}개에서 프로젝트 참조를 확인했습니다. 결과에 누락이 있을 수 있습니다.",
   "Unity Shader Index": "Unity 셰이더 색인",
   "Indexing shaders": "셰이더 색인 중",
   "Indexing shaders {0}/{1}": "셰이더 색인 중 {0}/{1}",

@@ -5,7 +5,7 @@
 | 사이트(Monaco) | LSP / VS Code | 난이도 | 비고 |
 |---|---|---|---|
 | `registerDefinitionProvider` | `textDocument/definition` | 낮음 | 지금 프로필에서 그 자리가 쓰는 정의(§7). 결과가 실제 파일이고, PackageCache 파일은 읽기 전용으로 열린다(04 §4) |
-| `registerReferenceProvider` | `textDocument/references` | 낮음~중간 | 3e에서 프로젝트 참조를 확인한다(09 §5). 색인이 준비되지 않으면 열린 단위에서 확인한 위치를 반환하고 검색 범위를 알린다 |
+| `registerReferenceProvider` | `textDocument/references` | 구현 | 프로젝트 스냅숏에서 후보를 찾아 실제 바인딩을 확인한다(09 §5). 색인이 준비되지 않으면 현재 단위에서 확인한 위치를 반환하고 검색 범위를 알린다 |
 | `registerHoverProvider` | `textDocument/hover` | 낮음 | §8. 오버로드 펼치기(Monaco `canIncreaseVerbosity`)에 해당하는 API는 VS Code 1.91 정식 API에 없다(`@types/vscode` 1.91에 없음). 호버 코드 블록의 "분석기 타입 색칠"(`setHoverCodeTypes`)은 Monaco 전용이라 빠진다 |
 | `registerCompletionItemProvider` | `textDocument/completion` + `completionItem/resolve` | 중간 | 다시 쓴다(§2) |
 | `registerSignatureHelpProvider` | `textDocument/signatureHelp` | 낮음 | 구조가 같다. 색인의 오버로드도 보인다(§3) |
@@ -15,7 +15,8 @@
 | `setModelMarkers` | `textDocument/publishDiagnostics`(또는 pull `textDocument/diagnostic`) | 낮음 | 진단 체계는 06 §5 |
 | Monarch 문법 | TextMate 문법 | 중간 | 03 §7 |
 | 키워드·호스트·환경 선택 UI | 사이드바 뷰, 상태 표시줄(10). 편집기 안에서는 인레이 힌트와 코드 액션(§9) | 중간~높음 | 05 §3, 10 |
-| include 그래프, 심볼 검색 | Webview 탭, `workspace/symbol`, 트리 뷰 | 중간 | 10 |
+| 심볼 검색 | `workspace/symbol` | 구현 | 준비된 프로젝트의 기본 프로필 선언을 검색한다(09 §5) |
+| include 그래프 | Webview 탭, 트리 뷰 | 중간 | 10 |
 | — (새로) | `textDocument/declaration` | 낮음 | 꺼진 갈래까지 모든 정의와 오버로드(§7) |
 | 이름 바꾸기 | `textDocument/rename`, `prepareRename` | 구현 | 현재 단위에서 확인한 지역·매개변수와 .shader 내부 함수·구조체. 진입 함수는 pragma도 바꾼다. |
 | — (새로) | `callHierarchy/*` | 낮음 | 바인더의 호출 occurrence로 |

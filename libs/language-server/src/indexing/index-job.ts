@@ -2,6 +2,7 @@ import type { IndexStatus, ProjectIndexSummary, UnityProject } from "../protocol
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import { projectKeywords } from "../project/project-keywords";
 import { buildProjectIndex, type ProjectIndex } from "./project-index";
+import type { IndexQuery, IndexQueryResult } from "./index-search";
 
 export type IndexJob = {
   project: UnityProject;
@@ -14,6 +15,7 @@ export type ReportProgress = (progress: IndexProgress) => void;
 
 export interface IndexRunner<T> {
   run(job: IndexJob, signal: AbortSignal, isCurrent: () => boolean, progress: ReportProgress): Promise<T | null>;
+  search?(root: string, query: IndexQuery, signal: AbortSignal): Promise<IndexQueryResult | null>;
   dispose(): void;
 }
 

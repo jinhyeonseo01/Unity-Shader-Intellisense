@@ -1,4 +1,7 @@
 {
+  "Workspace symbols searched in {0}/{1} projects. Results may be incomplete.": "Symboles de l’espace de travail recherchés dans {0}/{1} projets. Les résultats peuvent être incomplets.",
+  "References checked in the current shader unit only.": "Références vérifiées uniquement dans l’unité de shader actuelle.",
+  "Project references checked in {0}/{1} units. Results may be incomplete.": "Références du projet vérifiées dans {0}/{1} unités. Les résultats peuvent être incomplets.",
   "Unity Shader Index": "Index des shaders Unity",
   "Indexing shaders": "Indexation des shaders",
   "Indexing shaders {0}/{1}": "Indexation des shaders {0}/{1}",

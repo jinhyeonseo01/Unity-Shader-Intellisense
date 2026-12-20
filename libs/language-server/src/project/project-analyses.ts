@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { IndexRunner } from "../indexing/index-job";
+import type { IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { DocumentAnalysis, IndexStatus, UnityProject } from "../protocol";
 import { diskProjectHost, isSourceFile, ProjectFiles } from "./project-files";
 import { projectKeywords } from "./project-keywords";
@@ -29,8 +30,16 @@ type Reads = { service: LanguageService; fileId: string; files: Set<string>; can
 
 type IndexState<T> = {
   revision: number;
+  status: IndexStatus["state"];
+  ready?: AbortController;
   timer?: ReturnType<typeof setTimeout>;
   active?: { cancel: AbortController; result: Promise<T | null> };
+};
+export type IndexScope = {
+  root: string;
+  files: ProjectFiles;
+  status: IndexStatus["state"];
+  signal?: AbortSignal;
 };
 type ProjectIndexing<T> = {
   runner: IndexRunner<T>;
@@ -98,6 +107,8 @@ export class ProjectAnalyses<T = unknown> {
     if (!state) return;
     state.revision += 1;
     state.active?.cancel.abort();
+    state.ready?.abort();
+    state.ready = undefined;
     if (this.background) this.scheduleIndex(project, state);
   }
 
@@ -112,12 +123,13 @@ export class ProjectAnalyses<T = unknown> {
     for (const state of this.indices.values()) {
       clearTimeout(state.timer);
       state.active?.cancel.abort();
+      state.ready?.abort();
     }
     this.indexing?.runner.dispose();
   }
 
   private indexState(files: ProjectFiles): IndexState<T> {
-    const state = this.indices.get(files) ?? { revision: 0 };
+    const state = this.indices.get(files) ?? { revision: 0, status: "indexing" as const };
     this.indices.set(files, state);
     return state;
   }
@@ -126,15 +138,39 @@ export class ProjectAnalyses<T = unknown> {
     const waiting = state.timer !== undefined;
     clearTimeout(state.timer);
     if (project.indexEnabled === false) {
-      this.indexing?.status?.({ projectRoot: project.root, state: "off", done: 0, total: null });
+      this.indexStatus(state, { projectRoot: project.root, state: "off", done: 0, total: null });
       return;
     }
-    if (!waiting) this.indexing?.status?.({ projectRoot: project.root, state: "indexing", done: 0, total: null });
+    if (!waiting) this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
     state.timer = setTimeout(() => {
       state.timer = undefined;
       void this.projectIndex(project.root).catch((error: unknown) =>
         this.indexing?.error?.(`Project index for ${project.root}: ${error instanceof Error ? error.message : String(error)}`));
     }, 400);
+  }
+
+  private indexStatus(state: IndexState<T>, status: IndexStatus): void {
+    state.status = status.state;
+    this.indexing?.status?.(status);
+  }
+
+  indexScopes(): IndexScope[] {
+    return this.projects.map(({ project, files }) => {
+      const index = this.indices.get(files);
+      const status = project.indexEnabled === false ? "off" : index?.status ?? "indexing";
+      return { files, root: project.root, status, signal: index?.ready?.signal };
+    });
+  }
+
+  async searchIndex(scope: IndexScope, query: IndexQuery, signal: AbortSignal): Promise<IndexQueryResult | null> {
+    const runner = this.indexing?.runner;
+    if (!runner?.search || !scope.signal || this.disposed) return null;
+    try {
+      return await runner.search(scope.root, query, AbortSignal.any([scope.signal, signal]));
+    } catch (error) {
+      this.indexing?.error?.(`Project index search for ${scope.root}: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    }
   }
 
   /**
@@ -165,23 +201,26 @@ export class ProjectAnalyses<T = unknown> {
     state.timer = undefined;
     const revision = state.revision;
     if (!state.active || state.active.cancel.signal.aborted) {
+      state.ready?.abort();
+      state.ready = undefined;
       const cancel = new AbortController();
       const valid = () => !this.disposed && !cancel.signal.aborted && state.revision === revision;
       let last: IndexStatus = { projectRoot: project.root, state: "indexing", done: 0, total: null };
-      indexing.status?.(last);
+      this.indexStatus(state, last);
       const result = Promise.resolve().then(() => valid() ? indexing.runner.run({
         project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(),
       }, cancel.signal, valid, (progress) => {
         if (!valid()) return;
         last = { projectRoot: project.root, ...progress };
-        indexing.status?.(last);
+        this.indexStatus(state, last);
       }) : null).then((index) => {
         if (!valid() || !index) return null;
-        indexing.status?.({ ...last, state: "ready" });
+        state.ready = cancel;
+        this.indexStatus(state, { ...last, state: "ready" });
         return index;
       }, (error: unknown) => {
         if (!valid()) return null;
-        indexing.status?.({ ...last, state: "failed" });
+        this.indexStatus(state, { ...last, state: "failed" });
         throw error;
       }).finally(() => {
         if (state.active?.cancel === cancel) state.active = undefined;

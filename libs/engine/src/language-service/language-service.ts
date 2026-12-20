@@ -13,7 +13,7 @@
 import type { Location } from "../preprocess/preprocessor";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseKeywordGroups, type KeywordGroup } from "../profile/build-profile";
-import type { HoverInfo, UnitServices } from "../services/services";
+import type { HoverInfo, ReferenceTarget, UnitServices } from "../services/services";
 import { fileViewFromUnits, type FileView } from "../services/file-view";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
@@ -36,6 +36,8 @@ import { shaderLabCompletions } from "./shaderlab-completion";
 import { callHierarchy } from "./call-hierarchy";
 import { renameLocations } from "./rename";
 import { hlslFolds } from "./source-structure";
+
+export type { ReferenceTarget } from "../services/services";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
 export type Position = { line: number; col: number };
@@ -160,6 +162,16 @@ export class LanguageService {
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return { locations: [], unitFiles: [] };
     return { locations: this.positions(unit, unit.references(fileId, offset)), unitFiles: [...unit.unit.result.files.keys()] };
+  }
+
+  /** Find a project search target in the cursor's active context and confirm the local results. */
+  async referenceSearch(fileId: string, at: Position, profile: QueryProfile, includeDeclaration: boolean, current = () => true):
+    Promise<{ target: ReferenceTarget; locations: FileLocation[] } | null> {
+    const { unit } = await this.cursorUnit(fileId, at.line, profile, current);
+    const offset = unit && this.offsetOf(unit, fileId, at);
+    if (!unit || offset === null || !current()) return null;
+    const target = unit.referenceTargetAt(fileId, offset);
+    return target ? { target, locations: this.positions(unit, unit.confirmedReferences(target, includeDeclaration)) } : null;
   }
 
   async hover(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {

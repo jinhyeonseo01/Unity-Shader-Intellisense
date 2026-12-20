@@ -4,8 +4,10 @@ import { parentPort, workerData } from "node:worker_threads";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
 import { indexSummary, runIndexJob } from "./index-job";
-import type { FromIndexWorker, IndexBuild, ToIndexWorker } from "./index-worker-messages";
+import { searchIndex } from "./index-search";
+import type { FromIndexWorker, IndexBuild, IndexSearch, ToIndexWorker } from "./index-worker-messages";
 import type { ProjectIndex } from "./project-index";
+import type { UnityProject } from "../protocol";
 
 const port = parentPort;
 if (!port) throw new Error("The index worker needs a parent port.");
@@ -13,7 +15,7 @@ const send = (message: FromIndexWorker) => port.postMessage(message);
 // The packaged worker is one bundle, so a change to any analysis code changes the identity.
 const engine = readFile((workerData as { filename: string }).filename)
   .then((bytes) => createHash("sha256").update(bytes).digest("hex"));
-const completed = new Map<string, { identity: string; index: ProjectIndex }>();
+const completed = new Map<string, { id: string; identity: string; index: ProjectIndex; project: UnityProject; platform: NodeJS.Platform }>();
 let queue = Promise.resolve();
 let pending: { id: string; settle: (accepted: boolean) => void } | undefined;
 
@@ -35,17 +37,19 @@ async function prepare(build: IndexBuild): Promise<void> {
     const identity = indexCacheIdentity(job, await engine);
     const retained = completed.get(root);
     let previous = retained?.identity === identity ? retained.index : null;
+    let recovering = false;
     if (cache && !previous && current()) {
       const saved = await readIndexCache(cache.file, identity, root);
       previous = saved.index;
-      if (saved.damaged && current()) send({ type: "progress", id, progress: { state: "recovering", done: 0, total: null } });
+      recovering = saved.damaged;
+      if (recovering && current()) send({ type: "progress", id, progress: { state: "recovering", done: 0, total: null } });
     }
     let last = 0;
     const index = current() ? await runIndexJob(job, previous, current, (done, total) => {
       const now = Date.now();
       if (done !== 0 && done !== total && now - last < 80) return;
       last = now;
-      send({ type: "progress", id, progress: { state: "indexing", done, total } });
+      send({ type: "progress", id, progress: { state: recovering ? "recovering" : "indexing", done, total } });
     }) : null;
     if (cache && index && await canStore(build, current)) {
       try {
@@ -60,7 +64,7 @@ async function prepare(build: IndexBuild): Promise<void> {
       pending = { id, settle };
       send({ type: "prepared", id, summary: index && current() ? indexSummary(index) : null, staged });
     });
-    if (accepted && index) completed.set(root, { identity, index });
+    if (accepted && index) completed.set(root, { id, identity, index, project: job.project, platform: job.platform });
   } catch (error) {
     send({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
   } finally {
@@ -68,9 +72,24 @@ async function prepare(build: IndexBuild): Promise<void> {
   }
 }
 
+async function search(message: IndexSearch): Promise<void> {
+  const { id, root, snapshot, query, cancelled } = message;
+  const saved = completed.get(root);
+  const current = () => saved === completed.get(root) && Atomics.load(cancelled, 0) === 0;
+  try {
+    const result = saved?.id === snapshot && current()
+      ? await searchIndex(saved.index, saved.project, saved.platform, query, current) : null;
+    send({ type: "found", id, result: current() ? result : null });
+  } catch (error) {
+    send({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 port.on("message", (message: ToIndexWorker) => {
   if (message.type === "build") {
     queue = queue.then(() => prepare(message));
+  } else if (message.type === "search") {
+    void search(message);
   } else if (pending?.id === message.id) {
     const { settle } = pending;
     pending = undefined;

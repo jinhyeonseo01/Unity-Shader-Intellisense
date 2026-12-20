@@ -15,6 +15,7 @@
     "./language-service/profile": "./src/language-service/profile.ts",
     "./preprocess/include-resolver": "./src/preprocess/include-resolver.ts",
     "./preprocess/preprocessor": "./src/preprocess/preprocessor.ts",
+    "./profile/build-profile": "./src/profile/build-profile.ts",
     "./profile/keyword-selection": "./src/profile/keyword-selection.ts",
     "./profile/macro-declarations": "./src/profile/macro-declarations.ts",
     "./profile/rendering-environment": "./src/profile/rendering-environment.ts",

@@ -39,7 +39,7 @@ export type MacroDefinition = {
   predefined: boolean;
 };
 
-export type MacroUse = { name: string; location: Location; definition: MacroDefinition | null; inDirective: boolean };
+export type MacroUse = { name: string; location: Location; definition: MacroDefinition | null; inDirective: boolean; expansion?: Location };
 
 // A macro name in another macro's replacement list, read when the #define is
 // processed (`definition`: the macro defined at that point, or null). Uses
@@ -403,6 +403,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
       location: { fileId: token.fileId, start: token.start, end: token.end },
       definition,
       inDirective,
+      ...(token.origin && token.expansion ? { expansion: token.expansion } : {}),
     });
   };
 
