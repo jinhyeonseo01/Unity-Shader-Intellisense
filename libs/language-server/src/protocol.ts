@@ -142,6 +142,8 @@ export type UnityProject = {
   unifiedRayTracingBackend?: "compute" | "hardware";
   /** Whether to build the project index in the background. Defaults to true. */
   indexEnabled?: boolean;
+  /** Whether to propose validated includes for unresolved names. Defaults to true. */
+  autoInclude?: boolean;
 };
 
 export type UnityPackage = {

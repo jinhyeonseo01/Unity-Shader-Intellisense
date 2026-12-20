@@ -33,7 +33,7 @@ export class DocumentViews {
   // Files changed since the views were last made, each with whether it came
   // or went (`ProjectAnalyses.reachedBy`).
   private readonly changes = new Map<string, boolean>();
-  private readonly hostChanges = new Set<string>();
+  private readonly indexChanges = new Set<string>();
   // Every open document is to be made again: the projects were read again.
   private everyDocument = false;
   private generation = 0;
@@ -75,11 +75,11 @@ export class DocumentViews {
     this.schedule();
   }
 
-  /** A current index can give these open headers a different host pass. */
-  hostsChanged(uris: readonly string[]): void {
+  /** A current index can update hosts and missing-include diagnostics. */
+  indexChanged(uris: readonly string[]): void {
     if (!uris.length) return;
     this.generation++;
-    for (const uri of uris) this.hostChanges.add(uri);
+    for (const uri of uris) this.indexChanges.add(uri);
     this.schedule();
   }
 
@@ -102,17 +102,17 @@ export class DocumentViews {
 
   private async makeViews(): Promise<void> {
     const pending = new Set<string>();
-    while (this.changes.size > 0 || this.hostChanges.size > 0 || this.everyDocument || pending.size > 0) {
+    while (this.changes.size > 0 || this.indexChanges.size > 0 || this.everyDocument || pending.size > 0) {
       const generation = this.generation;
       const changes = [...this.changes];
-      const hosts = [...this.hostChanges];
+      const indexed = [...this.indexChanges];
       const every = this.everyDocument;
       this.changes.clear();
-      this.hostChanges.clear();
+      this.indexChanges.clear();
       this.everyDocument = false;
       try {
         const analyses = await this.analyses();
-        const targets = new Set([...pending, ...hosts]);
+        const targets = new Set([...pending, ...indexed]);
         pending.clear();
         if (every) for (const { uri } of this.documents.all()) targets.add(uri);
         for (const [uri, presence] of changes) {
@@ -154,7 +154,12 @@ export class DocumentViews {
     // Carry those readers into the retry even when this view cannot be sent.
     if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     const view = found?.view ?? null;
-    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved) : [];
+    const names = unresolved === "off" ? [] : (view?.diagnostics ?? []).filter(({ code }) => code === "HLSL_UNRESOLVED").slice(0, 6);
+    const includes = found && names.length ? await analyses.suggestIncludes(found.context, {
+      positions: names.map(({ line, col }) => ({ line, col })), completion: false,
+    }, current) : [];
+    if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
+    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes) : [];
     if (this.options.fileView) this.sink.fileView({ uri, version, ...inactiveCode(view) });
     else diagnostics.push(...inactiveDiagnostics(view, document));
     this.sink.diagnostics({ uri, version, diagnostics });

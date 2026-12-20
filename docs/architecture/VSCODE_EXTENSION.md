@@ -30,6 +30,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.platform`: 셰이더를 분석할 플랫폼. `auto`(기본)와 엔진이 잰 플랫폼 ID(`UNITY_PLATFORM_IDS`)다. 범위는 `resource`다. 서버가 읽는다(§2.4). 목록이 엔진과 같은지는 e2e 시험이 본다.
   - `unityShader.unifiedRayTracingBackend`: `.urtshader`의 분석 백엔드. `compute`(기본) 또는 `hardware`다. 범위는 `resource`다.
   - `unityShader.index.enabled`: 프로젝트 백그라운드 색인. 기본값은 `true`이며 범위는 `resource`다.
+  - `unityShader.completion.autoInclude`는 색인으로 검증한 미포함 심볼의 완성·진단·빠른 수정을 제어한다. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
 - 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
@@ -222,6 +223,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `workspace/symbol` | 준비된 프로젝트의 기본 프로필에서 최상위 선언과 매크로 이름을 검색한다. 이름과 원문 위치를 반환한다 |
 | `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름(레지스트리와 builtin은 lock 버전도), 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
 | `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2) |
+| `textDocument/codeAction` | `HLSL_NOT_INCLUDED`의 진입 헤더를 다시 검증하고 문서 버전이 붙은 편집을 반환한다 |
 | `textDocument/foldingRange` | ShaderLab CST의 닫힌 블록, 원본 HLSL의 조건부 분기, 파싱한 함수 범위. |
 | `textDocument/prepareRename`, `textDocument/rename` | 열린 Assets 문서의 바인딩과 원본 토큰을 함께 확인한다. 이름 가림과 오버로드를 구분하고, 대상·범위를 확정할 수 없거나 새 이름이 충돌하면 편집을 만들지 않는다. |
 | `callHierarchy/*` | 같은 분석 단위의 바인더가 해석한 호출에서 들어오는 방향과 나가는 방향을 계산한다. 두 방향을 탐색할 때 최초 요청의 문서·Pass를 유지한다. |
@@ -231,6 +233,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `textDocument/semanticTokens/full` | 엔진 파일 뷰의 토큰([HIGHLIGHTING.md](HIGHLIGHTING.md)). 범례는 엔진 `SEMANTIC_LEGEND` 그대로다. 확장이 수정자 `inactive`·`disabled`를 등록하지 않아서 테마는 이 둘을 모른다 |
 
 - 호버와 시그니처 도움말에는 서버가 쓴 문장이 없다. 코드, 파일 이름, 소스의 주석만 있다. 서버가 편집기 언어로 문구를 번역하지 않기 때문이다. 그래서 사이트 호버의 안내(이 프로필에서 꺼진 매크로, 펼치지 않는 매크로 본문의 이름, 오버로드 수, 버려진 매크로 인자)는 아직 없다.
+- 미포함 심볼 완성과 `HLSL_NOT_INCLUDED`는 같은 작업 스레드 검증을 쓴다. 색인에서 선언·진입 헤더를 찾고 최신 버퍼에 include를 가상 적용한다. 대상 바인딩, 기존 전처리 토큰·바인딩과 새 진단을 확인한 경우에만 edit를 반환한다. 현재 단위에 이미 포함된 헤더의 비활성 선언은 자동 include 대상에서 제외한다. [진입 헤더와 편집 범위](../../apps/vscode/docs/08-LANGUAGE-FEATURES.md#3-아직-include하지-않은-심볼과-include-자동-추가)
 
 ### 4.3 분석 상태 보기
 

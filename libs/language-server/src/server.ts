@@ -10,6 +10,7 @@ import {
   DidChangeWatchedFilesNotification,
   FileChangeType,
   ProposedFeatures,
+  CodeActionKind,
   type FileEvent,
   TextDocuments,
   TextDocumentSyncKind,
@@ -43,7 +44,8 @@ import {
   type ShaderContext,
   type UnityProject,
 } from "./protocol";
-import { completion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
+import { projectCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
+import { includeActions } from "./features/include-actions";
 import { debugDump } from "./features/debug-dump";
 import { documentSymbols } from "./features/document-symbols";
 import { callEdges, callOrigin, prepareCalls, prepareRename, rename } from "./features/editing";
@@ -99,17 +101,19 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
 async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
   const scopeUri = pathToFileURL(projectRoot).href;
-  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled]: unknown[] = await connection.workspace.getConfiguration([
+  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude]: unknown[] = await connection.workspace.getConfiguration([
     { scopeUri, section: "unityShader.editorPath" },
     { scopeUri, section: "unityShader.platform" },
     { scopeUri, section: "unityShader.unifiedRayTracingBackend" },
     { scopeUri, section: "unityShader.index.enabled" },
+    { scopeUri, section: "unityShader.completion.autoInclude" },
   ]);
   return {
     editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
     platform: typeof platform === "string" ? platform : "auto",
     unifiedRayTracingBackend: unifiedRayTracingBackend === "hardware" ? "hardware" : "compute",
     indexEnabled: indexEnabled !== false,
+    autoInclude: autoInclude !== false,
   };
 }
 
@@ -154,8 +158,8 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
         status: (status) => {
           void connection.sendNotification(INDEX_STATUS_NOTIFICATION, status);
           if (status.state !== "ready" || analyses !== building) return;
-          views?.hostsChanged(documents.all().flatMap(({ uri }) =>
-            built.hasIndexedHostContext(uri, status.projectRoot) ? [uri] : []));
+          views?.indexChanged(documents.all().flatMap(({ uri }) =>
+            built.hasIndexContext(uri, status.projectRoot) ? [uri] : []));
         },
         error: (message) => connection.console.error(message),
       });
@@ -281,6 +285,7 @@ connection.onInitialize((params) => {
       workspaceSymbolProvider: true,
       hoverProvider: true,
       completionProvider: { triggerCharacters: COMPLETION_TRIGGERS },
+      codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
       signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
       documentSymbolProvider: true,
       foldingRangeProvider: true,
@@ -300,7 +305,8 @@ connection.onInitialized(() => {
   }
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
-    const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved", "unityShader.index.enabled"];
+    const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
+      "unityShader.index.enabled", "unityShader.completion.autoInclude"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -361,8 +367,19 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
   return symbols;
 }));
 connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
-connection.onCompletion(aboutDocument((context, { position, context: request }, current) =>
-  completion(context, position, current, request?.triggerCharacter, capabilities.textDocument?.completion?.completionItem?.snippetSupport), []));
+connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
+  const context = await built.documentContext(textDocument.uri, current);
+  const linePrefix = documents.get(textDocument.uri)?.getText({ start: { line: position.line, character: 0 }, end: position }) ?? "";
+  return context && current() ? projectCompletion(built, context, position, linePrefix, current, signal, request?.triggerCharacter,
+    capabilities.textDocument?.completion?.completionItem?.snippetSupport) : { items: [], isIncomplete: false };
+}));
+connection.onCodeAction(({ textDocument, context: request }, token) => answerSearch(token, async (built, signal, current) => {
+  if (!capabilities.workspace?.workspaceEdit?.documentChanges || (request.only && !request.only.includes(CodeActionKind.QuickFix))) return [];
+  const version = documents.get(textDocument.uri)?.version;
+  if (version === undefined) return [];
+  const context = await built.documentContext(textDocument.uri, current);
+  return context && current() ? includeActions(built, context, textDocument.uri, version, request.diagnostics, signal, current) : [];
+}));
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
 connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>

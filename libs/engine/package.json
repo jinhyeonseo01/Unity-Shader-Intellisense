@@ -12,6 +12,7 @@
     "./language-service/document-symbols": "./src/language-service/document-symbols.ts",
     "./language-service/language-service": "./src/language-service/language-service.ts",
     "./language-service/include-completion": "./src/language-service/include-completion.ts",
+    "./language-service/include-trial": "./src/language-service/include-trial.ts",
     "./language-service/profile": "./src/language-service/profile.ts",
     "./preprocess/include-resolver": "./src/preprocess/include-resolver.ts",
     "./preprocess/preprocessor": "./src/preprocess/preprocessor.ts",

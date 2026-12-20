@@ -1,4 +1,5 @@
 {
+  "unityShader.completion.autoInclude.description": "建议可通过添加已验证的 include 解析的着色器符号，并提供对应的诊断和快速修复。",
   "unityShader.index.enabled.description": "在后台构建 Unity 项目的着色器索引。",
   "unityShader.editorPath.description": "Unity 编辑器的安装文件夹，即包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的文件夹。留空时，会在 Unity Hub 的安装文件夹中查找与各项目版本对应的编辑器。",
   "unityShader.platform.description": "分析着色器所用的平台：图形 API 与构建目标的组合，决定 `SHADER_API_*` 和平台宏。`auto` 使用 Unity 编辑器绘制所用的图形 API：项目 Player 设置中此操作系统列表的第一个；若启用 Auto Graphics API，则为编辑器自行选择的 API（Windows 自 Unity 6.1 起为 Direct3D 12，之前为 Direct3D 11；macOS 为 Metal；Linux 为 OpenGL Core）。",

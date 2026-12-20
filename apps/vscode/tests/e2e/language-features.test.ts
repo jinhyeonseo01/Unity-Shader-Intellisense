@@ -88,7 +88,7 @@ test("editor requests answer while indexing and reference search reports its loc
   try {
     await writeText(heavy, source);
     await waitFor(shown, ({ index }) => index?.state === "indexing" && index.total !== null && index.done < index.total,
-      "the packaged worker reports files left to index");
+      "the packaged worker reports files left to index", 10_000, 15);
 
     const call = at(shader, "Scale(0.5)");
     const member = at(shader, "surface.albedo =", 0, "surface.".length);
@@ -150,6 +150,61 @@ test("the installed extension searches closed variant references and workspace s
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     await Promise.allSettled([vscode.workspace.fs.delete(library), vscode.workspace.fs.delete(closed)]);
+  }
+});
+
+test("verified include completions and quick fixes use the correct program and clear the diagnostic", async () => {
+  await activateExtension();
+  const header = projectFile("Assets", "Shaders", "AutoIncludeDemo.hlsl");
+  const uri = projectFile("Assets", "Shaders", "AutoIncludeDemo.shader");
+  const include = '#include "Assets/Shaders/AutoIncludeDemo.hlsl"';
+  const shader = (name: string) => [
+    'Shader "Test/AutoInclude" { SubShader { Pass {',
+    "HLSLPROGRAM",
+    `float frag() : SV_Target { return ${name}(); }`,
+    "ENDHLSL",
+    "} Pass {",
+    "HLSLPROGRAM",
+    "float other() : SV_Target { return 1; }",
+    "ENDHLSL",
+    "} } }",
+  ].join("\n");
+  try {
+    await writeText(header, "float ExactAutoIncludeDemo() { return 1; }\n");
+    await writeText(uri, shader("ExactAutoIncludeD"));
+    const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
+    const document = editor.document;
+    const getCompletion = async () => {
+      const position = at(document, "ExactAutoIncludeD", 0, "ExactAutoIncludeD".length);
+      const { items } = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
+      return items.find((item) => (typeof item.label === "string" ? item.label : item.label.label) === "ExactAutoIncludeDemo") ?? null;
+    };
+    const completion = await waitFor(getCompletion, (item) => !!item?.additionalTextEdits?.length, "the project offers an include edit");
+    assert.equal(completion?.additionalTextEdits?.[0].newText.trim(), include);
+    assert.ok(completion?.range instanceof vscode.Range);
+    assert.ok(await editor.edit((edit) => {
+      edit.replace(completion.range as vscode.Range, "ExactAutoIncludeDemo");
+      for (const extra of completion.additionalTextEdits ?? []) edit.replace(extra.range, extra.newText);
+    }));
+    assert.deepEqual(await definitions(document, at(document, "ExactAutoIncludeDemo()")), [`${header.fsPath}:1`]);
+    assert.equal(document.getText().split(include).length, 2);
+    assert.ok(document.getText().indexOf(include) < document.getText().indexOf("float frag"));
+
+    const range = new vscode.Range(document.positionAt(0), document.positionAt(document.getText().length));
+    assert.ok(await editor.edit((edit) => edit.replace(range, shader("ExactAutoIncludeDemo"))));
+    const diagnostics = async () => vscode.languages.getDiagnostics(uri).find((d) => d.code === "HLSL_NOT_INCLUDED");
+    const missing = await waitFor(diagnostics, (d) => d !== undefined, "the complete name gets a missing-include diagnostic");
+    assert.ok(missing);
+    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+      "vscode.executeCodeActionProvider", uri, missing.range, vscode.CodeActionKind.QuickFix.value);
+    const add = actions.find((action) => action.edit);
+    assert.ok(add?.edit);
+    assert.ok(await vscode.workspace.applyEdit(add.edit));
+    await waitFor(diagnostics, (d) => d === undefined, "the quick fix clears the missing-include diagnostic");
+    assert.deepEqual(await definitions(document, at(document, "ExactAutoIncludeDemo()")), [`${header.fsPath}:1`]);
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+    await Promise.allSettled([header, uri].map((file) => vscode.workspace.fs.delete(file)));
   }
 });
 

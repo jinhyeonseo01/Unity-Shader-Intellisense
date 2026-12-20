@@ -7,8 +7,10 @@ import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import { projectKeywords } from "../project/project-keywords";
 import type { UnityProject } from "../protocol";
 import { unitKey, type ProjectIndex, type ProjectIndexUnit } from "./project-index";
+import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
 
 export type IndexQuery =
+  | AutoIncludeQuery
   | { kind: "symbols"; name: string }
   | { kind: "hosts"; fileId: string }
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };
@@ -17,6 +19,7 @@ type IndexedSymbol = FileLocation & { name: string; kind: string };
 export type IndexedHost = { shader: string; pass: PassId };
 
 export type IndexQueryResult =
+  | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
   | { kind: "hosts"; candidates: IndexedHost[] }
   | { kind: "references"; locations: FileLocation[]; checkedUnits: number; totalUnits: number; incomplete: boolean };
@@ -175,5 +178,6 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
 ): Promise<IndexQueryResult> {
   if (query.kind === "hosts") return indexedHosts(index, query.fileId, current);
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
+  if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
   return projectReferences(index, project, platform, query, current);
 }

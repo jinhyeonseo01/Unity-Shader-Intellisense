@@ -1,4 +1,5 @@
 {
+  "unityShader.completion.autoInclude.description": "Schlägt Shader-Symbole vor, die sich durch ein geprüftes Include auflösen lassen, mit passendem Diagnosehinweis und Schnellkorrektur.",
   "unityShader.index.enabled.description": "Erstellt den Shaderindex des Unity-Projekts im Hintergrund.",
   "unityShader.editorPath.description": "Der Installationsordner des Unity-Editors, der `Editor` (Windows, Linux) oder `Unity.app` (macOS) enthält. Leer lassen, um den Editor in der Version des jeweiligen Projekts in den Installationsordnern von Unity Hub zu suchen.",
   "unityShader.platform.description": "Die Plattform, für die Shader analysiert werden: eine Grafik-API mit Build-Ziel, die die `SHADER_API_*`- und Plattform-Makros bestimmt. `auto` nimmt die Grafik-API, mit der der Unity-Editor zeichnet: die erste für dieses Betriebssystem in den Player-Einstellungen des Projekts oder, mit Auto Graphics API, die eigene Wahl des Editors (Direct3D 12 unter Windows ab Unity 6.1, davor Direct3D 11; Metal unter macOS; OpenGL Core unter Linux).",

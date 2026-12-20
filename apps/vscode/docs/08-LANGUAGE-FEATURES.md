@@ -59,26 +59,23 @@
 
 ### 3.1 후보
 
-- 프로젝트 색인(09)이 이름 → 정의 행(파일, 종류, 시그니처, 오버로드, 설명)을 준다. 이 단위에 없는 이름이면 후보에 넣고 `labelDetails.description`에 "+ include `Lighting.hlsl`"을 붙인다. 오버로드가 여럿이면 하나의 항목에 오버로드 수를 보이고, 시그니처 도움말에서 모두 보인다.
-- URP만 해도 이런 심볼이 수천 개라 처음부터 섞으면 목록이 묻힌다. 식별자를 두 글자 이상 입력했을 때만 넣고(그 전에는 `isIncomplete`로 다시 묻게 한다), `sortText`로 이 단위에서 보이는 후보들 뒤에 둔다. `unityShader.completion.autoInclude`를 끄면 넣지 않는다.
-- **이미 include했지만 꺼진 심볼**: 단위의 include 닫힘 안에 있지만 지금 프로필의 `#if`로 빠진 심볼은 include를 넣지 않는다. `labelDetails.description`에 "`_ADDITIONAL_LIGHTS`일 때"를 붙이고, 고르면 이름만 넣는다. 취소선(`CompletionItemTag.Deprecated`)은 "쓰면 안 된다"로 읽히므로 쓰지 않는다. 색인의 프로필 마스크로 조건 후보를 찾고 실제 키워드 조합으로 확인한다(09 §5).
+- 프로젝트 색인의 선언 행에서 두 글자 이상 일치한 이름을 찾는다. 현재 단위에서 완성할 수 있는 이름 뒤에 검증된 결과를 추가하고 `labelDetails.description`에 "+ include `Lighting.hlsl`"처럼 진입 헤더를 표시한다. `unityShader.completion.autoInclude`는 완성·진단·빠른 수정 경로를 함께 제어한다.
+- 타이핑 중에는 마지막 승인 색인의 이름과 include 관계에서 후보를 구하고 최신 편집 버퍼와 현재 프로필로 검증한다. 후보 이름은 요청당 최대 8개, 가상 분석은 최대 16회다. 진단은 현재 색인이 준비됐을 때 미해결 위치를 문서당 최대 6개 확인한다.
+- 현재 단위에서 이미 읽었거나 include guard로 건너뛴 파일의 선언은 자동 include 후보에서 제외한다. 그 이름이 지금 키워드에서 꺼져 있어도 같은 규칙을 적용한다. 필요한 키워드를 이름 옆에 알려 주는 미리보기 연동은 이후 작업이다.
 
 ### 3.2 어느 헤더를 넣나
 
 선언 파일을 그대로 넣으면 틀리는 경우가 많다. URP 헤더는 혼자 서지 않는다(`Core.hlsl`이 먼저 와야 한다). 예: `GetMainLight`는 `ShaderLibrary/RealtimeLights.hlsl`에 정의되지만 사용자는 보통 그것을 include하는 `ShaderLibrary/Lighting.hlsl`을 넣는다.
 
-규칙(결정적, 점수 없음):
-1. 후보 = 선언 파일 F와 F를 (간접적으로) include하는 파일들.
-2. **진입 헤더**를 고른다: 패키지 셰이더(`.shader`)의 프로그램 블록이 직접 include하는 헤더 중, 그 셰이더들의 Pass 단위에서 실제로 S를 보이게 하는 것. 그런 헤더가 여럿이면 직접 include하는 셰이더 수가 많은 것, 같으면 include 닫힘이 작은 것, 같으면 경로순.
-3. 진입 헤더가 없으면 F.
-4. 넣을 헤더의 **선행 조건**(그 헤더를 include하는 패키지 셰이더들이 늘 먼저 include하는 헤더, 예: `Core.hlsl`)이 지금 단위에 없으면 함께 넣는다.
-5. 진입 헤더 표는 처음 색인을 만들 때 계산하고 선언이나 include 관계가 바뀌면 영향을 받는 행을 다시 계산한다(09 §6).
+1. 실제 패키지 Pass에서 대상 선언까지 이어지는 include를 찾는다. 셰이더가 직접 읽거나 구현 헤더를 통해 `ShaderLibrary/`로 들어가는 경계를 진입 헤더 후보로 삼는다.
+2. `ShaderLibrary/` 후보를 우선한다. 같은 범주에서는 사용하는 셰이더 수, 직접 간선 수, 경로순으로 정렬한다. 진입 헤더 단독으로 확인되지 않으면 같은 패키지의 선행 공개 헤더 중 실제로 자주 앞선 헤더 하나를 함께 확인한다. 선언 파일도 후보에 쓴다.
+3. 작업 스레드가 편집을 실제로 적용해 대상 선언이 연결된 첫 후보를 반환한다. 이미 읽은 선행 헤더는 편집에서 제외한다.
 
 ### 3.3 어디에 넣나
 
-- `.hlsl`: 마지막 `#include` 줄 뒤. 없으면 include guard 안 첫 줄.
-- `.shader`: 커서가 있는 프로그램 블록(`HLSLPROGRAM`) 또는 그 Pass가 쓰는 `HLSLINCLUDE` 중, 같은 패키지의 include가 이미 있는 블록. 여러 Pass가 함께 쓰는 블록에 넣으면 다른 Pass에도 들어간다는 것을 `detail`에 적는다. ShaderLab CST가 블록 위치를 준다(07).
-- 자동 추가와 빠른 수정은 최신 버퍼에 후보 편집을 가상으로 적용해 확인한다. 원하는 선언으로 연결되고 공유 블록을 쓰는 다른 Pass에도 새 오류가 없을 때만 `additionalTextEdits`나 빠른 수정을 제공한다. 확인하지 못하면 이름 완성만 제공한다.
+- `.shader`는 커서가 있는 개별 Pass의 프로그램 블록에 넣는다. 선두의 무조건부 지시문 뒤, 첫 조건문이나 코드 앞에 넣는다. 공유 `HLSLINCLUDE`는 별도의 소비 Pass 검증이 필요해 편집을 보류한다.
+- 단독 HLSL 소스는 같은 선두 규칙을 쓰며 첫 줄의 일반적인 include guard 안에 넣는다. 다른 단위가 읽을 수 있는 헤더는 모든 소비자를 확인할 때까지 편집을 보류한다.
+- 가상 편집 후 원하는 선언으로 연결되고 기존 토큰·바인딩과 진단이 보존될 때만 `additionalTextEdits` 또는 빠른 수정을 제공한다. 빠른 수정은 실행 직전 다시 검증하며 문서 버전을 붙인다.
 
 ## 4. 진단
 
@@ -88,7 +85,7 @@
 |---|---|---|---|
 | `HLSL_UNKNOWN_TYPE` | 알 수 없는 타입 이름(`Vector3 p`) | error | 파스 오류 + 미해결 둘 |
 | `HLSL_UNRESOLVED` | 선언을 못 찾은 이름. 진입 헤더를 추가해 해당 선언으로 연결됨을 확인하면 "include하지 않음"으로 바꿔 말한다 | warning(설정) | 있음 |
-| `HLSL_NOT_INCLUDED` | 프로젝트에 있지만 include하지 않은 심볼 | error | 없음 |
+| `HLSL_NOT_INCLUDED` | 검증한 진입 헤더를 추가하면 현재 Pass에서 연결되는 심볼 | `unityShader.diagnostics.unresolved` | 있음 |
 | `HLSL_INACTIVE_SYMBOL` | include했지만 지금 프로필에서 꺼진 심볼 | warning | 없음 |
 | `HLSL_NO_OVERLOAD` | 맞는 오버로드 없음, 후보 목록을 관련 위치로 | error | 바인더만 안다 |
 | `HLSL_AMBIGUOUS_CALL` | 모호한 호출 | error | 바인더만 안다 |

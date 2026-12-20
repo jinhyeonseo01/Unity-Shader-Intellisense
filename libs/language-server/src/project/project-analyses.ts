@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
 import type { DocumentAnalysis, IndexStatus, UnityProject } from "../protocol";
 import { diskProjectHost, isShaderHeader, isSourceFile, ProjectFiles } from "./project-files";
 import { projectKeywords } from "./project-keywords";
@@ -30,6 +31,7 @@ type Reads = { service: LanguageService; fileId: string; files: Set<string>; can
 
 type IndexState<T> = {
   revision: number;
+  input: AbortController;
   status: IndexStatus["state"];
   ready?: { cancel: AbortController; hosts: Map<string, Promise<IndexedHost[] | null>> };
   timer?: ReturnType<typeof setTimeout>;
@@ -108,6 +110,8 @@ export class ProjectAnalyses<T = unknown> {
     const state = this.indices.get(files);
     if (!state) return;
     state.revision += 1;
+    state.input.abort();
+    state.input = new AbortController();
     state.active?.cancel.abort();
     state.ready?.cancel.abort();
     state.ready = undefined;
@@ -126,12 +130,13 @@ export class ProjectAnalyses<T = unknown> {
       clearTimeout(state.timer);
       state.active?.cancel.abort();
       state.ready?.cancel.abort();
+      state.input.abort();
     }
     this.indexing?.runner.dispose();
   }
 
   private indexState(files: ProjectFiles): IndexState<T> {
-    const state = this.indices.get(files) ?? { revision: 0, status: "indexing" as const };
+    const state = this.indices.get(files) ?? { revision: 0, status: "indexing" as const, input: new AbortController() };
     this.indices.set(files, state);
     return state;
   }
@@ -175,10 +180,30 @@ export class ProjectAnalyses<T = unknown> {
     }
   }
 
-  /** Which open headers use this project's host selection. */
-  hasIndexedHostContext(uri: string, root: string): boolean {
+  /** Which open files can gain a host or a missing-include diagnostic. */
+  hasIndexContext(uri: string, root: string): boolean {
     const [located] = this.locate(uri);
-    return !!located && located.project.root === root && isShaderHeader(located.fileId);
+    return !!located && located.project.root === root &&
+      (isShaderHeader(located.fileId) || (located.project.autoInclude !== false && !located.files.readOnly(located.fileId)));
+  }
+
+  async suggestIncludes({ project, files, fileId, service, profile }: DocumentContext,
+    query: Pick<AutoIncludeQuery, "positions" | "completion" | "visibleNames">, current: () => boolean, signal?: AbortSignal,
+  ): Promise<IncludeSuggestion[]> {
+    const runner = this.indexing?.runner;
+    const index = this.indices.get(files);
+    if (!runner?.search || !index || this.disposed || project.autoInclude === false || project.indexEnabled === false ||
+      files.readOnly(fileId) || !current() || (!query.completion && !index.ready)) return [];
+    const input = signal ? AbortSignal.any([signal, index.input.signal]) : index.input.signal;
+    try {
+      const result = await runner.search(project.root, {
+        kind: "autoInclude", fileId, profile, openDocuments: service.snapshotOpenDocuments(), currentIndex: !!index.ready, ...query,
+      }, input);
+      return current() && !input.aborted && result?.kind === "autoInclude" ? result.suggestions : [];
+    } catch (error) {
+      this.indexing?.error?.(`Include search for ${fileId}: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }
   }
 
   private async indexedHost(context: Located, keywords: readonly string[], current: () => boolean) {
