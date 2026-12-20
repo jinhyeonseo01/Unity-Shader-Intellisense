@@ -108,6 +108,21 @@ test("ShaderLab diagnostics, hover and folds work before any pass can compile", 
   ]);
 });
 
+test("ShaderLab accepts a fixed-function Pass color and completes its material property", async () => {
+  const { service: ls } = service();
+  const text = [
+    'Shader "Test/FixedFunction" {',
+    'Properties { _Color ("Color", Color) = (1,1,1,1) }',
+    'SubShader { Lighting Off Pass { Color [_Color] } }',
+    '}',
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  assert.deepEqual((await ls.fileView(SHADER_ID, noProfile))?.diagnostics, []);
+  const position = at(text, 3, "[_Color]");
+  assert.deepEqual((await ls.completion(SHADER_ID, { ...position, col: position.col + 3 }, noProfile))
+    .map(({ label }) => label), ["_Color"]);
+});
+
 test("rename respects shadowing, refuses captures and leaves unproven branches alone", async () => {
   const { service: ls } = service();
   const text = "float Test(float value) {\n    { float value = 1; value += 2; }\n    return value;\n}";

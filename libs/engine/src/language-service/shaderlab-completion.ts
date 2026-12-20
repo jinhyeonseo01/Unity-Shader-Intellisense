@@ -12,7 +12,7 @@ type Frame = { context: Context; tokens: ShaderLabToken[]; owner?: Context };
 const PROGRAMS = ["HLSLPROGRAM", "HLSLINCLUDE", "CGPROGRAM", "CGINCLUDE"];
 const ATTRIBUTES = ["HideInInspector", "NoScaleOffset", "Normal", "HDR", "Gamma", "PerRendererData",
   "MainTexture", "MainColor", "Toggle", "ToggleOff", "Enum", "KeywordEnum", "PowerSlider", "IntRange", "Space", "Header"];
-const PROPERTY_COMMANDS = /^(?:blend|blendop|cull|zwrite|zclip|ztest|colormask|offset|alphatomask|conservative|ref|readmask|writemask|(?:comp|pass|fail|zfail)(?:front|back)?)$/;
+const PROPERTY_COMMANDS = /^(?:blend|blendop|cull|zwrite|zclip|ztest|color|colormask|offset|alphatomask|conservative|ref|readmask|writemask|(?:comp|pass|fail|zfail)(?:front|back)?)$/;
 const URP_SHADERS = "Packages/com.unity.render-pipelines.universal/Shaders/";
 const URP_PASSES = [
   { name: "ForwardLit", lightMode: "UniversalForward", vertex: "LitPassVertex", fragment: "LitPassFragment", include: "LitForwardPass" },
