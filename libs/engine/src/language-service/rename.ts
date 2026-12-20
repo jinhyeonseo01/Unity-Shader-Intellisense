@@ -1,7 +1,7 @@
 import catalog from "../../data/unity-language-catalog.json" with { type: "json" };
 import type { BoundSymbol } from "../bind/binder";
 import { isBuiltinTypeName } from "../hlsl/parser";
-import { lex } from "../lexer/lexer";
+import { fileTokens, lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
 import type { UnitServices } from "../services/services";
@@ -11,6 +11,7 @@ import { intrinsicNames } from "../types/builtins";
 import { directLocation, functionDeclarations, functionKey } from "./source-structure";
 
 const ENTRY_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry", "kernel"]);
+const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),
   ...("class interface namespace template enum using public private protected operator sizeof union this asm " +
     "true false struct typedef cbuffer tbuffer register packoffset vector matrix technique technique10 technique11").split(" ")]);
@@ -65,8 +66,16 @@ export function renameLocations(file: SourceFile, offset: number, primary: UnitS
   const candidates = [primary, ...units.filter((unit) => unit !== primary)];
   for (const unit of candidates) {
     const owner = unit.boundNameAt(file.fileId, decl.start)?.symbol;
-    const sameNameFunction = (item: BoundSymbol) => owner?.kind === "function" && functionKey(owner) === functionKey(item);
-    if (owner && [...unit.unit.bound.symbols.values()].some((item) => item.prototype && sameNameFunction(item))) return null;
+    if (owner?.kind === "function") {
+      const key = functionKey(owner);
+      const overloads = unit.unit.bound.globals.get(owner.name)?.filter((item) => item.kind === "function") ?? [];
+      if (overloads.some((item) => item.prototype && functionKey(item) === key)) return null;
+      const hasAnotherOverload = overloads.some((item) => functionKey(item) !== key);
+      // A variant can change an argument's type while leaving the call and
+      // both overload declarations at the same source positions.
+      if (hasAnotherOverload && [...unit.unit.result.files.values()].some((source) => fileTokens(source)
+        .some((token, i, tokens) => token.kind === "hash" && CONDITIONAL_DIRECTIVES.has(tokens[i + 1]?.text ?? "")))) return null;
+    }
     if (newName !== undefined && newName !== symbol.name && (unit.unit.result.finalMacros.has(newName)
       || unit.unit.result.macroDefinitions.some((macro) => macro.name === newName)
       || [...unit.unit.bound.symbols.values()].some((item) => item.name === newName))) return null;

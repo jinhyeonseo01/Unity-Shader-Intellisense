@@ -132,6 +132,20 @@ test("rename includes a shader's entry pragma and leaves distinct overloads alon
   assert.deepEqual(overload?.locations.map(({ line }) => line), [4, 6]);
 });
 
+test("rename rejects an overload whose call can bind to a different declaration in another variant", async () => {
+  const { service: ls } = service();
+  const text = ['Shader "Test/ProfileRename" { SubShader { Pass {', "HLSLPROGRAM",
+    "#pragma shader_feature_local _ WIDE", "#if defined(WIDE)", "#define INPUT float3", "#else", "#define INPUT float", "#endif",
+    "float Scale(float x) { return x; }", "float3 Scale(float3 x) { return x; }",
+    "float4 Shade() : SV_Target { INPUT value = 0; return Scale(value); }", "ENDHLSL", "} } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const call = at(text, 11, "Scale");
+  assert.equal((await ls.definition(SHADER_ID, call, noProfile))[0]?.line, 9);
+  assert.equal((await ls.definition(SHADER_ID, call, { ...noProfile, keywords: ["WIDE"] }))[0]?.line, 10);
+  assert.equal(await ls.rename(SHADER_ID, at(text, 9, "Scale"), noProfile, "ScaleScalar"), null);
+});
+
 test("call hierarchy groups resolved calls and folds nested conditionals in source order", async () => {
   const { service: ls } = service();
   const text = [
