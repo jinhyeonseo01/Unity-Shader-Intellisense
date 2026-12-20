@@ -4,23 +4,6 @@
 // the names Unity and HLSL document. Patterns are regular expression sources
 // that both grammar engines read the same way.
 
-/**
- * ShaderLab commands whose values follow on the rest of their line
- * (`ZTest NotEqual`, `Offset -1, -1`, `ZWrite [_ZWrite]`).
- */
-export const RENDER_STATE_COMMANDS = ["Cull", "ZClip", "ZTest", "ZWrite", "Offset", "Blend", "BlendOp", "AlphaToMask", "Conservative", "ColorMask"];
-
-/**
- * The commands of a `Stencil { ... }` block. Inside it `Pass` is the stencil
- * operation command (`Pass Keep`), not the SubShader `Pass` block.
- */
-export const STENCIL_COMMANDS = [
-  "Ref",
-  "ReadMask",
-  "WriteMask",
-  ...["Comp", "Pass", "Fail", "ZFail"].flatMap((command) => [command, `${command}Back`, `${command}Front`]),
-];
-
 /** HLSL keywords that declare (the catalog lists control flow and qualifiers). */
 export const HLSL_DECLARATION_KEYWORDS = ["cbuffer", "struct", "typedef", "namespace"];
 

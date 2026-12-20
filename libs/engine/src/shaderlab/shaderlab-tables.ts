@@ -29,9 +29,8 @@ const SINGLE_PROPERTY = [["value"]] as const;
 const BLEND_ARGUMENTS = ["factor", "factor", ",", "factor", "factor"] as const;
 const BLEND_OP_ARGUMENTS = ["operation", ",", "operation"] as const;
 
-// Render state and the fixed-function commands of the Built-in pipeline, valid
-// in a SubShader (for all its passes) and in a Pass.
-const RENDER_STATE: readonly ShaderLabCommand[] = [
+// The lexical grammars color these commands and the values on the rest of their line.
+const INLINE_RENDER_STATE: readonly ShaderLabCommand[] = [
   { name: "Cull", propertyArgumentForms: SINGLE_PROPERTY },
   { name: "ZWrite", propertyArgumentForms: SINGLE_PROPERTY },
   { name: "ZTest", propertyArgumentForms: SINGLE_PROPERTY },
@@ -42,6 +41,11 @@ const RENDER_STATE: readonly ShaderLabCommand[] = [
   { name: "Offset", propertyArgumentForms: [["number", ",", "number"]] },
   { name: "AlphaToMask", propertyArgumentForms: SINGLE_PROPERTY },
   { name: "Conservative", propertyArgumentForms: SINGLE_PROPERTY },
+];
+
+// Render state and fixed-function commands can apply to a Pass or an entire SubShader.
+const RENDER_STATE: readonly ShaderLabCommand[] = [
+  ...INLINE_RENDER_STATE,
   { name: "Stencil", block: "stencil" },
   { name: "Lighting" },
   { name: "Color", propertyArgumentForms: SINGLE_PROPERTY },
@@ -78,6 +82,9 @@ export const SHADERLAB_COMMANDS: Readonly<Record<ShaderLabContext, readonly Shad
   fog: [{ name: "Mode" }, { name: "Color", propertyArgumentForms: SINGLE_PROPERTY }, { name: "Density" }, { name: "Range" }],
   bindChannels: [{ name: "Bind" }],
 };
+
+export const RENDER_STATE_COMMANDS = INLINE_RENDER_STATE.map(({ name }) => name);
+export const STENCIL_COMMANDS = SHADERLAB_COMMANDS.stencil.map(({ name }) => name);
 
 const BY_CONTEXT = new Map(
   (Object.keys(SHADERLAB_COMMANDS) as ShaderLabContext[]).map((context) => [

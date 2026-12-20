@@ -24,6 +24,7 @@
     "./services/symbol-title": "./src/services/symbol-title.ts",
     "./shaderlab/shaderlab-outline": "./src/shaderlab/shaderlab-outline.ts",
     "./shaderlab/shaderlab-parser": "./src/shaderlab/shaderlab-parser.ts",
+    "./shaderlab/shaderlab-tables": "./src/shaderlab/shaderlab-tables.ts",
     "./shaderlab/shaderlab-template": "./src/shaderlab/shaderlab-template.ts",
     "./text/doc-comment": "./src/text/doc-comment.ts",
     "./text/highlight-lexicon": "./src/text/highlight-lexicon.ts",

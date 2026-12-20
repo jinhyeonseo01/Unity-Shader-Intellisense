@@ -13,11 +13,10 @@ import {
   HLSL_RESOURCE_TYPE,
   HLSL_SAMPLER_TYPES,
   HLSL_VECTOR_MATRIX_TYPE,
-  RENDER_STATE_COMMANDS,
-  STENCIL_COMMANDS,
   UNITY_MACRO_NAME,
 } from "@clerin/shader-engine/text/highlight-lexicon";
 import { PROPERTY_TYPES } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { RENDER_STATE_COMMANDS, STENCIL_COMMANDS } from "@clerin/shader-engine/shaderlab/shaderlab-tables";
 import { intrinsicNames } from "@clerin/shader-engine/types/builtins";
 
 type Rule = Record<string, unknown>;
