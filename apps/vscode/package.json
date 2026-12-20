@@ -78,6 +78,13 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.platform.description%"
         },
+        "unityShader.unifiedRayTracingBackend": {
+          "type": "string",
+          "enum": ["compute", "hardware"],
+          "default": "compute",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.unifiedRayTracingBackend.description%"
+        },
         "unityShader.inactiveCode.opacity": {
           "type": "number",
           "default": 0.5,

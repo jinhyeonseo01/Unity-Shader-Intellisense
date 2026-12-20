@@ -5,7 +5,7 @@ import { includeDirectoryEntries } from "../src/language-service/include-complet
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
 import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
-import { COMPUTE_RAYGEN_HEADER } from "../src/unit/unified-ray-tracing";
+import { HARDWARE_RAY_TRACING_PROFILE, UNIFIED_RT_RAYGEN_HEADERS } from "../src/unit/unified-ray-tracing";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
 const SHADER = [
@@ -148,8 +148,12 @@ test("call hierarchy groups resolved calls and folds nested conditionals in sour
 });
 
 test("a unified ray tracing shader uses the compute branch, user source and kernel include in order", async () => {
+  const { compute, hardware } = UNIFIED_RT_RAYGEN_HEADERS;
   const header = "#pragma kernel Main\n[numthreads(1, 1, 1)] void Main() { UserEntry(); }";
-  const { service: ls } = service({ [COMPUTE_RAYGEN_HEADER]: { text: header, context: { kind: "unhosted" } } });
+  const { service: ls } = service({
+    [compute]: { text: header, context: { kind: "unhosted" } },
+    [hardware]: { text: '[shader("raygeneration")] void HardwareMain() { HardwareOnly(); }', context: { kind: "unhosted" } },
+  });
   const id = "Assets/Unified.urtshader";
   const text = [
     "#if defined(UNIFIED_RT_BACKEND_COMPUTE) && defined(SHADER_STAGE_COMPUTE) && !defined(SHADER_STAGE_FRAGMENT)",
@@ -157,7 +161,8 @@ test("a unified ray tracing shader uses the compute branch, user source and kern
   ].join("\n");
   ls.setDocument(id, text, 1);
   const read = await ls.unitFiles(id, noProfile);
-  assert.ok(read?.files.includes(COMPUTE_RAYGEN_HEADER));
+  assert.ok(read?.files.includes(compute));
+  assert.ok(!read?.files.includes(hardware));
   assert.deepEqual(read?.unresolved, []);
   assert.deepEqual(await ls.definition(id, at(text, 6, "UserEntry"), noProfile),
     [{ fileId: id, line: 2, col: 6, length: 9 }]);
@@ -165,6 +170,19 @@ test("a unified ray tracing shader uses the compute branch, user source and kern
   assert.deepEqual(incoming?.edges.map(({ node }) => node.name).sort(), ["Caller", "Main"]);
   const view = await ls.fileView(id, noProfile);
   assert.deepEqual(view?.diagnostics, []);
+  const hardwareProfile = { ...noProfile, keywords: [HARDWARE_RAY_TRACING_PROFILE] };
+  const hardwareRead = await ls.unitFiles(id, hardwareProfile);
+  assert.ok(hardwareRead?.files.includes(hardware));
+  assert.ok(!hardwareRead?.files.includes(compute));
+  const hardwareCalls = await ls.callHierarchy(id, at(text, 4, "HardwareOnly"), hardwareProfile, "incoming");
+  assert.deepEqual(hardwareCalls?.edges.map(({ node }) => node.name), ["HardwareMain"]);
+  assert.deepEqual(await ls.definition(id, at(text, 6, "UserEntry"), noProfile),
+    [{ fileId: id, line: 2, col: 6, length: 9 }]);
+  const edited = text.replace("void HardwareOnly() {}", "\nvoid HardwareOnly() {}");
+  ls.setDocument(id, edited, 2);
+  const after = await ls.callHierarchy(id, at(edited, 5, "HardwareOnly"), hardwareProfile, "incoming");
+  assert.equal(after?.node.selection.line, 5);
+  assert.deepEqual(after?.edges.map(({ node }) => node.name), ["HardwareMain"]);
 });
 
 test("completion recognizes directives, Unity pragmas and declared condition keywords", async () => {

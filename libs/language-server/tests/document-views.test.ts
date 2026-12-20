@@ -244,7 +244,7 @@ test("native ray tracing and unified compute sources are analyzed", async (t) =>
   assert.equal((await at.sent()).length, 3);
   assert.deepEqual(at.diagnostics("Assets/Effect.fx"), []);
   assert.ok(at.diagnostics("Assets/Trace.raytrace")?.some(({ code }) => code === "HLSL_UNRESOLVED"));
-  assert.ok(at.diagnostics("Assets/Unified.urtshader")?.some(({ code }) => code === "URT_COMPUTE_HEADER"));
+  assert.ok(at.diagnostics("Assets/Unified.urtshader")?.some(({ code }) => code === "URT_RAYGEN_HEADER"));
 });
 
 test("a name with no declaration is reported as the setting says", async (t) => {

@@ -5,6 +5,7 @@
 // both; questions about it go to the first.
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { HARDWARE_RAY_TRACING_PROFILE } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentAnalysis, UnityProject } from "../protocol";
 import { diskProjectHost, isSourceFile, ProjectFiles } from "./project-files";
 
@@ -73,8 +74,11 @@ export class ProjectAnalyses {
     const [located] = this.locate(uri);
     if (!located) return null;
     const { shaders, ...context } = located;
-    const host = context.fileId.endsWith(".shader") ? null : await context.service.autoHost(context.fileId, [...shaders], current);
-    return { ...context, profile: { keywords: context.project.rendering.keywords, host } };
+    const program = /\.(?:shader|urtshader|raytrace)$/i.test(context.fileId);
+    const host = program ? null : await context.service.autoHost(context.fileId, [...shaders], current);
+    const keywords = context.fileId.toLowerCase().endsWith(".urtshader") && context.project.unifiedRayTracingBackend === "hardware"
+      ? [...context.project.rendering.keywords, HARDWARE_RAY_TRACING_PROFILE] : context.project.rendering.keywords;
+    return { ...context, profile: { keywords, host } };
   }
 
   /**

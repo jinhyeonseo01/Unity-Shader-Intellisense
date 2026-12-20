@@ -16,7 +16,7 @@ import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, preprocessUnityProgra
 import { finishCooperatively, finishSteps } from "./analysis-steps";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
-import { unifiedComputeSegments } from "./unified-ray-tracing";
+import { unifiedRayTracingBackend, unifiedRayTracingSegments } from "./unified-ray-tracing";
 
 export type WorkspaceAnalyzerOptions = {
   fetchSource: (fileId: string) => Promise<string | null>; // package and workspace sources
@@ -200,16 +200,15 @@ export class WorkspaceAnalyzer {
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
       const { platform, settings, keywords } = profileOf(null);
-      if (fileId.toLowerCase().endsWith(".raytrace")) {
+      const extension = fileId.slice(fileId.lastIndexOf(".") + 1).toLowerCase();
+      if (extension === "raytrace" || extension === "urtshader") {
+        const native = extension === "raytrace";
+        const backend = unifiedRayTracingBackend(tokens);
         const unit = await run(preprocessUnityProgramSteps({
-          segments: [{ file }], minimumTarget: 50, stage: "raytracing", extraDefines: { SHADER_STAGE_RAYTRACING: "1" },
-          editorVersion: this.options.editorVersion, platform, settings, keywords, resolveInclude, loadFile: this.load, incremental,
-        }, !!yieldAnalysis));
-        return unit ? { result: unit.result, passName: null, pass: null } : null;
-      }
-      if (fileId.toLowerCase().endsWith(".urtshader")) {
-        const unit = await run(preprocessUnityProgramSteps({
-          segments: unifiedComputeSegments(file), minimumTarget: 50, stage: "compute", editorVersion: this.options.editorVersion,
+          segments: native ? [{ file }] : unifiedRayTracingSegments(file, backend),
+          minimumTarget: 50, stage: native || backend === "hardware" ? "raytracing" : "compute",
+          extraDefines: native ? { SHADER_STAGE_RAYTRACING: "1" } : undefined,
+          editorVersion: this.options.editorVersion,
           platform, settings, keywords, resolveInclude, loadFile: this.load, incremental,
         }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: null, pass: null } : null;

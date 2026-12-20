@@ -2,6 +2,7 @@
 // and pass whose code it is read in, the platform, and the project settings
 // its keywords come from.
 import { passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
 import type { ShaderContext } from "../protocol";
@@ -12,6 +13,12 @@ export async function shaderContext({ project, service, fileId, profile }: Docum
   if (fileId.endsWith(".shader")) {
     shader = fileId;
     pass = (await service.passAt(fileId, line + 1, profile))?.label ?? null;
+  } else if (fileId.toLowerCase().endsWith(".urtshader")) {
+    shader = fileId;
+    pass = unifiedRayTracingBackend(profile.keywords) === "hardware" ? "RayTracingShader" : "ComputeShader";
+  } else if (fileId.toLowerCase().endsWith(".raytrace")) {
+    shader = fileId;
+    pass = "RayTracingShader";
   } else if (profile.host) {
     // A header is analyzed in a pass of the shader picked to host it; the shader's own pass list names it.
     const { shader: hostShader, pass: hostPass } = profile.host;

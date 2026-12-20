@@ -108,6 +108,8 @@ export type UnityProject = {
   packages: UnityPackage[] | null;
   /** The rendering environment the project sets, which its shaders are analyzed under. */
   rendering: ProjectRendering;
+  /** The selected Unified Ray Tracing program. An absent setting uses compute. */
+  unifiedRayTracingBackend?: "compute" | "hardware";
 };
 
 export type UnityPackage = {

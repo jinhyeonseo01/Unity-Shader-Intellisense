@@ -59,7 +59,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 비활성 줄의 완성·호버·시그니처는 조건 사슬에 나온 선언 키워드를 하나씩, 이어서 둘씩 추가해 같은 Pass의 전처리 결과를 확인한다. 이미 선택된 그룹 옵션을 지키고, 실제로 줄이 켜진 조합만 질의에 사용한다. 진단과 파일 뷰는 현재 분석 프로필을 따른다. 웹 워커에서 받은 호버와 VS Code 호버는 임시로 더한 키워드를 `+`로 표시한다.
 
-워크스페이스의 `.urtshader`는 Unity Core의 컴퓨트 임포터와 같은 순서로 분석한다. 원본 앞의 백엔드 define과 뒤의 커널 include는 별도 소스 구간으로 보관한다. 이 방식으로 원본 위치를 유지하면서 커널 헤더를 일반 include 의존성으로 추적한다.
+워크스페이스의 `.urtshader`는 Unity Core의 컴퓨트 또는 하드웨어 임포터와 같은 순서로 분석한다. 백엔드 define과 raygen include를 원본 앞뒤의 별도 소스 구간으로 보관한다. 백엔드별로 캐시와 의존성을 구분하고 원본 위치를 유지한다. 웹 워크스페이스는 컴퓨트 백엔드를 사용한다. VS Code의 `.raytrace`는 원본 그대로의 별도 DXR 프로그램이며, 두 하드웨어 형식에 같은 DXR 함수·타입 모델을 쓴다.
 
 **언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 서비스를 부른다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 열린 문서는 편집기 버퍼가 우선이다. 닫으면(`removeDocument`) 다음 분석부터 호스트의 원문을 읽는다.
 

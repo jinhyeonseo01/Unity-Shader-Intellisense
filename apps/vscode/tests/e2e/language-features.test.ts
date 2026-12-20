@@ -139,15 +139,26 @@ test("rename, function folding and call hierarchy use the active unit in VS Code
   assert.deepEqual(callers.map(({ from, fromRanges }) => [from.name, fromRanges.length]), [["Entry", 1]]);
 });
 
-test("unified ray tracing shader navigation uses the compute branch and original source positions", async () => {
+test("unified ray tracing settings switch backend and keep original source positions", async () => {
   await activateExtension();
   const uri = projectFile("Assets", "Shaders", "Unified.urtshader");
   await writeText(uri, [
-    "#ifdef UNIFIED_RT_BACKEND_COMPUTE", "float ComputeValue() { return 1; }", "#else",
-    "float HardwareValue() { return 2; }", "#endif", "float Current() { return ComputeValue(); }",
+    "#ifdef UNIFIED_RT_BACKEND_COMPUTE", "uint3 Value() { return uint3(1, 0, 0); }", "#else",
+    "uint3 Value() { return DispatchRaysIndex(); }", "#endif", "uint3 Current() { return Value(); }",
   ].join("\n"));
   const doc = await vscode.workspace.openTextDocument(uri);
-  assert.deepEqual(await definitions(doc, at(doc, "ComputeValue", 1)), [uri.fsPath + ":2"]);
+  const picked = () => definitions(doc, at(doc, "Value();"));
+  const matches = (line: number) => (locations: string[]) => locations[0] === uri.fsPath + ":" + line;
+  assert.deepEqual(await picked(), [uri.fsPath + ":2"]);
+  const settings = vscode.workspace.getConfiguration("unityShader", uri);
+  const previous = settings.inspect<string>("unifiedRayTracingBackend")?.workspaceValue;
+  try {
+    await settings.update("unifiedRayTracingBackend", "hardware", vscode.ConfigurationTarget.Workspace);
+    await waitFor(picked, matches(4), "the hardware backend supplies the definition");
+  } finally {
+    await settings.update("unifiedRayTracingBackend", previous, vscode.ConfigurationTarget.Workspace);
+  }
+  await waitFor(picked, matches(2), "the compute backend is active again");
 });
 
 test("native ray tracing files provide DXR hover and navigation in the installed extension", async () => {

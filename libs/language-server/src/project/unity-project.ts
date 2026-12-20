@@ -82,12 +82,17 @@ export function readEditorVersion(projectRoot: string): string | null {
  * find the editor of the project's version) and `unityShader.platform` (a
  * platform id, or `auto` for the editor's).
  */
-export type ProjectOptions = { editorPath: string | null; platform: string };
+export type ProjectOptions = {
+  editorPath: string | null;
+  platform: string;
+  unifiedRayTracingBackend?: UnityProject["unifiedRayTracingBackend"];
+};
 
 export function readUnityProject(root: string, options: ProjectOptions, host: Host): UnityProject {
   const editorVersion = readEditorVersion(root);
   const editorPath = findUnityEditor(editorVersion, options.editorPath, host);
   const packages = readPackages(root, editorPath, host.platform);
   const rendering = readProjectRendering(root, packages, { setting: options.platform, os: host.platform });
-  return { root, editorVersion, editorPath, packages, rendering };
+  return { root, editorVersion, editorPath, packages, rendering,
+    ...(options.unifiedRayTracingBackend === "hardware" ? { unifiedRayTracingBackend: "hardware" } : {}) };
 }

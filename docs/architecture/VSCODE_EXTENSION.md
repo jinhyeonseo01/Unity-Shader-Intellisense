@@ -165,7 +165,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 엔진은 바뀐 파일에 의존하는 분석과 호스트 후보 목록만 버린다. 이미 읽은 파일과 include를 찾을 때 확인한 경로를 함께 추적한다.
 - 다른 확장자의 include 파일, 작업 폴더 밖의 파일(에디터 폴더, 프로젝트 밖 local 패키지)은 디스크 변경을 보지 못한다.
 - 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)를 분석한다. `.fx`에는 편집기의 HLSL 문법을 적용한다.
-  - `.urtshader`는 Core 임포터의 컴퓨트 템플릿을 따른다. `UNIFIED_RT_BACKEND_COMPUTE`를 정의하고 원본 뒤에 `ComputeRaygenShader.hlsl`을 `#include_with_pragmas`로 붙인다. 생성한 앞뒤 코드는 별도 소스로 유지해 원본 위치와 include 무효화의 기준을 보존한다. 하드웨어 백엔드와 `.raytrace`는 DXR 분석을 도입한 뒤 지원한다.
+  - `.urtshader`는 Core 임포터의 컴퓨트 또는 하드웨어 템플릿을 따른다. 프로젝트 설정 `unityShader.unifiedRayTracingBackend`의 기본값은 `compute`이며 `hardware`를 선택하면 DXR 단위를 분석한다. 백엔드 define, 원본, `#include_with_pragmas`로 읽는 해당 raygen 헤더 순서다. 원본 위치를 보존하며, 백엔드를 분석 키에 넣어 결과와 의존성을 구분한다. 상태 표시줄에는 선택한 Unity 에셋 종류인 `ComputeShader` 또는 `RayTracingShader`를 표시한다.
   - `.raytrace`는 독립된 DXR 단위다. 공통 레이 트레이싱 단계 및 `.raytrace` 임포트에 해당하는 두 define을 켜고, pragma와 include를 일반 Unity 프로그램 경로에서 해석한다. 엔진은 DXR 함수와 광선 레코드, 인라인 레이 쿼리의 반환 타입과 시그니처를 제공한다.
 - 분석은 질문이 올 때, 그리고 진단과 비활성 코드를 보낼 때 한다. 바뀐 파일이 닿는 열린 문서만 다시 분석해 보낸다(§4.4).
 - 같은 Pass와 프로필의 동시 요청은 분석을 공유한다. 문서를 닫거나 편집 뒤 파일 뷰를 만들면 열린 문서와 캐시에서 더 이상 쓰지 않는 원문을 정리한다(`ANALYSIS_AND_INDEX.md` §2).
@@ -320,7 +320,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
     - 진단이 헤더 편집, 호스트 셰이더 편집, 셰이더가 읽는 패키지 파일의 디스크 변경을 따라가기
     - 선언을 못 찾은 이름의 심각도가 `unityShader.diagnostics.unresolved`를 따르기
     - VS Code가 내장 문법 대신 확장의 문법으로 ShaderLab과 프로그램 블록의 HLSL을 칠하기(`_workbench.captureSyntaxTokens`로 내장 문법에 없는 스코프 셋 확인)
-    - 두 레이 트레이싱 확장자가 `hlsl`로 열리는 것을 확인한다. `.urtshader`의 컴퓨트 분기는 엔진 시험과 Core 패키지 표본(`pnpm check:urtshader`)에서 확인한다.
+    - 두 레이 트레이싱 확장자가 `hlsl`로 열린다. e2e에서 백엔드 설정을 바꿔 `.urtshader`의 정의 이동을 대조하고, `.raytrace`의 DXR 호버와 정의 이동을 확인한다. 설치된 샘플은 `pnpm check:urtshader`와 `pnpm check:raytrace`로 검사한다.
     - ShaderLab에서 `{`가 저절로 닫히고, 그 사이 Enter가 들여쓰기
   - 시험마다 확장을 직접 켜므로 앞 시험에 기대지 않는다.
 - 문법 검사(`apps/vscode/scripts/check-grammars.mjs`): build가 쓴 문법 JSON을 VS Code가 쓰는 토큰화기(`vscode-textmate`, `vscode-oniguruma`, 1.91에 든 버전과 같은 9.0.0·1.7.0, 개발 의존성)로 읽는다.

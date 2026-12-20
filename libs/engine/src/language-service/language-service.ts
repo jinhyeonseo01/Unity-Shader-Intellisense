@@ -22,7 +22,7 @@ import { SourceFile } from "../text/source-file";
 import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../unit/package-units";
 import { passKey, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
-import { COMPUTE_RAYGEN_EPILOGUE } from "../unit/unified-ray-tracing";
+import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
 import { workspaceCacheBudget } from "../unit/analysis-cache";
 import { completionsAt, type CompletionItem } from "./completion";
 import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
@@ -356,10 +356,15 @@ export class LanguageService {
       }
       const seen = new Set<string>();
       for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
-      if (units.some(({ unit }) => unit.result.includes.some((include) => include.fromFileId === COMPUTE_RAYGEN_EPILOGUE
-        && (!include.targetFileId || !unit.result.files.has(include.targetFileId))))) {
-        diagnostics.push({ code: "URT_COMPUTE_HEADER", severity: "warning",
-          message: "The Unity Core compute ray generation header could not be loaded.", line: 1, col: 1, endLine: 1, endCol: 1 });
+      if (fileId.toLowerCase().endsWith(".urtshader")) {
+        const backend = unifiedRayTracingBackend(profile.keywords);
+        const epilogue = unifiedRayTracingEpilogueId(backend);
+        if (units.some(({ unit }) => unit.result.includes.some((include) => include.fromFileId === epilogue
+          && (!include.targetFileId || !unit.result.files.has(include.targetFileId))))) {
+          diagnostics.push({ code: "URT_RAYGEN_HEADER", severity: "warning",
+            message: "The Unity Core " + backend + " ray generation header could not be loaded.",
+            line: 1, col: 1, endLine: 1, endCol: 1 });
+        }
       }
       return { view: { ...view, diagnostics }, read };
     }

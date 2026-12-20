@@ -1,6 +1,7 @@
 {
   "unityShader.editorPath.description": "Unity 編輯器的安裝資料夾，也就是包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的資料夾。留空時，會在 Unity Hub 的安裝資料夾中尋找與各專案版本相符的編輯器。",
   "unityShader.platform.description": "分析著色器所用的平台：圖形 API 與建置目標的組合，決定 `SHADER_API_*` 和平台巨集。`auto` 使用 Unity 編輯器繪製所用的圖形 API：專案 Player 設定中此作業系統清單的第一個；若啟用 Auto Graphics API，則為編輯器自行選擇的 API（Windows 自 Unity 6.1 起為 Direct3D 12，之前為 Direct3D 11；macOS 為 Metal；Linux 為 OpenGL Core）。",
+  "unityShader.unifiedRayTracingBackend.description": ".urtshader 檔案的分析後端。`compute` 選擇運算程式，`hardware` 選擇 DXR 程式。",
   "unityShader.inactiveCode.opacity.description": "非作用中程式碼的可見程度，0 為隱藏，1 與作用中程式碼相同。非作用中程式碼是指在目前關鍵字下前置處理器略過的 `#if` 分支，以及巨集展開捨棄的引數。指示詞檢查且目前關鍵字下未定義的巨集名稱也會以同樣方式調暗。",
   "unityShader.inactiveCode.background.description": "以背景色 `unityShader.inactiveCodeBackground` 標示非作用中程式碼，而不是將其調暗。",
   "unityShader.inactiveCodeBackground.description": "開啟設定 `unityShader.inactiveCode.background` 時非作用中程式碼的背景色。",
