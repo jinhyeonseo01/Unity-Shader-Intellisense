@@ -82,12 +82,16 @@ test("contextual completion transports path edits and snippets through the packe
   const uri = projectFile("Assets", "Shaders", "Completion.shader");
   const include = '#include "Features.hlsl"';
   await writeText(uri, [
-    'Shader "Test/Completion" { SubShader { Pass {',
+    'Shader "Test/Completion" { Properties { _Factor ("Factor", Float) = 1 } SubShader { Pass {',
     "    ",
     "HLSLPROGRAM",
     include,
     "float4 frag() : SV_Target { return 0; }",
     "ENDHLSL",
+    "} Pass {",
+    "    Blend 1 [_Factor] [_Factor],",
+    "        [_Factor] One",
+    "    Cull Back [_Factor]",
     "} } }",
   ].join("\n"));
   const shader = await vscode.workspace.openTextDocument(uri);
@@ -102,6 +106,13 @@ test("contextual completion transports path edits and snippets through the packe
   const alpha = pass.find(({ label }) => label === "Blend Alpha");
   assert.ok(alpha?.insertText instanceof vscode.SnippetString);
   assert.equal(alpha.insertText.value, "Blend SrcAlpha OneMinusSrcAlpha");
+  const blend = await completions(at(shader, "[_Factor] One", 0, "[_Fa".length));
+  const factor = blend.find(({ label }) => label === "_Factor");
+  assert.equal(factor?.kind, vscode.CompletionItemKind.Variable);
+  assert.ok(factor?.range instanceof vscode.Range);
+  assert.equal(shader.getText(factor.range), "_Factor");
+  const cull = await completions(at(shader, "Cull Back [_Factor]", 0, "Cull Back [_Fa".length));
+  assert.ok(!cull.some(({ label }) => label === "_Factor"));
 });
 
 test("ShaderLab diagnostics, hover and folding are available without a compiled Pass", async () => {

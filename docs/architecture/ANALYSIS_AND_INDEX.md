@@ -79,6 +79,8 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 시맨틱 후보는 HLSL 파서가 기록한 선언의 콜론과 현재 줄을 대조하며, 진입점 pragma가 알려 주는 스테이지의 후보를 우선한다. 전처리 지시문의 이름·인자는 줄의 문법과 단위의 pragma·함수 선언을 이용한다. include 경로는 호스트의 현재 폴더 자식과 미저장 문서를 합치고 실제 include 해석기로 파일을 확인한다. ShaderLab은 CST 토큰으로 커서가 속한 블록과 인자 자리를 찾으므로 Pass를 분석할 수 없는 상태에서도 답한다. 각 문맥이 지정한 교체 범위와 스니펫은 언어 서버와 웹 워커가 공통으로 전달한다.
 
+ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 블록별 명령 메타데이터와 대조한다. 예를 들어 `Stencil` 블록의 `Pass`는 첫 인자에 속성 참조를 받는다. `Blend`는 선택적 렌더 타깃 번호와 쉼표를 구분해 블렌드 계수가 올 자리를 찾는다. 그 위치에서 `[`를 입력하면 현재 파일의 `Properties` 이름을 제안하고 대괄호 안의 이름만 교체한다.
+
 **진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
 
 ## 3. 키워드 프로파일

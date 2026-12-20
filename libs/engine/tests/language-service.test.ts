@@ -312,6 +312,40 @@ test("ShaderLab completion follows blocks, quotes and property slots before a pa
   assert.ok(!blends.some(({ label }) => label === "Pass ForwardLit"));
 });
 
+test("ShaderLab property completion follows command argument forms in their owning blocks", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const head = 'Shader "Test/PropertyArguments" { Properties { _Value ("Value", Float) = 1 } ';
+  const query = (body: string) => markedCompletion(ls, SHADER_ID, head + body + " }", ++version);
+  for (const body of [
+    "Category { Cull [_Va|lue] SubShader { Pass {} } }",
+    "SubShader { zwrite [_Va|lue] Pass {} }",
+    "SubShader { Pass { Stencil { Pass [_Va|lue] } } }",
+    "SubShader { Pass { Fog { Color [_Va|lue] } } }",
+    "SubShader { Pass { Color [_Va| } }",
+    "SubShader { Pass { Blend [Color][_Va|lue] } }",
+    "SubShader { Pass { Blend 1 [_Source][_Destination],\n [_Va|lue] One } }",
+    "SubShader { Pass { BlendOp 1 Add, [_Va|lue] } }",
+    "SubShader { Pass { Offset -0.5, [_Va|lue] } }",
+    "SubShader { Pass { ColorMask [_Va|lue] 1 } }",
+  ]) {
+    const choices = await query(body);
+    assert.deepEqual(choices.map(({ label, kind, edit }) => [label, kind, edit?.text]), [["_Value", "variable", "_Value"]], body);
+  }
+  for (const body of [
+    "SubShader { Pass [_Va|lue] }",
+    "SubShader { Pass { Cull Back [_Va|lue] } }",
+    "SubShader { Pass { ColorMask RGB [_Va|lue] } }",
+    "SubShader { Pass { Stencil { Pass Replace [_Va|lue] } } }",
+    "SubShader { Pass { Blend Off [_Va|lue] } }",
+    "SubShader { Pass { Blend One Zero [_Va|lue] } }",
+    "SubShader { Pass { Offset -1 [_Va|lue] } }",
+    "SubShader { Pass { ZWrite On\n [_Va|lue] } }",
+  ]) {
+    assert.deepEqual(await query(body), [], body);
+  }
+});
+
 test("HLSL snippets are offered on blank declaration lines with the corresponding macros", async () => {
   const { service: ls } = service();
   const macros = "#define TEXTURE2D(n) Texture2D n\n#define SAMPLER(n) SamplerState n\n"

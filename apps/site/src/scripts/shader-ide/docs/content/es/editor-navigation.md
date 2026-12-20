@@ -38,6 +38,7 @@ Mientras escribes una llamada en un espacio de trabajo, un cuadro sobre el curso
 
 - `Ctrl(Cmd)+F` buscar, `Ctrl(Cmd)+G` ir a la línea, `F1` lista de comandos.
 - En los espacios de trabajo, `Ctrl(Cmd)+Space` abre sugerencias de semánticas de HLSL, rutas de inclusión, argumentos de pragma y valores y etiquetas de ShaderLab. En una línea vacía de un bloque compatible se ofrecen fragmentos de código.
+  En ShaderLab, al escribir `[` en un argumento que admite una referencia a una propiedad, se sugieren los nombres del bloque `Properties` del archivo actual.
 - Zoom: `−` / `100%` / `+` a la derecha de la barra de estado bajo el editor, o `Ctrl(Cmd)`+rueda, `Ctrl(Cmd)+=`, `-`, `0`. El zoom avanza por pasos fijos de 50 % a 200 % (desde 25 % en pantallas estrechas); el número y `Ctrl(Cmd)+0` vuelven al valor predeterminado (100 % en pantallas anchas, 50 % en estrechas).
 - Los bloques `#if` que no se compilan con las palabras clave actuales aparecen atenuados. Elige las palabras clave en [Analizador y palabras clave](?doc=analyzer-keywords).
 

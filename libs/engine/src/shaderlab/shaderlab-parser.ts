@@ -104,6 +104,7 @@ export type ShaderDocument = {
   tokens: ShaderLabToken[];
   errors: ShaderLabError[];
   keywords: Map<number, string>;
+  commandsByStart: Map<number, ShaderLabCommandNode>;
   folds: Array<{ startLine: number; endLine: number }>;
 };
 
@@ -139,7 +140,7 @@ class Parser {
     const { tokens, errors } = lexShaderLab(file.text);
     this.tokens = tokens;
     this.doc = { name: null, properties: [], includes: [], subShaders: [], fallbacks: [], customEditors: [], dependencies: [],
-      programBlocks: [], tokens, errors, keywords: new Map(), folds: [] };
+      programBlocks: [], tokens, errors, keywords: new Map(), commandsByStart: new Map(), folds: [] };
   }
 
   parse(): ShaderDocument {
@@ -492,9 +493,11 @@ class Parser {
   private command(context: ShaderLabContext, keyword: ShaderLabToken): ShaderLabCommandNode {
     this.next();
     const spec = shaderLabCommand(context, keyword.text);
-    if (!spec) this.error(keyword, "Unknown ShaderLab command '" + keyword.text + "'.", "SL_UNKNOWN_COMMAND");
-    else this.doc.keywords.set(keyword.start, spec.name);
     const node: ShaderLabCommandNode = { name: spec?.name ?? keyword.text, line: this.lineOf(keyword), start: keyword.start, end: keyword.end, args: [], block: null };
+    if (spec) {
+      this.doc.keywords.set(keyword.start, spec.name);
+      this.doc.commandsByStart.set(keyword.start, node);
+    } else this.error(keyword, "Unknown ShaderLab command '" + keyword.text + "'.", "SL_UNKNOWN_COMMAND");
     while (true) {
       const t = this.peek();
       if (t.kind === "eof" || this.isPunct(t, "{") || this.isPunct(t, "}") || this.isProgramOpener(t)) break;

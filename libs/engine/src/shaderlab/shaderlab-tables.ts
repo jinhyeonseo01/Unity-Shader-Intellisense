@@ -4,6 +4,8 @@
 // Off`) splits into its commands. Unity reads ShaderLab keywords and values
 // without regard to case (`FallBack`, `Pass replace`, `ZClip false` compile).
 
+import type { CommandArgument } from "./shaderlab-parser";
+
 export type ShaderLabContext =
   | "shader"
   | "category"
@@ -15,25 +17,34 @@ export type ShaderLabContext =
   | "fog"
   | "bindChannels";
 
-/** A keyword in a block: its spelling in Unity's documentation, and the kind of block its `{ }` holds, if any. */
-export type ShaderLabCommand = { name: string; block?: ShaderLabContext };
+type PropertyArgumentSlot = "value" | "number" | "factor" | "operation" | "target" | ",";
+
+export type ShaderLabCommand = {
+  name: string;
+  block?: ShaderLabContext;
+  propertyArgumentForms?: readonly (readonly PropertyArgumentSlot[])[];
+};
+
+const SINGLE_PROPERTY = [["value"]] as const;
+const BLEND_ARGUMENTS = ["factor", "factor", ",", "factor", "factor"] as const;
+const BLEND_OP_ARGUMENTS = ["operation", ",", "operation"] as const;
 
 // Render state and the fixed-function commands of the Built-in pipeline, valid
 // in a SubShader (for all its passes) and in a Pass.
 const RENDER_STATE: readonly ShaderLabCommand[] = [
-  { name: "Cull" },
-  { name: "ZWrite" },
-  { name: "ZTest" },
-  { name: "ZClip" },
-  { name: "Blend" },
-  { name: "BlendOp" },
-  { name: "ColorMask" },
-  { name: "Offset" },
-  { name: "AlphaToMask" },
-  { name: "Conservative" },
+  { name: "Cull", propertyArgumentForms: SINGLE_PROPERTY },
+  { name: "ZWrite", propertyArgumentForms: SINGLE_PROPERTY },
+  { name: "ZTest", propertyArgumentForms: SINGLE_PROPERTY },
+  { name: "ZClip", propertyArgumentForms: SINGLE_PROPERTY },
+  { name: "Blend", propertyArgumentForms: [BLEND_ARGUMENTS, ["target", ...BLEND_ARGUMENTS]] },
+  { name: "BlendOp", propertyArgumentForms: [BLEND_OP_ARGUMENTS, ["target", ...BLEND_OP_ARGUMENTS]] },
+  { name: "ColorMask", propertyArgumentForms: SINGLE_PROPERTY },
+  { name: "Offset", propertyArgumentForms: [["number", ",", "number"]] },
+  { name: "AlphaToMask", propertyArgumentForms: SINGLE_PROPERTY },
+  { name: "Conservative", propertyArgumentForms: SINGLE_PROPERTY },
   { name: "Stencil", block: "stencil" },
   { name: "Lighting" },
-  { name: "Color" },
+  { name: "Color", propertyArgumentForms: SINGLE_PROPERTY },
   { name: "SeparateSpecular" },
   { name: "ColorMaterial" },
   { name: "AlphaTest" },
@@ -60,10 +71,11 @@ export const SHADERLAB_COMMANDS: Readonly<Record<ShaderLabContext, readonly Shad
   subShader: [{ name: "PackageRequirements" }, { name: "Pass" }, { name: "UsePass" }, { name: "GrabPass" }, ...SUBSHADER_SETTINGS],
   // URP writes `LOD` in passes too (post-processing shaders), and Unity compiles them.
   pass: [{ name: "Name" }, { name: "Tags" }, { name: "LOD" }, { name: "PackageRequirements" }, ...RENDER_STATE],
-  stencil: ["Ref", "ReadMask", "WriteMask", "Comp", "Pass", "Fail", "ZFail", "CompFront", "PassFront", "FailFront", "ZFailFront", "CompBack", "PassBack", "FailBack", "ZFailBack"].map((name) => ({ name })),
+  stencil: ["Ref", "ReadMask", "WriteMask", "Comp", "Pass", "Fail", "ZFail", "CompFront", "PassFront", "FailFront", "ZFailFront",
+    "CompBack", "PassBack", "FailBack", "ZFailBack"].map((name) => ({ name, propertyArgumentForms: SINGLE_PROPERTY })),
   material: ["Diffuse", "Ambient", "Specular", "Shininess", "Emission"].map((name) => ({ name })),
   setTexture: ["Combine", "ConstantColor", "Matrix"].map((name) => ({ name })),
-  fog: ["Mode", "Color", "Density", "Range"].map((name) => ({ name })),
+  fog: [{ name: "Mode" }, { name: "Color", propertyArgumentForms: SINGLE_PROPERTY }, { name: "Density" }, { name: "Range" }],
   bindChannels: [{ name: "Bind" }],
 };
 
@@ -89,6 +101,24 @@ const BLEND_OPS = ["Add", "Sub", "RevSub", "Min", "Max", "LogicalClear", "Logica
   "Multiply", "Screen", "Overlay", "Darken", "Lighten", "ColorDodge", "ColorBurn", "HardLight", "SoftLight",
   "Difference", "Exclusion", "HSLHue", "HSLSaturation", "HSLColor", "HSLLuminosity"];
 const STENCIL_OPS = ["Keep", "Zero", "Replace", "IncrSat", "DecrSat", "Invert", "IncrWrap", "DecrWrap"];
+
+/** A property can occupy a value slot once the preceding arguments match a form of the command. */
+export function shaderLabAllowsPropertyReference(command: ShaderLabCommand, preceding: readonly CommandArgument[]): boolean {
+  return command.propertyArgumentForms?.some((form) => {
+    const slot = form[preceding.length];
+    if (!slot || slot === "," || slot === "target") return false;
+    return preceding.every((argument, index) => {
+      const prior = form[index];
+      if (prior === ",") return argument.text === ",";
+      if (prior === "target") return /^\d+$/.test(argument.text);
+      if (prior === "value" || argument.property !== null) return true;
+      if (prior === "number") return /^-?(?:\d+\.?\d*|\.\d+)$/.test(argument.text);
+      const values = prior === "factor" ? BLEND_FACTORS : BLEND_OPS;
+      return values.some((value) => value.toLowerCase() === argument.text.toLowerCase());
+    });
+  }) ?? false;
+}
+
 const VALUES: Record<string, readonly string[]> = {
   cull: ["Off", "Front", "Back"], zwrite: TOGGLES, zclip: TOGGLES, alphatomask: TOGGLES, conservative: TOGGLES,
   lighting: TOGGLES, separatespecular: TOGGLES, ztest: ["Disabled", "Off", ...COMPARISONS], fallback: ["Off"],

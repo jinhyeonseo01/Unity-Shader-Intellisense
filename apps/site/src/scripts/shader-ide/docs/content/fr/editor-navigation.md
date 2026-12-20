@@ -38,6 +38,7 @@ Ouvrez-la avec le bouton **Structure** de la barre de gauche (sur écran étroit
 
 - `Ctrl(Cmd)+F` rechercher, `Ctrl(Cmd)+G` aller à la ligne, `F1` liste des commandes.
 - Dans les espaces de travail, `Ctrl(Cmd)+Space` propose les sémantiques HLSL, les chemins include, les arguments de pragma et les valeurs et balises ShaderLab. Une ligne vide dans un bloc compatible propose aussi des extraits de code.
+  Dans ShaderLab, tapez `[` dans un argument qui accepte une référence de propriété pour afficher les noms du bloc `Properties` du fichier actuel.
 - Zoom : `−` / `100%` / `+` à droite de la barre d'état sous l'éditeur, ou `Ctrl(Cmd)`+molette, `Ctrl(Cmd)+=`, `-`, `0`. Le zoom avance par paliers fixes de 50 % à 200 % (dès 25 % sur écran étroit) ; le nombre et `Ctrl(Cmd)+0` reviennent à la valeur par défaut (100 % sur écran large, 50 % sur écran étroit).
 - Les blocs `#if` qui ne se compilent pas avec les mots-clés actuels sont estompés. Choisissez les mots-clés dans [Analyseur et mots-clés](?doc=analyzer-keywords).
 

@@ -38,6 +38,7 @@ Open it with the **Outline** button on the left rail (on narrow screens, at the 
 
 - `Ctrl(Cmd)+F` find, `Ctrl(Cmd)+G` go to line, `F1` command list.
 - In Workspaces, `Ctrl(Cmd)+Space` opens suggestions for HLSL semantics, include paths, pragma arguments and ShaderLab values and tags. Snippets also appear on blank lines in supported blocks.
+  In ShaderLab, type `[` in an argument that accepts a property reference to see names from the current file’s `Properties` block.
 - Zoom: `−` / `100%` / `+` at the right of the status bar under the editor, or `Ctrl(Cmd)`+wheel, `Ctrl(Cmd)+=`, `-`, `0`. The zoom moves through fixed steps from 50% to 200% (from 25% on narrow screens); the number and `Ctrl(Cmd)+0` go back to the default (100% on wide screens, 50% on narrow ones).
 - `#if` blocks that do not compile with the current keywords are faded. Choose the keywords in [Analyzer and keywords](?doc=analyzer-keywords).
 

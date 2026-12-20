@@ -50,7 +50,7 @@
 | `#include`, `#include_with_pragmas` | 큰따옴표 또는 꺾쇠 안 | 상대 경로, `Assets/`, `Packages/`, 내장 헤더의 논리 경로(04 §4). 현재 폴더의 자식 중 경로에서 입력 중인 부분을 완성한다 |
 | `#pragma ` | 지시문 이름 및 알려진 인자 자리 | 진입 함수, target, GPU 요구 기능, 렌더러, 인스턴싱 옵션과 이 단위의 선언 키워드. `#pragma require`의 콜론 뒤와 `#pragma target`의 숫자 뒤는 키워드 자리다 |
 | `defined(`, `#if ` | 조건 지시문 | 이 단위의 선언 키워드와 주입 매크로 |
-| `[` 렌더 상태 값 | ShaderLab | Properties 이름(07 §5) |
+| 속성 참조를 받는 명령 인자의 `[` | ShaderLab | 현재 파일의 Properties 이름(07 §5) |
 | ShaderLab | ShaderLab CST 위치 | 블록 키워드, 명령, 열거 값, 태그 이름·값, 속성 타입·속성(attribute) |
 | 스니펫 | 빈 줄 | SubShader 안에서 URP Lit의 include를 찾으면 Pass 뼈대(ForwardLit, ShadowCaster, DepthOnly, DepthNormals, Meta), Pass 안에서는 `Blend` 프리셋(알파, 미리 곱한 알파, 더하기, 곱하기). HLSL 선언 자리에서 관련 매크로를 찾으면 `CBUFFER_START(UnityPerMaterial)` 블록과 텍스처·샘플러 쌍. Pass 뼈대는 웹 템플릿과 ShaderLab 출력기를 공유하며, 기본 Lit 입력 헤더를 스니펫 탭으로 바꿀 수 있다 |
 

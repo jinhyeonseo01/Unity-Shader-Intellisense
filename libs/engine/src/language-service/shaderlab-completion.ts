@@ -1,6 +1,6 @@
 import type { ShaderLabToken } from "../shaderlab/shaderlab-lexer";
 import { parseShaderLab, PROPERTY_TYPES } from "../shaderlab/shaderlab-parser";
-import { PASS_TAGS, SHADERLAB_COMMANDS, SUBSHADER_TAGS, shaderLabCommand, shaderLabValues,
+import { PASS_TAGS, SHADERLAB_COMMANDS, SUBSHADER_TAGS, shaderLabAllowsPropertyReference, shaderLabCommand, shaderLabValues,
   type ShaderLabContext } from "../shaderlab/shaderlab-tables";
 import { renderShaderPass } from "../shaderlab/shaderlab-template";
 import type { SourceFile } from "../text/source-file";
@@ -12,7 +12,6 @@ type Frame = { context: Context; tokens: ShaderLabToken[]; owner?: Context };
 const PROGRAMS = ["HLSLPROGRAM", "HLSLINCLUDE", "CGPROGRAM", "CGINCLUDE"];
 const ATTRIBUTES = ["HideInInspector", "NoScaleOffset", "Normal", "HDR", "Gamma", "PerRendererData",
   "MainTexture", "MainColor", "Toggle", "ToggleOff", "Enum", "KeywordEnum", "PowerSlider", "IntRange", "Space", "Header"];
-const PROPERTY_COMMANDS = /^(?:blend|blendop|cull|zwrite|zclip|ztest|color|colormask|offset|alphatomask|conservative|ref|readmask|writemask|(?:comp|pass|fail|zfail)(?:front|back)?)$/;
 const URP_SHADERS = "Packages/com.unity.render-pipelines.universal/Shaders/";
 const URP_PASSES = [
   { name: "ForwardLit", lightMode: "UniversalForward", vertex: "LitPassVertex", fragment: "LitPassFragment", include: "LitForwardPass" },
@@ -114,6 +113,17 @@ export function shaderLabCompletions(file: SourceFile, line: number, col: number
     return [];
   }
   if (context === "root") return tokens.length === 0 ? items(["Shader"]) : [];
+  const bracket = tokens.at(-1);
+  if (bracket?.text === "[") {
+    const commandToken = tokens.filter((token) => doc.commandsByStart.has(token.start)).at(-1);
+    const node = commandToken && doc.commandsByStart.get(commandToken.start);
+    const command = node && shaderLabCommand(context as ShaderLabContext, node.name);
+    const argumentIndex = node?.args.findIndex((arg) => arg.start === bracket.start) ?? -1;
+    if (node && command && argumentIndex >= 0 && shaderLabAllowsPropertyReference(command, node.args.slice(0, argumentIndex))) {
+      return items(doc.properties.map((property) => property.name), "variable");
+    }
+    return [];
+  }
   const lineTokens = tokens.filter((token) => token.start >= startOfLine);
   const commandToken = lineTokens.filter((token) => token.kind === "word"
     && shaderLabCommand(context as ShaderLabContext, token.text)).at(-1);
@@ -121,9 +131,6 @@ export function shaderLabCompletions(file: SourceFile, line: number, col: number
   const command = lineTokens[commandIndex]?.text.toLowerCase();
   if (command) {
     const args = lineTokens.slice(commandIndex + 1);
-    if (args.at(-1)?.text === "[" && PROPERTY_COMMANDS.test(command)) {
-      return items(doc.properties.map((property) => property.name), "variable");
-    }
     const values = shaderLabValues(context as ShaderLabContext, command, args.map((token) => token.text));
     if (values.length) {
       const matching = items(values, "value");

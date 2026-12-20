@@ -16,7 +16,7 @@
 
 ## 3. 명령·값 표
 
-`shaderlab/shaderlab-tables.ts`는 블록별 명령, 값 후보와 호버 설명을 담는다. 파서는 실제 명령과 인자 및 기본값의 소스 범위를 기록하고, 닫힌 ShaderLab 블록의 접기 범위를 낸다. 2f는 알 수 없는 명령, 렌더 상태의 알려진 열거 자리, Properties 기본값 모양을 진단한다. VS Code 호버는 명령에 해당하는 Unity 매뉴얼 링크를 연다.
+`shaderlab/shaderlab-tables.ts`는 블록별 명령, 값 후보, 속성 참조를 받는 인자 형식과 호버 설명을 담는다. 파서는 실제 명령과 인자 및 기본값의 소스 범위를 기록하고, 닫힌 ShaderLab 블록의 접기 범위를 낸다. 2f는 알 수 없는 명령, 렌더 상태의 알려진 열거 자리, Properties 기본값 모양을 진단한다. VS Code 호버는 명령에 해당하는 Unity 매뉴얼 링크를 연다.
 
 ## 4. 번역 단위와의 연결
 
@@ -30,7 +30,7 @@
 | 기능 | 내용 |
 |---|---|
 | 아웃라인·빵부스러기 | `Shader › SubShader › Pass(ForwardLit · UniversalForward) › 함수`. 접기 범위 |
-| ShaderLab 자동 완성 | 블록 키워드, 명령, 열거 값, 태그 이름과 값, 속성 타입과 속성(attribute), `[` 뒤 Properties 이름 |
+| ShaderLab 자동 완성 | 블록 키워드, 명령, 열거 값, 태그 이름과 값, 속성 타입과 속성(attribute), 속성 참조를 받는 인자의 `[` 뒤에 Properties 이름 |
 | 호버 | 명령·태그·속성 설명, 렌더 상태 값의 뜻, `[_Cull]` 참조의 속성 정의 |
 | Properties ↔ HLSL | HLSL의 `_BaseColor`에서 Properties 항목으로 이동, 그 반대로 HLSL 선언으로 이동. 속성 이름 바꾸기가 둘 다 바꾼다. 호버에 표시 이름과 속성(attribute) |
 | 타입 대응 검사 | `Color` ↔ `float4`/`half4`, `Float`·`Range` ↔ 스칼라, `Integer` ↔ `int`, 텍스처 ↔ `TEXTURE2D(_X)`. 텍스처의 `_X_ST`를 `TRANSFORM_TEX`가 쓰는데 선언이 없으면 오류 |
