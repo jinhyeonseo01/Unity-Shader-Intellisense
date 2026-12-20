@@ -2,13 +2,17 @@ import { isPackageFileId } from "@clerin/shader-engine/preprocess/include-resolv
 import { encodeSemanticTokens } from "@clerin/shader-engine/services/semantic-tokens";
 import { inactiveRegionTokens, kindsOfResolvedNames } from "@clerin/shader-engine/services/file-view";
 import { indexFileView, indexGlobalNameKinds, indexRowsOfAllProfiles, profileKey, resolveProfile, workerFileView } from "./index-v6-bridge";
-import { getLiveModelForFile, getTrackedModelFileIds, getTrackedModelVersion, toModelUri } from "./model-registry";
+import { fileViewMatchesSources, getLiveModelForFile, getTrackedModelFileIds, getTrackedModelVersion, toModelUri } from "./model-registry";
 import type { RuntimeState, ViewerAppliedFileView } from "./runtime-state";
 import type { Diagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import { traceRuntime } from "../runtime-trace";
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
+}
+
+export function isCurrentFileView(state: RuntimeState, fileId: string, applied: ViewerAppliedFileView): boolean {
+  return fileViewMatchesSources(state, fileId, applied) && applied.profileKey === profileKey(fileId);
 }
 
 // File views: a file's semantic tokens, inactive ranges
@@ -24,7 +28,7 @@ export function createFileViewController(state: RuntimeState) {
   const inFlight = new Map<string, Promise<ViewerAppliedFileView | null>>();
 
 
-  async function load(fileId: string, docVersion: number, key: string): Promise<ViewerAppliedFileView | null> {
+  async function load(fileId: string, docVersion: number, key: string, workspaceRevision: number): Promise<ViewerAppliedFileView | null> {
     const model = getLiveModelForFile(state, fileId);
     if (!model) return null;
     const started = performance.now();
@@ -52,30 +56,27 @@ export function createFileViewController(state: RuntimeState) {
       diagnostics: diagnostics.length,
       ms: Math.round(performance.now() - started),
     });
-    return { view, inactiveTokens, docVersion, profileKey: key, source, diagnostics };
-  }
-
-  function isCurrent(fileId: string, applied: ViewerAppliedFileView): boolean {
-    return applied.docVersion === getTrackedModelVersion(state, fileId) && applied.profileKey === profileKey(fileId);
+    return { view, inactiveTokens, docVersion, workspaceRevision, profileKey: key, source, diagnostics };
   }
 
   /** The view of (file, its current version, the current profile): stored, in flight, or requested. */
   function ensure(fileId: string): Promise<ViewerAppliedFileView | null> {
     const stored = state.fileViewByFileId.get(fileId);
-    if (stored && isCurrent(fileId, stored)) return Promise.resolve(stored);
+    if (stored && isCurrentFileView(state, fileId, stored)) return Promise.resolve(stored);
     const docVersion = getTrackedModelVersion(state, fileId);
     const key = profileKey(fileId);
-    const flightKey = `${fileId}|${docVersion}|${key}`;
+    const workspaceRevision = state.virtualWorkspace.sourceRevision;
+    const flightKey = `${fileId}|${docVersion}|${key}|${workspaceRevision}`;
     let pending = inFlight.get(flightKey);
     if (!pending) {
-      pending = load(fileId, docVersion, key)
+      pending = load(fileId, docVersion, key, workspaceRevision)
         .catch((error: unknown) => {
           console.warn("[shader-ide] file view failed", { fileId, error });
           return null;
         })
         .then((applied) => {
           inFlight.delete(flightKey);
-          if (applied && isCurrent(fileId, applied)) state.fileViewByFileId.set(fileId, applied);
+          if (applied && isCurrentFileView(state, fileId, applied)) state.fileViewByFileId.set(fileId, applied);
           return applied;
         });
       inFlight.set(flightKey, pending);
@@ -140,9 +141,9 @@ export function createFileViewController(state: RuntimeState) {
     let applied: ViewerAppliedFileView | null = null;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       applied = await ensure(fileId);
-      if (!applied || isCurrent(fileId, applied)) break;
+      if (!applied || isCurrentFileView(state, fileId, applied)) break;
     }
-    if (!applied) return new Uint32Array();
+    if (!applied || !isCurrentFileView(state, fileId, applied)) return new Uint32Array();
     if (state.documentState.currentFileId === fileId) applyDecorations(fileId, applied);
     applyDiagnosticMarkers(state, fileId);
     traceRuntime("monaco", "file-view-applied", {
@@ -171,7 +172,7 @@ export function createFileViewController(state: RuntimeState) {
       return;
     }
     const stored = state.fileViewByFileId.get(fileId);
-    if (stored && isCurrent(fileId, stored)) {
+    if (stored && isCurrentFileView(state, fileId, stored)) {
       applyDecorations(fileId, stored);
       return;
     }
@@ -206,7 +207,7 @@ export function applyDiagnosticMarkers(state: RuntimeState, fileId: string): voi
     return;
   }
   const applied = state.fileViewByFileId.get(fileId);
-  if (!applied || applied.docVersion !== getTrackedModelVersion(state, fileId)) return;
+  if (!applied || !isCurrentFileView(state, fileId, applied)) return;
   const severityOf = (s: string) => (s === "error" ? state.monaco.MarkerSeverity.Error : s === "warning" ? state.monaco.MarkerSeverity.Warning : state.monaco.MarkerSeverity.Info);
   state.monaco.editor.setModelMarkers(model, "shader-ide", applied.diagnostics.map((d) => ({
     severity: severityOf(d.severity), code: d.code, message: d.message,

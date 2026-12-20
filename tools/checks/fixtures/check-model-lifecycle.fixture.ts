@@ -1,6 +1,7 @@
 import { createModelLifecycleController } from "../../../apps/site/src/scripts/shader-ide/bootstrap/model-lifecycle-controller";
 import {
   disposeModelForFile,
+  fileViewMatchesSources,
   getLiveModelForFile,
   getTrackedModelVersion,
   resolveModelFileIdFromUri,
@@ -8,7 +9,7 @@ import {
   tryGetModelFileId,
 } from "../../../apps/site/src/scripts/shader-ide/bootstrap/model-registry";
 import type { RuntimeState } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state";
-import type { MonacoModel } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state-types";
+import type { MonacoModel, ViewerAppliedFileView } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state-types";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -88,6 +89,7 @@ function createState(params?: {
       versionByFileId: new Map<string, number>(),
     },
     virtualWorkspace: {
+      sourceRevision: 0,
       rootPath: "/workspace",
       filesById: new Map(),
       filesByPath: new Map(),
@@ -156,6 +158,14 @@ async function main() {
   assert(liveSnapshot.version === 7, "live snapshot should capture the canonical live model version");
   assert(tryGetModelFileId(lifecycleState, canonicalModel) === canonicalFileId, "definition-navigation entrypoints should still resolve the repaired active file id");
   assert(getTrackedModelVersion(lifecycleState, canonicalFileId) === 7, "precise warm-up should still see the repaired active file version");
+  const applied: ViewerAppliedFileView = {
+    view: { fileId: canonicalFileId, tokens: [], inactive: [], inactiveSpans: [] }, inactiveTokens: [], diagnostics: [],
+    docVersion: 7, workspaceRevision: 0, profileKey: "", source: "analysis",
+  };
+  assert(fileViewMatchesSources(lifecycleState, canonicalFileId, applied), "the original analysis is current");
+  lifecycleState.virtualWorkspace.sourceRevision += 1;
+  assert(!fileViewMatchesSources(lifecycleState, canonicalFileId, applied), "an include edit must expire the file view even if the model is unedited");
+  assert(fileViewMatchesSources(lifecycleState, canonicalFileId, { ...applied, source: "index" }), "an index view stays valid");
 
   const disposeState = createState({
     files: [canonicalFileId],

@@ -243,6 +243,7 @@ function resetVirtualWorkspaceState(workspace: VirtualWorkspaceState): void {
   workspace.collapsedFolderPaths = new Set<string>();
   workspace.filesById = new Map();
   workspace.fileIdByPath = new Map();
+  workspace.sourceRevision += 1;
 }
 
 function ensureVirtualFolderPath(workspace: VirtualWorkspaceState, folderPath: string): boolean {

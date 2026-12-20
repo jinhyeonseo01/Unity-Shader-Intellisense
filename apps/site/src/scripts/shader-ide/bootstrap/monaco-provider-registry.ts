@@ -3,7 +3,8 @@ import type { languages } from "monaco-editor";
 import type { MonacoLike, RuntimeState } from "./runtime-state";
 import type { MonacoModel } from "./runtime-state-types";
 import type { ModelLifecycleController } from "./model-lifecycle-controller";
-import { getModelFileId, getTrackedModelVersion } from "./model-registry";
+import { getModelFileId } from "./model-registry";
+import { isCurrentFileView } from "./file-view-controller";
 import type { StrictNavigationController } from "./strict-navigation-controller";
 import { traceRuntime } from "../runtime-trace";
 import { HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
@@ -103,7 +104,7 @@ export function createMonacoProviderRegistry(
           // An argument that does not survive the macro's expansion in the current
           // view's profile, with the definition in effect.
           const applied = state.fileViewByFileId.get(fileId);
-          const span = applied && applied.docVersion === getTrackedModelVersion(state, fileId)
+          const span = applied && isCurrentFileView(state, fileId, applied)
             ? inactiveSpanAt(applied.view, position.lineNumber, position.column)
             : null;
           const droppedNote = span ? [{ value: `*${droppedArgText(span)}*` }] : [];
@@ -148,8 +149,10 @@ export function createMonacoProviderRegistry(
           const fileId = tryGetModelFileId(model);
           if (!fileId) return { suggestions: [] };
           const version = model.getVersionId();
+          const workspaceRevision = state.virtualWorkspace.sourceRevision;
           const core = await workspaceCompletions(fileId, model.getValue(), position.lineNumber, position.column, context.triggerCharacter);
-          if (core?.length && !token.isCancellationRequested && !model.isDisposed() && model.getVersionId() === version) {
+          if (core?.length && !token.isCancellationRequested && !model.isDisposed() && model.getVersionId() === version
+            && workspaceRevision === state.virtualWorkspace.sourceRevision) {
             const word = model.getWordUntilPosition(position);
             const range = new state.monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
             const K = state.monaco.languages.CompletionItemKind;
@@ -244,7 +247,7 @@ export function createMonacoProviderRegistry(
         provideCodeActions: (model, _range, context) => {
           const fileId = tryGetModelFileId(model);
           const applied = fileId ? state.fileViewByFileId.get(fileId) : undefined;
-          if (!fileId || !applied || applied.docVersion !== getTrackedModelVersion(state, fileId)) return { actions: [], dispose: () => {} };
+          if (!fileId || !applied || !isCurrentFileView(state, fileId, applied)) return { actions: [], dispose: () => {} };
           const actions = context.markers.flatMap((marker) => {
             const d = applied.diagnostics.find((x) => x.code === marker.code && x.line === marker.startLineNumber && x.col === marker.startColumn
               && x.endLine === marker.endLineNumber && x.endCol === marker.endColumn);
