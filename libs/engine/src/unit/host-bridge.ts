@@ -61,7 +61,10 @@ export function buildHostIndex(params: {
 }
 
 export function defaultHost<T extends HostPass>(hosts: readonly T[] | undefined): T | null {
-  if (!hosts || hosts.length === 0) return null;
+  return rankHosts(hosts ?? [])[0] ?? null;
+}
+
+export function rankHosts<T extends HostPass>(hosts: readonly T[]): T[] {
   const score = (h: HostPass) => {
     const rank = analysisHostRank(h.shaderFileId);
     if (rank !== null) return [0, rank, h.passIndex];
@@ -77,5 +80,5 @@ export function defaultHost<T extends HostPass>(hosts: readonly T[] | undefined)
     const sb = score(b);
     for (let i = 0; i < sa.length; i += 1) if (sa[i] !== sb[i]) return sa[i] - sb[i];
     return a.shaderFileId.localeCompare(b.shaderFileId) || a.subShaderIndex - b.subShaderIndex || a.passIndex - b.passIndex;
-  })[0];
+  });
 }

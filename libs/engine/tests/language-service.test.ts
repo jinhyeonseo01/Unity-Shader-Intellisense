@@ -605,6 +605,25 @@ test("requests share a pass and edits keep unrelated units and host choices", as
   assert.equal(await host(), null);
 });
 
+test("a ranked host candidate must still have its named pass and include the header in the requested profile", async () => {
+  const { service: ls } = service();
+  const gated = "Assets/Gated.shader";
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  ls.setDocument(gated, SHADER.replace('#include "Lib.hlsl"', '#if defined(SHADER_API_VULKAN)\n#include "Lib.hlsl"\n#endif'), 1);
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  const validPass = { subShader: 0, pass: 0 };
+  const candidates = [
+    { shader: SHADER_ID, pass: { subShader: 0, pass: 1 } },
+    { shader: gated, pass: validPass },
+    { shader: SHADER_ID, pass: validPass },
+  ];
+  const current = () => true;
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:d3d12"], current), candidates[2]);
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:vulkan-android"], current), candidates[1]);
+  assert.equal(await ls.autoHost(LIB_ID, [gated], current, ["@platform:d3d12"]), null);
+  assert.deepEqual(await ls.autoHost(LIB_ID, [gated], current, ["@platform:vulkan-android"]), candidates[1]);
+});
+
 test("a failed source read can be retried", async () => {
   let attempts = 0;
   const ls = new LanguageService({

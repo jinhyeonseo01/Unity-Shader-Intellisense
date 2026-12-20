@@ -104,7 +104,7 @@ export class PackageUnits {
   private readonly cache: UnitCache<UnitServices>;
   // A view can outlive its cache entry while it waits for the other passes.
   private readonly paths = new WeakMap<UnitServices, ReadonlySet<string>>();
-  // Files of each host pass unit under no keywords, by `shader|subShader.pass`.
+  // Files of each host pass unit under a given profile.
   private readonly passFiles: UnitCache<string[]>;
 
   constructor(analyzer: WorkspaceAnalyzer, options: { maxEntries?: number; analysisBytes?: number; hostBytes?: number } = {}) {
@@ -149,23 +149,39 @@ export class PackageUnits {
 
   /** Program passes of a .shader (each is its own translation unit). */
   async passes(fileId: string): Promise<PassRef[]> {
-    const text = await this.analyzer.sourceText(fileId);
-    if (text === null) return [];
-    return parseShaderLab(new SourceFile(fileId, text)).subShaders.flatMap((sub) =>
+    const file = await this.analyzer.sourceFile(fileId);
+    if (!file) return [];
+    return parseShaderLab(file).subShaders.flatMap((sub) =>
       sub.passes.flatMap((pass) => (pass.program
         ? [{ subShader: sub.index, pass: pass.index, startLine: pass.program.startLine, endLine: pass.program.endLine }]
         : [])));
   }
 
+  private filesInPass(shader: string, pass: PassId, keywords: readonly string[], current: () => boolean): Promise<string[] | null> {
+    const key = `${shader}|${passKey(pass)}|${keywords.join(",")}`;
+    return this.passFiles.get(key, shader, (dependencies, cancelled) =>
+      this.analyzer.unitFiles(shader, { keywords: [...keywords], pass, dependencies, cancelled }), current);
+  }
+
+  async firstIncludingHost(fileId: string, candidates: readonly { shader: string; pass: PassId }[],
+    keywords: readonly string[], current: () => boolean,
+  ): Promise<AnalysisHost | null> {
+    for (const { shader, pass } of candidates) {
+      if (!current()) return null;
+      // A stale pass index must not fall through to another pass in the shader.
+      if (!(await this.passes(shader)).some((candidate) => passKey(candidate) === passKey(pass))) continue;
+      if ((await this.filesInPass(shader, pass, keywords, current))?.includes(fileId) && current()) return { shader, pass };
+    }
+    return null;
+  }
+
   /**
-   * Passes of `shader` whose unit includes the header, in source order. Which
-   * files a pass includes is read under no keywords, as the index build reads
-   * it to pick a header's default host.
+   * Passes of `shader` whose unit includes the header, in source order.
+   * The web viewer uses the index's default profile when it omits keywords.
    */
-  async hostPasses(fileId: string, shader: string, current = keepAnalysis): Promise<HostPassChoice[]> {
-    const text = await this.analyzer.sourceText(shader);
-    if (text === null) return [];
-    const file = new SourceFile(shader, text);
+  async hostPasses(fileId: string, shader: string, current = keepAnalysis, keywords: readonly string[] = []): Promise<HostPassChoice[]> {
+    const file = await this.analyzer.sourceFile(shader);
+    if (!file) return [];
     const structure = parseShaderLab(file);
     const outline = new Map(shaderStructureOutline(file, structure).map((row) => [row.symbolId, row]));
     const choices: HostPassChoice[] = [];
@@ -173,9 +189,7 @@ export class PackageUnits {
       for (const pass of sub.passes) {
         if (!current()) return [];
         if (!pass.program) continue;
-        const key = `${shader}|${sub.index}.${pass.index}`;
-        const included = await this.passFiles.get(key, shader, (dependencies, cancelled) =>
-          this.analyzer.unitFiles(shader, { keywords: [], pass: { subShader: sub.index, pass: pass.index }, dependencies, cancelled }), current);
+        const included = await this.filesInPass(shader, { subShader: sub.index, pass: pass.index }, keywords, current);
         if (!included?.includes(fileId)) continue;
         const row = outline.get(`${shader}#pass:${sub.index}.${pass.index}`);
         const name = row?.name ?? pass.name ?? `Pass ${pass.index}`;

@@ -8,10 +8,12 @@ import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser
 import type { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
+import { isShaderHeader } from "../project/project-files";
 
 export type ProjectIndexUnit = {
   fileId: string;
   pass: PassId | null;
+  passName: string | null;
   files: ReadonlyMap<string, UnitFileIndex>;
   includes: PreprocessResult["includes"];
   dependencies: ReadonlySet<string>;
@@ -52,11 +54,7 @@ type IndexInput = {
   progress?: (done: number, total: number) => void;
 };
 
-function isHeader(fileId: string): boolean {
-  return /\.(?:hlsl|hlsli|cginc)$/i.test(fileId);
-}
-
-function unitKey(fileId: string, pass: PassId | null): string {
+export function unitKey(fileId: string, pass: PassId | null): string {
   return JSON.stringify([fileId, pass?.subShader ?? null, pass?.pass ?? null]);
 }
 
@@ -156,7 +154,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const hostedHeaders = new Set<string>();
   const remember = (unit: ProjectIndexUnit, program: boolean) => {
     units.push(unit);
-    if (program) for (const id of unit.files.keys()) if (isHeader(id)) hostedHeaders.add(id);
+    if (program) for (const id of unit.files.keys()) if (isShaderHeader(id)) hostedHeaders.add(id);
   };
   const analyze = async (file: SourceFile, pass: PassId | null, program: boolean) => {
     if (!current()) return;
@@ -180,7 +178,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     }
     const macroNames = new Set(read.macroUses.filter(({ definition }) => !definition || definition.predefined).map(({ name }) => name));
     for (const { name, definition } of read.macroBodyUses) if (definition?.predefined) macroNames.add(name);
-    remember({ fileId: file.fileId, pass, files, includes: read.includes, dependencies, macroNames }, program);
+    remember({ fileId: file.fileId, pass, passName: result.passName, files, includes: read.includes, dependencies, macroNames }, program);
   };
 
   // A header reached by a Unity program keeps its actual bindings there.
@@ -190,7 +188,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   input.progress?.(0, sources.size);
   for (const file of sources.values()) {
     if (!current()) return null;
-    if (isHeader(file.fileId)) continue;
+    if (isShaderHeader(file.fileId)) continue;
     if (!file.fileId.toLowerCase().endsWith(".shader")) {
       await analyze(file, null, true);
       advance();
@@ -206,7 +204,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   }
   for (const file of sources.values()) {
     if (!current()) return null;
-    if (!isHeader(file.fileId)) continue;
+    if (!isShaderHeader(file.fileId)) continue;
     if (!hostedHeaders.has(file.fileId)) await analyze(file, null, false);
     advance();
   }

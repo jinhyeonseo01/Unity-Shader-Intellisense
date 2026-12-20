@@ -188,8 +188,8 @@ export class StatusItems implements Disposable {
     // Plain text: values are file names and pass names, which Markdown could misread.
     this.context.tooltip = [
       shader === null
-        ? l10n.t("No open shader includes this file: it is analyzed alone.")
-        : ownShader ? l10n.t("Shader: {0}", shader) : l10n.t("Shader: {0} (the open shader that includes this file)", shader),
+        ? l10n.t("No shader pass includes this file in the current context. It is analyzed alone.")
+        : ownShader ? l10n.t("Shader: {0}", shader) : l10n.t("Shader: {0} (the shader that includes this file)", shader),
       pass && (ownShader ? l10n.t("Pass: {0} (at the cursor)", pass) : l10n.t("Pass: {0}", pass)),
       cursor,
       platform.source === "setting"

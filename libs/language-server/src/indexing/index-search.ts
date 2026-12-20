@@ -1,21 +1,41 @@
 import type { FileLocation, ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
 import { parseKeywordGroups } from "@clerin/shader-engine/profile/build-profile";
-import { effectiveKeywords, readPragmaFacts, splitProfileKeywords } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
+import { effectiveKeywords, readPragmaFacts, splitProfileKeywords, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import { projectKeywords } from "../project/project-keywords";
 import type { UnityProject } from "../protocol";
-import type { ProjectIndex, ProjectIndexUnit } from "./project-index";
+import { unitKey, type ProjectIndex, type ProjectIndexUnit } from "./project-index";
 
 export type IndexQuery =
   | { kind: "symbols"; name: string }
+  | { kind: "hosts"; fileId: string }
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };
 
 type IndexedSymbol = FileLocation & { name: string; kind: string };
+export type IndexedHost = { shader: string; pass: PassId };
 
 export type IndexQueryResult =
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
+  | { kind: "hosts"; candidates: IndexedHost[] }
   | { kind: "references"; locations: FileLocation[]; checkedUnits: number; totalUnits: number; incomplete: boolean };
+
+function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolean): IndexQueryResult {
+  const units = index.includedBy.get(fileId);
+  const hosts: HostPass[] = [];
+  if (units?.size) {
+    for (const unit of index.units) {
+      if (!current()) break;
+      if (!unit.pass || !units.has(unitKey(unit.fileId, unit.pass)) || !unit.files.has(fileId)) continue;
+      hosts.push({ shaderFileId: unit.fileId, subShaderIndex: unit.pass.subShader, passIndex: unit.pass.pass,
+        passName: unit.passName, fileCount: unit.files.size - 1 });
+    }
+  }
+  return { kind: "hosts", candidates: rankHosts(hosts).map((host) => ({
+    shader: host.shaderFileId, pass: { subShader: host.subShaderIndex, pass: host.passIndex },
+  })) };
+}
 
 function workspaceSymbols(index: ProjectIndex, name: string, current: () => boolean): IndexQueryResult {
   const symbols = new Map<string, IndexedSymbol>();
@@ -153,5 +173,7 @@ async function projectReferences(index: ProjectIndex, project: UnityProject, pla
 export async function searchIndex(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: IndexQuery,
   current: () => boolean,
 ): Promise<IndexQueryResult> {
-  return query.kind === "symbols" ? workspaceSymbols(index, query.name, current) : projectReferences(index, project, platform, query, current);
+  if (query.kind === "hosts") return indexedHosts(index, query.fileId, current);
+  if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
+  return projectReferences(index, project, platform, query, current);
 }

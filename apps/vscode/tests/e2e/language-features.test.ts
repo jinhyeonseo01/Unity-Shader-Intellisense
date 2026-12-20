@@ -136,9 +136,17 @@ test("the installed extension searches closed variant references and workspace s
     const symbols = () => vscode.commands.executeCommand<vscode.SymbolInformation[]>("vscode.executeWorkspaceSymbolProvider", "ProjectRefExact");
     const rows = await waitFor(symbols, (rows) => rows.length === 2, "workspace symbols include both declarations");
     assert.deepEqual(rows.map(({ location }) => location.range.start.line).sort(), [0, 1]);
-    const locations = await vscode.commands.executeCommand<vscode.Location[]>(
-      "vscode.executeReferenceProvider", library, at(editor.document, "ProjectRefExact"));
-    assert.deepEqual(where(locations).filter((loc) => loc.startsWith(closed.fsPath)), [`${closed.fsPath}:7`]);
+    const findReferences = async () => {
+      const locations = await vscode.commands.executeCommand<vscode.Location[]>(
+        "vscode.executeReferenceProvider", library, at(editor.document, "ProjectRefExact"));
+      return {
+        closedReferences: where(locations).filter((loc) => loc.startsWith(closed.fsPath)),
+        scope: (await vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems")).search,
+      };
+    };
+    const { closedReferences } = await waitFor(findReferences, (result) => result.closedReferences.length > 0,
+      "the reference provider returns the closed variant after the project files settle");
+    assert.deepEqual(closedReferences, [`${closed.fsPath}:7`]);
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     await Promise.allSettled([vscode.workspace.fs.delete(library), vscode.workspace.fs.delete(closed)]);

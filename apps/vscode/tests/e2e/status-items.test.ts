@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import * as vscode from "vscode";
 import type { ShownStatus } from "../../src/status-items";
+import type { ServerStatus } from "@clerin/shader-language-server/protocol";
 import { activateExtension, EXTENSION_ID, featuresHeader, featuresShader, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
@@ -34,7 +35,7 @@ test("the status items follow the active file and the pass at the cursor, and wa
 
   // The header is analyzed in the pass the index's rule picks in the open shader.
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(featuresHeader()));
-  status = await waitFor(shown, (s) => s.context?.tooltip.startsWith("Shader: Assets/Shaders/Features.shader (the open shader") === true, "the context follows the active editor");
+  status = await waitFor(shown, (s) => s.context?.tooltip.startsWith("Shader: Assets/Shaders/Features.shader (the shader that includes this file)") === true, "the context follows the active editor");
   assert.equal(status.context?.text, `Features.shader › ForwardLit · ${editorPlatform}`);
 
   const quality = projectFile("ProjectSettings", "QualitySettings.asset");
@@ -47,6 +48,48 @@ test("the status items follow the active file and the pass at the cursor, and wa
     await vscode.workspace.fs.delete(quality);
   }
   await waitFor(shown, (s) => !s.project.detail.includes(notText), "the warning goes once the file is gone");
+});
+
+test("a header follows ranked closed shader hosts and refreshes diagnostics after disk changes", async () => {
+  await activateExtension();
+  const header = projectFile("Assets", "Shaders", "ClosedHostHeader.hlsl");
+  const preferred = projectFile("Assets", "Shaders", "ClosedPreferred.shader");
+  const backup = projectFile("Assets", "Shaders", "ClosedBackup.shader");
+  const moved = projectFile("Assets", "Shaders", "ClosedMoved.shader");
+  const include = '#include "ClosedHostHeader.hlsl"';
+  const shader = (pass: string, body: string) =>
+    [`Shader "Test/${pass}" { SubShader { Pass { Name "${pass}"`, "HLSLPROGRAM", body, "ENDHLSL", "} } }"].join("\n");
+  const original = shader("ForwardHost", `#define HOST_SCALE 1\n${include}`);
+  const headerStatus = async () => ({
+    context: (await shown()).context?.text,
+    unresolved: vscode.languages.getDiagnostics(header).some((diagnostic) => diagnostic.code === "HLSL_UNRESOLVED"),
+  });
+  const verify = (text: string, unresolved: boolean) => waitFor(headerStatus,
+    (status) => status.context === `${text} · ${editorPlatform}` && status.unresolved === unresolved,
+    `the header names ${text} and its diagnostics follow that pass`);
+  try {
+    await writeText(header, "float HostValue() { return HOST_SCALE; }\n");
+    await writeText(preferred, original);
+    await writeText(backup, shader("ShadowCaster", include));
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(header));
+    await verify("ClosedPreferred.shader › ForwardHost", false);
+    const { documents } = await vscode.commands.executeCommand<ServerStatus>("unityShader.serverStatus");
+    assert.ok(documents.every(({ uri }) => ![preferred, backup].some((closed) => closed.toString() === uri)));
+
+    await writeText(preferred, shader("ForwardHost", `#if 0\n${include}\n#endif`));
+    await verify("ClosedBackup.shader › ShadowCaster", true);
+    await writeText(preferred, original);
+    await verify("ClosedPreferred.shader › ForwardHost", false);
+    await vscode.workspace.fs.rename(preferred, moved);
+    await verify("ClosedMoved.shader › ForwardHost", false);
+    await vscode.workspace.fs.delete(moved);
+    await verify("ClosedBackup.shader › ShadowCaster", true);
+    await vscode.workspace.fs.delete(backup);
+    await verify("No host shader", true);
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await Promise.allSettled([header, preferred, backup, moved].map((uri) => vscode.workspace.fs.delete(uri)));
+  }
 });
 
 test("the platform is the one unityShader.platform names, any the engine measured", async () => {

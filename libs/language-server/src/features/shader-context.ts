@@ -10,7 +10,7 @@ import type { ShaderContext } from "../protocol";
 export async function shaderContext({ project, service, fileId, profile }: DocumentContext, line: number, current = () => true): Promise<ShaderContext> {
   let shader: string | null = null;
   let pass: string | null = null;
-  if (fileId.endsWith(".shader")) {
+  if (fileId.toLowerCase().endsWith(".shader")) {
     shader = fileId;
     pass = (await service.passAt(fileId, line + 1, profile))?.label ?? null;
   } else if (fileId.toLowerCase().endsWith(".urtshader")) {
@@ -20,7 +20,7 @@ export async function shaderContext({ project, service, fileId, profile }: Docum
     shader = fileId;
     pass = "RayTracingShader";
   } else if (profile.host) {
-    // A header is analyzed in a pass of the shader picked to host it; the shader's own pass list names it.
+    // The host shader's own pass list supplies the display label.
     const { shader: hostShader, pass: hostPass } = profile.host;
     shader = hostShader;
     const host = await service.analysisHost(hostShader, { keywords: profile.keywords, host: null });

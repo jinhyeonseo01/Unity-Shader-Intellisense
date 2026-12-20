@@ -445,10 +445,10 @@ export class LanguageService {
    */
   async analysisHost(fileId: string, profile: QueryProfile): Promise<AnalysisHostAnswer | false> {
     await this.host.ready();
-    if (fileId.endsWith(".shader")) {
-      const text = await this.analyzer.sourceText(fileId);
-      if (text === null) return false;
-      const { choices, auto, active } = shaderViewPass(new SourceFile(fileId, text), viewOf(fileId, profile));
+    if (fileId.toLowerCase().endsWith(".shader")) {
+      const file = await this.analyzer.sourceFile(fileId);
+      if (!file) return false;
+      const { choices, auto, active } = shaderViewPass(file, viewOf(fileId, profile));
       return choices.length ? { indexShader: fileId, shader: fileId, choices, auto, active } : false;
     }
     if (this.documents.has(fileId)) return false;
@@ -472,29 +472,36 @@ export class LanguageService {
    * file, and for a shader with no program pass.
    */
   async passAt(fileId: string, line: number, profile: QueryProfile): Promise<HostChoice | null> {
-    if (!fileId.endsWith(".shader")) return null;
+    if (!fileId.toLowerCase().endsWith(".shader")) return null;
     await this.host.ready();
-    const text = await this.analyzer.sourceText(fileId);
-    if (text === null) return null;
-    const file = new SourceFile(fileId, text);
+    const file = await this.analyzer.sourceFile(fileId);
+    if (!file) return null;
     const owner = lineOwner(file, line, viewOf(fileId, profile));
     return shaderViewPass(file, null).choices.find((choice) => passKey(choice) === owner) ?? null;
   }
 
   /**
    * The host pass of a header among the passes of `shaders` that include it
-   * (read under no keywords), by the index's rule (`autoHostPass`); null when
+   * under the requested profile, by the index's rule (`autoHostPass`); null when
    * none does. An editor without an index picks among the shaders it has open.
    */
-  async autoHost(fileId: string, shaders: readonly string[], current = () => true): Promise<AnalysisHost | null> {
+  async autoHost(fileId: string, shaders: readonly string[], current = () => true, keywords: readonly string[] = []): Promise<AnalysisHost | null> {
     await this.host.ready();
     const candidates = [];
+    const profile = normalized(keywords);
     for (const shader of shaders) {
       if (!current()) return null;
-      candidates.push({ shader, choices: await this.packageUnits.hostPasses(fileId, shader, current) });
+      candidates.push({ shader, choices: await this.packageUnits.hostPasses(fileId, shader, current, profile) });
     }
     const picked = autoHostAmong(candidates);
     return picked ? { shader: picked.shader, pass: { subShader: picked.choice.subShader, pass: picked.choice.pass } } : null;
+  }
+
+  async confirmHost(fileId: string, candidates: readonly { shader: string; pass: PassId }[],
+    keywords: readonly string[], current: () => boolean,
+  ): Promise<AnalysisHost | null> {
+    await this.host.ready();
+    return this.packageUnits.firstIncludingHost(fileId, candidates, normalized(keywords), current);
   }
 
   // ---- units ----

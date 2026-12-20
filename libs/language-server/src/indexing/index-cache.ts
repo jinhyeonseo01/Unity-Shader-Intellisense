@@ -5,7 +5,7 @@ import { deserialize, serialize } from "node:v8";
 import type { IndexJob } from "./index-job";
 import type { ProjectIndex } from "./project-index";
 
-const SCHEMA = 2;
+const SCHEMA = 3;
 const DIGEST_BYTES = 32;
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
 

@@ -76,7 +76,7 @@ export type ShaderContext = {
   };
   /**
    * The .shader the document is analyzed in, as a file id: the document
-   * itself, the open shader picked to host a header, or null for a header
+   * itself, the shader picked to host a header, or null for a header
    * analyzed alone.
    */
   shader: string | null;

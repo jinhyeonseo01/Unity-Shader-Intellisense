@@ -33,6 +33,7 @@ export class DocumentViews {
   // Files changed since the views were last made, each with whether it came
   // or went (`ProjectAnalyses.reachedBy`).
   private readonly changes = new Map<string, boolean>();
+  private readonly hostChanges = new Set<string>();
   // Every open document is to be made again: the projects were read again.
   private everyDocument = false;
   private generation = 0;
@@ -74,6 +75,14 @@ export class DocumentViews {
     this.schedule();
   }
 
+  /** A current index can give these open headers a different host pass. */
+  hostsChanged(uris: readonly string[]): void {
+    if (!uris.length) return;
+    this.generation++;
+    for (const uri of uris) this.hostChanges.add(uri);
+    this.schedule();
+  }
+
   /** Resolves when every change so far has its views sent. */
   async settled(): Promise<void> {
     while (this.timer !== undefined || this.running) {
@@ -93,15 +102,17 @@ export class DocumentViews {
 
   private async makeViews(): Promise<void> {
     const pending = new Set<string>();
-    while (this.changes.size > 0 || this.everyDocument || pending.size > 0) {
+    while (this.changes.size > 0 || this.hostChanges.size > 0 || this.everyDocument || pending.size > 0) {
       const generation = this.generation;
       const changes = [...this.changes];
+      const hosts = [...this.hostChanges];
       const every = this.everyDocument;
       this.changes.clear();
+      this.hostChanges.clear();
       this.everyDocument = false;
       try {
         const analyses = await this.analyses();
-        const targets = new Set(pending);
+        const targets = new Set([...pending, ...hosts]);
         pending.clear();
         if (every) for (const { uri } of this.documents.all()) targets.add(uri);
         for (const [uri, presence] of changes) {

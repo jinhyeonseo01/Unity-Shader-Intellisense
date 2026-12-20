@@ -151,7 +151,12 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
     const building = currentProjects().then((list) => {
       const built = new ProjectAnalyses(list, process.platform, undefined, {
         runner: new IndexWorker(path.join(__dirname, "index-worker.js"), indexStoragePath),
-        status: (status) => void connection.sendNotification(INDEX_STATUS_NOTIFICATION, status),
+        status: (status) => {
+          void connection.sendNotification(INDEX_STATUS_NOTIFICATION, status);
+          if (status.state !== "ready" || analyses !== building) return;
+          views?.hostsChanged(documents.all().flatMap(({ uri }) =>
+            built.hasIndexedHostContext(uri, status.projectRoot) ? [uri] : []));
+        },
         error: (message) => connection.console.error(message),
       });
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
