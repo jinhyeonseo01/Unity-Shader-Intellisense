@@ -102,6 +102,11 @@ export class LanguageService {
 
   // ---- documents ----
 
+  /** A snapshot of the current buffers, keyed by the host's logical file ids. */
+  snapshotOpenDocuments(): ReadonlyMap<string, string> {
+    return new Map([...this.documents].map(([fileId, { text }]) => [fileId, text]));
+  }
+
   /** Open or change a document. A call with the version the document already has changes nothing. */
   setDocument(fileId: string, text: string, version: number): void {
     if (this.documents.get(fileId)?.version === version) return;

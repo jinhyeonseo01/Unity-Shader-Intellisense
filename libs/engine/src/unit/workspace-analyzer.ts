@@ -177,7 +177,8 @@ export class WorkspaceAnalyzer {
       } });
       const incremental = prefixCache && { cache: prefixCache, probeInclude };
       const run = <T>(steps: Generator<void, T>) => yieldAnalysis ? finishCooperatively(steps, yieldAnalysis, obsolete) : finishSteps(steps);
-      if (fileId.endsWith(".shader")) {
+      const extension = fileId.slice(fileId.lastIndexOf(".") + 1).toLowerCase();
+      if (extension === "shader") {
         const structure = parseShaderLab(file);
         let target: { sub: number; pass: number; name: string | null } | null = null;
         for (const sub of structure.subShaders) {
@@ -200,7 +201,6 @@ export class WorkspaceAnalyzer {
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
       const { platform, settings, keywords } = profileOf(null);
-      const extension = fileId.slice(fileId.lastIndexOf(".") + 1).toLowerCase();
       if (extension === "raytrace" || extension === "urtshader") {
         const native = extension === "raytrace";
         const backend = unifiedRayTracingBackend(tokens);

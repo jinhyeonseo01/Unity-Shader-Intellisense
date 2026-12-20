@@ -59,6 +59,21 @@ export class ProjectFiles {
     }
   }
 
+  /** Shader sources under Unity's resolved roots, in logical path order. */
+  async sourceFileIds(current: () => boolean): Promise<string[]> {
+    const pending = this.roots.map(({ id }) => id);
+    const files: string[] = [];
+    while (pending.length && current()) {
+      const directory = pending.pop()!;
+      for (const entry of await this.listDirectory(directory)) {
+        const id = `${directory}/${entry.name}`;
+        if (entry.directory) pending.push(id);
+        else if (isSourceFile(id)) files.push(id);
+      }
+    }
+    return files.sort();
+  }
+
   /** The file id of a disk path; null when no root folder holds it. */
   fileIdOf(filePath: string): string | null {
     for (const root of this.roots) {

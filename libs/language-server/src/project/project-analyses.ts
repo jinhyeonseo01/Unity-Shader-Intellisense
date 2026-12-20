@@ -3,9 +3,11 @@
 // project, so two projects' `Assets/...` are different files. A file two
 // projects hold (a local package both use) is a document and a changed file in
 // both; questions about it go to the first.
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { HARDWARE_RAY_TRACING_PROFILE } from "@clerin/shader-engine/unit/unified-ray-tracing";
+import { buildProjectIndex, type ProjectIndex } from "../indexing/project-index";
 import type { DocumentAnalysis, UnityProject } from "../protocol";
 import { diskProjectHost, isSourceFile, ProjectFiles } from "./project-files";
 
@@ -26,6 +28,12 @@ export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
 
 export const DEFAULT_SERVER_CACHE_BYTES = 4 * 1024 ** 3;
+
+function projectKeywords(project: UnityProject, fileId: string): string[] {
+  const keywords = project.rendering.keywords;
+  return fileId.toLowerCase().endsWith(".urtshader") && project.unifiedRayTracingBackend === "hardware"
+    ? [...keywords, HARDWARE_RAY_TRACING_PROFILE] : keywords;
+}
 
 export class ProjectAnalyses {
   private readonly projects: Project[];
@@ -76,9 +84,27 @@ export class ProjectAnalyses {
     const { shaders, ...context } = located;
     const program = /\.(?:shader|urtshader|raytrace)$/i.test(context.fileId);
     const host = program ? null : await context.service.autoHost(context.fileId, [...shaders], current);
-    const keywords = context.fileId.toLowerCase().endsWith(".urtshader") && context.project.unifiedRayTracingBackend === "hardware"
-      ? [...context.project.rendering.keywords, HARDWARE_RAY_TRACING_PROFILE] : context.project.rendering.keywords;
-    return { ...context, profile: { keywords, host } };
+    return { ...context, profile: { keywords: projectKeywords(context.project, context.fileId), host } };
+  }
+
+  /** Read a full index for an explicitly selected project, including its closed sources. */
+  async projectIndex(projectRoot: string, current = () => true): Promise<ProjectIndex | null> {
+    if (typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) || !current()) return null;
+    const selected = this.projects.find(({ project }) => path.relative(project.root, projectRoot) === "");
+    if (!selected) return null;
+    const { project, files, service } = selected;
+    const openDocuments = service.snapshotOpenDocuments();
+    const fileIds = await files.sourceFileIds(current);
+    if (!current()) return null;
+    return buildProjectIndex({
+      projectRoot: project.root,
+      fileIds,
+      openDocuments,
+      host: diskProjectHost(files),
+      editorVersion: project.editorVersion ?? undefined,
+      keywordsFor: (fileId) => projectKeywords(project, fileId),
+      current,
+    });
   }
 
   /**

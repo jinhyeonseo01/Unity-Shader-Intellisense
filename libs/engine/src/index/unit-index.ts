@@ -59,7 +59,7 @@ export function collectUnitFileIndex(
 ): UnitFileIndex {
   const { fileId } = file;
   const { bound, macros, pass } = services.unit;
-  const owners = pass && fileId.endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
+  const owners = pass && fileId.toLowerCase().endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
   const owned = unitLineFilter(pass, owners);
   const symbols: Declaration[] = [];
   for (const symbol of bound.symbols.values()) {

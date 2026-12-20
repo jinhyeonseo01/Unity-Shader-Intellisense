@@ -34,6 +34,7 @@
     "./unit/package-units": "./src/unit/package-units.ts",
     "./unit/unity-pass-unit": "./src/unit/unity-pass-unit.ts",
     "./unit/unified-ray-tracing": "./src/unit/unified-ray-tracing.ts",
+    "./unit/workspace-analyzer": "./src/unit/workspace-analyzer.ts",
     "./data/symbol-descriptions.json": "./data/symbol-descriptions.json",
     "./data/unity-language-catalog.json": "./data/unity-language-catalog.json"
   }

@@ -8,12 +8,15 @@ import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_NOTIFICATION,
+  PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
   type FileViewParams,
+  type ProjectIndexParams,
+  type ProjectIndexSummary,
   type ServerStatus,
   type UnityProject,
 } from "@clerin/shader-language-server/protocol";
@@ -59,6 +62,9 @@ export async function activate(context: ExtensionContext): Promise<void> {
   context.subscriptions.push(
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
     commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),
+    commands.registerCommand("unityShader.projectIndex", (projectRoot: string) =>
+      languageClient.sendRequest<ProjectIndexSummary | null>(PROJECT_INDEX_REQUEST, { projectRoot } satisfies ProjectIndexParams),
+    ),
     commands.registerCommand("unityShader.documentAnalysis", (uri: string) =>
       languageClient.sendRequest<DocumentAnalysis>(DOCUMENT_ANALYSIS_REQUEST, { uri } satisfies DocumentAnalysisParams),
     ),

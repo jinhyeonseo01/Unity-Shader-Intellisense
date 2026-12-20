@@ -97,6 +97,18 @@ export type ShaderContext = {
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 
+/** Request: inspect a fresh index of one Unity project, by absolute project root. */
+export const PROJECT_INDEX_REQUEST = "unityShader/projectIndex";
+
+export type ProjectIndexParams = { projectRoot: string };
+
+export type ProjectIndexSummary = {
+  projectRoot: string;
+  fileIds: string[];
+  unitCount: number;
+  unreadableFiles: readonly string[];
+};
+
 export type UnityProject = {
   /** The folder that holds Assets/, Packages/ and ProjectSettings/. */
   root: string;

@@ -26,12 +26,15 @@ import {
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
+  PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
   SERVER_STATUS_REQUEST,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type ProjectIndexParams,
+  type ProjectIndexSummary,
   type ServerStatus,
   type ShaderContext,
   type UnityProject,
@@ -312,6 +315,19 @@ connection.languages.callHierarchy.onOutgoingCalls(async ({ item }, token) =>
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
+
+connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> => {
+  const generation = analysisGeneration;
+  return answerDocumentRequest(token, () => generation === analysisGeneration, async (current) => {
+    const index = await (await currentAnalyses()).projectIndex(projectRoot, current);
+    return index && {
+      projectRoot: index.projectRoot,
+      fileIds: [...index.files.keys()],
+      unitCount: index.units.length,
+      unreadableFiles: index.unreadableFiles,
+    };
+  });
+});
 
 connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> => {
   const generation = analysisGeneration;
