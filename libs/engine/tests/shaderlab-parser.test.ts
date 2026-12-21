@@ -4,6 +4,24 @@ import { SourceFile } from "../src/text/source-file";
 import { parseShaderLab } from "../src/shaderlab/shaderlab-parser";
 import { passListLabel, shaderStructureOutline } from "../src/shaderlab/shaderlab-outline";
 
+test("ShaderLab preserves the exact name token for shader objects, named Passes, and links", () => {
+  const text = [
+    'Shader /* object name */ "Group/Nested/Main" {',
+    '  SubShader { Pass { Name "MixedCase" } UsePass /* source */ "Group/Other/FORWARD" }',
+    '  Fallback /* branch */ "Group/Base"',
+    '  Dependency "BaseMapShader" = "Group/Dependency"',
+    '  Fallback Off',
+    '}',
+  ].join("\n");
+  const doc = parseShaderLab(new SourceFile("Assets/Main.shader", text));
+  const tokens = [doc.nameToken, doc.subShaders[0].passes[0].nameToken, doc.subShaders[0].passes[1].usePassToken,
+    doc.fallbacks[0].nameToken, doc.dependencies[0].shaderToken, doc.fallbacks[1].nameToken];
+  assert.deepEqual(tokens.map((token) => token?.closed ? text.slice(token.start + 1, token.end - 1) : null),
+    ["Group/Nested/Main", "MixedCase", "Group/Other/FORWARD", "Group/Base", "Group/Dependency", null]);
+  const incomplete = parseShaderLab(new SourceFile("Assets/Incomplete.shader", 'Shader "Test/Main" { Fallback "Unclosed\\"'));
+  assert.equal(incomplete.fallbacks[0].nameToken?.closed, false);
+});
+
 test("ShaderLab: `Pass` inside a Stencil block is the stencil operation, not a pass", () => {
   const text = [
     'Shader "Check/Stencil"',

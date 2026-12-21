@@ -21,6 +21,7 @@ import {
   getLiveModelForFile,
   getModelFileId,
   getTrackedModelFileIds,
+  getTrackedModelVersion,
 } from "./model-registry";
 
 type TextFn = (
@@ -140,7 +141,9 @@ export function createEditorDocumentController(
         safeSessionStorageSet(state.documentState.sessionStoragePrefix + fileId, source);
       }
       if (isVirtualFileId(fileId)) {
-        updateVirtualFileSource(state.virtualWorkspace, fileId, source);
+        if (snapshot.version === getTrackedModelVersion(state, fileId)) {
+          updateVirtualFileSource(state.virtualWorkspace, fileId, source);
+        }
         persistVirtualWorkspaceState(state.virtualWorkspace);
         deps.rebuildVirtualIncludeEdgesForFile(state, fileId);
         deps.refreshIncludeTargets(state);
@@ -185,6 +188,10 @@ export function createEditorDocumentController(
 
   function handleLiveModelContentChanged(fileId: string, version: number): void {
     state.fileViewByFileId.delete(fileId);
+    if (isVirtualFileId(fileId)) {
+      const model = getLiveModelForFile(state, fileId);
+      if (model) updateVirtualFileSource(state.virtualWorkspace, fileId, model.getValue());
+    }
     debounceUpdateDocument(fileId);
   }
 

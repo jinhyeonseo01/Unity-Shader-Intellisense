@@ -41,23 +41,23 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { collectStaticIncludes } from "../libs/engine/src/index/static-includes.ts";
+import { collectUnitFileIndex } from "../libs/engine/src/index/unit-index.ts";
 import { isTaskWorker, runTasksInWorkers, serveTasks } from "./_lib/parallel-tasks.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
-const { INCLUDE_LINE_RE, PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
+const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { shaderStructureOutline } = await core("shaderlab/shaderlab-outline.ts");
-const { DEFAULT_UNITY_PLATFORM, passKey, preprocessUnityPass, shaderLineOwners, standaloneSegments, standaloneDefines } = await core("unit/unity-pass-unit.ts");
-const { defaultHost } = await core("unit/host-bridge.ts");
+const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, standaloneInput } = await core("unit/unity-pass-unit.ts");
+const { buildHostIndex, defaultHost } = await core("unit/host-bridge.ts");
 const { ANALYSIS_HOST_FILE_IDS } = await core("unit/builtin-hosts.ts");
-const { UnitServices, titleParams } = await core("services/services.ts");
-const { typeToString } = await core("types/type.ts");
+const { UnitServices } = await core("services/services.ts");
 const { symbolTitle } = await core("services/symbol-title.ts");
 const { XREF_CHUNKS, xrefChunkOf, xrefChunkPath, encodeProfileMask, unitKey } = await core("index-client/chunk.ts");
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
-const { ROLE_CODE, inactiveSpanOf, inactiveSpanRow, ownedRuns } = await core("services/file-view.ts");
 const { scanMacroDeclarations, macroDeclarationTable, encodeMacroDeclarations } = await core("profile/macro-declarations.ts");
 const { addUnitDiagnostics } = await core("language-service/diagnostics.ts");
 
@@ -109,80 +109,6 @@ for (const id of fileIds) {
 const macroDeclarations = scanMacroDeclarations(fileIds.map((id) => load(id)).filter(Boolean));
 const declarations = macroDeclarationTable(macroDeclarations);
 // ---- child process: analyze one unit per task (pass 2 below) ----
-// Macro symbol row: [id, "macro" | "keyword", name, line, col, length, keyword directive, "(...)" if function-like, null (container), null (name position)].
-const macroSymbolRow = (def, p) => [def.id, def.directive ? "keyword" : "macro", def.name, p.line, p.col, def.location.end - def.location.start, def.directive, def.functionLike ? "(...)" : null, null, null];
-// Where a symbol's name is written when a macro wrote it away from where the
-// declaration sits in the file (services `nameLocation`): [line, col, length],
-// and the fileId when it is in another file; null when it is the row's own
-// position. Definition and hover answer there; the outline and search use the row's.
-const nameRow = (services, s, fileId) => {
-  const name = services.nameLocation(s.declToken);
-  if (name.fileId === s.location.fileId && name.start === s.location.start) return null;
-  const p = services.unit.result.files.get(name.fileId).positionOf(name.start);
-  return name.fileId === fileId ? [p.line, p.col, name.end - name.start] : [p.line, p.col, name.end - name.start, name.fileId];
-};
-
-/**
- * The rows `accumulate` reads for one file of one analysis (default: also its
- * inactive ranges and spans). A pass of a .shader gives only the lines it
- * owns under the auto pass (`shaderLineOwners`), as the runtime file view
- * does; symbols stay whole, since its own lines may use one declared in
- * shared code another pass owns.
- */
-function extractFile(fileId, services, isDefault) {
-  const file = load(fileId);
-  const { tokens, inactiveRanges, droppedArgs, files } = services.unit.result;
-  const { bound, macros, pass } = services.unit;
-  const owners = pass && fileId.endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
-  const owned = (line) => !owners || (owners.get(line) ?? passKey(pass)) === passKey(pass);
-  const symbols = [];
-  for (const s of bound.symbols.values()) {
-    if (s.location.fileId !== fileId) continue;
-    const p = file.positionOf(s.location.start);
-    // Parameters with their names and where their types are, as hover from a unit shows them.
-    const sig = s.params ? titleParams(s) : null;
-    const name = nameRow(services, s, fileId);
-    // The name's position is in the key: a profile whose macro writes the name elsewhere gets its own row.
-    symbols.push([`${s.id}|${s.location.start}${name ? `|${name.join(":")}` : ""}`, s.id, [s.id, s.kind, s.name, p.line, p.col, s.location.end - s.location.start, typeToString(s.type), sig, s.container, name]]);
-  }
-  const occurrences = [];
-  for (const o of bound.occurrences) {
-    const t = tokens[o.token];
-    if (t.fileId !== fileId) continue;
-    const p = file.positionOf(t.start);
-    if (!owned(p.line)) continue;
-    occurrences.push([`${t.start}|${o.symbolId}`, t.start, p.line, p.col, t.end - t.start, o.symbolId, ROLE_CODE[o.role]]);
-  }
-  // The role is part of the key: a body name another profile expands is a read there.
-  for (const o of services.unit.bodyNames) {
-    if (o.location.fileId !== fileId) continue;
-    const p = file.positionOf(o.location.start);
-    if (!owned(p.line)) continue;
-    occurrences.push([`${o.location.start}|${o.symbolId}|unexpanded`, o.location.start, p.line, p.col, o.location.end - o.location.start, o.symbolId, ROLE_CODE.unexpanded]);
-  }
-  const macroOccurrences = [];
-  for (const o of macros.occurrences) {
-    if (o.location.fileId !== fileId || !o.symbolId) continue;
-    const p = file.positionOf(o.location.start);
-    if (!owned(p.line)) continue;
-    const def = macros.symbols.get(o.symbolId);
-    // The role is part of the key: a keyword's use is `condition` where it is on and `off` elsewhere.
-    const entry = { key: `${o.location.start}|${o.symbolId}|${o.role}`, slot: o.location.start, row: [p.line, p.col, o.location.end - o.location.start], symbolId: o.symbolId, role: ROLE_CODE[o.role], decl: null, external: null };
-    if (o.role === "decl" && def) entry.decl = [`${def.id}|${o.location.start}`, def.id, macroSymbolRow(def, p)];
-    if (def?.external) {
-      const declaringFile = load(def.location.fileId);
-      if (declaringFile) entry.external = [def.location.fileId, `${def.id}|${def.location.start}`, def.id, macroSymbolRow(def, declaringFile.positionOf(def.location.start))];
-    }
-    macroOccurrences.push(entry);
-  }
-  return {
-    symbols,
-    occurrences,
-    macroOccurrences,
-    inactive: isDefault ? (inactiveRanges.get(fileId) ?? []).flatMap((r) => ownedRuns(r, owned)).map((r) => [r.startLine, r.endLine]) : [],
-    inactiveSpans: isDefault ? droppedArgs.filter((d) => d.fileId === fileId).map((d) => inactiveSpanOf(file, d, (id) => files.get(id))).filter((s) => owned(s.startLine)).map(inactiveSpanRow) : [],
-  };
-}
 
 /**
  * One analysis: its first parse error's place (or null), for a pass its first
@@ -207,7 +133,8 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
       break;
     }
   }
-  return { label, parseError, diagnosticError, files: fileIdsOfUnit.map((fileId) => extractFile(fileId, services, isDefault)) };
+  const files = fileIdsOfUnit.map((fileId) => collectUnitFileIndex(services, load(fileId), load, isDefault));
+  return { label, parseError, diagnosticError, files };
 }
 
 /** One unit: the default analysis, then one per keyword it toggles (`toggles`, by name). */
@@ -228,12 +155,7 @@ function analyzeUnitTask(task, { profileKeywords }) {
     for (const keyword of toggles) analyses.push(extractAnalysis(analyzeWith([keyword]).result, `${label} [${keyword}]`, task.files, false, pass));
     return { toggles, analyses };
   }
-  analyzeWith = (keywords) => preprocess({
-    segments: standaloneSegments(load(task.fileId)),
-    predefined: { ...standaloneDefines(), ...Object.fromEntries(keywords.map((k) => [k, "1"])) },
-    resolveInclude,
-    loadFile: load,
-  });
+  analyzeWith = (keywords) => preprocess(standaloneInput({ file: load(task.fileId), keywords, resolveInclude, loadFile: load }));
   label = task.fileId;
   const result = analyzeWith([]);
   toggles = [...new Set(parseKeywordGroups(result.pragmas)
@@ -252,44 +174,34 @@ if (isTaskWorker()) {
 const started = Date.now();
 
 // ---- pass 1: which pass units include which files (preprocess only) ----
-const passList = []; // { key, shaderFileId, structure, host }
-const hostIndex = new Map();
+const passList = [];
 const keywordInfo = new Map(); // keyword -> { directives: Set, shaders: Set, sameGroup: Set, separate: Set }
-// Package shaders, plus the analysis hosts of the built-in headers (contexts
-// only: not package files).
-for (const shaderFileId of [...fileIds.filter((id) => id.endsWith(".shader")), ...ANALYSIS_HOST_FILE_IDS]) {
-  const file = load(shaderFileId);
-  const structure = parseShaderLab(file);
-  for (const sub of structure.subShaders) {
-    for (const pass of sub.passes) {
-      if (!pass.program) continue;
-      const unit = preprocessUnityPass({ file, structure, subShaderIndex: sub.index, passIndex: pass.index, platform: DEFAULT_UNITY_PLATFORM, stage: "fragment", keywords: [], resolveInclude, loadFile: load });
-      if (!unit) continue;
-      const groupsOfPass = parseKeywordGroups(unit.result.pragmas).map((g) => ({ directive: g.directive, options: g.options.filter((o) => o !== "_") }));
-      for (const group of groupsOfPass) {
-        for (const option of group.options) {
-          const info = keywordInfo.get(option) ?? { directives: new Set(), shaders: new Set(), sameGroup: new Set(), separate: new Set(), dynamicOnly: true };
-          info.directives.add(group.directive);
-          if (!group.directive.startsWith("dynamic_branch")) info.dynamicOnly = false;
-          if (fileIndex.has(shaderFileId)) info.shaders.add(shaderFileId);
-          for (const other of group.options) if (other !== option) info.sameGroup.add(other);
-          for (const otherGroup of groupsOfPass) {
-            if (otherGroup !== group) for (const other of otherGroup.options) if (other !== option) info.separate.add(other);
-          }
-          keywordInfo.set(option, info);
+const hostKey = ({ shaderFileId, subShaderIndex, passIndex }) => `${shaderFileId}#s${subShaderIndex}p${passIndex}`;
+// Built-in analysis hosts give context to headers without becoming package files.
+const hostIndex = buildHostIndex({
+  shaderFileIds: [...fileIds.filter((id) => id.endsWith(".shader")), ...ANALYSIS_HOST_FILE_IDS],
+  loadFile: load,
+  resolveInclude,
+  indexedFile: (id) => fileIndex.has(id),
+  onPass: (host, pragmas) => {
+    const { shaderFileId } = host;
+    passList.push({ key: hostKey(host), shaderFileId, host });
+    const groups = parseKeywordGroups(pragmas).map((g) => ({ directive: g.directive, options: g.options.filter((o) => o !== "_") }));
+    for (const group of groups) {
+      for (const option of group.options) {
+        const info = keywordInfo.get(option) ?? { directives: new Set(), shaders: new Set(), sameGroup: new Set(), separate: new Set(), dynamicOnly: true };
+        info.directives.add(group.directive);
+        if (!group.directive.startsWith("dynamic_branch")) info.dynamicOnly = false;
+        if (fileIndex.has(shaderFileId)) info.shaders.add(shaderFileId);
+        for (const other of group.options) if (other !== option) info.sameGroup.add(other);
+        for (const otherGroup of groups) {
+          if (otherGroup !== group) for (const other of otherGroup.options) if (other !== option) info.separate.add(other);
         }
-      }
-      const files = [...unit.result.files.keys()].filter((id) => fileIndex.has(id) && id !== shaderFileId);
-      const host = { shaderFileId, subShaderIndex: sub.index, passIndex: pass.index, passName: pass.name, fileCount: files.length };
-      passList.push({ key: `${shaderFileId}#s${sub.index}p${pass.index}`, shaderFileId, structure, host });
-      for (const id of files) {
-        const list = hostIndex.get(id) ?? [];
-        list.push(host);
-        hostIndex.set(id, list);
+        keywordInfo.set(option, info);
       }
     }
-  }
-}
+  },
+});
 
 // ---- assign every file its analysis context ----
 const filesByUnit = new Map(); // pass key -> fileIds analyzed in that unit
@@ -301,9 +213,9 @@ for (const fileId of fileIds) {
     contextOf.set(fileId, own.length ? { kind: "own-passes", passes: own.length } : { kind: "none" });
     continue;
   }
-  const host = defaultHost(hostIndex, fileId);
+  const host = defaultHost(hostIndex.get(fileId));
   if (host) {
-    const key = `${host.shaderFileId}#s${host.subShaderIndex}p${host.passIndex}`;
+    const key = hostKey(host);
     filesByUnit.set(key, [...(filesByUnit.get(key) ?? []), fileId]);
     contextOf.set(fileId, { kind: "host", shader: host.shaderFileId, subShader: host.subShaderIndex, pass: host.passIndex, passName: host.passName });
   } else {
@@ -441,19 +353,9 @@ const manifestFiles = [];
 // Static include graph: every #include / #include_with_pragmas line of a file
 // (active or not in the default profile), resolved with the same rules as the
 // preprocessor. Edge: [fromFileIndex, line, targetFileId, literal, col, withPragmas].
-const staticIncludes = (fileId) => {
-  const file = load(fileId);
-  const edges = [];
-  for (let line = 1; line <= file.lineCount; line += 1) {
-    const text = file.lineText(line);
-    const m = INCLUDE_LINE_RE.exec(text);
-    if (!m) continue;
-    const target = resolveInclude(m[3], fileId, m[2] === "<");
-    if (!target || !fileIndex.has(target)) continue;
-    edges.push([fileIndex.get(fileId), line, target, m[3], text.indexOf(m[3]) + 1, m[1] === "include_with_pragmas" ? 1 : 0]);
-  }
-  return edges;
-};
+const staticIncludes = (file) => collectStaticIncludes(file, resolveInclude)
+  .filter((edge) => fileIndex.has(edge.targetFileId))
+  .map(({ line, col, literal, targetFileId, withPragmas }) => [fileIndex.get(file.fileId), line, targetFileId, literal, col, withPragmas ? 1 : 0]);
 const includeGraph = [];
 const write = (rel, data) => {
   const abs = path.join(outDir, rel);
@@ -494,6 +396,7 @@ const resolveRows = (map, fileBits) => {
   });
 };
 for (const fileId of fileIds) {
+  const file = load(fileId);
   const a = accFor(fileId);
   const occurrences = resolveRows(a.occurrences, a.analyzedBits).sort(byPos);
   const macroOccurrences = resolveRows(a.macroOccurrences, a.analyzedBits).sort(byPos);
@@ -510,18 +413,17 @@ for (const fileId of fileIds) {
     if (s[1] === "parameter" || s[0].includes("@")) continue; // locals are not searchable
     searchRows.push([s[2], s[1], fileIndex.get(fileId), s[3], s[4], searchDetail(s)]);
   }
-  includeGraph.push(...staticIncludes(fileId));
+  includeGraph.push(...staticIncludes(file));
   const context = contextOf.get(fileId);
   const key = unitKey(fileId);
   // .shader files: SubShader / Pass entries for the outline ([symbolId, kind, name, line, col, length])
   const structure = fileId.endsWith(".shader")
-    ? shaderStructureOutline(load(fileId)).map((r) => [r.symbolId, r.kind, r.name, r.line, r.col, r.length, r.lightMode])
+    ? shaderStructureOutline(file).map((r) => [r.symbolId, r.kind, r.name, r.line, r.col, r.length, r.lightMode])
     : undefined;
   write(`units/${key}.json`, { schema: 6, fileId, context, symbols, refs: a.refs, occurrences, macroOccurrences, inactive: sortedRanges(a.inactive ?? []), ...(a.inactiveSpans.length ? { inactiveSpans: sortedSpans(a.inactiveSpans) } : {}), structure });
   // raw source text, fetched by the workspace analysis worker for includes
   fs.mkdirSync(path.join(outDir, "sources"), { recursive: true });
-  fs.writeFileSync(path.join(outDir, "sources", `${key}.txt`), load(fileId).text, "utf8");
-  const file = load(fileId);
+  fs.writeFileSync(path.join(outDir, "sources", `${key}.txt`), file.text, "utf8");
   manifestFiles.push({
     fileId,
     key,

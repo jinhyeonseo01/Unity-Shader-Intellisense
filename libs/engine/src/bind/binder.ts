@@ -16,6 +16,8 @@ import type { Location, MacroDefinition, PPToken, PreprocessResult } from "../pr
 import type { Block, Decl, Expr, FunctionDecl, Param, Stmt, TranslationUnitAst, TypeRef, VarDecl } from "../hlsl/ast";
 import { T, OBJECT_TYPE_RE, commonType, conversionCost, isNumeric, parseNumericTypeName, typeToString, withBase, type Type } from "../types/type";
 import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
+import { dxrIntrinsics, dxrRecordFields, dxrValueNames } from "../types/dxr";
+import { DXR_TYPES } from "../types/type";
 import { isBuiltinTypeName } from "../hlsl/parser";
 import { declarationSymbolId, keywordSitesOfPragmaLine, type MacroDeclaration, type MacroDeclarationTable } from "../profile/macro-declarations";
 import { isAnalysisHost } from "../unit/builtin-hosts";
@@ -123,22 +125,44 @@ export function literalType(text: string, literalKind: string): Type {
   return /[uU]/.test(text) ? T.scalar("uint") : T.scalar("int");
 }
 
-export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult {
-  const symbols = new Map<string, BoundSymbol>();
-  const occurrences: Occurrence[] = [];
-  const tokenTypes = new Map<number, Type>();
-  const calls: CallResolution[] = [];
-  const unresolved: number[] = [];
-  const pendingCalls: Array<{ token: number; name: string; args: Type[] }> = [];
-  const scopes: Array<Map<string, BoundSymbol[]>> = [new Map()];
+type PendingCall = { token: number; name: string; args: Type[] };
+type BindPrefix = {
+  rayTracing: boolean;
+  symbols: Map<string, BoundSymbol>;
+  occurrences: Occurrence[];
+  tokenTypes: Map<number, Type>;
+  calls: CallResolution[];
+  unresolved: number[];
+  pendingCalls: PendingCall[];
+  globals: Map<string, BoundSymbol[]>;
+  scopes: BindScope[];
+  memberObjects: Map<number, Type>;
+  issues: BindIssue[];
+  structFields: Map<string, Map<string, BoundSymbol>>;
+  structMethods: Map<string, BoundSymbol[]>;
+};
+
+const bindPrefixes = new WeakMap<readonly Decl[], BindPrefix>();
+
+export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: readonly Decl[], rayTracing = false): BindResult {
+  const cached = prefix && bindPrefixes.get(prefix);
+  const saved = cached?.rayTracing === rayTracing ? cached : undefined;
+  const symbols = new Map(saved?.symbols);
+  const occurrences: Occurrence[] = saved?.occurrences.slice() ?? [];
+  const tokenTypes = new Map(saved?.tokenTypes);
+  const calls: CallResolution[] = saved?.calls.slice() ?? [];
+  const unresolved: number[] = saved?.unresolved.slice() ?? [];
+  const pendingCalls: PendingCall[] = saved?.pendingCalls.slice() ?? [];
+  const scopes: Array<Map<string, BoundSymbol[]>> = [new Map(saved?.globals)];
   const globals = scopes[0];
   // The scope tree, and the tree node of each entry of `scopes`.
-  const scopeTree: BindScope[] = [{ parent: null, first: 0, last: Math.max(0, tokens.length - 1), symbols: [] }];
+  const scopeTree: BindScope[] = [{ parent: null, first: 0, last: Math.max(0, tokens.length - 1), symbols: saved?.scopes[0].symbols.slice() ?? [] }];
+  if (saved) for (let i = 1; i < saved.scopes.length; i++) scopeTree.push(saved.scopes[i]);
   const scopeNodes: number[] = [0];
-  const memberObjects = new Map<number, Type>();
-  const issues: BindIssue[] = [];
-  const structFields = new Map<string, Map<string, BoundSymbol>>();
-  const structMethods = new Map<string, BoundSymbol[]>();
+  const memberObjects = new Map(saved?.memberObjects);
+  const issues: BindIssue[] = saved?.issues.slice() ?? [];
+  const structFields = new Map(saved?.structFields);
+  const structMethods = new Map(saved?.structMethods);
 
   const declare = (kind: SymbolKind, name: string, declToken: number, container: string | null, typeName: string | null, type: Type, idSuffix = ""): BoundSymbol => {
     const location = tokenLocation(tokens[declToken]);
@@ -152,15 +176,14 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     symbols.set(id, symbol);
     if (kind === "field") {
       if (container) {
-        const fields = structFields.get(container) ?? new Map();
+        const fields = new Map(structFields.get(container));
         fields.set(name, symbol);
         structFields.set(container, fields);
       }
     } else if (!(kind === "function" && container)) {
       const scope = scopes[scopes.length - 1];
-      const list = scope.get(name) ?? [];
-      list.push(symbol);
-      scope.set(name, list);
+      const list = scope.get(name);
+      scope.set(name, list ? [...list, symbol] : [symbol]);
       scopeTree[scopeNodes[scopeNodes.length - 1]].symbols.push(id);
     }
     occurrences.push({ token: declToken, symbolId: id, role: "decl" });
@@ -210,6 +233,12 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       occurrences.push({ token: ref.nameToken, symbolId: named.id, role: "type" });
       return named.type;
     }
+    if (DXR_TYPES.includes(ref.name)) {
+      const flags = ref.name === "RayQuery" && args[0]?.kind === "IntArg" ? args[0].value : undefined;
+      const type = T.object(ref.name, [], flags);
+      tokenTypes.set(ref.nameToken, type);
+      return type;
+    }
     if (OBJECT_TYPE_RE.test(ref.name) || /^(RW|RasterizerOrdered)/.test(ref.name)) {
       return T.object(ref.name, args.filter((a): a is TypeRef => a.kind === "TypeRef").map(resolveTypeName));
     }
@@ -256,10 +285,19 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     issues.push({ kind: "noOverload", token, name, candidates: functions.filter((f) => !f.prototype).map((f) => f.id), args });
   };
 
-  const resolveCall = (nameToken: number, name: string, candidates: BoundSymbol[] | null, args: Type[]): Type => {
+  const resolveCall = (nameToken: number, name: string, candidates: BoundSymbol[] | null, args: Type[], member = false): Type => {
     const functions = (candidates ?? []).filter((s) => s.kind === "function");
+    const dxr = rayTracing && !member ? dxrIntrinsics.get(name) : undefined;
+    const recordIntrinsic = (intrinsic: Type) => {
+      calls.push({ token: nameToken, symbolId: null, candidates: 0, ambiguous: false, intrinsic: true });
+      tokenTypes.set(nameToken, intrinsic);
+      return intrinsic;
+    };
     if (functions.length > 0) {
       const { symbol, ambiguous, matched } = pickOverload(functions, args);
+      // Core overloads TraceRay for its wrapper. The eight-argument call inside
+      // the wrapper resolves to the DXR intrinsic if no user overload matches.
+      if (!matched && dxr?.signature.params.length === args.length) return recordIntrinsic(dxr.result);
       if (!matched) noOverload(nameToken, name, functions, args);
       calls.push({ token: nameToken, symbolId: symbol?.id ?? null, candidates: functions.length, ambiguous, intrinsic: false });
       if (symbol) {
@@ -269,12 +307,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
       }
       return T.unknown;
     }
-    const intrinsic = intrinsicReturnType(name, args);
-    if (intrinsic) {
-      calls.push({ token: nameToken, symbolId: null, candidates: 0, ambiguous: false, intrinsic: true });
-      tokenTypes.set(nameToken, intrinsic);
-      return intrinsic;
-    }
+    const intrinsic = intrinsicReturnType(name, args, rayTracing && !member);
+    if (intrinsic) return recordIntrinsic(intrinsic);
     pendingCalls.push({ token: nameToken, name, args });
     return T.unknown;
   };
@@ -291,6 +325,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
         return field.type;
       }
       return T.unknown;
+    }
+    const field = t.k === "object" ? dxrRecordFields.get(t.name)?.get(name) : undefined;
+    if (field) {
+      tokenTypes.set(token, field);
+      return field;
     }
     const swizzled = swizzleType(t, name);
     if (swizzled) {
@@ -323,6 +362,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
           return pick.kind === "function" ? T.unknown : pick.type;
         }
         if (expr.name === "true" || expr.name === "false") return T.scalar("bool");
+        if (dxrValueNames.has(expr.name)) {
+          const type = T.scalar("uint");
+          tokenTypes.set(expr.token, type);
+          return type;
+        }
         unresolved.push(expr.token);
         return T.unknown;
       }
@@ -337,7 +381,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
           const method = expr.callee.name;
           if (objectType.k === "struct") {
             const methods = (structMethods.get(objectType.symbolId) ?? []).filter((m) => m.name === method);
-            return resolveCall(expr.callee.token, method, methods, args);
+            return resolveCall(expr.callee.token, method, methods, args, true);
           }
           const builtin = methodReturnType(objectType, method);
           if (builtin) {
@@ -490,9 +534,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     const labels = fn.params.map((p, i) => paramLabel(p, paramTypes[i], tokens));
     symbol.params = { types: paramTypes, required, labels: labels.map((l) => l.label), labelTypes: labels.map((l) => l.type) };
     if (container) {
-      const list = structMethods.get(container) ?? [];
-      list.push(symbol);
-      structMethods.set(container, list);
+      const list = structMethods.get(container);
+      structMethods.set(container, list ? [...list, symbol] : [symbol]);
     }
     if (!fn.body) {
       symbol.prototype = true;
@@ -564,7 +607,23 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[]): BindResult
     }
   }
 
-  ast.decls.forEach(bindDecl);
+  let first = 0;
+  if (prefix) {
+    first = prefix.length;
+    if (!saved) {
+      prefix.forEach(bindDecl);
+      // Forward calls in the prefix can resolve to declarations in the suffix.
+      // Save the pending calls before resolving them against the whole unit.
+      bindPrefixes.set(prefix, {
+        rayTracing,
+        symbols: new Map(symbols), occurrences: occurrences.slice(), tokenTypes: new Map(tokenTypes),
+        calls: calls.slice(), unresolved: unresolved.slice(), pendingCalls: pendingCalls.slice(),
+        globals: new Map(globals), scopes: [{ ...scopeTree[0], symbols: scopeTree[0].symbols.slice() }, ...scopeTree.slice(1)],
+        memberObjects: new Map(memberObjects), issues: issues.slice(), structFields: new Map(structFields), structMethods: new Map(structMethods),
+      });
+    }
+  }
+  for (let i = first; i < ast.decls.length; i++) bindDecl(ast.decls[i]);
 
   // Calls to functions defined later in the unit.
   for (const call of pendingCalls) {
@@ -761,15 +820,20 @@ export function bindMacros(result: PreprocessResult, declarations?: MacroDeclara
 export type BodyNameOccurrence = { location: Location; symbolId: string };
 
 export function bindBodyNames(result: PreprocessResult, bound: BindResult, macros: { occurrences: MacroOccurrence[] }): BodyNameOccurrence[] {
-  const key = (fileId: string, start: number) => `${fileId}:${start}`;
+  if (result.macroBodyUses.length === 0) return [];
+  const sites = new Map<string, Set<number>>();
+  for (const { member, location } of result.macroBodyUses) {
+    if (member) continue;
+    let starts = sites.get(location.fileId);
+    if (!starts) sites.set(location.fileId, (starts = new Set()));
+    starts.add(location.start);
+  }
   // Body names an expansion reached (the expansion decides) or bindMacros linked.
-  const taken = new Set(result.tokens.map((t) => key(t.fileId, t.start)));
-  for (const o of macros.occurrences) taken.add(key(o.location.fileId, o.location.start));
+  for (const t of result.tokens) sites.get(t.fileId)?.delete(t.start);
+  for (const o of macros.occurrences) sites.get(o.location.fileId)?.delete(o.location.start);
   const out: BodyNameOccurrence[] = [];
   for (const use of result.macroBodyUses) {
-    const k = key(use.location.fileId, use.location.start);
-    if (use.member || taken.has(k)) continue;
-    taken.add(k);
+    if (use.member || !sites.get(use.location.fileId)?.delete(use.location.start)) continue;
     const declared = bound.globals.get(use.name) ?? [];
     const distinct = new Set(declared.map((d) => d.id.replace(/~\d+$/, "")));
     if (distinct.size === 1) out.push({ location: use.location, symbolId: declared[0].id });

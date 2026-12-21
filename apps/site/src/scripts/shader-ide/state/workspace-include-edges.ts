@@ -1,4 +1,6 @@
-import { createIncludeResolver, INCLUDE_LINE_RE, PROJECT_ASSETS_PREFIX } from "@clerin/shader-engine/preprocess/include-resolver";
+import { collectStaticIncludes } from "@clerin/shader-engine/index/static-includes";
+import { createIncludeResolver, PROJECT_ASSETS_PREFIX } from "@clerin/shader-engine/preprocess/include-resolver";
+import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { ViewerManifest } from "../types";
 import type { VirtualWorkspaceFile } from "./virtual-workspace-state";
 
@@ -26,22 +28,16 @@ export function collectWorkspaceIncludeEdges(
   resolveInclude: WorkspaceIncludeResolver,
 ): WorkspaceIncludeEdge[] {
   const edges: WorkspaceIncludeEdge[] = [];
-  const lines = String(file.source || "").replace(/\r\n?/g, "\n").split("\n");
-  for (let index = 0; index < lines.length; index += 1) {
-    const text = lines[index];
-    const match = INCLUDE_LINE_RE.exec(text);
-    if (!match) continue;
-    const literal = match[3];
-    const target = resolveInclude(literal, file.fileId);
+  const source = new SourceFile(file.fileId, String(file.source || ""));
+  for (const { line, col, literal, targetFileId: target, withPragmas } of collectStaticIncludes(source, resolveInclude)) {
     if (!target || target === file.fileId) continue;
-    const col = text.indexOf(literal) + 1;
     edges.push({
       sourceFileId: file.fileId,
       literal,
       target,
-      kind: match[1] === "include_with_pragmas" ? "include_with_pragmas" : "include",
+      kind: withPragmas ? "include_with_pragmas" : "include",
       languageContext: file.language === "shaderlab" ? "embedded-hlsl" : "hlsl",
-      range: { start: { line: index + 1, col }, end: { line: index + 1, col: col + literal.length } },
+      range: { start: { line, col }, end: { line, col: col + literal.length } },
     });
   }
   return edges;

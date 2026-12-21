@@ -19,7 +19,7 @@ import { passKindKeywordTokens, platformToken } from "@clerin/shader-engine/unit
 import type { ProjectRendering, RenderingNotice } from "../protocol";
 import { projectPlatform } from "./editor-platform";
 import { readText } from "./files";
-import { isMap, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
+import { isMap, metaGuid, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
 
 // The GUIDs of URP's scripts (their .cs.meta files in the package), which
 // Unity keeps from version to version so that assets keep their scripts.
@@ -102,7 +102,7 @@ class ProjectReader {
           const child = path.join(folder, entry.name);
           if (entry.isDirectory() && !entry.name.startsWith(".") && !entry.name.endsWith("~")) walk(child);
           else if (entry.isFile() && entry.name.endsWith(".asset.meta")) {
-            const found = /^guid: ([0-9a-f]{32})/m.exec(readText(path.join(this.root, child)) ?? "")?.[1];
+            const found = metaGuid(readText(path.join(this.root, child)) ?? "");
             if (found) guids.set(found, child.slice(0, -".meta".length));
           }
         }

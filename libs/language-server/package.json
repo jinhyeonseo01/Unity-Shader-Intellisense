@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./protocol": "./src/protocol.ts",
+    "./index-worker": "./src/indexing/index-worker.ts",
     "./server": "./src/server.ts"
   },
   "dependencies": {

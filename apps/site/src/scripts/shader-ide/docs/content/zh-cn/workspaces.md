@@ -3,7 +3,7 @@ title: 工作区
 summary: 在浏览器中的虚拟 Assets 文件夹里编写和修改着色器
 section: workspace
 order: 10
-updated: 2026-12-15
+updated: 2026-12-20
 aliases: [workspace-files]
 ---
 
@@ -41,7 +41,7 @@ aliases: [workspace-files]
 | `.shader`（uGUI Image / Canvas UI） | 处理 Mask 模板、`UNITY_UI_CLIP_RECT` 和 `UNITY_UI_ALPHACLIP` 的 UI 着色器 |
 | `.shader`（URP Fullscreen Blit / PostFX） | 使用 Core `Blit.hlsl`（`Vert`、`_BlitTexture`）的全屏效果 |
 | `.shader`（URP Particles Unlit） | 在文件内直接写出顶点颜色、混合模式、雾效与软粒子的粒子着色器 |
-| `.urtshader`（Unified RT wrapper） | Unified Ray Tracing 入口，以及旁边的一个 `.hlsl` include |
+| `.urtshader` (Unified RT) | Unified Ray Tracing 入口和配套 HLSL 文件。分析使用计算后端。 |
 | `.hlsl`（URP helper include） | 使用 `Core.hlsl` 和 `Lighting.hlsl` 的主光源辅助函数 |
 | `.hlsl`（Shader Graph Custom Function） | Shader Graph File 模式的自定义函数（`_float` 与 `_half`） |
 | `.hlsli` / `.cginc` | 带 include guard 的共享辅助文件 |

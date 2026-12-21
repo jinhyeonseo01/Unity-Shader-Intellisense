@@ -66,7 +66,18 @@ export function extractActiveLines(code) {
   let nextLine = 0;
   const lines = String(code || "").replace(/\r\n/g, "\n").split("\n");
   const lineDirective = /^\s*#\s*line\s+(\d+)(?:\s+"([^"]*)")?\s*$/;
-  for (const text of lines) {
+  // Unity labels its initial keyword constants as shader source. They can
+  // overlap a later #line range where the actual macro expands to nothing.
+  // Only skip a complete generated block, never declarations in the body.
+  let prefixEnd = 1;
+  if (lineDirective.exec(lines[0])?.[2]?.endsWith(".shader")) {
+    let end = 1;
+    while (/^static const int \w+ = [01];$/.test(lines[end])) end++;
+    if (lineDirective.test(lines[end])) prefixEnd = end;
+  }
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0 && i < prefixEnd) continue;
+    const text = lines[i];
     const match = lineDirective.exec(text);
     if (match) {
       nextLine = Number(match[1]);

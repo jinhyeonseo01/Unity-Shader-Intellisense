@@ -3,7 +3,7 @@ title: Arbeitsbereiche
 summary: Shader in einem virtuellen Assets-Ordner im Browser schreiben und ändern
 section: workspace
 order: 10
-updated: 2026-12-15
+updated: 2026-12-20
 aliases: [workspace-files]
 ---
 
@@ -41,7 +41,7 @@ Ein leerer Arbeitsbereich zeigt unter der Zeile `Assets` **Neuer Shader**, **Neu
 | `.shader` (uGUI Image / Canvas UI) | Ein UI-Shader, der den Mask-Stencil, `UNITY_UI_CLIP_RECT` und `UNITY_UI_ALPHACLIP` behandelt |
 | `.shader` (URP Fullscreen Blit / PostFX) | Ein Vollbildeffekt auf Basis von `Blit.hlsl` aus Core (`Vert`, `_BlitTexture`) |
 | `.shader` (URP Particles Unlit) | Ein vollständig in der Datei ausgeschriebener Partikel-Shader: Vertexfarbe, Blend-Modus, Nebel und weiche Partikel |
-| `.urtshader` (Unified RT wrapper) | Ein Einstiegspunkt für Unified Ray Tracing und ein danebenliegendes eingebundenes `.hlsl` |
+| `.urtshader` (Unified RT) | Ein Einstiegspunkt für Unified Ray Tracing und eine zugehörige HLSL-Datei. Die Analyse verwendet das Compute-Backend. |
 | `.hlsl` (URP helper include) | Eine Hilfsfunktion für das Hauptlicht mit `Core.hlsl` und `Lighting.hlsl` |
 | `.hlsl` (Shader Graph Custom Function) | Eine Custom Function für Shader Graph im File-Modus (`_float` und `_half`) |
 | `.hlsli` / `.cginc` | Ein gemeinsam genutzter Helfer mit Include Guard |

@@ -13,6 +13,7 @@ import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } f
 import { T, commonType, isNumeric, parseNumericTypeName, withBase, type Type } from "../types/type";
 
 export type ArgumentTypeContext = {
+  rayTracing: boolean;
   /** What the binder gave the identifier token (null if nothing). */
   valueTypeAt: (token: Token) => Type | null;
   /** The declared type of a plain name visible at the cursor. */
@@ -118,7 +119,7 @@ function splitArguments(tokens: Token[]): Token[][] {
 
 function intrinsicType(name: string, inner: Token[], ctx: ArgumentTypeContext): Type | null {
   const args = inner.length ? splitArguments(inner).map((a) => argumentType(a, ctx) ?? T.unknown) : [];
-  return known(intrinsicReturnType(name, args));
+  return known(intrinsicReturnType(name, args, ctx.rayTracing));
 }
 
 function primaryType(tokens: Token[], ctx: ArgumentTypeContext): Type | null {

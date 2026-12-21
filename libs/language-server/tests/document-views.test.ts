@@ -74,6 +74,86 @@ function editor(project: UnityProject, fileView: boolean, unresolved: Unresolved
 
 const codes = (list: Diagnostic[] | undefined) => (list ?? []).map((d) => `${d.code} ${d.range.start.line + 1}:${d.range.start.character + 1}`);
 
+test("a view in flight when the project changes is discarded and retried", async (t) => {
+  const project = testProject(t, {});
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const uri = pathToFileURL(path.join(project.root, "Assets", "Live.hlsl")).href;
+  const document = TextDocument.create(uri, "hlsl", 1, "float live;");
+  analyses.setDocument(uri, document.getText(), document.version);
+  const published: number[] = [];
+  const views = new DocumentViews(
+    async () => analyses,
+    { get: () => document, all: () => [document] },
+    { diagnostics: () => {}, fileView: ({ version }) => published.push(version), refreshSemanticTokens: () => {}, error: assert.fail },
+    { fileView: true, delayMs: 0, unresolved: async () => "warning" },
+  );
+  const view = analyses.documentView.bind(analyses);
+  let ran = 0;
+  t.mock.method(analyses, "documentView", async (...args: Parameters<typeof view>) => {
+    const old = await view(...args);
+    if (++ran === 1) views.projectsChanged();
+    return old;
+  });
+  views.changed(uri);
+  await views.settled();
+  assert.equal(ran, 2);
+  assert.deepEqual(published, [1]);
+});
+
+test("a discarded view still schedules the header it reached before another edit", async (t) => {
+  const project = testProject(t, {});
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const open = ["Main", "Header"].map((name) =>
+    TextDocument.create(pathToFileURL(path.join(project.root, "Assets", name + ".hlsl")).href, "hlsl", 1, "float value;"));
+  const [main, header] = open;
+  const published: string[] = [];
+  const views = new DocumentViews(
+    async () => analyses,
+    { get: (uri) => open.find((document) => document.uri === uri), all: () => open },
+    { diagnostics: () => {}, fileView: ({ uri }) => published.push(uri), refreshSemanticTokens: () => {}, error: assert.fail },
+    { fileView: true, delayMs: 0, unresolved: async () => "warning" },
+  );
+  const view = analyses.documentView.bind(analyses);
+  let first = true;
+  t.mock.method(analyses, "documentView", async (...args: Parameters<typeof view>) => {
+    const result = (await view(...args))!;
+    if (!first) return result;
+    first = false;
+    views.changed(pathToFileURL(path.join(project.root, "Assets", "Unrelated.hlsl")).href);
+    return { ...result, reaches: [header.uri] };
+  });
+  views.changed(main.uri);
+  await views.settled();
+  assert.deepEqual(published, [main.uri, header.uri]);
+});
+
+test("opening a missing include only refreshes documents that tried its path", async (t) => {
+  const at = editor(testProject(t, {}), true);
+  at.open("Assets/A.hlsl", '#include "Missing.hlsl"');
+  at.open("Assets/B.hlsl", '#include "Absent.hlsl"');
+  await at.sent();
+  at.open("Assets/Missing.hlsl", "");
+  assert.deepEqual(await at.sent(), ["Assets/A.hlsl", "Assets/Missing.hlsl"]);
+  assert.deepEqual(codes(at.diagnostics("Assets/A.hlsl")), []);
+});
+
+test("a local header shadowing a built-in refreshes the including document's diagnostics", async (t) => {
+  const resources = process.platform === "darwin" ? "Unity.app/Contents/Resources" : "Editor/Data/Resources";
+  const project = testProject(t, { [`Editor/${resources}/CGIncludes/Lib.hlsl`]: "#define VALUE 1" });
+  project.editorPath = path.resolve(project.root, "../Editor");
+  const at = editor(project, true);
+  const main = "Assets/Main.hlsl";
+  at.open(main, '#include "Lib.hlsl"\nfloat x = VALUE;');
+  await at.sent();
+  assert.deepEqual(codes(at.diagnostics(main)), []);
+  at.open("Assets/Lib.hlsl", "float other;");
+  assert.deepEqual(await at.sent(), ["Assets/Lib.hlsl", main]);
+  assert.deepEqual(codes(at.diagnostics(main)), ["HLSL_UNRESOLVED 2:11"]);
+  at.close("Assets/Lib.hlsl");
+  assert.deepEqual(await at.sent(), [main]);
+  assert.deepEqual(codes(at.diagnostics(main)), []);
+});
+
 test("a change sends views to the open documents it reaches, and only to those", async (t) => {
   const files = { "Project/Assets/Main.shader": MAIN_SHADER, "Project/Assets/Lib.hlsl": LIB, "Project/Assets/Other.hlsl": OTHER };
   const at = editor(testProject(t, { ...files, "Project/Assets/Disk.hlsl": "#define DISK 1" }), true);
@@ -156,13 +236,15 @@ test("the name of a keyword that is off is dimmed where a directive tests it", a
   assert.deepEqual(disabledNames, [{ start: { line: 4, character: 12 }, end: { line: 4, character: 18 } }]);
 });
 
-test("ray tracing shaders and other files an editor calls HLSL are in no project", async (t) => {
+test("native ray tracing and unified compute sources are analyzed", async (t) => {
   const text = "float x = UNKNOWN;";
   const files = Object.fromEntries(["Trace.raytrace", "Unified.urtshader", "Effect.fx"].map((name) => [`Project/Assets/${name}`, text]));
   const at = editor(testProject(t, files), true);
   for (const name of ["Trace.raytrace", "Unified.urtshader", "Effect.fx"]) at.open(`Assets/${name}`, text);
   assert.equal((await at.sent()).length, 3);
-  for (const name of ["Trace.raytrace", "Unified.urtshader", "Effect.fx"]) assert.deepEqual(at.diagnostics(`Assets/${name}`), [], name);
+  assert.deepEqual(at.diagnostics("Assets/Effect.fx"), []);
+  assert.ok(at.diagnostics("Assets/Trace.raytrace")?.some(({ code }) => code === "HLSL_UNRESOLVED"));
+  assert.ok(at.diagnostics("Assets/Unified.urtshader")?.some(({ code }) => code === "URT_RAYGEN_HEADER"));
 });
 
 test("a name with no declaration is reported as the setting says", async (t) => {

@@ -27,13 +27,15 @@ export async function runRegisteredTests(): Promise<void> {
 }
 
 /** Reads until `accept` takes the value: the server answers editor events asynchronously. */
-export async function waitFor<T>(read: () => Thenable<T>, accept: (value: T) => boolean, what: string, timeoutMs = 10_000): Promise<T> {
+export async function waitFor<T>(read: () => Thenable<T>, accept: (value: T) => boolean, what: string, timeoutMs = 10_000,
+  intervalMs = 100,
+): Promise<T> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const value = await read();
     if (accept(value)) return value;
     if (Date.now() > deadline) throw new Error(`Timed out waiting until ${what}; last value: ${JSON.stringify(value)}`);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 }
 

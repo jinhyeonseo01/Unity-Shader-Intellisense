@@ -1,11 +1,16 @@
 import { isVirtualFileId } from "../state/virtual-workspace-state";
 import { traceRuntime } from "../runtime-trace";
-import type { MonacoLike, RuntimeState } from "./runtime-state";
+import type { MonacoLike, RuntimeState, ViewerAppliedFileView } from "./runtime-state";
 import type { MonacoModel, MonacoUri } from "./runtime-state-types";
 
 type TrackModelOptions = {
   reason?: string;
 };
+
+export function fileViewMatchesSources(state: RuntimeState, fileId: string, applied: ViewerAppliedFileView): boolean {
+  return applied.docVersion === getTrackedModelVersion(state, fileId)
+    && (applied.source === "index" || applied.workspaceRevision === state.virtualWorkspace.sourceRevision);
+}
 
 function parseModelFileIdFromUri(uriLike: unknown): string | null {
   const uri = String(uriLike || "").trim();

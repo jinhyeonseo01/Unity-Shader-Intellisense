@@ -2,15 +2,23 @@
 // definition, references, hover, and the inactive-branch notice.
 // Positions are (fileId, offset) in original source text.
 
-import type { Location, PreprocessResult } from "../preprocess/preprocessor";
+import { takePreprocessPrefix, type Location, type PreprocessResult } from "../preprocess/preprocessor";
 import { symbolTitle, type SymbolTitle, type TitleParam, type TitleSpan } from "./symbol-title";
 import type { TranslationUnitAst } from "../hlsl/ast";
 import type { SourceFile } from "../text/source-file";
 import { bindBodyNames, bindMacros, bindUnit, tokenLocation, visibleSymbols, type BindResult, type BodyNameOccurrence, type BoundSymbol, type MacroSymbol } from "../bind/binder";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
-import { parseHlsl } from "../hlsl/parser";
+import { parseHlsl, takeParsedPrefix } from "../hlsl/parser";
+import { finishCooperatively, finishSteps } from "../unit/analysis-steps";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
+import { dxrIntrinsics } from "../types/dxr";
+
+export type ReferenceTarget = { key: string; fileId: string; name: string; kind: "hlsl" | "macro" | "keyword" };
+
+function referenceTarget(kind: ReferenceTarget["kind"], name: string, at: Location, detail?: unknown): ReferenceTarget {
+  return { kind, name, fileId: at.fileId, key: JSON.stringify([kind, name, at.fileId, at.start, at.end, detail]) };
+}
 
 const defineNamesCache = new WeakMap<SourceFile, Map<string, number[]>>();
 /**
@@ -34,6 +42,7 @@ export type AnalyzedUnit = {
   bound: BindResult;
   macros: ReturnType<typeof bindMacros>;
   bodyNames: BodyNameOccurrence[]; // names of replacement lists the unit never expands
+  rayTracing: boolean;
   pass: { subShader: number; pass: number } | null; // the .shader pass this unit compiles; null for a file alone
 };
 
@@ -127,10 +136,27 @@ export class UnitServices {
 
   /** `declarations`: the package sources' macro declaration sites (macro-declarations.ts). */
   static analyze(result: PreprocessResult, declarations?: MacroDeclarationTable | null, pass: AnalyzedUnit["pass"] = null): UnitServices {
-    const ast = parseHlsl(result.tokens);
-    const bound = bindUnit(ast, result.tokens);
+    return finishSteps(UnitServices.analyzeSteps(result, declarations, pass));
+  }
+
+  static async analyzeCooperatively(
+    result: PreprocessResult, declarations: MacroDeclarationTable | null, pass: AnalyzedUnit["pass"],
+    yieldAnalysis: () => Promise<void>, cancelled: () => boolean,
+  ): Promise<UnitServices | null> {
+    return finishCooperatively(UnitServices.analyzeSteps(result, declarations, pass), yieldAnalysis, cancelled);
+  }
+
+  private static *analyzeSteps(
+    result: PreprocessResult, declarations: MacroDeclarationTable | null | undefined, pass: AnalyzedUnit["pass"],
+  ): Generator<void, UnitServices> {
+    yield;
+    const ast = parseHlsl(result.tokens, [], takePreprocessPrefix(result));
+    yield;
+    const rayTracing = result.finalMacros.has("SHADER_STAGE_RAY_TRACING");
+    const bound = bindUnit(ast, result.tokens, takeParsedPrefix(ast), rayTracing);
+    yield;
     const macros = bindMacros(result, declarations);
-    return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), pass });
+    return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), rayTracing, pass });
   }
 
   private entryAt(fileId: string, offset: number): Entry | null {
@@ -158,6 +184,12 @@ export class UnitServices {
     }
     const id = e.token !== undefined ? this.occurrenceByToken.get(e.token) : undefined;
     return { symbol: id ? this.unit.bound.symbols.get(id) : undefined, token: e.token };
+  }
+
+  /** A bound name written at this position, excluding inferred macro body links. */
+  boundNameAt(fileId: string, offset: number): { symbol: BoundSymbol; token: number } | null {
+    const hit = this.symbolAt(fileId, offset);
+    return hit?.symbol && hit.token !== undefined ? { symbol: hit.symbol, token: hit.token } : null;
   }
 
   /**
@@ -282,6 +314,68 @@ export class UnitServices {
     return [...out.values()];
   }
 
+  boundReferenceTarget(symbol: BoundSymbol): ReferenceTarget {
+    const spelling = this.nameLocation(symbol.declToken);
+    const owner = symbol.container === null ? undefined : this.unit.bound.symbols.get(symbol.container);
+    return referenceTarget("hlsl", symbol.name, symbol.location, [symbol.kind, spelling.fileId, spelling.start, spelling.end,
+      owner ? [owner.name, owner.location.fileId, owner.location.start] : null, symbol.params?.types.map((type) => type.key)]);
+  }
+
+  referenceTargetAt(fileId: string, offset: number): ReferenceTarget | null {
+    const hit = this.symbolAt(fileId, offset);
+    if (hit?.symbol && !hit.unexpanded) return this.boundReferenceTarget(hit.symbol);
+    const macro = hit?.macro;
+    if (!macro || macro.predefined || macro.external || (hit.off && !macro.directive)) return null;
+    const target = referenceTarget(macro.directive ? "keyword" : "macro", macro.name, macro.location);
+    const covers = (location: Location) => location.fileId === fileId && location.start <= offset && offset < location.end;
+    if (macro.directive || covers(macro.location)) return target;
+    const uses = this.unit.result.macroUses.filter(({ location }) => covers(location));
+    // A spelling in a replacement list may refer to a different definition
+    // at each expansion, or have only a guessed binding.
+    return uses.length && uses.every(({ definition }) => definition && !definition.predefined &&
+      referenceTarget("macro", definition.name, definition.location).key === target.key) ? target : null;
+  }
+
+  /** Positions with an actual binding to the same source declaration in this unit. */
+  confirmedReferences(target: ReferenceTarget, includeDeclaration: boolean): Location[] {
+    if (target.kind === "macro") {
+      const { macroUses, macroDefinitions } = this.unit.result;
+      const matches = (definition: typeof macroDefinitions[number]) => !definition.predefined && definition.name === target.name &&
+        referenceTarget("macro", definition.name, definition.location).key === target.key;
+      return [
+        ...macroUses.filter(({ definition }) => definition && matches(definition)).map(({ location, expansion }) => expansion ?? location),
+        ...(includeDeclaration ? macroDefinitions.filter(matches).map(({ location }) => location) : []),
+      ];
+    }
+    if (target.kind === "keyword") {
+      const { symbols, occurrences } = this.unit.macros;
+      const ids = new Set([...symbols.values()].filter((macro) => !macro.external && macro.directive && macro.name === target.name &&
+        referenceTarget("keyword", macro.name, macro.location).key === target.key).map(({ id }) => id));
+      if (!ids.size) return [];
+      const written = new Map(this.unit.result.macroUses.filter((use) => use.name === target.name)
+        .map((use) => [`${use.location.fileId}:${use.location.start}`, use]));
+      return occurrences.flatMap(({ symbolId, location, role }) => {
+        if (!symbolId || !ids.has(symbolId)) return [];
+        if (role === "decl") return includeDeclaration ? [location] : [];
+        const use = written.get(`${location.fileId}:${location.start}`);
+        return use ? [use.expansion ?? location] : [];
+      });
+    }
+    const locations: Location[] = [];
+    for (const symbol of this.unit.bound.symbols.values()) {
+      if (symbol.name !== target.name || this.boundReferenceTarget(symbol).key !== target.key) continue;
+      for (const i of this.referencesBySymbol.get(symbol.id) ?? []) {
+        if (i === symbol.declToken && !includeDeclaration) continue;
+        const token = this.unit.result.tokens[i];
+        const file = this.unit.result.files.get(token.fileId);
+        // A replacement-list token can bind differently at each invocation.
+        const generated = token.origin || file?.text.slice(token.start, token.end) !== token.text;
+        locations.push(i !== symbol.declToken && generated && token.expansion ? token.expansion : this.nameLocation(i));
+      }
+    }
+    return locations;
+  }
+
   /**
    * `off`: a macro name in a conditional directive that has no definition in
    * this profile (a keyword or macro that is off); the title is then its
@@ -301,6 +395,13 @@ export class UnitServices {
     }
     const type = hit.token !== undefined ? this.unit.bound.tokenTypes.get(hit.token) : undefined;
     const s = hit.symbol;
+    if (!s && this.unit.rayTracing && hit.token !== undefined && type) {
+      const builtin = dxrIntrinsics.get(this.unit.result.tokens[hit.token].text);
+      if (builtin?.result === type) {
+        const { head, params } = builtin.signature;
+        return { title: head + "(" + params.join(", ") + ")", titleTypes: [], kind: "function", type: typeToString(type), location: null };
+      }
+    }
     if (!s) return type ? { title: typeToString(type), titleTypes: [[0, typeToString(type).length]], kind: "expression", type: typeToString(type), location: null } : null;
     const doc = this.docAt(s.location);
     const extras = { ...(doc ? { doc } : {}), ...(hit.unexpanded ? { unexpanded: true } : {}) };

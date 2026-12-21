@@ -36,7 +36,8 @@ function dynamicBranchSegment(builtinConstants: readonly string[], dynamicKeywor
   ];
   return lines.length > 0 ? { file: new SourceFile(UNITY_GENERATED_FILE_ID, lines.map((l) => `${l}\n`).join("")) } : null;
 }
-import { preprocess, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
+import { preprocessSteps, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
+import { finishSteps } from "./analysis-steps";
 import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 
 // Defines Unity injects, from tools/oracle (DefineProbe.cs, DefineProbeExtra.cs
@@ -60,6 +61,7 @@ type MeasuredPlatform = {
 };
 type MeasuredData = {
   unityVersion: string;
+  previousPlatformDefines: Readonly<Record<string, Readonly<Record<string, DefineMap>>>>;
   stageDefines: Readonly<Record<string, readonly string[]>>;
   implicitKeywords: readonly string[];
   keywordTargetMinimum: Readonly<Record<string, number>>;
@@ -96,7 +98,7 @@ export function resolveUnityPlatform(id: UnityPlatformId | undefined): string {
   return MEASURED.platforms[resolved] ? resolved : DEFAULT_UNITY_PLATFORM;
 }
 
-export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry";
+export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" | "compute" | "raytracing";
 
 // The editor the defines were measured with, which is the editor the package
 // sources come from (Packages/UNITY_PACKAGE_SOURCE.json; `pnpm check:unity-defines`
@@ -233,17 +235,22 @@ function settingDefines(platform: MeasuredPlatform, settings: UnitySettings | un
  * Everything Unity predefines for one program before any pragma-driven define:
  * platform, stage, shader target and settings (plus UNITY_VERSION).
  */
-export function unityPredefines(options: { platform?: UnityPlatformId; stage?: UnityStage; shaderTarget?: number; settings?: UnitySettings }): Record<string, string> {
-  const platform = MEASURED.platforms[resolveUnityPlatform(options.platform)];
+export function unityPredefines(options: { platform?: UnityPlatformId; stage?: UnityStage; shaderTarget?: number; settings?: UnitySettings; editorVersion?: string }): Record<string, string> {
+  const id = resolveUnityPlatform(options.platform);
+  const platform = MEASURED.platforms[id];
+  const version = options.editorVersion?.match(/^\d+\.\d+\.\d+/)?.[0] ?? UNITY_SOURCE_EDITOR_VERSION;
   const shaderTarget = options.shaderTarget ?? 25;
   const stage = options.stage ?? "fragment";
   return {
     ...platform.base,
+    ...MEASURED.previousPlatformDefines[version]?.[id],
     ...settingDefines(platform, options.settings),
     ...targetDefines(platform, shaderTarget),
-    ...Object.fromEntries((MEASURED.stageDefines[stage] ?? []).map((n) => [n, "1"])),
+    ...Object.fromEntries((stage === "compute" ? ["SHADER_STAGE_COMPUTE"]
+      : stage === "raytracing" ? ["SHADER_STAGE_RAY_TRACING"] : MEASURED.stageDefines[stage] ?? [])
+      .map((name) => [name, "1"])),
     SHADER_TARGET: String(shaderTarget),
-    UNITY_VERSION: unityVersionDefine(UNITY_SOURCE_EDITOR_VERSION),
+    UNITY_VERSION: unityVersionDefine(version),
   };
 }
 
@@ -259,6 +266,7 @@ function pragmaDefines(platformId: UnityPlatformId | undefined, pragma: string):
 }
 
 export type PassUnitInput = {
+  incremental?: PreprocessInput["incremental"];
   file: SourceFile;
   structure?: ShaderDocument;
   subShaderIndex: number;
@@ -267,6 +275,7 @@ export type PassUnitInput = {
   stage: UnityStage;
   keywords: string[];
   settings?: UnitySettings;
+  editorVersion?: string;
   extraDefines?: Record<string, string>; // extra macros on top of the platform (tests, experiments)
   resolveInclude: (literal: string, fromFileId: string, angled: boolean) => string | null;
   loadFile: (fileId: string) => SourceFile | null;
@@ -295,8 +304,25 @@ export function standaloneSegments(file: SourceFile): Segment[] {
 }
 
 /** Predefined macros for a file analyzed alone (no pass): the platform, the fragment stage, target 4.5. */
-export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLATFORM, settings?: UnitySettings): Record<string, string> {
-  return unityPredefines({ platform, stage: "fragment", shaderTarget: 45, settings });
+export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLATFORM, settings?: UnitySettings, editorVersion?: string): Record<string, string> {
+  return unityPredefines({ platform, stage: "fragment", shaderTarget: 45, settings, editorVersion });
+}
+
+/** Inputs for an ordinary standalone source in either a snapshot or an editor. */
+export function standaloneInput({
+  file, platform, settings, editorVersion, keywords = [], ...hooks
+}: Omit<PreprocessInput, "segments" | "predefined"> & {
+  file: SourceFile;
+  platform?: UnityPlatformId;
+  settings?: UnitySettings;
+  editorVersion?: string;
+  keywords?: readonly string[];
+}): PreprocessInput {
+  return {
+    ...hooks,
+    segments: standaloneSegments(file),
+    predefined: { ...standaloneDefines(platform, settings, editorVersion), ...Object.fromEntries(keywords.map((k) => [k, "1"])) },
+  };
 }
 
 export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number): Segment[] | null {
@@ -397,7 +423,7 @@ const PRAGMA_SCAN_PLATFORMS = {
 };
 
 // Stage-specific keyword pragmas: `multi_compile_vertex`, `shader_feature_local_fragment` ...
-const STAGE_PRAGMA_SUFFIX = /_(vertex|fragment|hull|domain|geometry)$/;
+const STAGE_PRAGMA_SUFFIX = /_(vertex|fragment|hull|domain|geometry|raytracing)$/;
 
 // `#pragma require` capabilities measured by the probe (other capabilities add nothing measured).
 const REQUIRE_PRAGMAS: Record<string, string> = { native16bit: "require Native16Bit", wavebasic: "require WaveBasic" };
@@ -507,22 +533,41 @@ export function effectiveKeywords(facts: Pick<PragmaFacts, "keywordGroups">, req
 }
 
 export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessResult; facts: PragmaFacts } | null {
+  return finishSteps(preprocessUnityPassSteps(input, false));
+}
+
+export function* preprocessUnityPassSteps(input: PassUnitInput, interruptible = true):
+  Generator<void, { result: PreprocessResult; facts: PragmaFacts } | null> {
   const structure = input.structure ?? parseShaderLab(input.file);
   const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex);
   if (!segments) return null;
+  return yield* preprocessUnityProgramSteps({ ...input, segments }, interruptible);
+}
+
+type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex"> & {
+  segments: Segment[];
+  minimumTarget?: number;
+};
+
+/** A Unity shader program assembled from source segments with their own coordinates. */
+export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interruptible = true):
+  Generator<void, { result: PreprocessResult; facts: PragmaFacts }> {
+  const { segments, minimumTarget = 25 } = input;
   const base = (shaderTarget: number): Record<string, string> => ({
-    ...unityPredefines({ platform: input.platform, stage: input.stage, shaderTarget, settings: input.settings }),
+    ...unityPredefines({ platform: input.platform, stage: input.stage, shaderTarget: Math.max(shaderTarget, minimumTarget),
+      settings: input.settings, editorVersion: input.editorVersion }),
     ...Object.fromEntries(input.keywords.filter((k) => NAMED_DEFINE_SET.has(k)).map((k) => [k, "1"])),
     ...(input.extraDefines ?? {}),
   });
   let generated: Segment | null = null;
-  const run = (predefined: Record<string, string>) => preprocess({
+  const run = (predefined: Record<string, string>) => preprocessSteps({
     segments: generated ? [generated, ...segments] : segments,
     predefined,
     resolveInclude: input.resolveInclude,
     loadFile: input.loadFile,
     otherPlatforms: PRAGMA_SCAN_PLATFORMS,
-  });
+    incremental: input.incremental,
+  }, interruptible);
 
   // Pragmas (target, keyword declarations) can sit in conditional code and in
   // includes, so iterate until the derived defines stop changing (max 4 runs).
@@ -548,7 +593,7 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
 
   const enabledIn = (defines: Record<string, string>, wanted: Iterable<string>) => new Set([...wanted].filter((k) => defines[k] === "1"));
   let predefined: Record<string, string> = base(25);
-  let result = run(predefined);
+  let result = yield* run(predefined);
   let facts = readPragmaFacts(result, enabledIn(predefined, input.keywords), input.platform);
   for (let iteration = 0; iteration < 3; iteration += 1) {
     const next = derive(facts);
@@ -560,7 +605,7 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
     if (signature(next) === signature(predefined) && !generatedChanged) break;
     generated = nextGenerated;
     predefined = next;
-    result = run(predefined);
+    result = yield* run(predefined);
     facts = readPragmaFacts(result, enabledIn(predefined, effectiveKeywords(facts, input.keywords)), input.platform);
   }
   return { result, facts };

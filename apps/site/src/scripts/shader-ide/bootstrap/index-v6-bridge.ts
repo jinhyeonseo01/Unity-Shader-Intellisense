@@ -235,6 +235,7 @@ async function inactiveCodeAnswer<T>(fileId: string, ask: (client: IndexClient) 
 export type CoreHover = {
   title: string; titleTypes: TitleSpan[]; kind: string; location: IndexLocation | null; off?: boolean; unexpanded?: boolean; doc?: string;
   overloads?: Array<{ title: string; titleTypes: TitleSpan[] }>; overloadIndex?: number;
+  activationKeywords?: string[];
 };
 
 export async function hoverAt(fileId: string, text: string, line: number, col: number): Promise<CoreHover | null> {
@@ -514,7 +515,7 @@ export async function indexSearchEntries(): Promise<ViewerIndexSymbolEntry[] | n
 }
 
 // ---- workspace (editable) files: the analysis engine in a module worker ----
-const WORKSPACE_FILE_RE = /^Assets\/.*\.(hlsl|hlsli|cginc|shader|compute)$/i;
+const WORKSPACE_FILE_RE = /^Assets\/.*\.(hlsl|hlsli|cginc|shader|compute|urtshader)$/i;
 let worker: Worker | null = null;
 let nextRequestId = 1;
 const pending = new Map<number, (value: unknown) => void>();
@@ -577,7 +578,8 @@ export function isWorkspaceAnalyzableFile(fileId: string): boolean {
 
 // Every request carries the file's resolved profile (keywords, host): the
 // worker analyzes under it.
-function requestWorker<T>(method: string, fileId: string, text: string | undefined, line: number, col: number, profile: ResolvedProfile): Promise<T | null> {
+function requestWorker<T>(method: string, fileId: string, text: string | undefined, line: number, col: number, profile: ResolvedProfile,
+  trigger?: string): Promise<T | null> {
   const w = workspaceWorker();
   if (!w) return Promise.resolve(null);
   const id = nextRequestId++;
@@ -609,7 +611,7 @@ function requestWorker<T>(method: string, fileId: string, text: string | undefin
       resolve((value ?? null) as T | null);
     });
     const workspace = workspaceSources?.().filter(([id]) => WORKSPACE_FILE_RE.test(id));
-    w.postMessage({ id, method, fileId, text, line, col, workspace, keywords: profile.keywords, host: profile.host });
+    w.postMessage({ id, method, fileId, text, line, col, workspace, keywords: profile.keywords, host: profile.host, trigger });
   }));
 }
 
@@ -642,9 +644,9 @@ export async function keywordContext(fileId: string, text: string): Promise<Keyw
   return requestWorker("keywordContext", fileId, text, 1, 1, await resolveProfile(fileId));
 }
 
-export async function workspaceCompletions(fileId: string, text: string, line: number, col: number): Promise<CompletionItem[] | null> {
+export async function workspaceCompletions(fileId: string, text: string, line: number, col: number, trigger?: string): Promise<CompletionItem[] | null> {
   if (!isWorkspaceAnalyzableFile(fileId)) return null;
-  return requestWorker<CompletionItem[]>("completion", fileId, text, line, col, await resolveProfile(fileId));
+  return requestWorker<CompletionItem[]>("completion", fileId, text, line, col, await resolveProfile(fileId), trigger);
 }
 
 

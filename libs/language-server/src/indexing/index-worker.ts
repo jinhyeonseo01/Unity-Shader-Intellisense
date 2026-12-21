@@ -1,0 +1,102 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { parentPort, workerData } from "node:worker_threads";
+import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
+import { includeCatalog } from "./auto-include";
+import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
+import { indexSummary, runIndexJob } from "./index-job";
+import { searchIndex } from "./index-search";
+import type { FromIndexWorker, IndexBuild, IndexSearch, ToIndexWorker } from "./index-worker-messages";
+import type { ProjectIndex } from "./project-index";
+import type { UnityProject } from "../protocol";
+
+const port = parentPort;
+if (!port) throw new Error("The index worker needs a parent port.");
+const send = (message: FromIndexWorker) => port.postMessage(message);
+// The packaged worker is one bundle, so a change to any analysis code changes the identity.
+const engine = readFile((workerData as { filename: string }).filename)
+  .then((bytes) => createHash("sha256").update(bytes).digest("hex"));
+const completed = new Map<string, { id: string; identity: string; index: ProjectIndex; project: UnityProject; platform: NodeJS.Platform }>();
+let queue = Promise.resolve();
+let pending: { id: string; settle: (accepted: boolean) => void } | undefined;
+
+async function canStore(build: IndexBuild, current: () => boolean): Promise<boolean> {
+  const { job } = build;
+  const host = diskProjectHost(new ProjectFiles(job.project, job.platform));
+  for (const [fileId, text] of [...job.openDocuments, ...job.openAssets ?? []]) {
+    if (!current() || normalizedSource(await host.fetchSource(fileId)) !== normalizedSource(text)) return false;
+  }
+  return current();
+}
+
+async function prepare(build: IndexBuild): Promise<void> {
+  const { id, job, cache } = build;
+  const { root } = job.project;
+  const current = () => Atomics.load(build.cancelled, 0) === 0;
+  let staged = false;
+  try {
+    const identity = indexCacheIdentity(job, await engine);
+    const retained = completed.get(root);
+    let previous = retained?.identity === identity ? retained.index : null;
+    let recovering = false;
+    if (cache && !previous && current()) {
+      const saved = await readIndexCache(cache.file, identity, root, () => {
+        recovering = true;
+        if (current()) send({ type: "progress", id, progress: { state: "recovering", done: 0, total: null } });
+      });
+      previous = saved.index;
+      recovering ||= saved.damaged;
+    }
+    let last = 0;
+    const index = current() ? await runIndexJob(job, previous, current, (done, total) => {
+      const now = Date.now();
+      if (done !== 0 && done !== total && now - last < 80) return;
+      last = now;
+      send({ type: "progress", id, progress: { state: recovering ? "recovering" : "indexing", done, total } });
+    }) : null;
+    if (index && job.project.autoInclude !== false && current()) await includeCatalog(index, current);
+    if (cache && index && await canStore(build, current)) {
+      try {
+        await stageIndexCache(cache.temporary, identity, index);
+        staged = true;
+      } catch {
+        // A cache write failure does not invalidate the in-memory index.
+        await discardIndexCache(cache.temporary);
+      }
+    }
+    const accepted = await new Promise<boolean>((settle) => {
+      pending = { id, settle };
+      send({ type: "prepared", id, summary: index && current() ? indexSummary(index) : null, staged });
+    });
+    if (accepted && index) completed.set(root, { id, identity, index, project: job.project, platform: job.platform });
+  } catch (error) {
+    send({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
+  } finally {
+    if (cache && staged) await discardIndexCache(cache.temporary);
+  }
+}
+
+async function search(message: IndexSearch): Promise<void> {
+  const { id, root, snapshot, query, cancelled } = message;
+  const saved = completed.get(root);
+  const current = () => saved === completed.get(root) && Atomics.load(cancelled, 0) === 0;
+  try {
+    const result = saved?.id === snapshot && current()
+      ? await searchIndex(saved.index, saved.project, saved.platform, query, current) : null;
+    send({ type: "found", id, result: current() ? result : null });
+  } catch (error) {
+    send({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+port.on("message", (message: ToIndexWorker) => {
+  if (message.type === "build") {
+    queue = queue.then(() => prepare(message));
+  } else if (message.type === "search") {
+    void search(message);
+  } else if (pending?.id === message.id) {
+    const { settle } = pending;
+    pending = undefined;
+    settle(message.accepted);
+  }
+});

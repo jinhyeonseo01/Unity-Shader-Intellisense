@@ -19,6 +19,7 @@ const EXPECTED_FILES = [
   "LICENSE",
   "README.md",
   "dist/extension.js",
+  "dist/index-worker.js",
   "dist/server.js",
   "dist/syntaxes/hlsl.tmLanguage.json",
   "dist/syntaxes/shaderlab.tmLanguage.json",

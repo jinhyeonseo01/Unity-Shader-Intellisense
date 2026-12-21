@@ -2,14 +2,14 @@
   "note": "Gate values for automated checks. Ratchet: raise when a phase improves a metric; never lower without a recorded decision in the rebuild plan.",
   "preprocessOracle": {
     "scope": "--filter platform=d3d,stage=fragment,profile=default",
-    "lineAgreementPct": 99.9,
-    "conditionalLineAgreementPct": 99.9,
-    "fileExactPct": 99.5
+    "lineAgreementPct": 100,
+    "conditionalLineAgreementPct": 100,
+    "fileExactPct": 100
   },
   "environmentOracle": {
-    "scope": "Rendering environments: tools/checks/oracle/preprocess/environment-oracle.json (Unity 6000.6.11f1, the same editor as Packages/ since 2026-12-02); what is left is Unity's #line after multi-line macro calls (docs/reviews/rendering-environment-oracle-2026-12-02.md)",
-    "lineAgreementPct": 99.97,
-    "conditionalLineAgreementPct": 99.97,
-    "fileExactPct": 99.9
+    "scope": "Rendering environments in tools/checks/oracle/preprocess/environment-oracle.json",
+    "lineAgreementPct": 100,
+    "conditionalLineAgreementPct": 100,
+    "fileExactPct": 100
   }
 }

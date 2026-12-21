@@ -1,6 +1,9 @@
 {
+  "unityShader.completion.autoInclude.description": "Propose les symboles de shader résolus en ajoutant une inclusion vérifiée, ainsi que le diagnostic et le correctif rapide associés.",
+  "unityShader.index.enabled.description": "Crée l’index des shaders du projet Unity en arrière-plan.",
   "unityShader.editorPath.description": "Le dossier d'installation de l'éditeur Unity, celui qui contient `Editor` (Windows, Linux) ou `Unity.app` (macOS). Laissez vide pour chercher l'éditeur de la version de chaque projet dans les dossiers d'installation d'Unity Hub.",
   "unityShader.platform.description": "La plateforme pour laquelle les shaders sont analysés : une API graphique et une cible de build, qui décident des macros `SHADER_API_*` et de plateforme. `auto` prend l'API graphique avec laquelle l'éditeur Unity dessine : la première de ce système dans les paramètres Player du projet ou, avec Auto Graphics API, celle que choisit l'éditeur (Direct3D 12 sous Windows depuis Unity 6.1, Direct3D 11 avant ; Metal sous macOS ; OpenGL Core sous Linux).",
+  "unityShader.unifiedRayTracingBackend.description": "Backend pour analyser les fichiers .urtshader. `compute` sélectionne le programme de calcul et `hardware` le programme DXR.",
   "unityShader.inactiveCode.opacity.description": "Visibilité du code inactif, de 0 (masqué) à 1 (comme le code actif). Le code inactif, ce sont les branches `#if` que le préprocesseur ignore avec les mots-clés actuels et les arguments de macro qu'une expansion abandonne. Les noms de macro qu'une directive teste et que les mots-clés actuels laissent non définis sont estompés de la même façon.",
   "unityShader.inactiveCode.background.description": "Signaler le code inactif par la couleur de fond `unityShader.inactiveCodeBackground` au lieu de l'estomper.",
   "unityShader.inactiveCodeBackground.description": "Fond du code inactif quand le paramètre `unityShader.inactiveCode.background` est activé.",

@@ -3,7 +3,7 @@ title: Workspaces
 summary: Write and change shaders in a virtual Assets folder inside the browser
 section: workspace
 order: 10
-updated: 2026-12-15
+updated: 2026-12-20
 aliases: [workspace-files]
 ---
 
@@ -41,7 +41,7 @@ An empty workspace shows **New Shader**, **New Template** (the template list) an
 | `.shader` (uGUI Image / Canvas UI) | A UI shader that handles the Mask stencil, `UNITY_UI_CLIP_RECT` and `UNITY_UI_ALPHACLIP` |
 | `.shader` (URP Fullscreen Blit / PostFX) | A fullscreen effect on Core `Blit.hlsl` (`Vert`, `_BlitTexture`) |
 | `.shader` (URP Particles Unlit) | A particle shader written out in the file: vertex color, blend mode, fog and soft particles |
-| `.urtshader` (Unified RT wrapper) | A Unified Ray Tracing entry point and an `.hlsl` include next to it |
+| `.urtshader` (Unified RT) | A Unified Ray Tracing entry point and a companion HLSL file. Analysis uses the compute backend. |
 | `.hlsl` (URP helper include) | A main light helper using `Core.hlsl` and `Lighting.hlsl` |
 | `.hlsl` (Shader Graph Custom Function) | A Shader Graph File-mode custom function (`_float` and `_half`) |
 | `.hlsli` / `.cginc` | A shared helper with an include guard |

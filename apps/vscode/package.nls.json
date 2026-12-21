@@ -1,6 +1,9 @@
 {
+  "unityShader.completion.autoInclude.description": "Suggest shader symbols that can be resolved by adding a verified include, with a matching diagnostic and quick fix.",
+  "unityShader.index.enabled.description": "Build the Unity project's shader index in the background.",
   "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders.",
   "unityShader.platform.description": "The platform shaders are analyzed for: a graphics API and build target, which decide the `SHADER_API_*` and platform macros. `auto` takes the graphics API the Unity editor draws with: the first one for this OS in the project's Player settings, or with Auto Graphics API the editor's own pick (Direct3D 12 on Windows from Unity 6.1, Direct3D 11 before; Metal on macOS; OpenGL Core on Linux).",
+  "unityShader.unifiedRayTracingBackend.description": "Analysis backend for .urtshader files. Use `compute` for the compute program or `hardware` for the DXR program.",
   "unityShader.inactiveCode.opacity.description": "How visible inactive code stays, from 0 (hidden) to 1 (like active code). Inactive code is the `#if` branches the preprocessor skips under the current keywords and the macro arguments an expansion drops. Macro names that a directive tests and the current keywords leave undefined are dimmed the same way.",
   "unityShader.inactiveCode.background.description": "Mark inactive code with the background color `unityShader.inactiveCodeBackground` instead of dimming it.",
   "unityShader.inactiveCodeBackground.description": "Background of inactive code when the setting `unityShader.inactiveCode.background` is on.",

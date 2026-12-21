@@ -25,6 +25,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const server = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "language-server", "src", rel)).href);
 const { ProjectAnalyses } = await server("project/project-analyses.ts");
 const { readUnityProject } = await server("project/unity-project.ts");
+const { builtInIncludesFolder } = await server("project/unity-editor.ts");
 const { definition } = await server("features/navigation.ts");
 const { hover } = await server("features/hover.ts");
 const { completion } = await server("features/completion.ts");
@@ -62,6 +63,10 @@ const timed = async (work) => {
 
 const host = { platform: process.platform, env: process.env, home: os.homedir() };
 const oracle = readUnityProject(args.project, { editorPath: null, platform: "auto" }, host);
+if (!oracle.editorPath || !fs.existsSync(path.join(builtInIncludesFolder(oracle.editorPath, host.platform), "UnityCG.cginc"))) {
+  console.error(`[server-review-sample] Missing CGIncludes for Unity ${oracle.editorVersion ?? "(unknown version)"} in ${args.project}. Open the oracle project with the installed editor matching the package sources before measuring.`);
+  process.exit(1);
+}
 const urpFolder = oracle.packages?.find((p) => p.name === URP)?.path;
 if (!urpFolder) {
   console.error(`[server-review-sample] ${args.project} has no ${URP} on disk: open it in Unity once so that Library/PackageCache holds it.`);

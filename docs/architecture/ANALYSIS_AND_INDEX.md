@@ -42,6 +42,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 - Shader / SubShader / Pass의 `HLSLINCLUDE`가 먼저, 그다음 Pass 프로그램(`HLSLPROGRAM`/`CGPROGRAM`).
 - 플랫폼·스테이지·타깃·설정 define은 Unity 전처리기가 내는 그대로 넣는다. 값은 Unity에서 잰 표(`unit/unity-defines.generated.ts`, `tools/oracle/`의 DefineProbe → `summarize-define-probe.mjs`로 생성, 손으로 고치지 않는다).
+- `UNITY_VERSION`은 프로젝트의 에디터 버전으로 계산한다. 언어 서버는 프로젝트마다 언어 서비스를 하나씩 만들 때 버전을 넘긴다. 사이트와 색인, 프로젝트 버전을 읽지 못한 경우에는 패키지를 가져온 에디터 버전을 쓴다. Pass와 단독 헤더 모두 같은 규칙을 따른다.
 - 플랫폼을 주지 않으면 `DEFAULT_UNITY_PLATFORM`(d3d12)이다. 잰 Unity 버전(6000.7)의 Windows 에디터가 새 프로젝트를 그리는 API이고(Unity 6.1부터 Direct3D 12), 그래서 Scene 뷰가 컴파일하는 갈래와 같다. 사이트의 기본 보기와 색인(`tools/build-index.mjs`의 프로필)이 이 플랫폼이다. VS Code 확장은 프로젝트마다 에디터의 API를 읽는다(`VSCODE_EXTENSION.md` §2.4).
 - `SHADER_TARGET`은 `#pragma target`에서. `INSTANCING_ON`이나 스테레오 키워드는 Unity처럼 3.5로 올린다.
 - 요청한 키워드는 그 단위가 `multi_compile*`/`shader_feature*`로 선언했을 때만 `#define`한다. 아무것도 요청하지 않은 그룹은 첫 옵션. `dynamic_branch*`는 `static const int`(합성 파일 `<unity>/DynamicBranchKeywords.hlsl`)로 넣고 `#define`하지 않는다.
@@ -52,13 +53,35 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 **워크스페이스 파일**(`unit/workspace-analyzer.ts`): 전처리기는 include를 동기로 읽는데 브라우저에서는 패키지 원문이 네트워크로 온다. 그래서 전처리 → 못 읽은 include 모으기 → 받아 오기를 include 닫힘이 찰 때까지 되풀이한다. `.shader`는 커서가 있는 Pass(없으면 첫 Pass) 하나, `.hlsl`은 플랫폼 define과 함께 혼자 분석한다.
 
-**언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 것을 부를 것이다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 문서 하나가 바뀌면 분석 결과 캐시를 모두 비운다. 어느 단위든 그 문서를 include할 수 있어서다. 문서를 닫으면(`removeDocument`) 다음 분석부터 호스트의 원문을 읽는다. 호스트가 주는 파일이 디스크에서 바뀌거나 생기거나 지워지면 `hostFileChanged(fileId)`가 그 원문을 버리고 분석 결과 캐시를 모두 비운다. 찾지 못했던 include도 다음 분석에서 다시 찾는다. 열린 문서는 편집기 버퍼가 우선이라 그대로 둔다(VS Code 언어 서버가 쓴다). 질의: 정의, 선언, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트, 단위가 읽은 파일과 찾지 못한 include와 주입 매크로(`unitFiles`). 선언(`declarations`)은 정의와 달리 그 이름의 선언을 모두 준다: 단위가 읽은 파일의 `#define` 줄 전부(프로필이 건너뛰는 갈래는 파싱하지 않으므로 글자로 찾는다)와 같은 이름·같은 소속의 함수 전부(오버로드와 프로토타입). 그 밖의 이름은 정의와 같다. 아웃라인의 SubShader·Pass 행은 블록이 끝나는 곳(`end`, 닫는 `}` 바로 뒤)을 함께 줘서 편집기가 선언을 그 블록 아래로 중첩할 수 있다. 색인의 `structure` 행에는 넣지 않는다.
+워크스페이스 분석은 include에서 돌아와 조건 스택과 매크로 토큰 대기가 비어 있는 지점의 상태를 보관한다. 다음 편집에서 주입 define, 원본 접두부와 위치, include 해석과 읽은 헤더가 일치하면 이어서 처리한다. 파서는 접두부 안에서만 읽어 끝낸 최상위 선언을 재사용하고, 바인더는 그 선언에 대한 전역 스코프와 미해결 호출을 복원한다. 뒤에서 선언한 함수에 대한 호출은 새 분석에서 다시 결정한다. 전처리 상태는 워크스페이스마다 최근 6개까지 보관한다.
+
+언어 서버는 전처리 중 include에 진입하기 직전 실행을 양보할 수 있다. 매크로 호출의 인자와 토큰 순서는 재개해도 그대로다. 분석 결과·호스트 후보·접두 스냅숏의 캐시는 항목 수와 추정 바이트 상한을 함께 적용한다. 파일 뷰와 의존 경로가 필요한 진단은 캐시에서 밀려난 Pass도 같은 분석 결과로 읽는다.
+
+프로젝트 매크로 선언 수집도 `profile/macro-declarations.ts`의 같은 순회를 쓴다. 웹 색인 생성기는 동기로 끝까지 실행하고 서버 작업 스레드는 파일 묶음 사이에 검색 요청을 처리하거나 취소를 확인한다. 조건에서 사용한 이름은 모든 파일을 읽은 뒤 선언과 대조하므로 다른 묶음에 있는 선언도 남는다. 서버의 Pass 순회와 정적 include 수집도 파일 묶음 사이에 실행을 양보한다.
+
+비활성 줄의 완성·호버·시그니처는 조건 사슬에 나온 선언 키워드를 하나씩, 이어서 둘씩 추가해 같은 Pass의 전처리 결과를 확인한다. 이미 선택된 그룹 옵션을 지키고, 실제로 줄이 켜진 조합만 질의에 사용한다. 진단과 파일 뷰는 현재 분석 프로필을 따른다. 웹 워커에서 받은 호버와 VS Code 호버는 임시로 더한 키워드를 `+`로 표시한다.
+
+워크스페이스의 `.urtshader`는 Unity Core의 컴퓨트 또는 하드웨어 임포터와 같은 순서로 분석한다. 백엔드 define과 raygen include를 원본 앞뒤의 별도 소스 구간으로 보관한다. 백엔드별로 캐시와 의존성을 구분하고 원본 위치를 유지한다. 웹 워크스페이스는 컴퓨트 백엔드를 사용한다. VS Code의 `.raytrace`는 원본 그대로의 별도 DXR 프로그램이며, 두 하드웨어 형식에 같은 DXR 함수·타입 모델을 쓴다.
+
+**언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 서비스를 부른다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 열린 문서는 편집기 버퍼가 우선이다. 닫으면(`removeDocument`) 다음 분석부터 호스트의 원문을 읽는다.
+
+**분석 캐시**(`unit/package-units.ts`): 문서와 패키지 파일에 같은 규칙을 쓴다. 파일 ID, Pass, 정렬한 키워드가 같은 요청은 진행 중인 분석도 공유한다. 분석 결과는 기본 64개까지 두고 오래 쓰지 않은 것부터 뺀다. 헤더 호스트를 고르는 Pass별 include 목록은 키워드 없이 별도로 저장한다.
+
+- `setDocument`, `removeDocument`, `hostFileChanged`는 바뀐 경로를 루트로 쓰거나 include 후보로 확인한 항목만 무효화한다. 찾지 못한 상대 경로에 파일이 생겨 내장 헤더보다 먼저 선택되는 경우도 포함한다.
+- 원문 읽기가 끝나기 전에 편집하거나 디스크 파일이 바뀌면 이전 읽기가 새 원문을 덮어쓰지 않는다. 실패한 요청은 다음에 다시 시도한다.
+- 문서를 닫거나 편집 후 파일 뷰를 만들면 열린 문서와 캐시의 의존 경로에서 벗어난 원문을 정리한다. 매번 편집 직후에 지우면 계속 쓰는 헤더까지 다시 읽어야 한다.
+
+질의: 정의, 선언, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트, 단위가 읽은 파일과 찾지 못한 include와 주입 매크로(`unitFiles`). 선언(`declarations`)은 정의와 달리 그 이름의 선언을 모두 준다: 단위가 읽은 파일의 `#define` 줄 전부(프로필이 건너뛰는 갈래는 파싱하지 않으므로 글자로 찾는다)와 같은 이름·같은 소속의 함수 전부(오버로드와 프로토타입). 그 밖의 이름은 정의와 같다. 아웃라인의 SubShader·Pass 행은 블록이 끝나는 곳(`end`, 닫는 `}` 바로 뒤)을 함께 줘서 편집기가 선언을 그 블록 아래로 중첩할 수 있다. 색인의 `structure` 행에는 넣지 않는다.
 
 **이름의 위치**(`services/services.ts` `nameLocation`): 매크로가 만든 선언에는 위치가 둘이다. 이름이 쓰인 곳(매크로 본문이나 인자에 쓴 철자)과 선언이 파일에 놓인 곳(매크로를 펼친 곳, 바인더 `location`)이다. 이름을 가리키는 답(정의, 선언, 참조, hover의 위치, 오버로드 후보 진단의 관련 위치)은 이름이 쓰인 곳이다. 커서가 이름을 찾는 곳, 강조가 칠하는 곳과 같다. 그래서 `TEMPLATE_SWAP` 본문의 매개변수는 본문 안의 선언으로, `UNITY_VERTEX_INPUT_INSTANCE_ID`가 만든 `instanceID`는 매크로 본문으로 간다. 펼친 곳에는 그 이름이 쓰여 있지 않을 수 있다. 철자가 단위의 파일 밖(주입 매크로의 값)이면 펼친 곳이다. 구조를 말하는 답(아웃라인, 심볼 ID, 진단 위치, 스코프, 선언 위 주석)은 펼친 곳이다. 색인은 심볼 행에 이름 위치를 함께 싣는다(§4).
 
-문서인 헤더(`.shader`가 아닌 것)도 프로필의 `host`가 셰이더를 가리키면 그 셰이더의 Pass 안에서 분석한다. Pass를 적지 않았으면 그 셰이더의 자동 Pass다. 그 Pass가 헤더를 include하지 않으면 헤더 혼자 분석한다. 호스트 셰이더도 문서면 그 셰이더 자신의 Pass 분석을 함께 쓴다. 색인이 없는 편집기는 `autoHost(fileId, shaders)`로 호스트를 고른다: 주어진 셰이더들의 Pass 가운데 헤더를 include하는 것(키워드 없이 읽은 include)에서 색인과 같은 규칙(`autoHostAmong`, `host-bridge.ts` `defaultHost`)으로 하나. 이 include 목록은 문서가 바뀔 때마다 다시 읽는다. 사이트는 문서 헤더에 호스트를 주지 않는다(`profile.ts`).
+문서인 헤더(`.shader`가 아닌 것)도 프로필의 `host`가 셰이더를 가리키면 그 셰이더의 Pass 안에서 분석한다. Pass를 적지 않았으면 그 셰이더의 자동 Pass다. 그 Pass가 헤더를 include하지 않으면 헤더 혼자 분석한다. 호스트 셰이더도 문서면 그 셰이더 자신의 Pass 분석을 함께 쓴다. 색인이 없는 편집기는 `autoHost(fileId, shaders)`로 호스트를 고른다: 주어진 셰이더들의 Pass 가운데 헤더를 include하는 것(키워드 없이 읽은 include)에서 색인과 같은 규칙(`autoHostAmong`, `host-bridge.ts` `defaultHost`)으로 하나. 이 include 목록에도 같은 무효화 규칙을 적용한다. 사이트는 문서 헤더에 호스트를 주지 않는다(`profile.ts`).
 
 **자동 완성**(`language-service/completion.ts`): 줄 텍스트가 아니라 쓰는 중인 단어 앞의 유닛 토큰으로 문맥을 정한다. `.` 뒤는 바인더가 정한 앞 객체의 타입(`memberObjects`)의 멤버라서 `a.b.`, `arr[i].`, `GetMainLight().`가 같은 길로 간다(구조체 필드·메서드, 스위즐, 행렬 원소, 그 객체 타입에 있는 메서드만). 타입 자리(수식어 뒤, 파일 스코프 함수 선언의 매개변수 목록, 템플릿 인자)는 타입 이름만: builtin, 보이는 구조체·typedef, 타입을 가리키는 매크로(`real3`). 타입 뒤의 선언 이름 자리는 비운다. 파일 스코프의 선언 시작은 타입·매크로·선언 키워드, 그 밖은 그 위치에서 보이는 심볼(스코프 트리라서 다른 함수의 지역 변수는 없다)·타입·매크로·intrinsic·키워드다. 쓴 글자는 그 글자를 차례로 담은 라벨만 남기고(대소문자 무시) 순위는 편집기가 매긴다. `sortText`는 지역 변수·매개변수·멤버, 전역, 함수, 사용자 타입, 타입 매크로, builtin 타입, 매크로, intrinsic, 키워드 순이다. 비활성 `#if` 구간처럼 토큰이 없는 자리는 식 문맥으로 본다.
+
+시맨틱 후보는 HLSL 파서가 기록한 선언의 콜론과 현재 줄을 대조하며, 진입점 pragma가 알려 주는 스테이지의 후보를 우선한다. 전처리 지시문의 이름·인자는 줄의 문법과 단위의 pragma·함수 선언을 이용한다. include 경로는 호스트의 현재 폴더 자식과 미저장 문서를 합치고 실제 include 해석기로 파일을 확인한다. ShaderLab은 CST 토큰으로 커서가 속한 블록과 인자 자리를 찾으므로 Pass를 분석할 수 없는 상태에서도 답한다. 각 문맥이 지정한 교체 범위와 스니펫은 언어 서버와 웹 워커가 공통으로 전달한다.
+
+ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 블록별 명령 메타데이터와 대조한다. 예를 들어 `Stencil` 블록의 `Pass`는 첫 인자에 속성 참조를 받는다. `Blend`는 선택적 렌더 타깃 번호와 쉼표를 구분해 블렌드 계수가 올 자리를 찾는다. 그 위치에서 `[`를 입력하면 현재 파일의 `Properties` 이름을 제안하고 대괄호 안의 이름만 교체한다.
 
 **진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
 
@@ -75,6 +98,10 @@ source → lexer → preprocessor → parser → binder/type checker → service
 ## 4. Index v6
 
 `tools/build-index.mjs`가 `Packages/`만 읽어(이전 출력은 읽지 않는다) 결정적으로 만든다. 출력 폴더 이름은 `<URP 버전>-<출력 digest 8자>`라 같은 주소는 늘 같은 바이트다(배포에서 `immutable` 캐시, `apps/site/public/_headers`). `current.json`(매번 재검증)이 폴더 이름과 큰 파일의 크기(`sizes`, 로딩 진행 표시용)를 가리킨다.
+
+`index/unit-index.ts`의 `collectUnitFileIndex`는 한 분석 단위의 `UnitServices`와 원문을 받아 파일별 선언·참조·매크로·비활성 범위를 만든다. 참조 좌표, Pass 소유 줄, 비활성 범위는 실시간 파일 뷰와 같은 코드를 쓴다(`services/file-view.ts`). 외부 매크로 선언 위치는 같은 소스 스냅숏의 파일 조회로 구한다. 같은 모듈의 `collectUnitDeclarations`는 언어 서버의 프로젝트 검색에 필요한 최상위 선언과 매크로·키워드의 위치를 추린다. `index/static-includes.ts`는 호출자가 제공한 include 해석기로 비활성 분기와 미해결 경로까지 수집한다. 정적 색인과 웹 작업공간 그래프는 이 스캔을 공유한다.
+
+사이트 생성기는 대상 패키지를 고르고 공통 호스트 Pass 탐색으로 파일과 키워드를 수집한다(`unit/host-bridge.ts`). 기본 호스트의 우선순위는 실시간 분석과 공유하고 ShaderLab 원본 Pass 이름으로 비교한다. 단독 소스의 CG 프롤로그와 플랫폼·키워드 define도 색인, 실시간 분석, 심볼 페이지가 공통 입력으로 구성한다(`standaloneInput`). 사이트 생성기는 작업 프로세스에서 단위를 분석하고, 프로필 순서의 행 병합, 비트 마스크, 역색인 조각, JSON·원문 파일 기록과 배포를 맡는다.
 
 | 파일 | 내용 |
 |---|---|
@@ -100,7 +127,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 | 검사 | 보는 것 |
 |---|---|
-| `pnpm check:oracle` | Unity 전처리기 출력(오라클, `tools/checks/oracle/preprocess/oracle.json`)과 전처리 결과 대조 |
+| `pnpm check:oracle` | Unity 전처리기 출력(오라클, `tools/checks/oracle/preprocess/oracle.json`)과 전처리 결과 대조. Unity가 처음에 삽입하는 키워드 상수 블록을 원본 줄에서 구별한다. URP에서 Core로 이어지는 Fallback과 내장 CGIncludes를 따라간다 |
 | `pnpm check:environment-oracle` | 렌더링 환경 사례를 Unity로 돌린 결과와 대조(`docs/reviews/rendering-environment-oracle-2026-12-02.md`) |
 | `pnpm check:unity-defines` | 주입 define 표 |
 | `pnpm check:index` | 생성된 색인의 형식과 불변식 |
