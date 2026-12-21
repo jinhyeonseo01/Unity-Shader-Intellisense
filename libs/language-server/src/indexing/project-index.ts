@@ -3,12 +3,12 @@ import { collectUnitDeclarations, type UnitDeclaration } from "@clerin/shader-en
 import type { LanguageServiceHost } from "@clerin/shader-engine/language-service/language-service";
 import { createIncludeResolver } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { PreprocessResult } from "@clerin/shader-engine/preprocess/preprocessor";
-import { macroDeclarationTable, scanMacroDeclarations, type MacroDeclarationTable } from "@clerin/shader-engine/profile/macro-declarations";
+import { macroDeclarationTable, scanMacroDeclarations, scanMacroDeclarationsCooperatively, type MacroDeclarationTable } from "@clerin/shader-engine/profile/macro-declarations";
 import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
-import { isShaderHeader } from "../project/project-files";
+import { isShaderHeader, normalizedSource } from "../project/project-files";
 import { indexMaterials, type MaterialIndex } from "./project-materials";
 import { indexShaderLinks, type ShaderLinks } from "./shader-links";
 
@@ -84,6 +84,19 @@ function reverseUnits(units: readonly ProjectIndexUnit[], inputs: (unit: Project
   return reversed;
 }
 
+/** Bound outstanding reads and preserve logical path order regardless of disk latency. */
+async function readInventory(ids: readonly string[], read: (id: string) => Promise<string | null>, current: () => boolean) {
+  const inputs = new Map<string, string | null>();
+  const batchSize = 16;
+  for (let start = 0; start < ids.length; start += batchSize) {
+    if (!current()) return null;
+    const batch = ids.slice(start, start + batchSize);
+    const texts = await Promise.all(batch.map(read));
+    for (const [i, id] of batch.entries()) inputs.set(id, texts[i]);
+  }
+  return current() ? inputs : null;
+}
+
 /** Build a snapshot, reusing whole unit contributions whose observed inputs still agree. */
 export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex | null> {
   const { host, current } = input;
@@ -99,30 +112,22 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   };
   const readSource = async (fileId: string): Promise<string | null> => {
     if (texts.has(fileId)) return texts.get(fileId) ?? null;
-    const text = (input.openDocuments.get(fileId) ?? await host.fetchSource(fileId))?.replace(/\r\n?/g, "\n") ?? null;
+    const text = normalizedSource(input.openDocuments.get(fileId) ?? await host.fetchSource(fileId));
     texts.set(fileId, text);
     existence.set(fileId, text !== null);
     return text;
   };
 
-  const inventory = new Map<string, string | null>();
-  const unreadableFiles: string[] = [];
   const fileIds = [...new Set([...input.fileIds, ...input.openDocuments.keys()])].sort();
-  for (const fileId of fileIds) {
-    if (!current()) return null;
-    const text = await readSource(fileId);
-    inventory.set(fileId, text);
-    if (text === null) unreadableFiles.push(fileId);
-  }
-  const assets = new Map<string, string | null>();
+  const inventory = await readInventory(fileIds, readSource, current);
+  if (!inventory) return null;
+  const unreadableFiles = fileIds.filter((id) => inventory.get(id) === null);
+  input.progress?.(0, inventory.size - unreadableFiles.length);
   const assetIds = [...new Set([...(input.assetIds ?? []), ...input.openAssets?.keys() ?? []])].sort();
-  for (const fileId of assetIds) {
-    if (!current()) return null;
-    // A Shader Graph can be located by GUID without reading its graph data.
-    const text = /\.shadergraph$/i.test(fileId) ? "" :
-      (input.openAssets?.get(fileId) ?? await host.fetchSource(fileId))?.replace(/\r\n?/g, "\n") ?? null;
-    assets.set(fileId, text);
-  }
+  // A Shader Graph can be located by GUID without reading its graph data.
+  const assets = await readInventory(assetIds, async (id) => /\.shadergraph$/i.test(id) ? "" :
+    normalizedSource(input.openAssets?.get(id) ?? await host.fetchSource(id)), current);
+  if (!assets) return null;
   const materialInputs = new Map([...inventory].filter(([id]) => /\.shader$/i.test(id)).concat([...assets].filter(([id]) => !/\.cs$/i.test(id))));
   const materials = indexMaterials(materialInputs);
   const edited = new Set<string>();
@@ -163,8 +168,15 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const names = indexShaderLinks(inventory, assets, previous ? { names: previous.names,
     inventory: previous.observations.inventory, assets: previous.observations.assets } : null, sources, current);
   if (!names) return null;
-  const declarations = previous && !edited.size ? previous.observations.declarations
-    : macroDeclarationTable(scanMacroDeclarations([...sources.values()]));
+  let declarations = previous && !edited.size ? previous.observations.declarations : null;
+  if (!declarations) {
+    const files = [...sources.values()];
+    const sites = host.yieldAnalysis
+      ? await scanMacroDeclarationsCooperatively(files, host.yieldAnalysis, () => !current())
+      : scanMacroDeclarations(files);
+    if (!sites) return null;
+    declarations = macroDeclarationTable(sites);
+  }
   if (previous && declarations !== previous.observations.declarations) {
     for (const name of changedEntries(previous.observations.declarations, declarations,
       (before, after) => JSON.stringify(before) === JSON.stringify(after))) addUsers(previous.macroUsers, name);
@@ -202,10 +214,10 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   // Headers with no such context still contribute their standalone rows.
   let done = 0;
   const advance = () => input.progress?.(++done, sources.size);
-  input.progress?.(0, sources.size);
   for (const file of sources.values()) {
     if (!current()) return null;
     if (isShaderHeader(file.fileId)) continue;
+    if (done % 16 === 0 && host.yieldAnalysis) await host.yieldAnalysis();
     if (!file.fileId.toLowerCase().endsWith(".shader")) {
       await analyze(file, null, true);
       advance();
@@ -235,7 +247,8 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const resolveInclude = createIncludeResolver({ exists });
   const files = new Map<string, StaticInclude[]>();
   const unmodeledIncludes = new Set<string>();
-  for (const id of [...new Set([...sources.keys(), ...includedBy.keys()])].sort()) {
+  for (const [i, id] of [...new Set([...sources.keys(), ...includedBy.keys()])].sort().entries()) {
+    if (i % 16 === 0 && host.yieldAnalysis) await host.yieldAnalysis();
     if (!current()) return null;
     const source = sources.get(id) ?? await analyzer.sourceFile(id);
     if (!source) return null;

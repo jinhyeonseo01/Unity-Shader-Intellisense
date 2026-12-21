@@ -3,11 +3,25 @@ import { test } from "node:test";
 import { collectStaticIncludes, hasUnmodeledIncludes } from "../src/index/static-includes";
 import { collectUnitDeclarations, collectUnitFileIndex } from "../src/index/unit-index";
 import { createIncludeResolver } from "../src/preprocess/include-resolver";
-import { macroDeclarationTable, scanMacroDeclarations } from "../src/profile/macro-declarations";
+import { macroDeclarationTable, scanMacroDeclarations, scanMacroDeclarationsCooperatively } from "../src/profile/macro-declarations";
 import type { ProjectHost } from "../src/project/project-host";
 import { ROLE_CODE } from "../src/services/file-view";
 import { SourceFile } from "../src/text/source-file";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
+
+test("interactive macro scans preserve cross-file declarations and discard cancelled batches", async () => {
+  const files = Array.from({ length: 64 }, (_, i) => new SourceFile(i + ".hlsl",
+    i === 0 ? "#define FIRST 1\n#pragma shader_feature _ SECOND" : "#if FIRST && SECOND\n#endif"));
+  const expected = scanMacroDeclarations(files);
+  assert.deepEqual(expected.map(({ name }) => name), ["FIRST", "SECOND"]);
+  let pauses = 0;
+  const pause = async () => { pauses++; };
+  assert.deepEqual(await scanMacroDeclarationsCooperatively(files, pause, () => false), expected);
+  assert.ok(pauses > 0);
+  pauses = 0;
+  assert.equal(await scanMacroDeclarationsCooperatively(files, pause, () => pauses > 0), null);
+  assert.equal(pauses, 1);
+});
 
 test("index projection accepts a project's live unit and retains inactive include candidates", async () => {
   const file = new SourceFile("Assets/Main.hlsl", [

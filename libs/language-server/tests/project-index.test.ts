@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { runIndexJob, type IndexRunner } from "../src/indexing/index-job";
-import type { ProjectIndex } from "../src/indexing/project-index";
+import { buildProjectIndex, type ProjectIndex } from "../src/indexing/project-index";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import { readUnityProject } from "../src/project/unity-project";
 import type { UnityProject } from "../src/protocol";
@@ -14,6 +14,34 @@ const packageName = "com.example.shared";
 const packageHeader = `Packages/${packageName}/Header.hlsl`;
 const assetHeader = "Assets/Shaders/Local.hlsl";
 const shader = "Assets/Shaders/Closed.Shader";
+
+test("inventory reads overlap, retain path order, and stop scheduling batches after cancellation", async () => {
+  const ids = Array.from({ length: 40 }, (_, i) => "Assets/Header" + i + ".hlsl");
+  let reads = 0;
+  let active = 0;
+  let peak = 0;
+  const build = (current: () => boolean) => buildProjectIndex({
+    fileIds: ids, projectRoot: "project", current, keywordsFor: () => [], openDocuments: new Map(),
+    host: {
+      exists: () => true,
+      async fetchSource(id) {
+        reads++;
+        peak = Math.max(peak, ++active);
+        if (id === ids[0]) await new Promise((resolve) => setImmediate(resolve));
+        active--;
+        return id === ids[1] ? null : "float A;";
+      },
+    },
+  });
+  const index = await build(() => true);
+  assert.ok(index);
+  assert.ok(peak > 1 && peak < ids.length);
+  assert.deepEqual([...index.observations.inventory.keys()], [...ids].sort());
+  assert.deepEqual(index.unreadableFiles, [ids[1]]);
+  reads = 0;
+  assert.equal(await build(() => reads === 0), null);
+  assert.ok(reads > 0 && reads < ids.length);
+});
 
 function projectSources(tag: string): Record<string, string> {
   const cache = `${tag}/Library/PackageCache/${packageName}@abcd`;

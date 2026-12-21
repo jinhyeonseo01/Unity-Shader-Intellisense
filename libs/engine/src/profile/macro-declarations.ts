@@ -14,6 +14,7 @@
 
 import type { SourceFile } from "../text/source-file";
 import { codeLines } from "../text/code-lines";
+import { finishCooperatively, finishSteps } from "../unit/analysis-steps";
 import { parseKeywordGroups } from "./build-profile";
 
 export type MacroDeclaration = {
@@ -44,7 +45,10 @@ const WORD_RE = /[A-Za-z_][A-Za-z0-9_]*/g;
  * on the line: they sit at the directive word (`explicit: false`).
  */
 export function keywordSitesOfPragmaLine(fileId: string, line: number, lineText: string): KeywordSite[] {
-  const code = codeLines(lineText)[0] ?? "";
+  return pragmaSites(fileId, line, codeLines(lineText)[0] ?? "");
+}
+
+function pragmaSites(fileId: string, line: number, code: string): KeywordSite[] {
   const m = PRAGMA_RE.exec(code);
   if (!m) return [];
   const afterPragma = code.length - m[1].length;
@@ -64,9 +68,19 @@ export function keywordSitesOfPragmaLine(fileId: string, line: number, lineText:
 
 /** Declaration sites of the names used in conditional directives of `files`. */
 export function scanMacroDeclarations(files: readonly SourceFile[]): MacroDeclaration[] {
+  return finishSteps(macroSteps(files));
+}
+
+export function scanMacroDeclarationsCooperatively(files: readonly SourceFile[], yieldControl: () => Promise<void>, obsolete: () => boolean) {
+  return finishCooperatively(macroSteps(files), yieldControl, obsolete);
+}
+
+// A condition and its declaration can live in different batches.
+function* macroSteps(files: readonly SourceFile[]): Generator<void, MacroDeclaration[]> {
   const conditionNames = new Set<string>();
   const found: MacroDeclaration[] = [];
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
+    if (index && index % 8 === 0) yield;
     codeLines(file.text).forEach((code, i) => {
       const line = i + 1;
       if (CONDITION_RE.test(code)) {
@@ -80,7 +94,7 @@ export function scanMacroDeclarations(files: readonly SourceFile[]): MacroDeclar
         found.push({ name: define[2], kind: "define", fileId: file.fileId, line, col, start, end: start + define[2].length, directive: null, functionLike: !!define[3] });
         return;
       }
-      for (const site of keywordSitesOfPragmaLine(file.fileId, line, code)) {
+      for (const site of pragmaSites(file.fileId, line, code)) {
         const start = file.offsetOf({ line, col: site.col });
         found.push({ name: site.name, kind: "keyword", fileId: file.fileId, line, col: site.col, start, end: start + site.length, directive: site.directive, functionLike: false });
       }
