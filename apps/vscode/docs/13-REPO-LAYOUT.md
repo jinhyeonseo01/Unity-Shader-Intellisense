@@ -30,7 +30,7 @@
 libs/
   engine/            분석 코어(언어 서비스, 프로젝트 모델, 프로필 포함), 테스트, 생성 표, 심볼 설명, 언어 카탈로그
   language-server/   LSP 어댑터, 스케줄러, 프로젝트 문맥. VS Code 밖 에디터용으로 npm에도 낸다
-  include-graph/     그래프(6단계 전에 사이트에서 옮긴다)
+  include-graph/     그래프(6a에서 사이트에서 옮긴다)
 apps/
   site/              Astro 페이지, Monaco IDE, 사이트 다국어, 사이트 검사
   vscode/            VS Code 클라이언트, Webview, TextMate 문법, fixture 프로젝트, 이 계획 문서(docs/)
@@ -42,7 +42,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 라이브러리 폴더 이름은 `libs/`다. `packages/`로 하면 파일 이름의 대소문자를 가리지 않는 Windows와 macOS에서 Unity 소스 폴더 `Packages/`와 같은 폴더가 된다(12 §1 D12). 패키지 이름은 `@clerin/shader-engine`, `@clerin/shader-site`, `@clerin/shader-language-server`다.
 
-`src/scripts/reference-graph/`(그래프)는 지금 `apps/site/`에 있고, 6단계 전에 데이터 소스·테마·문구를 밖에서 받게 바꾸며 `libs/include-graph/`로 옮긴다.
+`src/scripts/reference-graph/`(그래프)는 지금 `apps/site/`에 있고, 6a에서 데이터 소스·테마·문구를 밖에서 받게 바꾸며 `libs/include-graph/`로 옮긴다.
 
 언어 카탈로그(`unity-language-catalog.json`)는 엔진의 `data/`에 있다. 사이트의 Monarch 문법과 확장의 TextMate 문법이 함께 읽는다.
 
@@ -91,10 +91,11 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ### 6.2 확장
 
+- **첫 공개 시점**은 4~6단계 기능과 출시 검증을 마친 뒤다. 중간 단계에서는 로컬에서 설치한 VSIX와 시험 프로젝트로 검증한다. 게시 전에는 배포 후보와 같은 커밋에서 브리지 설치, 독립 서버 실행, 확장 설치를 재현한다.
 - **이름**: 표시 이름 "Shader IntelliSense for Unity", 게시자 `clerin`, 확장 ID 예 `clerin.shader-intellisense-for-unity`(12 §1 D3). 게시 전에 Unity 상표 지침과 "IntelliSense" 사용을 확인한다(12 R10).
 - `main`에 태그 `vscode-vX.Y.Z`를 붙이고, 로컬에서 VS Code Marketplace(`@vscode/vsce`)와 Open VSX(`ovsx`, VSCodium·Cursor 등)에 같은 VSIX를 낸다(12 §1 D10, D11). `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
 - 확장은 esbuild로 번들한 뒤 `vsce package --no-dependencies`로 묶는다. pnpm workspace의 `node_modules`를 VSIX에 넣지 않기 위해서다. 하위 폴더의 README 상대 링크가 Marketplace에서 맞는 주소로 바뀌는지는 **확인 필요**(`vsce`의 `--baseContentUrl`).
-- 언어 서버는 확장 안에 번들(Node 스크립트). 다른 에디터용으로 언어 서버만 npm에도 낸다(`npx` 실행). Neovim(`nvim-lspconfig`), Zed, Helix 설정 예를 README에 둔다.
+- 첫 공개판에서 언어 서버를 VSIX에 묶고 독립 실행 패키지도 npm에 낸다. Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 6e의 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
 - **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).

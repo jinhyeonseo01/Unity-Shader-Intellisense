@@ -110,7 +110,7 @@
 | 출처 | 시점 | 비고 |
 |---|---|---|
 | 분석기(지금 프로필) | 입력 중(디바운스) | 열린 파일 |
-| 분석기(변형 전체) | 저장 때 또는 백그라운드 | "`_KW`일 때만" 표시(05 §4.1) |
+| 분석기(변형 표본) | 저장 때 또는 백그라운드 | 오류를 확인한 키워드 조합과 검사 범위를 표시한다(05 §4.1) |
 | Unity 컴파일러(에디터 브리지) | Unity가 셰이더를 가져온 뒤 | `source: "unity"`. 분석기와 같은 위치·같은 뜻이면 Unity 것을 남긴다 |
 
 ## 5. 코드 액션
@@ -146,7 +146,7 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 
 - 지역 변수와 매개변수는 현장 단위에서 분석한다. 3h는 최상위 HLSL 선언과 사용처를 프로젝트 범위에서 바꾼다. Properties와 HLSL을 함께 바꾸는 기능은 4단계 연결 검사와 함께 넣는다.
 - 진입 함수는 현재 분석되는 `#pragma vertex`, `#pragma fragment` 같은 단계 지시문도 함께 바꾼다. Built-in Surface Shader 진입 함수는 표면 셰이더의 생성 Pass 분석이 필요하다.
-- Pass 이름(`Name "ForwardLit"`)을 바꾸면 `UsePass "셰이더/PASS"` 참조도 바꾸고, `UsePass` 쪽은 대문자로 쓴다(Unity가 대문자로 비교한다, 09 §2). 셰이더 이름(`Shader "…"`)을 바꾸면 `Fallback`, `UsePass`, C#의 `Shader.Find`(§11)를 함께 바꾼다.
+- Pass 이름(`Name "ForwardLit"`)을 바꾸면 `UsePass "셰이더/PASS"` 참조도 바꾸고, `UsePass` 쪽은 대문자로 쓴다(Unity가 대문자로 비교한다, 09 §2). 셰이더 이름(`Shader "…"`)을 바꾸면 `Fallback`, `UsePass`, `Dependency` 및 바인딩을 확인한 C#의 `Shader.Find` 리터럴(§11)을 함께 바꾼다.
 - `UsePass`의 셰이더 경로 부분은 셰이더 선언으로, 끝의 Pass 부분은 `Name` 선언으로 이동한다. 같은 이름이 여러 SubShader에 있으면 각 SubShader의 마지막 Pass를 후보로 보여준다. 중복 선언, 바인딩이 불확실한 간접 Pass, 새 이름의 충돌, 입력 변경, 읽기 전용 또는 공유 파일이 있으면 편집 전체를 보류한다. Unity는 지원되는 SubShader를 순서대로 검사한다. [Unity UsePass](https://docs.unity.com/en-us/engine/6000.0/manual/materials-and-shaders/shaders/reference/sl-reference/sl-sub-shader-object/sl-use-pass)
 
 **HLSL 이름 변경을 허용하는 조건**
@@ -161,7 +161,7 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 ## 6. 그 밖의 표시
 
 - **인레이 힌트**: 매크로 타입의 실제 타입(`real3` → `half3`/`float3`, 지금 프로필 기준), 호출 인자 이름(긴 인자 목록에서만), `#endif` 뒤 짝 `#if` 조건, `#pragma` 줄의 지금 키워드 값(§9).
-- **전처리 결과 보기**: 명령 "전처리 결과 열기"가 지금 문맥(Pass, 플랫폼, 키워드)의 전처리 출력을 읽기 전용 가상 문서(`TextDocumentContentProvider`)로 연다. Unity의 "Preprocess only"와 비교할 수 있다.
+- **전처리 결과 보기**: 명령 "전처리 결과 열기"가 지금 문맥(Pass, 플랫폼, 키워드)의 전처리 출력을 읽기 전용 가상 문서(`TextDocumentContentProvider`)로 연다. Unity의 "Preprocess only"와 비교할 수 있다. 생성 당시 문맥과 출력은 고정하고, 다른 조건으로 갱신하면 새 문서를 연다(10 §3.1).
 - **매크로 펼쳐 보기**: 매크로 호출 위에서 명령으로, 펼친 결과를 peek로.
 
 ## 7. 정의와 선언
@@ -179,7 +179,7 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 2. 설명 한 문장: 프로젝트 색인의 심볼 설명(사이트 `symbol-descriptions.json`), builtin 설명, 선언 위 주석.
 3. 위치: `RealtimeLights.hlsl:248 · URP 17 · 읽기 전용`. 파일 이름은 그 줄로 가는 링크.
 4. 조건과 전개: 매크로의 지금 프로필 전개, 주입 매크로(`UNITY_VERSION`, `SHADER_API_*`)의 이 프로젝트에서의 값, 프로필이 건너뛰는 `#define`, 버려진 매크로 인자의 효과 있는 정의.
-5. 링크 줄: "선언 N개"(오버로드나 다른 갈래의 정의가 있을 때, §7의 선언으로 이동), 심볼 상세(10 §3).
+5. 링크 줄: "선언 N개"(오버로드나 다른 갈래의 정의가 있을 때, §7의 선언으로 이동), 심볼 탐색기(10 §4). ‘자세히’는 호버한 원문 위치와 분석 문맥을 넘겨 해당 선언을 선택한다. 정의 이동·Peek만 실행했을 때 탐색기를 열지 않는다.
 
 - **오버로드**: 펼치기 API가 없으므로(§1) 맞은 오버로드 하나만 1에 두고, 나머지는 개수와 앞의 몇 개를 짧은 목록으로 보인다. 전부는 "선언 N개"로.
 - **길이**: 매크로 전개는 10줄까지 보이고, 넘으면 "전처리 결과에서 보기"(§6) 링크.
@@ -195,7 +195,7 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 
 - **인레이 힌트**: `#pragma multi_compile*`, `shader_feature*` 줄 끝에 그 그룹의 지금 값. `◂ _MAIN_LIGHT_SHADOWS_CASCADE`, `_`이면 `◂ 끔`, 키워드 하나짜리 그룹은 `◂ 켬`/`◂ 끔`. 프로젝트 값과 다르면 `· 미리보기`를 붙인다. 힌트를 누르면 그 그룹의 옵션을 QuickPick으로 고른다(인레이 힌트 조각의 `command`, 1.91 API에 있음). `unityShader.inlayHints.keywords`로 끈다.
 - CodeLens를 쓰지 않는 이유: CodeLens는 줄 위에 한 줄을 끼워 넣는다. `Lit.shader`처럼 `#pragma` 줄이 수십 개인 셰이더에서 코드가 밀리고, 값이 바뀔 때마다 줄이 움직인다. 인레이 힌트는 줄 끝에 붙어 코드가 움직이지 않는다.
-- **코드 액션**(Ctrl+.): 키워드 이름 위(`#pragma` 줄, `#if`, `#ifdef`, `defined(...)`)에서 "미리보기에서 `_X` 켜기" 또는 "끄기". 꺼진 구간 안이나 그 `#if` 줄에서는 "이 구간 켜기(+`_X`)"(05 §3.3의 조합). 편집 없이 명령만 가진 코드 액션이다.
+- **코드 액션**(Ctrl+.): 키워드 이름 위(`#pragma` 줄, `#if`, `#ifdef`, `defined(...)`)에서 독립 항목은 켜기·끄기, 배타 그룹은 허용된 선택지와 현재 변경 되돌리기를 제공한다(05 §3.1). 꺼진 구간 안이나 그 `#if` 줄에서는 "이 구간 켜기(+`_X`)"(05 §3.3의 조합). 편집 없이 명령만 가진 코드 액션이다. 취소하면 편집 위치와 선택을 보존한다.
 - **모양**: 키워드 이름(`#pragma` 줄, `#if` 조건)에 상태를 보인다. Rider와 같은 구분에 값의 출처를 더했다.
 
   | 상태 | 뜻 | 모양 |
@@ -220,7 +220,7 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 
 ## 11. C# 파일 안의 셰이더 이름, 키워드, 속성 이름
 
-3i는 C#의 직접 `Shader.Find("…")` 호출에서 색인된 셰이더의 정의와 참조를 찾고 이름을 함께 바꾼다. 문자열 안에서 색인된 이름 완성을 제공하고, 찾을 수 없는 이름에는 색인 범위를 명시한 정보 진단을 표시한다.
+3i는 C#의 직접 `Shader.Find("…")` 호출에서 색인된 셰이더의 정의와 참조를 찾는다. 완성은 현재 열린 C# 버퍼의 리터럴과 마지막 승인 색인의 이름을 사용한다. 색인 범위를 명시한 정보 진단은 현재 리비전에서 게시한다.
 
 | 호출(문자열 인자) | 완성 | 검사 |
 |---|---|---|
@@ -228,5 +228,5 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 | `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 4단계에서 선언한 키워드와 전역·로컬 범위를 연결 | 확인된 문맥에서 누락된 키워드 |
 | `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | 4단계에서 Properties 이름 연결(07 §5) | 확인된 문맥에서 누락된 속성 |
 
-- 스캐너는 `global::UnityEngine.Shader.Find`, `UnityEngine.Shader.Find`, 파일 수준의 `using UnityEngine`으로 확인한 `Shader.Find`의 직접 문자열 리터럴을 읽는다. 주석·문자열 속 예시, 연결·보간으로 만든 값, 별칭과 컴파일러가 해석할 동적 호출은 범위 밖이다. 확인한 타입 이름에 충돌이 있으면 영향을 받는 이름 변경을 보류한다.
+- 스캐너는 `global::UnityEngine.Shader.Find`, `UnityEngine.Shader.Find`, 파일 수준에 `using UnityEngine`이 있는 `Shader.Find`의 직접 문자열 리터럴을 읽는다. 주석·문자열 속 예시, 연결·보간으로 만든 값, 별칭과 동적 호출은 범위 밖이다. 이름 변경은 `global::UnityEngine.Shader.Find`의 리터럴로 한정한다. 바꾸기 전이나 후의 이름을 가진 호출에서 수신자를 확정할 수 없으면 이름 변경 전체를 보류한다. 다른 형태의 C# 호출까지 편집하려면 C#의 실제 바인딩 정보가 필요하다.
 - 에디터의 내장 셰이더와 Shader Graph가 생성하는 셰이더 이름은 현재 소스 이름 표의 범위 밖이다. 미해결 진단은 프로젝트의 색인된 ShaderLab 소스에서 찾지 못했다는 정보다. `Fallback Off`에는 이름 조회를 하지 않는다.
