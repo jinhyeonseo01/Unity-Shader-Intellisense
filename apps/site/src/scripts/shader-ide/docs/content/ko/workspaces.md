@@ -3,7 +3,7 @@ title: Workspaces
 summary: 브라우저 안의 가상 Assets 폴더에서 셰이더를 직접 만들고 고치기
 section: workspace
 order: 10
-updated: 2026-12-15
+updated: 2026-12-20
 aliases: [workspace-files]
 ---
 
@@ -41,7 +41,7 @@ aliases: [workspace-files]
 | `.shader` (uGUI Image / Canvas UI) | Mask 스텐실, `UNITY_UI_CLIP_RECT`, `UNITY_UI_ALPHACLIP`을 처리하는 UI 셰이더 |
 | `.shader` (URP Fullscreen Blit / PostFX) | Core `Blit.hlsl`(`Vert`, `_BlitTexture`)을 쓰는 풀스크린 효과 |
 | `.shader` (URP Particles Unlit) | 정점 색, 블렌드 모드, 포그, 소프트 파티클을 파일 안에 직접 쓴 파티클 셰이더 |
-| `.urtshader` (Unified RT wrapper) | Unified Ray Tracing 진입점과 옆 `.hlsl` include |
+| `.urtshader` (Unified RT) | Unified Ray Tracing 진입점과 함께 쓰는 HLSL 파일. 분석은 컴퓨트 백엔드를 사용합니다. |
 | `.hlsl` (URP helper include) | `Core.hlsl`·`Lighting.hlsl`을 쓰는 주광 도우미 |
 | `.hlsl` (Shader Graph Custom Function) | Shader Graph File 모드 사용자 함수(`_float`·`_half`) |
 | `.hlsli` / `.cginc` | include guard를 갖춘 공용 도우미 |

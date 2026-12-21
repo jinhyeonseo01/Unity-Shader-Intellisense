@@ -3,12 +3,14 @@
 // of the call around it.
 import {
   CompletionItemKind,
+  InsertTextFormat,
   MarkupKind,
   type CompletionItem,
+  type CompletionList,
   type Position,
   type SignatureHelp,
 } from "vscode-languageserver/node";
-import type { DocumentContext } from "../project/project-analyses";
+import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
 import { commentMarkdown, declaredAt } from "./markdown";
 import { enginePosition } from "./positions";
 
@@ -24,27 +26,67 @@ const KINDS: Record<string, CompletionItemKind> = {
   macro: CompletionItemKind.Constant,
   type: CompletionItemKind.Class,
   keyword: CompletionItemKind.Keyword,
+  value: CompletionItemKind.Value,
+  file: CompletionItemKind.File,
+  folder: CompletionItemKind.Folder,
+  snippet: CompletionItemKind.Snippet,
 };
 
-/** Characters after which the editor asks for completion with no word typed: a member. */
-export const COMPLETION_TRIGGERS = ["."];
+export const COMPLETION_TRIGGERS = [".", "#", ":", "[", '"', "<", "/"];
 
 // The engine leaves out only names whose letters do not appear in order, so
 // the editor's own matching of further typing finds everything it would.
-export async function completion(context: DocumentContext, position: Position): Promise<CompletionItem[]> {
-  const items = await context.service.completion(context.fileId, enginePosition(position), context.profile);
-  return items.map((item) => ({
+export async function completion(context: DocumentContext, position: Position, current?: () => boolean,
+  trigger?: string, snippets = false): Promise<CompletionItem[]> {
+  const items = await context.service.completion(context.fileId, enginePosition(position), context.profile, current, trigger);
+  return items.filter((item) => snippets || !item.snippet).map((item) => ({
     label: item.label,
     kind: KINDS[item.kind] ?? CompletionItemKind.Text,
     ...(item.detail ? { detail: item.detail } : {}),
     sortText: item.sortText,
+    ...(item.snippet ? { insertTextFormat: InsertTextFormat.Snippet } : {}),
+    ...(item.edit ? { textEdit: {
+      range: {
+        start: { line: position.line, character: item.edit.startCol - 1 },
+        end: { line: position.line, character: item.edit.endCol - 1 },
+      },
+      newText: item.edit.text,
+    } } : {}),
   }));
 }
 
 export const SIGNATURE_TRIGGERS = ["(", ","];
 
-export async function signatureHelp(context: DocumentContext, position: Position): Promise<SignatureHelp | null> {
-  const help = await context.service.signatureHelp(context.fileId, enginePosition(position), context.profile);
+export async function projectCompletion(analyses: ProjectAnalyses, context: DocumentContext, position: Position, linePrefix: string,
+  current: () => boolean, signal: AbortSignal, trigger?: string, snippets = false,
+): Promise<CompletionList> {
+  const items = await completion(context, position, current, trigger, snippets);
+  const enabled = !trigger && context.project.indexEnabled !== false && context.project.autoInclude !== false &&
+    !context.files.readOnly(context.fileId) && !/^\s*#/.test(linePrefix);
+  if (!enabled || !current()) return { items, isIncomplete: false };
+  const word = /[A-Za-z_][A-Za-z0-9_]*$/.exec(linePrefix);
+  if (!word || word[0].length < 2) return { items, isIncomplete: true };
+  if (/(?:\.|::)\s*$/.test(linePrefix.slice(0, word.index))) return { items, isIncomplete: false };
+  const suggestions = await analyses.suggestIncludes(context, {
+    positions: [enginePosition(position)], completion: true, visibleNames: items.map(({ label }) => label),
+  }, current, signal);
+  for (const suggestion of suggestions) {
+    const { name, kind, line, startCol, endCol, insert, headers, text } = suggestion;
+    const point = { line: insert.line - 1, character: insert.col - 1 };
+    items.push({
+      label: name,
+      kind: KINDS[kind] ?? CompletionItemKind.Text,
+      labelDetails: { description: `+ include ${headers.map((header) => header.split("/").at(-1)).join(", ")}` },
+      sortText: `9${name}`,
+      textEdit: { range: { start: { line: line - 1, character: startCol - 1 }, end: { line: line - 1, character: endCol - 1 } }, newText: name },
+      additionalTextEdits: [{ range: { start: point, end: point }, newText: text }],
+    });
+  }
+  return { items, isIncomplete: true };
+}
+
+export async function signatureHelp(context: DocumentContext, position: Position, current?: () => boolean): Promise<SignatureHelp | null> {
+  const help = await context.service.signatureHelp(context.fileId, enginePosition(position), context.profile, current);
   if (!help || help.signatures.length === 0) return null;
   return {
     activeSignature: help.activeSignature,

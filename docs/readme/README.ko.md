@@ -21,7 +21,7 @@ URP·Core를 넘나드는 정의로 이동, 지금 키워드로 컴파일되는 
 <p>
   <a href="https://uslearn.clerindev.com/ko/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fuslearn.clerindev.com&label=uslearn.clerindev.com" /></a>
   <img alt="VS Code extension: in development" src="https://img.shields.io/badge/VS%20Code%20extension-in%20development-lightgrey" />
-  <img alt="Unity 6000.7" src="https://img.shields.io/badge/Unity-6000.7.0f1-000000?logo=unity&logoColor=white" />
+  <img alt="Unity 6000.7" src="https://img.shields.io/badge/Unity-6000.7.1f1-000000?logo=unity&logoColor=white" />
   <img alt="URP and Core 17.7.0" src="https://img.shields.io/badge/URP%20%C2%B7%20Core-17.7.0-2f6fb0" />
   <img alt="10 languages" src="https://img.shields.io/badge/UI-10%20languages-6f42c1" />
   <a href="../../LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue" /></a>
@@ -128,7 +128,7 @@ Unity 셰이더 소스는 눌러 가며 읽을 수 있을 때 배우기 쉽습�
 | Universal RP (`com.unity.render-pipelines.universal`) | 17.7.0 | `Packages/com.unity.render-pipelines.universal/…` |
 | URP Config (`com.unity.render-pipelines.universal-config`) | 17.7.0 | `Packages/com.unity.render-pipelines.universal-config/…` |
 | Core RP (`com.unity.render-pipelines.core`) | 17.7.0 | `Packages/com.unity.render-pipelines.core/…` |
-| Built-in CGIncludes (예전 `.cginc`) | Unity 6000.7.0f1 | `<BUILTIN>/…` |
+| Built-in CGIncludes (예전 `.cginc`) | Unity 6000.7.1f1 | `<BUILTIN>/…` |
 
 </details>
 

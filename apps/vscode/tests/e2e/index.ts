@@ -1,6 +1,9 @@
 // The module VS Code loads in the instance run.mjs starts (extensionTestsPath)
 // and calls run() on. Each test file registers its tests when imported.
 import { runRegisteredTests } from "./harness";
+import "./index-status.test";
+import "./project-rename.test";
+import "./shader-names.test";
 import "./document-sync.test";
 import "./projects.test";
 import "./project-files.test";

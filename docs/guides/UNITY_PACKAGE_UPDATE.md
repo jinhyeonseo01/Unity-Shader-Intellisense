@@ -1,8 +1,8 @@
 ---
 title: Unity 셰이더 패키지 갱신 절차
 status: active
-updated: 2026-12-15
-current: Unity 6000.7.0f1 / URP·Core 17.7.0
+updated: 2026-12-19
+current: Unity 6000.7.1f1 / URP·Core 17.7.0
 ---
 
 # Unity 셰이더 패키지 갱신 절차
@@ -14,7 +14,7 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 - **원본은 Unity 에디터에 내장된 패키지다.** Unity 6부터 URP와 Core는 에디터 설치본에 같이 들어 있다(`Editor/Data/Resources/PackageManager/BuiltInPackages/`). 패키지 레지스트리나 GitHub에서 따로 받지 않는다.
 - **셰이더 소스만 가져온다.** 가져오는 경로는 `ShaderLibrary/`, `Shaders/`, `package.json`, 라이선스, CHANGELOG이다. C# 런타임·에디터 코드, 테스트, 샘플, `.meta` 파일은 가져오지 않는다.
 - **버전은 하나만 둔다.** 사이트는 최신 Unity 버전 하나의 소스만 보이고 색인한다. LTS를 기다리지 않고 새 버전이 나오면 이 절차로 갈아타며, 이전 버전 페이지를 따로 남기지 않는다. 버전마다 거의 같은 페이지가 생기면 Cloudflare Pages 무료 플랜의 파일 수 한도(2만 개)와 검색엔진 중복 콘텐츠 문제가 함께 생긴다(2026-12-02 결정)
-- **VS Code 확장의 측정 데이터는 버전마다 남긴다.** 확장은 Unity 6000.7과 그 뒤 버전을 지원하므로, 주입 define 표처럼 엔진이 Unity에서 잰 데이터는 새 버전 것을 더하고 이전 것을 지우지 않는다(`apps/vscode/docs/04-PROJECT-MODEL.md` §6). 엔진에 버전 축이 없으면 이 절차가 확장의 모든 프로젝트를 새 버전의 define으로 분석하게 바꾸므로, 다음 갱신 전에 버전 축부터 만든다.
+- **VS Code 확장의 측정 데이터는 버전마다 남긴다.** 측정 뒤 `git diff -- libs/engine/src/unit/unity-defines.generated.ts`로 버전 외의 차이를 확인한다. 동일한 값은 공유한다. 이전 패치에만 있는 플랫폼 기본 define은 `summarize-define-probe.mjs`의 `previousPlatformDefines`에 보존하고 두 버전의 분석을 시험한다. 새로 생긴 define을 이전 패치에서 빼거나 다른 표도 구분해야 하면 해당 규칙까지 확장한 뒤 갱신한다(`apps/vscode/docs/04-PROJECT-MODEL.md` §6).
 - **덮어쓰지 않고 교체한다.** 패키지 폴더를 지우고 다시 복사한다. 삭제된 파일이 남지 않게 하기 위해서다.
 - **출처를 기록한다.** 에디터 버전, 패키지 버전, sha1, 파일 수를 `Packages/UNITY_PACKAGE_SOURCE.json`에 남긴다.
 - **생성 데이터는 원본에서만 만든다.** 패키지를 교체한 뒤에는 이전 생성 결과를 입력으로 쓰지 않고 `Packages/`에서 처음부터 다시 생성한다.
@@ -86,10 +86,16 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
     - builtin 데이터(intrinsic, 객체 메서드)는 Unity 버전이 아니라 HLSL/DXC 버전에 묶여 있다
 
 ### 3.6 재생성과 검증
+
+전처리 기본 표본과 렌더링 환경 표본은 각각 줄·조건부 줄·파일 일치율 100%를 유지한다. 원본 파일이 빠지거나 한 줄이라도 어긋나면 검사에 실패한다. 대조 방법을 바꿀 때는 `--write`로 저장한 두 결과에서 사례 수와 실제 비교 줄 수(`comparedLines`, `conditionalLines`)도 확인한다.
+
+Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 번호를 붙인다. 이 상수만 있는 첫 블록은 원문으로 세지 않는다. Unity 6000.7.1f1에서 URP의 대체 셰이더가 다시 Core의 `FallbackShader.shader`를 가리킨다. 이 경우 원시 출력의 첫 블록이 17행을 차지하지만, 실제 17행의 매크로는 빈 문자열로 풀린다. 대조기는 패키지 전체에서 대체 셰이더를 찾고 저장소에 동기화한 내장 CGIncludes까지 읽는다. `--sources`로 PackageCache를 지정할 때도 내장 헤더는 저장소에서 읽으므로 에디터 버전을 먼저 맞춘다.
+
 - Unity 실측 데이터를 새 에디터로 다시 뽑는다. 모두 `tools/oracle/unity-project`를 배치 실행하고, 실행 뒤에는 `git checkout -- tools/oracle/unity-project/Assets/UniversalRenderPipelineGlobalSettings.asset`으로 Unity가 고친 설정 파일을 되돌린다. 새 에디터로 처음 열 때 Unity가 프로젝트 에셋을 올리는 변경(예: `DefaultVolumeProfile.asset`)은 커밋한다. 아래 순서대로 한다
   - 주입 define: `DefineProbe.Run`·`DefineProbe.RunExtra` → `node tools/oracle/summarize-define-probe.mjs` → `pnpm check:unity-defines`(절차와 근거: `docs/reviews/unity-injected-defines-2026-12-01.md`). 먼저 하는 까닭: Unity가 새로 넣는 define이 있으면 분석기가 그 값을 알아야 나머지 대조가 맞는다. 17.7.0은 `KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS`·`KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING`을 새로 넣었고 `<키워드>_KEYWORD_DECLARED`의 값이 플래그 비트(`(1 << 0)`)가 되었다. 이 값을 모르면 `#if (X_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_...)` 구간이 모두 비활성으로 잘못 나온다
   - 전처리 정답: `-executeMethod OracleExport.Run` → `pnpm oracle:build` → `pnpm check:oracle`
-  - 렌더링 환경 정답: `environment-cases.mjs` → `EnvironmentOracle.Run` → `pnpm check:environment-oracle`(명령 전체: `docs/reviews/rendering-environment-oracle-2026-12-02.md` "다시 돌리기"). 3.5에서 환경 모델을 고쳤으면 사례를 다시 만들고 다시 잰다
+  - 렌더링 환경 정답: `node --import ./tools/_lib/ts-register.mjs tools/oracle/environment-cases.mjs` → `EnvironmentOracle.Run` → `node tools/oracle/build-preprocess-oracle.mjs --raw environment-raw --out tools/checks/oracle/preprocess/environment-oracle.json` → `pnpm check:environment-oracle`
+  - 언어 서버: 오라클 프로젝트의 `ProjectVersion.txt`와 설치된 에디터가 일치하는지 확인하고 `pnpm review:server-sample --out .cache/server-sample.md`를 실행한다. 기존 판정표는 보존한다. `CGIncludes`가 없으면 측정이 중단된다.
   - 두 정답 도구는 Unity의 `PreprocessVariant`에 넘길 키워드에 `_` 없는 키워드 집합의 첫 키워드를 더한다(`Assets/Editor/VariantKeywords.cs`). Unity는 그런 집합에 키워드가 하나도 없는 변형을 만들지 않지만 `PreprocessVariant`는 받은 목록을 그대로 쓰기 때문이다. 한 파일만 크게 어긋나면(`worst`) 먼저 그 파일의 `#pragma` 집합과 요청 키워드를 본다
   - 워크스페이스 템플릿: `pnpm oracle:templates --unity <Unity.exe>`. 템플릿을 새 에디터로 컴파일하되 `*.deprecated.hlsl`의 include guard를 미리 정의해 두므로, URP가 지원 중단으로 옮긴 함수를 템플릿이 쓰면 실패한다. 실패하면 URP 원본(`Shaders/LitForwardPass.hlsl` 등)이 같은 일을 지금 어떻게 하는지 보고 `apps/site/src/scripts/shader-ide/workspace/file-templates.ts`를 고친다. 17.7.0에서는 `SurfaceInput.hlsl`(머티리얼이 `_BaseMap`과 `SampleBaseMap`을 직접 선언한다), 두 단계 포그 API(`ComputeFogFactor`·`MixFog` → `BlendDistanceFog`), 인자 하나짜리 `GetMainLight`·`TransformWorldToShadowCoord`·`NormalizeNormalPerPixel`이 지원 중단되었다
   - ShaderLab: `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core`. 패키지 `.shader`를 새 에디터가 읽은 대로(Properties, SubShader, Pass) 다시 뽑는다. 파서와 어긋나면 새 ShaderLab 문법인지 본다
@@ -127,3 +133,4 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 | 2026-11-25 | 6000.6.8f1 | 17.6.0 / 17.6.0 | + `<BUILTIN>` 57 (`.cginc` 56, `.hlsl` 1) | 에디터 내장 CGIncludes를 연결 전용으로 추가. 패키지 내용 변화 없음 |
 | 2026-12-02 | 6000.6.11f1 | 17.6.0 / 17.6.0 | 295 (ShaderLibrary·Shaders 기준), Core 파일 235 | 같은 패키지 버전, 내용 변경 8개: Core `ProbeVolume.hlsl`(include 한 줄, `GetIndexData`), `PathTracing.hlsl`·`TraceRayPathTracing.hlsl`·`ProbeOcclusionLightIndexMapping.compute`, URP `Clustering.hlsl`(식 두 줄), `SpeedTree7Billboard.shader`·`TerrainDetailLit.shader`·`WavingGrassBillboard.shader`(GBuffer 패스에 `RenderingLayers.hlsl`·`GBufferOutputFormat.hlsl` include). 추가: Core `Runtime/Upscaling/AlphaUpscale.compute`. 0단계 oracle(`OracleExport`)도 같은 에디터로 다시 뽑았다 |
 | 2026-12-15 | 6000.7.0f1 | 17.7.0 / 17.7.0 | 353 (ShaderLibrary·Shaders 기준: `.hlsl` 277, `.shader` 73, `.compute` 3), Core 파일 237, 색인 597 | 17.6.0에서 갱신. 추가 84, 삭제 8(Core SurfaceCache 3, URP Shadow2D 셰이더 5), 내용 변경 213. URP 구조 변경: 함수 원형과 하위 호환 래퍼를 `*.deprecated.hlsl`로, 기능 스위치를 `*Features.hlsl`·`Shaders/Utils/*.hlsl`로 나눴다. 새 키워드: `_FOG_ANALYTIC`·`_FOG_VOLUMETRIC`(`_` 없는 집합), `_VOLUMETRIC_FOG`, `_EXPOSURE`, `_LIGHT_FALLOFF_QUADRATIC`, `_TRANSPARENT_RECEIVE_FOG`. 없어진 키워드: `_MIXED_LIGHTING_SUBTRACTIVE`, `_SCREENSPACEREFLECTIONSCONTRIBUTETRANSPARENT_OFF`, `LOD_FADE_PERCENTAGE`. 심볼 설명 4개 삭제(`PatchCounterSet`, `SetUpSpriteInstanceProperties`, `USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA`, `_MIXED_LIGHTING_SUBTRACTIVE`). 새 주입 define `KEYWORD_TYPE_FLAG_*`. 분석기: 함수 원형과 정의를 구별(`prototype`). 오라클: 전처리 조건부 줄 100%, 렌더링 환경 100% |
+| 2026-12-19 | 6000.7.1f1 | 17.7.0 / 17.7.0 | 색인 598 | `ShapeLightTextures.hlsl` 추가, 삭제 없음. Core SurfaceCache 2개와 URP 2D·피사계 심도 7개 변경. PS5 추론 표에서 `UNITY_PLATFORM_SUPPORTS_WAVE_64`가 빠져 6000.7.0에서만 보존한다. 색인 파싱 경고 30개 분석·25곳. 전처리 조건부 줄과 렌더링 환경 일치율 100%, 템플릿 724회 컴파일 성공 |

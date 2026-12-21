@@ -54,7 +54,7 @@ for (const fileId of headers.sort()) {
   const file = load(fileId);
   const pre = preprocess({ segments: [{ file }], predefined: standaloneDefines(), resolveInclude, loadFile: load });
   const sa = count(pre.tokens, bindUnit(parseHlsl(pre.tokens), pre.tokens), fileId);
-  const host = defaultHost(index, fileId);
+  const host = defaultHost(index.get(fileId));
   if (!host) continue;
   totals.withHost += 1;
   const key = `${host.shaderFileId}:${host.subShaderIndex}:${host.passIndex}`;

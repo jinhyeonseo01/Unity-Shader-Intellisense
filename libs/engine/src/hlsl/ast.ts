@@ -73,4 +73,7 @@ export type Expr =
 // `code`: set for an error that has its own diagnostic (a C# habit such as `new float3(...)`).
 export type ParseError = { token: number; message: string; code?: "csharpNew" };
 
-export type TranslationUnitAst = { decls: Decl[]; errors: ParseError[]; skippedTokens: number; tokenCount: number };
+export type SemanticSite = { colon: number; role: "field" | "parameter" | "return"; owner?: string };
+export type TranslationUnitAst = {
+  decls: Decl[]; errors: ParseError[]; skippedTokens: number; tokenCount: number; semanticSites: SemanticSite[];
+};

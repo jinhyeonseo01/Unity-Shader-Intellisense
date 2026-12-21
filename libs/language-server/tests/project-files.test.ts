@@ -58,6 +58,18 @@ test("the disk host reads files without a byte order mark and answers whether th
   assert.equal(host.exists("Packages/com.example.missing/A.hlsl"), false);
 });
 
+test("the project version selects the active branch even without an installed editor", async (t) => {
+  const root = fixtureTree(t, unityProject("Project"));
+  const uri = pathToFileURL(path.join(root, "Project/Assets/A.hlsl")).href;
+  for (const [editorVersion, name] of [["6000.7.0f1", "Original"], ["6000.7.1f1", "Patched"]]) {
+    const analyses = new ProjectAnalyses([{ ...projectAt(root), editorVersion, editorPath: null }], process.platform);
+    analyses.setDocument(uri, "#if UNITY_VERSION >= 60070001\n#define Patched 1\n#else\n#define Original 1\n#endif", 1);
+    const context = (await analyses.documentContext(uri))!;
+    const symbols = await context.service.documentSymbols(context.fileId, context.profile);
+    assert.ok(symbols.some((row) => row.name === name), editorVersion);
+  }
+});
+
 test("analyses read open documents over the disk and changed files again", async (t) => {
   const shader = 'Shader "Test" { SubShader { Pass { HLSLPROGRAM\n#include "Lib.hlsl"\nENDHLSL } } }';
   const root = fixtureTree(t, { ...unityProject("Project"), "Project/Assets/Main.shader": shader });

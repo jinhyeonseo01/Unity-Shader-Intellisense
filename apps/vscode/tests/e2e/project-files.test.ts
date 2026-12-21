@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
-import type { DocumentAnalysis } from "@clerin/shader-language-server/protocol";
-import { activateExtension, fakeUnityEditor, projectFile, writeText } from "./extension";
+import type { DocumentAnalysis, ProjectIndexSummary, ServerStatus } from "@clerin/shader-language-server/protocol";
+import { activateExtension, colorsHeader, fakeUnityEditor, featuresShader, projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 const COLORS = "Packages/com.example.shaders/ShaderLibrary/Colors.hlsl";
@@ -12,6 +12,20 @@ const analysisOf = (document: vscode.TextDocument) => () =>
 const shaderIncluding = (literal: string) =>
   ['Shader "Examples/Include"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM",
     `            #include "${literal}"`, "            ENDHLSL", "        }", "    }", "}", ""].join("\n");
+
+test("the bundled server indexes closed Assets and package files on request", async () => {
+  await activateExtension();
+  const status = await vscode.commands.executeCommand<ServerStatus>("unityShader.serverStatus");
+  assert.ok(!status.documents.some(({ uri }) => uri === featuresShader().toString() || uri === colorsHeader().toString()));
+  const root = workspaceFolder().uri.fsPath;
+  const index = await vscode.commands.executeCommand<ProjectIndexSummary | null>("unityShader.projectIndex", root);
+  assert.ok(index);
+  assert.equal(index.projectRoot, root);
+  assert.ok(index.fileIds.includes("Assets/Shaders/Features.shader"));
+  assert.ok(index.fileIds.includes(COLORS));
+  assert.ok(index.unitCount >= 3);
+  assert.deepEqual(index.unreadableFiles, []);
+});
 
 /** Whether an edit changes the file's text in the editor; the editor is reverted and closed after. */
 async function editable(uri: vscode.Uri): Promise<boolean> {

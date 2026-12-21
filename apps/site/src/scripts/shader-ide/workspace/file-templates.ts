@@ -1,3 +1,5 @@
+import { indentBlock, renderShaderPass, type ShaderPass } from "@clerin/shader-engine/shaderlab/shaderlab-template";
+
 const INDENT = "    ";
 
 export type WorkspaceFileTemplateId =
@@ -158,27 +160,10 @@ function toShaderPathName(fileName: string, prefix: string): string {
 
 const URP = "Packages/com.unity.render-pipelines.universal";
 
-// Indents each non-empty line of a block written from column 0.
-function indentBlock(text: string, depth: number): string {
-  const pad = INDENT.repeat(depth);
-  return text.split("\n").map((line) => (line ? `${pad}${line}` : line)).join("\n");
-}
-
 function guardedInclude(fileName: string, body: string): string {
   const guard = toIncludeGuard(fileName, "HLSL");
   return `#ifndef ${guard}\n#define ${guard}\n\n${body}\n#endif // ${guard}\n`;
 }
-
-type ShaderPass = {
-  name: string;
-  /** LightMode; a pass without one is drawn as SRPDefaultUnlit. */
-  lightMode?: string;
-  state?: string;
-  pragmas: string;
-  body: string;
-  /** After the body, like GBufferOutputFormat.hlsl in URP's GBuffer passes. */
-  tail?: string;
-};
 
 type ShaderLayout = {
   shaderName: string;
@@ -191,16 +176,9 @@ type ShaderLayout = {
 };
 
 function buildShaderSource(layout: ShaderLayout): string {
-  const pass = (p: ShaderPass): string => {
-    const head = [`Name "${p.name}"`];
-    if (p.lightMode) head.push(`Tags { "LightMode" = "${p.lightMode}" }`);
-    if (p.state) head.push(p.state);
-    const program = [p.pragmas, p.body, p.tail].filter(Boolean).join("\n\n");
-    return `Pass\n{\n${indentBlock(head.join("\n"), 1)}\n\n${INDENT}HLSLPROGRAM\n${indentBlock(program, 1)}\n${INDENT}ENDHLSL\n}`;
-  };
   const sub = [`Tags { ${layout.subShaderTags} }`];
   if (layout.shared) sub.push(`HLSLINCLUDE\n${layout.shared}\nENDHLSL`);
-  sub.push(...layout.passes.map(pass));
+  sub.push(...layout.passes.map(renderShaderPass));
   sub.push(layout.notes);
   return `Shader "${layout.shaderName}"
 {

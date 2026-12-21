@@ -1,6 +1,7 @@
 import type { languages } from "monaco-editor";
 import type { UnityLanguageCatalog } from "./catalog";
 import { intrinsicNames } from "@clerin/shader-engine/types/builtins";
+import { RENDER_STATE_COMMANDS, STENCIL_COMMANDS } from "@clerin/shader-engine/shaderlab/shaderlab-tables";
 import {
   HLSL_CONSTANTS,
   HLSL_DECLARATION_KEYWORDS,
@@ -8,8 +9,6 @@ import {
   HLSL_RESOURCE_TYPE,
   HLSL_SAMPLER_TYPES,
   HLSL_VECTOR_MATRIX_TYPE,
-  RENDER_STATE_COMMANDS,
-  STENCIL_COMMANDS,
   UNITY_MACRO_NAME,
 } from "@clerin/shader-engine/text/highlight-lexicon";
 

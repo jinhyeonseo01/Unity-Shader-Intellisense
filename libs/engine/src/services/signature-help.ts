@@ -163,6 +163,7 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
   };
   // Types of the arguments already typed (`a.xyz * 2`, `float3(0, 1, 0)`, ...).
   const context = {
+    rayTracing: services.unit.rayTracing,
     valueTypeAt: (t: Token) => services.valueTypeAt(t.fileId, t.start),
     typeOfName,
     fieldType: (struct: Type, name: string) => (struct.k === "struct"
@@ -182,7 +183,7 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
     // No function by that name: a function-like macro (`SAMPLE_TEXTURE2D(tex, sampler, uv)`),
     // else an intrinsic (`lerp(`).
     const macros = macroSignatures(services, call.name);
-    if (macros.signatures.length === 0) return builtinHelp(intrinsicSignatures(call.name), null, argTypes, activeParameter);
+    if (macros.signatures.length === 0) return builtinHelp(intrinsicSignatures(call.name, services.unit.rayTracing), null, argTypes, activeParameter);
     // Past the last parameter of a variadic macro, `...` stays the current one.
     const last = macros.signatures[macros.active].parameters.length - 1;
     const parameter = macros.variadic[macros.active] ? Math.min(activeParameter, last) : activeParameter;
@@ -191,6 +192,10 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
 
   const fits = (s: BoundSymbol) => s.params!.types.length > activeParameter
     && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k]) < Infinity);
+  if (services.unit.rayTracing && !overloads.some(fits)) {
+    const builtin = builtinHelp(intrinsicSignatures(call.name, true), null, argTypes, activeParameter);
+    if (builtin) return builtin;
+  }
   const exact = overloads.findIndex((s) => fits(s) && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k]) === 0));
   const activeSignature = exact >= 0 ? exact : Math.max(0, overloads.findIndex(fits));
   return { signatures: overloads.map((s) => functionSignature(services, s)), activeSignature, activeParameter };

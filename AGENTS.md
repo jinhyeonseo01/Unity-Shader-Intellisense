@@ -69,4 +69,4 @@ The site imports the engine by package name (`@clerin/shader-engine/<module>`), 
 
 ## Branches
 
-`main` is the integration branch and the default: **branch from `main` and open pull requests against `main`**. `production` is the published site (a push deploys it); only the maintainer updates it. `dev` is the maintainer's work in progress; do not branch from it.
+`main` is the integration branch and the default. External contributors branch from `main` and open pull requests against `main`. For maintainer work, use `dev` and branch longer tasks such as `vscode/stage-2` from `dev`. Merge those branches back into `dev` before integrating verified changes into `main`. Only the maintainer updates `production` because a push deploys the site.

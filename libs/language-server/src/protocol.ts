@@ -76,12 +76,14 @@ export type ShaderContext = {
   };
   /**
    * The .shader the document is analyzed in, as a file id: the document
-   * itself, the open shader picked to host a header, or null for a header
+   * itself, the shader picked to host a header, or null for a header
    * analyzed alone.
    */
   shader: string | null;
   /** The pass of that shader, as the pass list labels it; null when it has no program pass. */
   pass: string | null;
+  /** Keywords added only for cursor queries on this line. */
+  cursorKeywords?: string[];
   platform: ProjectPlatform;
   rendering: {
     source: ProjectRendering["source"];
@@ -95,6 +97,63 @@ export type ShaderContext = {
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 
+/** Request: inspect a fresh index of one Unity project, by absolute project root. */
+export const PROJECT_INDEX_REQUEST = "unityShader/projectIndex";
+
+export type ProjectIndexParams = { projectRoot: string };
+
+export type ProjectIndexSummary = {
+  projectRoot: string;
+  fileIds: string[];
+  unitCount: number;
+  unreadableFiles: readonly string[];
+};
+
+/** Resolve a material and its recorded ancestry in one approved project snapshot. */
+export const PROJECT_MATERIAL_REQUEST = "unityShader/projectMaterial";
+export type ProjectMaterialParams = ProjectIndexParams & { guid: string; fileId?: string };
+export type UnityAssetReference = { guid: string | null; fileId: string };
+export type ProjectMaterial = {
+  path: string;
+  fileId: string;
+  guid: string;
+  name: string | null;
+  validKeywords: string[] | null;
+  shader: UnityAssetReference | null;
+  shaderPath: string | null;
+  parent: UnityAssetReference | null;
+};
+export type ProjectMaterialResult = {
+  chain: ProjectMaterial[];
+  status: "resolved" | "missing" | "ambiguous" | "cycle" | "unsupported" | "incomplete";
+};
+export const PROJECT_SHADER_MATERIALS_REQUEST = "unityShader/projectShaderMaterials";
+export type ProjectShaderMaterialsParams = ProjectIndexParams & { shaderGuid: string };
+export type ProjectShaderMaterials = { materials: ProjectMaterial[]; complete: boolean };
+
+export const INDEX_STATUS_NOTIFICATION = "unityShader/indexStatus";
+
+/** The worker reports only ongoing work. Counts include reused shader sources. */
+export type IndexProgress = {
+  state: "indexing" | "recovering";
+  done: number;
+  total: number | null;
+};
+
+/** The project owner publishes terminal states. Off also withdraws a removed root. */
+export type IndexStatus = ProjectIndexParams & Omit<IndexProgress, "state"> & {
+  state: IndexProgress["state"] | "off" | "ready" | "failed";
+};
+
+export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
+
+export type SearchScope = {
+  state: IndexStatus["state"] | "partial";
+  checked: number;
+} & ({ kind: "references"; total: number | null } | { kind: "symbols"; total: number });
+
+export type ServerInitialization = { indexStoragePath?: string; indexStatus?: boolean; searchScope?: boolean };
+
 export type UnityProject = {
   /** The folder that holds Assets/, Packages/ and ProjectSettings/. */
   root: string;
@@ -106,6 +165,12 @@ export type UnityProject = {
   packages: UnityPackage[] | null;
   /** The rendering environment the project sets, which its shaders are analyzed under. */
   rendering: ProjectRendering;
+  /** The selected Unified Ray Tracing program. An absent setting uses compute. */
+  unifiedRayTracingBackend?: "compute" | "hardware";
+  /** Whether to build the project index in the background. Defaults to true. */
+  indexEnabled?: boolean;
+  /** Whether to propose validated includes for unresolved names. Defaults to true. */
+  autoInclude?: boolean;
 };
 
 export type UnityPackage = {

@@ -253,6 +253,7 @@ export type ViewerAppliedFileView = {
   view: FileView;
   inactiveTokens: SemanticToken[]; // tokens of the view's inactive ranges, `inactive` modifier
   docVersion: number;
+  workspaceRevision: number;
   profileKey: string; // index-v6-bridge profileKey(fileId): keywords and host
   source: "index" | "analysis";
   // Workspace files: diagnostics of the same analysis; package files: none.

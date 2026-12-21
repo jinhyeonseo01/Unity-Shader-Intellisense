@@ -19,7 +19,8 @@
   ],
   "activationEvents": [
     "onLanguage:hlsl",
-    "onLanguage:shaderlab"
+    "onLanguage:shaderlab",
+    "workspaceContains:**/ProjectSettings/ProjectVersion.txt"
   ],
   "main": "./dist/extension.js",
   "l10n": "./l10n",
@@ -77,6 +78,25 @@
           "default": "auto",
           "scope": "resource",
           "markdownDescription": "%unityShader.platform.description%"
+        },
+        "unityShader.unifiedRayTracingBackend": {
+          "type": "string",
+          "enum": ["compute", "hardware"],
+          "default": "compute",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.unifiedRayTracingBackend.description%"
+        },
+        "unityShader.index.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.index.enabled.description%"
+        },
+        "unityShader.completion.autoInclude": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.completion.autoInclude.description%"
         },
         "unityShader.inactiveCode.opacity": {
           "type": "number",
@@ -166,6 +186,7 @@
   },
   "files": [
     "dist/extension.js",
+    "dist/index-worker.js",
     "dist/server.js",
     "dist/syntaxes/*.json",
     "package.nls.json",

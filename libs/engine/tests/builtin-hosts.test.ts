@@ -24,7 +24,7 @@ test("every analysis host include exists and every host has program passes", () 
 });
 
 test("built-in headers take the first analysis host that includes them", () => {
-  const hostOf = (name: string) => defaultHost(index, `<BUILTIN>/${name}`);
+  const hostOf = (name: string) => defaultHost(index.get(`<BUILTIN>/${name}`));
   assert.equal(hostOf("UnityCG.cginc")?.shaderFileId, "<unity>/AnalysisHosts/Standard.shader");
   assert.equal(hostOf("UnityCG.cginc")?.passName, "FORWARD");
   assert.equal(hostOf("UnityUI.cginc")?.shaderFileId, "<unity>/AnalysisHosts/UI.shader");

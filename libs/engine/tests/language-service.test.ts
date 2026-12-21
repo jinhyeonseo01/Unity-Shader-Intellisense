@@ -1,9 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LanguageService, type LanguageServiceHost } from "../src/language-service/language-service";
+import { includeDirectoryEntries } from "../src/language-service/include-completion";
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
 import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
+import { HARDWARE_RAY_TRACING_PROFILE, UNIFIED_RT_RAYGEN_HEADERS } from "../src/unit/unified-ray-tracing";
+import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
 const SHADER = [
   'Shader "Test/Main"',
@@ -29,6 +32,7 @@ const PACKAGE_ID = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/
 function service(packages: Record<string, { text: string; context: PackageContext }> = {}) {
   const fetched: string[] = [];
   const host: LanguageServiceHost = {
+    listDirectory: async (directory) => includeDirectoryEntries(Object.keys(packages), directory),
     fetchSource: async (fileId) => {
       fetched.push(fileId);
       return packages[fileId]?.text ?? null;
@@ -43,6 +47,418 @@ function service(packages: Record<string, { text: string; context: PackageContex
 
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
+
+test("project reference targets distinguish overloads and macro definitions at their expansion sites", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Overloads.hlsl";
+  const text = [
+    "float Pick(float x) { return x; }",
+    "float3 Pick(float3 x) { return x; }",
+    "#define APPLY(x) Pick(x)",
+    "float First() { return APPLY(1.0); }",
+    "float3 Other() { return APPLY(float3(1,2,3)); }",
+    "#undef APPLY",
+    "#define APPLY(x) (x)",
+    "float Last() { return APPLY(3); }",
+  ].join("\n");
+  ls.setDocument(id, text, 1);
+  const references = await ls.referenceSearch(id, at(text, 1, "Pick"), noProfile, false);
+  assert.deepEqual(references?.locations.map(({ line, col }) => [line, col]), [[4, at(text, 4, "APPLY").col]]);
+  const macro = await ls.referenceSearch(id, at(text, 3, "APPLY"), noProfile, true);
+  assert.deepEqual(macro?.locations.map(({ line }) => line).sort((a, b) => a - b), [3, 4, 5, 6]);
+});
+
+test("DXR source binds ray records, flags, inline queries and an intrinsic beside a user overload", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Example.raytrace";
+  const text = [
+    "#if SHADER_STAGE_RAY_TRACING && SHADER_STAGE_RAYTRACING && !defined(SHADER_STAGE_FRAGMENT)",
+    "RaytracingAccelerationStructure Scene;",
+    "struct Payload { float hit; };",
+    "void TraceRay(uint custom) {}",
+    "[shader(\"raygeneration\")] void Entry() {",
+    "    RayDesc ray; Payload payload;",
+    "    RayQuery<(RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_TRIANGLES)> query;",
+    "    query.TraceRayInline(Scene, RAY_FLAG_NONE, 255, ray);",
+    "    ray.Origin = query.CommittedObjectRayOrigin();",
+    "    TraceRay(Scene, RAY_FLAG_NONE, 255, 0, 1, 0, ray, payload);",
+    "    TraceRay(1);",
+    "    uint3 index = DispatchRaysIndex();",
+    "}", "#endif",
+  ].join("\n");
+  ls.setDocument(id, text, 1);
+  assert.deepEqual((await ls.fileView(id, noProfile))?.diagnostics, []);
+  assert.equal((await ls.hover(id, at(text, 9, "Origin"), noProfile))?.type, "float3");
+  assert.equal((await ls.hover(id, at(text, 12, "DispatchRaysIndex"), noProfile))?.title, "uint3 DispatchRaysIndex()");
+  assert.equal((await ls.definition(id, at(text, 11, "TraceRay"), noProfile))[0]?.line, 4);
+  assert.deepEqual(await ls.definition(id, at(text, 10, "TraceRay"), noProfile), []);
+  const position = at(text, 8, "TraceRayInline(");
+  assert.equal((await ls.signatureHelp(id, { line: 8, col: position.col + "TraceRayInline(".length }, noProfile))
+    ?.signatures[0].parameters.length, 4);
+  const member = at(text, 9, "Origin");
+  assert.ok((await ls.completion(id, member, noProfile)).some(({ label }) => label === "TMax"));
+
+  ls.setDocument(LIB_ID, "uint3 Test() { return DispatchRaysIndex(); }", 1);
+  assert.ok((await ls.fileView(LIB_ID, noProfile))?.diagnostics?.some(({ code }) => code === "HLSL_UNRESOLVED"));
+});
+
+test("ShaderLab diagnostics, hover and folds work before any pass can compile", async () => {
+  const { service: ls } = service();
+  const text = [
+    'Shader "Test/State" {',
+    "Properties {",
+    '    _Count ("Count", Float) = "white" {}',
+    "}",
+    "SubShader {",
+    "    ZWrite Maybe",
+    "    ZTest Disabled ZTest Off",
+    "    Cull [_Cull]",
+    "    UnknownState On",
+    "}",
+    "}",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const view = await ls.fileView(SHADER_ID, noProfile);
+  assert.deepEqual(view?.diagnostics?.map(({ code, line }) => [code, line]), [
+    ["SL_PROPERTY_DEFAULT", 3], ["SL_BAD_VALUE", 6], ["SL_UNKNOWN_COMMAND", 9],
+  ]);
+  assert.equal((await ls.hover(SHADER_ID, at(text, 6, "ZWrite"), noProfile))?.manualPage, "SL-ZWrite");
+  assert.deepEqual(await ls.foldingRanges(SHADER_ID, noProfile), [
+    { startLine: 1, endLine: 10 }, { startLine: 2, endLine: 3 }, { startLine: 5, endLine: 9 },
+  ]);
+});
+
+test("ShaderLab accepts a fixed-function Pass color and completes its material property", async () => {
+  const { service: ls } = service();
+  const text = [
+    'Shader "Test/FixedFunction" {',
+    'Properties { _Color ("Color", Color) = (1,1,1,1) }',
+    'SubShader { Lighting Off Pass { Color [_Color] } }',
+    '}',
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  assert.deepEqual((await ls.fileView(SHADER_ID, noProfile))?.diagnostics, []);
+  const position = at(text, 3, "[_Color]");
+  assert.deepEqual((await ls.completion(SHADER_ID, { ...position, col: position.col + 3 }, noProfile))
+    .map(({ label }) => label), ["_Color"]);
+});
+
+test("rename respects shadowing, refuses captures and leaves unproven branches alone", async () => {
+  const { service: ls } = service();
+  const text = "float Test(float value) {\n    { float value = 1; value += 2; }\n    return value;\n}";
+  ls.setDocument(LIB_ID, text, 1);
+  const query = (name: string) => ls.rename(LIB_ID, at(text, 1, "value"), noProfile, name);
+  assert.deepEqual((await query("inputValue"))?.locations.map(({ line }) => line), [1, 3]);
+  assert.equal(await query("return"), null);
+  assert.equal(await query("Test"), null);
+  ls.setDocument(LIB_ID, text.replace("    return value;", "#if UNKNOWN\n    value += 3;\n#endif\n    return value;"), 2);
+  assert.equal(await query("inputValue"), null);
+});
+
+test("rename includes a shader's entry pragma and leaves distinct overloads alone", async () => {
+  const { service: ls } = service();
+  const text = ['Shader "Test/Edit" { SubShader { Pass {', "HLSLPROGRAM", "#pragma fragment Shade",
+    "float Scale(float a) { return a; }", "float3 Scale(float3 a) { return a; }",
+    "float4 Shade() : SV_Target { return Scale(1.0); }", "ENDHLSL", "} } }"].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const entry = await ls.rename(SHADER_ID, at(text, 3, "Shade"), noProfile, "Render");
+  assert.deepEqual(entry?.locations.map(({ line }) => line), [3, 6]);
+  const overload = await ls.rename(SHADER_ID, at(text, 4, "Scale"), noProfile, "ScaleScalar");
+  assert.deepEqual(overload?.locations.map(({ line }) => line), [4, 6]);
+});
+
+test("a project rename target at a call names its original global declaration", async () => {
+  const { service: ls } = service();
+  const library = "float Tint(float x) { return x; }\nfloat3 Tint(float3 x) { return x; }";
+  ls.setDocument(LIB_ID, library, 1);
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  const call = await ls.projectRenameTarget(SHADER_ID, at(SHADER, 10, "Tint"), noProfile);
+  const declaration = await ls.projectRenameTarget(LIB_ID, at(library, 1, "Tint"), noProfile);
+  const overload = await ls.projectRenameTarget(LIB_ID, at(library, 2, "Tint"), noProfile);
+  assert.ok(call && declaration && overload);
+  assert.deepEqual(call.target, declaration.target);
+  assert.notEqual(call.target.key, overload.target.key);
+  assert.equal(call.selection.fileId, SHADER_ID);
+  assert.equal(call.target.declaration.fileId, LIB_ID);
+});
+
+test("rename rejects an overload whose call can bind to a different declaration in another variant", async () => {
+  const { service: ls } = service();
+  const text = ['Shader "Test/ProfileRename" { SubShader { Pass {', "HLSLPROGRAM",
+    "#pragma shader_feature_local _ WIDE", "#if defined(WIDE)", "#define INPUT float3", "#else", "#define INPUT float", "#endif",
+    "float Scale(float x) { return x; }", "float3 Scale(float3 x) { return x; }",
+    "float4 Shade() : SV_Target { INPUT value = 0; return Scale(value); }", "ENDHLSL", "} } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const call = at(text, 11, "Scale");
+  assert.equal((await ls.definition(SHADER_ID, call, noProfile))[0]?.line, 9);
+  assert.equal((await ls.definition(SHADER_ID, call, { ...noProfile, keywords: ["WIDE"] }))[0]?.line, 10);
+  assert.equal(await ls.rename(SHADER_ID, at(text, 9, "Scale"), noProfile, "ScaleScalar"), null);
+});
+
+test("call hierarchy groups resolved calls and folds nested conditionals in source order", async () => {
+  const { service: ls } = service();
+  const text = [
+    "float Value() { return 1; }", "float Read() {",
+    "#if UNKNOWN", "    return 2;", "#else", "    return Value() + Value();", "#endif", "}",
+  ].join("\n");
+  ls.setDocument(LIB_ID, text, 1);
+  const outgoing = await ls.callHierarchy(LIB_ID, at(text, 2, "Read"), noProfile, "outgoing");
+  assert.deepEqual(outgoing?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Value", 2]]);
+  const incoming = await ls.callHierarchy(LIB_ID, at(text, 1, "Value"), noProfile, "incoming");
+  assert.deepEqual(incoming?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Read", 2]]);
+  assert.deepEqual(await ls.foldingRanges(LIB_ID, noProfile),
+    [{ startLine: 2, endLine: 7 }, { startLine: 3, endLine: 4 }, { startLine: 5, endLine: 6 }]);
+});
+
+test("a unified ray tracing shader uses the compute branch, user source and kernel include in order", async () => {
+  const { compute, hardware } = UNIFIED_RT_RAYGEN_HEADERS;
+  const header = "#pragma kernel Main\n[numthreads(1, 1, 1)] void Main() { UserEntry(); }";
+  const { service: ls } = service({
+    [compute]: { text: header, context: { kind: "unhosted" } },
+    [hardware]: { text: '[shader("raygeneration")] void HardwareMain() { HardwareOnly(); }', context: { kind: "unhosted" } },
+  });
+  const id = "Assets/Unified.urtshader";
+  const text = [
+    "#if defined(UNIFIED_RT_BACKEND_COMPUTE) && defined(SHADER_STAGE_COMPUTE) && !defined(SHADER_STAGE_FRAGMENT)",
+    "void UserEntry() {}", "#else", "void HardwareOnly() {}", "#endif", "void Caller() { UserEntry(); }",
+  ].join("\n");
+  ls.setDocument(id, text, 1);
+  const read = await ls.unitFiles(id, noProfile);
+  assert.ok(read?.files.includes(compute));
+  assert.ok(!read?.files.includes(hardware));
+  assert.deepEqual(read?.unresolved, []);
+  assert.deepEqual(await ls.definition(id, at(text, 6, "UserEntry"), noProfile),
+    [{ fileId: id, line: 2, col: 6, length: 9 }]);
+  const incoming = await ls.callHierarchy(id, at(text, 2, "UserEntry"), noProfile, "incoming");
+  assert.deepEqual(incoming?.edges.map(({ node }) => node.name).sort(), ["Caller", "Main"]);
+  const view = await ls.fileView(id, noProfile);
+  assert.deepEqual(view?.diagnostics, []);
+  const hardwareProfile = { ...noProfile, keywords: [HARDWARE_RAY_TRACING_PROFILE] };
+  const hardwareRead = await ls.unitFiles(id, hardwareProfile);
+  assert.ok(hardwareRead?.files.includes(hardware));
+  assert.ok(!hardwareRead?.files.includes(compute));
+  const hardwareCalls = await ls.callHierarchy(id, at(text, 4, "HardwareOnly"), hardwareProfile, "incoming");
+  assert.deepEqual(hardwareCalls?.edges.map(({ node }) => node.name), ["HardwareMain"]);
+  assert.deepEqual(await ls.definition(id, at(text, 6, "UserEntry"), noProfile),
+    [{ fileId: id, line: 2, col: 6, length: 9 }]);
+  const edited = text.replace("void HardwareOnly() {}", "\nvoid HardwareOnly() {}");
+  ls.setDocument(id, edited, 2);
+  const after = await ls.callHierarchy(id, at(edited, 5, "HardwareOnly"), hardwareProfile, "incoming");
+  assert.equal(after?.node.selection.line, 5);
+  assert.deepEqual(after?.edges.map(({ node }) => node.name), ["HardwareMain"]);
+});
+
+test("completion recognizes directives, Unity pragmas and declared condition keywords", async () => {
+  const { service: ls } = service();
+  const text = [
+    'Shader "Test/Directives" { SubShader { Pass { HLSLPROGRAM',
+    "#pragma shader_feature_local _ NORMAL_DETAIL",
+    "#if defined(NORMAL_DETAIL)",
+    "float active;",
+    "#endif",
+    "/*",
+    "#pragma vertex hidden",
+    "*/",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, text, 1);
+  const labels = async (line: number, prefix: string) =>
+    (await ls.completion(SHADER_ID, { line, col: prefix.length + 1 }, noProfile)).map((item) => item.label);
+  assert.deepEqual(await labels(2, "#pr"), ["pragma"]);
+  assert.ok((await labels(2, "#pragma sha")).includes("shader_feature_local"));
+  assert.ok((await labels(3, "#if defined(NORMAL_D")).includes("NORMAL_DETAIL"));
+  assert.ok(!(await labels(7, "#pragma verte")).includes("vertex"));
+});
+
+function markedCompletion(ls: LanguageService, fileId: string, marked: string, version = 1) {
+  const lines = marked.split("\n");
+  const line = lines.findIndex((text) => text.includes("|")) + 1;
+  const col = lines[line - 1].indexOf("|") + 1;
+  ls.setDocument(fileId, marked.replace("|", ""), version);
+  return ls.completion(fileId, { line, col }, noProfile);
+}
+
+test("semantic and pragma proposals use declarations and replace only the active argument", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Scope.hlsl";
+  const source = "#pragma fragment Paint\n#pragma shader_feature_local _ DETAIL_ON\n"
+    + "struct Input { float2 uv : TEXCOORD0; };\nfloat4 Paint(float2 uv : TEXCOORD0) : SV_Target0 { return 0; }\n";
+  let version = 0;
+  const query = (text: string) => markedCompletion(ls, id, text, ++version);
+  for (const text of [source.replace("TEXCOORD0", "TEX|COORD0"), source.replace("uv : TEXCOORD0)", "uv : TEX|COORD0)")]) {
+    assert.ok((await query(text)).some(({ label }) => label === "TEXCOORD15"));
+  }
+  const outputs = await query(source.replace("SV_Target0", "SV_|Target0"));
+  assert.equal(outputs[0].label, "SV_Target");
+  assert.ok(outputs.some(({ label, edit }) => label === "SV_Target7" && edit?.endCol === edit!.startCol + "SV_Target0".length));
+  assert.ok((await query("float4 Unfinished() : SV_|")).some(({ label }) => label === "SV_Target"));
+  assert.ok(!(await query("float Demo() { return true ? 1 : SV_|; }")).some(({ label }) => label === "SV_Target"));
+  assert.deepEqual((await query(source.replace("fragment Paint", "fragment Pa|int"))).map(({ label }) => label), ["Paint"]);
+  assert.equal((await query(source + "#pragma target 4.|0\n")).find(({ label }) => label === "4.5")?.edit?.endCol, 19);
+  assert.deepEqual((await query(source + "#pragma require integers : DETAIL_|\n")).map(({ label }) => label), ["DETAIL_ON"]);
+  assert.deepEqual((await query(source + "#pragma only_renderers d3d11 vu|\n")).map(({ label }) => label), ["vulkan"]);
+  assert.deepEqual((await query(source + "#pragma instancing_options procedural:Pa|\n")).map(({ label }) => label), ["Paint"]);
+});
+
+test("include proposals walk one logical directory and preserve path separators and delimiters", async () => {
+  const { service: ls, fetched } = service({ [PACKAGE_ID]: { text: "", context: { kind: "unhosted" } } });
+  const id = "Assets/Shaders/Include.hlsl";
+  ls.setDocument("Assets/Shaders/Common/Light.hlsl", "", 1);
+  const folder = await markedCompletion(ls, id, '#include "Co|mmon/Light.hlsl"');
+  assert.deepEqual(folder[0].edit, { startCol: 11, endCol: 17, text: "Common" });
+  const file = await markedCompletion(ls, id, "#include_with_pragmas <Common/Li|ght.hlsl>", 2);
+  assert.equal(file[0].label, "Light.hlsl");
+  assert.equal(file[0].edit?.text, "Light.hlsl");
+  assert.deepEqual(await markedCompletion(ls, id, '#include "../../|', 3), []);
+  assert.deepEqual((await markedCompletion(ls, id, '#include "Packages/com.unity.|', 4)).map(({ label }) => label),
+    ["com.unity.render-pipelines.universal/"]);
+  assert.deepEqual(fetched, []);
+});
+
+test("URP pass snippets use the stock Lit entry points and only offer available includes", async () => {
+  const directory = "Packages/com.unity.render-pipelines.universal/Shaders/";
+  const { service: ls } = service(Object.fromEntries(["LitInput", "DepthOnlyPass"].map((name) =>
+    [directory + name + ".hlsl", { text: "", context: { kind: "unhosted" } }])));
+  const items = await markedCompletion(ls, SHADER_ID, 'Shader "Test/URP" { SubShader {\n    |\n} }');
+  const snippets = items.filter((item) => item.snippet);
+  assert.deepEqual(snippets.map(({ label }) => label), ["Pass DepthOnly"]);
+  assert.match(snippets[0].edit!.text, /"LightMode" = "DepthOnly"/);
+  assert.match(snippets[0].edit!.text, /#pragma vertex DepthOnlyVertex\n\s+#pragma fragment DepthOnlyFragment/);
+});
+
+test("ShaderLab completion follows blocks, quotes and property slots before a pass can compile", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const query = (text: string) => markedCompletion(ls, SHADER_ID, text, ++version);
+  const head = 'Shader "Test/Completion" { ';
+  assert.ok((await query(head + "Sub|")).some(({ label }) => label === "SubShader"));
+  assert.ok((await query(head + 'Properties { [Hi|] _Cull ("Culling", Float) = 2 }')).some(({ label }) => label === "HideInInspector"));
+  assert.ok((await query(head + 'Properties { _MainTex ("Texture", 2|D) = "white" {} }')).some(({ label }) => label === "2D"));
+  assert.deepEqual((await query(head + 'Properties { _Cull ("Cull", Float) = 2 } SubShader { Pass { Cull [_Cu|ll] } }'))
+    .map(({ label }) => label), ["_Cull"]);
+  assert.deepEqual((await query(head + "SubShader { Pass { Stencil { Pass Re|place } } }")).map(({ label }) => label), ["Replace"]);
+  const tags = await query(head + 'SubShader { Pass { Tags { "LightMode" = "UniversalFo|rward" } } }');
+  assert.equal(tags[0].edit?.text, "UniversalForward");
+  assert.deepEqual(await query(head + 'SubShader { Tags { "LightMode" = "UniversalFo|" } }'), []);
+  assert.deepEqual(await query(head + "/* SubShader { Pass { Cull B| } } */"), []);
+  const blends = await query(head + "SubShader { Pass {\n    |\n} }");
+  assert.equal(blends.find(({ label }) => label === "Blend Alpha")?.edit?.text, "Blend SrcAlpha OneMinusSrcAlpha");
+  assert.ok(!blends.some(({ label }) => label === "Pass ForwardLit"));
+});
+
+test("ShaderLab property completion follows command argument forms in their owning blocks", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const head = 'Shader "Test/PropertyArguments" { Properties { _Value ("Value", Float) = 1 } ';
+  const query = (body: string) => markedCompletion(ls, SHADER_ID, head + body + " }", ++version);
+  for (const body of [
+    "Category { Cull [_Va|lue] SubShader { Pass {} } }",
+    "SubShader { zwrite [_Va|lue] Pass {} }",
+    "SubShader { Pass { Stencil { Pass [_Va|lue] } } }",
+    "SubShader { Pass { Fog { Color [_Va|lue] } } }",
+    "SubShader { Pass { Color [_Va| } }",
+    "SubShader { Pass { Blend [Color][_Va|lue] } }",
+    "SubShader { Pass { Blend 1 [_Source][_Destination],\n [_Va|lue] One } }",
+    "SubShader { Pass { BlendOp 1 Add, [_Va|lue] } }",
+    "SubShader { Pass { Offset -0.5, [_Va|lue] } }",
+    "SubShader { Pass { ColorMask [_Va|lue] 1 } }",
+  ]) {
+    const choices = await query(body);
+    assert.deepEqual(choices.map(({ label, kind, edit }) => [label, kind, edit?.text]), [["_Value", "variable", "_Value"]], body);
+  }
+  for (const body of [
+    "SubShader { Pass [_Va|lue] }",
+    "SubShader { Pass { Cull Back [_Va|lue] } }",
+    "SubShader { Pass { ColorMask RGB [_Va|lue] } }",
+    "SubShader { Pass { Stencil { Pass Replace [_Va|lue] } } }",
+    "SubShader { Pass { Blend Off [_Va|lue] } }",
+    "SubShader { Pass { Blend One Zero [_Va|lue] } }",
+    "SubShader { Pass { Offset -1 [_Va|lue] } }",
+    "SubShader { Pass { ZWrite On\n [_Va|lue] } }",
+  ]) {
+    assert.deepEqual(await query(body), [], body);
+  }
+});
+
+test("HLSL snippets are offered on blank declaration lines with the corresponding macros", async () => {
+  const { service: ls } = service();
+  const macros = "#define TEXTURE2D(n) Texture2D n\n#define SAMPLER(n) SamplerState n\n"
+    + "#define CBUFFER_START(n) cbuffer n {\n#define CBUFFER_END }\n";
+  const labels = (items: Awaited<ReturnType<typeof ls.completion>>) => items.filter((item) => item.snippet).map(({ label }) => label);
+  assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "|\nfloat value;")),
+    ["CBUFFER_START(UnityPerMaterial)", "TEXTURE2D / SAMPLER"]);
+  assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "float f() {\n    |\n    return 0;\n}", 2)), []);
+});
+
+test("cursor queries confirm the smallest declared keyword combination without changing the view", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Keywords" { SubShader { Pass { Name "ForwardLit" HLSLPROGRAM',
+    "#pragma shader_feature_local _ NORMAL",
+    "#pragma multi_compile_local _ DETAIL OTHER",
+    "float4 frag() : SV_Target {",
+    "#if defined(NORMAL)",
+    "#if defined(DETAIL)",
+    "float branchValue = sin(0.5);",
+    "return branchValue;",
+    "#endif",
+    "#endif",
+    "#if defined(UNDECLARED)",
+    "return never;",
+    "#endif",
+    "return 0;",
+    "}",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const view = await ls.fileView(SHADER_ID, noProfile);
+  const branch = at(shader, 8, "branchValue");
+  assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, noProfile), ["DETAIL", "NORMAL"]);
+  const hovered = await ls.hover(SHADER_ID, branch, noProfile);
+  assert.equal(hovered?.title, "float branchValue");
+  assert.deepEqual(hovered?.activationKeywords, ["DETAIL", "NORMAL"]);
+  assert.ok((await ls.completion(SHADER_ID, { ...branch, col: branch.col + 4 }, noProfile)).some((item) => item.label === "branchValue"));
+  assert.ok((await ls.signatureHelp(SHADER_ID, { line: 7, col: at(shader, 7, "sin(").col + 4 }, noProfile))?.signatures.length);
+  assert.deepEqual(await ls.definition(SHADER_ID, branch, noProfile), []);
+  assert.deepEqual(await ls.fileView(SHADER_ID, noProfile), view);
+  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER"], host: null }), null);
+  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@forward"], host: null }), null);
+  assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@gbuffer"], host: null }), ["DETAIL", "NORMAL"]);
+  const never = at(shader, 12, "never");
+  assert.equal(await ls.requiredKeywords(SHADER_ID, never, noProfile), null);
+  assert.equal((await ls.hover(SHADER_ID, never, noProfile))?.title, "#if defined(UNDECLARED)");
+});
+
+test("editing a header stops an obsolete analysis between phases", async () => {
+  let entered!: () => void;
+  let resume!: () => void;
+  const waiting = new Promise<void>((resolve) => { entered = resolve; });
+  const paused = new Promise<void>((resolve) => { resume = resolve; });
+  let first = true;
+  const ls = new LanguageService({
+    fetchSource: async () => null,
+    exists: () => false,
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => {},
+    async yieldAnalysis() {
+      if (!first) return;
+      first = false;
+      entered();
+      await paused;
+    },
+  });
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  const hover = () => ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile);
+  const old = hover();
+  await waiting;
+  ls.setDocument(LIB_ID, "half4 Tint(half x) { return x; }", 2);
+  resume();
+  assert.equal(await old, null);
+  assert.equal((await hover())?.title, "half4 Tint(half x)");
+});
 
 test("language service: documents answer through their includes", async () => {
   const { service: ls } = service();
@@ -75,6 +491,200 @@ test("language service: a change to an included document reaches the documents i
   assert.equal((await ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile))?.title, "half4 Tint(half x)");
   ls.removeDocument(LIB_ID);
   assert.deepEqual(await ls.definition(SHADER_ID, at(SHADER, 10, "Tint"), noProfile), []);
+});
+
+test("cached answers match a fresh service across nested include and keyword changes", async () => {
+  const { service: live } = service();
+  const nested = "Assets/Nested.hlsl";
+  const shader = SHADER.replace('#include', '#pragma shader_feature_local _ USE_HALF\n            #include');
+  const pos = at(shader, 11, "Tint");
+  const documents = new Map<string, string>([[SHADER_ID, shader], [LIB_ID, '#include "Nested.hlsl"']]);
+  for (const [id, text] of documents) live.setDocument(id, text, 1);
+  const header = ["#if defined(USE_HALF)", "half4 Tint(half x) { return x; }", "#else",
+    "float4 Tint(float x) { return x; }", "#endif"].join("\n");
+  let version = 1;
+  for (const text of [null, header, "\n" + header, null, header]) {
+    version++;
+    if (text === null) {
+      documents.delete(nested);
+      live.removeDocument(nested);
+    } else {
+      documents.set(nested, text);
+      live.setDocument(nested, text, version);
+    }
+    for (const keywords of [[], ["USE_HALF"]]) {
+      const profile = { keywords, host: null };
+      const { service: fresh } = service();
+      for (const [id, source] of documents) fresh.setDocument(id, source, version);
+      const answers = async (ls: LanguageService) => ({
+        view: await ls.fileView(SHADER_ID, profile),
+        files: await ls.unitFiles(SHADER_ID, profile),
+        definition: await ls.definition(SHADER_ID, pos, profile),
+        hover: await ls.hover(SHADER_ID, pos, profile),
+        references: await ls.references(SHADER_ID, pos, profile),
+        completion: await ls.completion(SHADER_ID, { ...pos, col: pos.col + 2 }, profile),
+        signature: await ls.signatureHelp(SHADER_ID, { ...pos, col: pos.col + 5 }, profile),
+        symbols: await ls.documentSymbols(SHADER_ID, profile),
+      });
+      const actual = await answers(live);
+      assert.deepEqual(actual, await answers(fresh));
+      assert.equal(actual.hover?.title, !text ? undefined : keywords.length ? "half4 Tint(half x)" : "float4 Tint(float x)");
+    }
+  }
+});
+
+test("only the final preprocessing round determines which paths to watch", async () => {
+  const { service: ls } = service({ [LIB_ID]: { text: "#define FOUND 1", context: { kind: "standalone" } } });
+  const source = '#include "Lib.hlsl"\n#ifndef FOUND\n#include "Missing.hlsl"\n#endif';
+  ls.setDocument("Assets/A.hlsl", source, 1);
+  const read = await ls.unitFiles("Assets/A.hlsl", noProfile);
+  assert.deepEqual(read?.files, ["Assets/A.hlsl", LIB_ID]);
+  assert.deepEqual(read?.candidates, []);
+});
+
+test("closing an unrelated document keeps an in-flight pass lookup", async () => {
+  let started!: () => void;
+  let finish!: (text: string) => void;
+  const reading = new Promise<void>((resolve) => { started = resolve; });
+  const pending = new Promise<string>((resolve) => { finish = resolve; });
+  const ls = new LanguageService({
+    fetchSource: async () => { started(); return pending; },
+    exists: () => true,
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => undefined,
+  });
+  ls.setDocument(LIB_ID, "", 1);
+  const pass = ls.passAt(SHADER_ID, 10, noProfile);
+  await reading;
+  ls.removeDocument(LIB_ID);
+  finish(SHADER);
+  assert.equal((await pass)?.pass, 0);
+});
+
+test("a late include read cannot replace a newer unit or an open header", async () => {
+  for (const edit of ["root", "header", "disk"]) {
+    let started!: () => void;
+    let finish!: (text: string) => void;
+    const reading = new Promise<void>((resolve) => { started = resolve; });
+    const first = new Promise<string>((resolve) => { finish = resolve; });
+    let reads = 0;
+    const ls = new LanguageService({
+      fetchSource: async () => {
+        started();
+        return ++reads === 1 ? first : "half value;";
+      },
+      exists: (id) => id === LIB_ID,
+      declarations: () => null,
+      packageContext: async () => null,
+      ready: async () => undefined,
+    });
+    const root = "Assets/A.hlsl";
+    const source = '#include "Lib.hlsl"\nfloat A(){return value;}';
+    const hover = async () => (await ls.hover(root, at(source, 2, edit === "root" ? "A" : "value"), noProfile))?.title;
+    ls.setDocument(root, source, 1);
+    const pending = hover();
+    await reading;
+    if (edit === "root") ls.setDocument(root, "\nhalf  A(){return 1;}", 2);
+    else if (edit === "header") ls.setDocument(LIB_ID, "half value;", 1);
+    else ls.hostFileChanged(LIB_ID);
+    const expected = edit === "root" ? "half A()" : "half value";
+    assert.equal(await hover(), expected);
+    finish("float value;");
+    await pending;
+    assert.equal(await hover(), expected, edit);
+    ls.setDocument(root, source + "\n", 3);
+    assert.equal(await hover(), edit === "root" ? "float A()" : expected, edit);
+  }
+});
+
+test("requests share a pass and edits keep unrelated units and host choices", async (t) => {
+  const analyses = t.mock.method(WorkspaceAnalyzer.prototype, "analyze");
+  const hosts = t.mock.method(WorkspaceAnalyzer.prototype, "unitFiles");
+  const { service: ls } = service();
+  const other = "Assets/Other.shader";
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  ls.setDocument(other, SHADER.replace("Lib.hlsl", "Other.hlsl"), 1);
+  const host = () => ls.autoHost(LIB_ID, [SHADER_ID, other]);
+  assert.equal(await host(), null);
+  await Promise.all([ls.fileView(SHADER_ID, noProfile), ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile)]);
+  assert.equal(analyses.mock.callCount(), 1);
+  await ls.fileView(other, noProfile);
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  assert.equal((await host())?.shader, SHADER_ID);
+  assert.equal(hosts.mock.callCount(), 3);
+  await ls.fileView(other, noProfile);
+  await ls.fileView(SHADER_ID, noProfile);
+  assert.equal(analyses.mock.callCount(), 3);
+  ls.removeDocument(LIB_ID);
+  assert.equal(await host(), null);
+});
+
+test("a ranked host candidate must still have its named pass and include the header in the requested profile", async () => {
+  const { service: ls } = service();
+  const gated = "Assets/Gated.shader";
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  ls.setDocument(gated, SHADER.replace('#include "Lib.hlsl"', '#if defined(SHADER_API_VULKAN)\n#include "Lib.hlsl"\n#endif'), 1);
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  const validPass = { subShader: 0, pass: 0 };
+  const candidates = [
+    { shader: SHADER_ID, pass: { subShader: 0, pass: 1 } },
+    { shader: gated, pass: validPass },
+    { shader: SHADER_ID, pass: validPass },
+  ];
+  const current = () => true;
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:d3d12"], current), candidates[2]);
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:vulkan-android"], current), candidates[1]);
+  assert.equal(await ls.autoHost(LIB_ID, [gated], current, ["@platform:d3d12"]), null);
+  assert.deepEqual(await ls.autoHost(LIB_ID, [gated], current, ["@platform:vulkan-android"]), candidates[1]);
+});
+
+test("a failed source read can be retried", async () => {
+  let attempts = 0;
+  const ls = new LanguageService({
+    fetchSource: async () => {
+      if (++attempts === 1) throw new Error("temporary failure");
+      return "float4 Tint(float x) { return x; }";
+    },
+    exists: (id) => id === LIB_ID,
+    declarations: () => null,
+    packageContext: async () => null,
+    ready: async () => undefined,
+  });
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  await assert.rejects(ls.fileView(SHADER_ID, noProfile), /temporary failure/);
+  assert.ok((await ls.unitFiles(SHADER_ID, noProfile))?.files.includes(LIB_ID));
+});
+
+test("an edit frees unused source text but keeps headers still in use", async () => {
+  const { service: ls, fetched } = service({
+    [LIB_ID]: { text: "float value;", context: { kind: "standalone" } },
+  });
+  const other = "Assets/Other.hlsl";
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  ls.setDocument(other, '#include "Lib.hlsl"', 1);
+  await Promise.all([ls.fileView(SHADER_ID, noProfile), ls.fileView(other, noProfile)]);
+  ls.removeDocument(other);
+  ls.setDocument(SHADER_ID, SHADER + "\n", 2);
+  await ls.fileView(SHADER_ID, noProfile);
+  assert.deepEqual(fetched, [LIB_ID]);
+  ls.setDocument(SHADER_ID, SHADER.replace('#include "Lib.hlsl"', ""), 3);
+  await ls.fileView(SHADER_ID, noProfile);
+  ls.setDocument(SHADER_ID, SHADER, 4);
+  await ls.fileView(SHADER_ID, noProfile);
+  assert.deepEqual(fetched, [LIB_ID, LIB_ID]);
+});
+
+test("opening a relative header shadows the built-in include until close", async () => {
+  const builtin = "<BUILTIN>/Lib.hlsl";
+  const { service: ls } = service({ [builtin]: { text: "float value;", context: { kind: "standalone" } } });
+  ls.setDocument(SHADER_ID, SHADER, 1);
+  const files = async () => (await ls.unitFiles(SHADER_ID, noProfile))?.files;
+  assert.ok((await files())?.includes(builtin));
+  ls.setDocument(LIB_ID, "half value;", 1);
+  assert.ok((await files())?.includes(LIB_ID));
+  ls.removeDocument(LIB_ID);
+  assert.ok((await files())?.includes(builtin));
 });
 
 test("language service: a host file that changed, appeared or went away is read again", async () => {

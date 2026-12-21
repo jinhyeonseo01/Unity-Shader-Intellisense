@@ -10,6 +10,7 @@ import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
 import type { FileViewParams } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
+import type { IncludeSuggestion } from "../indexing/auto-include";
 import { fileUri, lspSpan } from "./positions";
 
 /** The name editors show beside these diagnostics. */
@@ -39,11 +40,15 @@ const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine,
 const tokenRange = (token: SemanticToken): Range => lspSpan({ line: token.line, col: token.col, endLine: token.line, endCol: token.col + token.length });
 
 /** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. */
-export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity): Diagnostic[] {
+export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity,
+  includes: readonly IncludeSuggestion[] = [],
+): Diagnostic[] {
   if (!view?.diagnostics || context.files.readOnly(context.fileId)) return [];
   return view.diagnostics.flatMap((found) => {
     const severity = found.code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[found.severity];
     if (severity === null) return [];
+    const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
+      item.startCol === found.col && item.endCol === found.endCol) : undefined;
     const related = (found.related ?? []).flatMap((at) => {
       const uri = fileUri(context.files, at.fileId);
       return uri ? [{ location: { uri, range: lspSpan(at) }, message: at.message }] : [];
@@ -51,9 +56,9 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
     return [{
       range: lspSpan(found),
       severity,
-      code: found.code,
+      code: include ? "HLSL_NOT_INCLUDED" : found.code,
       source: SOURCE,
-      message: found.message,
+      message: include ? `'${include.name}' is available through ${include.headers.map((header) => `'${header}'`).join(", ")}.` : found.message,
       ...(related.length > 0 ? { relatedInformation: related } : {}),
     }];
   });

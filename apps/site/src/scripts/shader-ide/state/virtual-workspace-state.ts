@@ -59,6 +59,7 @@ export type VirtualWorkspaceSummary = {
 
 export type VirtualWorkspaceState = {
   storageKey: string;
+  sourceRevision: number; // Changes to the source snapshot used by the analysis worker.
   activeWorkspaceId: string;
   activeWorkspaceName: string;
   lastOpenFileId: string | null;
@@ -217,6 +218,7 @@ function buildEmptyState(storageKey: string): VirtualWorkspaceState {
   const name = DEFAULT_VIRTUAL_WORKSPACE_NAME;
   return {
     storageKey,
+    sourceRevision: 0,
     activeWorkspaceId: workspaceId,
     activeWorkspaceName: name,
     lastOpenFileId: null,
@@ -260,6 +262,7 @@ function hydrateStateFromWorkspaceSnapshot(
   state.folders = new Set<string>([rootPath]);
   state.filesById = new Map<string, VirtualWorkspaceFile>();
   state.fileIdByPath = new Map<string, string>();
+  state.sourceRevision += 1;
 
   for (const folder of snapshot.folders || []) {
     ensureFolderAncestors(state, folder);
@@ -477,6 +480,7 @@ function setVirtualFilePath(
   file.language = resolveVirtualLanguage(targetPath);
   state.filesById.set(file.fileId, file);
   state.fileIdByPath.set(file.path, file.fileId);
+  state.sourceRevision += 1;
   return { ok: true, file, previousFileId, previousPath };
 }
 
@@ -491,6 +495,7 @@ function createFileRecord(state: VirtualWorkspaceState, path: string, source: st
   ensureFolderAncestors(state, fileParentPath(normalizedPath));
   state.filesById.set(file.fileId, file);
   state.fileIdByPath.set(file.path, file.fileId);
+  state.sourceRevision += 1;
   return file;
 }
 
@@ -541,6 +546,7 @@ function remapFolderTree(
     state.fileIdByPath.set(file.path, file.fileId);
     updatedFiles.push({ previousFileId, previousPath, file });
   }
+  if (updatedFiles.length) state.sourceRevision += 1;
 
   if (isFolderPathWithin(state.selectedFolderPath, source)) {
     state.selectedFolderPath = withPathPrefix(state.selectedFolderPath, source, target);
@@ -1254,6 +1260,7 @@ export function deleteVirtualFolder(
     state.fileIdByPath.delete(file.path);
     removedFileIds.push(file.fileId);
   }
+  if (removedFileIds.length) state.sourceRevision += 1;
 
   for (const folder of [...state.folders]) {
     if (isFolderPathWithin(folder, source)) {
@@ -1402,13 +1409,16 @@ export function deleteVirtualFile(
   if (!file) return { ok: false, reason: "File does not exist." };
   state.filesById.delete(fileId);
   state.fileIdByPath.delete(file.path);
+  state.sourceRevision += 1;
   return { ok: true, fileId };
 }
 
 export function updateVirtualFileSource(state: VirtualWorkspaceState, fileId: string, source: string): void {
   const file = state.filesById.get(fileId);
-  if (!file) return;
-  file.source = String(source || "");
+  const next = String(source || "");
+  if (!file || file.source === next) return;
+  file.source = next;
+  state.sourceRevision += 1;
 }
 
 /** The name an entry is saved under: only the characters the workspace keeps,

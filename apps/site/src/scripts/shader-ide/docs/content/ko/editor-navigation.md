@@ -3,7 +3,7 @@ title: 코드 읽기와 정의 이동
 summary: 호버, 정의 이동, 아웃라인, 링크·임베드·내보내기
 section: reading
 order: 20
-updated: 2026-12-08
+updated: 2026-12-20
 aliases: [intellisense-basics]
 ---
 
@@ -37,7 +37,8 @@ Workspaces에서 호출을 입력하는 동안 커서 위 상자에 매개변수
 ## 그 밖의 편집기 기능
 
 - `Ctrl(Cmd)+F` 찾기, `Ctrl(Cmd)+G` 줄 번호로 이동, `F1` 명령 목록.
-- `Ctrl(Cmd)+Space`: 자동완성 목록을 엽니다(Workspaces에서 쓸 때 유용합니다).
+- Workspaces에서 `Ctrl(Cmd)+Space`를 누르면 HLSL 시맨틱, include 경로, pragma 인자, ShaderLab 값과 태그를 제안합니다. 지원되는 블록의 빈 줄에서는 스니펫도 제안합니다.
+  ShaderLab에서 속성 참조를 받는 인자에 `[`를 입력하면 현재 파일의 `Properties` 블록에 선언한 이름을 제안합니다.
 - 확대·축소: 편집기 아래 상태 줄 오른쪽의 `−` / `100%` / `+`, 또는 `Ctrl(Cmd)`+휠, `Ctrl(Cmd)+=`·`-`·`0`. 배율은 50~200%(좁은 화면은 25~200%) 사이의 정해진 단계로 바뀌고, 숫자나 `Ctrl(Cmd)+0`은 기본 배율(넓은 화면 100%, 좁은 화면 50%)로 돌아갑니다.
 - 지금 키워드로 컴파일되지 않는 `#if` 구간은 흐리게 보입니다. 어떤 키워드를 켤지는 [분석기와 키워드](?doc=analyzer-keywords)에서 정합니다.
 

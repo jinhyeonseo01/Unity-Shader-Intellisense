@@ -5,10 +5,11 @@
 // caller supplies `fetchJson` (fetch() in the browser, fs in Node).
 
 import { declaringFileOf, rowInProfile, unitKey, xrefChunkOf, xrefChunkPath } from "./chunk";
+import type { IndexSymbolRow } from "../index/unit-index";
 import type { KeywordCatalogRow } from "../profile/keyword-selection";
 import { symbolKindFromId } from "../services/semantic-tokens";
 import { ROLE_CODE, type IndexUnitRows, type InactiveSpanRow } from "../services/file-view";
-import { symbolTitle, type TitleParam, type TitleSpan } from "../services/symbol-title";
+import { symbolTitle, type TitleSpan } from "../services/symbol-title";
 
 export type Position1 = { line: number; col: number }; // 1-based
 export type IndexLocation = { fileId: string; line: number; col: number; length: number };
@@ -19,8 +20,7 @@ export type IndexLocation = { fileId: string; line: number; col: number; length:
 // [line, col, length, fileId if another file], is where a macro wrote the
 // name instead (services `nameLocation`), else null. Rows found in only some
 // profiles end with a mask (`encodeProfileMask`).
-type NameRow = [number, number, number, string?];
-type SymbolRow = [string, string, string, number, number, number, string | null, TitleParam[] | "(...)" | null, string | null, NameRow | null, string?];
+type SymbolRow = [...IndexSymbolRow, mask?: string];
 type OccurrenceRow = [number, number, number, number, number, string?];
 type XrefEntry = [number, number, number, number, string?];
 type UnitFile = IndexUnitRows & {

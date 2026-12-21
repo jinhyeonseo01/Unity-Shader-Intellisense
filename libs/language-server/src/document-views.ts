@@ -7,6 +7,8 @@
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
+import { shaderNameDiagnostics } from "./features/shader-names";
+import { isUnityAssetInput } from "./project/project-files";
 import type { ProjectAnalyses } from "./project/project-analyses";
 import type { FileViewParams } from "./protocol";
 
@@ -33,8 +35,10 @@ export class DocumentViews {
   // Files changed since the views were last made, each with whether it came
   // or went (`ProjectAnalyses.reachedBy`).
   private readonly changes = new Map<string, boolean>();
+  private readonly indexChanges = new Set<string>();
   // Every open document is to be made again: the projects were read again.
   private everyDocument = false;
+  private generation = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | null = null;
   private readonly analyses: () => Promise<ProjectAnalyses>;
@@ -55,6 +59,7 @@ export class DocumentViews {
    * document.
    */
   changed(uri: string, presence = false): void {
+    this.generation++;
     this.changes.set(uri, (this.changes.get(uri) ?? false) || presence);
     this.schedule();
   }
@@ -67,7 +72,16 @@ export class DocumentViews {
 
   /** The projects were read again: every open document's view can change. */
   projectsChanged(): void {
+    this.generation++;
     this.everyDocument = true;
+    this.schedule();
+  }
+
+  /** A current index can update hosts and missing-include diagnostics. */
+  indexChanged(uris: readonly string[]): void {
+    if (!uris.length) return;
+    this.generation++;
+    for (const uri of uris) this.indexChanges.add(uri);
     this.schedule();
   }
 
@@ -89,24 +103,40 @@ export class DocumentViews {
   }
 
   private async makeViews(): Promise<void> {
-    while (this.changes.size > 0 || this.everyDocument) {
+    const pending = new Set<string>();
+    while (this.changes.size > 0 || this.indexChanges.size > 0 || this.everyDocument || pending.size > 0) {
+      const generation = this.generation;
       const changes = [...this.changes];
+      const indexed = [...this.indexChanges];
       const every = this.everyDocument;
       this.changes.clear();
+      this.indexChanges.clear();
       this.everyDocument = false;
       try {
         const analyses = await this.analyses();
-        const targets = new Set<string>(every ? this.documents.all().map((document) => document.uri) : []);
+        const targets = new Set([...pending, ...indexed]);
+        pending.clear();
+        if (every) for (const { uri } of this.documents.all()) targets.add(uri);
         for (const [uri, presence] of changes) {
           if (this.documents.get(uri)) targets.add(uri);
           for (const reached of analyses.reachedBy(uri, presence)) targets.add(reached);
         }
         // A Set visits what is added while it is iterated: the documents a
         // new view reaches are made in this round.
-        for (const uri of targets) for (const reached of await this.send(analyses, uri)) targets.add(reached);
+        const current = () => this.generation === generation;
+        const sent = new Set<string>();
+        for (const uri of targets) {
+          const reaches = current() ? await this.send(analyses, uri, current) : [];
+          for (const reached of reaches) targets.add(reached);
+          if (!current()) {
+            for (const target of targets) if (!sent.has(target)) pending.add(target);
+            break;
+          }
+          sent.add(uri);
+        }
         // The editor asks again for the tokens of a document it changed, not
         // of the others a change reached.
-        if ([...targets].some((uri) => !changes.some(([changed]) => changed === uri))) this.sink.refreshSemanticTokens();
+        if ([...sent].some((uri) => !changes.some(([changed]) => changed === uri))) this.sink.refreshSemanticTokens();
       } catch (error) {
         this.sink.error(`Analysis failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
       }
@@ -115,21 +145,31 @@ export class DocumentViews {
 
   // Sends the view of an open document. Returns the other open documents it
   // reaches (`ProjectAnalyses.documentView`).
-  private async send(analyses: ProjectAnalyses, uri: string): Promise<string[]> {
-    // Changed again meanwhile: the next round sends it.
-    if (this.changes.has(uri)) return [];
+  private async send(analyses: ProjectAnalyses, uri: string, current: () => boolean): Promise<string[]> {
     const document = this.documents.get(uri);
     if (!document) return [];
     const version = document.version;
     const unresolved = await this.options.unresolved(uri);
-    const found = await analyses.documentView(uri);
-    const reaches = found?.reaches ?? [];
-    if (this.changes.has(uri) || this.documents.get(uri)?.version !== version) return reaches;
+    if (!current()) return [];
+    const found = await analyses.documentView(uri, current);
+    // The view may have recorded new readers just before an edit arrived.
+    // Carry those readers into the retry even when this view cannot be sent.
+    if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     const view = found?.view ?? null;
-    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved) : [];
-    if (this.options.fileView) this.sink.fileView({ uri, version, ...inactiveCode(view) });
-    else diagnostics.push(...inactiveDiagnostics(view, document));
+    const names = unresolved === "off" ? [] : (view?.diagnostics ?? []).filter(({ code }) => code === "HLSL_UNRESOLVED").slice(0, 6);
+    const includes = found && names.length ? await analyses.suggestIncludes(found.context, {
+      positions: names.map(({ line, col }) => ({ line, col })), completion: false,
+    }, current) : [];
+    if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
+    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes) : [];
+    const namesContext = unresolved !== "off" ? analyses.nameContext(uri) : null;
+    if (namesContext) diagnostics.push(...await shaderNameDiagnostics(analyses, namesContext, current));
+    if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
+    if (!isUnityAssetInput(uri)) {
+      if (this.options.fileView) this.sink.fileView({ uri, version, ...inactiveCode(view) });
+      else diagnostics.push(...inactiveDiagnostics(view, document));
+    }
     this.sink.diagnostics({ uri, version, diagnostics });
-    return reaches;
+    return found?.reaches ?? [];
   }
 }

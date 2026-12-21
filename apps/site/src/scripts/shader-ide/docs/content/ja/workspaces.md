@@ -3,7 +3,7 @@ title: ワークスペース
 summary: ブラウザ内の仮想 Assets フォルダーでシェーダーを書いて変更する
 section: workspace
 order: 10
-updated: 2026-12-15
+updated: 2026-12-20
 aliases: [workspace-files]
 ---
 
@@ -41,7 +41,7 @@ aliases: [workspace-files]
 | `.shader`（uGUI Image / Canvas UI） | Mask のステンシル、`UNITY_UI_CLIP_RECT`、`UNITY_UI_ALPHACLIP` を扱う UI シェーダー |
 | `.shader`（URP Fullscreen Blit / PostFX） | Core の `Blit.hlsl`（`Vert`、`_BlitTexture`）を使うフルスクリーンエフェクト |
 | `.shader`（URP Particles Unlit） | 頂点カラー、ブレンドモード、フォグ、ソフトパーティクルをファイル内に直接書いたパーティクルシェーダー |
-| `.urtshader`（Unified RT wrapper） | Unified Ray Tracing のエントリーポイントと、その横の `.hlsl` include |
+| `.urtshader` (Unified RT) | Unified Ray Tracing のエントリーポイントと関連する HLSL ファイル。分析はコンピュートバックエンドで行います。 |
 | `.hlsl`（URP helper include） | `Core.hlsl` と `Lighting.hlsl` を使うメインライトのヘルパー |
 | `.hlsl`（Shader Graph Custom Function） | Shader Graph の File モードのカスタム関数（`_float` と `_half`） |
 | `.hlsli` / `.cginc` | include guard 付きの共有ヘルパー |

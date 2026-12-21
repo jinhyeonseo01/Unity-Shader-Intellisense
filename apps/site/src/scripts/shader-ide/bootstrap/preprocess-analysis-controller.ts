@@ -28,6 +28,7 @@ import {
   persistInactiveDimmingEnabled,
 } from "./settings";
 import { traceRuntime } from "../runtime-trace";
+import { isVirtualFileId } from "../state/virtual-workspace-state";
 import { createFileViewController } from "./file-view-controller";
 import { getLiveModelForFile } from "./model-registry";
 import { keywordContext, onFileViewProgress } from "./index-v6-bridge";
@@ -338,6 +339,7 @@ export function createPreprocessAnalysisController(
     });
     state.fileViewByFileId.delete(fileId);
     const currentFileId = state.documentState.currentFileId;
+    if (currentFileId && currentFileId !== fileId && isVirtualFileId(fileId)) fileViews.refreshCurrentFile();
     const currentBridgeDependsOnUpdatedFile = !!currentFileId
       && currentFileId !== fileId
       && doesAnalysisBridgeDependOnFile(state, currentFileId, fileId);

@@ -18,9 +18,26 @@ import { scopeAt, tokenLocation, type BoundSymbol } from "../bind/binder";
 import type { UnitServices } from "../services/services";
 import { OBJECT_TYPE_RE, parseNumericTypeName, typeToString, type Type } from "../types/type";
 import { intrinsicNames } from "../types/builtins";
+import { dxrRecordFields, dxrValueNames } from "../types/dxr";
+import { DXR_TYPES } from "../types/type";
 import { methodNames } from "../types/builtin-signatures";
 
-export type CompletionItem = { label: string; kind: string; detail: string; sortText: string };
+export type CompletionItem = {
+  label: string; kind: string; detail: string; sortText: string;
+  /** A single-line replacement with 1-based UTF-16 columns, end exclusive. */
+  edit?: { startCol: number; endCol: number; text: string };
+  snippet?: true;
+};
+
+export function prefixItems(names: Iterable<string>, kind: string, before: string, after: string, col: number,
+  rank: (name: string) => number = () => 0): CompletionItem[] {
+  const prefix = before.toLowerCase();
+  const edit = { startCol: col - before.length, endCol: col + after.length };
+  return [...new Set(names)].filter((name) => name.toLowerCase().startsWith(prefix))
+    .map((label) => ({ label, kind, detail: "", sortText: String(rank(label)) + label,
+      edit: { ...edit, text: label } }))
+    .sort((a, b) => a.sortText.localeCompare(b.sortText));
+}
 
 const SCALAR_TYPES = ["bool", "int", "uint", "half", "float", "double", "min16float", "min10float", "min16int", "min12int", "min16uint"];
 const SIZES = [1, 2, 3, 4];
@@ -32,7 +49,7 @@ const OBJECT_TYPES = [
   "AppendStructuredBuffer", "ConsumeStructuredBuffer", "ConstantBuffer",
   "SamplerState", "SamplerComparisonState", "sampler", "sampler2D", "sampler3D", "samplerCUBE",
 ];
-const OTHER_TYPES = ["void", "vector", "matrix"];
+const OTHER_TYPES = ["void", "vector", "matrix", ...DXR_TYPES];
 
 const MODIFIERS = new Set([
   "in", "out", "inout", "uniform", "static", "const", "extern", "volatile", "precise", "shared", "groupshared",
@@ -97,7 +114,10 @@ export function completionsAt(services: UnitServices, fileId: string, line: numb
   }
   addTypes(types, add);
   addMacros(services, add);
-  for (const n of intrinsicNames()) add(n, "function", "intrinsic", RANK.intrinsic);
+  for (const n of intrinsicNames(services.unit.rayTracing)) add(n, "function", "intrinsic", RANK.intrinsic);
+  if (services.unit.rayTracing || /^(?:RAY_|HIT_KIND_|CANDIDATE_|COMMITTED_)/.test(word)) {
+    for (const name of dxrValueNames) add(name, "variable", "uint", RANK.intrinsic);
+  }
   (context === "statement" ? STATEMENT_KEYWORDS : []).concat(EXPRESSION_KEYWORDS).forEach((k) => add(k, "keyword", "", RANK.keyword));
   return [...out.values()];
 }
@@ -203,6 +223,7 @@ function addMembers(services: UnitServices, type: Type, add: Add): void {
       }
     }
   } else if (type.k === "object") {
+    for (const [name, field] of dxrRecordFields.get(type.name) ?? []) add(name, "field", typeToString(field), RANK.member);
     // Only the methods this type has (no `Sample` on an RW texture), with the first overload's parameters.
     for (const { name, first } of methodNames(type)) add(name, "method", `${first.head.split(" ")[0]}(${first.params.join(", ")})`, RANK.method);
   }

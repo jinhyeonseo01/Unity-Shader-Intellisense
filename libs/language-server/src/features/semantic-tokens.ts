@@ -12,7 +12,7 @@ export const SEMANTIC_TOKENS_LEGEND: SemanticTokensLegend = {
   tokenModifiers: [...SEMANTIC_LEGEND.tokenModifiers],
 };
 
-export async function semanticTokens(context: DocumentContext): Promise<SemanticTokens> {
-  const view = await context.service.fileView(context.fileId, context.profile);
+export async function semanticTokens(context: DocumentContext, current?: () => boolean): Promise<SemanticTokens> {
+  const view = await context.service.fileView(context.fileId, context.profile, current);
   return { data: view ? encodeSemanticTokens(view.tokens) : [] };
 }
