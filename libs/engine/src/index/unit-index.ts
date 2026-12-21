@@ -36,6 +36,8 @@ export type UnitFileIndex = {
   inactiveSpans: InactiveSpanRow[];
 };
 
+export type UnitDeclaration = Position & { fileId: string; length: number; name: string; kind: string };
+
 function macroSymbolRow(def: MacroSymbol, position: Position): IndexSymbolRow {
   return [def.id, def.directive ? "keyword" : "macro", def.name, position.line, position.col,
     def.location.end - def.location.start, def.directive, def.functionLike ? "(...)" : null, null, null];
@@ -47,6 +49,42 @@ function nameRow(services: UnitServices, symbol: BoundSymbol, fileId: string): I
   const position = services.unit.result.files.get(name.fileId)!.positionOf(name.start);
   const row: [number, number, number] = [position.line, position.col, name.end - name.start];
   return name.fileId === fileId ? row : [...row, name.fileId];
+}
+
+/** Collect the declarations used by project search, grouped by their owning source. */
+export function collectUnitDeclarations(services: UnitServices): Map<string, UnitDeclaration[]> {
+  const { bound, macros, pass, result } = services.unit;
+  const files = new Map<string, UnitDeclaration[]>();
+  for (const id of result.files.keys()) if (!id.startsWith("<unity>/")) files.set(id, []);
+  for (const symbol of bound.symbols.values()) {
+    const { fileId, start, end } = symbol.location;
+    const rows = files.get(fileId);
+    if (!rows || symbol.container !== null) continue;
+    const spelling = nameRow(services, symbol, fileId);
+    const at = spelling ? { fileId: spelling[3] ?? fileId, line: spelling[0], col: spelling[1], length: spelling[2] }
+      : { fileId, ...result.files.get(fileId)!.positionOf(start), length: end - start };
+    rows.push({ ...at, kind: symbol.kind, name: symbol.name });
+  }
+  const lineFilters = new Map<string, (line: number) => boolean>();
+  for (const { location: { fileId, start }, role, symbolId } of macros.occurrences) {
+    if (role !== "decl" || !symbolId) continue;
+    const symbol = macros.symbols.get(symbolId);
+    const rows = files.get(fileId);
+    if (!rows || !symbol) continue;
+    const file = result.files.get(fileId)!;
+    const at = file.positionOf(start);
+    if (pass && fileId.toLowerCase().endsWith(".shader")) {
+      let owned = lineFilters.get(fileId);
+      if (!owned) {
+        owned = unitLineFilter(pass, shaderLineOwners(parseShaderLab(file), null));
+        lineFilters.set(fileId, owned);
+      }
+      if (!owned(at.line)) continue;
+    }
+    rows.push({ ...at, fileId, length: symbol.location.end - symbol.location.start,
+      kind: symbol.directive ? "keyword" : "macro", name: symbol.name });
+  }
+  return files;
 }
 
 /**

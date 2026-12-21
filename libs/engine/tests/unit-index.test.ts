@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { collectStaticIncludes, hasUnmodeledIncludes } from "../src/index/static-includes";
-import { collectUnitFileIndex } from "../src/index/unit-index";
+import { collectUnitDeclarations, collectUnitFileIndex } from "../src/index/unit-index";
 import { createIncludeResolver } from "../src/preprocess/include-resolver";
 import { macroDeclarationTable, scanMacroDeclarations } from "../src/profile/macro-declarations";
 import type { ProjectHost } from "../src/project/project-host";
@@ -56,4 +56,25 @@ test("the literal graph marks macro includes and spliced directives as unknown",
   assert.equal(hasUnmodeledIncludes(literal, collectStaticIncludes(literal, resolve)), false);
   assert.equal(hasUnmodeledIncludes(macro, collectStaticIncludes(macro, resolve)), true);
   assert.equal(hasUnmodeledIncludes(spliced, collectStaticIncludes(spliced, resolve)), true);
+});
+
+test("project declaration rows keep the web index's spelling and omit locals and references", async () => {
+  const file = new SourceFile("Assets/Main.hlsl", [
+    "#define DECLARE(name) float name;",
+    "DECLARE(MacroWritten)",
+    "float Entry() { float local = MacroWritten; return local; }",
+  ].join("\n"));
+  const analyzer = new WorkspaceAnalyzer({ exists: (id) => id === file.fileId,
+    fetchSource: async (id) => id === file.fileId ? file.text : null });
+  const analyzed = await analyzer.analyze(file.fileId);
+  assert.ok(analyzed);
+  const full = collectUnitFileIndex(analyzed.services, file, () => null, true);
+  const names = collectUnitDeclarations(analyzed.services).get(file.fileId);
+  assert.ok(full.symbols.some(([, , row]) => row[2] === "local"));
+  assert.ok(full.occurrences.length > names!.length);
+  assert.deepEqual(names, [
+    { fileId: file.fileId, name: "MacroWritten", kind: "variable", line: 2, col: 9, length: 12 },
+    { fileId: file.fileId, name: "Entry", kind: "function", line: 3, col: 7, length: 5 },
+    { fileId: file.fileId, name: "DECLARE", kind: "macro", line: 1, col: 9, length: 7 },
+  ]);
 });

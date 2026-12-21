@@ -163,11 +163,11 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 ### 프로젝트 전체 색인
 
-서버는 프로젝트가 준비되면 백그라운드 색인을 예약한다. `unityShader/projectIndex` 요청은 인식한 절대 프로젝트 루트를 지정해 해당 작업을 시작하거나 실행 중인 작업을 기다린다. `ProjectAnalyses`는 열린 버퍼 스냅숏을 넘긴다. 작업 스레드(`dist/index-worker.js`)가 디스크 파일을 열거하고 `indexing/project-index.ts`로 현재 문맥의 선언·참조·include를 수집한다. 작업 스레드는 스냅숏을 보관하고 서버로 진행 상태와 요약을 보낸다.
+서버는 프로젝트가 준비되면 백그라운드 색인을 예약한다. `unityShader/projectIndex` 요청은 인식한 절대 프로젝트 루트를 지정해 해당 작업을 시작하거나 실행 중인 작업을 기다린다. `ProjectAnalyses`는 열린 버퍼 스냅숏을 넘긴다. 작업 스레드(`dist/index-worker.js`)가 디스크 파일을 열거하고 `indexing/project-index.ts`로 현재 문맥의 최상위 선언·매크로·정적 및 실제 include를 수집한다. 참조 검색은 이 스냅숏에서 후보 단위를 찾아 바인딩을 다시 확인한다. 작업 스레드는 스냅숏을 보관하고 서버로 진행 상태와 요약을 보낸다.
 
-같은 스냅숏에서 `shader-links.ts`는 CST의 셰이더와 Pass 선언을 `UsePass`, `Fallback`, `Dependency` 및 지원하는 C# `Shader.Find` 리터럴과 연결한다. `shader-name-query.ts`가 누락 진단과 다중 파일 이름 변경에 이 표를 쓴다. 이름 변경은 최신 스냅숏의 원문과 디스크 인벤토리를 확인하고, HLSL과 같은 파일별 버전·쓰기 가능 여부 검사를 거친다. 패키지 소스에서 찾을 수 없는 항목은 색인 범위를 명시한 정보 진단으로 남긴다.
+같은 스냅숏에서 `shader-links.ts`는 CST의 셰이더와 Pass 선언을 `UsePass`, `Fallback`, `Dependency` 및 지원하는 C# `Shader.Find` 리터럴과 연결한다. C# 이름 완성은 마지막 승인된 셰이더 이름 표와 열린 버퍼의 리터럴을 사용한다. `shader-name-query.ts`는 현재 리비전의 표로 누락 진단과 이름 변경을 처리한다. C# 편집은 명시적인 `global::UnityEngine.Shader.Find`로 한정한다. 이름 변경은 최신 스냅숏의 원문과 디스크 인벤토리를 확인하고, HLSL과 같은 파일별 버전·쓰기 가능 여부 검사를 거친다. 패키지 소스에서 찾을 수 없는 항목은 색인 범위를 명시한 정보 진단으로 남긴다.
 
-`project-materials.ts`는 Unity YAML `m_Shader`와 `m_Parent`의 GUID·`fileID`를 프로젝트별 `.meta` 표에 연결한다. `unityShader/projectMaterial`은 부모 체인, `unityShader/projectShaderMaterials`는 셰이더 GUID별 머티리얼 목록을 제공한다. 이 응답에는 파일에 저장된 키워드가 들어간다. 유효 키워드 계산과 미리보기는 4단계 과제다.
+`project-materials.ts`는 Unity YAML `m_Shader`와 `m_Parent`의 GUID·`fileID`를 프로젝트별 `.meta` 표에 연결한다. `unityShader/projectMaterial`은 확인된 부모 체인과 조회 상태를, `unityShader/projectShaderMaterials`는 확인된 머티리얼 목록과 색인 범위를 제공한다. 다른 에셋의 `.meta`나 YAML을 읽을 수 없어도 해당 요청에서 확인한 항목은 유지한다. 이 응답에는 파일에 저장된 키워드가 들어간다. 유효 키워드 계산과 미리보기는 4단계 과제다.
 파일 원문과 후보 경로의 존재 여부가 같으면 직전에 승인한 스냅숏이나 디스크 캐시의 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 버퍼·감시 파일·설정이 바뀌면 이전 작업을 취소한다. 현재 리비전에 해당하는 작업만 스냅숏 교체를 승인한다. 저장하지 않은 버퍼의 스냅숏은 메모리에서 쓴다. 디스크 캐시는 별도 파일에 완전히 쓴 뒤 최신 리비전을 확인한 서버가 이름을 바꿔 공개한다. 잘렸거나 손상된 캐시는 원본에서 재생성한다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
 
 ### 3.3 열린 문서와 디스크 변경

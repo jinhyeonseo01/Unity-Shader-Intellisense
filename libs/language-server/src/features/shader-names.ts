@@ -5,7 +5,7 @@ import { captureEditBuffers, versionedProjectEdit, type RenameDocuments } from "
 import { fileUri, lspLocations, lspRange } from "./positions";
 
 type Context = { scope: IndexScope; fileId: string };
-type Action = "definition" | "references" | "complete" | "prepare";
+type Action = "definition" | "references" | "prepare";
 
 export async function queryShaderName(analyses: ProjectAnalyses, context: Context, position: Position, action: Action,
   signal: AbortSignal, current: () => boolean,
@@ -35,11 +35,15 @@ export async function shaderNameDiagnostics(analyses: ProjectAnalyses, context: 
   }));
 }
 
-export async function completeShaderName(analyses: ProjectAnalyses, context: Context, position: Position, signal: AbortSignal,
+export async function completeShaderName(analyses: ProjectAnalyses, context: Context, position: Position, text: string, signal: AbortSignal,
   current: () => boolean,
 ) {
-  const found = await queryShaderName(analyses, context, position, "complete", signal, current);
-  if (!found?.site) return [];
+  const { scope, fileId } = context;
+  if (!scope.signal || !current()) return [];
+  const found = await analyses.searchIndex(scope, {
+    kind: "shaderName", fileId, line: position.line + 1, col: position.character + 1, action: "complete", text,
+  }, signal);
+  if (!current() || scope.signal.aborted || found?.kind !== "shaderName" || !found.site) return [];
   const range = lspRange(found.site);
   return (found.names ?? []).map((name) => ({ label: name, kind: CompletionItemKind.Reference, textEdit: { range, newText: name } }));
 }

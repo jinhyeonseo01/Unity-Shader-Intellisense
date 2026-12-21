@@ -97,7 +97,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 
 `tools/build-index.mjs`가 `Packages/`만 읽어(이전 출력은 읽지 않는다) 결정적으로 만든다. 출력 폴더 이름은 `<URP 버전>-<출력 digest 8자>`라 같은 주소는 늘 같은 바이트다(배포에서 `immutable` 캐시, `apps/site/public/_headers`). `current.json`(매번 재검증)이 폴더 이름과 큰 파일의 크기(`sizes`, 로딩 진행 표시용)를 가리킨다.
 
-`index/unit-index.ts`의 `collectUnitFileIndex`는 한 분석 단위의 `UnitServices`와 원문을 받아 파일별 선언·참조·매크로·비활성 범위를 만든다. 참조 좌표, Pass 소유 줄, 비활성 범위는 실시간 파일 뷰와 같은 코드를 쓴다(`services/file-view.ts`). 외부 매크로 선언 위치는 같은 소스 스냅숏의 파일 조회로 구한다. `index/static-includes.ts`는 호출자가 제공한 include 해석기로 비활성 분기와 미해결 경로까지 수집한다. 정적 색인과 웹 작업공간 그래프는 이 스캔을 공유한다.
+`index/unit-index.ts`의 `collectUnitFileIndex`는 한 분석 단위의 `UnitServices`와 원문을 받아 파일별 선언·참조·매크로·비활성 범위를 만든다. 참조 좌표, Pass 소유 줄, 비활성 범위는 실시간 파일 뷰와 같은 코드를 쓴다(`services/file-view.ts`). 외부 매크로 선언 위치는 같은 소스 스냅숏의 파일 조회로 구한다. 같은 모듈의 `collectUnitDeclarations`는 언어 서버의 프로젝트 검색에 필요한 최상위 선언과 매크로·키워드의 위치를 추린다. `index/static-includes.ts`는 호출자가 제공한 include 해석기로 비활성 분기와 미해결 경로까지 수집한다. 정적 색인과 웹 작업공간 그래프는 이 스캔을 공유한다.
 
 사이트 생성기는 대상 패키지를 고르고 공통 호스트 Pass 탐색으로 파일과 키워드를 수집한다(`unit/host-bridge.ts`). 기본 호스트의 우선순위는 실시간 분석과 공유하고 ShaderLab 원본 Pass 이름으로 비교한다. 단독 소스의 CG 프롤로그와 플랫폼·키워드 define도 색인, 실시간 분석, 심볼 페이지가 공통 입력으로 구성한다(`standaloneInput`). 사이트 생성기는 작업 프로세스에서 단위를 분석하고, 프로필 순서의 행 병합, 비트 마스크, 역색인 조각, JSON·원문 파일 기록과 배포를 맡는다.
 

@@ -394,12 +394,10 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
 connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
 connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
   if (/\.cs$/i.test(textDocument.uri)) {
-    let names = built.nameContext(textDocument.uri);
-    if (names && !names.scope.signal && names.scope.status !== "off" && current()) {
-      await built.projectIndex(names.scope.root, current);
-      names = built.nameContext(textDocument.uri);
-    }
-    return { items: names ? await completeShaderName(built, names, position, signal, current) : [], isIncomplete: false };
+    const names = built.nameContext(textDocument.uri, "completion");
+    const text = documents.get(textDocument.uri)?.getText();
+    const items = names && text && /\bShader\b/.test(text) ? await completeShaderName(built, names, position, text, signal, current) : [];
+    return { items, isIncomplete: false };
   }
   const context = await built.documentContext(textDocument.uri, current);
   const linePrefix = documents.get(textDocument.uri)?.getText({ start: { line: position.line, character: 0 }, end: position }) ?? "";

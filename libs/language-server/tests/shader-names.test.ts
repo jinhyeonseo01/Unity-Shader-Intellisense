@@ -23,7 +23,7 @@ const use = [
 const cs = [
   'using UnityEngine;',
   'class Loader {',
-  '  object Get() => Shader.Find("Links/Nested/Base");',
+  '  object Get() => global::UnityEngine.Shader.Find("Links/Nested/Base");',
   '  object Qualified() => global::UnityEngine.Shader.Find(name: @"Links/Nested/Base");',
   '  object Other() => service.Shader.Find("Links/Nested/Base");',
   '  string Decoy() => """Shader.Find("Links/Nested/Base")""";',
@@ -119,11 +119,42 @@ test("Shader.Find recognizes supported literal spellings and skips strings, comm
     '}',
   ].join("\n"));
   assert.deepEqual(found.calls.map((call) => [call.name, call.receiver]),
-    [["Links/Nested/Base", "import"], ["Links/Nested/Base", "global"], ["Links/Base", "qualified"],
+    [["Links/Nested/Base", "global"], ["Links/Nested/Base", "global"], ["Links/Base", "qualified"],
       ["Links/Raw", "qualified"], ["Links/Later", "qualified"]]);
   assert.deepEqual(scanShaderFind('using UnityEngine; class C { object F(Other Shader) => Shader.Find("Other"); }').calls, []);
   assert.deepEqual(scanShaderFind('using Shader = Other; class C { object F() => Shader.Find("Other"); }').calls, []);
   assert.deepEqual(scanShaderFind('class C { object F(Other UnityEngine) => UnityEngine.Shader.Find("Other"); }').calls, []);
+});
+
+test("Shader.Find completion probes the live buffer against the last indexed names", async (t) => {
+  const project = testProject(t, { ["Project/" + shader]: base, ["Project/" + script]: "class Loader {}" });
+  const index = await runIndexJob({ project, platform: process.platform, openDocuments: new Map() }, null, always);
+  assert.ok(index);
+  const text = 'class Loader { object Get() => global::UnityEngine.Shader.Find("Links/Nest"); }';
+  const query = { kind: "shaderName" as const, action: "complete" as const, fileId: script, line: 1,
+    col: text.indexOf("Links/Nest") + "Links/Nest".length + 1, text };
+  const result = await searchIndex(index, project, process.platform, query, always);
+  assert.equal(result.kind, "shaderName");
+  assert.deepEqual(result.names, ["Links/Nested/Base"]);
+  const unrelated = await searchIndex(index, project, process.platform, { ...query, text: "// " + text, col: query.col + 3 }, always);
+  assert.equal(unrelated.kind, "shaderName");
+  assert.equal(unrelated.site, undefined);
+});
+
+test("a lexical match does not authorize rewriting a C# receiver resolved in another file", async (t) => {
+  const project = testProject(t, {
+    ["Project/" + shader]: base,
+    ["Project/" + script]: 'using UnityEngine; partial class Loader { object Get() => Shader.Find("Links/Nested/Base"); }',
+    "Project/Assets/Loader.Other.cs": "partial class Loader { CustomApi Shader; }",
+  });
+  const index = await runIndexJob({ project, platform: process.platform, openDocuments: new Map() }, null, always);
+  assert.ok(index);
+  const [declaration] = index.names.sites.get(shader)!;
+  const renamed = await searchIndex(index, project, process.platform, {
+    kind: "shaderName", ...select(declaration), action: "rename", newName: "Links/Changed", open: new Map(),
+  }, always);
+  assert.equal(renamed.kind, "shaderName");
+  assert.equal(renamed.edits, undefined);
 });
 
 const shaderGuid = "a".repeat(32);
@@ -175,4 +206,33 @@ test("material GUID chains track project roots, open edits, cycles, and duplicat
   writeFile(path.join(first.root, "Assets/Duplicate.mat"), material("Duplicate", "{fileID: 0}"));
   writeFile(path.join(first.root, "Assets/Duplicate.mat.meta"), meta(parentGuid));
   assert.equal((await get(first)).status, "ambiguous");
+});
+
+test("unindexed materials limit enumeration without erasing resolvable GUID chains", async (t) => {
+  const project = testProject(t, {
+    ["Project/" + shader]: base, ["Project/" + shader + ".meta"]: meta(shaderGuid),
+    "Project/Assets/Child.mat": material("Child", "{fileID: 0}"),
+    "Project/Assets/Child.mat.meta": meta(childGuid),
+    "Project/Assets/NoMeta.mat": material("NoMeta", "{fileID: 0}"),
+  });
+  const check = async () => {
+    const index = await runIndexJob({ project, platform: process.platform, openDocuments: new Map() }, null, always);
+    assert.ok(index);
+    const byShader = await searchIndex(index, project, process.platform, { kind: "shaderMaterials", shaderGuid }, always);
+    assert.equal(byShader.kind, "shaderMaterials");
+    assert.deepEqual(byShader.found.materials.map(({ name }) => name), ["Child"]);
+    assert.equal(byShader.found.complete, false);
+    const child = await searchIndex(index, project, process.platform, { kind: "material", guid: childGuid }, always);
+    assert.equal(child.kind, "material");
+    assert.equal(child.material.status, "resolved");
+    const unknown = await searchIndex(index, project, process.platform, { kind: "material", guid: parentGuid }, always);
+    assert.equal(unknown.kind, "material");
+    assert.equal(unknown.material.status, "incomplete");
+  };
+  await check();
+  writeFile(path.join(project.root, "Assets/NoMeta.mat.meta"), "guid: invalid\n");
+  await check();
+  writeFile(path.join(project.root, "Assets/NoMeta.mat.meta"), meta("d".repeat(32)));
+  writeFile(path.join(project.root, "Assets/NoMeta.mat"), material("InvalidShader", "{fileID: 0}").replace(pointer(shaderGuid, "4800000"), "invalid"));
+  await check();
 });

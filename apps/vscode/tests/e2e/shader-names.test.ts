@@ -16,7 +16,7 @@ test("the installed extension follows Shader.Find and UsePass and renames closed
     await writeText(script, [
       "using UnityEngine;",
       "class Stage3iFind {",
-      '  Shader Get() => Shader.Find("' + name + '");',
+      '  Shader Get() => global::UnityEngine.Shader.Find("' + name + '");',
       '  Shader Partial() => Shader.Find("Stage3i/Nest");',
       "}",
     ].join("\n"));
@@ -31,13 +31,18 @@ test("the installed extension follows Shader.Find and UsePass and renames closed
     await waitFor(async () => vscode.languages.getDiagnostics(caller),
       (rows) => rows.some((row) => row.code === "SL_FALLBACK_NOT_FOUND"), "the missing fallback is reported");
     const code = await vscode.workspace.openTextDocument(script);
-    await vscode.window.showTextDocument(code);
+    const editor = await vscode.window.showTextDocument(code);
     assert.equal(code.languageId, "csharp");
     const shaderPosition = code.positionAt(code.getText().indexOf(name) + 1);
     await waitFor(() => definitions(script, shaderPosition), hasBase, "Shader.Find resolves to the shader");
-    const partial = code.positionAt(code.getText().lastIndexOf("Stage3i/Nest") + "Stage3i/Nest".length);
+    const partialStart = code.positionAt(code.getText().lastIndexOf("Stage3i/Nest"));
+    const partialEnd = partialStart.translate(0, "Stage3i/Nest".length);
+    const freshPrefix = "Stage3i/Nested/";
+    assert.ok(await editor.edit((edit) => edit.replace(new vscode.Range(partialStart, partialEnd), freshPrefix)));
+    const partial = partialStart.translate(0, freshPrefix.length);
     const complete = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", script, partial);
-    assert.ok(complete.items.some((item) => item.label === name));
+    const suggestion = complete.items.find((item) => item.label === name);
+    assert.deepEqual(suggestion?.range, new vscode.Range(partialStart, partial));
     const rename = () => vscode.commands.executeCommand<vscode.WorkspaceEdit | undefined>(
       "vscode.executeDocumentRenameProvider", caller, source.positionAt(source.getText().indexOf(name) + 1), "Stage3i/Renamed")
       .then((result) => result, (error: unknown) => {
@@ -54,6 +59,9 @@ test("the installed extension follows Shader.Find and UsePass and renames closed
       (rows) => rows.some((row) => row.code === "SL_USEPASS_NOT_FOUND") &&
         !rows.some((row) => row.code === "SL_FALLBACK_NOT_FOUND"), "diagnostics follow the changed closed shader");
   } finally {
+    if (vscode.window.activeTextEditor?.document.uri.toString() === script.toString()) {
+      await vscode.commands.executeCommand("workbench.action.files.revert");
+    }
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
     await Promise.allSettled([base, caller, script].map((uri) => vscode.workspace.fs.delete(uri)));
   }

@@ -189,11 +189,15 @@ export class ProjectAnalyses<T = unknown> {
     }
   }
 
-  nameContext(uri: string): { scope: IndexScope; fileId: string } | null {
+  nameContext(uri: string, purpose?: "completion"): { scope: IndexScope; fileId: string } | null {
     if (!/\.(?:shader|cs)$/i.test(uri)) return null;
     const [located] = this.locate(uri, isProjectIndexFile);
     if (!located) return null;
     const scope = this.indexScopes().find(({ files }) => files === located.files);
+    if (purpose === "completion" && scope && scope.status !== "off") {
+      // Only completion can use the last approved catalog with a live buffer.
+      scope.signal = this.indices.get(located.files)?.input.signal;
+    }
     return scope ? { scope, fileId: located.fileId } : null;
   }
 

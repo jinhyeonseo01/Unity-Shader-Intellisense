@@ -55,15 +55,11 @@ function workspaceSymbols(index: ProjectIndex, name: string, current: () => bool
   const query = name.trim().toLowerCase();
   for (const unit of index.units) {
     if (!current()) break;
-    for (const [fileId, file] of unit.files) {
-      const add = ([, kind, name, line, col, length, , , container, spelling]: (typeof file.symbols)[number][2]) => {
-        if (container !== null || !name.toLowerCase().includes(query)) return;
-        const at = spelling ? { fileId: spelling[3] ?? fileId, line: spelling[0], col: spelling[1], length: spelling[2] }
-          : { fileId, line, col, length };
-        symbols.set(JSON.stringify([at.fileId, at.line, at.col, kind, name]), { ...at, kind, name });
-      };
-      for (const [, , row] of file.symbols) add(row);
-      for (const { decl } of file.macroOccurrences) if (decl) add(decl[2]);
+    for (const rows of unit.files.values()) {
+      for (const row of rows) {
+        const { fileId, line, col, kind, name } = row;
+        if (name.toLowerCase().includes(query)) symbols.set(JSON.stringify([fileId, line, col, kind, name]), row);
+      }
     }
   }
   return { kind: "symbols", symbols: [...symbols.values()], incomplete: index.unreadableFiles.length > 0 };

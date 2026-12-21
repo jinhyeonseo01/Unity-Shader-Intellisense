@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { mkdir, open, readFile, unlink } from "node:fs/promises";
+import { mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { deserialize, serialize } from "node:v8";
 import type { IndexJob } from "./index-job";
 import type { ProjectIndex } from "./project-index";
 
-const SCHEMA = 4;
+const SCHEMA = 5;
+const CACHE_HEADER = Buffer.from(`Unity Shader Index ${SCHEMA}\n`);
 const DIGEST_BYTES = 32;
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
 
@@ -26,7 +27,17 @@ export type IndexCacheRead = { index: ProjectIndex | null; damaged: boolean };
 
 export async function readIndexCache(file: string, identity: string, root: string): Promise<IndexCacheRead> {
   try {
-    const stored = await readFile(file);
+    const handle = await open(file, "r");
+    let stored: Buffer;
+    try {
+      // Reject older formats before allocating their potentially much larger snapshots.
+      const header = Buffer.alloc(CACHE_HEADER.length);
+      const { bytesRead } = await handle.read(header, 0, header.length, null);
+      if (bytesRead !== header.length || !header.equals(CACHE_HEADER)) return { index: null, damaged: true };
+      stored = await handle.readFile();
+    } finally {
+      await handle.close();
+    }
     const data = stored.subarray(DIGEST_BYTES);
     if (!digest(data).equals(stored.subarray(0, DIGEST_BYTES))) return { index: null, damaged: true };
     const entry = deserialize(data) as { identity?: unknown; index?: ProjectIndex } | null;
@@ -37,7 +48,7 @@ export async function readIndexCache(file: string, identity: string, root: strin
       index.observations?.inventory instanceof Map && index.observations.assets instanceof Map && index.observations.sources instanceof Map &&
       index.observations.candidates instanceof Map && index.observations.declarations instanceof Map &&
       index.names?.shaders instanceof Map && index.names.scripts instanceof Map && index.names.declarations instanceof Map &&
-      index.names.references instanceof Map && index.names.sites instanceof Map && index.names.uncertainShaders instanceof Set &&
+      index.names.references instanceof Map && index.names.sites instanceof Map && index.names.renameBlockedShaders instanceof Set &&
       index.materials?.guids instanceof Map && index.materials.materials instanceof Map && index.materials.byShader instanceof Map &&
       Array.isArray(index.unreadableFiles);
     return valid ? { index, damaged: false } : { index: null, damaged: true };
@@ -52,6 +63,7 @@ export async function stageIndexCache(temporary: string, identity: string, index
   await mkdir(path.dirname(temporary), { recursive: true });
   const handle = await open(temporary, "wx", 0o600);
   try {
+    await handle.writeFile(CACHE_HEADER);
     await handle.writeFile(digest(data));
     await handle.writeFile(data);
     await handle.sync();

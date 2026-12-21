@@ -37,15 +37,14 @@ function catalog(index: ProjectIndex): Map<string, IncludeDeclaration[]> {
   if (cached) return cached;
   const names = new Map<string, Map<string, IncludeDeclaration>>();
   for (const unit of index.units) {
-    for (const [fileId, file] of unit.files) {
+    for (const [fileId, rows] of unit.files) {
       if (!isShaderHeader(fileId)) continue;
-      const add = (name: string, kind: string) => {
+      for (const { name, kind } of rows) {
+        if (kind === "keyword") continue;
         const declarations = names.get(name) ?? new Map<string, IncludeDeclaration>();
         declarations.set(`${fileId}:${kind}`, { fileId, kind });
         names.set(name, declarations);
-      };
-      for (const [, , [, kind, name, , , , , , owner]] of file.symbols) if (owner === null) add(name, kind);
-      for (const { decl } of file.macroOccurrences) if (decl?.[2][1] === "macro") add(decl[2][2], "macro");
+      }
     }
   }
   const result = new Map([...names].map(([name, declarations]) => [name, [...declarations.values()]]));

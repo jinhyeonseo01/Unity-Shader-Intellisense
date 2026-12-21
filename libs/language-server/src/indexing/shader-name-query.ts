@@ -3,11 +3,12 @@ import type { FileLocation } from "@clerin/shader-engine/language-service/langua
 import type { UnityProject } from "../protocol";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, ProjectFiles } from "../project/project-files";
 import type { ProjectIndex } from "./project-index";
-import { canResolveIndirectPass, isDeclaration, nameAt, nameDefinitions, nameKey, type NameSite } from "./shader-links";
+import { canResolveIndirectPass, findSiteAt, nameAt, nameDefinitions, nameKey, type NameSite } from "./shader-links";
 
 export type ShaderNameQuery =
   | { kind: "shaderName"; fileId: string; action: "diagnostics" }
-  | { kind: "shaderName"; fileId: string; line: number; col: number; action: "definition" | "references" | "complete" | "prepare" }
+  | { kind: "shaderName"; fileId: string; line: number; col: number; action: "definition" | "references" | "prepare" }
+  | { kind: "shaderName"; fileId: string; line: number; col: number; action: "complete"; text: string }
   | { kind: "shaderName"; fileId: string; line: number; col: number; action: "rename"; newName: string; open: ReadonlyMap<string, string> };
 
 export type NameDiagnostic = { at: FileLocation; code: "SL_USEPASS_NOT_FOUND" | "SL_FALLBACK_NOT_FOUND" | "CS_SHADER_NOT_FOUND"; value: string };
@@ -52,8 +53,8 @@ function renameSites(index: ProjectIndex, project: UnityProject, site: NameSite,
   if (declarations?.length !== 1 || shaders?.length !== 1) return null;
   const target = declarations[0];
   const old = target.pass ?? target.shader;
-  if (site.pass === undefined && (names.uncertainShaders.has(old) ||
-    (newName !== undefined && names.uncertainShaders.has(newName)))) return null;
+  if (site.pass === undefined && (names.renameBlockedShaders.has(old) ||
+    (newName !== undefined && names.renameBlockedShaders.has(newName)))) return null;
   if (newName !== undefined) {
     if (!newName || newName === old || newName.trim() !== newName || /["\\\x00-\x1f\x7f]/.test(newName)) return null;
     if (site.pass !== undefined && (newName.includes("/") || names.shaders.get(target.fileId)?.generatedPasses)) return null;
@@ -109,6 +110,14 @@ export async function shaderNameQuery(index: ProjectIndex, project: UnityProject
   const { names, observations } = index;
   const result: ShaderNameResult = { kind: "shaderName" };
   if (query.action === "diagnostics") return { ...result, diagnostics: diagnostics(index, project, query.fileId) };
+  if (query.action === "complete") {
+    const site = findSiteAt(names, query.fileId, query.text, query.line, query.col);
+    if (!site) return result;
+    const prefix = site.shader.toLowerCase();
+    const matches = [...names.declarations.values()].flatMap((rows) =>
+      rows.length === 1 && rows[0].kind === "shader" && rows[0].shader.toLowerCase().includes(prefix) ? [rows[0].shader] : []);
+    return { ...result, site, names: matches.sort().slice(0, 100) };
+  }
   const site = nameAt(names, query.fileId, query.line, query.col);
   if (!site) return result;
   result.site = site;
@@ -118,13 +127,6 @@ export async function shaderNameQuery(index: ProjectIndex, project: UnityProject
     const same = definitions.length === 1 && names.declarations.get(nameKey(site))?.length === 1 &&
       names.declarations.get(nameKey({ shader: site.shader }))?.length === 1;
     return { ...result, locations: same ? [...definitions, ...names.references.get(nameKey(site)) ?? []] : [] };
-  }
-  if (query.action === "complete") {
-    if (site.kind !== "find") return result;
-    const prefix = site.shader.toLowerCase();
-    const matches = [...names.declarations.values()].flatMap((rows) =>
-      rows.length === 1 && rows[0].kind === "shader" && rows[0].shader.toLowerCase().includes(prefix) ? [rows[0].shader] : []);
-    return { ...result, names: matches.sort().slice(0, 100) };
   }
   const candidates = renameSites(index, project, site, query.action === "rename" ? query.newName : undefined);
   if (!candidates) return result;

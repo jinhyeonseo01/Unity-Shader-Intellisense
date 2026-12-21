@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { ROLE_CODE } from "@clerin/shader-engine/services/file-view";
 import { runIndexJob, type IndexRunner } from "../src/indexing/index-job";
 import type { ProjectIndex } from "../src/indexing/project-index";
 import { ProjectAnalyses } from "../src/project/project-analyses";
@@ -66,7 +65,7 @@ function analysesOf(projects: UnityProject[]) {
   return new ProjectAnalyses(projects, process.platform, undefined, { runner });
 }
 
-test("full indices include closed shaders, resolved packages and their references without crossing project roots", async (t) => {
+test("full indices include closed shaders and resolved packages without crossing project roots", async (t) => {
   const root = fixtureTree(t, { ...projectSources("First"), ...projectSources("Second") });
   const roots = [path.join(root, "First"), path.join(root, "Second")];
   const analyses = analysesOf(roots.map(read));
@@ -87,11 +86,8 @@ test("full indices include closed shaders, resolved packages and their reference
     assert.ok(index.files.get(shader)?.some(({ targetFileId }) => targetFileId === "Assets/Unhosted.hlsl"));
     assert.ok(!program.includes.some(({ targetFileId }) => targetFileId === "Assets/Unhosted.hlsl"));
     assert.ok(program.dependencies.has(packageHeader));
-    const packageSymbols = program.files.get(packageHeader)?.symbols;
-    assert.deepEqual(packageSymbols?.map(([, , row]) => row[2]), [`Package${tag}`]);
-    const packageId = packageSymbols![0][1];
-    assert.ok(program.files.get(assetHeader)?.occurrences.some(([, , , , , id, role]) => id === packageId && role === ROLE_CODE.call));
-    assert.ok(![...program.files.values()].some(({ symbols }) => symbols.some(([, , row]) => row[2].endsWith(other))));
+    assert.deepEqual(program.files.get(packageHeader)?.map(({ name }) => name), [`Package${tag}`]);
+    assert.ok(![...program.files.values()].some((rows) => rows.some(({ name }) => name.endsWith(other))));
   }
   const changed = path.join(roots[0], "Assets/Unhosted.hlsl");
   writeFile(changed, "float OnlyInFirst;");
@@ -99,7 +95,7 @@ test("full indices include closed shaders, resolved packages and their reference
   const first = await analyses.projectIndex(roots[0]);
   const second = await analyses.projectIndex(roots[1]);
   assert.ok(first && second && results[1]);
-  assert.ok(first.units.some(({ files }) => files.get("Assets/Unhosted.hlsl")?.symbols.some(([, , row]) => row[2] === "OnlyInFirst")));
+  assert.ok(first.units.some(({ files }) => files.get("Assets/Unhosted.hlsl")?.some(({ name }) => name === "OnlyInFirst")));
   assert.equal(second.units[0], results[1].units[0]);
   assert.equal(await analyses.projectIndex(root), null);
 });
@@ -113,7 +109,7 @@ test("a full rebuild takes the open buffer and returns to the disk after close",
     const index = await analyses.projectIndex(projectRoot);
     const file = index?.units.find(({ fileId }) => fileId === shader)?.files.get(assetHeader);
     assert.ok(file);
-    return file.symbols.map(([, , row]) => row[2]);
+    return file.map(({ name }) => name);
   };
   analyses.setDocument(uri, "float LocalGame() { return PackageGame(); }\nfloat Unsaved;", 1);
   assert.deepEqual(await symbols(), ["LocalGame", "Unsaved"]);
@@ -202,17 +198,17 @@ test("incremental rows and reverse lookups agree with a fresh index through edit
   edit(helper, "float Helper() { return 4; }\nfloat Unsaved;", 1);
   assert.equal(await stale, null);
   await check(true);
-  assert.ok(mainUnit()?.files.get(helper)?.symbols.some(([, , row]) => row[2] === "Unsaved"));
+  assert.ok(mainUnit()?.files.get(helper)?.some(({ name }) => name === "Unsaved"));
   assert.ok(!index.files.has(extra));
   close(helper);
   await check(true);
   assert.ok(index.files.has(extra));
-  assert.ok(!mainUnit()?.files.get(helper)?.symbols.some(([, , row]) => row[2] === "Unsaved"));
+  assert.ok(!mainUnit()?.files.get(helper)?.some(({ name }) => name === "Unsaved"));
 
   // Text outside the shader-extension watch list is still an observed input.
   writeFile(diskPath(extra), "float Extra() { return 2; }\nfloat FromDisk;");
   await check(true);
-  assert.ok(mainUnit()?.files.get(extra)?.symbols.some(([, , row]) => row[2] === "FromDisk"));
+  assert.ok(mainUnit()?.files.get(extra)?.some(({ name }) => name === "FromDisk"));
   write(quiet, "float Quiet;");
   await check(false);
   assert.ok(index.files.get(main)?.some(({ targetFileId }) => targetFileId === quiet));
@@ -268,5 +264,5 @@ test("a changed external macro declaration rebinds only units that could consult
   const unitOf = (index: typeof after, id: string) => index.units.find(({ fileId }) => fileId === id);
   assert.equal(unitOf(after, stable), unitOf(before, stable));
   assert.notEqual(unitOf(after, reader), unitOf(before, reader));
-  assert.ok(unitOf(after, reader)?.files.get(reader)?.macroOccurrences.some(({ external }) => external?.[0] === definition));
+  assert.ok(unitOf(after, definition)?.files.get(definition)?.some(({ name, kind }) => name === "FEATURE" && kind === "macro"));
 });

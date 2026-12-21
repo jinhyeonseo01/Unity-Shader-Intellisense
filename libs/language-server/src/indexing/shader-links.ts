@@ -18,7 +18,7 @@ export type ShaderLinks = {
   declarations: ReadonlyMap<string, NameSite[]>;
   references: ReadonlyMap<string, NameSite[]>;
   sites: ReadonlyMap<string, NameSite[]>;
-  uncertainShaders: ReadonlySet<string>;
+  renameBlockedShaders: ReadonlySet<string>;
   complete: boolean;
 };
 
@@ -39,6 +39,24 @@ function plain(token: ShaderLabString | null): token is ShaderLabString {
 
 function location(file: SourceFile, start: number, end: number): FileLocation {
   return { fileId: file.fileId, ...file.positionOf(start), length: end - start };
+}
+
+function findBindings(scripts: Iterable<ShaderFindScan>) {
+  let declaresUnityShader = false;
+  let shadowsImport = false;
+  for (const row of scripts) {
+    declaresUnityShader ||= row.declaresUnityShader;
+    shadowsImport ||= row.declaresShader || row.globalAlias;
+  }
+  return { declaresUnityShader, shadowsImport };
+}
+
+function findSites(file: SourceFile, scan: ShaderFindScan, { declaresUnityShader, shadowsImport }: ReturnType<typeof findBindings>) {
+  return scan.calls.map((call) => ({
+    site: { ...location(file, call.start, call.end), kind: "find", shader: call.name } satisfies NameSite,
+    uncertain: declaresUnityShader || (call.receiver === "import" && shadowsImport),
+    receiver: call.receiver,
+  }));
 }
 
 function shaderFile(file: SourceFile): ShaderFile {
@@ -94,7 +112,7 @@ export function indexShaderLinks(inventory: ReadonlyMap<string, string | null>, 
   const declarations = new Map<string, NameSite[]>();
   const references = new Map<string, NameSite[]>();
   const sites = new Map<string, NameSite[]>();
-  const uncertainShaders = new Set<string>();
+  const renameBlockedShaders = new Set<string>();
   let complete = true;
   const remember = (site: NameSite) => {
     append(sites, site.fileId, site);
@@ -127,28 +145,37 @@ export function indexShaderLinks(inventory: ReadonlyMap<string, string | null>, 
     const old = previous?.assets.get(id) === text ? previous.names.scripts.get(id) : undefined;
     scripts.set(id, old ?? scanShaderFind(text));
   }
-  const declaresShader = [...scripts.values()].some((row) => row.declaresShader);
-  const declaresUnityShader = [...scripts.values()].some((row) => row.declaresUnityShader);
-  const globalAlias = [...scripts.values()].some((row) => row.globalAlias);
-  for (const [id, { calls }] of scripts) {
+  const bindings = findBindings(scripts.values());
+  for (const [id, scan] of scripts) {
     if (!current()) return null;
     const text = assets.get(id);
-    if (!calls.length || text == null) continue;
-    const file = new SourceFile(id, text);
-    for (const call of calls) {
-      if (declaresUnityShader || (call.receiver === "import" && (declaresShader || globalAlias))) {
-        uncertainShaders.add(call.name);
-        continue;
-      }
-      remember({ ...location(file, call.start, call.end), kind: "find", shader: call.name });
+    if (!scan.calls.length || text == null) continue;
+    for (const { site, uncertain, receiver } of findSites(new SourceFile(id, text), scan, bindings)) {
+      // C# can bind a non-global receiver in another source file or assembly.
+      if (uncertain || receiver !== "global") renameBlockedShaders.add(site.shader);
+      if (!uncertain) remember(site);
     }
   }
-  return { shaders, scripts, declarations, references, sites, uncertainShaders, complete };
+  return { shaders, scripts, declarations, references, sites, renameBlockedShaders, complete };
 }
 
 export function nameAt(index: ShaderLinks, fileId: string, line: number, col: number): NameSite | undefined {
-  return index.sites.get(fileId)?.find((site) => site.line === line && site.col <= col &&
+  return siteAt(index.sites.get(fileId) ?? [], line, col);
+}
+
+function siteAt(sites: readonly NameSite[], line: number, col: number): NameSite | undefined {
+  return sites.find((site) => site.line === line && site.col <= col &&
     (site.kind === "find" ? col <= site.col + site.length : col < site.col + site.length));
+}
+
+export function findSiteAt(index: ShaderLinks, fileId: string, text: string, line: number, col: number): NameSite | undefined {
+  if (!/\bShader\b/.test(text)) return undefined;
+  const file = new SourceFile(fileId, text);
+  const scan = scanShaderFind(file.text);
+  if (!scan.calls.length) return undefined;
+  const otherScripts = [...index.scripts].filter(([id]) => id !== fileId).map(([, row]) => row);
+  const sites = findSites(file, scan, findBindings([...otherScripts, scan])).flatMap(({ site, uncertain }) => uncertain ? [] : [site]);
+  return siteAt(sites, line, col);
 }
 
 export function nameDefinitions(index: ShaderLinks, site: NameSite): NameSite[] {

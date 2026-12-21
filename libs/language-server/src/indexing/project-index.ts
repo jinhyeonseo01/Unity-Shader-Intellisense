@@ -1,5 +1,5 @@
 import { collectStaticIncludes, hasUnmodeledIncludes, type StaticInclude } from "@clerin/shader-engine/index/static-includes";
-import { collectUnitFileIndex, type UnitFileIndex } from "@clerin/shader-engine/index/unit-index";
+import { collectUnitDeclarations, type UnitDeclaration } from "@clerin/shader-engine/index/unit-index";
 import type { LanguageServiceHost } from "@clerin/shader-engine/language-service/language-service";
 import { createIncludeResolver } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { PreprocessResult } from "@clerin/shader-engine/preprocess/preprocessor";
@@ -16,7 +16,7 @@ export type ProjectIndexUnit = {
   fileId: string;
   pass: PassId | null;
   passName: string | null;
-  files: ReadonlyMap<string, UnitFileIndex>;
+  files: ReadonlyMap<string, readonly UnitDeclaration[]>;
   includes: PreprocessResult["includes"];
   dependencies: ReadonlySet<string>;
   macroNames: ReadonlySet<string>;
@@ -192,11 +192,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     if (!result || !current()) return;
     const { services } = result;
     const read = services.unit.result;
-    const files = new Map<string, UnitFileIndex>();
-    for (const source of read.files.values()) {
-      if (source.fileId.startsWith("<unity>/")) continue;
-      files.set(source.fileId, collectUnitFileIndex(services, source, (id) => sources.get(id) ?? null, false));
-    }
+    const files = collectUnitDeclarations(services);
     const macroNames = new Set(read.macroUses.filter(({ definition }) => !definition || definition.predefined).map(({ name }) => name));
     for (const { name, definition } of read.macroBodyUses) if (definition?.predefined) macroNames.add(name);
     remember({ fileId: file.fileId, pass, passName: result.passName, files, includes: read.includes, dependencies, macroNames }, program);

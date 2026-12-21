@@ -4,6 +4,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { serialize } from "node:v8";
 import { indexCacheFile, indexCacheIdentity, readIndexCache } from "../src/indexing/index-cache";
 import { runIndexJob, type IndexJob, type IndexProgress } from "../src/indexing/index-job";
 import { IndexWorker } from "../src/indexing/index-worker-client";
@@ -68,4 +69,12 @@ test("the worker publishes a whole current cache, keeps dirty buffers in memory 
   assert.equal(progress[0]?.state, "recovering");
   assert.equal(progress.at(-1)?.done, progress.at(-1)?.total);
   assert.deepEqual(await readSaved(), saved);
+});
+
+test("the cache rejects the old headerless format before decoding its snapshot", async (t) => {
+  const project = testProject(t, {});
+  const file = path.join(project.root, "legacy.index");
+  const payload = serialize({ identity: "old", index: {} });
+  await writeFile(file, Buffer.concat([createHash("sha256").update(payload).digest(), payload]));
+  assert.deepEqual(await readIndexCache(file, "current", project.root), { index: null, damaged: true });
 });
