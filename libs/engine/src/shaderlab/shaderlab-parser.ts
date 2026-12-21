@@ -19,7 +19,7 @@ export type ProgramBlock = {
   endLine: number; // last content line
 };
 
-export type ShaderLabString = { value: string; start: number; end: number };
+export type ShaderLabString = { value: string; start: number; end: number; closed: boolean };
 
 /** A command argument; `property` is set for a `[_Name]` reference to a material property. */
 export type CommandArgument = { text: string; start: number; end: number; property: string | null };
@@ -65,8 +65,10 @@ export type PassNode = {
   start: number;
   end: number;
   name: string | null;
+  nameToken: ShaderLabString | null;
   lightMode: string | null; // the pass's `LightMode` tag
   usePass: string | null; // set for `UsePass "Shader/PASS"`
+  usePassToken: ShaderLabString | null;
   tags: TagEntry[];
   lod: number | null;
   commands: ShaderLabCommandNode[];
@@ -88,12 +90,14 @@ export type SubShaderNode = {
   passes: PassNode[];
 };
 
-export type FallbackNode = { name: string | null; start: number; end: number }; // null: `Fallback Off`
+export type FallbackNode = { name: string | null; start: number; end: number; nameToken: ShaderLabString | null }; // null: `Fallback Off`
 export type CustomEditorNode = { className: string; pipeline: string | null; start: number; end: number };
-export type DependencyNode = { name: string; shader: string; start: number; end: number };
+export type DependencyNode = { name: string; shader: string; start: number; end: number; shaderToken: ShaderLabString };
 
 export type ShaderDocument = {
   name: string | null;
+  nameToken: ShaderLabString | null;
+  shaderCount: number;
   properties: PropertyDecl[];
   includes: ProgramBlock[]; // Shader-level include blocks
   subShaders: SubShaderNode[];
@@ -139,20 +143,22 @@ class Parser {
     this.file = file;
     const { tokens, errors } = lexShaderLab(file.text);
     this.tokens = tokens;
-    this.doc = { name: null, properties: [], includes: [], subShaders: [], fallbacks: [], customEditors: [], dependencies: [],
+    this.doc = { name: null, nameToken: null, shaderCount: 0, properties: [], includes: [], subShaders: [], fallbacks: [], customEditors: [], dependencies: [],
       programBlocks: [], tokens, errors, keywords: new Map(), commandsByStart: new Map(), folds: [] };
   }
 
   parse(): ShaderDocument {
-    let shaders = 0;
     while (this.peek().kind !== "eof") {
       const t = this.peek();
       if (this.isWord(t, "Shader")) {
         this.doc.keywords.set(t.start, "Shader");
         this.next();
-        if (shaders++ > 0) this.error(t, "A .shader file holds one Shader.");
+        if (this.doc.shaderCount++ > 0) this.error(t, "A .shader file holds one Shader.");
         const name = this.string("the shader name");
-        if (name && this.doc.name === null) this.doc.name = name.value;
+        if (name && this.doc.name === null) {
+          this.doc.name = name.value;
+          this.doc.nameToken = name;
+        }
         this.block(t, (item) => this.shaderItem(item));
         continue;
       }
@@ -186,10 +192,10 @@ class Parser {
         const off = this.peek();
         if (this.isWord(off, "Off")) {
           this.next();
-          this.doc.fallbacks.push({ name: null, start: t.start, end: off.end });
+          this.doc.fallbacks.push({ name: null, start: t.start, end: off.end, nameToken: null });
         } else {
           const name = this.string("the fallback shader name, or Off");
-          if (name) this.doc.fallbacks.push({ name: name.value, start: t.start, end: name.end });
+          if (name) this.doc.fallbacks.push({ name: name.value, start: t.start, end: name.end, nameToken: name });
         }
         return;
       }
@@ -210,7 +216,7 @@ class Parser {
         this.next();
         const name = this.string("the dependency name");
         const shader = name && this.expect("=") && this.string("the shader name");
-        if (name && shader) this.doc.dependencies.push({ name: name.value, shader: shader.value, start: t.start, end: shader.end });
+        if (name && shader) this.doc.dependencies.push({ name: name.value, shader: shader.value, start: t.start, end: shader.end, shaderToken: shader });
         return;
       }
       default:
@@ -285,7 +291,8 @@ class Parser {
           const name = this.string("the pass, as \"Shader/PASS\"");
           sub.passes.push({
             index: sub.passes.length, line: this.lineOf(t), start: t.start, end: name?.end ?? t.end,
-            name: null, lightMode: null, usePass: name?.value ?? "", tags: [], lod: null, commands: [], packageRequirements: [], program: null, includes: [],
+            name: null, nameToken: null, lightMode: null, usePass: name?.value ?? "", usePassToken: name,
+            tags: [], lod: null, commands: [], packageRequirements: [], program: null, includes: [],
           });
           return;
         }
@@ -308,7 +315,8 @@ class Parser {
     const keyword = this.next();
     const pass: PassNode = {
       index: sub.passes.length, line: this.lineOf(keyword), start: keyword.start, end: keyword.end,
-      name: null, lightMode: null, usePass: null, tags: [], lod: null, commands: [], packageRequirements: [], program: null, includes: [],
+      name: null, nameToken: null, lightMode: null, usePass: null, usePassToken: null,
+      tags: [], lod: null, commands: [], packageRequirements: [], program: null, includes: [],
     };
     sub.passes.push(pass);
     pass.end = this.block(keyword, (t) => {
@@ -325,7 +333,10 @@ class Parser {
         case "Name": {
           this.next();
           const name = this.string("the pass name");
-          if (name) pass.name = name.value;
+          if (name) {
+            pass.name = name.value;
+            pass.nameToken = name;
+          }
           return;
         }
         case "Tags":
@@ -360,7 +371,7 @@ class Parser {
     const t = this.peek();
     if (t.kind === "word") {
       this.next();
-      return { value: t.text, start: t.start, end: t.end };
+      return { value: t.text, start: t.start, end: t.end, closed: true };
     }
     return t.kind === "string" ? this.string("") : null;
   }
@@ -617,8 +628,8 @@ class Parser {
       return null;
     }
     this.next();
-    const closed = t.text.length > 1 && t.text.endsWith('"');
-    return { value: t.text.slice(1, closed ? -1 : undefined), start: t.start, end: t.end };
+    const closed = /^"(?:[^"\\\n]|\\.)*"$/.test(t.text);
+    return { value: t.text.slice(1, closed ? -1 : undefined), start: t.start, end: t.end, closed };
   }
 
   private signedNumber(): number | null {

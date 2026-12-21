@@ -1,5 +1,5 @@
 import type { IndexStatus, ProjectIndexSummary, UnityProject } from "../protocol";
-import { diskProjectHost, ProjectFiles } from "../project/project-files";
+import { diskProjectHost, isProjectIndexFile, isSourceFile, isUnityAssetInput, ProjectFiles } from "../project/project-files";
 import { projectKeywords } from "../project/project-keywords";
 import { buildProjectIndex, type ProjectIndex } from "./project-index";
 import type { IndexQuery, IndexQueryResult } from "./index-search";
@@ -8,6 +8,7 @@ export type IndexJob = {
   project: UnityProject;
   platform: NodeJS.Platform;
   openDocuments: ReadonlyMap<string, string>;
+  openAssets?: ReadonlyMap<string, string>;
 };
 
 export type IndexProgress = Omit<IndexStatus, "projectRoot">;
@@ -22,12 +23,13 @@ export interface IndexRunner<T> {
 export async function runIndexJob(
   job: IndexJob, previous: ProjectIndex | null, current: () => boolean, progress?: (done: number, total: number) => void,
 ): Promise<ProjectIndex | null> {
-  const { project, platform, openDocuments } = job;
+  const { project, platform, openDocuments, openAssets } = job;
   const files = new ProjectFiles(project, platform);
-  const fileIds = await files.sourceFileIds(current);
+  const ids = await files.sourceFileIds(current, true, isProjectIndexFile);
   if (!current()) return null;
   return buildProjectIndex({
-    projectRoot: project.root, fileIds, openDocuments, host: diskProjectHost(files),
+    projectRoot: project.root, fileIds: ids.filter(isSourceFile), assetIds: ids.filter(isUnityAssetInput),
+    openDocuments, openAssets, host: diskProjectHost(files),
     editorVersion: project.editorVersion ?? undefined,
     keywordsFor: (fileId) => projectKeywords(project, fileId),
     current, previous, progress,

@@ -3,15 +3,20 @@ import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
-import type { UnityProject } from "../protocol";
+import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, UnityProject } from "../protocol";
 import { unitKey, type ProjectIndex } from "./project-index";
 import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
 import { referenceUnits, visitReferenceProfiles } from "./reference-profiles";
 import { projectRename, type ProjectRenameQuery, type RenameFile } from "./project-rename";
+import { materialChain, shaderMaterials } from "./project-materials";
+import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
 
 export type IndexQuery =
   | AutoIncludeQuery
   | ProjectRenameQuery
+  | ShaderNameQuery
+  | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
+  | { kind: "shaderMaterials"; shaderGuid: string }
   | { kind: "symbols"; name: string }
   | { kind: "hosts"; fileId: string }
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };
@@ -20,6 +25,9 @@ type IndexedSymbol = FileLocation & { name: string; kind: string };
 export type IndexedHost = { shader: string; pass: PassId };
 
 export type IndexQueryResult =
+  | ShaderNameResult
+  | { kind: "material"; material: ProjectMaterialResult }
+  | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
   | { kind: "rename"; files: RenameFile[] | null }
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
@@ -100,5 +108,8 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
   if (query.kind === "rename") return { kind: "rename", files: await projectRename(index, project, platform, query, current) };
+  if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);
+  if (query.kind === "material") return { kind: "material", material: materialChain(index.materials, query.guid, query.fileId) };
+  if (query.kind === "shaderMaterials") return { kind: "shaderMaterials", found: shaderMaterials(index.materials, query.shaderGuid) };
   return projectReferences(index, project, platform, query, current);
 }

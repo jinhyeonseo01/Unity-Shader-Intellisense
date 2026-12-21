@@ -109,6 +109,28 @@ export type ProjectIndexSummary = {
   unreadableFiles: readonly string[];
 };
 
+/** Resolve a material and its recorded ancestry in one approved project snapshot. */
+export const PROJECT_MATERIAL_REQUEST = "unityShader/projectMaterial";
+export type ProjectMaterialParams = { projectRoot: string; guid: string; fileId?: string };
+export type UnityAssetReference = { guid: string | null; fileId: string };
+export type ProjectMaterial = {
+  path: string;
+  fileId: string;
+  guid: string;
+  name: string | null;
+  validKeywords: string[] | null;
+  shader: UnityAssetReference | null;
+  shaderPath: string | null;
+  parent: UnityAssetReference | null;
+};
+export type ProjectMaterialResult = {
+  chain: ProjectMaterial[];
+  status: "resolved" | "missing" | "ambiguous" | "cycle" | "unsupported" | "incomplete";
+};
+export const PROJECT_SHADER_MATERIALS_REQUEST = "unityShader/projectShaderMaterials";
+export type ProjectShaderMaterialsParams = { projectRoot: string; shaderGuid: string };
+export type ProjectShaderMaterials = { materials: ProjectMaterial[]; complete: boolean };
+
 export const INDEX_STATUS_NOTIFICATION = "unityShader/indexStatus";
 
 export type IndexStatus = {

@@ -19,7 +19,8 @@
   ],
   "activationEvents": [
     "onLanguage:hlsl",
-    "onLanguage:shaderlab"
+    "onLanguage:shaderlab",
+    "workspaceContains:**/ProjectSettings/ProjectVersion.txt"
   ],
   "main": "./dist/extension.js",
   "l10n": "./l10n",

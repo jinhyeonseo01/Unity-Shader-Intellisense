@@ -41,6 +41,15 @@ export function parseUnityYaml(text: string): UnityObject[] | null {
 
 export const isMap = (value: YamlValue | undefined): value is YamlMap => typeof value === "object" && !Array.isArray(value);
 
+export function unityGuid(value: unknown): string | null {
+  return typeof value === "string" && /^[0-9a-f]{32}$/i.test(value) ? value.toLowerCase() : null;
+}
+
+export function metaGuid(text: string): string | null {
+  const entries = [...text.matchAll(/^guid:[ \t]*([^\s]+)[ \t]*\r?$/gm)];
+  return entries.length === 1 ? unityGuid(entries[0][1]) : null;
+}
+
 // Lines with their indentation; a flow map or list Unity wrapped is one line.
 function logicalLines(text: string): Line[] {
   const lines: Line[] = [];

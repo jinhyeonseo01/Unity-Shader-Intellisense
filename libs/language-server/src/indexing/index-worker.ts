@@ -22,7 +22,7 @@ let pending: { id: string; settle: (accepted: boolean) => void } | undefined;
 async function canStore(build: IndexBuild, current: () => boolean): Promise<boolean> {
   const { job } = build;
   const host = diskProjectHost(new ProjectFiles(job.project, job.platform));
-  for (const [fileId, text] of job.openDocuments) {
+  for (const [fileId, text] of [...job.openDocuments, ...job.openAssets ?? []]) {
     if (!current() || (await host.fetchSource(fileId))?.replace(/\r\n?/g, "\n") !== text.replace(/\r\n?/g, "\n")) return false;
   }
   return current();

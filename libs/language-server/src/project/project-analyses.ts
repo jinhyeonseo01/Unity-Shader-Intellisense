@@ -10,7 +10,7 @@ import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
 import type { DocumentAnalysis, IndexStatus, UnityProject } from "../protocol";
-import { diskProjectHost, isShaderHeader, isSourceFile, ProjectFiles } from "./project-files";
+import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
 import { projectKeywords } from "./project-keywords";
 
 type Project = {
@@ -19,6 +19,7 @@ type Project = {
   service: LanguageService;
   // Open shaders can host a header while the project index is unavailable.
   shaders: Set<string>;
+  assets: Map<string, string>;
 };
 
 type Located = Project & { fileId: string };
@@ -70,15 +71,19 @@ export class ProjectAnalyses<T = unknown> {
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
       const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, projectCacheBytes);
-      return { project, files, service, shaders: new Set<string>() };
+      return { project, files, service, shaders: new Set<string>(), assets: new Map<string, string>() };
     });
   }
 
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
-    for (const { project, files, service, fileId, shaders } of this.locate(uri)) {
-      service.setDocument(fileId, text, version);
-      if (isShader(fileId)) shaders.add(fileId);
+    for (const { project, files, service, fileId, shaders, assets } of this.locate(uri, isProjectIndexFile)) {
+      if (isSourceFile(fileId)) {
+        service.setDocument(fileId, text, version);
+        if (isShader(fileId)) shaders.add(fileId);
+      } else {
+        assets.set(fileId, normalizedSource(text)!);
+      }
       this.indexInputChanged(project, files);
     }
   }
@@ -86,22 +91,26 @@ export class ProjectAnalyses<T = unknown> {
   /** Close a document: analyses read the file from the disk again. */
   closeDocument(uri: string): void {
     this.reads.delete(uri);
-    for (const { project, files, service, fileId, shaders } of this.locate(uri)) {
-      service.removeDocument(fileId);
-      shaders.delete(fileId);
+    for (const { project, files, service, fileId, shaders, assets } of this.locate(uri, isProjectIndexFile)) {
+      if (isSourceFile(fileId)) {
+        service.removeDocument(fileId);
+        shaders.delete(fileId);
+      } else {
+        assets.delete(fileId);
+      }
       this.indexInputChanged(project, files);
     }
   }
 
   /** A saved overlay may now be persisted in the project index. */
   documentSaved(uri: string): void {
-    for (const { project, files } of this.locate(uri)) this.indexInputChanged(project, files);
+    for (const { project, files } of this.locate(uri, isProjectIndexFile)) this.indexInputChanged(project, files);
   }
 
   /** A file changed on disk, was created or was deleted. */
   fileChanged(uri: string): void {
-    for (const { project, files, service, fileId } of this.locate(uri)) {
-      service.hostFileChanged(fileId);
+    for (const { project, files, service, fileId } of this.locate(uri, isProjectIndexFile)) {
+      if (isSourceFile(fileId)) service.hostFileChanged(fileId);
       this.indexInputChanged(project, files);
     }
   }
@@ -180,6 +189,14 @@ export class ProjectAnalyses<T = unknown> {
     }
   }
 
+  nameContext(uri: string): { scope: IndexScope; fileId: string } | null {
+    if (!/\.(?:shader|cs)$/i.test(uri)) return null;
+    const [located] = this.locate(uri, isProjectIndexFile);
+    if (!located) return null;
+    const scope = this.indexScopes().find(({ files }) => files === located.files);
+    return scope ? { scope, fileId: located.fileId } : null;
+  }
+
   /** Which open files can gain a host or a missing-include diagnostic. */
   hasIndexContext(uri: string, root: string): boolean {
     const [located] = this.locate(uri);
@@ -255,7 +272,7 @@ export class ProjectAnalyses<T = unknown> {
     if (!indexing || this.disposed || typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) || !current()) return null;
     const selected = this.projects.find(({ project }) => path.relative(project.root, projectRoot) === "");
     if (!selected || selected.project.indexEnabled === false) return null;
-    const { project, files, service } = selected;
+    const { project, files, service, assets } = selected;
     const state = this.indexState(files);
     clearTimeout(state.timer);
     state.timer = undefined;
@@ -268,7 +285,7 @@ export class ProjectAnalyses<T = unknown> {
       let last: IndexStatus = { projectRoot: project.root, state: "indexing", done: 0, total: null };
       this.indexStatus(state, last);
       const result = Promise.resolve().then(() => valid() ? indexing.runner.run({
-        project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(),
+        project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets),
       }, cancel.signal, valid, (progress) => {
         if (!valid()) return;
         last = { projectRoot: project.root, ...progress };
@@ -347,8 +364,8 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   // The projects that hold a file:// URI of a shader source, with its file id in each.
-  private locate(uri: string): Located[] {
-    if (!uri.startsWith("file:") || !isSourceFile(uri)) return [];
+  private locate(uri: string, accepts = isSourceFile): Located[] {
+    if (!uri.startsWith("file:") || !accepts(uri)) return [];
     const filePath = fileURLToPath(uri);
     return this.projects.flatMap((project) => {
       const fileId = project.files.fileIdOf(filePath);

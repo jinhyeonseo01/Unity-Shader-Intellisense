@@ -2,7 +2,7 @@
 // for the shader files VS Code opens, and connects the editor to it. The
 // client's output channel, named after it, shows what the server logs.
 import * as path from "node:path";
-import { commands, window, workspace, type ExtensionContext } from "vscode";
+import { commands, window, workspace, type ExtensionContext, type TextDocument } from "vscode";
 import { LanguageClient, TransportKind, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
 import {
   DEBUG_DUMP_REQUEST,
@@ -36,6 +36,7 @@ const SHADER_DOCUMENTS: { scheme: string; language: string }[] = [
   { scheme: "file", language: "hlsl" },
   { scheme: "file", language: "shaderlab" },
 ];
+const shaderDocument = (document: TextDocument) => SHADER_DOCUMENTS.some(({ language }) => language === document.languageId);
 
 let client: LanguageClient | undefined;
 
@@ -44,7 +45,22 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const serverOptions: ServerOptions = { module: serverModule, transport: TransportKind.ipc };
   const storage = context.storageUri ?? context.globalStorageUri;
   const clientOptions: LanguageClientOptions = {
-    documentSelector: SHADER_DOCUMENTS,
+    documentSelector: [...SHADER_DOCUMENTS, { scheme: "file", language: "csharp" }, { scheme: "file", pattern: "**/*.mat" }],
+    middleware: {
+      // Asset buffers feed the index. The shader-specific providers must not
+      // compete with the language service that owns C# or YAML.
+      provideDocumentSemanticTokens: (document, token, next) => shaderDocument(document) ? next(document, token) : undefined,
+      provideDocumentSymbols: (document, token, next) => shaderDocument(document) ? next(document, token) : undefined,
+      provideFoldingRanges: (document, options, token, next) => shaderDocument(document) ? next(document, options, token) : undefined,
+      provideSignatureHelp: (document, position, options, token, next) =>
+        shaderDocument(document) ? next(document, position, options, token) : undefined,
+      provideHover: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
+      provideDeclaration: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
+      prepareCallHierarchy: (document, position, token, next) =>
+        shaderDocument(document) ? next(document, position, token) : undefined,
+      provideCodeActions: (document, range, options, token, next) =>
+        shaderDocument(document) ? next(document, range, options, token) : undefined,
+    },
     initializationOptions: {
       indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
       searchScope: true,

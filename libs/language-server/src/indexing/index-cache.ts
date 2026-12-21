@@ -5,7 +5,7 @@ import { deserialize, serialize } from "node:v8";
 import type { IndexJob } from "./index-job";
 import type { ProjectIndex } from "./project-index";
 
-const SCHEMA = 3;
+const SCHEMA = 4;
 const DIGEST_BYTES = 32;
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
 
@@ -34,8 +34,11 @@ export async function readIndexCache(file: string, identity: string, root: strin
     const index = entry.index;
     const valid = index?.projectRoot === root && Array.isArray(index.units) && index.files instanceof Map && index.unmodeledIncludes instanceof Set &&
       index.includedBy instanceof Map && index.triedBy instanceof Map && index.macroUsers instanceof Map &&
-      index.observations?.inventory instanceof Map && index.observations.sources instanceof Map &&
+      index.observations?.inventory instanceof Map && index.observations.assets instanceof Map && index.observations.sources instanceof Map &&
       index.observations.candidates instanceof Map && index.observations.declarations instanceof Map &&
+      index.names?.shaders instanceof Map && index.names.scripts instanceof Map && index.names.declarations instanceof Map &&
+      index.names.references instanceof Map && index.names.sites instanceof Map && index.names.uncertainShaders instanceof Set &&
+      index.materials?.guids instanceof Map && index.materials.materials instanceof Map && index.materials.byShader instanceof Map &&
       Array.isArray(index.unreadableFiles);
     return valid ? { index, damaged: false } : { index: null, damaged: true };
   } catch (error) {

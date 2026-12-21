@@ -2,6 +2,7 @@
 // and calls run() on. Each test file registers its tests when imported.
 import { runRegisteredTests } from "./harness";
 import "./project-rename.test";
+import "./shader-names.test";
 import "./document-sync.test";
 import "./projects.test";
 import "./project-files.test";

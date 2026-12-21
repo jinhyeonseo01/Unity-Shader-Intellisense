@@ -9,6 +9,8 @@ import type { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { isShaderHeader } from "../project/project-files";
+import { indexMaterials, type MaterialIndex } from "./project-materials";
+import { indexShaderLinks, type ShaderLinks } from "./shader-links";
 
 export type ProjectIndexUnit = {
   fileId: string;
@@ -24,6 +26,7 @@ type ReverseUnits = ReadonlyMap<string, ReadonlySet<string>>;
 
 type Observations = {
   inventory: ReadonlyMap<string, string | null>;
+  assets: ReadonlyMap<string, string | null>;
   sources: ReadonlyMap<string, string | null>;
   candidates: ReadonlyMap<string, boolean>;
   declarations: MacroDeclarationTable;
@@ -39,12 +42,16 @@ export type ProjectIndex = {
   includedBy: ReverseUnits;
   triedBy: ReverseUnits;
   macroUsers: ReverseUnits;
+  names: ShaderLinks;
+  materials: MaterialIndex;
   observations: Observations;
 };
 
 type IndexInput = {
   projectRoot: string;
   fileIds: readonly string[];
+  assetIds?: readonly string[];
+  openAssets?: ReadonlyMap<string, string>;
   openDocuments: ReadonlyMap<string, string>;
   host: Pick<LanguageServiceHost, "exists" | "fetchSource" | "yieldAnalysis">;
   editorVersion?: string;
@@ -107,6 +114,17 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     inventory.set(fileId, text);
     if (text === null) unreadableFiles.push(fileId);
   }
+  const assets = new Map<string, string | null>();
+  const assetIds = [...new Set([...(input.assetIds ?? []), ...input.openAssets?.keys() ?? []])].sort();
+  for (const fileId of assetIds) {
+    if (!current()) return null;
+    // A Shader Graph can be located by GUID without reading its graph data.
+    const text = /\.shadergraph$/i.test(fileId) ? "" :
+      (input.openAssets?.get(fileId) ?? await host.fetchSource(fileId))?.replace(/\r\n?/g, "\n") ?? null;
+    assets.set(fileId, text);
+  }
+  const materialInputs = new Map([...inventory].filter(([id]) => /\.shader$/i.test(id)).concat([...assets].filter(([id]) => !/\.cs$/i.test(id))));
+  const materials = indexMaterials(materialInputs);
   const edited = new Set<string>();
   const dirtyUnits = new Set<string>();
   const addUsers = (users: ReverseUnits, id: string) => {
@@ -142,6 +160,9 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     const file = await analyzer.sourceFile(fileId);
     if (file) sources.set(fileId, file);
   }
+  const names = indexShaderLinks(inventory, assets, previous ? { names: previous.names,
+    inventory: previous.observations.inventory, assets: previous.observations.assets } : null, sources, current);
+  if (!names) return null;
   const declarations = previous && !edited.size ? previous.observations.declarations
     : macroDeclarationTable(scanMacroDeclarations([...sources.values()]));
   if (previous && declarations !== previous.observations.declarations) {
@@ -229,7 +250,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   }
   if (!current()) return null;
   return {
-    projectRoot: input.projectRoot, files, unmodeledIncludes, units, unreadableFiles, includedBy, triedBy, macroUsers,
-    observations: { inventory, sources: observedSources, candidates, declarations },
+    projectRoot: input.projectRoot, files, unmodeledIncludes, units, unreadableFiles, includedBy, triedBy, macroUsers, names, materials,
+    observations: { inventory, assets, sources: observedSources, candidates, declarations },
   };
 }

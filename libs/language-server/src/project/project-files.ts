@@ -19,6 +19,8 @@ export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc",
 
 /** Whether a path or URI names a shader source (`SOURCE_EXTENSIONS`). */
 export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());
+export const isUnityAssetInput = (uriOrPath: string) => /\.(?:cs|mat(?:\.meta)?|shader\.meta|shadergraph(?:\.meta)?)$/i.test(uriOrPath);
+export const isProjectIndexFile = (uriOrPath: string) => isSourceFile(uriOrPath) || isUnityAssetInput(uriOrPath);
 
 export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.test(fileId);
 export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
@@ -77,7 +79,7 @@ export class ProjectFiles {
   }
 
   /** Shader sources under Unity's resolved roots, in logical path order. */
-  async sourceFileIds(current: () => boolean, strict = false): Promise<string[]> {
+  async sourceFileIds(current: () => boolean, strict = false, accepts = isSourceFile): Promise<string[]> {
     const pending = this.roots.map(({ id }) => id);
     const files: string[] = [];
     while (pending.length && current()) {
@@ -85,7 +87,7 @@ export class ProjectFiles {
       for (const entry of await this.listDirectory(directory, strict)) {
         const id = `${directory}/${entry.name}`;
         if (entry.directory) pending.push(id);
-        else if (isSourceFile(id)) files.push(id);
+        else if (accepts(id)) files.push(id);
       }
     }
     return files.sort();

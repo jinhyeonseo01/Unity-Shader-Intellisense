@@ -1,0 +1,73 @@
+import { CompletionItemKind, DiagnosticSeverity, type Position } from "vscode-languageserver/node";
+import { isDeclaration } from "../indexing/shader-links";
+import type { IndexScope, ProjectAnalyses } from "../project/project-analyses";
+import { captureEditBuffers, versionedProjectEdit, type RenameDocuments } from "./editing";
+import { fileUri, lspLocations, lspRange } from "./positions";
+
+type Context = { scope: IndexScope; fileId: string };
+type Action = "definition" | "references" | "complete" | "prepare";
+
+export async function queryShaderName(analyses: ProjectAnalyses, context: Context, position: Position, action: Action,
+  signal: AbortSignal, current: () => boolean,
+) {
+  const { scope, fileId } = context;
+  if (!scope.signal || !current()) return null;
+  const answer = await analyses.searchIndex(scope, {
+    kind: "shaderName", fileId, line: position.line + 1, col: position.character + 1, action,
+  }, signal);
+  return current() && !scope.signal.aborted && answer?.kind === "shaderName" && answer.site ? answer : null;
+}
+
+export function shaderNameLocations(context: Context, found: NonNullable<Awaited<ReturnType<typeof queryShaderName>>>,
+  includeDeclaration: boolean,
+) {
+  return lspLocations(context.scope.files, (found.locations ?? []).filter((at) => includeDeclaration || !isDeclaration(at)));
+}
+
+export async function shaderNameDiagnostics(analyses: ProjectAnalyses, context: Context, current: () => boolean) {
+  const { scope, fileId } = context;
+  if (!scope.signal || !current() || scope.files.readOnly(fileId)) return [];
+  const answer = await analyses.searchIndex(scope, { kind: "shaderName", fileId, action: "diagnostics" }, scope.signal);
+  if (!current() || scope.signal.aborted || answer?.kind !== "shaderName") return [];
+  return (answer.diagnostics ?? []).map(({ at, code, value }) => ({
+    range: lspRange(at), code, severity: DiagnosticSeverity.Information, source: "unity-shader",
+    message: '"' + value + '" was not found in this project’s indexed ShaderLab sources.',
+  }));
+}
+
+export async function completeShaderName(analyses: ProjectAnalyses, context: Context, position: Position, signal: AbortSignal,
+  current: () => boolean,
+) {
+  const found = await queryShaderName(analyses, context, position, "complete", signal, current);
+  if (!found?.site) return [];
+  const range = lspRange(found.site);
+  return (found.names ?? []).map((name) => ({ label: name, kind: CompletionItemKind.Reference, textEdit: { range, newText: name } }));
+}
+
+export async function prepareShaderName(analyses: ProjectAnalyses, context: Context, position: Position, versioned: boolean,
+  signal: AbortSignal, current: () => boolean,
+) {
+  const found = await queryShaderName(analyses, context, position, "prepare", signal, current);
+  if (!found?.site) return undefined;
+  if (!versioned || !found.renameable || !found.locations?.every(({ fileId }) => {
+    const uri = fileUri(context.scope.files, fileId);
+    return uri && analyses.hasSingleProjectFile(uri, context.scope.root);
+  })) return null;
+  return { range: lspRange(found.site), placeholder: found.site.pass ?? found.site.shader };
+}
+
+export async function renameShaderName(analyses: ProjectAnalyses, context: Context, position: Position, newName: string,
+  documents: RenameDocuments, versioned: boolean, signal: AbortSignal, current: () => boolean,
+) {
+  if (!versioned || !context.scope.signal || !current()) return undefined;
+  const { scope, fileId } = context;
+  const buffers = captureEditBuffers(scope.files, documents);
+  const open = new Map([...buffers].map(([id, { text }]) => [id, text]));
+  const answer = await analyses.searchIndex(scope, { kind: "shaderName", fileId,
+    line: position.line + 1, col: position.character + 1, action: "rename", newName, open }, signal);
+  if (answer?.kind !== "shaderName" || !answer.site) return undefined;
+  if (!answer.edits?.length) return null;
+  return versionedProjectEdit(analyses, scope, documents, buffers, answer.edits.map(({ fileId, text, edits }) => ({
+    fileId, text, edits: edits.map(({ at, newText }) => ({ range: lspRange(at), newText })),
+  })), current);
+}

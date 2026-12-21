@@ -22,11 +22,13 @@
 | 키워드 목록 | 있음(`keywords.json`) | 같음 + 선언한 셰이더·Pass |
 | 셰이더 이름 표 | 없음 | `Shader "이름"` → 파일, Pass 이름(대문자 비교) → Pass(`UsePass`, `Fallback`) |
 | 진입 헤더 계산 | 없음 | 선언·실제 include에서 요청한 이름의 진입 헤더와 선행 헤더를 계산하고 현재 Pass에 시험한다(08 §3.2) |
-| 머티리얼 표 | 없음 | 셰이더 GUID → `.mat`(경로, 이름)과 그 키워드(`m_ValidKeywords`). 머티리얼 변형은 부모를 따라 채운다(12 §4). 머티리얼 칸과 변형 수 추정이 쓴다(05 §2, §3.4, §4.2) |
+| 머티리얼 표 | 없음 | 머티리얼 GUID와 YAML `fileID` → `.mat` 객체. 셰이더 GUID → 그 GUID를 기록한 머티리얼. 부모를 따라 저장된 `m_ValidKeywords`를 각 객체별로 읽는다. 유효 키워드 계산은 4단계에서 오라클로 확정한다(12 §4). |
 | 원문 `sources/` | 있음 | 읽은 원문을 프로젝트 스냅숏에 보관한다. 열린 버퍼를 우선하고 나머지는 디스크에서 읽는다 |
 
 ## 3. 만들기와 캐시
 
+- 이름 표는 ShaderLab CST의 문자열 위치로 `Shader`·`Name` 선언과 `UsePass`·`Fallback`·`Dependency` 참조를 수집한다. `UsePass`는 마지막 `/`에서 나누고 Pass 이름만 대문자로 비교한다. 열린 버퍼와 닫힌 C#의 지원하는 `Shader.Find` 리터럴도 그 표에서 조회한다. 색인이 바뀌면 열린 문서의 미해결 이름 진단을 갱신한다.
+- 에셋 표는 `.shader`·`.shadergraph`·`.mat` 옆 `.meta`의 GUID를 프로젝트별로 보관한다. `unityShader/projectMaterial`은 한 머티리얼의 부모 체인과 누락·중복·순환·미지원 상태를, `unityShader/projectShaderMaterials`는 셰이더 GUID를 직접 기록한 머티리얼 목록을 돌려준다. 같은 파일의 부모는 YAML 객체 ID로 찾는다. `m_ValidKeywords`의 누락과 빈 배열을 구별한다.
 - 단위별 색인 규칙은 엔진의 `index/unit-index.ts`와 `index/static-includes.ts`에 있다. 사이트 도구는 분석한 `UnitServices`와 파일을 공통 함수에 넘겨 Index v6 파일을 쓴다. 서버의 `indexing/project-index.ts`도 같은 함수로 요청한 프로젝트의 전체 스냅숏을 만든다. `ProjectFiles`가 Unity에서 해석한 패키지와 `Assets/`, 에디터 내장 헤더를 열거한다. 열린 버퍼는 같은 파일 ID의 디스크 원문에 우선한다.
 - 스냅숏은 현재 프로젝트 렌더링 문맥에서 ShaderLab의 프로그램 Pass와 독립 프로그램을 분석한다. 헤더는 자신을 읽은 단위에서 색인하고, 어느 프로그램에서도 읽지 않은 헤더는 단독 분석한다. 단위의 실제 include와 해석기가 확인한 후보 경로를 함께 담는다. 프로젝트마다 소스, 매크로 선언 표와 결과가 따로 있다.
 - 확장이 활성화되면 서버가 프로젝트마다 색인을 예약한다. 편집과 디스크 변경이 멈춘 뒤 400ms에 예약 작업을 실행한다. `unityShader/projectIndex`는 지정한 프로젝트의 예약을 즉시 실행하거나 현재 작업을 공유하고, 파일 ID·단위 수·읽을 수 없었던 파일을 반환한다. 준비된 스냅숏은 참조 검색, 작업공간 심볼 검색, 헤더 호스트 자동 선택에 쓰인다.

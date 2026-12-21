@@ -147,8 +147,9 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 - 지역 변수와 매개변수는 현장 단위에서 분석한다. 3h는 최상위 HLSL 선언과 사용처를 프로젝트 범위에서 바꾼다. Properties와 HLSL을 함께 바꾸는 기능은 4단계 연결 검사와 함께 넣는다.
 - 진입 함수는 현재 분석되는 `#pragma vertex`, `#pragma fragment` 같은 단계 지시문도 함께 바꾼다. Built-in Surface Shader 진입 함수는 표면 셰이더의 생성 Pass 분석이 필요하다.
 - Pass 이름(`Name "ForwardLit"`)을 바꾸면 `UsePass "셰이더/PASS"` 참조도 바꾸고, `UsePass` 쪽은 대문자로 쓴다(Unity가 대문자로 비교한다, 09 §2). 셰이더 이름(`Shader "…"`)을 바꾸면 `Fallback`, `UsePass`, C#의 `Shader.Find`(§11)를 함께 바꾼다.
+- `UsePass`의 셰이더 경로 부분은 셰이더 선언으로, 끝의 Pass 부분은 `Name` 선언으로 이동한다. 같은 이름이 여러 SubShader에 있으면 각 SubShader의 마지막 Pass를 후보로 보여준다. 중복 선언, 바인딩이 불확실한 간접 Pass, 새 이름의 충돌, 입력 변경, 읽기 전용 또는 공유 파일이 있으면 편집 전체를 보류한다. Unity는 지원되는 SubShader를 순서대로 검사한다. [Unity UsePass](https://docs.unity.com/en-us/engine/6000.0/manual/materials-and-shaders/shaders/reference/sl-reference/sl-sub-shader-object/sl-use-pass)
 
-**이름 변경을 허용하는 조건**
+**HLSL 이름 변경을 허용하는 조건**
 
 1. `prepareRename`에서 대상 선언과 편집 가능한 원문 범위를 확인한다. 읽기 전용 패키지와 원문 위치를 하나로 정할 수 없는 매크로 전개는 거절한다.
 2. 승인된 프로젝트 색인에서 선언 파일과 같은 철자가 있는 파일의 소비 단위를 찾는다. 현재 프로젝트 환경의 키워드 조합을 확인해 같은 선언에 직접 바인딩된 원문만 변경 후보에 넣는다. 한 위치가 다른 변형에서 다른 선언을 가리키거나 매크로가 이름을 생성하면 편집 전체를 보류한다.
@@ -219,13 +220,13 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 
 ## 11. C# 파일 안의 셰이더 이름, 키워드, 속성 이름
 
-Rider는 C#의 `Shader.Find("…")`에서 셰이더 이름을 완성하고 그 셰이더로 이동한다. 같은 자리를 키워드와 속성 이름까지 넓힌다. 키워드 이름 오타는 컴파일 오류 없이 "아무 일도 안 일어나는" 흔한 버그다.
+3i는 C#의 직접 `Shader.Find("…")` 호출에서 색인된 셰이더의 정의와 참조를 찾고 이름을 함께 바꾼다. 문자열 안에서 색인된 이름 완성을 제공하고, 찾을 수 없는 이름에는 색인 범위를 명시한 정보 진단을 표시한다.
 
 | 호출(문자열 인자) | 완성 | 검사 |
 |---|---|---|
 | `Shader.Find("` | 셰이더 이름(09 §2 셰이더 이름 표). 고르면 그 셰이더로 이동도 된다 | 없는 이름 |
-| `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 프로젝트가 선언한 키워드(09 §2 키워드 목록). `Shader.EnableKeyword`(전역)이면 전역 키워드(`_local`이 아닌 것)만 | 어느 셰이더도 선언하지 않은 키워드 |
-| `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | Properties 이름(07 §5) | 어느 셰이더에도 없는 이름 |
+| `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 4단계에서 선언한 키워드와 전역·로컬 범위를 연결 | 확인된 문맥에서 누락된 키워드 |
+| `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | 4단계에서 Properties 이름 연결(07 §5) | 확인된 문맥에서 누락된 속성 |
 
-- C# 분석은 하지 않는다. 문자열 리터럴 바로 앞의 호출 이름만 본다. 받는 쪽 머티리얼의 셰이더를 모르므로 후보는 프로젝트 전체에서 오고, 검사는 information 심각도로 둔다.
-- 서버는 C# 문서(`csharp`)를 이것만을 위해 받는다. 다른 C# 기능(C# Dev Kit 등)과 겹치지 않는다. `unityShader.csharp.enabled`로 끈다.
+- 스캐너는 `global::UnityEngine.Shader.Find`, `UnityEngine.Shader.Find`, 파일 수준의 `using UnityEngine`으로 확인한 `Shader.Find`의 직접 문자열 리터럴을 읽는다. 주석·문자열 속 예시, 연결·보간으로 만든 값, 별칭과 컴파일러가 해석할 동적 호출은 범위 밖이다. 확인한 타입 이름에 충돌이 있으면 영향을 받는 이름 변경을 보류한다.
+- 에디터의 내장 셰이더와 Shader Graph가 생성하는 셰이더 이름은 현재 소스 이름 표의 범위 밖이다. 미해결 진단은 프로젝트의 색인된 ShaderLab 소스에서 찾지 못했다는 정보다. `Fallback Off`에는 이름 조회를 하지 않는다.

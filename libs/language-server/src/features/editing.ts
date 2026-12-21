@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
-import { SymbolKind, type CallHierarchyItem, type Position, type WorkspaceEdit } from "vscode-languageserver/node";
+import { SymbolKind, type CallHierarchyItem, type Position, type TextEdit, type WorkspaceEdit } from "vscode-languageserver/node";
 import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
-import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
-import { diskProjectHost, normalizedSource } from "../project/project-files";
+import type { DocumentContext, IndexScope, ProjectAnalyses } from "../project/project-analyses";
+import { diskProjectHost, isProjectIndexFile, normalizedSource, type ProjectFiles } from "../project/project-files";
 import { enginePosition, fileUri, lspSpan } from "./positions";
 
 export async function prepareRename(analyses: ProjectAnalyses, context: DocumentContext, position: Position, versioned: boolean,
@@ -31,7 +31,19 @@ export async function rename(context: DocumentContext, uri: string, version: num
 }
 
 type RenameDocument = { uri: string; version: number; getText(): string };
-type RenameDocuments = { all(): RenameDocument[]; get(uri: string): RenameDocument | undefined };
+export type RenameDocuments = { all(): RenameDocument[]; get(uri: string): RenameDocument | undefined };
+type OpenForEdit = Map<string, { uri: string; version: number; text: string }>;
+type VersionedEdit = { fileId: string; text: string; edits: TextEdit[] };
+
+export function captureEditBuffers(files: ProjectFiles, documents: RenameDocuments): OpenForEdit {
+  const open: OpenForEdit = new Map();
+  for (const document of documents.all()) {
+    if (!document.uri.startsWith("file:") || !isProjectIndexFile(document.uri)) continue;
+    const id = files.fileIdOf(fileURLToPath(document.uri));
+    if (id) open.set(id, { uri: document.uri, version: document.version, text: normalizedSource(document.getText())! });
+  }
+  return open;
+}
 
 export async function renameAcrossFiles(analyses: ProjectAnalyses, context: DocumentContext, uri: string, position: Position,
   newName: string, documents: RenameDocuments, versioned: boolean, signal: AbortSignal, current: () => boolean,
@@ -42,34 +54,35 @@ export async function renameAcrossFiles(analyses: ProjectAnalyses, context: Docu
   if (!global) return current() ? rename(context, uri, origin.version, position, newName, versioned, current) : null;
   const scope = analyses.indexScopes().find(({ root }) => root === context.project.root);
   if (!versioned || !scope?.signal || !current()) return null;
-  const open = new Map<string, { uri: string; version: number; text: string | null }>();
-  for (const document of documents.all()) {
-    if (!document.uri.startsWith("file:")) continue;
-    const id = context.files.fileIdOf(fileURLToPath(document.uri));
-    if (!id) continue;
-    open.set(id, { uri: document.uri, version: document.version, text: normalizedSource(document.getText()) });
-  }
+  const open = captureEditBuffers(context.files, documents);
   const result = await analyses.searchIndex(scope, {
     kind: "rename", target: global.target, newName, openDocuments: context.service.snapshotOpenDocuments(),
   }, signal);
   if (result?.kind !== "rename" || !result.files?.length) return null;
-  const host = diskProjectHost(context.files);
+  return versionedProjectEdit(analyses, scope, documents, open,
+    result.files.map(({ fileId, text, locations }) => ({ fileId, text,
+      edits: locations.map((span) => ({ range: lspSpan(span), newText: newName })) })), current);
+}
+
+export async function versionedProjectEdit(analyses: ProjectAnalyses, scope: IndexScope, documents: RenameDocuments,
+  open: OpenForEdit, files: VersionedEdit[], current: () => boolean,
+): Promise<WorkspaceEdit | null> {
+  const host = diskProjectHost(scope.files);
   const documentChanges: NonNullable<WorkspaceEdit["documentChanges"]> = [];
-  for (const { fileId, text, locations } of result.files) {
-    if (!current() || scope.signal.aborted || !await context.files.writableSource(fileId)) return null;
+  for (const { fileId, text, edits } of files) {
+    if (!current() || !scope.signal || scope.signal.aborted || !await scope.files.writableSource(fileId)) return null;
     const buffer = open.get(fileId);
-    const address = buffer?.uri ?? fileUri(context.files, fileId);
-    if (!address || !analyses.hasSingleProjectFile(address, context.project.root)) return null;
+    const address = buffer?.uri ?? fileUri(scope.files, fileId);
+    if (!address || !analyses.hasSingleProjectFile(address, scope.root)) return null;
     const live = documents.get(address);
     if (buffer) {
       if (live?.version !== buffer.version || normalizedSource(live.getText()) !== text || buffer.text !== text) return null;
     } else if (live || normalizedSource(await host.fetchSource(fileId)) !== text) {
       return null;
     }
-    documentChanges.push({ textDocument: { uri: address, version: buffer?.version ?? null },
-      edits: locations.map((span) => ({ range: lspSpan(span), newText: newName })) });
+    documentChanges.push({ textDocument: { uri: address, version: buffer?.version ?? null }, edits });
   }
-  return current() && !scope.signal.aborted ? { documentChanges } : null;
+  return current() && scope.signal && !scope.signal.aborted ? { documentChanges } : null;
 }
 
 type CallOrigin = { uri: string; position: Position; version: number };

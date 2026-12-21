@@ -29,6 +29,8 @@ import {
   FILE_VIEW_NOTIFICATION,
   INDEX_STATUS_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
+  PROJECT_MATERIAL_REQUEST,
+  PROJECT_SHADER_MATERIALS_REQUEST,
   PROJECTS_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
@@ -38,6 +40,10 @@ import {
   type DocumentAnalysisParams,
   type ProjectIndexParams,
   type ProjectIndexSummary,
+  type ProjectMaterialParams,
+  type ProjectMaterialResult,
+  type ProjectShaderMaterialsParams,
+  type ProjectShaderMaterials,
   type SearchScope,
   type ServerInitialization,
   type ServerStatus,
@@ -59,7 +65,9 @@ import { DocumentViews } from "./document-views";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
-import { isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
+import { isProjectIndexFile, isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
+import { unityGuid } from "./project/unity-yaml";
+import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 
 const connection = createConnection(ProposedFeatures.all);
@@ -153,13 +161,20 @@ function currentProjects(): Promise<UnityProject[]> {
 function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
   if (!analyses) {
     const building = currentProjects().then((list) => {
+      const ready = new Set<string>();
       const built = new ProjectAnalyses(list, process.platform, undefined, {
         runner: new IndexWorker(path.join(__dirname, "index-worker.js"), indexStoragePath),
         status: (status) => {
           void connection.sendNotification(INDEX_STATUS_NOTIFICATION, status);
-          if (status.state !== "ready" || analyses !== building) return;
-          views?.indexChanged(documents.all().flatMap(({ uri }) =>
-            built.hasIndexContext(uri, status.projectRoot) ? [uri] : []));
+          if (analyses !== building) return;
+          const root = status.projectRoot;
+          if (status.state === "ready") {
+            ready.add(root);
+            views?.indexChanged(documents.all().flatMap(({ uri }) =>
+              built.hasIndexContext(uri, root) || built.nameContext(uri)?.scope.root === root ? [uri] : []));
+          } else if (ready.delete(root)) {
+            views?.indexChanged(documents.all().flatMap(({ uri }) => built.nameContext(uri)?.scope.root === root ? [uri] : []));
+          }
         },
         error: (message) => connection.console.error(message),
       });
@@ -284,7 +299,7 @@ connection.onInitialize((params) => {
       referencesProvider: true,
       workspaceSymbolProvider: true,
       hoverProvider: true,
-      completionProvider: { triggerCharacters: COMPLETION_TRIGGERS },
+      completionProvider: { triggerCharacters: [...new Set([...COMPLETION_TRIGGERS, '"'])] },
       codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
       signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
       documentSymbolProvider: true,
@@ -300,7 +315,8 @@ connection.onInitialize((params) => {
 connection.onInitialized(() => {
   if (capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration) {
     void connection.client.register(DidChangeWatchedFilesNotification.type, {
-      watchers: [...PROJECT_FILES, `**/*.{${SOURCE_EXTENSIONS.join(",")}}`].map((globPattern) => ({ globPattern })),
+      watchers: [...PROJECT_FILES, `**/*.{${SOURCE_EXTENSIONS.join(",")},cs,mat,shadergraph}`,
+        "**/*.{shader,shadergraph,mat}.meta"].map((globPattern) => ({ globPattern })),
     });
   }
   // The settings the server reads; the others are the client's own.
@@ -323,17 +339,17 @@ connection.onShutdown(disposeAnalyses);
 // change to any other watched file is a project change, but for assets no
 // project read.
 connection.onDidChangeWatchedFiles(async ({ changes }) => {
-  const others = changes.filter((change) => !isSourceFile(change.uri));
+  const others = changes.filter((change) => !isProjectIndexFile(change.uri));
   const assets = others.filter((change) => change.uri.endsWith(".asset"));
   if (assets.length < others.length || (assets.length > 0 && (await readByProjects(assets)))) {
     projectsChanged();
     return;
   }
-  const sources = changes.filter((change) => isSourceFile(change.uri) && !documents.get(change.uri));
+  const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
   if (sources.length) whenAnalyzed((built) => sources.forEach((change) => built.fileChanged(change.uri)));
   // An open document is analyzed from its buffer, so saving it changes nothing.
   for (const change of sources) {
-    views?.changed(change.uri, change.type !== FileChangeType.Changed);
+    if (isSourceFile(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
   }
 });
 // Either setting: the projects are read again, and every view is sent again.
@@ -354,9 +370,18 @@ documents.onDidSave(({ document }) => {
   void analyses?.then((built) => built.documentSaved(document.uri), () => undefined);
 });
 
-connection.onDefinition(aboutDocument((context, { position }, current) => definition(context, position, current), []));
+connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
+  const names = built.nameContext(textDocument.uri);
+  const named = names && await queryShaderName(built, names, position, "definition", signal, current);
+  if (names && named) return shaderNameLocations(names, named, true);
+  const context = await built.documentContext(textDocument.uri, current);
+  return context && current() ? definition(context, position, current) : [];
+}));
 connection.onDeclaration(aboutDocument((context, { position }, current) => declaration(context, position, current), []));
 connection.onReferences(({ textDocument, position, context }, token) => answerSearch(token, async (built, signal, current) => {
+  const names = built.nameContext(textDocument.uri);
+  const named = names && await queryShaderName(built, names, position, "references", signal, current);
+  if (names && named) return shaderNameLocations(names, named, context.includeDeclaration);
   const { locations, scope } = await projectReferences(built, textDocument.uri, position, context.includeDeclaration, signal, current);
   if (scope && current()) reportSearchScope(scope);
   return locations;
@@ -368,6 +393,14 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
 }));
 connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
 connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
+  if (/\.cs$/i.test(textDocument.uri)) {
+    let names = built.nameContext(textDocument.uri);
+    if (names && !names.scope.signal && names.scope.status !== "off" && current()) {
+      await built.projectIndex(names.scope.root, current);
+      names = built.nameContext(textDocument.uri);
+    }
+    return { items: names ? await completeShaderName(built, names, position, signal, current) : [], isIncomplete: false };
+  }
   const context = await built.documentContext(textDocument.uri, current);
   const linePrefix = documents.get(textDocument.uri)?.getText({ start: { line: position.line, character: 0 }, end: position }) ?? "";
   return context && current() ? projectCompletion(built, context, position, linePrefix, current, signal, request?.triggerCharacter,
@@ -385,14 +418,26 @@ connection.onDocumentSymbol(aboutDocument((context, _params, current) => documen
 connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
   (await context.service.foldingRanges(context.fileId, context.profile, current)).map(({ startLine, endLine }) =>
     ({ startLine: startLine - 1, endLine: endLine - 1 })), []));
-connection.onPrepareRename(({ textDocument, position }, token) => answerSearch(token, async (built, _signal, current) => {
+connection.onPrepareRename(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
+  const versioned = capabilities.workspace?.workspaceEdit?.documentChanges === true;
+  const names = built.nameContext(textDocument.uri);
+  if (names) {
+    const named = await prepareShaderName(built, names, position, versioned, signal, current);
+    if (named !== undefined) return named;
+  }
   const context = await built.documentContext(textDocument.uri, current);
-  return context && current() ? prepareRename(built, context, position, capabilities.workspace?.workspaceEdit?.documentChanges === true, current) : null;
+  return context && current() ? prepareRename(built, context, position, versioned, current) : null;
 }));
 connection.onRenameRequest(({ textDocument, position, newName }, token) => answerSearch(token, async (built, signal, current) => {
+  const versioned = capabilities.workspace?.workspaceEdit?.documentChanges === true;
+  const names = built.nameContext(textDocument.uri);
+  if (names) {
+    const named = await renameShaderName(built, names, position, newName, documents, versioned, signal, current);
+    if (named !== undefined) return named;
+  }
   const context = await built.documentContext(textDocument.uri, current);
   return context && current() ? renameAcrossFiles(built, context, textDocument.uri, position, newName, documents,
-    capabilities.workspace?.workspaceEdit?.documentChanges === true, signal, current) : null;
+    versioned, signal, current) : null;
 }));
 connection.languages.callHierarchy.onPrepare(aboutDocument((context, { textDocument, position }, current) => {
   const version = documents.get(textDocument.uri)?.version;
@@ -412,6 +457,25 @@ connection.languages.callHierarchy.onOutgoingCalls(async ({ item }, token) =>
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
+connection.onRequest(PROJECT_MATERIAL_REQUEST, ({ projectRoot, guid, fileId }: ProjectMaterialParams, token): Promise<ProjectMaterialResult | null> =>
+  answerSearch(token, async (built, signal, current) => {
+    const key = unityGuid(guid);
+    if (!key || typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) ||
+      (fileId !== undefined && (typeof fileId !== "string" || !/^-?\d+$/.test(fileId)))) return null;
+    const scope = built.indexScopes().find(({ root }) => path.relative(root, projectRoot) === "");
+    if (!scope?.signal || !current()) return null;
+    const result = await built.searchIndex(scope, { kind: "material", guid: key, fileId }, signal);
+    return current() && !scope.signal.aborted && result?.kind === "material" ? result.material : null;
+  }));
+connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, ({ projectRoot, shaderGuid }: ProjectShaderMaterialsParams, token): Promise<ProjectShaderMaterials | null> =>
+  answerSearch(token, async (built, signal, current) => {
+    const key = unityGuid(shaderGuid);
+    if (!key || typeof projectRoot !== "string" || !path.isAbsolute(projectRoot)) return null;
+    const scope = built.indexScopes().find(({ root }) => path.relative(root, projectRoot) === "");
+    if (!scope?.signal || !current()) return null;
+    const result = await built.searchIndex(scope, { kind: "shaderMaterials", shaderGuid: key }, signal);
+    return current() && !scope.signal.aborted && result?.kind === "shaderMaterials" ? result.found : null;
+  }));
 
 connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> => {
   const generation = analysisGeneration;
