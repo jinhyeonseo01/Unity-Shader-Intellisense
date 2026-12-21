@@ -91,10 +91,15 @@ interface LanguageService {
 | `unityShader/symbolDetail` | 요청 | 동명 정의와 시그니처, 선택한 선언과 현재 Pass의 바인딩, 매크로 전개, 확인한 참조 수와 범위, 설명 |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | 검사 시점과 Pass·플랫폼별 그룹, 추정·관찰·검사 수와 생략 사유, 조합별 진단과 원문 위치 |
-| `unityShader/indexStatus` | 알림 | 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패) |
+| `unityShader/projectMaterial` | 요청 | 승인된 프로젝트 색인에서 GUID와 선택적 객체 ID로 조회한 머티리얼·부모 체인과 해석 상태. 3단계에서는 저장된 키워드를 제공하고 4a에서 유효 키워드의 근거를 확인한다. |
+| `unityShader/projectShaderMaterials` | 요청 | 프로젝트와 셰이더 GUID로 확인한 머티리얼 목록과 목록의 완전성. 두 조회 모두 현재 스냅숏이 없으면 `null`을 반환한다. |
+| `unityShader/indexStatus` | 알림 | 초기화 옵션 `indexStatus`를 켠 클라이언트에 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패)를 보낸다. 꺼짐은 작업 공간에서 제거한 프로젝트에도 적용한다. |
+| `unityShader/resourceUsage`(4b 설계, 4e 연결) | 선택 요청 | 서버 전체와 프로젝트별 사용량을 구분한 읽기 전용 표본(10 §2.2). 측정 시각·대상 루트·색인 리비전·바이트 단위 사용량과 한도·측정값 또는 추정값 여부·파일 수·재사용 단위 수를 반환한다. 알 수 없는 수치는 `null`로 구별한다. |
 | `unityShader/searchScope` | 알림 | 표준 `textDocument/references`와 `workspace/symbol` 결과가 확인한 범위. VS Code는 일부 범위만 확인한 경우 상태 표시줄로 알린다(09 §5) |
 | `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
 | `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다. 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
+
+4b에서 엔진은 분석 캐시의 사용량 추정과 예산, 색인 스레드는 파일·단위 집계와 자체 힙, 서버는 프로세스 메모리와 승인한 디스크 캐시의 크기를 담당한다. 서버가 최신 집계만 모아 응답한다. 확장은 4e에서 상세 영역이 보일 때만 약 2초 간격으로 조회한다. 요청은 겹치지 않게 하고 숨김·서버 교체·루트 변경 뒤 도착한 응답은 폐기한다. 기존 진행 알림은 독립적으로 유지한다. 조회를 위해 원문을 열거하거나 캐시를 직렬화하거나 분석 작업을 대기시키지 않는다.
 
 환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `workspace/inlayHint/refresh`, `workspace/codeLens/refresh`, `unityShader/fileView`를 보낸다.
 
