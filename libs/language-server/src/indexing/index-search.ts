@@ -3,7 +3,7 @@ import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
-import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, UnityProject } from "../protocol";
+import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, ProjectShaderMaterialsParams, UnityProject } from "../protocol";
 import { unitKey, type ProjectIndex } from "./project-index";
 import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
 import { referenceUnits, visitReferenceProfiles } from "./reference-profiles";
@@ -16,7 +16,7 @@ export type IndexQuery =
   | ProjectRenameQuery
   | ShaderNameQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
-  | { kind: "shaderMaterials"; shaderGuid: string }
+  | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shaderGuid">)
   | { kind: "symbols"; name: string }
   | { kind: "hosts"; fileId: string }
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };

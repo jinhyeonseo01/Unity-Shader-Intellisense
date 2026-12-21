@@ -1,4 +1,4 @@
-import { isMap, metaGuid, parseUnityYaml, unityGuid, type YamlValue } from "../project/unity-yaml";
+import { isMap, isUnityFileId, metaGuid, parseUnityYaml, unityGuid, type YamlValue } from "../project/unity-yaml";
 import type { ProjectMaterial, ProjectMaterialResult, ProjectShaderMaterials, UnityAssetReference } from "../protocol";
 
 type MaterialFields = Pick<ProjectMaterial, "fileId" | "name" | "validKeywords" | "shader" | "parent">;
@@ -11,7 +11,7 @@ export type MaterialIndex = {
 };
 
 function reference(value: YamlValue | undefined): UnityAssetReference | null | undefined {
-  if (!isMap(value) || typeof value.fileID !== "string" || !/^-?\d+$/.test(value.fileID)) return undefined;
+  if (!isMap(value) || !isUnityFileId(value.fileID)) return undefined;
   if (value.fileID === "0") return null;
   const guid = unityGuid(value.guid);
   return value.guid === undefined || guid ? { guid, fileId: value.fileID } : undefined;

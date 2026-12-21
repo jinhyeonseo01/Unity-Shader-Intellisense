@@ -6,6 +6,8 @@
   "Indexing shaders": "正在建立著色器索引",
   "Indexing shaders {0}/{1}": "正在建立著色器索引 {0}/{1}",
   "Recovering shader index": "正在復原著色器索引",
+  "Recovering shader index {0}/{1}": "正在復原著色器索引 {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "正在為 {0}/{1} 個專案中的著色器建立索引",
   "Shader index ready": "著色器索引已就緒",
   "Shader indexing failed": "無法建立著色器索引",
   "Cursor profile {0}": "游標設定 {0}",

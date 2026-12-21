@@ -25,11 +25,12 @@ export function indexCacheIdentity({ project, platform }: IndexJob, engine: stri
 
 export type IndexCacheRead = { index: ProjectIndex | null; damaged: boolean };
 
-export async function readIndexCache(file: string, identity: string, root: string): Promise<IndexCacheRead> {
+export async function readIndexCache(file: string, identity: string, root: string, onOpen?: () => void): Promise<IndexCacheRead> {
   try {
     const handle = await open(file, "r");
     let stored: Buffer;
     try {
+      onOpen?.();
       // Reject older formats before allocating their potentially much larger snapshots.
       const header = Buffer.alloc(CACHE_HEADER.length);
       const { bytesRead } = await handle.read(header, 0, header.length, null);

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parentPort, workerData } from "node:worker_threads";
-import { diskProjectHost, ProjectFiles } from "../project/project-files";
+import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
 import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
 import { indexSummary, runIndexJob } from "./index-job";
 import { searchIndex } from "./index-search";
@@ -23,7 +23,7 @@ async function canStore(build: IndexBuild, current: () => boolean): Promise<bool
   const { job } = build;
   const host = diskProjectHost(new ProjectFiles(job.project, job.platform));
   for (const [fileId, text] of [...job.openDocuments, ...job.openAssets ?? []]) {
-    if (!current() || (await host.fetchSource(fileId))?.replace(/\r\n?/g, "\n") !== text.replace(/\r\n?/g, "\n")) return false;
+    if (!current() || normalizedSource(await host.fetchSource(fileId)) !== normalizedSource(text)) return false;
   }
   return current();
 }
@@ -39,10 +39,12 @@ async function prepare(build: IndexBuild): Promise<void> {
     let previous = retained?.identity === identity ? retained.index : null;
     let recovering = false;
     if (cache && !previous && current()) {
-      const saved = await readIndexCache(cache.file, identity, root);
+      const saved = await readIndexCache(cache.file, identity, root, () => {
+        recovering = true;
+        if (current()) send({ type: "progress", id, progress: { state: "recovering", done: 0, total: null } });
+      });
       previous = saved.index;
-      recovering = saved.damaged;
-      if (recovering && current()) send({ type: "progress", id, progress: { state: "recovering", done: 0, total: null } });
+      recovering ||= saved.damaged;
     }
     let last = 0;
     const index = current() ? await runIndexJob(job, previous, current, (done, total) => {

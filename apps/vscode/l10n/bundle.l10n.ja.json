@@ -6,6 +6,8 @@
   "Indexing shaders": "シェーダーをインデックス化中",
   "Indexing shaders {0}/{1}": "シェーダーをインデックス化中 {0}/{1}",
   "Recovering shader index": "シェーダーインデックスを復元中",
+  "Recovering shader index {0}/{1}": "シェーダーインデックスを復元中 {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "{0}/{1} 件のプロジェクトでシェーダーのインデックスを作成中",
   "Shader index ready": "シェーダーインデックスの準備完了",
   "Shader indexing failed": "シェーダーのインデックス化に失敗しました",
   "Cursor profile {0}": "カーソルのプロファイル {0}",

@@ -1,5 +1,5 @@
-import type { ProjectIndexSummary } from "../protocol";
-import type { IndexJob, IndexProgress } from "./index-job";
+import type { IndexProgress, ProjectIndexSummary } from "../protocol";
+import type { IndexJob } from "./index-job";
 import type { IndexQuery, IndexQueryResult } from "./index-search";
 
 export type IndexBuild = {

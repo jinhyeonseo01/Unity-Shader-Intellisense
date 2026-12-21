@@ -6,6 +6,8 @@
   "Indexing shaders": "Shader werden indiziert",
   "Indexing shaders {0}/{1}": "Shader werden indiziert {0}/{1}",
   "Recovering shader index": "Shaderindex wird wiederhergestellt",
+  "Recovering shader index {0}/{1}": "Shaderindex wird wiederhergestellt {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "Shader werden in {0}/{1} Projekten indiziert",
   "Shader index ready": "Shaderindex ist bereit",
   "Shader indexing failed": "Shaderindizierung fehlgeschlagen",
   "Cursor profile {0}": "Cursor-Profil {0}",

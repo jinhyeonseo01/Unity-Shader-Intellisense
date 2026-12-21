@@ -6,6 +6,8 @@
   "Indexing shaders": "Индексирование шейдеров",
   "Indexing shaders {0}/{1}": "Индексирование шейдеров {0}/{1}",
   "Recovering shader index": "Восстановление индекса шейдеров",
+  "Recovering shader index {0}/{1}": "Восстановление индекса шейдеров {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "Индексация шейдеров в проектах: {0}/{1}",
   "Shader index ready": "Индекс шейдеров готов",
   "Shader indexing failed": "Не удалось индексировать шейдеры",
   "Cursor profile {0}": "Профиль курсора {0}",

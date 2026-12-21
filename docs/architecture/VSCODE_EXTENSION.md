@@ -4,7 +4,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 ## 1. 프로세스와 메시지
 
-- 확장(`apps/vscode/src/extension.ts`)은 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
+- 확장(`apps/vscode/src/extension.ts`)은 작업 공간에 `ProjectSettings/ProjectVersion.txt`가 있거나 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
 - 확장은 VS Code 내장 언어 ID를 사용한다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.urtshader`와 `.raytrace`는 HLSL, `.shader`는 ShaderLab과 HLSL을 분석한다(§3.3).
 - 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의·선언 이동, 호버, 완성, 시그니처 도움말, 아웃라인, 시맨틱 토큰을 답하고, 열린 문서의 진단과 비활성 코드를 보낸다(§4).
 - LSP 밖 메시지는 `src/protocol.ts`에 있다. 이름과 타입만 있고, 확장도 이 모듈을 가져다 쓴다.
@@ -14,7 +14,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/serverStatus` | 서버가 가진 열린 문서와 각 문서의 마지막 버전 |
 | `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
 | `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
-| `unityShader/indexStatus` | 서버가 보내는 프로젝트별 색인 상태와 처리한 소스 수·전체 수. 열거 전에는 전체 수가 `null`이다 |
+| `unityShader/projectMaterial` | 프로젝트 절대 루트·GUID와 선택적 객체 ID로 찾은 저장값과 부모 체인, 해석 상태 |
+| `unityShader/projectShaderMaterials` | 프로젝트 절대 루트·셰이더 GUID에 대응하는 머티리얼 목록과 색인 범위의 완전성 |
+| `unityShader/indexStatus` | 초기화 옵션 `indexStatus: true`를 보낸 클라이언트에 프로젝트별 상태와 처리한 소스 수·전체 수를 보낸다. 읽을 수 있는 소스를 집계하기 전의 전체 수는 `null`이다. 꺼지거나 사라진 프로젝트는 `off`로 철회한다 |
 | `unityShader/searchScope` | 프로젝트 참조 또는 작업공간 심볼 검색이 확인한 범위. 현재 단위에서만 검색했으면 전체 수가 `null`이다 |
 | `unityShader/context` | 문서 하나(`uri`)를 어디서 분석하나(§4.6): 프로젝트(루트, 에디터 버전과 찾았는지, URP 버전), 셰이더와 Pass, 플랫폼과 그 출처, 렌더링 환경의 출처·품질 레벨·파이프라인 에셋·알림. `.shader`에서는 커서 줄(`line`)의 Pass다. 프로젝트 밖 파일이면 `null`이다 |
 | `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
@@ -170,6 +172,10 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 `project-materials.ts`는 Unity YAML `m_Shader`와 `m_Parent`의 GUID·`fileID`를 프로젝트별 `.meta` 표에 연결한다. `unityShader/projectMaterial`은 확인된 부모 체인과 조회 상태를, `unityShader/projectShaderMaterials`는 확인된 머티리얼 목록과 색인 범위를 제공한다. 다른 에셋의 `.meta`나 YAML을 읽을 수 없어도 해당 요청에서 확인한 항목은 유지한다. 이 응답에는 파일에 저장된 키워드가 들어간다. 유효 키워드 계산과 미리보기는 4단계 과제다.
 파일 원문과 후보 경로의 존재 여부가 같으면 직전에 승인한 스냅숏이나 디스크 캐시의 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 버퍼·감시 파일·설정이 바뀌면 이전 작업을 취소한다. 현재 리비전에 해당하는 작업만 스냅숏 교체를 승인한다. 저장하지 않은 버퍼의 스냅숏은 메모리에서 쓴다. 디스크 캐시는 별도 파일에 완전히 쓴 뒤 최신 리비전을 확인한 서버가 이름을 바꿔 공개한다. 잘렸거나 손상된 캐시는 원본에서 재생성한다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
 
+색인 입력은 한 번에 최대 16개씩 읽고 논리 경로 순서로 묶는다. 디스크 원문과 열린 버퍼의 줄바꿈은 `project-files.ts`에서 같은 규칙으로 정규화한다. 정상 캐시를 열었을 때부터 손상된 캐시를 다시 만들 때까지 복구 상태를 사용한다. 재사용한 소스도 한 번씩 센다. 파일 수가 모두 찬 뒤에도 스냅숏 승인이 남을 수 있다.
+
+작업 스레드는 처리 중인 상태만 보고한다. `ProjectAnalyses`가 프로젝트별 준비·실패·꺼짐과 검색 취소를 관리한다. 공유 스레드가 종료되면 준비된 모든 스냅숏을 철회하고 해당 문서의 뷰를 갱신한다. 재색인에 성공한 프로젝트부터 다시 검색한다. `features/materials.ts`는 요청의 GUID와 문자열 객체 ID를 검증하고 승인된 범위에서 조회한다. 요청 취소와 스냅숏 교체 이후의 응답은 버린다.
+
 ### 3.3 열린 문서와 디스크 변경
 
 - 열린 문서는 디스크 대신 편집기의 버퍼로 분석한다. 저장하지 않은 헤더 수정도 그 헤더를 include하는 셰이더의 분석에 들어간다.
@@ -311,7 +317,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 프로젝트 항목(언어 상태 항목, 언어 이름 옆 `{}`): `Unity 6000.7.0f1 · URP 17.7.0`. 세부 글은 프로젝트 폴더 이름이다.
   - 경고가 있으면 심각도가 Warning이 되고 세부 글이 경고다: 설정 파일이 텍스트가 아님(Force Text로 바꾸라는 안내), 설정이 가리키는 에셋이 없음, 그 버전의 에디터를 못 찾음(`unityShader.editorPath` 안내). VS Code가 `{}`에 경고 표시를 띄우고, 사용자는 항목을 상태 표시줄에 고정할 수 있다.
   - 프로젝트 밖 파일이면 "Unity 프로젝트 밖의 파일"이다.
-- 색인 항목(상태 표시줄 오른쪽)은 활성 셰이더의 프로젝트에서 색인 중·복구 중·완료·실패를 표시한다. 소스 수가 확인되면 처리한 수와 전체 수를 함께 표시한다. 색인을 끄면 숨긴다.
+- 색인 항목(상태 표시줄 오른쪽)은 활성 셰이더의 프로젝트를 따른다. 빈 편집기나 C# 파일에서는 작업 공간을 요약한다. `index-status.ts`는 한 프로젝트면 색인·복구 중 처리한 소스 수와 전체 수를, 여럿이면 진행 중인 프로젝트 수와 전체 프로젝트 수를 표시한다. 도움말에 경로별 상태와 수를 남긴다. 실패와 준비를 구별하고 색인이 꺼지거나 제거된 프로젝트는 빼며 서버가 멈추면 표시를 지운다.
 - 검색 결과가 일부 범위만 확인했으면 상태 표시줄에 현재 셰이더 단위만 확인했는지, 후보 단위 또는 프로젝트를 몇 개 확인했는지 표시한다.
 - 다시 묻는 때: 활성 편집기가 바뀔 때, `.shader`에서 커서가 다른 줄로 갈 때, 활성 문서의 `unityShader/fileView`가 올 때. 마지막 알림은 분석마다 오므로 호스트, 프로젝트, 설정이 바뀐 것을 따라간다. 늦게 온 앞 요청의 답은 버린다.
 - `unityShader/fileView` 알림은 확장이 한 곳에서 받아 비활성 코드와 상태 항목에 넘긴다. 클라이언트는 메시지마다 처리기를 하나만 둔다.

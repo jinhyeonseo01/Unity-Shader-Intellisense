@@ -12,7 +12,7 @@ export async function projectReferences(analyses: ProjectAnalyses, uri: string, 
   const { fileId, files, profile, project, service } = context;
   const local = await service.referenceSearch(fileId, enginePosition(position), profile, includeDeclaration, current);
   if (!local || !current()) return { locations: [] };
-  const index = analyses.indexScopes().find(({ root }) => root === project.root);
+  const index = analyses.indexScope(project.root);
   const indexed = index?.signal ? await analyses.searchIndex(index, { kind: "references", target: local.target, includeDeclaration }, signal) : null;
   if (indexed?.kind !== "references") return {
     locations: lspLocations(files, local.locations),

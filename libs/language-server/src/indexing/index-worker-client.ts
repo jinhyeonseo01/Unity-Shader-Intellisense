@@ -24,6 +24,7 @@ type SearchRequest = {
 
 /** A single worker serializes project builds and retains their rows off the LSP thread. */
 export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
+  onSnapshotsLost?: (error: Error) => void;
   private readonly filename: string;
   private readonly cacheDirectory?: string;
   private worker?: Worker;
@@ -165,6 +166,7 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
   private fail(worker: Worker, error?: Error): void {
     if (worker !== this.worker) return;
     this.worker = undefined;
+    const lost = this.snapshots.size > 0;
     this.snapshots.clear();
     for (const [id, request] of this.searches) {
       this.finishSearch(id);
@@ -178,5 +180,6 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
       if (error && request.current() && Atomics.load(request.build.cancelled, 0) === 0) request.reject(error);
       else request.resolve(null);
     }
+    if (error && lost) this.onSnapshotsLost?.(error);
   }
 }

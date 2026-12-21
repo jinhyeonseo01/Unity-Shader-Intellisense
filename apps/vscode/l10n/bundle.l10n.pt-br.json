@@ -6,6 +6,8 @@
   "Indexing shaders": "Indexando shaders",
   "Indexing shaders {0}/{1}": "Indexando shaders {0}/{1}",
   "Recovering shader index": "Recuperando o índice de shaders",
+  "Recovering shader index {0}/{1}": "Recuperando o índice de shaders {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "Indexando shaders em {0}/{1} projetos",
   "Shader index ready": "Índice de shaders pronto",
   "Shader indexing failed": "Falha ao indexar shaders",
   "Cursor profile {0}": "Perfil do cursor {0}",

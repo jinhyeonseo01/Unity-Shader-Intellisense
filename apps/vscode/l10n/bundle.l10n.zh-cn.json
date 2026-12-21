@@ -6,6 +6,8 @@
   "Indexing shaders": "正在索引着色器",
   "Indexing shaders {0}/{1}": "正在索引着色器 {0}/{1}",
   "Recovering shader index": "正在恢复着色器索引",
+  "Recovering shader index {0}/{1}": "正在恢复着色器索引 {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "正在为 {0}/{1} 个项目中的着色器编制索引",
   "Shader index ready": "着色器索引已就绪",
   "Shader indexing failed": "着色器索引失败",
   "Cursor profile {0}": "光标配置 {0}",

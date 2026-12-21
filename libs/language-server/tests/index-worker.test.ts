@@ -6,8 +6,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { serialize } from "node:v8";
 import { indexCacheFile, indexCacheIdentity, readIndexCache } from "../src/indexing/index-cache";
-import { runIndexJob, type IndexJob, type IndexProgress } from "../src/indexing/index-job";
+import { runIndexJob, type IndexJob } from "../src/indexing/index-job";
+import type { IndexProgress } from "../src/protocol";
 import { IndexWorker } from "../src/indexing/index-worker-client";
+import { ProjectAnalyses } from "../src/project/project-analyses";
 import { MAIN_SHADER, testProject } from "./fixture-tree";
 
 const filename = fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url));
@@ -30,7 +32,11 @@ test("the worker publishes a whole current cache, keeps dirty buffers in memory 
 
   const signal = new AbortController().signal;
   const readSaved = () => readIndexCache(file, identity, project.root);
-  const summary = await first.run(job, signal, () => true, () => undefined);
+  const progress: IndexProgress[] = [];
+  const report = (step: IndexProgress) => progress.push(step);
+  const summary = await first.run(job, signal, () => true, report);
+  assert.deepEqual(progress[0], { state: "indexing", done: 0, total: 2 });
+  assert.deepEqual(progress.at(-1), { state: "indexing", done: 2, total: 2 });
   assert.deepEqual(summary?.fileIds, [library, "Assets/Main.shader"]);
   const before = await readSaved();
   assert.ok(before.index);
@@ -52,7 +58,14 @@ test("the worker publishes a whole current cache, keeps dirty buffers in memory 
   assert.deepEqual(await readFile(file), initialFile);
   first.dispose();
 
-  const refreshed = await recovered.run(job, signal, () => true, () => undefined);
+  const checkRecovery = () => {
+    assert.deepEqual(progress[0], { state: "recovering", done: 0, total: null });
+    assert.deepEqual(progress[1], { state: "recovering", done: 0, total: 2 });
+    assert.deepEqual(progress.at(-1), { state: "recovering", done: 2, total: 2 });
+  };
+  progress.length = 0;
+  const refreshed = await recovered.run(job, signal, () => true, report);
+  checkRecovery();
   assert.deepEqual(refreshed, summary);
   const saved = await readSaved();
   assert.equal(saved.index?.observations.sources.get(library), changed);
@@ -63,11 +76,10 @@ test("the worker publishes a whole current cache, keeps dirty buffers in memory 
   t.after(() => afterCrash.dispose());
   await writeFile(file + ".interrupted.tmp", initialFile);
   await writeFile(file, initialFile.subarray(0, 40));
-  const progress: IndexProgress[] = [];
-  const rebuilt = await afterCrash.run(job, signal, () => true, (step) => progress.push(step));
+  progress.length = 0;
+  const rebuilt = await afterCrash.run(job, signal, () => true, report);
   assert.deepEqual(rebuilt, summary);
-  assert.equal(progress[0]?.state, "recovering");
-  assert.equal(progress.at(-1)?.done, progress.at(-1)?.total);
+  checkRecovery();
   assert.deepEqual(await readSaved(), saved);
 });
 
@@ -77,4 +89,32 @@ test("the cache rejects the old headerless format before decoding its snapshot",
   const payload = serialize({ identity: "old", index: {} });
   await writeFile(file, Buffer.concat([createHash("sha256").update(payload).digest(), payload]));
   assert.deepEqual(await readIndexCache(file, "current", project.root), { index: null, damaged: true });
+});
+
+test("a shared worker exit withdraws every ready snapshot until its project rebuilds", async (t) => {
+  const a = testProject(t, {});
+  const b = testProject(t, {});
+  const crashing = path.join(a.root, "crashing-worker.cjs");
+  await writeFile(crashing, `
+    const { parentPort } = require("node:worker_threads");
+    parentPort.on("message", ({ type, id, job }) => {
+      if (type === "search") process.exit(1);
+      if (type !== "build") return;
+      const summary = { projectRoot: job.project.root, fileIds: [], unitCount: 0, unreadableFiles: [] };
+      parentPort.postMessage({ type: "prepared", id, summary, staged: false });
+    });
+  `);
+  const failures: string[] = [];
+  const analyses = new ProjectAnalyses([a, b], process.platform, undefined, {
+    runner: new IndexWorker(crashing),
+    status: ({ projectRoot, state }) => { if (state === "failed") failures.push(projectRoot); },
+  });
+  t.after(() => analyses.dispose());
+  for (const { root } of [a, b]) assert.ok(await analyses.projectIndex(root));
+  const [first, second] = analyses.indexScopes();
+  assert.equal(await analyses.searchIndex(first, { kind: "symbols", name: "X" }, new AbortController().signal), null);
+  assert.ok(first.signal?.aborted && second.signal?.aborted);
+  assert.deepEqual(failures, [a.root, b.root]);
+  assert.ok(await analyses.projectIndex(b.root));
+  assert.deepEqual(analyses.indexScopes().map(({ status }) => status), ["failed", "ready"]);
 });

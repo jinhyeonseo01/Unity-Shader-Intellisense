@@ -1,4 +1,4 @@
-import type { IndexStatus, ProjectIndexSummary, UnityProject } from "../protocol";
+import type { IndexProgress, ProjectIndexSummary, UnityProject } from "../protocol";
 import { diskProjectHost, isProjectIndexFile, isSourceFile, isUnityAssetInput, ProjectFiles } from "../project/project-files";
 import { projectKeywords } from "../project/project-keywords";
 import { buildProjectIndex, type ProjectIndex } from "./project-index";
@@ -11,10 +11,11 @@ export type IndexJob = {
   openAssets?: ReadonlyMap<string, string>;
 };
 
-export type IndexProgress = Omit<IndexStatus, "projectRoot">;
 export type ReportProgress = (progress: IndexProgress) => void;
 
 export interface IndexRunner<T> {
+  /** A worker exit also invalidates completed projects with no outstanding requests. */
+  onSnapshotsLost?: (error: Error) => void;
   run(job: IndexJob, signal: AbortSignal, isCurrent: () => boolean, progress: ReportProgress): Promise<T | null>;
   search?(root: string, query: IndexQuery, signal: AbortSignal): Promise<IndexQueryResult | null>;
   dispose(): void;

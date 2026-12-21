@@ -6,6 +6,8 @@
   "Indexing shaders": "셰이더 색인 중",
   "Indexing shaders {0}/{1}": "셰이더 색인 중 {0}/{1}",
   "Recovering shader index": "셰이더 색인 복구 중",
+  "Recovering shader index {0}/{1}": "셰이더 색인 복구 중 {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "프로젝트 {0}/{1}개에서 셰이더 색인 중",
   "Shader index ready": "셰이더 색인 완료",
   "Shader indexing failed": "셰이더 색인 실패",
   "Cursor profile {0}": "커서 위치 {0} 기준",

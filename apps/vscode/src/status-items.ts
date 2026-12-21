@@ -7,6 +7,7 @@
 import * as path from "node:path";
 import { CancellationTokenSource, l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, workspace, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
+import { indexDisplay } from "./index-status";
 import { CONTEXT_REQUEST, type ContextParams, type IndexStatus, type SearchScope, type ShaderContext } from "@clerin/shader-language-server/protocol";
 
 /** What the items show, for the e2e tests: they ask through a command. */
@@ -14,6 +15,7 @@ export type ShownStatus = {
   context: { text: string; tooltip: string } | null;
   project: { text: string; detail: string; severity: "information" | "warning" };
   index: IndexStatus | null;
+  indexBar: { text: string; tooltip: string } | null;
   search: SearchScope | null;
 };
 
@@ -26,6 +28,7 @@ export class StatusItems implements Disposable {
   private readonly context = window.createStatusBarItem("unityShader.context", StatusBarAlignment.Right, 100);
   private readonly index = window.createStatusBarItem("unityShader.index", StatusBarAlignment.Right, 99);
   private readonly indexStatuses = new Map<string, IndexStatus>();
+  private displayedIndex: ReturnType<typeof indexDisplay> = null;
   private readonly project: LanguageStatusItem;
   private readonly subscriptions: Disposable[];
   // Answers can come back out of order: only the last request's is shown.
@@ -69,7 +72,13 @@ export class StatusItems implements Disposable {
   }
 
   indexed(status: IndexStatus): void {
-    this.indexStatuses.set(status.projectRoot, status);
+    if (status.state === "off") this.indexStatuses.delete(status.projectRoot);
+    else this.indexStatuses.set(status.projectRoot, status);
+    this.showIndex();
+  }
+
+  clearIndexes(): void {
+    this.indexStatuses.clear();
     this.showIndex();
   }
 
@@ -126,7 +135,8 @@ export class StatusItems implements Disposable {
         detail: this.project.detail ?? "",
         severity: this.project.severity === LanguageStatusSeverity.Warning ? "warning" : "information",
       },
-      index: this.activeIndex(),
+      index: this.displayedIndex?.single ?? null,
+      indexBar: this.displayedIndex && { text: this.index.text, tooltip: String(this.index.tooltip) },
       search: this.search,
     };
   }
@@ -208,32 +218,15 @@ export class StatusItems implements Disposable {
     this.context.show();
   }
 
-  private activeIndex(): IndexStatus | null {
-    const root = this.shownContext?.project.root;
-    return root ? this.indexStatuses.get(root) ?? null : null;
-  }
-
   private showIndex(): void {
-    const status = this.activeIndex();
-    if (!status || status.state === "off") {
+    const display = indexDisplay(this.indexStatuses.values(), this.shownContext?.project.root);
+    this.displayedIndex = display;
+    if (!display) {
       this.index.hide();
       return;
     }
-    switch (status.state) {
-      case "indexing":
-        this.index.text = "$(sync~spin) " + (status.total === null
-          ? l10n.t("Indexing shaders") : l10n.t("Indexing shaders {0}/{1}", status.done, status.total));
-        break;
-      case "recovering":
-        this.index.text = "$(sync~spin) " + l10n.t("Recovering shader index");
-        break;
-      case "ready":
-        this.index.text = "$(check) " + l10n.t("Shader index ready");
-        break;
-      case "failed":
-        this.index.text = "$(warning) " + l10n.t("Shader indexing failed");
-        break;
-    }
+    this.index.text = display.text;
+    this.index.tooltip = display.tooltip;
     this.index.show();
   }
 }

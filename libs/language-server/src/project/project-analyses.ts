@@ -33,7 +33,7 @@ type Reads = { service: LanguageService; fileId: string; files: Set<string>; can
 type IndexState<T> = {
   revision: number;
   input: AbortController;
-  status: IndexStatus["state"];
+  status?: IndexStatus;
   ready?: { cancel: AbortController; hosts: Map<string, Promise<IndexedHost[] | null>> };
   timer?: ReturnType<typeof setTimeout>;
   active?: { cancel: AbortController; result: Promise<T | null> };
@@ -48,7 +48,7 @@ export type IndexScope = {
 };
 type ProjectIndexing<T> = {
   runner: IndexRunner<T>;
-  status?: (status: IndexStatus) => void;
+  status?: (status: IndexStatus, previous?: IndexStatus["state"]) => void;
   error?: (message: string) => void;
 };
 
@@ -67,6 +67,16 @@ export class ProjectAnalyses<T = unknown> {
   constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES, indexing?: ProjectIndexing<T>) {
     this.platform = platform;
     this.indexing = indexing;
+    if (indexing) indexing.runner.onSnapshotsLost = (error) => {
+      if (this.disposed) return;
+      for (const state of this.indices.values()) {
+        if (!state.ready || !state.status) continue;
+        state.ready.cancel.abort();
+        state.ready = undefined;
+        this.indexStatus(state, { ...state.status, state: "failed" });
+      }
+      indexing.error?.(error.message);
+    };
     const projectCacheBytes = Math.floor(cacheBudgetBytes / Math.max(1, projects.length));
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
@@ -145,19 +155,18 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   private indexState(files: ProjectFiles): IndexState<T> {
-    const state = this.indices.get(files) ?? { revision: 0, status: "indexing" as const, input: new AbortController() };
+    const state = this.indices.get(files) ?? { revision: 0, input: new AbortController() };
     this.indices.set(files, state);
     return state;
   }
 
   private scheduleIndex(project: UnityProject, state: IndexState<T>): void {
-    const waiting = state.timer !== undefined;
     clearTimeout(state.timer);
     if (project.indexEnabled === false) {
       this.indexStatus(state, { projectRoot: project.root, state: "off", done: 0, total: null });
       return;
     }
-    if (!waiting) this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
+    this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
     state.timer = setTimeout(() => {
       state.timer = undefined;
       void this.projectIndex(project.root).catch((error: unknown) =>
@@ -166,23 +175,40 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   private indexStatus(state: IndexState<T>, status: IndexStatus): void {
-    state.status = status.state;
-    this.indexing?.status?.(status);
+    const last = state.status;
+    if (last?.state === status.state && last.done === status.done && last.total === status.total) return;
+    state.status = status;
+    this.indexing?.status?.(status, last?.state);
+  }
+
+  private projectAtRoot(root: string): Project | undefined {
+    if (typeof root !== "string" || !path.isAbsolute(root)) return undefined;
+    return this.projects.find(({ project }) => path.relative(project.root, root) === "");
+  }
+
+  private scopeOf({ project, files }: Project): IndexScope {
+    const index = this.indices.get(files);
+    const status = project.indexEnabled === false ? "off" : index?.status?.state ?? "indexing";
+    return { files, root: project.root, status, signal: index?.ready?.cancel.signal };
+  }
+
+  indexScope(root: string): IndexScope | undefined {
+    const project = this.projectAtRoot(root);
+    return project && this.scopeOf(project);
   }
 
   indexScopes(): IndexScope[] {
-    return this.projects.map(({ project, files }) => {
-      const index = this.indices.get(files);
-      const status = project.indexEnabled === false ? "off" : index?.status ?? "indexing";
-      return { files, root: project.root, status, signal: index?.ready?.cancel.signal };
-    });
+    return this.projects.map((project) => this.scopeOf(project));
   }
 
   async searchIndex(scope: IndexScope, query: IndexQuery, signal: AbortSignal): Promise<IndexQueryResult | null> {
     const runner = this.indexing?.runner;
     if (!runner?.search || !scope.signal || this.disposed) return null;
+    const input = AbortSignal.any([scope.signal, signal]);
+    if (input.aborted) return null;
     try {
-      return await runner.search(scope.root, query, AbortSignal.any([scope.signal, signal]));
+      const result = await runner.search(scope.root, query, input);
+      return input.aborted ? null : result;
     } catch (error) {
       this.indexing?.error?.(`Project index search for ${scope.root}: ${error instanceof Error ? error.message : String(error)}`);
       return null;
@@ -193,18 +219,20 @@ export class ProjectAnalyses<T = unknown> {
     if (!/\.(?:shader|cs)$/i.test(uri)) return null;
     const [located] = this.locate(uri, isProjectIndexFile);
     if (!located) return null;
-    const scope = this.indexScopes().find(({ files }) => files === located.files);
-    if (purpose === "completion" && scope && scope.status !== "off") {
+    const scope = this.scopeOf(located);
+    if (purpose === "completion" && scope.status !== "off") {
       // Only completion can use the last approved catalog with a live buffer.
       scope.signal = this.indices.get(located.files)?.input.signal;
     }
-    return scope ? { scope, fileId: located.fileId } : null;
+    return { scope, fileId: located.fileId };
   }
 
-  /** Which open files can gain a host or a missing-include diagnostic. */
-  hasIndexContext(uri: string, root: string): boolean {
+  /** Name diagnostics need a current snapshot. A lost worker also drops indexed hosts and include suggestions. */
+  indexAffects(uri: string, { projectRoot, state }: IndexStatus): boolean {
+    if (this.nameContext(uri)?.scope.root === projectRoot) return true;
+    if (state !== "ready" && state !== "failed") return false;
     const [located] = this.locate(uri);
-    return !!located && located.project.root === root &&
+    return !!located && located.project.root === projectRoot &&
       (isShaderHeader(located.fileId) || (located.project.autoInclude !== false && !located.files.readOnly(located.fileId)));
   }
 
@@ -273,8 +301,8 @@ export class ProjectAnalyses<T = unknown> {
   /** Index one explicitly selected project, publishing only a completed and current snapshot. */
   async projectIndex(projectRoot: string, current = () => true): Promise<T | null> {
     const indexing = this.indexing;
-    if (!indexing || this.disposed || typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) || !current()) return null;
-    const selected = this.projects.find(({ project }) => path.relative(project.root, projectRoot) === "");
+    if (!indexing || this.disposed || !current()) return null;
+    const selected = this.projectAtRoot(projectRoot);
     if (!selected || selected.project.indexEnabled === false) return null;
     const { project, files, service, assets } = selected;
     const state = this.indexState(files);
@@ -286,22 +314,23 @@ export class ProjectAnalyses<T = unknown> {
       state.ready = undefined;
       const cancel = new AbortController();
       const valid = () => !this.disposed && !cancel.signal.aborted && state.revision === revision;
-      let last: IndexStatus = { projectRoot: project.root, state: "indexing", done: 0, total: null };
-      this.indexStatus(state, last);
+      this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
       const result = Promise.resolve().then(() => valid() ? indexing.runner.run({
         project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets),
       }, cancel.signal, valid, (progress) => {
-        if (!valid()) return;
-        last = { projectRoot: project.root, ...progress };
-        this.indexStatus(state, last);
+        if (valid()) this.indexStatus(state, { projectRoot: project.root, ...progress });
       }) : null).then((index) => {
-        if (!valid() || !index) return null;
+        if (!valid() || !state.status) return null;
+        if (!index) {
+          this.indexStatus(state, { ...state.status, state: "failed" });
+          return null;
+        }
         state.ready = { cancel, hosts: new Map() };
-        this.indexStatus(state, { ...last, state: "ready" });
+        this.indexStatus(state, { ...state.status, state: "ready" });
         return index;
       }, (error: unknown) => {
-        if (!valid()) return null;
-        this.indexStatus(state, { ...last, state: "failed" });
+        if (!valid() || !state.status) return null;
+        this.indexStatus(state, { ...state.status, state: "failed" });
         throw error;
       }).finally(() => {
         if (state.active?.cancel === cancel) state.active = undefined;

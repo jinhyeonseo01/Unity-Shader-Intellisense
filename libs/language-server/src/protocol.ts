@@ -111,7 +111,7 @@ export type ProjectIndexSummary = {
 
 /** Resolve a material and its recorded ancestry in one approved project snapshot. */
 export const PROJECT_MATERIAL_REQUEST = "unityShader/projectMaterial";
-export type ProjectMaterialParams = { projectRoot: string; guid: string; fileId?: string };
+export type ProjectMaterialParams = ProjectIndexParams & { guid: string; fileId?: string };
 export type UnityAssetReference = { guid: string | null; fileId: string };
 export type ProjectMaterial = {
   path: string;
@@ -128,16 +128,21 @@ export type ProjectMaterialResult = {
   status: "resolved" | "missing" | "ambiguous" | "cycle" | "unsupported" | "incomplete";
 };
 export const PROJECT_SHADER_MATERIALS_REQUEST = "unityShader/projectShaderMaterials";
-export type ProjectShaderMaterialsParams = { projectRoot: string; shaderGuid: string };
+export type ProjectShaderMaterialsParams = ProjectIndexParams & { shaderGuid: string };
 export type ProjectShaderMaterials = { materials: ProjectMaterial[]; complete: boolean };
 
 export const INDEX_STATUS_NOTIFICATION = "unityShader/indexStatus";
 
-export type IndexStatus = {
-  projectRoot: string;
-  state: "off" | "indexing" | "recovering" | "ready" | "failed";
+/** The worker reports only ongoing work. Counts include reused shader sources. */
+export type IndexProgress = {
+  state: "indexing" | "recovering";
   done: number;
   total: number | null;
+};
+
+/** The project owner publishes terminal states. Off also withdraws a removed root. */
+export type IndexStatus = ProjectIndexParams & Omit<IndexProgress, "state"> & {
+  state: IndexProgress["state"] | "off" | "ready" | "failed";
 };
 
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
@@ -147,7 +152,7 @@ export type SearchScope = {
   checked: number;
 } & ({ kind: "references"; total: number | null } | { kind: "symbols"; total: number });
 
-export type ServerInitialization = { indexStoragePath?: string; searchScope?: boolean };
+export type ServerInitialization = { indexStoragePath?: string; indexStatus?: boolean; searchScope?: boolean };
 
 export type UnityProject = {
   /** The folder that holds Assets/, Packages/ and ProjectSettings/. */

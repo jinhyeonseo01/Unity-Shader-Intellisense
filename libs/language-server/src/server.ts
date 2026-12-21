@@ -38,12 +38,11 @@ import {
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type IndexStatus,
   type ProjectIndexParams,
   type ProjectIndexSummary,
   type ProjectMaterialParams,
-  type ProjectMaterialResult,
   type ProjectShaderMaterialsParams,
-  type ProjectShaderMaterials,
   type SearchScope,
   type ServerInitialization,
   type ServerStatus,
@@ -66,7 +65,7 @@ import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isProjectIndexFile, isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
-import { unityGuid } from "./project/unity-yaml";
+import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 
@@ -94,6 +93,8 @@ let projects: Promise<UnityProject[]> | undefined;
 // Built on the projects as last read, with the documents open then.
 let analyses: Promise<ProjectAnalyses<ProjectIndexSummary>> | undefined;
 let indexStoragePath: string | undefined;
+let reportsIndexStatus = false;
+const reportedRoots = new Set<string>();
 let reportsSearchScope = false;
 let analysisGeneration = 0;
 // Made at initialization, when the client's capabilities are known.
@@ -158,22 +159,23 @@ function currentProjects(): Promise<UnityProject[]> {
   return projects;
 }
 
+function reportIndexStatus(status: IndexStatus): void {
+  if (!reportsIndexStatus) return;
+  if (status.state === "off") reportedRoots.delete(status.projectRoot);
+  else reportedRoots.add(status.projectRoot);
+  void connection.sendNotification(INDEX_STATUS_NOTIFICATION, status);
+}
+
 function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
   if (!analyses) {
     const building = currentProjects().then((list) => {
-      const ready = new Set<string>();
       const built = new ProjectAnalyses(list, process.platform, undefined, {
         runner: new IndexWorker(path.join(__dirname, "index-worker.js"), indexStoragePath),
-        status: (status) => {
-          void connection.sendNotification(INDEX_STATUS_NOTIFICATION, status);
+        status: (status, previous) => {
           if (analyses !== building) return;
-          const root = status.projectRoot;
-          if (status.state === "ready") {
-            ready.add(root);
-            views?.indexChanged(documents.all().flatMap(({ uri }) =>
-              built.hasIndexContext(uri, root) || built.nameContext(uri)?.scope.root === root ? [uri] : []));
-          } else if (ready.delete(root)) {
-            views?.indexChanged(documents.all().flatMap(({ uri }) => built.nameContext(uri)?.scope.root === root ? [uri] : []));
+          reportIndexStatus(status);
+          if (status.state === "ready" || previous === "ready" || status.state === "failed") {
+            views?.indexChanged(documents.all().flatMap(({ uri }) => built.indexAffects(uri, status) ? [uri] : []));
           }
         },
         error: (message) => connection.console.error(message),
@@ -205,6 +207,7 @@ function projectsChanged(): void {
   analysisGeneration++;
   projects = undefined;
   disposeAnalyses();
+  for (const projectRoot of reportedRoots) reportIndexStatus({ projectRoot, state: "off", done: 0, total: null });
   views?.projectsChanged();
   startBackgroundIndex();
 }
@@ -275,6 +278,7 @@ connection.onInitialize((params) => {
   const storage = initialization?.indexStoragePath;
   indexStoragePath = typeof storage === "string" && path.isAbsolute(storage) ? storage : undefined;
   reportsSearchScope = initialization?.searchScope === true;
+  reportsIndexStatus = initialization?.indexStatus === true;
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
   const experimental = capabilities.experimental as Record<string, unknown> | undefined;
@@ -455,25 +459,10 @@ connection.languages.callHierarchy.onOutgoingCalls(async ({ item }, token) =>
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
-connection.onRequest(PROJECT_MATERIAL_REQUEST, ({ projectRoot, guid, fileId }: ProjectMaterialParams, token): Promise<ProjectMaterialResult | null> =>
-  answerSearch(token, async (built, signal, current) => {
-    const key = unityGuid(guid);
-    if (!key || typeof projectRoot !== "string" || !path.isAbsolute(projectRoot) ||
-      (fileId !== undefined && (typeof fileId !== "string" || !/^-?\d+$/.test(fileId)))) return null;
-    const scope = built.indexScopes().find(({ root }) => path.relative(root, projectRoot) === "");
-    if (!scope?.signal || !current()) return null;
-    const result = await built.searchIndex(scope, { kind: "material", guid: key, fileId }, signal);
-    return current() && !scope.signal.aborted && result?.kind === "material" ? result.material : null;
-  }));
-connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, ({ projectRoot, shaderGuid }: ProjectShaderMaterialsParams, token): Promise<ProjectShaderMaterials | null> =>
-  answerSearch(token, async (built, signal, current) => {
-    const key = unityGuid(shaderGuid);
-    if (!key || typeof projectRoot !== "string" || !path.isAbsolute(projectRoot)) return null;
-    const scope = built.indexScopes().find(({ root }) => path.relative(root, projectRoot) === "");
-    if (!scope?.signal || !current()) return null;
-    const result = await built.searchIndex(scope, { kind: "shaderMaterials", shaderGuid: key }, signal);
-    return current() && !scope.signal.aborted && result?.kind === "shaderMaterials" ? result.found : null;
-  }));
+connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, token) =>
+  answerSearch(token, (built, signal, current) => projectMaterial(built, params, signal, current)));
+connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
+  answerSearch(token, (built, signal, current) => projectShaderMaterials(built, params, signal, current)));
 
 connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> => {
   const generation = analysisGeneration;

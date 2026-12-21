@@ -3,7 +3,7 @@
 // client's output channel, named after it, shows what the server logs.
 import * as path from "node:path";
 import { commands, window, workspace, type ExtensionContext, type TextDocument } from "vscode";
-import { LanguageClient, TransportKind, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
+import { LanguageClient, State, TransportKind, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
 import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
@@ -63,6 +63,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     },
     initializationOptions: {
       indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
+      indexStatus: true,
       searchScope: true,
     } satisfies ServerInitialization,
   };
@@ -73,6 +74,9 @@ export async function activate(context: ExtensionContext): Promise<void> {
   context.subscriptions.push(
     inactiveCode,
     statusItems,
+    languageClient.onDidChangeState(({ newState }) => {
+      if (newState === State.Stopped) statusItems.clearIndexes();
+    }),
     // A method has one handler: it hands each view to both.
     languageClient.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
       inactiveCode.show(view);

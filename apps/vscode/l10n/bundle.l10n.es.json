@@ -6,6 +6,8 @@
   "Indexing shaders": "Indexando sombreadores",
   "Indexing shaders {0}/{1}": "Indexando sombreadores {0}/{1}",
   "Recovering shader index": "Recuperando el índice de sombreadores",
+  "Recovering shader index {0}/{1}": "Recuperando el índice de sombreadores {0}/{1}",
+  "Indexing shaders in {0}/{1} projects": "Indexando sombreadores en {0}/{1} proyectos",
   "Shader index ready": "Índice de sombreadores listo",
   "Shader indexing failed": "Error al indexar los sombreadores",
   "Cursor profile {0}": "Perfil del cursor {0}",

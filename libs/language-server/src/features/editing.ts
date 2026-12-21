@@ -10,7 +10,7 @@ export async function prepareRename(analyses: ProjectAnalyses, context: Document
 ) {
   const global = await context.service.projectRenameTarget(context.fileId, enginePosition(position), context.profile, current);
   if (global) {
-    const scope = analyses.indexScopes().find(({ root }) => root === context.project.root);
+    const scope = analyses.indexScope(context.project.root);
     const declaration = fileUri(context.files, global.target.declaration.fileId);
     if (!versioned || !scope?.signal || !declaration || !analyses.hasSingleProjectFile(declaration, context.project.root) ||
       !await context.files.writableSource(global.target.declaration.fileId) || !current() || scope.signal.aborted) return null;
@@ -52,7 +52,7 @@ export async function renameAcrossFiles(analyses: ProjectAnalyses, context: Docu
   if (!origin || !current()) return null;
   const global = await context.service.projectRenameTarget(context.fileId, enginePosition(position), context.profile, current);
   if (!global) return current() ? rename(context, uri, origin.version, position, newName, versioned, current) : null;
-  const scope = analyses.indexScopes().find(({ root }) => root === context.project.root);
+  const scope = analyses.indexScope(context.project.root);
   if (!versioned || !scope?.signal || !current()) return null;
   const open = captureEditBuffers(context.files, documents);
   const result = await analyses.searchIndex(scope, {
