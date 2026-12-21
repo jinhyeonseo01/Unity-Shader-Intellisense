@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { LanguageService } from "@clerin/shader-engine/language-service/language-service";
-import { autoInclude } from "../src/indexing/auto-include";
+import { autoInclude, includeCatalog } from "../src/indexing/auto-include";
 import { buildProjectIndex } from "../src/indexing/project-index";
 import { diskProjectHost, ProjectFiles } from "../src/project/project-files";
 import { projectKeywords } from "../src/project/project-keywords";
@@ -42,6 +42,25 @@ async function prepare(project: ReturnType<typeof testProject>, inventory: strin
   };
   return { profile, host, request };
 }
+
+test("a cancelled include catalog never publishes partial rows and a finished one is reused", async (t) => {
+  const header = "Assets/Shared.hlsl";
+  const project = testProject(t, {
+    ["Project/" + header]: "float SharedValue;",
+    ["Project/" + fileId]: shader('#include "Shared.hlsl"'),
+  });
+  const index = await buildProjectIndex({
+    projectRoot: project.root, fileIds: [header, fileId], openDocuments: new Map(),
+    host: diskProjectHost(new ProjectFiles(project, process.platform)), keywordsFor: () => [], current,
+  });
+  assert.ok(index);
+  const repeated = { ...index, units: Array(32).fill(index.units[0]) };
+  let checked = 0;
+  assert.equal(await includeCatalog(repeated, () => ++checked < 17), null);
+  const catalog = await includeCatalog(repeated, current);
+  assert.deepEqual(catalog?.get("SharedValue")?.map((row) => row.fileId), [header]);
+  assert.equal(await includeCatalog(repeated, current), catalog);
+});
 
 test("URP GetMainLight really binds after the public lighting include edit", async (t) => {
   const repo = path.resolve(fileURLToPath(import.meta.url), "../../../..");

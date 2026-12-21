@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import { includeEditSite, includedDeclaration, keepsIncludeBehavior, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
 import type { Position, QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
@@ -32,17 +33,22 @@ const catalogs = new WeakMap<ProjectIndex, Map<string, IncludeDeclaration[]>>();
 const packageOf = (id: string) => /^Packages\/[^/]+/.exec(id)?.[0];
 const publicLibrary = (id: string) => /^Packages\/[^/]+\/ShaderLibrary\//.test(id);
 
-function catalog(index: ProjectIndex): Map<string, IncludeDeclaration[]> {
+/** Populate the worker's derived lookup before publishing a snapshot, without serializing it. */
+export async function includeCatalog(index: ProjectIndex, current: () => boolean): Promise<Map<string, IncludeDeclaration[]> | null> {
   const cached = catalogs.get(index);
   if (cached) return cached;
   const names = new Map<string, Map<string, IncludeDeclaration>>();
-  for (const unit of index.units) {
+  for (const [i, unit] of index.units.entries()) {
+    if (i && i % 16 === 0) await setImmediate();
+    if (!current()) return null;
     for (const [fileId, rows] of unit.files) {
       if (!isShaderHeader(fileId)) continue;
       for (const { name, kind } of rows) {
         if (kind === "keyword") continue;
         const declarations = names.get(name) ?? new Map<string, IncludeDeclaration>();
-        declarations.set(`${fileId}:${kind}`, { fileId, kind });
+        const key = `${fileId}:${kind}`;
+        if (declarations.has(key)) continue;
+        declarations.set(key, { fileId, kind });
         names.set(name, declarations);
       }
     }
@@ -118,7 +124,8 @@ export async function autoInclude(index: ProjectIndex, project: UnityProject, pl
     maxRounds: Infinity,
   });
   const file = new SourceFile(fileId, overlay);
-  const known = catalog(index);
+  const known = await includeCatalog(index, current);
+  if (!known || !current()) return [];
   const visible = new Set(query.visibleNames);
   let trials = 0;
   const answers: IncludeSuggestion[] = [];

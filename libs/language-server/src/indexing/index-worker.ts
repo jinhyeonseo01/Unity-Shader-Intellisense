@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { parentPort, workerData } from "node:worker_threads";
 import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
+import { includeCatalog } from "./auto-include";
 import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
 import { indexSummary, runIndexJob } from "./index-job";
 import { searchIndex } from "./index-search";
@@ -53,6 +54,7 @@ async function prepare(build: IndexBuild): Promise<void> {
       last = now;
       send({ type: "progress", id, progress: { state: recovering ? "recovering" : "indexing", done, total } });
     }) : null;
+    if (index && job.project.autoInclude !== false && current()) await includeCatalog(index, current);
     if (cache && index && await canStore(build, current)) {
       try {
         await stageIndexCache(cache.temporary, identity, index);
