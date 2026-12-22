@@ -27,6 +27,7 @@ import { SourceFile } from "../text/source-file";
 import { PackageUnits, autoHostAmong, isWholeFileProgram, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
 import { passKey, shaderLineOwners, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
+import { createIncludeResolver } from "../preprocess/include-resolver";
 import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
 import { addUsage, workspaceCacheBudget, type CacheUsage } from "../unit/analysis-cache";
 import { completionsAt, type CompletionItem } from "./completion";
@@ -34,8 +35,9 @@ import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
 import {
-  branchAt, branchCondition, branchKeywords, conditionalBranches, directiveOutline, hasBody, lineIsInactive, unitPassName, unitShader, withKeywords,
-  type Branch,
+  branchAt, branchCondition, branchKeywords, conditionNameAt, conditionalBranches, definitionExcerpt, directiveOutline, hasBody, lineIsInactive, macroDefinitions,
+  skippedIncludes, undefinedNames, unitPassName, unitShader, withKeywords,
+  type Branch, type MacroDefinition, type ReachableFile,
 } from "./cursor-profile";
 import { directiveAt, directiveCompletions } from "./directive-completion";
 import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
@@ -97,6 +99,11 @@ export type LanguageServiceHost = ProjectHost & {
   /** Resolves once `exists` and `declarations` answer from loaded data. */
   ready(): Promise<void>;
 };
+
+// What the skipped includes of a pass lead to, read to find a macro's #define.
+const MAX_SKIPPED_FILES = 64;
+
+const unitFiles = ({ unit }: UnitServices): ReachableFile[] => [...unit.result.files.values()].map((file) => ({ file, gates: [] }));
 
 export class LanguageService {
   private readonly host: LanguageServiceHost;
@@ -189,7 +196,44 @@ export class LanguageService {
       const entry = this.entryOf(unit, fileId, offset);
       if (entry.length) return entry;
     }
-    return this.positions(unit, found);
+    if (found.length) return this.positions(unit, found);
+    return (await this.skippedDefinitions(unit, fileId, offset, current)).map((definition) => this.definedAt(definition));
+  }
+
+  /** Where the macro a conditional names at the offset would be defined, for one that is not: the nearest file with a #define of it. */
+  private async skippedDefinitions(unit: UnitServices, fileId: string, offset: number, current: () => boolean): Promise<MacroDefinition[]> {
+    const name = conditionNameAt(unit.unit.result.files.get(fileId)!, offset);
+    if (name === null || unit.unit.result.finalMacros.has(name)) return [];
+    const read = unitFiles(unit);
+    const found = macroDefinitions(name, read);
+    const all = found.length ? found : macroDefinitions(name, await this.withSkippedFiles(unit, read, current));
+    return current() ? all.filter(({ file }) => file === all[0].file) : [];
+  }
+
+  private definedAt({ file, start }: MacroDefinition): FileLocation {
+    const name = /^\w+/.exec(file.text.slice(start))?.[0] ?? "";
+    return { fileId: file.fileId, ...file.positionOf(start), length: name.length };
+  }
+
+  /** The unit's files and, nearest first, those its skipped includes would add. */
+  private async withSkippedFiles(unit: UnitServices, read: readonly ReachableFile[], current: () => boolean): Promise<ReachableFile[]> {
+    await this.host.ready();
+    const resolve = createIncludeResolver({ exists: (id) => this.documents.has(id) || this.host.exists(id) });
+    const files = [...read];
+    const known = new Set(read.map(({ file }) => file.fileId));
+    // The loop visits the files it adds.
+    for (const from of files) {
+      for (const { literal, gates } of skippedIncludes(unit, from)) {
+        const target = resolve(literal, from.file.fileId);
+        if (target === null || known.has(target)) continue;
+        if (known.size >= read.length + MAX_SKIPPED_FILES) return files;
+        known.add(target);
+        const file = await this.analyzer.sourceFile(target);
+        if (!current()) return files;
+        if (file) files.push({ file, gates });
+      }
+    }
+    return files;
   }
 
   /** Every declaration of the name, also in branches the profile skips (`UnitServices.declarations`). */
@@ -310,6 +354,8 @@ export class LanguageService {
     if (h) return { ...h, location: h.location ? this.position(unit, h.location) : null,
       ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}),
       ...(keywords?.length ? { activationKeywords: keywords } : {}) };
+    const definitions = await this.skippedDefinitions(unit, fileId, offset, current);
+    if (definitions.length) return { title: definitionExcerpt(definitions), titleTypes: [], kind: "macro", type: null, location: this.definedAt(definitions[0]) };
     return condition ? { title: condition, titleTypes: [], kind: "condition", location: null, type: null } : null;
   }
 
@@ -395,7 +441,10 @@ export class LanguageService {
       const { parent } = branch;
       return parent && lineIsInactive(unit, file.fileId, parent.line + 1) ? this.keywordsFor(parent, unit, file, profile, current) : null;
     };
-    for await (const keywords of branchKeywords(unit, branch, profile.keywords, outer)) {
+    const read = unitFiles(unit);
+    const files = undefinedNames(unit, branch, read).length ? await this.withSkippedFiles(unit, read, current) : read;
+    if (!current()) return null;
+    for await (const keywords of branchKeywords(unit, branch, files, profile.keywords, outer)) {
       const tried = keywords.join(" ");
       let compiled = trials.compiled.get(tried);
       if (!compiled) {

@@ -45,6 +45,8 @@ import {
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
   SET_PREVIEW_REQUEST,
+  SHADER_FILES_NOTIFICATION,
+  SHADER_FILES_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
   VARIANT_CHECK_NOTIFICATION,
@@ -72,6 +74,7 @@ import {
   type SetPreviewParams,
   type SetPreviewResult,
   type ShaderContext,
+  type ShaderFileList,
   type SkippedBranch,
   type SkippedBranchesParams,
   type SkippedBranchParams,
@@ -97,31 +100,23 @@ import { VariantChecks, variantSetting } from "./variant-checks";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
-import { isProjectIndexFile, isSourceFile, normalizedSource, SOURCE_EXTENSIONS, withoutByteOrderMark } from "./project/project-files";
+import { isProjectIndexFile, isSourceFile, normalizedSource, withoutByteOrderMark } from "./project/project-files";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
+import { shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
+import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
 const connection = createConnection(ProposedFeatures.all);
 // The open documents, kept equal to the editor's buffers by incremental edits.
 const documents = new TextDocuments(TextDocument);
 
-// The files whose change can change a project: its version, what it asks for,
-// what Unity resolved, the packages Unity unpacks after a fresh clone, and the
-// assets its rendering environment is read from. Unity writes many other
-// assets, so a change to an asset counts only if a project read it.
-const PROJECT_FILES = [
-  "**/ProjectSettings/ProjectVersion.txt",
-  "**/Packages/manifest.json",
-  "**/Packages/packages-lock.json",
-  "**/Library/PackageCache/*/package.json",
-  "**/*.asset",
-];
-
 let capabilities: ClientCapabilities = {};
+const watchesFiles = () => capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
+const watchedFolders = new WatchedFolders();
 let workspaceFolders: string[] = [];
 // Read when first asked for, and again after a change; Unity rewrites many
 // files at once when it resolves packages, and this reads them once after.
@@ -135,6 +130,7 @@ let reportsSearchScope = false;
 let analysisGeneration = 0;
 let reportsPreview = false;
 let reportsVariantChecks = false;
+let reportsShaderFiles = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
 // It outlives the analyses: reading the projects again keeps what the user previews.
@@ -209,6 +205,7 @@ async function readProjects(): Promise<UnityProject[]> {
     findUnityProjects(workspaceFolders).map(async (root) => readUnityProject(root, await projectOptions(root), host)),
   );
   for (const { root, rendering } of read) {
+    if (watchesFiles()) watchedFolders.add(root);
     if (!rendering.notice) continue;
     const why = rendering.notice.reason === "binary" ? "is not text-serialized (Asset Serialization is not Force Text)" : "names an asset that is not there";
     const instead = rendering.source === "preset" ? "URP's PC template settings" : "no URP keywords";
@@ -283,7 +280,12 @@ function projectsChanged(): void {
   for (const projectRoot of reportedRoots) reportIndexStatus({ projectRoot, state: "off", done: 0, total: null });
   views?.projectsChanged();
   variantChecks.contextChanged(null);
+  shaderFilesChanged();
   startBackgroundIndex();
+}
+
+function shaderFilesChanged(): void {
+  if (reportsShaderFiles) void connection.sendNotification(SHADER_FILES_NOTIFICATION);
 }
 
 // Whether a project as last read took its rendering environment from one of
@@ -360,6 +362,7 @@ connection.onInitialize((params) => {
   reportsIndexStatus = initialization?.indexStatus === true;
   reportsPreview = initialization?.preview !== undefined;
   reportsVariantChecks = initialization?.variantChecks === true;
+  reportsShaderFiles = initialization?.shaderFiles === true;
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -401,12 +404,7 @@ connection.onInitialize((params) => {
 });
 
 connection.onInitialized(() => {
-  if (capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration) {
-    void connection.client.register(DidChangeWatchedFilesNotification.type, {
-      watchers: [...PROJECT_FILES, `**/*.{${SOURCE_EXTENSIONS.join(",")},cs,mat,shadergraph}`,
-        "**/*.{shader,shadergraph,mat}.meta"].map((globPattern) => ({ globPattern })),
-    });
-  }
+  if (watchesFiles()) void connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
@@ -429,13 +427,16 @@ connection.onShutdown(() => {
 // A change on disk to a shader source reaches the analyses that read it; a
 // change to any other watched file is a project change, but for assets no
 // project read.
-connection.onDidChangeWatchedFiles(async ({ changes }) => {
+async function filesChanged(changes: FileEvent[]): Promise<void> {
+  if (!changes.length) return;
   const others = changes.filter((change) => !isProjectIndexFile(change.uri));
   const assets = others.filter((change) => change.uri.endsWith(".asset"));
   if (assets.length < others.length || (assets.length > 0 && (await readByProjects(assets)))) {
     projectsChanged();
     return;
   }
+  // Open documents too: a file can be deleted while the editor shows it.
+  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
   if (sources.length) whenAnalyzed((built) => {
     sources.forEach((change) => built.fileChanged(change.uri));
@@ -447,6 +448,11 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
   for (const change of sources) {
     if (isSourceFile(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
   }
+}
+connection.onDidChangeWatchedFiles(async ({ changes }) => {
+  // Two watchers can tell of the same file.
+  const files = new Map(changes.filter(({ uri }) => isWatchedFile(uri)).map((change) => [`${change.type} ${change.uri}`, change]));
+  await Promise.all([filesChanged([...files.values()]), watchedFolders.filesOf(changes).then(filesChanged)]);
 });
 // Whichever setting changed: the projects are read again, and every view is sent again.
 connection.onDidChangeConfiguration(projectsChanged);
@@ -575,6 +581,8 @@ connection.languages.callHierarchy.onOutgoingCalls(async ({ item }, token) =>
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
+connection.onRequest(SHADER_FILES_REQUEST, async (): Promise<ShaderFileList[]> =>
+  Promise.all((await currentProjects()).map((project) => shaderFiles(project, process.platform))));
 connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, token) =>
   answerSearch(token, (built, signal, current) => projectMaterial(built, params, signal, current)));
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>

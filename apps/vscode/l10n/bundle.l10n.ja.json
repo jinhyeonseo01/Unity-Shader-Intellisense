@@ -294,5 +294,11 @@
   "one at a time": "1 つだけ選択",
   "in use": "使用中",
   "{0} on": "{0} 件オン",
-  "{0}, changed": "{0}、変更あり"
+  "{0}, changed": "{0}、変更あり",
+  "could not be read": "読み取れませんでした",
+  "read-only": "読み取り専用",
+  "the editor's copy": "エディター内のコピー",
+  "outside the project": "プロジェクトの外",
+  "The project has no shader files.": "プロジェクトにシェーダーファイルがありません。",
+  "Only the files of a Unity project are listed here.": "ここには Unity プロジェクトのファイルだけが表示されます。"
 }

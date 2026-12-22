@@ -14,9 +14,9 @@
 //     option, as Unity picks a variant (`multi_compile A B` -> A,
 //     `multi_compile A` -> A, `shader_feature A` = `_ A` -> off): the default
 //     variant is one Unity builds
-//   - every pragma-declared keyword (including dynamic_branch) gets
-//     <KEYWORD>_KEYWORD_DECLARED; `use_dxc`, `enable_cbuffer`, `require` and
-//     `instancing_options` add the defines Unity adds for them
+//   - every pragma-declared keyword gets <KEYWORD>_KEYWORD_DECLARED, whose
+//     value tells dynamic_branch from the others; `use_dxc`, `enable_cbuffer`,
+//     `require` and `instancing_options` add the defines Unity adds for them
 
 import { SourceFile } from "../text/source-file";
 import { UNITY_MEASURED_DEFINES } from "./unity-defines.generated";
@@ -218,6 +218,8 @@ export const SHADER_TARGET_DEFINES: ReadonlySet<string> = new Set(["SHADER_TARGE
   ...Object.values(MEASURED.platforms).flatMap(({ targets }) => Object.values(targets).flatMap((defines) => Object.keys(defines ?? {})))]);
 
 const KEYWORD_DECLARED_VALUE = MEASURED.keywordDeclaredValue ?? "1";
+/** That of a dynamic_branch keyword: KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING. */
+const DYNAMIC_KEYWORD_DECLARED_VALUE = "(1 << 1)";
 
 function targetDefines(platform: MeasuredPlatform, shaderTarget: number): DefineMap {
   const keys = Object.keys(platform.targets).map(Number).filter((t) => platform.targets[String(t)]).sort((a, b) => a - b);
@@ -589,11 +591,13 @@ export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interrupti
       if (value === null) delete predefined[define];
       else predefined[define] = value;
     }
-    for (const keyword of [...facts.declaredKeywords, ...facts.dynamicKeywords]) {
+    for (const keyword of facts.declaredKeywords) {
       const stages = facts.stageKeywords.get(keyword);
       if (stages && !stages.has(input.stage)) continue;
       predefined[`${keyword}_KEYWORD_DECLARED`] = KEYWORD_DECLARED_VALUE;
     }
+    // One dynamic_branch pragma decides, whatever else declares the keyword and whichever stage it names (measured with Unity).
+    for (const keyword of facts.dynamicKeywords) predefined[`${keyword}_KEYWORD_DECLARED`] = DYNAMIC_KEYWORD_DECLARED_VALUE;
     for (const keyword of effectiveKeywords(facts, input.keywords)) {
       const declared = facts.declaredKeywords.has(keyword) || IMPLICIT_KEYWORD_SET.has(keyword);
       if (declared && !facts.dynamicKeywords.has(keyword)) predefined[keyword] = "1";

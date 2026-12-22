@@ -15,7 +15,7 @@ Los archivos de la página Shaders son de solo lectura, pero todo lo necesario p
 
 Pasa el puntero sobre una función, struct, macro o variable para ver su firma (o el cuerpo de la macro), su tipo y el archivo y la línea donde está definida.
 
-El comentario escrito justo encima de la declaración se muestra bajo la firma. En los espacios de trabajo, una función con sobrecargas indica cuántas tiene; el `+` al pie de la información las lista todas y `−` vuelve a plegarlas.
+El comentario escrito justo encima de la declaración se muestra bajo la firma. En los espacios de trabajo, una función con sobrecargas indica cuántas tiene; el `+` al pie de la información las lista todas y `−` vuelve a plegarlas. En los espacios de trabajo, una macro que un `#if` comprueba pero que no está definida con las palabras clave actuales muestra su `#define` y las condiciones que lo rodean.
 
 Un nombre dentro del cuerpo de un `#define` se resuelve donde se expande la macro. Si el shader actual nunca expande esa macro, el nombre sigue enlazado: con la declaración que tiene al final del código compilado, y la información indica que la macro no se expande. Ir a la definición lleva a donde está escrito el nombre: un parámetro usado en el cuerpo de una macro lleva a su declaración en ese cuerpo, y un nombre que escribe una macro lleva al texto de la macro, no a la línea que la expande.
 

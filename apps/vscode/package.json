@@ -285,6 +285,21 @@
         "command": "unityShader.retryIndex",
         "title": "%unityShader.retryIndex.title%",
         "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.files.openToSide",
+        "title": "%unityShader.files.openToSide.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.files.copyIncludePath",
+        "title": "%unityShader.files.copyIncludePath.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.files.reveal",
+        "title": "%unityShader.files.reveal.title%",
+        "category": "%unityShader.category%"
       }
     ],
     "keybindings": [
@@ -301,6 +316,13 @@
         "when": "editorTextFocus && editorLangId == shaderlab || editorTextFocus && editorLangId == hlsl"
       }
     ],
+    "viewsWelcome": [
+      {
+        "view": "unityShader.files",
+        "contents": "%unityShader.views.files.welcome%",
+        "when": "workbenchState == empty"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {
@@ -313,17 +335,25 @@
     "views": {
       "unityShader": [
         {
+          "id": "unityShader.files",
+          "name": "%unityShader.views.files%",
+          "contextualTitle": "Unity Shader",
+          "initialSize": 20
+        },
+        {
           "id": "unityShader.shader",
           "name": "%unityShader.views.shader%",
           "contextualTitle": "Unity Shader",
-          "type": "webview"
+          "type": "webview",
+          "initialSize": 40
         },
         {
           "id": "unityShader.resources",
           "name": "%unityShader.views.resources%",
           "contextualTitle": "Unity Shader",
           "type": "webview",
-          "visibility": "collapsed"
+          "visibility": "collapsed",
+          "initialSize": 1
         }
       ]
     },
@@ -364,6 +394,35 @@
         {
           "command": "unityShader.savePreset",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.files.openToSide",
+          "when": "false"
+        },
+        {
+          "command": "unityShader.files.copyIncludePath",
+          "when": "false"
+        },
+        {
+          "command": "unityShader.files.reveal",
+          "when": "false"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "unityShader.files.openToSide",
+          "when": "view == unityShader.files && viewItem == file",
+          "group": "navigation@1"
+        },
+        {
+          "command": "unityShader.files.reveal",
+          "when": "view == unityShader.files && viewItem =~ /^(file|folder)$/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "unityShader.files.copyIncludePath",
+          "when": "view == unityShader.files && viewItem == file",
+          "group": "5_copy@1"
         }
       ],
       "view/title": [

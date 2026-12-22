@@ -348,6 +348,33 @@ export type HostChoices = {
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 
+/**
+ * Request: the shader files of each project and folder of the workspace, as
+ * `ShaderFileList[]`. Answering starts no index and waits for none.
+ */
+export const SHADER_FILES_REQUEST = "unityShader/shaderFiles";
+/** Notification: a shader file was created or deleted, or the projects changed: the lists are out of date. */
+export const SHADER_FILES_NOTIFICATION = "unityShader/shaderFilesChanged";
+/** `roots` is null for a folder outside a project, which is not read as a whole. */
+export type ShaderFileList = { projectRoot: string; roots: ShaderFileRoot[] | null };
+/** A folder file ids start at. One without a shader file is left out. */
+export type ShaderFileRoot = {
+  /** `Assets`, `Packages/<name>` or `<BUILTIN>`. */
+  id: string;
+  /** packages: embedded and local ones; packageCache: those Unity keeps; builtin: the editor's CGIncludes. */
+  kind: "assets" | "packages" | "packageCache" | "builtin";
+  path: string;
+  /** The version in the package's package.json. */
+  version: string | null;
+  /** A package that is not in the project's folder for its kind: a local one, or one read from the editor's own copy. */
+  elsewhere: boolean;
+  readOnly: boolean;
+  /** Paths below the folder, with `/`. */
+  files: string[];
+  /** Folders that could not be read; an empty path is the folder itself. */
+  unreadable: string[];
+};
+
 /** Request: inspect a fresh index of one Unity project, by absolute project root. */
 export const PROJECT_INDEX_REQUEST = "unityShader/projectIndex";
 
@@ -522,6 +549,8 @@ export type ServerInitialization = {
   searchScope?: boolean;
   /** Asks for `VARIANT_CHECK_NOTIFICATION`. */
   variantChecks?: boolean;
+  /** Asks for `SHADER_FILES_NOTIFICATION`. */
+  shaderFiles?: boolean;
   /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
   preview?: PreviewState;
 };

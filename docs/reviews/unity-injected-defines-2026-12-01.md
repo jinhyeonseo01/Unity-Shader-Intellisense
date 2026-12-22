@@ -197,6 +197,7 @@ Metal과 GLCore는 타깃 5.0 패스가 버텍스 프로그램을 돌려주지 �
 ## 키워드 선언과 단축 지시문
 
 - 선언된 키워드마다 `<KW>_KEYWORD_DECLARED` = `(1 << 0)`이 붙는다. 묵시적 XR 키워드는 예외다.
+- `dynamic_branch*`로 선언한 키워드는 `(1 << 1)`이다(2026-12-22, Unity 6000.7.1f1, `PreprocessVariant`, d3d11 정점·프래그먼트). `multi_compile`이나 `shader_feature`로도 선언하면 순서와 관계없이 `(1 << 1)`이고 이름은 `#define`되지 않는다. `dynamic_branch_local_fragment`도 두 스테이지에 모두 붙는다.
 - 단축 지시문이 선언하는 키워드는 `ShaderData.Pass` 키워드 목록에서 읽었다.
 
 | 지시문 | 키워드 |
