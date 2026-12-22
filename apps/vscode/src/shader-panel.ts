@@ -19,7 +19,8 @@ import type { ContextModel } from "./shader-context";
 import { AUTOMATIC, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml, type StatusLine } from "./shader-panel-html";
 import { SHOW_VARIANT_REPORT, variantLimit } from "./variant-report";
 
-const SOURCE = "unity-shader";
+// The analyzer's diagnostics, and those of Unity's compiler.
+const SOURCES = ["unity-shader", "unity"];
 const ADVANCED_KEY = "unityShader.advancedKeywords";
 
 export class ShaderPanel extends FormView {
@@ -206,11 +207,11 @@ export class ShaderPanel extends FormView {
       .map((scope) => ({ kind: "revert", projectRoot, shader: scope === "project" ? null : shader, environment: inScope(scope) })));
   }
 
-  /** The analyzer's problems in the pass, only once they are those of the current text. */
+  /** The analyzer's and Unity's problems in the pass, only once they are those of the current text. */
   private problems({ passLines }: ShaderContext, uri: string): StatusLine {
     const action = "problems";
     if (!this.model.checked(uri)) return { action, kind: "busy", label: l10n.t("Checking for problems") };
-    const found = languages.getDiagnostics(Uri.parse(uri)).filter(({ source, range, severity }) => source === SOURCE && severity <= DiagnosticSeverity.Information
+    const found = languages.getDiagnostics(Uri.parse(uri)).filter(({ source = "", range, severity }) => SOURCES.includes(source) && severity <= DiagnosticSeverity.Information
       && (!passLines || (range.start.line >= passLines[0] && range.start.line <= passLines[1])));
     const count = (severity: DiagnosticSeverity) => found.filter((diagnostic) => diagnostic.severity === severity).length;
     const errors = count(DiagnosticSeverity.Error);

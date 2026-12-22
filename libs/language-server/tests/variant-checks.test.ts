@@ -63,7 +63,7 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
     status: ({ state }, previous) => { if (state !== previous) checks.indexChanged(); },
   });
   const checks = new VariantChecks(async () => analyses, {
-    found: (uris) => void views.variantsChanged(uris),
+    found: (uris) => void views.foundElsewhere(uris),
     status: (check) => {
       states.push(check);
       if (check.state !== "checking") return;

@@ -14,7 +14,7 @@ namespace Clerin.ShaderIntelliSense
         const string LastSentKey = "Clerin.ShaderIntelliSense.LastSent";
         const string LastFailureKey = "Clerin.ShaderIntelliSense.LastSendFailure";
 
-        static readonly StateFile[] Files = { new EditorState() };
+        static readonly StateFile[] Files = { new EditorState(), new CompileMessages() };
         static double next;
         static bool sending = true;
 

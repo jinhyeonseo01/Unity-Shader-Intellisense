@@ -97,6 +97,7 @@ import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
+import { UnityMessages } from "./unity-messages";
 import { VariantChecks, variantSetting } from "./variant-checks";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
@@ -150,10 +151,17 @@ const preview = new PreviewStore(process.platform, (reach, dropped) => {
 });
 // It outlives the analyses too: Unity goes on while the projects are read again.
 const unity = new UnityBridge(process.platform, {
-  changed: (projectRoot) => preview.unityChanged(projectRoot),
+  changed: (projectRoot, files) => {
+    if (files.includes("compile-messages")) void currentAnalyses().then((built) => placeUnityMessages(built, projectRoot), () => undefined);
+    if (files.some((name) => name !== "compile-messages")) preview.unityChanged(projectRoot);
+  },
   connected: (state) => {
     if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
   },
+});
+const unityMessages = new UnityMessages(process.platform, {
+  changed: (uris) => void views?.foundElsewhere(uris),
+  log: (line) => connection.console.info(line),
 });
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
@@ -162,7 +170,7 @@ const VIEW_DELAY_MS = 300;
 // Checks under other keywords, with the setting `background`, start after this.
 const VARIANT_DELAY_MS = 1500;
 const variantChecks = new VariantChecks(currentAnalyses, {
-  found: (uris) => void views?.variantsChanged(uris),
+  found: (uris) => void views?.foundElsewhere(uris),
   status: (check) => {
     if (reportsVariantChecks) void connection.sendNotification(VARIANT_CHECK_NOTIFICATION, check);
   },
@@ -262,8 +270,10 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
         error: (message) => connection.console.error(message),
       }, preview);
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
-      if (analyses === building) built.startIndexing();
-      else built.dispose();
+      if (analyses === building) {
+        built.startIndexing();
+        for (const { root } of list) placeUnityMessages(built, root);
+      } else built.dispose();
       return built;
     });
     analyses = building;
@@ -272,6 +282,21 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
     });
   }
   return analyses;
+}
+
+function placeUnityMessages(built: ProjectAnalyses, root: string): void {
+  void unityMessages.update(root, built.indexScope(root)?.files, unity.compileMessages(root));
+}
+
+/** A file changed on disk, which can be the one a message of Unity is about. */
+function placeUnityMessagesOf(uri: string): void {
+  void analyses?.then((built) => {
+    for (const { root, files } of built.indexScopes()) {
+      const told = unity.compileMessages(root);
+      const fileId = told && files.fileIdOf(fileURLToPath(uri));
+      if (fileId && unityMessages.concerns(told, fileId)) placeUnityMessages(built, root);
+    }
+  }, () => undefined);
 }
 
 function startBackgroundIndex(): void {
@@ -392,7 +417,8 @@ connection.onInitialize((params) => {
       error: (message) => connection.console.error(message),
     },
     { fileView: drawsSkipped, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting,
-      variants: (uri, shown, unresolved, open) => variantChecks.diagnostics(uri, shown, unresolved, open) },
+      variants: (uri, shown, unresolved, open) => variantChecks.diagnostics(uri, shown, unresolved, open),
+      unity: (uri, diagnostics, text) => unityMessages.merged(uri, diagnostics, text) },
   );
   return {
     capabilities: {
@@ -451,6 +477,7 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
   // Open documents too: a file can be deleted while the editor shows it.
   if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
+  for (const { uri } of changes) if (isSourceFile(uri)) placeUnityMessagesOf(uri);
   if (sources.length) whenAnalyzed((built) => {
     sources.forEach((change) => built.fileChanged(change.uri));
     // A material or its .meta can turn on other keywords.
@@ -500,7 +527,10 @@ documents.onDidClose(({ document }) => {
 });
 documents.onDidSave(({ document }) => {
   void analyses?.then((built) => built.documentSaved(document.uri), () => undefined);
-  if (isSourceFile(document.uri)) variantChecks.saved(document.uri);
+  if (!isSourceFile(document.uri)) return;
+  variantChecks.saved(document.uri);
+  // Not every client watches files.
+  if (!watchesFiles()) placeUnityMessagesOf(document.uri);
 });
 
 connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {

@@ -5,6 +5,7 @@
 //
 // It is not part of `pnpm verify`, since it needs Unity.
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -44,6 +45,7 @@ try {
   console.log(`     Unity ${await session.step("Ready")}`);
   await bridge.follow([asRead]);
   await checkOpening();
+  await checkCompileMessages();
   await checkSession();
 } finally {
   await session.quit();
@@ -89,6 +91,64 @@ async function checkOpening() {
   check("the report says why", /Last failure: There is no VS Code at .*gone/.test(report), true);
   await session.step("SetVsCode", "");
   console.log((await session.step("DiagnosticsReport")).trimEnd().replace(/^/gm, "     "));
+}
+
+async function checkCompileMessages() {
+  const folder = path.join(project, "Assets", "Broken 폴더");
+  fs.mkdirSync(folder, { recursive: true });
+  const header = path.join(folder, "Bad.hlsl");
+  const broken = "float Bad()\n{\n    return missingInHeader;\n}\n";
+  fs.writeFileSync(header, broken);
+  fs.writeFileSync(path.join(folder, "H.shader"), `Shader "Broken/H"
+{
+    SubShader
+    {
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Bad.hlsl"
+            float4 vert(float4 p : POSITION) : SV_Position { return p; }
+            float4 frag() : SV_Target { return Bad(); }
+            ENDHLSL
+        }
+    }
+}
+`);
+  fs.writeFileSync(path.join(folder, "P.shader"), fs.readFileSync(path.join(folder, "H.shader"), "utf8").replace("Broken/H", "Broken/P").replace("Bad();", "1;")
+    .replace('#include "Bad.hlsl"', '#define uint missingInPackage\n#include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"'));
+  fs.writeFileSync(path.join(folder, "Lab.shader"), `Shader "Broken/Lab"\n{\n    SubShader { Nonsense }\n}\n`);
+  fs.writeFileSync(path.join(folder, "K.compute"), "#pragma kernel Main\nRWTexture2D<float4> Result;\n[numthreads(8,8,1)]\nvoid Main(uint3 id : SV_DispatchThreadID)\n{\n    Result[id.xy] = missingInKernel;\n}\n");
+  const told = () => bridge.compileMessages(project) ?? { messages: [], sources: [] };
+  const at = (file) => told().messages.filter((message) => message.file === `Assets/Broken 폴더/${file}`);
+  await session.step("Refresh");
+  // A new scene unloads what it does not use, which ends the compiling of a compute shader.
+  check("an error of a compute shader is told", await until(() => at("K.compute")[0]?.line, 30_000), 6);
+  await session.step("Draw", "Assets/Broken 폴더/H.shader");
+  const inHeader = await until(() => at("Bad.hlsl").find(({ message }) => message.includes("missingInHeader")));
+  check("an error in a header is told with its shader", inHeader && [inHeader.shader, inHeader.line, inHeader.severity, /Pass/.test(inHeader.details), inHeader.platforms.length > 0],
+    ["Assets/Broken 폴더/H.shader", 3, "Error", true, true]);
+  check("an error comes once", at("Bad.hlsl").filter(({ message }) => message === inHeader?.message).length, 1);
+  check("the compiled text is told", told().sources.find(({ file }) => file === "Assets/Broken 폴더/Bad.hlsl")?.sha256, createHash("sha256").update(broken).digest("hex"));
+  await session.step("Draw", "Assets/Broken 폴더/P.shader");
+  const ofPackage = () => told().messages.find(({ shader }) => shader === "Assets/Broken 폴더/P.shader")?.file;
+  check("an error in a package is told of its asset", (await until(ofPackage))?.startsWith("Packages/com.unity.render-pipelines.core/ShaderLibrary/") || ofPackage(), true);
+  check("the text of the package is told", told().sources.some(({ file, sha256 }) => file === ofPackage() && sha256.length === 64), true);
+  check("an error of ShaderLab is told", await until(() => at("Lab.shader").map(({ line, severity }) => [line, severity])[0]), [3, "Error"]);
+
+  fs.writeFileSync(header, broken.replace("missingInHeader", "1"));
+  await delay(500);
+  check("a change that Unity has not read keeps what was compiled", told().sources.find(({ file }) => file === "Assets/Broken 폴더/Bad.hlsl")?.sha256, createHash("sha256").update(broken).digest("hex"));
+  await session.step("Refresh");
+  await session.step("Draw", "Assets/Broken 폴더/H.shader");
+  check("the errors go when the file is right", await until(() => at("Bad.hlsl").length === 0), true);
+  fs.rmSync(folder, { recursive: true });
+  fs.rmSync(`${folder}.meta`, { force: true });
+  await session.step("Refresh");
+  check("the errors go with their files", await until(() => told().messages.every(({ file }) => !file.startsWith("Assets/Broken 폴더/"))), true);
+  const others = told().messages.slice(0, 3);
+  if (others.length) console.log(`     also told: ${JSON.stringify(others).slice(0, 600)}`);
 }
 
 async function checkSession() {

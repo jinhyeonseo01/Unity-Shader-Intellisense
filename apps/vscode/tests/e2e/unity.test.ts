@@ -1,9 +1,10 @@
 // What the files of the Unity package make the editor show. The tests write
 // them as Unity would, with this process as the running editor.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import * as vscode from "vscode";
 import { projectFile, workspaceFolder, writeText } from "./extension";
-import { test } from "./harness";
+import { test, waitFor } from "./harness";
 import { openShader, projectOf, waitForSidebar } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
@@ -44,4 +45,33 @@ test("the project tells whether Unity is connected", async () => {
     await waitForSidebar((shown) => /Not connected to Unity/.test(projectOf(shown, root())), "the sidebar tells that Unity is closed");
   });
   assert.ok((await vscode.commands.getCommands()).includes("unityShader.connectUnity"));
+});
+
+test("errors of Unity's compiler are shown in their file, open or not, until it changes", async () => {
+  const file = projectFile("Assets", "Shaders", "Compiled.hlsl");
+  const text = "float compiled()\n{\n    return 1;\n}\n";
+  const ofUnity = () => vscode.languages.getDiagnostics(file).filter(({ source }) => source === "unity");
+  await writeText(file, text);
+  try {
+    await withUnity(async () => {
+      const sha256 = createHash("sha256").update(text).digest("hex");
+      await tell("compile-messages", { ...SESSION, sources: [{ file: "Assets/Shaders/Compiled.hlsl", sha256 }], messages: [{
+        shader: "Assets/Shaders/Features.shader", file: "Assets/Shaders/Compiled.hlsl", line: 3, severity: "Error",
+        message: "'compiled': too simple", details: "Pass: Lit", platforms: ["D3D12"],
+      }] });
+      const [shown] = await waitFor(async () => ofUnity(), (found) => found.length === 1, "the closed file has the error");
+      assert.equal(shown.message, "'compiled': too simple\nAssets/Shaders/Features.shader Pass: Lit (D3D12)");
+      assert.deepEqual([shown.range.start.line, shown.range.start.character, shown.severity], [2, 4, vscode.DiagnosticSeverity.Error]);
+
+      const document = await vscode.workspace.openTextDocument(file);
+      const editor = await vscode.window.showTextDocument(document);
+      await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), "// above\n"));
+      await waitFor(async () => ofUnity(), (found) => found[0]?.range.start.line === 3, "the error moves with its line");
+      await document.save();
+      await waitFor(async () => ofUnity(), (found) => found.length === 0, "the error goes when the file is saved");
+    });
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await vscode.workspace.fs.delete(file);
+  }
 });

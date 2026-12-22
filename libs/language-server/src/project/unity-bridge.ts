@@ -12,10 +12,15 @@ export const BRIDGE_PACKAGE = "com.clerin.shader-intellisense";
 /** As in the package's StateFile.cs. */
 const FORMAT = 1;
 const FOLDER = path.join("Library", "ShaderIntelliSense");
-const FILES = ["editor"] as const;
+const FILES = ["editor", "compile-messages"] as const;
 export type BridgeFile = (typeof FILES)[number];
 
 export type UnityEditor = { session: string; bridge: string; unity: string; process: number };
+
+/** `shader`, `file`: assets, but for a file outside the project's, which has only its name. `line`: from 1, or 0 for none. */
+export type CompileMessage = { shader: string; file: string; line: number; severity: "Error" | "Warning"; message: string; details: string; platforms: string[] };
+/** `sources`: the files the messages are about, with the hash of the bytes that were compiled. */
+export type CompileMessages = { messages: CompileMessage[]; sources: { file: string; sha256: string }[] };
 
 /** A file as last read. `stamp`: its time and size, null while it is not there. */
 type Read = { stamp: string | null; content: unknown; missed: boolean };
@@ -53,6 +58,19 @@ function editorOf(content: unknown): UnityEditor | null {
   const { session, bridge, unity, process } = content;
   return typeof session === "string" && typeof bridge === "string" && typeof unity === "string" && typeof process === "number"
     ? { session, bridge, unity, process } : null;
+}
+
+const areStrings = (values: unknown[]): values is string[] => values.every((value) => typeof value === "string");
+const recordsIn = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
+
+function messagesOf(content: Record<string, unknown>): CompileMessages {
+  return {
+    messages: recordsIn(content.messages).flatMap(({ shader, file, line, severity, message, details, platforms }) =>
+      typeof shader === "string" && typeof file === "string" && typeof line === "number" && (severity === "Error" || severity === "Warning")
+        && typeof message === "string" && typeof details === "string" && Array.isArray(platforms) && areStrings(platforms)
+        ? [{ shader, file, line, severity, message, details, platforms }] : []),
+    sources: recordsIn(content.sources).flatMap(({ file, sha256 }) => (typeof file === "string" && typeof sha256 === "string" ? [{ file, sha256 }] : [])),
+  };
 }
 
 export class UnityBridge {
@@ -102,6 +120,12 @@ export class UnityBridge {
     return this.projects.get(pathKey(root, this.platform))?.editor ?? null;
   }
 
+  /** What Unity's compiler said; null while no editor is connected or it has not told. */
+  compileMessages(root: string): CompileMessages | null {
+    const content = this.content(root, "compile-messages");
+    return content && messagesOf(content);
+  }
+
   /** Look now, without waiting for the time. */
   async update(): Promise<void> {
     await this.exclusive(async () => {
@@ -118,6 +142,13 @@ export class UnityBridge {
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.timer);
+  }
+
+  /** A file of the session that goes on. */
+  private content(root: string, name: BridgeFile): Record<string, unknown> | null {
+    const project = this.projects.get(pathKey(root, this.platform));
+    const content = project?.files.get(name)?.content;
+    return project?.editor && isRecord(content) && content.session === project.editor.session && isCurrentFormat(content) ? content : null;
   }
 
   private exclusive(work: () => Promise<void>): Promise<void> {

@@ -48,6 +48,21 @@ public static class BridgeSteps
         return "";
     }
 
+    public static string Refresh() { AssetDatabase.Refresh(); return ""; }
+
+    /// <summary>Draws a cube with the shader, which compiles the variant it needs.</summary>
+    public static string Draw(string path)
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.NewScene(UnityEditor.SceneManagement.NewSceneSetup.EmptyScene);
+        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.GetComponent<Renderer>().sharedMaterial = new Material(AssetDatabase.LoadAssetAtPath<Shader>(path));
+        var camera = new GameObject("Camera").AddComponent<Camera>();
+        camera.transform.position = new Vector3(0, 0, -5);
+        camera.targetTexture = new RenderTexture(64, 64, 24);
+        camera.Render();
+        return "";
+    }
+
     public static string DiagnosticsReport() => (string)TypeCache.GetMethodsWithAttribute<SettingsProviderAttribute>()
         .Single(method => method.DeclaringType.FullName == "Clerin.ShaderIntelliSense.BridgeSettingsPage")
         .DeclaringType.Assembly.GetType("Clerin.ShaderIntelliSense.DiagnosticsReport").GetMethod("Create").Invoke(null, null);

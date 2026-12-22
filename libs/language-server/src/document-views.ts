@@ -37,6 +37,8 @@ export type ViewOptions = {
    * `shown`: the `diagnosticKey`s of its own view; `open`: whether it has one.
    */
   variants?(uri: string, shown: ReadonlySet<string>, unresolved: UnresolvedSeverity, open: boolean): Diagnostic[];
+  /** These with what Unity's compiler said (`UnityMessages`). `text`: the open document's, or null. */
+  unity?(uri: string, diagnostics: Diagnostic[], text: string | null): Diagnostic[];
 };
 
 const samePath = (a: string, b: string) => path.relative(fileURLToPath(a), fileURLToPath(b)) === "";
@@ -82,7 +84,7 @@ export class DocumentViews {
   closed(uri: string): void {
     this.published.delete(uri);
     this.sink.diagnostics({ uri, diagnostics: [] });
-    if (this.options.variants) void this.variantsChanged([uri]);
+    void this.foundElsewhere([uri]);
     this.changed(uri, true);
   }
 
@@ -101,8 +103,8 @@ export class DocumentViews {
     this.schedule();
   }
 
-  /** What the checks under other keywords found in these files changed. */
-  async variantsChanged(uris: readonly string[]): Promise<void> {
+  /** What the checks under other keywords or Unity's compiler found in these files changed. */
+  async foundElsewhere(uris: readonly string[]): Promise<void> {
     for (const uri of uris) {
       // The editor can write the URI of an open document in another way.
       const document = this.documents.get(uri) ?? this.documents.all().find((open) => open.uri.startsWith("file:") && samePath(open.uri, uri));
@@ -112,13 +114,19 @@ export class DocumentViews {
         continue;
       }
       const unresolved = await this.options.unresolved(uri);
-      if (!this.documents.get(uri)) this.sink.diagnostics({ uri, diagnostics: this.options.variants?.(uri, new Set(), unresolved, false) ?? [] });
+      if (!this.documents.get(uri)) this.sink.diagnostics({ uri, diagnostics: this.all(uri, [], new Set(), unresolved, null) });
     }
   }
 
   private publish(uri: string): void {
     const { version, diagnostics, shown, unresolved } = this.published.get(uri)!;
-    this.sink.diagnostics({ uri, version, diagnostics: [...diagnostics, ...this.options.variants?.(uri, shown, unresolved, true) ?? []] });
+    this.sink.diagnostics({ uri, version, diagnostics: this.all(uri, diagnostics, shown, unresolved, this.documents.get(uri)?.getText() ?? null) });
+  }
+
+  private all(uri: string, own: Diagnostic[], shown: ReadonlySet<string>, unresolved: UnresolvedSeverity, text: string | null): Diagnostic[] {
+    const { variants, unity } = this.options;
+    const found = [...own, ...variants?.(uri, shown, unresolved, text !== null) ?? []];
+    return unity?.(uri, found, text) ?? found;
   }
 
   /** Resolves when every change so far has its views sent. */
