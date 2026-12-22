@@ -29,7 +29,7 @@
 ```
 libs/
   engine/            분석 코어(언어 서비스, 프로젝트 모델, 프로필 포함), 테스트, 생성 표, 심볼 설명, 언어 카탈로그
-  language-server/   LSP 어댑터, 스케줄러, 프로젝트 문맥. VS Code 밖 에디터용으로 npm에도 낸다(세 번째 공개)
+  language-server/   LSP 어댑터, 스케줄러, 프로젝트 문맥. VS Code 밖 에디터용으로 npm에도 낸다
   include-graph/     그래프(6a에서 사이트에서 옮긴다)
 apps/
   site/              Astro 페이지, Monaco IDE, 사이트 다국어, 사이트 검사
@@ -95,15 +95,15 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ### 6.2 확장
 
-- **공개 순서와 범위**는 [로드맵의 표](11-ROADMAP.md#공개-순서)를 따른다. 첫 공개 전에는 로컬에서 설치한 VSIX와 시험 프로젝트로 검증한다. 게시 전에는 배포 후보와 같은 커밋에서 확장 설치를 재현하고, 브리지와 독립 서버는 그것을 내는 공개에서 함께 재현한다.
+- **공개**는 6단계 뒤 한 번이다([로드맵](11-ROADMAP.md#공개-순서)). 그 전에는 로컬에서 설치한 VSIX와 시험 프로젝트로 검증한다. 게시 전에는 배포 후보와 같은 커밋에서 확장 설치를 재현하고, 브리지와 독립 서버도 함께 재현한다.
 - **이름**: 표시 이름 "Shader IntelliSense for Unity", 게시자 `clerin`, 확장 ID 예 `clerin.shader-intellisense-for-unity`(12 §1 D3). 게시 전에 Unity 상표 지침과 "IntelliSense" 사용을 확인한다(12 R10).
 - `main`에 태그 `vscode-vX.Y.Z`를 붙이고, 로컬에서 VS Code Marketplace(`@vscode/vsce`)와 Open VSX(`ovsx`, VSCodium·Cursor 등)에 같은 VSIX를 낸다(12 §1 D10, D11). `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
 - 확장은 esbuild로 번들한 뒤 `vsce package --no-dependencies`로 묶는다. pnpm workspace의 `node_modules`를 VSIX에 넣지 않기 위해서다. 하위 폴더의 README 상대 링크가 Marketplace에서 맞는 주소로 바뀌는지는 **확인 필요**(`vsce`의 `--baseContentUrl`).
-- 언어 서버는 VSIX에 묶는다. 독립 실행 패키지는 세 번째 공개의 6e에서 npm에 낸다. Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 6e의 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
-- **브리지**(세 번째 공개): `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
+- 언어 서버는 VSIX에 묶는다. 독립 실행 패키지는 6e에서 npm에 낸다. Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 6e의 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
+- **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
-- **README의 🚧**: 저장소 README(영어와 번역 3개)는 확장이 나온 것처럼 쓰여 있다. 첫 출시 때 🚧 표시(설치 링크, 확장 ID, 최소 VS Code 버전, 스크린샷과 애니메이션, 설정·명령 이름, 확장 개발 명령)를 채우고, "in development" 배지를 Marketplace·Open VSX 배지로 바꾼다. 첫 공개에 들지 않은 기능은 README의 "첫 출시 뒤" 절에 있고, 기능을 낼 때 본문으로 옮긴다. 바뀐 계획이 있으면 README도 같이 고친다.
+- **README의 🚧**: 저장소 README(영어와 번역 3개)는 확장이 나온 것처럼 쓰여 있다. 첫 출시 때 🚧 표시(설치 링크, 확장 ID, 최소 VS Code 버전, 스크린샷과 애니메이션, 설정·명령 이름, 확장 개발 명령)를 채우고, "in development" 배지를 Marketplace·Open VSX 배지로 바꾼다. 바뀐 계획이 있으면 README도 같이 고친다.
 
 ## 7. 라이선스와 배포물
 
