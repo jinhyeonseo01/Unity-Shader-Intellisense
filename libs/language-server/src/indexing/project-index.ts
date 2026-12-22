@@ -16,6 +16,8 @@ export type ProjectIndexUnit = {
   fileId: string;
   pass: PassId | null;
   passName: string | null;
+  /** The profile tokens it was analyzed under. */
+  keywords: string[];
   files: ReadonlyMap<string, readonly UnitDeclaration[]>;
   includes: PreprocessResult["includes"];
   dependencies: ReadonlySet<string>;
@@ -55,7 +57,7 @@ type IndexInput = {
   openDocuments: ReadonlyMap<string, string>;
   host: Pick<LanguageServiceHost, "exists" | "fetchSource" | "yieldAnalysis">;
   editorVersion?: string;
-  keywordsFor: (fileId: string) => string[];
+  keywordsFor: (file: SourceFile) => string[];
   current: () => boolean;
   previous?: ProjectIndex | null;
   progress?: (done: number, total: number) => void;
@@ -197,6 +199,13 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     units.push(unit);
     if (program) for (const id of unit.files.keys()) if (isShaderHeader(id)) hostedHeaders.add(id);
   };
+  // The passes of a file share one list.
+  const fileKeywords = new Map<string, string[]>();
+  const keywordsOf = (file: SourceFile) => {
+    let keywords = fileKeywords.get(file.fileId);
+    if (!keywords) fileKeywords.set(file.fileId, keywords = input.keywordsFor(file));
+    return keywords;
+  };
   const analyze = async (file: SourceFile, pass: PassId | null, program: boolean) => {
     if (!current()) return;
     const key = unitKey(file.fileId, pass);
@@ -206,8 +215,9 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
       return;
     }
     const dependencies = new Set<string>();
+    const keywords = keywordsOf(file);
     const result = await analyzer.analyze(file.fileId, 1, {
-      pass: pass ?? undefined, keywords: input.keywordsFor(file.fileId), dependencies, cancelled: () => !current(),
+      pass: pass ?? undefined, keywords, dependencies, cancelled: () => !current(),
     });
     if (!result || !current()) return;
     const { services } = result;
@@ -215,7 +225,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     const files = collectUnitDeclarations(services);
     const macroNames = new Set(read.macroUses.filter(({ definition }) => !definition || definition.predefined).map(({ name }) => name));
     for (const { name, definition } of read.macroBodyUses) if (definition?.predefined) macroNames.add(name);
-    remember({ fileId: file.fileId, pass, passName: result.passName, files, includes: read.includes, dependencies, macroNames }, program);
+    remember({ fileId: file.fileId, pass, passName: result.passName, keywords, files, includes: read.includes, dependencies, macroNames }, program);
   };
 
   // A header reached by a Unity program keeps its actual bindings there.

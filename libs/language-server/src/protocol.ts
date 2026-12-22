@@ -2,8 +2,10 @@
 // imports this module too, and must not bundle the server's code with it.
 import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profile";
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
+import type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
 import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
 export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
+export type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
 
 /** Request: the open documents the server holds, each with the version it last received. */
 export const SERVER_STATUS_REQUEST = "unityShader/serverStatus";
@@ -133,6 +135,8 @@ export type KeywordGroupContext = KeywordGroupValue & {
 /** The material a shader is analyzed with. A new one, unless the user picks another. */
 export type MaterialSlot =
   | { kind: "new" }
+  /** A usual setting of a URP shader's inspector. */
+  | { kind: "preset"; id: UrpPresetId }
   /** A material of the project. `name` tells the user which one is gone. */
   | { kind: "project"; guid: string; fileId: string; name: string };
 export type MaterialContext = {
@@ -142,7 +146,17 @@ export type MaterialContext = {
   /** The material's file, once found. */
   path: string | null;
   keywords: string[];
+  /** Where the keywords of a material that is no file come from. */
+  origin: MaterialOrigin | null;
+  /** The presets the shader has. */
+  presets: UrpPresetId[];
 };
+/**
+ * drawers: the default values and keyword drawers of the shader's Properties;
+ * the C# class of `customEditor` can set others, which are not known. urp:
+ * measured in Unity with that URP version, `exact` when it is the project's.
+ */
+export type MaterialOrigin = { kind: "drawers"; customEditor: string | null } | { kind: "urp"; version: string; exact: boolean };
 
 /** Values to preview over a project's environment; an absent one follows the project. */
 export type EnvironmentChange = {

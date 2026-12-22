@@ -103,14 +103,16 @@ export class ProjectAnalyses<T = unknown> {
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
       const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, projectCacheBytes);
-      return { project, files, service, profiles: new ShaderProfiles(project, preview), shaders: new Set<string>(), assets: new Map<string, string>() };
+      const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader));
+      return { project, files, service, profiles, shaders: new Set<string>(), assets: new Map<string, string>() };
     });
   }
 
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
     for (const located of this.locate(uri, isProjectIndexFile)) {
-      const { project, files, service, fileId, shaders, assets } = located;
+      const { project, files, service, profiles, fileId, shaders, assets } = located;
+      profiles.fileChanged(fileId);
       const unchanged = this.indices.has(files) &&
         normalizedSource(openText(located) ?? files.readSourceSync(fileId)) === normalizedSource(text);
       if (isSourceFile(fileId)) {
@@ -127,7 +129,8 @@ export class ProjectAnalyses<T = unknown> {
   closeDocument(uri: string): void {
     this.reads.delete(uri);
     for (const located of this.locate(uri, isProjectIndexFile)) {
-      const { project, files, service, fileId, shaders, assets } = located;
+      const { project, files, service, profiles, fileId, shaders, assets } = located;
+      profiles.fileChanged(fileId);
       const unchanged = this.indices.has(files) &&
         normalizedSource(openText(located)) === normalizedSource(files.readSourceSync(fileId));
       if (isSourceFile(fileId)) {
@@ -147,7 +150,8 @@ export class ProjectAnalyses<T = unknown> {
 
   /** A file changed on disk, was created or was deleted. */
   fileChanged(uri: string): void {
-    for (const { project, files, service, fileId } of this.locate(uri, isProjectIndexFile)) {
+    for (const { project, files, service, profiles, fileId } of this.locate(uri, isProjectIndexFile)) {
+      profiles.fileChanged(fileId);
       if (isSourceFile(fileId)) {
         service.hostFileChanged(fileId);
         this.indexing?.runner.fileChanged?.(project.root, fileId);

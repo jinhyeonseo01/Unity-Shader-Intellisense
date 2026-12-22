@@ -29,7 +29,7 @@ async function prepare(project: ReturnType<typeof testProject>, inventory: strin
   const profile = { host: null, keywords: projectKeywords(project, fileId) };
   const index = await buildProjectIndex({
     projectRoot: project.root, fileIds: inventory, openDocuments: new Map(), host,
-    editorVersion: project.editorVersion ?? undefined, keywordsFor: (id) => projectKeywords(project, id), current,
+    editorVersion: project.editorVersion ?? undefined, keywordsFor: (file) => projectKeywords(project, file.fileId), current,
   });
   assert.ok(index);
   const request = async (word: string, completion: boolean, text = buffer) => {

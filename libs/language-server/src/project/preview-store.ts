@@ -4,6 +4,7 @@
 // reader that kept one sees the state it started with.
 import { environmentFieldAccepts } from "@clerin/shader-engine/profile/environment-fields";
 import { withoutSelection, withSelection } from "@clerin/shader-engine/profile/keyword-layers";
+import { URP_PRESET_IDS } from "@clerin/shader-engine/profile/urp-presets";
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type {
   DroppedMaterial, EnvironmentChange, HostPass, KeywordSelection, MaterialContext, MaterialSlot, PreviewChange, PreviewState, ProjectPreview, ShaderPreview,
@@ -11,7 +12,7 @@ import type {
 import { isUnityFileId, unityGuid } from "./unity-yaml";
 
 /** What is known of a chosen material. */
-export type FoundMaterial = Omit<MaterialContext, "slot">;
+export type FoundMaterial = Pick<MaterialContext, "status" | "path" | "keywords">;
 
 /** What a change reaches: one shader (its headers with it), a header's or shader's pass, or a whole project; null for every project. */
 export type PreviewReach = { projectRoot: string; file: string | null } | null;
@@ -33,6 +34,10 @@ function selectionOf(value: unknown): KeywordSelection | null {
 function materialOf(value: unknown): MaterialSlot | null {
   if (!isRecord(value)) return null;
   if (value.kind === "new") return { kind: "new" };
+  if (value.kind === "preset") {
+    const id = URP_PRESET_IDS.find((known) => known === value.id);
+    return id && id !== "default" ? { kind: "preset", id } : null;
+  }
   if (value.kind !== "project" || typeof value.name !== "string" || !isUnityFileId(value.fileId)) return null;
   const guid = unityGuid(value.guid);
   return guid ? { kind: "project", guid, fileId: value.fileId, name: value.name } : null;

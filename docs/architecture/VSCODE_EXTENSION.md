@@ -224,12 +224,16 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 셰이더를 분석하는 키워드는 네 층으로 정한다. 뒤의 층이 앞의 층을 이긴다. 규칙은 엔진 `profile/keyword-layers.ts`에 있다.
 
-1. 기본값: 그룹의 첫 항목
+1. 기본값: 그룹에 `_`가 있으면 꺼짐, 없으면 첫 항목
 2. 렌더링 환경(§2.4). 미리보기한 플랫폼·품질 레벨·환경 값을 넣어 다시 푼다
-3. 머티리얼. 고르지 않으면 새 머티리얼이고 켜는 키워드가 없다
+3. 머티리얼. 고르지 않으면 새 머티리얼이다
 4. 사용자가 미리보기로 고른 그룹의 값
 
 - 그룹은 선언한 항목으로 구별한다. 그룹마다 기준값(미리보기를 뺀 값)과 적용값, 출처(`default`, `environment`, `material`, `preview`), 같은 그룹에서 밀려난 키워드를 구한다. 기준값과 같은 값을 고르면 미리보기가 남지 않는다.
+- 여러 층이 한 그룹의 키워드를 둘 이상 켜면 `#pragma`에 먼저 적힌 것이 쓰인다. 어느 층이 켰는지, 어떤 순서로 켰는지는 상관없다.
+- 새 머티리얼의 키워드는 Properties의 기본값과 드로어(`Toggle`, `ToggleOff`, `KeywordEnum`)로 계산한다(엔진 `shaderlab/property-keywords.ts`). 셰이더 원문만으로 정해지므로 색인도 같은 키워드로 분석한다. `CustomEditor`의 C# 코드가 더 켜는 것은 알 수 없어 `origin`에 그 클래스를 담는다.
+- URP의 Lit·ComplexLit·SimpleLit·BakedLit·Unlit에는 인스펙터 설정별 프리셋이 있다(엔진 `profile/urp-presets.ts`, 데이터 `data/urp-material-presets.json`). 프로젝트의 URP 버전에 측정값이 없으면 가장 가까운 버전을 쓰고 `origin`에 그 버전을 담는다.
+- 두 규칙은 `pnpm oracle:material-defaults --unity <Unity.exe>`로 잰다. `new Material`, 저장한 에셋, `Material.shader` 대입, 인스펙터의 셰이더 바꾸기, `ApplyMaterialPropertyDrawers`의 결과가 모두 같았다(2026-12-22, 6000.7.1f1). 엔진 시험 `tests/material-defaults.test.ts`가 그 값과 대조한다.
 - 플랫폼·품질·환경 값은 셰이더 하나 또는 프로젝트 전체에 적용할 수 있다. 셰이더의 값이 프로젝트의 값을 이긴다. 허용하는 값은 엔진의 항목 표(`profile/environment-fields.ts`)로 검사한다. 사이트의 설정 화면도 이 표로 만든다.
 - 상태는 `PreviewStore`(`project/preview-store.ts`)가 든다. 프로젝트를 다시 읽어 분석을 새로 만들어도 남는다. 프로젝트 루트로 나누므로 다른 프로젝트의 같은 파일 ID와 섞이지 않는다. 색인은 이 상태를 읽지 않는다. 키워드를 바꿔도 색인을 다시 만들지 않는다.
 - `ShaderProfiles`(`project/shader-profiles.ts`)가 파일마다 프로필을 만든다. `documentContext`는 그 프로필과 만든 때의 리비전을 함께 준다. 도중에 미리보기가 바뀐 답은 버린다.

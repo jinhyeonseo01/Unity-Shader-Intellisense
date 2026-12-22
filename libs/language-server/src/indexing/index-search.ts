@@ -110,7 +110,7 @@ async function projectReferences(index: ProjectIndex, project: UnityProject, pla
       sites: unit.sites,
       // How many of its places to confirm are left. Pasted names have none to count.
       left: unit.open || scope.pastes(unit) ? Infinity : unit.sites.size,
-      profiles: new UnitProfiles(project, analyzer, unit.unit, scope.conditions(unit)),
+      profiles: new UnitProfiles(analyzer, unit.unit, scope.conditions(unit)),
     }));
   const waiting = new Map<string, typeof walks>();
   for (const walk of walks) for (const site of walk.sites) {

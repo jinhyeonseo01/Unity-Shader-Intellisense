@@ -239,6 +239,46 @@ test("include suggestions use the shader's preview and stay when its pass is pic
   assert.equal(await offered(), true);
 });
 
+test("a new material has its drawers' keywords, in the editor and in the index", async (t) => {
+  const withProperties = (text: string, value: number, end = "") => text.replace("{ SubShader", `{ Properties { [Toggle(_NORMAL)] _N ("N", Float) = ${value} } ${end} SubShader`);
+  const project = testProject(t, { ...FILES, [`Project/${shader}`]: withProperties(MAIN, 1) });
+  const { analyses, open, context } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  const extra = open(project, "Assets/Extra.hlsl", "float extra;\n");
+  await analyses.projectIndex(project.root);
+  // The index followed the include that the keyword turns on.
+  assert.equal((await context(extra)).shader, shader);
+  const uri = open(project, shader, withProperties(MAIN, 1));
+  const normal = async () => {
+    const { material, keywords } = await context(uri, 2);
+    return [material?.keywords, material?.origin, keywords[1].applied.source];
+  };
+  assert.deepEqual(await normal(), [["_NORMAL"], { kind: "drawers", customEditor: null }, "material"]);
+  analyses.setDocument(uri, withProperties(MAIN, 0, 'CustomEditor "MyGUI"'), 2);
+  assert.deepEqual(await normal(), [[], { kind: "drawers", customEditor: "MyGUI" }, "default"]);
+  assert.equal((await context(extra)).shader, null);
+});
+
+test("a preset turns on what Unity's inspector sets, and only for a shader that has it", async (t) => {
+  const urp = "Packages/com.unity.render-pipelines.universal";
+  const lit = `${urp}/Shaders/Lit.shader`;
+  const text = MAIN.replace("_NORMAL\n", "_NORMALMAP\n");
+  const tree = { ...FILES, [`Project/${lit}`]: text, [`Project/${lit.replace("/Shaders", "/ShaderLibrary")}`]: "" };
+  const project = testProject(t, tree);
+  project.packages = [{ name: "com.unity.render-pipelines.universal", version: "17.8.1", source: "embedded", path: path.join(project.root, ...urp.split("/")), readOnly: false }];
+  const { preview, analyses, open, context } = server(t, [project]);
+  const uri = open(project, lit, text);
+  const slot = { kind: "preset", id: "normalMap" } as const;
+  assert.deepEqual((await context(uri)).material?.origin, { kind: "urp", version: "17.7.0", exact: false });
+  assert.ok((await context(uri)).material?.presets.includes("normalMap"));
+  assert.equal(await analyses.findMaterial(project.root, shader, slot), null);
+  assert.ok(await analyses.findMaterial(project.root, lit, slot));
+  assert.ok(preview.apply({ kind: "material", projectRoot: project.root, shader: lit, material: slot }));
+  const { material, keywords, changes } = await context(uri, 2);
+  assert.deepEqual([material?.slot, material?.keywords, keywords[1].applied, changes],
+    [slot, ["_NORMALMAP"], { value: "_NORMALMAP", source: "material", displaced: [] }, 0]);
+  assert.ok(!preview.apply({ kind: "material", projectRoot: project.root, shader: lit, material: { kind: "preset", id: "gone" as "normalMap" } }));
+});
+
 test("a chosen material gives its keywords, follows its file and is dropped with it", async (t) => {
   const guid = "a".repeat(32);
   const material = (keyword: string) => ["%YAML 1.1", "--- !u!21 &2100000", "Material:", "  m_Name: Sample",

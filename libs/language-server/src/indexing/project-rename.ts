@@ -72,7 +72,7 @@ export async function projectRename(index: ProjectIndex, project: UnityProject, 
       renameSpellings(new SourceFile(id, observed.get(id)!), newName).length) : false;
     let partial = conditions !== null;
     if (newNames || (conditions && [...conditions].some((name) => name.startsWith("SHADER_STAGE_")))) return null;
-    const walk = new UnitProfiles(project, analyzer, candidate.unit, conditions);
+    const walk = new UnitProfiles(analyzer, candidate.unit, conditions);
     let last: Awaited<ReturnType<UnitProfiles["next"]>> = null;
     for (;;) {
       while (!walk.exhausted && analyses < MAX_SEARCH_ANALYSES) {

@@ -1,6 +1,6 @@
 import type { IndexProgress, IndexUsage, ProjectIndexSummary, ResourceUsage, UnityProject } from "../protocol";
 import { diskProjectHost, isProjectIndexFile, isSourceFile, isUnityAssetInput, ProjectFiles } from "../project/project-files";
-import { projectKeywords } from "../project/project-keywords";
+import { indexKeywords } from "../project/material-defaults";
 import { buildProjectIndex, type ProjectIndex } from "./project-index";
 import type { IndexQuery, IndexQueryResult } from "./index-search";
 import type { BuildUsage } from "./index-worker-messages";
@@ -39,7 +39,7 @@ export async function runIndexJob(
     projectRoot: project.root, fileIds: ids.filter(isSourceFile), assetIds: ids.filter(isUnityAssetInput),
     openDocuments, openAssets, host: { ...diskProjectHost(files), ...(yieldAnalysis ? { yieldAnalysis } : {}) },
     editorVersion: project.editorVersion ?? undefined,
-    keywordsFor: (fileId) => projectKeywords(project, fileId),
+    keywordsFor: (file) => indexKeywords(project, file),
     current, previous, progress,
   });
 }

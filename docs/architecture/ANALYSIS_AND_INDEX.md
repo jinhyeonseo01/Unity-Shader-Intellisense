@@ -45,7 +45,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - `UNITY_VERSION`은 프로젝트의 에디터 버전으로 계산한다. 언어 서버는 프로젝트마다 언어 서비스를 하나씩 만들 때 버전을 넘긴다. 사이트와 색인, 프로젝트 버전을 읽지 못한 경우에는 패키지를 가져온 에디터 버전을 쓴다. Pass와 단독 헤더 모두 같은 규칙을 따른다.
 - 플랫폼을 주지 않으면 `DEFAULT_UNITY_PLATFORM`(d3d12)이다. 잰 Unity 버전(6000.7)의 Windows 에디터가 새 프로젝트를 그리는 API이고(Unity 6.1부터 Direct3D 12), 그래서 Scene 뷰가 컴파일하는 갈래와 같다. 사이트의 기본 보기와 색인(`tools/build-index.mjs`의 프로필)이 이 플랫폼이다. VS Code 확장은 프로젝트마다 에디터의 API를 읽는다(`VSCODE_EXTENSION.md` §2.4).
 - `SHADER_TARGET`은 `#pragma target`에서. `INSTANCING_ON`이나 스테레오 키워드는 Unity처럼 3.5로 올린다.
-- 요청한 키워드는 그 단위가 `multi_compile*`/`shader_feature*`로 선언했을 때만 `#define`한다. 아무것도 요청하지 않은 그룹은 첫 옵션. `dynamic_branch*`는 `static const int`(합성 파일 `<unity>/DynamicBranchKeywords.hlsl`)로 넣고 `#define`하지 않는다.
+- 요청한 키워드는 그 단위가 `multi_compile*`/`shader_feature*`로 선언했을 때만 `#define`한다. 아무것도 요청하지 않은 그룹은 `_`가 있으면 꺼짐, 없으면 첫 옵션. 한 그룹에서 둘 이상 요청하면 먼저 적힌 하나만 쓴다(`effectiveKeywords`, Unity가 그린 픽셀로 확인: `pnpm oracle:material-defaults`). `dynamic_branch*`는 `static const int`(합성 파일 `<unity>/DynamicBranchKeywords.hlsl`)로 넣고 `#define`하지 않는다.
 
 **호스트 브리지**(`unit/host-bridge.ts`): 헤더는 그것을 include하는 Pass 단위 안에서 분석한다. 기본 호스트는 내장 헤더의 분석용 가상 셰이더(`unit/builtin-hosts.ts`)가 먼저, 그다음 Lit의 ForwardLit, 다른 Forward Pass, 가장 작은 단위 순이다. 사용자는 분석기 패널에서 Host `.shader`와 Pass를 바꿀 수 있다([EDITOR.md](EDITOR.md) §5). 고른 셰이더 안의 후보와 자동 Pass도 코어가 정한다(`unit/package-units.ts`): `hostPasses`는 그 셰이더에서 헤더를 include하는 Pass(키워드 없이 전처리만 해서 판단, 목록 라벨은 `passListLabel`), `autoHostPass`는 그중에서 `defaultHost`와 같은 규칙으로 하나를 고른다. 그래서 색인 호스트 셰이더의 자동 Pass는 색인 문맥과 같다. 고른 Pass가 더는 헤더를 include하지 않으면 자동 Pass로 분석한다.
 

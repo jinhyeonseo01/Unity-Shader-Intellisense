@@ -2,10 +2,12 @@
 // the previewed values, then the shader's material, then its previewed
 // keywords (`KeywordLayers`). A shader's headers take the shader's profile.
 import { layeredKeywords, type KeywordLayers } from "@clerin/shader-engine/profile/keyword-layers";
+import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { RenderingEnvironment } from "@clerin/shader-engine/profile/rendering-environment";
 import type {
   DroppedMaterial, EnvironmentChange, EnvironmentItem, MaterialContext, MaterialSlot, ProjectMaterialResult, ProjectPlatform, UnityProject,
 } from "../protocol";
+import { materialPresets, newMaterial, presetMaterial, type MaterialDefaults } from "./material-defaults";
 import { environmentItems, type FoundMaterial, type PreviewStore } from "./preview-store";
 import { projectKeywords } from "./project-keywords";
 import { environmentTokens, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
@@ -34,10 +36,20 @@ export class ShaderProfiles {
   private readonly levels = new Map<number, QualityLevelEnvironment | null>();
   private readonly environments = new Map<string, AppliedEnvironment>();
   private revision = -1;
+  private readonly read: (shader: string) => string | null;
+  // By shader, until its file changes.
+  private readonly newMaterials = new Map<string, MaterialDefaults>();
 
-  constructor(project: UnityProject, preview: PreviewStore) {
+  /** `read`: the text of a shader now. */
+  constructor(project: UnityProject, preview: PreviewStore, read: (shader: string) => string | null) {
     this.project = project;
     this.preview = preview;
+    this.read = read;
+  }
+
+  /** The text of a file changed. */
+  fileChanged(fileId: string): void {
+    this.newMaterials.delete(fileId);
   }
 
   /** The environment of a shader, or with null the one the whole project has. */
@@ -70,8 +82,20 @@ export class ShaderProfiles {
   material(shader: string | null): MaterialContext | null {
     if (shader === null) return null;
     const slot = this.slot(shader);
-    if (slot.kind === "new") return { slot, status: "resolved", path: null, keywords: [] };
-    return { slot, ...(this.preview.foundMaterial(this.project.root, shader, slotKey(slot)) ?? PENDING) };
+    const presets = materialPresets(this.project, shader);
+    if (slot.kind === "project") {
+      const found = this.preview.foundMaterial(this.project.root, shader, slotKey(slot)) ?? PENDING;
+      return { slot, ...found, origin: null, presets };
+    }
+    const preset = slot.kind === "preset" ? presetMaterial(this.project, shader, slot.id) : null;
+    // A preset the shader has no more is as good as none.
+    return { slot: preset ? slot : NEW_MATERIAL, status: "resolved", path: null, ...(preset ?? this.newMaterial(shader)), presets };
+  }
+
+  private newMaterial(shader: string): MaterialDefaults {
+    let known = this.newMaterials.get(shader);
+    if (!known) this.newMaterials.set(shader, known = newMaterial(this.project, new SourceFile(shader, this.read(shader) ?? "")));
+    return known;
   }
 
   /**
@@ -96,6 +120,7 @@ export class ShaderProfiles {
 
   /** Look one material up before it is chosen. False: the project has no such material for the shader. */
   async findMaterial(shader: string, slot: MaterialSlot, find: FindMaterial): Promise<(() => void) | false> {
+    if (slot.kind === "preset" && !presetMaterial(this.project, shader, slot.id)) return false;
     if (slot.kind !== "project") return () => undefined;
     const answer = await this.find(shader, slot, find);
     return typeof answer !== "string" && (() => { this.preview.keepMaterial(this.project.root, shader, slotKey(slot), answer ?? PENDING); });

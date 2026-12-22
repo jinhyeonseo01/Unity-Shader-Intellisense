@@ -62,8 +62,7 @@ export function keywordGroupValue(group: Pick<KeywordGroup, "options">, layers: 
   const valueIn = (enabled: ReadonlySet<string>, sourceOf: (name: string) => KeywordSource): KeywordValue => {
     const [value, ...displaced] = group.options.filter((option) => enabled.has(option));
     if (value !== undefined) return { value, source: sourceOf(value), displaced };
-    const first = group.options[0];
-    return { value: first === "_" ? null : first, source: "default", displaced: [] };
+    return { value: group.options.includes("_") ? null : group.options[0], source: "default", displaced: [] };
   };
   const base = valueIn(new Set([...environment, ...material]), (name) => (material.has(name) ? "material" : "environment"));
   const selection = layers.selections.filter(({ options }) => options.some((option) => group.options.includes(option))).at(-1);
