@@ -25,6 +25,9 @@ export const isProjectIndexFile = (uriOrPath: string) => isSourceFile(uriOrPath)
 export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.test(fileId);
 export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
 
+// The editor shows a file without its byte order mark; positions must agree.
+const withoutByteOrderMark = (text: string) => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.
   private readonly roots: { id: string; folder: string; readOnly: boolean }[];
@@ -60,6 +63,17 @@ export class ProjectFiles {
   pathOf(fileId: string): string | null {
     const root = this.rootOf(fileId);
     return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
+  }
+
+  /** The text on disk now, for a comparison that has to finish within the change that asks for it. */
+  readSourceSync(fileId: string): string | null {
+    const file = this.pathOf(fileId);
+    if (!file) return null;
+    try {
+      return withoutByteOrderMark(fs.readFileSync(file, "utf8"));
+    } catch {
+      return null;
+    }
   }
 
   async listDirectory(directory: string, strict = false) {
@@ -124,9 +138,7 @@ export function diskProjectHost(files: ProjectFiles): LanguageServiceHost {
       const file = files.pathOf(fileId);
       if (!file) return null;
       try {
-        const text = await fs.promises.readFile(file, "utf8");
-        // The editor shows a file without its byte order mark; positions must agree.
-        return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+        return withoutByteOrderMark(await fs.promises.readFile(file, "utf8"));
       } catch {
         return null;
       }

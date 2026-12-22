@@ -17,8 +17,10 @@ const send = (message: FromIndexWorker) => port.postMessage(message);
 const engine = readFile((workerData as { filename: string }).filename)
   .then((bytes) => createHash("sha256").update(bytes).digest("hex"));
 const completed = new Map<string, { id: string; identity: string; index: ProjectIndex; project: UnityProject; platform: NodeJS.Platform }>();
+// Snapshots whose content is already the project's cache file.
+const stored = new WeakSet<ProjectIndex>();
 let queue = Promise.resolve();
-let pending: { id: string; settle: (accepted: boolean) => void } | undefined;
+let pending: { id: string; settle: (reply: { accepted: boolean; stored: boolean }) => void } | undefined;
 
 async function canStore(build: IndexBuild, current: () => boolean): Promise<boolean> {
   const { job } = build;
@@ -45,6 +47,7 @@ async function prepare(build: IndexBuild): Promise<void> {
         if (current()) send({ type: "progress", id, progress: { state: "recovering", done: 0, total: null } });
       });
       previous = saved.index;
+      if (previous) stored.add(previous);
       recovering ||= saved.damaged;
     }
     let last = 0;
@@ -55,7 +58,7 @@ async function prepare(build: IndexBuild): Promise<void> {
       send({ type: "progress", id, progress: { state: recovering ? "recovering" : "indexing", done, total } });
     }) : null;
     if (index && job.project.autoInclude !== false && current()) await includeCatalog(index, current);
-    if (cache && index && await canStore(build, current)) {
+    if (cache && index && !stored.has(index) && await canStore(build, current)) {
       try {
         await stageIndexCache(cache.temporary, identity, index);
         staged = true;
@@ -64,11 +67,14 @@ async function prepare(build: IndexBuild): Promise<void> {
         await discardIndexCache(cache.temporary);
       }
     }
-    const accepted = await new Promise<boolean>((settle) => {
+    const unchanged = !!index && retained?.identity === identity && retained.index === index;
+    const reply = await new Promise<{ accepted: boolean; stored: boolean }>((settle) => {
       pending = { id, settle };
-      send({ type: "prepared", id, summary: index && current() ? indexSummary(index) : null, staged });
+      send({ type: "prepared", id, snapshot: unchanged ? retained.id : id, summary: index && current() ? indexSummary(index) : null, staged });
     });
-    if (accepted && index) completed.set(root, { id, identity, index, project: job.project, platform: job.platform });
+    if (index && reply.stored) stored.add(index);
+    // Searches of an unchanged snapshot go on.
+    if (index && reply.accepted && !unchanged) completed.set(root, { id, identity, index, project: job.project, platform: job.platform });
   } catch (error) {
     send({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
   } finally {
@@ -97,6 +103,6 @@ port.on("message", (message: ToIndexWorker) => {
   } else if (pending?.id === message.id) {
     const { settle } = pending;
     pending = undefined;
-    settle(message.accepted);
+    settle(message);
   }
 });

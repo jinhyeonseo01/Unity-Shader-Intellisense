@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, stat, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { serialize } from "node:v8";
 import { indexCacheFile, indexCacheIdentity, readIndexCache } from "../src/indexing/index-cache";
 import { runIndexJob, type IndexJob } from "../src/indexing/index-job";
@@ -101,7 +101,7 @@ test("a shared worker exit withdraws every ready snapshot until its project rebu
       if (type === "search") process.exit(1);
       if (type !== "build") return;
       const summary = { projectRoot: job.project.root, fileIds: [], unitCount: 0, unreadableFiles: [] };
-      parentPort.postMessage({ type: "prepared", id, summary, staged: false });
+      parentPort.postMessage({ type: "prepared", id, snapshot: id, summary, staged: false });
     });
   `);
   const failures: string[] = [];
@@ -117,4 +117,54 @@ test("a shared worker exit withdraws every ready snapshot until its project rebu
   assert.deepEqual(failures, [a.root, b.root]);
   assert.ok(await analyses.projectIndex(b.root));
   assert.deepEqual(analyses.indexScopes().map(({ status }) => status), ["failed", "ready"]);
+});
+
+test("an unchanged project keeps its snapshot and leaves the cache file alone, and a save stores the new text", async (t) => {
+  const project = testProject(t, { "Project/Assets/Main.shader": MAIN_SHADER, [`Project/${library}`]: original, "Project/Assets/Tool.cs": "class Tool {}\n" });
+  const directory = path.join(project.root, ".index-tests");
+  const job: IndexJob = { project, platform: process.platform, openDocuments: new Map() };
+  const file = indexCacheFile(directory, project.root, job.platform);
+  const signal = new AbortController().signal;
+  const worker = new IndexWorker(filename, directory);
+  t.after(() => worker.dispose());
+  const first = await worker.run(job, signal, () => true, () => undefined);
+  assert.ok(first);
+  await unlink(file);
+  const search = worker.search(project.root, { kind: "symbols", name: "scaled" }, signal);
+  const again = await worker.run({ ...job, openDocuments: new Map([[library, original]]) }, signal, () => true, () => undefined);
+  assert.equal(again, first, "the summary object stands for the snapshot");
+  const found = await search;
+  assert.equal(found?.kind === "symbols" && found.symbols.length, 1);
+  await assert.rejects(stat(file), "nothing changed, so nothing was written");
+  worker.dispose();
+
+  const restarted = new IndexWorker(filename, directory);
+  const states: string[] = [];
+  const analyses = new ProjectAnalyses([project], process.platform, undefined, {
+    runner: restarted, status: ({ state }) => { if (states.at(-1) !== state) states.push(state); },
+  });
+  t.after(() => analyses.dispose());
+  const uri = (id: string) => pathToFileURL(path.join(project.root, id)).href;
+  analyses.startIndexing();
+  assert.ok(await analyses.projectIndex(project.root));
+  const [scope] = analyses.indexScopes();
+  analyses.setDocument(uri(library), original.replaceAll("\n", "\r\n"), 1);
+  analyses.setDocument(uri("Assets/Tool.cs"), "class Tool {}\n", 1);
+  analyses.closeDocument(uri("Assets/Tool.cs"));
+  assert.equal(scope.signal?.aborted, false, "opening and closing an unchanged file is no change");
+  analyses.setDocument(uri(library), changed, 2);
+  assert.equal(scope.signal?.aborted, true);
+  assert.ok(await analyses.projectIndex(project.root));
+  const edited = analyses.indexScopes()[0];
+  await writeFile(path.join(project.root, library), changed);
+  states.length = 0;
+  analyses.documentSaved(uri(library));
+  const identity = indexCacheIdentity(job, createHash("sha256").update(await readFile(filename)).digest("hex"));
+  for (const end = Date.now() + 10_000; Date.now() < end;) {
+    if ((await readIndexCache(file, identity, project.root)).index?.observations.sources.get(library) === changed) break;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.equal((await readIndexCache(file, identity, project.root)).index?.observations.sources.get(library), changed);
+  assert.equal(edited.signal?.aborted, false);
+  assert.deepEqual(states, []);
 });
