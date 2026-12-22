@@ -91,6 +91,7 @@ import { ProjectAnalyses, type DocumentContext } from "./project/project-analyse
 import { isProjectIndexFile, isSourceFile, normalizedSource, SOURCE_EXTENSIONS, withoutByteOrderMark } from "./project/project-files";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
+import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 
@@ -165,12 +166,13 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
 async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
   const scopeUri = pathToFileURL(projectRoot).href;
-  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude]: unknown[] = await connection.workspace.getConfiguration([
+  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp]: unknown[] = await connection.workspace.getConfiguration([
     { scopeUri, section: "unityShader.editorPath" },
     { scopeUri, section: "unityShader.platform" },
     { scopeUri, section: "unityShader.unifiedRayTracingBackend" },
     { scopeUri, section: "unityShader.index.enabled" },
     { scopeUri, section: "unityShader.completion.autoInclude" },
+    { scopeUri, section: "unityShader.csharp.enabled" },
   ]);
   return {
     editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
@@ -178,6 +180,7 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
     unifiedRayTracingBackend: unifiedRayTracingBackend === "hardware" ? "hardware" : "compute",
     indexEnabled: indexEnabled !== false,
     autoInclude: autoInclude !== false,
+    csharp: csharp !== false,
   };
 }
 
@@ -393,7 +396,7 @@ connection.onInitialized(() => {
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
-      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude"];
+      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -493,8 +496,9 @@ connection.onCompletion(({ textDocument, position, context: request }, token) =>
   if (/\.cs$/i.test(textDocument.uri)) {
     const names = built.nameContext(textDocument.uri, "completion");
     const text = documents.get(textDocument.uri)?.getText();
-    const items = names && text && /\bShader\b/.test(text) ? await completeShaderName(built, names, position, text, signal, current) : [];
-    return { items, isIncomplete: false };
+    if (!names?.scope.csharp || !text?.includes("UnityEngine")) return { items: [], isIncomplete: false };
+    const items = /\bShader\b/.test(text) ? await completeShaderName(built, names, position, text, signal, current) : [];
+    return items.length ? { items, isIncomplete: false } : completeCSharpNames(built, names, position, text, signal, current);
   }
   const context = await built.documentContext(textDocument.uri, current);
   const linePrefix = documents.get(textDocument.uri)?.getText({ start: { line: position.line, character: 0 }, end: position }) ?? "";

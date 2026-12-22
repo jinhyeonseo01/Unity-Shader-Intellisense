@@ -61,6 +61,8 @@ export type IndexScope = {
   files: ProjectFiles;
   status: IndexStatus["state"];
   signal?: AbortSignal;
+  /** Whether the names in C# strings are completed and checked. */
+  csharp: boolean;
 };
 type ProjectIndexing<T> = {
   runner: IndexRunner<T>;
@@ -245,7 +247,7 @@ export class ProjectAnalyses<T = unknown> {
   private scopeOf({ project, files }: Project): IndexScope {
     const index = this.indices.get(files);
     const status = project.indexEnabled === false ? "off" : index?.status?.state ?? "indexing";
-    return { files, root: project.root, status, signal: index?.ready?.cancel.signal };
+    return { files, root: project.root, status, signal: index?.ready?.cancel.signal, csharp: project.csharp !== false };
   }
 
   indexScope(root: string): IndexScope | undefined {
@@ -371,7 +373,7 @@ export class ProjectAnalyses<T = unknown> {
   ): Promise<IndexedHosts | null> {
     let pending = hosts.get(fileId);
     if (!pending) {
-      const scope: IndexScope = { files, root: project.root, status: "ready", signal };
+      const scope: IndexScope = { files, root: project.root, status: "ready", signal, csharp: project.csharp !== false };
       pending = this.searchIndex(scope, { kind: "hosts", fileId }, signal)
         .then((result) => result?.kind === "hosts" ? result : null);
       hosts.set(fileId, pending);

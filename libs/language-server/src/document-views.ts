@@ -11,6 +11,7 @@ import type { TextDocument } from "vscode-languageserver-textdocument";
 import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
 import { documentKeywords } from "./features/keywords";
 import { diagnosticKey } from "./indexing/variant-check";
+import { csharpNameDiagnostics } from "./features/csharp-names";
 import { shaderNameDiagnostics } from "./features/shader-names";
 import { isUnityAssetInput } from "./project/project-files";
 import type { ProjectAnalyses } from "./project/project-analyses";
@@ -198,7 +199,11 @@ export class DocumentViews {
     if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes) : [];
     const namesContext = unresolved !== "off" ? analyses.nameContext(uri) : null;
-    if (namesContext) diagnostics.push(...await shaderNameDiagnostics(analyses, namesContext, current));
+    const script = /\.cs$/i.test(uri);
+    if (namesContext && (!script || namesContext.scope.csharp)) {
+      diagnostics.push(...await shaderNameDiagnostics(analyses, namesContext, current));
+      if (script) diagnostics.push(...await csharpNameDiagnostics(analyses, namesContext, current));
+    }
     if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     if (!isUnityAssetInput(uri)) {
       if (this.options.fileView) {

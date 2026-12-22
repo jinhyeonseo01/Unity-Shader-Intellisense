@@ -1,5 +1,6 @@
 {
   "unityShader.completion.autoInclude.description": "Suggest shader symbols that can be resolved by adding a verified include, with a matching diagnostic and quick fix.",
+  "unityShader.csharp.enabled.description": "Complete and check shader names, keywords and material property names in the strings of C# files, such as `material.SetFloat(\"_Smoothness\", …)`.",
   "unityShader.index.enabled.description": "Build the Unity project's shader index in the background.",
   "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders.",
   "unityShader.platform.description": "The platform shaders are analyzed for: a graphics API and build target, which decide the `SHADER_API_*` and platform macros. `auto` takes the graphics API the Unity editor draws with: the first one for this OS in the project's Player settings, or with Auto Graphics API the editor's own pick (Direct3D 12 on Windows from Unity 6.1, Direct3D 11 before; Metal on macOS; OpenGL Core on Linux).",

@@ -41,6 +41,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.unifiedRayTracingBackend`: `.urtshader`의 분석 백엔드. `compute`(기본) 또는 `hardware`다. 범위는 `resource`다.
   - `unityShader.index.enabled`: 프로젝트 백그라운드 색인. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.completion.autoInclude`는 색인으로 검증한 미포함 심볼의 완성·진단·빠른 수정을 제어한다. 기본값은 `true`이며 범위는 `resource`다.
+  - `unityShader.csharp.enabled`는 C# 문자열의 셰이더 이름·키워드·속성 이름 완성과 검사를 제어한다. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.diagnostics.variants`: 다른 키워드로 검사할 때. `onSave`(기본), `background`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.9).
   - `unityShader.preview.scope`: 미리보기한 플랫폼·품질 레벨·환경 값을 적용할 범위. `shader`(기본) 또는 `project`다. 범위는 `resource`다. 확장이 읽는다(§4.7).
@@ -180,6 +181,12 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 서버는 프로젝트가 준비되면 백그라운드 색인을 예약한다. `unityShader/projectIndex` 요청은 인식한 절대 프로젝트 루트를 지정해 해당 작업을 시작하거나 실행 중인 작업을 기다린다. `ProjectAnalyses`는 열린 버퍼 스냅숏을 넘긴다. 작업 스레드(`dist/index-worker.js`)가 디스크 파일을 열거하고 `indexing/project-index.ts`로 현재 문맥의 최상위 선언·매크로·정적 및 실제 include를 수집한다. 참조 검색은 이 스냅숏에서 후보 단위를 찾아 바인딩을 다시 확인한다. `reference-profiles.ts`의 `ReferenceScope`가 단위마다 닿는 파일과 이름의 철자, 그 줄에 영향을 주는 조건을 구하고, `UnitProfiles`가 그 조건에 걸리는 키워드 변형을 하나씩 내준다. 검색은 모든 단위의 기본 변형을 먼저 분석하고, 이름 변경은 단위마다 관련 변형을 끝까지 확인한다. 작업 스레드는 스냅숏을 보관하고 서버로 진행 상태와 요약을 보낸다.
 
 같은 스냅숏에서 `shader-links.ts`는 CST의 셰이더와 Pass 선언을 `UsePass`, `Fallback`, `Dependency` 및 지원하는 C# `Shader.Find` 리터럴과 연결한다. C# 이름 완성은 마지막 승인된 셰이더 이름 표와 열린 버퍼의 리터럴을 사용한다. `shader-name-query.ts`는 현재 리비전의 표로 누락 진단과 이름 변경을 처리한다. C# 편집은 명시적인 `global::UnityEngine.Shader.Find`로 한정한다. 이름 변경은 최신 스냅숏의 원문과 디스크 인벤토리를 확인하고, HLSL과 같은 파일별 버전·쓰기 가능 여부 검사를 거친다. 패키지 소스에서 찾을 수 없는 항목은 색인 범위를 명시한 정보 진단으로 남긴다.
+
+C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따로 저장하지 않는다.
+
+- `csharp-lexer.ts`는 C#을 토큰으로 나눈다. `Shader.Find` 스캐너와 함께 쓴다.
+- `csharp-material-names.ts`는 한 파일에서 유니티 호출의 문자열과, 파일이 보여 주는 셰이더 이름을 찾는다. 수신자의 타입이나 셰이더를 확정하지 못하면 비워 둔다. 다른 파일이 유니티와 같은 이름의 타입을 선언하면 네임스페이스와 `using`으로 가려지는지 판단한다.
+- `csharp-name-query.ts`는 그 이름을 색인과 맞춘다. 셰이더별 Properties와 읽을 수 있는 파일의 키워드 pragma는 색인 하나에 한 번만 모은다. 완성은 열린 버퍼와 마지막 승인된 색인을, 진단(`CS_PROPERTY_NOT_FOUND`·`CS_KEYWORD_NOT_FOUND`)은 현재 색인을 쓴다. 진단은 셰이더와 `Fallback`·`UsePass` 대상을 빠짐없이 읽은 경우에만 낸다.
 
 `project-materials.ts`는 Unity YAML `m_Shader`와 `m_Parent`의 GUID·`fileID`를 프로젝트별 `.meta` 표에 연결한다. `unityShader/projectMaterial`은 확인된 부모 체인과 조회 상태를, `unityShader/projectShaderMaterials`는 확인된 머티리얼 목록과 색인 범위를 제공한다. 다른 에셋의 `.meta`나 YAML을 읽을 수 없어도 해당 요청에서 확인한 항목은 유지한다. 유지하는 원시값은 `m_ValidKeywords`와 `m_InvalidKeywords`다.
 

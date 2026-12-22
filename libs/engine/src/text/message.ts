@@ -55,6 +55,8 @@ export const MESSAGES = {
   "variant.pass": "Seen in the pass {pass}.",
   "variant.declared": "{keyword} is declared here.",
   "variant.host": "The pass {pass} is here.",
+  "csharp.noProperty": "'{shader}' has no property '{name}'.",
+  "csharp.noKeyword": "No pass of '{shader}' declares the keyword '{name}'.",
   "shaderName.notFound": "\"{name}\" was not found in this project’s indexed ShaderLab sources.",
   "rename.propertyTaken": "{file} already has a property '{name}'.",
   "rename.propertyKeyword": "'{name}' gives its name to {keywords}. Name the keyword in the attribute first.",

@@ -1,5 +1,6 @@
 {
   "unityShader.completion.autoInclude.description": "建議可透過加入已驗證的 include 解析的著色器符號，並提供對應的診斷和快速修正。",
+  "unityShader.csharp.enabled.description": "補全並檢查 C# 檔案字串中的著色器名稱、關鍵字和材質屬性名稱，例如 `material.SetFloat(\"_Smoothness\", …)`。",
   "unityShader.index.enabled.description": "在背景建立 Unity 專案的著色器索引。",
   "unityShader.editorPath.description": "Unity 編輯器的安裝資料夾，也就是包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的資料夾。留空時，會在 Unity Hub 的安裝資料夾中尋找與各專案版本相符的編輯器。",
   "unityShader.platform.description": "分析著色器所用的平台：圖形 API 與建置目標的組合，決定 `SHADER_API_*` 和平台巨集。`auto` 使用 Unity 編輯器繪製所用的圖形 API：專案 Player 設定中此作業系統清單的第一個；若啟用 Auto Graphics API，則為編輯器自行選擇的 API（Windows 自 Unity 6.1 起為 Direct3D 12，之前為 Direct3D 11；macOS 為 Metal；Linux 為 OpenGL Core）。",

@@ -106,6 +106,12 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.completion.autoInclude.description%"
         },
+        "unityShader.csharp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.csharp.enabled.description%"
+        },
         "unityShader.inactiveCode.opacity": {
           "type": "number",
           "default": 0.5,

@@ -1,5 +1,6 @@
 {
   "unityShader.completion.autoInclude.description": "Sugiere símbolos de shader que se pueden resolver al añadir una inclusión verificada, con su diagnóstico y corrección rápida.",
+  "unityShader.csharp.enabled.description": "Completa y comprueba los nombres de shaders, keywords y propiedades de material en las cadenas de los archivos C#, como `material.SetFloat(\"_Smoothness\", …)`.",
   "unityShader.index.enabled.description": "Crea el índice de sombreadores del proyecto de Unity en segundo plano.",
   "unityShader.editorPath.description": "La carpeta de instalación del editor de Unity, la que contiene `Editor` (Windows, Linux) o `Unity.app` (macOS). Déjala vacía para buscar el editor de la versión de cada proyecto en las carpetas de instalación de Unity Hub.",
   "unityShader.platform.description": "La plataforma para la que se analizan los shaders: una API gráfica y un destino de compilación, que deciden las macros `SHADER_API_*` y de plataforma. `auto` toma la API gráfica con la que dibuja el editor de Unity: la primera de este sistema operativo en la configuración de Player del proyecto o, con Auto Graphics API, la que elige el propio editor (Direct3D 12 en Windows desde Unity 6.1, Direct3D 11 antes; Metal en macOS; OpenGL Core en Linux).",

@@ -66,3 +66,41 @@ test("the installed extension follows Shader.Find and UsePass and renames closed
     await Promise.allSettled([base, caller, script].map((uri) => vscode.workspace.fs.delete(uri)));
   }
 });
+
+test("the installed extension completes and checks keywords and properties in C# strings", async () => {
+  await activateExtension();
+  const shader = projectFile("Assets", "Shaders", "ScriptNames.shader");
+  const script = projectFile("Assets", "ScriptNames.cs");
+  const settings = vscode.workspace.getConfiguration("unityShader", script);
+  const reported = async () => vscode.languages.getDiagnostics(script).map(({ code }) => code).sort();
+  const missing = ["CS_KEYWORD_NOT_FOUND", "CS_PROPERTY_NOT_FOUND"];
+  try {
+    await writeText(shader, [
+      'Shader "Test/ScriptNames" {', '  Properties { _ScriptGlow ("Glow", Float) = 0 }', "  SubShader { Pass {", "    HLSLPROGRAM",
+      "    #pragma multi_compile_local _ _SCRIPT_RIM", "    ENDHLSL", "  } }", "}",
+    ].join("\n"));
+    await writeText(script, [
+      "using UnityEngine;", "class ScriptNames {", "  void Set(Material given) {", '    var made = new Material(Shader.Find("Test/ScriptNames"));',
+      '    made.SetFloat("_ScriptGlow", 1); made.SetFloat("_ScriptGlwo", 1);', '    made.EnableKeyword("_SCRIPT_RIM"); made.EnableKeyword("_SCRIPT_RMI");',
+      '    given.SetFloat("_ScriptGlwo", 1);', "  }", "}",
+    ].join("\n"));
+    const code = await vscode.workspace.openTextDocument(script);
+    await vscode.window.showTextDocument(code);
+    await waitFor(reported, (codes) => codes.join() === missing.join(), "the two missing names are reported");
+    const labels = async (text: string) => {
+      const list = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", script,
+        code.positionAt(code.getText().lastIndexOf(text) + "_Script".length));
+      // The editor offers the words of the file too.
+      return list.items.flatMap(({ label }) => (typeof label !== "string" && label.description === "Test/ScriptNames" ? [label.label] : []));
+    };
+    assert.deepEqual(await labels("_ScriptGlwo"), ["_ScriptGlow"]);
+    assert.deepEqual(await labels("_SCRIPT_RMI"), ["_SCRIPT_RIM"]);
+    await settings.update("csharp.enabled", false, vscode.ConfigurationTarget.Global);
+    await waitFor(reported, (codes) => !codes.length, "the setting turns the checks off");
+    assert.deepEqual(await labels("_ScriptGlwo"), []);
+  } finally {
+    await settings.update("csharp.enabled", undefined, vscode.ConfigurationTarget.Global);
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await Promise.allSettled([shader, script].map((uri) => vscode.workspace.fs.delete(uri)));
+  }
+});

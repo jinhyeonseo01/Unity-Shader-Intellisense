@@ -493,6 +493,8 @@ export type UnityProject = {
   indexEnabled?: boolean;
   /** Whether to propose validated includes for unresolved names. Defaults to true. */
   autoInclude?: boolean;
+  /** Whether to complete and check the names in the strings of C# files. Defaults to true. */
+  csharp?: boolean;
 };
 
 export type UnityPackage = {

@@ -226,8 +226,13 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 | 호출(문자열 인자) | 완성 | 검사 |
 |---|---|---|
 | `Shader.Find("` | 셰이더 이름(09 §2 셰이더 이름 표). 고르면 그 셰이더로 이동도 된다 | 없는 이름 |
-| `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 4단계에서 선언한 키워드와 전역·로컬 범위를 연결 | 확인된 문맥에서 누락된 키워드 |
-| `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | 4단계에서 Properties 이름 연결(07 §5) | 확인된 문맥에서 누락된 속성 |
+| `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 셰이더가 읽는 파일의 키워드. `Shader.EnableKeyword`처럼 전역 호출이면 전역 키워드만 | 확인된 셰이더에 없는 키워드(`CS_KEYWORD_NOT_FOUND`) |
+| `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | Properties 이름. 호출의 타입에 맞는 속성이 먼저 온다 | 확인된 셰이더에 없는 속성(`CS_PROPERTY_NOT_FOUND`) |
 
 - 스캐너는 `global::UnityEngine.Shader.Find`, `UnityEngine.Shader.Find`, 파일 수준에 `using UnityEngine`이 있는 `Shader.Find`의 직접 문자열 리터럴을 읽는다. 주석·문자열 속 예시, 연결·보간으로 만든 값, 별칭과 동적 호출은 범위 밖이다. 이름 변경은 `global::UnityEngine.Shader.Find`의 리터럴로 한정한다. 바꾸기 전이나 후의 이름을 가진 호출에서 수신자를 확정할 수 없으면 이름 변경 전체를 보류한다. 다른 형태의 C# 호출까지 편집하려면 C#의 실제 바인딩 정보가 필요하다.
+- 키워드·속성 호출은 파일이 수신자의 타입을 보여 줄 때만 읽는다. 변수의 선언이 모두 유니티의 `Material`, `MaterialPropertyBlock`, `Renderer` 등이어야 한다. 사용자 타입, 별칭, 람다 매개변수, 다른 파일의 필드, 동적 문자열은 읽지 않는다. 같은 이름의 타입을 프로젝트가 선언했고 그 파일에서 보이면 역시 읽지 않는다.
+- 셰이더는 머티리얼의 모든 값이 이 파일의 `new Material(Shader.Find("…"))`에서 올 때만 확정한다. 매개변수, `public`·`internal`·`protected`·`[SerializeField]` 필드, `ref`·`out`으로 넘긴 변수, `shader`를 바꾼 머티리얼은 확정하지 않는다. 확정하지 못하면 프로젝트 전체의 이름을 완성으로 보이고 검사는 하지 않는다.
+- 없는 이름은 `Fallback`·`UsePass`로 이어지는 셰이더까지 모두 읽었을 때만 경고한다. 매크로 include, 표면 셰이더, 중복된 셰이더 이름이 있으면 경고하지 않는다. Properties에 없어도 HLSL에 같은 이름이 있으면 경고하지 않는다. 머티리얼은 그런 변수도 설정할 수 있다.
+- C#의 키워드·속성 문자열은 편집하지 않는다. 속성 이름 변경은 C#이 그 이름을 쓰면 보류한다(§6).
+- `unityShader.csharp.enabled`를 끄면 C#의 완성과 검사가 모두 꺼진다. 정의로 이동과 참조는 남는다.
 - 에디터의 내장 셰이더와 Shader Graph가 생성하는 셰이더 이름은 현재 소스 이름 표의 범위 밖이다. 미해결 진단은 프로젝트의 색인된 ShaderLab 소스에서 찾지 못했다는 정보다. `Fallback Off`에는 이름 조회를 하지 않는다.

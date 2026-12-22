@@ -24,7 +24,7 @@ export type ShaderNameResult = {
   renameable?: boolean;
 };
 
-function hasCompletePackages(project: UnityProject): boolean {
+export function hasCompletePackages(project: UnityProject): boolean {
   return !(project.packages ?? []).some((entry) => entry.path === null && entry.source !== "builtin");
 }
 

@@ -13,12 +13,14 @@ import { projectRename, type ProjectRename, type ProjectRenameQuery } from "./pr
 import { propertyShaders } from "./project-properties";
 import { materialChain, shaderMaterials } from "./project-materials";
 import { checkVariants, type VariantQuery, type VariantReport } from "./variant-check";
+import { csharpNameQuery, type CSharpNameQuery, type CSharpNameResult } from "./csharp-name-query";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
 
 export type IndexQuery =
   | AutoIncludeQuery
   | ProjectRenameQuery
   | ShaderNameQuery
+  | CSharpNameQuery
   | VariantQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
   | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shader">)
@@ -33,6 +35,7 @@ export type IndexedHosts = { candidates: IndexedHost[]; possible: string[] };
 
 export type IndexQueryResult =
   | ShaderNameResult
+  | CSharpNameResult
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
   | { kind: "variants"; report: VariantReport | null }
@@ -177,6 +180,7 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
   if (query.kind === "rename") return { kind: "rename", ...await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);
+  if (query.kind === "csharpNames") return csharpNameQuery(index, project, query);
   if (query.kind === "material") return { kind: "material", material: materialChain(index.materials, query.guid, query.fileId) };
   if (query.kind === "shaderMaterials") return { kind: "shaderMaterials", found: shaderMaterials(index.materials, query.shader) };
   return projectReferences(index, project, platform, query, current);
