@@ -12,7 +12,7 @@ import type { ContextModel } from "./shader-context";
 
 const INTERVAL_MS = 2_000;
 
-export function bytesText(bytes: number): string {
+function bytesText(bytes: number): string {
   const units = ["B", "KiB", "MiB", "GiB"];
   const unit = bytes > 0 ? Math.min(units.length - 1, Math.floor(Math.log2(bytes) / 10)) : 0;
   const value = bytes / 1024 ** unit;

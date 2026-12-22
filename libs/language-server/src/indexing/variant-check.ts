@@ -69,7 +69,7 @@ export type VariantResult = VariantCount & {
   files: string[];
 };
 
-export const VARIANT_BUDGET: VariantBudget = { ms: 10_000, analyses: 256, heap: 0.7 };
+const VARIANT_BUDGET: VariantBudget = { ms: 10_000, analyses: 256, heap: 0.7 };
 const MAX_CACHED = 512;
 /** The materials told of one combination. */
 const MAX_MATERIALS = 20;
