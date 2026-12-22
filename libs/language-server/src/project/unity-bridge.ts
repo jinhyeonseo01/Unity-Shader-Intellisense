@@ -1,0 +1,187 @@
+// What the Unity editor that has a project open tells of it. The Unity package
+// (unity-bridge/) writes its state as files into the project's Library folder,
+// each whole and replaced at once. They count while the editor's process runs.
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import type { UnityConnection, UnityProject } from "../protocol";
+import { isRecord } from "./files";
+import { pathKey } from "./path-key";
+
+export const BRIDGE_PACKAGE = "com.clerin.shader-intellisense";
+/** As in the package's StateFile.cs. */
+const FORMAT = 1;
+const FOLDER = path.join("Library", "ShaderIntelliSense");
+const FILES = ["editor"] as const;
+export type BridgeFile = (typeof FILES)[number];
+
+export type UnityEditor = { session: string; bridge: string; unity: string; process: number };
+
+/** A file as last read. `stamp`: its time and size, null while it is not there. */
+type Read = { stamp: string | null; content: unknown; missed: boolean };
+type Followed = {
+  root: string;
+  state: UnityConnection["state"];
+  files: Map<BridgeFile, Read>;
+  editor: UnityEditor | null;
+  /** When the editor's process was last looked for. */
+  seen: number;
+};
+
+/** What the files are read from, for the tests. */
+export type BridgeHost = { isRunning(process: number): boolean; startedAt(): number };
+const HOST: BridgeHost = {
+  isRunning(id) {
+    try {
+      return process.kill(id, 0);
+    } catch (error) {
+      // It runs, as another user.
+      return (error as NodeJS.ErrnoException).code === "EPERM";
+    }
+  },
+  startedAt: () => Date.now() - os.uptime() * 1000,
+};
+
+// Asked for rather than watched: a watched folder cannot be deleted on
+// Windows, and users delete Library. Asking is a few file times.
+const LIVE_MS = 100;
+const IDLE_MS = 2000;
+const PROCESS_MS = 1000;
+
+function editorOf(content: unknown): UnityEditor | null {
+  if (!isRecord(content)) return null;
+  const { session, bridge, unity, process } = content;
+  return typeof session === "string" && typeof bridge === "string" && typeof unity === "string" && typeof process === "number"
+    ? { session, bridge, unity, process } : null;
+}
+
+export class UnityBridge {
+  private readonly platform: NodeJS.Platform;
+  private readonly host: BridgeHost;
+  private readonly changed: (projectRoot: string, files: readonly BridgeFile[]) => void;
+  private readonly connected: (connection: UnityConnection) => void;
+  private readonly projects = new Map<string, Followed>();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private looking: Promise<void> = Promise.resolve();
+  private disposed = false;
+
+  /** `changed`: what a file says of the project now is not what it said. */
+  constructor(platform: NodeJS.Platform, told: { changed: UnityBridge["changed"]; connected: UnityBridge["connected"] }, host = HOST) {
+    this.platform = platform;
+    this.changed = told.changed;
+    this.connected = told.connected;
+    this.host = host;
+  }
+
+  /** Follow these projects from now on. Their first state is read when it resolves, and told of no change. */
+  async follow(projects: readonly UnityProject[]): Promise<void> {
+    await this.exclusive(async () => {
+      const before = new Map(this.projects);
+      this.projects.clear();
+      for (const { root, packages, standalone } of projects) {
+        if (standalone || !packages?.some(({ name }) => name === BRIDGE_PACKAGE)) {
+          this.connected({ projectRoot: root, state: "absent" });
+          continue;
+        }
+        const key = pathKey(root, this.platform);
+        const followed = before.get(key) ?? { root, state: "closed", files: new Map(), editor: null, seen: 0 };
+        this.projects.set(key, followed);
+        await this.look(followed);
+        this.connected({ projectRoot: root, state: followed.state });
+      }
+    });
+    this.schedule();
+  }
+
+  state(root: string): UnityConnection["state"] {
+    return this.projects.get(pathKey(root, this.platform))?.state ?? "absent";
+  }
+
+  /** Null unless the editor is connected. */
+  editor(root: string): UnityEditor | null {
+    return this.projects.get(pathKey(root, this.platform))?.editor ?? null;
+  }
+
+  /** Look now, without waiting for the time. */
+  async update(): Promise<void> {
+    await this.exclusive(async () => {
+      for (const project of this.projects.values()) {
+        const { state } = project;
+        const changed = await this.look(project);
+        if (this.disposed) return;
+        if (project.state !== state) this.connected({ projectRoot: project.root, state: project.state });
+        if (changed.length) this.changed(project.root, changed);
+      }
+    });
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    clearTimeout(this.timer);
+  }
+
+  private exclusive(work: () => Promise<void>): Promise<void> {
+    const next = this.looking.then(() => (this.disposed ? undefined : work()));
+    this.looking = next.catch(() => undefined);
+    return next;
+  }
+
+  private schedule(): void {
+    clearTimeout(this.timer);
+    if (this.disposed || !this.projects.size) return;
+    const live = [...this.projects.values()].some(({ state }) => state === "connected");
+    this.timer = setTimeout(() => void this.update().finally(() => this.schedule()), live ? LIVE_MS : IDLE_MS);
+    this.timer.unref();
+  }
+
+  /** Read what changed in a project's files; gives those whose word is another than before. */
+  private async look(project: Followed): Promise<BridgeFile[]> {
+    const { editor: before } = project;
+    const read = new Set<BridgeFile>();
+    for (const name of FILES) if (await this.read(project, name)) read.add(name);
+    const told = project.files.get("editor");
+    if (read.has("editor") || Date.now() - project.seen >= PROCESS_MS) {
+      project.seen = Date.now();
+      const editor = isCurrentFormat(told?.content) ? editorOf(told?.content) : null;
+      project.editor = editor && this.runs(editor.process, told!) ? editor : null;
+      project.state = project.editor ? "connected" : isRecord(told?.content) && !isCurrentFormat(told.content) ? "update" : "closed";
+    }
+    const { editor } = project;
+    // The other files hold for the session of the editor alone.
+    if (editor?.session !== before?.session) return [...FILES];
+    return editor ? [...read] : [];
+  }
+
+  // A process can have the number of one that ran before the computer started.
+  private runs(id: number, { stamp }: Read): boolean {
+    return stamp !== null && Number.parseFloat(stamp) >= this.host.startedAt() && this.host.isRunning(id);
+  }
+
+  /** Whether the file has another content than before. */
+  private async read(project: Followed, name: BridgeFile): Promise<boolean> {
+    const file = path.join(project.root, FOLDER, `${name}.json`);
+    const known = project.files.get(name) ?? { stamp: null, content: null, missed: false };
+    project.files.set(name, known);
+    try {
+      const { mtimeMs, size } = await fs.stat(file);
+      const stamp = `${mtimeMs} ${size}`;
+      known.missed = false;
+      if (stamp === known.stamp) return false;
+      known.content = JSON.parse(await fs.readFile(file, "utf8"));
+      known.stamp = stamp;
+      return true;
+    } catch (error) {
+      // A file that is being replaced can be gone, locked or half there for a
+      // moment: what it said holds until the next look says the same.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT" || known.stamp === null) return false;
+      if (!known.missed) {
+        known.missed = true;
+        return false;
+      }
+      project.files.set(name, { stamp: null, content: null, missed: false });
+      return true;
+    }
+  }
+}
+
+const isCurrentFormat = (content: unknown) => isRecord(content) && content.format === FORMAT;

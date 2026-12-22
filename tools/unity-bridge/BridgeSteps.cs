@@ -12,13 +12,18 @@ public static class BridgeSteps
     public static string Quit()
     {
         // The settings belong to the user of this computer, not to the project.
-        foreach (var key in new[] { "OpenShaders", "VsCodePath" }) EditorPrefs.DeleteKey(Prefix + key);
+        foreach (var key in new[] { "OpenShaders", "VsCodePath", "SendState" }) EditorPrefs.DeleteKey(Prefix + key);
         EditorApplication.delayCall += () => EditorApplication.Exit(0);
         return "";
     }
 
     public static string SetVsCode(string path) { EditorPrefs.SetString(Prefix + "VsCodePath", path); return ""; }
     public static string SetOpenShaders(string on) { EditorPrefs.SetBool(Prefix + "OpenShaders", on == "on"); return ""; }
+
+    public static string SetSendState(string on) { EditorPrefs.SetBool(Prefix + "SendState", on == "on"); return ""; }
+
+    /// <summary>Compiles the scripts again and loads them anew, as after a change of one.</summary>
+    public static string Recompile() { EditorApplication.delayCall += () => UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation(UnityEditor.Compilation.RequestScriptCompilationOptions.CleanBuildCache); return ""; }
 
     /// <summary>"path", or "path|line": what a double-click on an asset or on a message does.</summary>
     public static string OpenAsset(string argument)

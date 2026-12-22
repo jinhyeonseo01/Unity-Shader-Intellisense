@@ -21,7 +21,18 @@ namespace Clerin.ShaderIntelliSense
                 new GUIContent("Open shaders in VS Code", "Scripts still open in Unity's External Script Editor."), BridgeSettings.OpenShaders);
             DrawVsCode();
             EditorGUILayout.Space();
+            DrawState();
+            EditorGUILayout.Space();
             if (GUILayout.Button("Copy Diagnostics Report", GUILayout.ExpandWidth(false))) EditorGUIUtility.systemCopyBuffer = DiagnosticsReport.Create();
+        }
+
+        static void DrawState()
+        {
+            var send = EditorGUILayout.Toggle(
+                new GUIContent("Send state to VS Code", "Rendering settings, the selected material and compile errors go to Library/ShaderIntelliSense, where the extension reads them."),
+                BridgeSettings.SendState);
+            if (send != BridgeSettings.SendState) BridgeSettings.SendState = send;
+            using (new EditorGUI.DisabledScope(!send)) EditorGUILayout.LabelField("Last sent", send && EditorSession.LastSent != "" ? EditorSession.LastSent : "Never");
         }
 
         static void DrawVsCode()

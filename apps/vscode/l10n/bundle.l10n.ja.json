@@ -300,5 +300,14 @@
   "the editor's copy": "エディター内のコピー",
   "outside the project": "プロジェクトの外",
   "The project has no shader files.": "プロジェクトにシェーダーファイルがありません。",
-  "Only the files of a Unity project are listed here.": "ここには Unity プロジェクトのファイルだけが表示されます。"
+  "Only the files of a Unity project are listed here.": "ここには Unity プロジェクトのファイルだけが表示されます。",
+  "Connect Unity…": "Unity を接続…",
+  "Show the editor's settings, selected material and compile errors here": "エディターの設定、選択中のマテリアル、コンパイルエラーをここに表示します",
+  "Open the project in Unity. In Preferences > Shader IntelliSense, “Send state to VS Code” must be on.": "Unity でプロジェクトを開いてください。Preferences > Shader IntelliSense の「Send state to VS Code」がオンである必要があります。",
+  "Not connected to Unity": "Unity に接続していません",
+  "Connected to Unity": "Unity に接続中",
+  "The package in Unity has another version than this extension": "Unity のパッケージのバージョンがこの拡張機能と異なります",
+  "Copy URL": "URL をコピー",
+  "Install the Shader IntelliSense package in Unity": "Unity に Shader IntelliSense パッケージをインストール",
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "Unity で Window > Package Manager を開き、+ > Install package from git URL を選んでこの URL を貼り付けます。パッケージの更新も同じ手順です。"
 }

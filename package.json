@@ -31,7 +31,7 @@
     "test:server": "node --import ./tools/_lib/ts-register.mjs --test \"libs/language-server/tests/*.test.ts\"",
     "check:oracle": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-oracle.mjs --adapter core --filter platform=d3d,stage=fragment,profile=default --thresholds",
     "check:environment-oracle": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-oracle.mjs --adapter core --oracle tools/checks/oracle/preprocess/environment-oracle.json --top 6 --thresholds environmentOracle",
-    "check:unity-bridge": "node tools/unity-bridge/check-unity-bridge.mjs",
+    "check:unity-bridge": "node --import ./tools/_lib/ts-register.mjs tools/unity-bridge/check-unity-bridge.mjs",
     "oracle:build": "node tools/oracle/build-preprocess-oracle.mjs",
     "oracle:templates": "node --import ./tools/_lib/ts-register.mjs tools/oracle/compile-templates.mjs",
     "oracle:shaderlab": "node tools/oracle/shaderlab-oracle.mjs",

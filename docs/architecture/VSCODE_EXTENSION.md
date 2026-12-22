@@ -557,6 +557,16 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 열지 못하면 Unity의 기본 동작으로 넘기고, 같은 이유는 콘솔에 한 번만 남긴다. `Preferences > Shader IntelliSense`의 진단 보고서에 마지막 실패가 있다.
 - 에셋의 우클릭 메뉴 `Open Shader in VS Code`는 셰이더 파일이나 머티리얼의 셰이더를 연다. 자동으로 열기를 꺼도 쓸 수 있다.
 
-### 6.2 시험
+### 6.2 에디터의 상태
 
-`pnpm check:unity-bridge --unity <Unity.exe>`가 임시 프로젝트에 패키지를 설치하고 Unity를 띄워 확인한다. 시험 코드는 파일로 요청을 받는 `tools/unity-bridge/BridgeDriver.cs`로 에디터 안에서 돌고, VS Code 대신 받은 인자를 적는 대역을 쓴다. Unity가 있어야 하므로 `pnpm verify`에는 들지 않는다. `--project <폴더>`를 주면 프로젝트를 남겨 다시 쓴다.
+패키지는 에디터만 아는 것을 `Library/ShaderIntelliSense/`에 JSON 파일로 쓰고, 서버가 읽는다. VS Code에서 Unity로 가는 통로는 없다.
+
+- **쓰기**(`EditorSession.cs`, `StateFile.cs`): 0.1초마다 파일별로 값이 바뀌었는지 값싼 수(`Stamp`)로 확인하고, 한 번 더 확인할 때까지 그대로면 쓴다. Unity가 뒤로 갈 때는 기다리지 않는다. 내용이 같으면 쓰지 않는다. 임시 파일에 다 쓴 뒤 바꿔 넣는다.
+- **세션**: 모든 파일에 형식 버전(`format`)과 세션 ID(`session`)가 있다. ID는 Unity를 켤 때마다 새로 만들고, 스크립트를 다시 컴파일해도 그대로다. 정상 종료하거나 설정 `Send state to VS Code`를 끄면 파일을 지운다.
+- **읽기**(서버의 `project/unity-bridge.ts`): 연결된 동안 0.1초, 아니면 2초마다 파일의 시각과 크기를 묻는다. Windows에서는 감시하는 폴더를 지울 수 없어서 `Library`를 감시하지 않는다. 바꿔 넣는 순간의 없거나 잘린 파일은 앞의 값을 유지하고 다시 읽는다. `editor.json`의 프로세스가 끝났거나, 파일이 컴퓨터를 켜기 전의 것이거나, 다른 파일의 세션이 `editor.json`과 다르면 쓰지 않는다.
+- **연결 상태**: `unityShader/unityConnection` 알림이 프로젝트마다 설치 안 됨, 연결 안 됨, 연결됨, 버전 다름을 전한다. 사이드바의 프로젝트 칸이 보인다. 설치하지 않았거나 버전이 다르면 확장의 버전에 맞는 Git URL을 복사하게 한다(`unity-package.ts`). 프로젝트의 `manifest.json`은 고치지 않는다.
+- Unity가 전한 것이 바뀌면 미리보기의 변경과 같은 길(`PreviewStore`)로 열린 문서를 다시 분석한다. 프로젝트를 다시 읽지 않는다.
+
+### 6.3 시험
+
+`pnpm check:unity-bridge --unity <Unity.exe>`가 임시 프로젝트에 패키지를 설치하고 Unity를 띄워 확인한다. 시험 코드는 파일로 요청을 받는 `tools/unity-bridge/BridgeDriver.cs`로 에디터 안에서 돌고, VS Code 대신 받은 인자를 적는 대역을 쓴다. 상태는 서버의 `UnityBridge`로 읽어 재컴파일, 강제 종료와 재시작까지 확인한다. Unity가 있어야 하므로 `pnpm verify`에는 들지 않는다. `--project <폴더>`를 주면 프로젝트를 남겨 다시 쓴다.

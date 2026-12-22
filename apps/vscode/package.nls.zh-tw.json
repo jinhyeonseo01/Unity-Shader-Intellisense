@@ -35,6 +35,7 @@
   "unityShader.showVariantReport.title": "顯示變體報告",
   "unityShader.pickUnityVersion.title": "選擇著色器資料夾的 Unity 版本",
   "unityShader.retryIndex.title": "重試索引",
+  "unityShader.connectUnity.title": "連接 Unity",
   "unityShader.files.openToSide.title": "在側邊開啟",
   "unityShader.files.copyIncludePath.title": "複製 include 路徑",
   "unityShader.files.reveal.title": "在系統的檔案管理員中顯示",

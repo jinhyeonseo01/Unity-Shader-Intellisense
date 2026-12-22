@@ -210,6 +210,11 @@ export class PreviewStore {
     this.commit({ projectRoot, file: null }, dropped);
   }
 
+  /** What the project's Unity editor tells, which the previews are over, changed. */
+  unityChanged(projectRoot: string): void {
+    this.commit({ projectRoot, file: null }, []);
+  }
+
   private next(change: Change): ProjectPreview | null {
     const project = this.project(change.projectRoot);
     if (change.kind === "host") {

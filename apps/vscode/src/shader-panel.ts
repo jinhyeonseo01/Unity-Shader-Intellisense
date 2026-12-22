@@ -77,12 +77,12 @@ export class ShaderPanel extends FormView {
 
   private redrawPage(): void {
     if (!this.view?.visible) return;
-    const { last, projects, indexes } = this.model;
+    const { last, projects, indexes, connections } = this.model;
     const context = last?.context;
     const shader = context ? previewedShader(context) : null;
     const { environment } = this;
     this.draw(panelHtml({
-      projects, indexes, catalog: this.catalog,
+      projects, indexes, connections, catalog: this.catalog,
       dims: dimsInactiveCode(),
       advanced: this.storage.get<boolean>(ADVANCED_KEY) === true,
       shader: context ? { context, live: this.live, status: [this.problems(context, last.uri), ...this.variants(context, last.uri)] } : null,
@@ -178,6 +178,7 @@ export class ShaderPanel extends FormView {
       case "setting": return void commands.executeCommand("workbench.action.openSettings", key);
       case "retryIndex": return void commands.executeCommand("unityShader.retryIndex", key);
       case "pickUnityVersion": return void commands.executeCommand("unityShader.pickUnityVersion", key);
+      case "connectUnity": return void commands.executeCommand("unityShader.connectUnity");
       case "pickPass": return void commands.executeCommand("unityShader.pickPass");
       case "savePreset": return void commands.executeCommand("unityShader.savePreset");
     }

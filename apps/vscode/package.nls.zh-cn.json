@@ -35,6 +35,7 @@
   "unityShader.showVariantReport.title": "显示变体报告",
   "unityShader.pickUnityVersion.title": "选择着色器文件夹的 Unity 版本",
   "unityShader.retryIndex.title": "重试索引",
+  "unityShader.connectUnity.title": "连接 Unity",
   "unityShader.files.openToSide.title": "在侧边打开",
   "unityShader.files.copyIncludePath.title": "复制 include 路径",
   "unityShader.files.reveal.title": "在系统的文件管理器中显示",

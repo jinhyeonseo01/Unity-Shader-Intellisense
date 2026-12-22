@@ -4,7 +4,7 @@
 import { l10n } from "vscode";
 import {
   keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
-  type KeywordSelection, type ShaderContext, type UnityProject,
+  type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
@@ -22,6 +22,7 @@ export type StatusLine = { kind: "ok" | "busy" | "none" | "warning" | "error"; l
 export type Panel = {
   projects: UnityProject[] | null;
   indexes: ReadonlyMap<string, IndexStatus>;
+  connections: ReadonlyMap<string, UnityConnection["state"]>;
   /** `live`: the shader is the one being edited, so its values can be changed. */
   shader: { context: ShaderContext; live: boolean; status: StatusLine[] } | null;
   /** Whether the editor dims inactive code. */
@@ -212,7 +213,7 @@ const breakable = (name: string) => h(name).replace(/(?<=[^_])_(?=.)/g, "_<wbr>"
 
 export function panelHtml(panel: Panel): string {
   const { projects, shader } = panel;
-  const footer = projects?.length ? `<footer class="projects">${projects.map((project) => projectHtml(project, panel.indexes.get(project.root))).join("")}</footer>` : "";
+  const footer = projects?.length ? `<footer class="projects">${projects.map((project) => projectHtml(project, panel.indexes.get(project.root), panel.connections.get(project.root))).join("")}</footer>` : "";
   if (!shader) {
     if (!projects) return "";
     const text = projects.length ? l10n.t("Open a shader file to see its keywords, environment and material.")
@@ -435,7 +436,7 @@ function materialHtml(sections: MaterialSection[], context: ShaderContext, live:
     + (live ? `<p class="actions"><button data-action="savePreset">${h(l10n.t("Save these keywords…"))}</button></p>` : "");
 }
 
-function projectHtml(project: UnityProject, status: IndexStatus | undefined): string {
+function projectHtml(project: UnityProject, status: IndexStatus | undefined, connection: UnityConnection["state"] | undefined): string {
   const { root, editorVersion, editorPath, packages, rendering, standalone, indexEnabled } = project;
   const versions = versionsText({ root, editorVersion, editorFound: editorPath !== null, urpVersion: urpVersion(packages), standalone: standalone !== undefined });
   const warnings = projectWarnings(editorVersion, editorPath !== null, standalone ? null : rendering.notice, standalone !== undefined);
@@ -445,8 +446,18 @@ function projectHtml(project: UnityProject, status: IndexStatus | undefined): st
     ? `<small title="${h(l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials."))}">${h(l10n.t("folder outside a Unity project"))}: ${h(l10n.t("No index and no materials"))}</small>${link("pickUnityVersion", `${versions} · ${
       standalone.unityVersion === "auto" ? editorPath ? l10n.t("the newest one installed") : l10n.t("no supported Unity editor found")
         : standalone.unityVersion === "none" || editorPath ? l10n.t("chosen") : l10n.t("chosen, not installed")}`, { key: root, title: l10n.t("Choose Unity version") })}`
-    : `<small>${h(versions)}</small>${indexHtml(root, indexEnabled === false, status)}`;
+    : `<small>${h(versions)}</small>${indexHtml(root, indexEnabled === false, status)}${connectionHtml(connection)}`;
   return `<div class="project" data-project="${h(root)}"><span title="${h([root, editorPath].filter(Boolean).join("\n"))}">${h(projectName(root))}</span>${about}${warned}</div>`;
+}
+
+function connectionHtml(state: UnityConnection["state"] | undefined): string {
+  switch (state) {
+    case undefined: return "";
+    case "absent": return link("connectUnity", l10n.t("Connect Unity…"), { title: l10n.t("Show the editor's settings, selected material and compile errors here") });
+    case "closed": return `<small title="${h(l10n.t("Open the project in Unity. In Preferences > Shader IntelliSense, “Send state to VS Code” must be on."))}">${h(l10n.t("Not connected to Unity"))}</small>`;
+    case "connected": return `<small>${h(l10n.t("Connected to Unity"))}</small>`;
+    case "update": return `<button class="link warn" data-action="connectUnity">⚠ ${h(l10n.t("The package in Unity has another version than this extension"))}</button>`;
+  }
 }
 
 function indexHtml(root: string, off: boolean, status: IndexStatus | undefined): string {

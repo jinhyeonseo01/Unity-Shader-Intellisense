@@ -35,6 +35,7 @@
   "unityShader.showVariantReport.title": "Mostrar el informe de variantes",
   "unityShader.pickUnityVersion.title": "Elegir la versión de Unity para la carpeta de shaders",
   "unityShader.retryIndex.title": "Reintentar la indexación",
+  "unityShader.connectUnity.title": "Conectar Unity",
   "unityShader.files.openToSide.title": "Abrir en el lateral",
   "unityShader.files.copyIncludePath.title": "Copiar la ruta del include",
   "unityShader.files.reveal.title": "Mostrar en el gestor de archivos del sistema",

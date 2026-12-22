@@ -49,6 +49,7 @@ import {
   SHADER_FILES_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
+  UNITY_CONNECTION_NOTIFICATION,
   VARIANT_CHECK_NOTIFICATION,
   VARIANT_REPORT_REQUEST,
   type ContextParams,
@@ -107,6 +108,7 @@ import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
+import { UnityBridge } from "./project/unity-bridge";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
@@ -131,6 +133,7 @@ let analysisGeneration = 0;
 let reportsPreview = false;
 let reportsVariantChecks = false;
 let reportsShaderFiles = false;
+let reportsUnityConnection = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
 // It outlives the analyses: reading the projects again keeps what the user previews.
@@ -144,6 +147,13 @@ const preview = new PreviewStore(process.platform, (reach, dropped) => {
   if (reportsPreview) {
     void connection.sendNotification(PREVIEW_NOTIFICATION, { revision: preview.revision, state: preview.state(), dropped } satisfies PreviewNotification);
   }
+});
+// It outlives the analyses too: Unity goes on while the projects are read again.
+const unity = new UnityBridge(process.platform, {
+  changed: (projectRoot) => preview.unityChanged(projectRoot),
+  connected: (state) => {
+    if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
+  },
 });
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
@@ -213,6 +223,7 @@ async function readProjects(): Promise<UnityProject[]> {
   }
   // After the projects, whose packages can be in such a folder.
   const folders = await Promise.all(standaloneFolders(workspaceFolders, read).map(async (root) => readStandaloneFolder(root, await projectOptions(root), host)));
+  await unity.follow(read);
   return [...read, ...folders];
 }
 
@@ -363,6 +374,7 @@ connection.onInitialize((params) => {
   reportsPreview = initialization?.preview !== undefined;
   reportsVariantChecks = initialization?.variantChecks === true;
   reportsShaderFiles = initialization?.shaderFiles === true;
+  reportsUnityConnection = initialization?.unityConnection === true;
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -421,6 +433,7 @@ connection.onInitialized(() => {
 });
 connection.onShutdown(() => {
   variantChecks.dispose();
+  unity.dispose();
   disposeAnalyses();
 });
 

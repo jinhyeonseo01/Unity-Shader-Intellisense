@@ -15,6 +15,7 @@ import "./sidebar.test";
 import "./files-view.test";
 import "./editor-keywords.test";
 import "./variant-checks.test";
+import "./unity.test";
 
 export function run(): Promise<void> {
   return runRegisteredTests();

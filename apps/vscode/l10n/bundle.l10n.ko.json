@@ -300,5 +300,14 @@
   "the editor's copy": "에디터의 사본",
   "outside the project": "프로젝트 밖",
   "The project has no shader files.": "프로젝트에 셰이더 파일이 없습니다.",
-  "Only the files of a Unity project are listed here.": "여기에는 Unity 프로젝트의 파일만 나옵니다."
+  "Only the files of a Unity project are listed here.": "여기에는 Unity 프로젝트의 파일만 나옵니다.",
+  "Connect Unity…": "Unity 연결…",
+  "Show the editor's settings, selected material and compile errors here": "에디터의 설정, 선택한 머티리얼, 컴파일 오류를 여기에 표시합니다",
+  "Open the project in Unity. In Preferences > Shader IntelliSense, “Send state to VS Code” must be on.": "Unity에서 프로젝트를 여세요. Preferences > Shader IntelliSense의 “Send state to VS Code”가 켜져 있어야 합니다.",
+  "Not connected to Unity": "Unity와 연결되지 않음",
+  "Connected to Unity": "Unity와 연결됨",
+  "The package in Unity has another version than this extension": "Unity의 패키지 버전이 이 확장과 다릅니다",
+  "Copy URL": "URL 복사",
+  "Install the Shader IntelliSense package in Unity": "Unity에 Shader IntelliSense 패키지 설치",
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "Unity에서 Window > Package Manager를 열고 + > Install package from git URL을 골라 이 URL을 붙여 넣으세요. 패키지를 갱신할 때도 똑같이 합니다."
 }

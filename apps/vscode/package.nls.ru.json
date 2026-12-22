@@ -35,6 +35,7 @@
   "unityShader.showVariantReport.title": "Показать отчёт о вариантах",
   "unityShader.pickUnityVersion.title": "Выбрать версию Unity для папки с шейдерами",
   "unityShader.retryIndex.title": "Повторить индексацию",
+  "unityShader.connectUnity.title": "Подключить Unity",
   "unityShader.files.openToSide.title": "Открыть сбоку",
   "unityShader.files.copyIncludePath.title": "Копировать путь для include",
   "unityShader.files.reveal.title": "Показать в файловом менеджере системы",

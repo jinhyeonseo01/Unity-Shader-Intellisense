@@ -300,5 +300,14 @@
   "the editor's copy": "编辑器中的副本",
   "outside the project": "项目之外",
   "The project has no shader files.": "项目中没有着色器文件。",
-  "Only the files of a Unity project are listed here.": "这里只列出 Unity 项目的文件。"
+  "Only the files of a Unity project are listed here.": "这里只列出 Unity 项目的文件。",
+  "Connect Unity…": "连接 Unity…",
+  "Show the editor's settings, selected material and compile errors here": "在此显示编辑器的设置、所选材质和编译错误",
+  "Open the project in Unity. In Preferences > Shader IntelliSense, “Send state to VS Code” must be on.": "请在 Unity 中打开该项目。Preferences > Shader IntelliSense 中的“Send state to VS Code”必须开启。",
+  "Not connected to Unity": "未连接到 Unity",
+  "Connected to Unity": "已连接到 Unity",
+  "The package in Unity has another version than this extension": "Unity 中的包与此扩展的版本不同",
+  "Copy URL": "复制 URL",
+  "Install the Shader IntelliSense package in Unity": "在 Unity 中安装 Shader IntelliSense 包",
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "在 Unity 中打开 Window > Package Manager，选择 + > Install package from git URL，然后粘贴此 URL。更新包时重复同样的操作。"
 }

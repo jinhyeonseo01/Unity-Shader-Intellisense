@@ -22,6 +22,9 @@ namespace Clerin.ShaderIntelliSense
             Line("Found VS Code", string.Join(", ", VsCode.Installations()));
             Line("Last opened", ShaderOpener.LastOpen);
             Line("Last failure", ShaderOpener.LastFailure);
+            Line("Send state to VS Code", BridgeSettings.SendState ? "on" : "off");
+            Line("Last sent", EditorSession.LastSent);
+            Line("Last failure to send", EditorSession.LastFailure);
             return report.ToString();
         }
     }

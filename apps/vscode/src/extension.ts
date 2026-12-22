@@ -15,6 +15,7 @@ import {
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
   SHADER_FILES_NOTIFICATION,
+  UNITY_CONNECTION_NOTIFICATION,
   VARIANT_CHECK_NOTIFICATION,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -29,6 +30,7 @@ import {
   type ServerStatus,
   type ServerInitialization,
   type SetPreviewParams,
+  type UnityConnection,
   type UnityProject,
   type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
@@ -44,6 +46,7 @@ import { ResourcesView } from "./resources-view";
 import { ContextModel } from "./shader-context";
 import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
+import { connectUnity } from "./unity-package";
 import { VariantReports } from "./variant-report";
 
 // Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
@@ -86,6 +89,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       searchScope: true,
       variantChecks: true,
       shaderFiles: true,
+      unityConnection: true,
       preview: preview.state,
     } satisfies ServerInitialization),
   };
@@ -133,6 +137,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     }),
     languageClient.onNotification(SHADER_FILES_NOTIFICATION, () => filesView.refresh()),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
+    languageClient.onNotification(UNITY_CONNECTION_NOTIFICATION, (connection: UnityConnection) => model.unityConnected(connection)),
     languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
       model.variantChecked(check);
       variantReports.checked(check);
@@ -142,6 +147,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       model.refresh();
     }),
     languageClient.onNotification(SEARCH_SCOPE_NOTIFICATION, (scope: SearchScope) => statusItems.searched(scope)),
+    commands.registerCommand("unityShader.connectUnity", () => connectUnity(context.extension.packageJSON)),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
     commands.registerCommand("unityShader.showAnalysisState", async () => {
       const document = window.activeTextEditor?.document;

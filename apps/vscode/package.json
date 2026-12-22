@@ -287,6 +287,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.connectUnity",
+        "title": "%unityShader.connectUnity.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.files.openToSide",
         "title": "%unityShader.files.openToSide.title%",
         "category": "%unityShader.category%"

@@ -300,5 +300,14 @@
   "the editor's copy": "copia del editor",
   "outside the project": "fuera del proyecto",
   "The project has no shader files.": "El proyecto no tiene archivos de shader.",
-  "Only the files of a Unity project are listed here.": "Aquí solo se listan los archivos de un proyecto de Unity."
+  "Only the files of a Unity project are listed here.": "Aquí solo se listan los archivos de un proyecto de Unity.",
+  "Connect Unity…": "Conectar Unity…",
+  "Show the editor's settings, selected material and compile errors here": "Mostrar aquí la configuración, el material seleccionado y los errores de compilación del editor",
+  "Open the project in Unity. In Preferences > Shader IntelliSense, “Send state to VS Code” must be on.": "Abra el proyecto en Unity. En Preferences > Shader IntelliSense, «Send state to VS Code» debe estar activado.",
+  "Not connected to Unity": "Sin conexión con Unity",
+  "Connected to Unity": "Conectado a Unity",
+  "The package in Unity has another version than this extension": "El paquete de Unity tiene otra versión que esta extensión",
+  "Copy URL": "Copiar URL",
+  "Install the Shader IntelliSense package in Unity": "Instalar el paquete Shader IntelliSense en Unity",
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "En Unity, abra Window > Package Manager, elija + > Install package from git URL y pegue esta URL. Para actualizar el paquete, repita lo mismo."
 }

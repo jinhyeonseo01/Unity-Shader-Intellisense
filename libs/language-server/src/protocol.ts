@@ -536,6 +536,15 @@ export type IndexStatus = ProjectIndexParams & Omit<IndexProgress, "state"> & {
   error?: string;
 };
 
+/** Notification: whether the server hears from the Unity editor of a project, each time the projects are read and after a change. */
+export const UNITY_CONNECTION_NOTIFICATION = "unityShader/unityConnection";
+/**
+ * absent: the project does not have the package (unity-bridge/) that tells of
+ * the editor. closed: it has, and no editor runs or it sends nothing. update:
+ * the package writes files this server does not read.
+ */
+export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update" };
+
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
 
 export type SearchScope = {
@@ -551,6 +560,8 @@ export type ServerInitialization = {
   variantChecks?: boolean;
   /** Asks for `SHADER_FILES_NOTIFICATION`. */
   shaderFiles?: boolean;
+  /** Asks for `UNITY_CONNECTION_NOTIFICATION`. */
+  unityConnection?: boolean;
   /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
   preview?: PreviewState;
 };

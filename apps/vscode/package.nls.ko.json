@@ -35,6 +35,7 @@
   "unityShader.showVariantReport.title": "변형 보고서 보기",
   "unityShader.pickUnityVersion.title": "셰이더 폴더의 Unity 버전 고르기",
   "unityShader.retryIndex.title": "색인 다시 시도",
+  "unityShader.connectUnity.title": "Unity 연결",
   "unityShader.files.openToSide.title": "옆에서 열기",
   "unityShader.files.copyIncludePath.title": "include 경로 복사",
   "unityShader.files.reveal.title": "시스템 파일 관리자에서 보기",
