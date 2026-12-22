@@ -29,6 +29,11 @@ const actions = async (uri: vscode.Uri, line: number, character: number) =>
 const hover = async (uri: vscode.Uri, line: number, character: number) =>
   (await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, new vscode.Position(line, character)))
     .flatMap(({ contents }) => contents.map((content) => (content as vscode.MarkdownString).value)).join("\n");
+/** Follows a link of a hover as a click on it does: VS Code parses it as a URI and decodes its query once more. */
+const follow = (markdown: string, title: string) => {
+  const { path: command, query } = vscode.Uri.parse(markdown.split(`[${title}](`)[1].split(")")[0]);
+  return vscode.commands.executeCommand(command, ...JSON.parse(decodeURIComponent(query)));
+};
 const run = ({ command, arguments: args = [] }: vscode.Command) => vscode.commands.executeCommand(command, ...args);
 
 const reset = () => changePreview({ kind: "keywords", projectRoot: workspaceFolder().uri.fsPath, shader: SHADER_ID, selections: [], follow: ["_RIM", "_DETAIL_A", "_DETAIL_B"] });
@@ -53,7 +58,10 @@ test("keyword groups say their value at their #pragma, and a hint, an action and
   const text = await hover(uri, RIM_PRAGMA, "            #pragma shader_feature_local _".length);
   assert.match(text, /`_RIM` · on\n/);
   assert.match(text, /#pragma shader_feature_local _RIM[^]*\[Sidebar\.shader:12\]/);
-  assert.match(text, /\[Turn off in the preview\]\(command:unityShader\.changePreview\?/);
+  assert.equal(await follow(text, "Turn off in the preview"), true);
+  await waitForHints(uri, [[RIM_PRAGMA, "◂ Off · Preview"], [DETAIL_PRAGMA, "◂ _DETAIL_B · Preview"]]);
+  await follow(await hover(uri, RIM_PRAGMA, "            #pragma shader_feature_local _".length), "Turn on in the preview");
+  await waitForHints(uri, [[RIM_PRAGMA, "◂ On"], [DETAIL_PRAGMA, "◂ _DETAIL_B · Preview"]]);
 
   // The hint opens the group's list; what is chosen there leaves the cursor where it was.
   const editor = vscode.window.activeTextEditor!;

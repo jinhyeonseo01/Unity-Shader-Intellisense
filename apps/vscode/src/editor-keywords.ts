@@ -124,7 +124,10 @@ export class EditorKeywords implements Disposable {
     const { keywords } = view;
     const text = new MarkdownString();
     text.isTrusted = { enabledCommands: [CHANGE_PREVIEW, PICK_KEYWORD] };
-    const link = (title: string, command: string, args: unknown[]) => `[${title}](command:${command}?${encodeURIComponent(JSON.stringify(args))})`;
+    // VS Code decodes the arguments of a clicked link twice, which would leave
+    // another URI of a document than the one the server knows it by.
+    const link = (title: string, command: string, args: unknown[]) =>
+      `[${title}](command:${command}?${encodeURIComponent(encodeURIComponent(JSON.stringify(args)))})`;
     const name = nameAt(keywords, at);
     if (name) {
       const group = keywords.groups[name.group];
