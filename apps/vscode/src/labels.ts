@@ -1,10 +1,13 @@
 // The words the client has for the server's values, one place for all views.
 import * as path from "node:path";
 import { l10n } from "vscode";
-import type { EnvironmentItem, KeywordValue, MaterialContext, RenderingNotice, ShaderContext, UrpPresetId } from "@clerin/shader-language-server/protocol";
+import type {
+  EnvironmentItem, KeywordSectionId, KeywordValue, MaterialContext, RenderingNotice, ShaderContext, UnityProject, UrpPresetId,
+} from "@clerin/shader-language-server/protocol";
 
 export const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
 export const projectName = (root: string) => path.basename(root);
+export const urpVersion = (packages: UnityProject["packages"]) => packages?.find(({ name }) => name === "com.unity.render-pipelines.universal")?.version ?? null;
 
 /** `Unity 6000.7.1f1 · URP 17.7.0`: what a project, or a folder outside one, is analyzed with. */
 export function versionsText({ editorVersion, urpVersion, standalone }: ShaderContext["project"]): string {
@@ -91,6 +94,21 @@ export function qualitySource({ rendering, environment, project }: ShaderContext
   if (project.standalone) return previewed ? l10n.t("previewed") : l10n.t("a preset of URP's templates");
   const chosen = previewed ? l10n.t("previewed") : l10n.t("the editor's");
   return `${chosen}, ${rendering.pipelineAsset ?? l10n.t("without URP")}`;
+}
+
+/** What the keywords of a section are set by. */
+export function keywordSection(id: KeywordSectionId): string {
+  switch (id) {
+    case "urp-lighting": return "URP Asset / Renderer";
+    case "gi-probe": return l10n.t("GI / probes");
+    case "renderer-features": return "Renderer Feature";
+    case "engine-platform": return l10n.t("Object / engine state");
+    case "material-surface": return l10n.t("Material");
+    case "shader-graph": return "Shader Graph";
+    case "unity-settings": return l10n.t("Unity Player settings");
+    case "post-processing": return l10n.t("Post-processing");
+    case "pipeline-utility": return l10n.t("2D / Nature / utility");
+  }
 }
 
 export const keywordText = (value: string | null) => value ?? l10n.t("Off");

@@ -30,16 +30,9 @@
   "unityShader.pickKeyword.title": "Preview Keyword...",
   "unityShader.savePreset.title": "Save Keywords as Preset...",
   "unityShader.resetPreview.title": "Reset Preview...",
-  "unityShader.revertValue.title": "Revert This Value",
-  "unityShader.showChangedKeywords.title": "Show Previewed Keywords Only",
-  "unityShader.showAllKeywords.title": "Show All Keywords",
-  "unityShader.openDeclaration.title": "Go to Declaration",
   "unityShader.showVariantReport.title": "Show Variant Report",
   "unityShader.pickUnityVersion.title": "Choose Unity Version for Shader Folder",
   "unityShader.retryIndex.title": "Retry Indexing",
-  "unityShader.views.context": "Context",
-  "unityShader.views.keywords": "Keywords",
-  "unityShader.views.environment": "Rendering Environment",
-  "unityShader.views.resources": "Index and Resources",
-  "unityShader.welcome.empty": "Open the folder of a Unity project, or any folder with shader files, to analyze its shaders.\n[Open Folder](command:workbench.action.files.openFolder)"
+  "unityShader.views.shader": "Shader",
+  "unityShader.views.resources": "Index and Resources"
 }

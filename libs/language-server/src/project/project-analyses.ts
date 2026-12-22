@@ -11,9 +11,9 @@ import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
-import type { DocumentAnalysis, EnvironmentForm, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
+import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
 import { environmentForm } from "./environment-form";
-import { PreviewStore, type PreviewReach } from "./preview-store";
+import { PreviewStore, type EnteredPass, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
 import { ShaderProfiles, type FindMaterial } from "./shader-profiles";
 
@@ -32,10 +32,11 @@ type Located = Project & { fileId: string };
 /**
  * An open document's project, its file id there, and the profile its questions
  * are answered under. `chosen`: whether the user picked the host of a header,
- * or `unavailable` when that pass does not include it now. `revision`: the
- * preview's when it was read.
+ * or `unavailable` when that pass does not include it now, or `entered` when
+ * the host is what they came to the header from. `revision`: the preview's
+ * when it was read.
  */
-export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile; chosen: boolean | "unavailable"; revision: number };
+export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile; chosen: boolean | "unavailable" | "entered"; revision: number };
 
 // Keep other paths tried separate: only files actually read can gain a host.
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
@@ -87,6 +88,7 @@ export class ProjectAnalyses<T = unknown> {
   private disposed = false;
   // By document URI.
   private readonly reads = new Map<string, Reads>();
+  private readonly entering = new Map<string, Promise<void>>();
 
   constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES, indexing?: ProjectIndexing<T>,
     preview = new PreviewStore(platform),
@@ -389,17 +391,52 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   /**
+   * The user moved to a document from another one. A header takes over the
+   * shader and pass shown there; what asks about it meanwhile waits for them.
+   */
+  async enter(uri: string, from: DocumentPlace): Promise<void> {
+    const [located] = this.locate(uri);
+    if (!located || !isShaderHeader(located.fileId) || from.uri === uri) return;
+    const { project: { root }, fileId } = located;
+    // It asks for the other document's own state before it waits for anything,
+    // so two headers entered from each other do not wait for each other.
+    const work = this.passShown(from, root).catch(() => null).then((pass) => {
+      if (this.entering.get(uri) !== work) return;
+      this.entering.delete(uri);
+      this.preview.enter(root, fileId, pass);
+    });
+    this.entering.set(uri, work);
+    await work;
+  }
+
+  /** The shader and pass a place in a document of the project is shown in. */
+  private async passShown({ uri, line }: DocumentPlace, root: string): Promise<EnteredPass | null> {
+    const context = await this.documentContext(uri);
+    if (!context || context.project.root !== root) return null;
+    const { service, fileId, profile } = context;
+    const host = isShader(fileId) ? { shader: fileId, pass: await service.passAt(fileId, line + 1, profile) }
+      : isWholeFileProgram(fileId) ? { shader: fileId, pass: null } : profile.host;
+    if (!host?.pass) return host && { shader: host.shader, pass: null, name: null };
+    const { shader, pass: { subShader, pass } } = host;
+    const name = (await service.programPasses(shader)).find((choice) => choice.subShader === subShader && choice.pass === pass)?.passName ?? null;
+    return { shader, pass: { subShader, pass }, name };
+  }
+
+  /**
    * Where an open document is analyzed: in the first project that holds it. A
    * .shader has its own profile, and a header that of the shader that hosts
-   * it: the pass the user chose, while it includes the header, else one the
-   * last snapshot found (also while a change is being indexed), else one of
-   * the programs that are open, previewed, or under a previewed environment.
+   * it: the pass the user chose, while it includes the header, else the one
+   * the header was entered from, else one the last snapshot found (also while
+   * a change is being indexed), else one of the programs that are open,
+   * previewed, or under a previewed environment.
    */
   async documentContext(uri: string, current = () => true): Promise<DocumentContext | null> {
     const [located] = this.locate(uri);
     if (!located) return null;
     const { shaders, ...context } = located;
     const { fileId, service, profiles } = context;
+    const entering = this.entering.get(uri);
+    if (entering) await entering;
     const { revision } = this.preview;
     const keywordsOf = (shader: string) => profiles.keywords(shader);
     const chosen = await this.chosenPass(located);
@@ -408,7 +445,11 @@ export class ProjectAnalyses<T = unknown> {
       return current() ? { ...context, profile: { keywords: keywordsOf(fileId), host: own }, chosen: own !== null, revision } : null;
     }
     let host = chosen && await service.confirmHost(fileId, [chosen], keywordsOf, current);
-    const isChosen = host ? true : this.chosenHost(located) ? "unavailable" : false;
+    let isChosen: DocumentContext["chosen"] = host ? true : this.chosenHost(located) ? "unavailable" : false;
+    if (!host && current()) {
+      host = await this.enteredHost(located, keywordsOf, current);
+      if (host && !isChosen) isChosen = "entered";
+    }
     if (!host && current()) {
       const indexed = isShaderHeader(fileId) ? await this.indexedHost(located, current) : undefined;
       if (!indexed && current()) {
@@ -435,12 +476,25 @@ export class ProjectAnalyses<T = unknown> {
   /** The pass the user chose for the file, found by its name when an edit moved it. */
   private async chosenPass(located: Located): Promise<IndexedHost | null> {
     const chosen = this.chosenHost(located);
-    if (!chosen) return null;
-    const passes = await located.service.programPasses(chosen.shader);
-    const named = passes.filter(({ passName }) => passName === chosen.name);
-    const pass = named.find(({ subShader, pass: index }) => subShader === chosen.subShader && index === chosen.pass)
-      ?? (chosen.name !== null && named.length === 1 ? named[0] : undefined);
-    return pass ? { shader: chosen.shader, pass: { subShader: pass.subShader, pass: pass.pass } } : null;
+    return chosen ? this.passNow(located, chosen) : null;
+  }
+
+  /** The pass the header was entered from, else another pass of that shader; null when none includes it. */
+  private async enteredHost(located: Located, keywordsOf: (shader: string) => Promise<string[]> | string[], current: () => boolean): Promise<IndexedHost | null> {
+    const { project, fileId, service } = located;
+    const entered = this.preview.enteredPass(project.root, fileId);
+    if (!entered) return null;
+    const { shader, pass, name } = entered;
+    const same = pass && await this.passNow(located, { shader, ...pass, name });
+    return (same && await service.confirmHost(fileId, [same], keywordsOf, current))
+      ?? (current() ? service.autoHost(fileId, [shader], keywordsOf, current) : null);
+  }
+
+  private async passNow({ service }: Located, { shader, subShader, pass, name }: HostPass): Promise<IndexedHost | null> {
+    const named = (await service.programPasses(shader)).filter(({ passName }) => passName === name);
+    const found = named.find((choice) => choice.subShader === subShader && choice.pass === pass)
+      ?? (name !== null && named.length === 1 ? named[0] : undefined);
+    return found ? { shader, pass: { subShader: found.subShader, pass: found.pass } } : null;
   }
 
   /** The passes a header can be analyzed in, or a .shader's own, and the one in use. */

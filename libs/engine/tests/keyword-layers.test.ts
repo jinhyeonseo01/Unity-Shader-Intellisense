@@ -1,6 +1,7 @@
 // Previewed keywords over the material's and the environment's.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { KEYWORD_CHOICES, keywordOwner, KEYWORD_SECTIONS } from "../src/profile/keyword-catalog";
 import { keywordGroupValue, layeredKeywords, withoutSelection, withSelection } from "../src/profile/keyword-layers";
 import { ENVIRONMENT_SECTIONS, environmentFieldAccepts } from "../src/profile/environment-fields";
 import { DEFAULT_SCENE_ASSUMPTIONS, PC_TEMPLATE_SETTINGS } from "../src/profile/rendering-environment";
@@ -60,6 +61,18 @@ test("one group keeps one selection", () => {
   assert.deepEqual(withSelection(second, { options: ["_A", "_B"], value: "_B" }),
     [{ options: ["_C"], value: "_C" }, { options: ["_A", "_B"], value: "_B" }]);
   assert.deepEqual(withoutSelection(second, ["_B"]), [{ options: ["_C"], value: "_C" }]);
+});
+
+test("a group belongs to the settings, the material or the scene, and each listed keyword to one section", () => {
+  assert.equal(keywordOwner({ kind: "multi_compile", options: ["_", "_MAIN_LIGHT_SHADOWS"] }), "environment");
+  assert.equal(keywordOwner({ kind: "shader_feature", options: ["_", "_ADDITIONAL_LIGHTS"] }), "environment");
+  assert.equal(keywordOwner({ kind: "shader_feature", options: ["_", "_RIM"] }), "material");
+  assert.equal(keywordOwner({ kind: "multi_compile", options: ["_", "INSTANCING_ON"] }), "scene");
+  const names = KEYWORD_SECTIONS.flatMap((section) => [...section.names]);
+  assert.equal(new Set(names).size, names.length);
+  const chosen = KEYWORD_CHOICES.flat();
+  assert.equal(new Set(chosen).size, chosen.length);
+  assert.deepEqual(chosen.filter((name) => !(names as string[]).includes(name)), []);
 });
 
 test("every rendering environment setting is a field that accepts its own values", () => {

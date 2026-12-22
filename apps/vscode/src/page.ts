@@ -11,24 +11,30 @@ export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (character)
 // `data-key` on a control, button or section names what it is about;
 // `data-action` what a button does. `data-focus` takes the focus,
 // `data-scroll` names an element that scrolls, and the arrow keys move
-// between the buttons of `data-list`.
+// between the buttons of `data-list`. A page with a script of its own can
+// set `drawn`, which runs when the content was put in.
 const SCRIPT = `
 const vscode = acquireVsCodeApi();
 const root = document.getElementById("root");
 // Kept by VS Code for a page that comes back after it was hidden.
 const kept = { focus: null, scroll: {}, open: {}, ...vscode.getState() };
 const keep = () => vscode.setState(kept);
-const mark = (element) => element && root.contains(element) ? [element.tagName, element.dataset.key, element.dataset.action].join("|") : null;
+const mark = (element) => element && root.contains(element)
+  ? [element.tagName, element.id, element.dataset.key, element.dataset.action, element.type === "radio" ? element.value : ""].join("|") : null;
 const scrolls = () => [["page", document.scrollingElement], ...[...root.querySelectorAll("[data-scroll]")].map((element) => [element.dataset.scroll, element])];
 let drawing = false;
+let drawn = () => {};
 addEventListener("message", ({ data }) => {
   const focused = root.firstChild ? mark(document.activeElement) : kept.focus;
+  const caret = document.activeElement?.selectionStart ?? null;
   drawing = true;
   root.innerHTML = data.html;
   for (const section of root.querySelectorAll("details[data-key]")) section.open = kept.open[section.dataset.key] ?? section.open;
+  drawn();
   for (const [name, element] of scrolls()) element.scrollTop = kept.scroll[name] ?? 0;
-  const wanted = root.querySelector("[data-focus]") ?? (focused && [...root.querySelectorAll("[data-key]")].find((element) => mark(element) === focused));
+  const wanted = root.querySelector("[data-focus]") ?? (focused && [...root.querySelectorAll("[id], [data-key], [data-action]")].find((element) => mark(element) === focused));
   wanted?.focus();
+  if (caret !== null && wanted?.selectionStart != null) wanted.setSelectionRange(caret, caret);
   requestAnimationFrame(() => { drawing = false; });
 });
 addEventListener("scroll", () => {
@@ -43,7 +49,7 @@ root.addEventListener("change", ({ target }) => {
 });
 root.addEventListener("click", ({ target }) => {
   const button = target.closest("button");
-  if (button) vscode.postMessage({ type: "action", action: button.dataset.action, key: button.dataset.key });
+  if (button?.dataset.action) vscode.postMessage({ type: "action", action: button.dataset.action, key: button.dataset.key });
 });
 root.addEventListener("keydown", (event) => {
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -53,8 +59,8 @@ root.addEventListener("keydown", (event) => {
   buttons[buttons.indexOf(event.target) + step]?.focus();
   event.preventDefault();
 });
-vscode.postMessage({ type: "ready" });
 `;
+const READY = `vscode.postMessage({ type: "ready" });`;
 
 const STYLE = `
 body { padding: 0 12px 12px; color: var(--vscode-foreground); font: var(--vscode-font-size) var(--vscode-font-family); }
@@ -72,7 +78,7 @@ export class Page {
   private html = "";
   private sent = "";
 
-  constructor(webview: Webview, style: string, received: (message: PageMessage) => void) {
+  constructor(webview: Webview, style: string, received: (message: PageMessage) => void, script = "") {
     this.webview = webview;
     webview.options = { enableScripts: true, localResourceRoots: [] };
     webview.onDidReceiveMessage((message: PageMessage | { type: "ready" }) => {
@@ -84,7 +90,7 @@ export class Page {
     const nonce = randomBytes(16).toString("base64");
     webview.html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'">
-<style>${STYLE}${style}</style></head><body><div id="root"></div><script nonce="${nonce}">${SCRIPT}</script></body></html>`;
+<style>${STYLE}${style}</style></head><body><div id="root"></div><script nonce="${nonce}">${SCRIPT}${script}${READY}</script></body></html>`;
   }
 
   draw(html: string): void {

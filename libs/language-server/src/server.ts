@@ -23,16 +23,19 @@ import {
   type WorkspaceFolder,
 } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
+import { KEYWORD_CHOICES, KEYWORD_SECTIONS, UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import {
   CHECK_VARIANTS_NOTIFICATION,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
+  ENTERED_NOTIFICATION,
   ENVIRONMENT_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
   HOST_CHOICES_REQUEST,
   INDEX_STATUS_NOTIFICATION,
+  KEYWORD_CATALOG_REQUEST,
   PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECT_MATERIAL_REQUEST,
@@ -50,11 +53,13 @@ import {
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type EnteredParams,
   type EnvironmentForm,
   type EnvironmentParams,
   type HostChoices,
   type HostChoicesParams,
   type IndexStatus,
+  type KeywordCatalog,
   type PreviewNotification,
   type ProjectIndexParams,
   type ProjectIndexSummary,
@@ -578,6 +583,10 @@ connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMat
 connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
   variantChecks.report(uri, await unresolvedSetting(uri)));
 
+connection.onNotification(ENTERED_NOTIFICATION, ({ uri, from }: EnteredParams) => {
+  currentAnalyses().then((built) => built.enter(uri, from)).catch((error: unknown) => connection.console.error(String(error)));
+});
+
 connection.onNotification(CHECK_VARIANTS_NOTIFICATION, ({ uri }: VariantReportParams) => {
   if (documents.get(uri)) variantChecks.request(uri);
 });
@@ -594,6 +603,8 @@ connection.onRequest(SKIPPED_BRANCH_REQUEST, ({ uri, line }: SkippedBranchParams
 
 connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: EnvironmentParams): Promise<EnvironmentForm | null> =>
   (await currentAnalyses()).environmentForm(projectRoot, shader));
+
+connection.onRequest(KEYWORD_CATALOG_REQUEST, (): KeywordCatalog => ({ sections: [...KEYWORD_SECTIONS], undeclared: UNDECLARED_KEYWORDS, choices: KEYWORD_CHOICES }));
 
 connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => whileCurrent(token, async (built, current) => {
   const choices = await built.hostChoices(uri, current);

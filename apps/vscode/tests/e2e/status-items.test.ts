@@ -9,6 +9,7 @@ import type { ShownStatus } from "../../src/status-items";
 import type { ServerStatus } from "@clerin/shader-language-server/protocol";
 import { activateExtension, EXTENSION_ID, featuresHeader, featuresShader, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
+import { fileOf, openSidebar, passOf, waitForSidebar } from "./sidebar";
 
 const shown = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
 // The fixture has no Player settings: the platform is the one the editor of
@@ -37,7 +38,7 @@ test("the status items follow the active file and the pass at the cursor, and wa
   // The header is analyzed in the pass the index's rule picks in the open shader.
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(featuresHeader()));
   status = await waitFor(shown, (s) => s.context?.tooltip.startsWith("Shader: Assets/Shaders/Features.shader (the shader that includes this file)") === true, "the context follows the active editor");
-  assert.equal(status.context?.text, "ForwardLit");
+  assert.equal(status.context?.text, "Features.shader › ForwardLit");
 
   const quality = projectFile("ProjectSettings", "QualitySettings.asset");
   const notText = "ProjectSettings/QualitySettings.asset is not text: set Asset Serialization to Force Text";
@@ -91,6 +92,35 @@ test("a header follows ranked closed shader hosts and refreshes diagnostics afte
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     await Promise.allSettled([header, preferred, backup, moved].map((uri) => vscode.workspace.fs.delete(uri)));
+  }
+});
+
+test("a header is shown in the shader and pass it was entered from, and so is a header entered from it", async () => {
+  await activateExtension();
+  const file = (name: string) => projectFile("Assets", "Entered", name);
+  const passes = ["ForwardLit", "ShadowCaster"].map((name) => `Pass { Name "${name}"\nHLSLPROGRAM\n#include "Shared.hlsl"\nENDHLSL\n}`);
+  const enter = async (name: string, line = 0) => vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file(name)),
+    { selection: new vscode.Range(line, 0, line, 0) });
+  const entered = (pass: string) => waitForSidebar((now) => passOf(now) === pass && now.shader.html.includes("Pass, of the shader you came from"), `the button names ${pass}`);
+  try {
+    await writeText(file("Deep.hlsl"), "float deep;\n");
+    await writeText(file("Shared.hlsl"), '#include "Deep.hlsl"\nfloat shared;\n');
+    for (const name of ["First", "Second"]) await writeText(file(`${name}.shader`), `Shader "Test/${name}" { SubShader { ${passes.join("\n")} } }`);
+    await openSidebar();
+    // The ShadowCaster pass, which the ranking puts last.
+    await enter("Second.shader", 7);
+    await waitForSidebar((now) => fileOf(now) === "Second.shader" && passOf(now) === "ShadowCaster", "a shader's own pass needs no file name");
+    await enter("Shared.hlsl");
+    await entered("Second.shader › ShadowCaster");
+    await enter("Deep.hlsl");
+    await entered("Second.shader › ShadowCaster");
+    await enter("First.shader", 2);
+    await waitForSidebar((now) => fileOf(now) === "First.shader", "the other shader is shown");
+    await enter("Shared.hlsl");
+    await entered("First.shader › ForwardLit");
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await vscode.workspace.fs.delete(projectFile("Assets", "Entered"), { recursive: true });
   }
 });
 

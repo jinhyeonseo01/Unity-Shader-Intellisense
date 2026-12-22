@@ -30,16 +30,9 @@
   "unityShader.pickKeyword.title": "预览关键字...",
   "unityShader.savePreset.title": "将关键字保存为预设...",
   "unityShader.resetPreview.title": "重置预览...",
-  "unityShader.revertValue.title": "还原此值",
-  "unityShader.showChangedKeywords.title": "仅显示预览的关键字",
-  "unityShader.showAllKeywords.title": "显示所有关键字",
-  "unityShader.openDeclaration.title": "转到声明",
   "unityShader.showVariantReport.title": "显示变体报告",
   "unityShader.pickUnityVersion.title": "选择着色器文件夹的 Unity 版本",
   "unityShader.retryIndex.title": "重试索引",
-  "unityShader.views.context": "上下文",
-  "unityShader.views.keywords": "关键字",
-  "unityShader.views.environment": "渲染环境",
-  "unityShader.views.resources": "索引和资源",
-  "unityShader.welcome.empty": "打开 Unity 项目的文件夹或任何包含着色器文件的文件夹，以分析其中的着色器。\n[打开文件夹](command:workbench.action.files.openFolder)"
+  "unityShader.views.shader": "着色器",
+  "unityShader.views.resources": "索引和资源"
 }

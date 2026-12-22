@@ -30,16 +30,9 @@
   "unityShader.pickKeyword.title": "Предпросмотр ключевого слова...",
   "unityShader.savePreset.title": "Сохранить ключевые слова как набор...",
   "unityShader.resetPreview.title": "Сбросить предпросмотр...",
-  "unityShader.revertValue.title": "Вернуть это значение",
-  "unityShader.showChangedKeywords.title": "Показать только ключевые слова предпросмотра",
-  "unityShader.showAllKeywords.title": "Показать все ключевые слова",
-  "unityShader.openDeclaration.title": "Перейти к объявлению",
   "unityShader.showVariantReport.title": "Показать отчёт о вариантах",
   "unityShader.pickUnityVersion.title": "Выбрать версию Unity для папки с шейдерами",
   "unityShader.retryIndex.title": "Повторить индексацию",
-  "unityShader.views.context": "Контекст",
-  "unityShader.views.keywords": "Ключевые слова",
-  "unityShader.views.environment": "Среда рендеринга",
-  "unityShader.views.resources": "Индекс и ресурсы",
-  "unityShader.welcome.empty": "Откройте папку проекта Unity или любую папку с файлами шейдеров, чтобы анализировать шейдеры.\n[Открыть папку](command:workbench.action.files.openFolder)"
+  "unityShader.views.shader": "Шейдер",
+  "unityShader.views.resources": "Индекс и ресурсы"
 }

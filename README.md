@@ -205,7 +205,7 @@ Members (`light.`), types, semantics, `#pragma`, include paths, ShaderLab blocks
 - **Navigation**: go to definition across packages, find references, rename, call hierarchy, outline, and `Ctrl+T` for any symbol.
 - **Richer hovers**: the signature, the comment, a description of key symbols, and the macro's expansion in the current setup. Inlay hints show the real type behind `real3` and the condition each `#endif` closes.
 - **ShaderLab and materials**: jump from `UsePass` and `Fallback` to the shader they name, see the materials that use a shader.
-- **Unity Shader sidebar**: Context, Keywords and Rendering Environment.
+- **Unity Shader sidebar**: the shader being edited, with tabs for its keywords, rendering environment and material. *Advanced* lists every keyword to turn on or off by itself.
 
 🚧 *Screenshot: the sidebar.*
 

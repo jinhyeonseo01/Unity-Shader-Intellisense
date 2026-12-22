@@ -44,7 +44,6 @@ export async function shaderContext(context: DocumentContext, line: number, curr
   const environment = profiles.environment(owner);
   const layers = profiles.layers(owner);
   const declared = current() ? await service.passKeywords(fileId, line + 1, profile, current) : null;
-  const overlaps = (options: readonly string[], others: readonly string[]) => options.some((option) => others.includes(option));
   const keywords = (declared?.groups ?? []).map(groupContext(context, owner, declared?.passName ?? null));
   const cursorKeywords = current() ? await service.requiredKeywords(fileId, { line: line + 1, col: 1 }, profile, current) : null;
   const isHeader = shader !== fileId;
@@ -61,10 +60,10 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     shader,
     pass,
     passLines,
-    host: !isHeader ? null : chosen === "unavailable" ? "chosen-unavailable" : chosen ? "chosen" : profile.host ? "auto" : null,
+    host: !isHeader ? null : chosen === "unavailable" ? "chosen-unavailable" : chosen === "entered" ? "entered" : chosen ? "chosen" : profile.host ? "auto" : null,
     material: profiles.material(owner),
     keywords,
-    otherSelections: layers.selections.filter(({ options }) => !keywords.some((group) => overlaps(options, group.options))),
+    selections: [...layers.selections],
     environment: environment.items,
     changes: layers.selections.length + environment.items.length,
     ...(cursorKeywords?.length ? { cursorKeywords } : {}),

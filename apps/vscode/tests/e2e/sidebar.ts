@@ -1,39 +1,63 @@
 // The sidebar as the extension draws it, for the tests that use it.
 import * as vscode from "vscode";
 import type { MaterialSlot, PreviewChange } from "@clerin/shader-language-server/protocol";
-import type { ContextTarget } from "../../src/context-view";
-import type { KeywordTarget } from "../../src/keywords-view";
-import type { Node } from "../../src/node-tree";
+import type { PageMessage } from "../../src/page";
 import type { ShownStatus } from "../../src/status-items";
 import { activateExtension, projectFile, writeText } from "./extension";
 import { waitFor } from "./harness";
 
-type Form = { visible: boolean; html: string; description: string };
-export type Sidebar = {
-  context: Node<ContextTarget>[];
-  keywords: { nodes: Node<KeywordTarget>[]; message: string; description: string };
-  environment: Form;
-  resources: Form & { requests: number };
-};
+type Shown = { visible: boolean; html: string; description: string };
+export type Sidebar = { shader: Shown; resources: Shown & { requests: number } };
 
-export const sidebar = () => vscode.commands.executeCommand<Sidebar>("unityShader.sidebar");
+/** What the sidebar shows, after what a control of its shader view sends if one is given. */
+export const sidebar = (message?: PageMessage) => vscode.commands.executeCommand<Sidebar>("unityShader.sidebar", message);
+/** Sets a control to a value, as the page does. */
+export const setValue = (key: string, value: string | boolean) => sidebar({ type: "set", key, value });
+export const press = (action: string, key = "") => sidebar({ type: "action", action, key });
 export const statusItems = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
 export const changePreview = (change: PreviewChange) => vscode.commands.executeCommand<boolean>("unityShader.changePreview", change);
 
-/** The node of that id, at any depth. */
-export function nodeOf<T>(nodes: Node<T>[], id: string): Node<T> | undefined {
-  return nodes.map((node) => (node.id === id ? node : nodeOf(node.children ?? [], id))).find(Boolean);
+const plain = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code)).trim();
+const text = (html: string, pattern: RegExp) => plain(pattern.exec(html)?.[1] ?? "");
+
+/** The value of the control in a piece of the page. */
+function valueOf(html: string): string {
+  if (html.includes('role="switch"')) return / checked/.test(html) ? "On" : "Off";
+  return text(html, /<option[^>]* selected>([^<]*)/) || text(html, /<input[^>]* checked[^>]*>([^]*?)<\/(?:span|label)>/);
 }
 
-/** The keyword group with the option, as its line reads. */
-export function groupOf({ keywords }: Sidebar, option: string): Node<KeywordTarget> | undefined {
-  return keywords.nodes.flatMap(({ children }) => children ?? []).find(({ value }) => value?.options.includes(option));
+/** The line of the keywords with the option. `about`: the line under its name. */
+export function rowOf({ shader: { html } }: Sidebar, option: string) {
+  const row = html.split(/<div class="(?=kw)|<div data-section|<p class="note" data-none/).find((part) => /^kw[^>]* data-names="([^"]*)"/.exec(part)?.[1].split(" ").includes(option));
+  return row === undefined ? undefined : {
+    label: text(row, /class="name"[^>]*>([^]*?)<\/(?:button|span)>/), value: valueOf(row), about: text(row, /<small>([^]*?)<\/small>/),
+    changed: /^[^"]*\bchanged\b/.test(row), locked: / disabled/.test(row),
+  };
 }
 
-/** What a group's line says of its value, and the line under it of the value without the preview. */
-export const valuesOf = (group: Node<KeywordTarget> | undefined) => [group?.description, group?.children?.[0].label];
+/** What a line of the form says: its value, and the value it is previewed instead of. */
+export function fieldOf({ shader: { html } }: Sidebar, key: string) {
+  const row = html.split('<div class="row">').slice(1).find((part) => part.includes(`id="value-${key}"`));
+  return row === undefined ? undefined : { value: valueOf(row), change: text(row, /class="change"><span>([^<]*)/) };
+}
+
+/** A line about the shader's state, by what it opens. */
+export function statusOf({ shader: { html } }: Sidebar, action: string) {
+  const [, kind, tooltip, label, description] = new RegExp(`class="link state (\\w*)" data-action="${action}" title="([^"]*)">.*?<span>([^<]*)(?:<small>([^<]*))?`).exec(html) ?? [];
+  return label === undefined ? undefined : { kind, tooltip: plain(tooltip), label: plain(label), description: plain(description ?? "").replace(/^· /, "") };
+}
+
+export const fileOf = ({ shader: { html } }: Sidebar) => text(html, /<strong[^>]*>([^<]*)/);
+export const passOf = ({ shader: { html } }: Sidebar) => text(html, /data-action="pickPass"[^>]*>([^]*?)<\/button>/);
+export const lockedOf = ({ shader: { html } }: Sidebar) => html.includes("last shader, locked");
+/** What a tab says under its name. */
+export const tabOf = ({ shader: { html } }: Sidebar, tab: string) => text(html, new RegExp(`id="tab-${tab}"[^>]*>[^<]*<small[^>]*>([^<]*)`));
+/** The part about a project or folder. */
+export const projectOf = ({ shader: { html } }: Sidebar, root: string) =>
+  html.split('<div class="project"').slice(1).map((part) => plain(`<${part}`)).find((part) => part.startsWith(root.split(/[\\/]/).pop()!)) ?? "";
 
 export const waitForSidebar = (accept: (shown: Sidebar) => boolean, what: string) => waitFor(sidebar, accept, what);
+export const openSidebar = () => vscode.commands.executeCommand("unityShader.shader.focus");
 
 export const SHADER_ID = "Assets/Sidebar/Sidebar.shader";
 export const sidebarFile = (name: string) => projectFile("Assets", "Sidebar", name);
@@ -94,9 +118,10 @@ export async function openShader(): Promise<vscode.TextEditor> {
   await writeText(sidebarFile("Sidebar.shader.meta"), `guid: ${SHADER_GUID}\n`);
   await writeText(sidebarFile("Rock.mat"), MATERIAL);
   await writeText(sidebarFile("Rock.mat.meta"), `guid: ${MATERIAL_GUID}\n`);
+  await openSidebar();
   const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sidebarFile("Sidebar.shader")));
   const line = SHADER.split("\n").findIndex((text) => text.includes("half4 frag"));
   editor.selection = new vscode.Selection(line, 0, line, 0);
-  await waitForSidebar((shown) => groupOf(shown, "_RIM") !== undefined, "the sidebar shows the shader's keywords");
+  await waitForSidebar((shown) => rowOf(shown, "_RIM") !== undefined && !lockedOf(shown), "the sidebar shows the shader's keywords");
   return editor;
 }

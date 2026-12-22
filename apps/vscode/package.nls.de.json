@@ -30,16 +30,9 @@
   "unityShader.pickKeyword.title": "Keyword in der Vorschau...",
   "unityShader.savePreset.title": "Keywords als Vorgabe speichern...",
   "unityShader.resetPreview.title": "Vorschau zurücksetzen...",
-  "unityShader.revertValue.title": "Diesen Wert zurücksetzen",
-  "unityShader.showChangedKeywords.title": "Nur Keywords der Vorschau anzeigen",
-  "unityShader.showAllKeywords.title": "Alle Keywords anzeigen",
-  "unityShader.openDeclaration.title": "Gehe zur Deklaration",
   "unityShader.showVariantReport.title": "Variantenbericht anzeigen",
   "unityShader.pickUnityVersion.title": "Unity-Version für den Shader-Ordner wählen",
   "unityShader.retryIndex.title": "Indizierung erneut versuchen",
-  "unityShader.views.context": "Kontext",
-  "unityShader.views.keywords": "Keywords",
-  "unityShader.views.environment": "Rendering-Umgebung",
-  "unityShader.views.resources": "Index und Ressourcen",
-  "unityShader.welcome.empty": "Öffnen Sie den Ordner eines Unity-Projekts oder einen beliebigen Ordner mit Shader-Dateien, um die Shader zu analysieren.\n[Ordner öffnen](command:workbench.action.files.openFolder)"
+  "unityShader.views.shader": "Shader",
+  "unityShader.views.resources": "Index und Ressourcen"
 }

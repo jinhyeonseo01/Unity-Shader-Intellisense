@@ -4,6 +4,7 @@
 import { pathToFileURL } from "node:url";
 import type { SkippedBranch as FoundBranch } from "@clerin/shader-engine/language-service/language-service";
 import type { KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
+import { keywordOwner } from "@clerin/shader-engine/profile/keyword-catalog";
 import { keywordGroupValue } from "@clerin/shader-engine/profile/keyword-layers";
 import type { DocumentContext } from "../project/project-analyses";
 import { keywordChange, keywordsOf, type DocumentKeywords, type KeywordGroupContext, type SkippedBranch } from "../protocol";
@@ -21,7 +22,7 @@ export function groupContext({ files, profiles }: DocumentContext, owner: string
   return ({ directive, kind, options, fileId, line }: KeywordGroup): KeywordGroupContext => {
     const path = files.pathOf(fileId);
     return {
-      directive, kind, options, ...keywordGroupValue({ options }, layers, passName),
+      directive, kind, owner: keywordOwner({ kind, options }), options, ...keywordGroupValue({ options }, layers, passName),
       declared: { uri: path && pathToFileURL(path).href, fileId, line: line - 1 },
       previewed: layers.selections.some((selection) => selection.options.some((option) => options.includes(option))),
     };

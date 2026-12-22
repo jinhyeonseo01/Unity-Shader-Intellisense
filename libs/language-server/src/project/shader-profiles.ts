@@ -180,7 +180,8 @@ export class ShaderProfiles {
     return { platform, quality, pipelineAsset: base.pipelineAsset, environment, items, tokens: environmentTokens(environment, platform.id, rendering.lightmapEncodings) };
   }
 
-  private level(name: string): QualityLevelEnvironment | null {
+  /** The environment of a quality level; null when its files cannot be read. */
+  level(name: string): QualityLevelEnvironment | null {
     const { root, rendering } = this.project;
     const index = rendering.qualityLevels.indexOf(name);
     if (index < 0) return null;

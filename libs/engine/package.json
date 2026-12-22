@@ -20,6 +20,7 @@
     "./preprocess/preprocessor": "./src/preprocess/preprocessor.ts",
     "./profile/build-profile": "./src/profile/build-profile.ts",
     "./profile/environment-fields": "./src/profile/environment-fields.ts",
+    "./profile/keyword-catalog": "./src/profile/keyword-catalog.ts",
     "./profile/keyword-layers": "./src/profile/keyword-layers.ts",
     "./profile/keyword-selection": "./src/profile/keyword-selection.ts",
     "./profile/macro-declarations": "./src/profile/macro-declarations.ts",

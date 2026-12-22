@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import { activateExtension, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
-import { nodeOf, waitForSidebar } from "./sidebar";
+import { openSidebar, press, statusOf, waitForSidebar } from "./sidebar";
 import type { VariantReport } from "@clerin/shader-language-server/protocol";
 
 const GUID = "7a".repeat(16);
@@ -50,14 +50,15 @@ test("a save finds an error of a material's keywords, its report leads there and
   await writeText(file("Both.mat.meta"), `fileFormatVersion: 2\nguid: ${"8b".repeat(16)}\n`);
   await writeText(file("Both.mat"), MATERIAL);
   await writeText(file("Variants.shader"), SHADER);
+  await openSidebar();
   const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file("Variants.shader")));
   const { document } = editor;
   const messages = async () => vscode.languages.getDiagnostics(document.uri).map(({ source, message }) => `${source}: ${message}`);
-  const node = (id: string, label: string) => waitForSidebar(({ context }) => nodeOf(context, id)?.label.startsWith(label) === true, label);
+  const line = (action: string, label: string) => waitForSidebar((shown) => statusOf(shown, action)?.label.startsWith(label) === true, label);
   try {
-    const before = await node("shader:variants", "Keyword combinations not checked");
-    assert.equal(nodeOf(before.context, "shader:variants")?.description, "checked when the file is saved");
-    await node("shader:problems", "No problems found");
+    const before = await line("variants", "Keyword combinations not checked");
+    assert.equal(statusOf(before, "variants")?.description, "checked when the file is saved");
+    await line("problems", "No problems found");
     assert.deepEqual(await messages(), []);
 
     await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), "\n"));
@@ -65,15 +66,14 @@ test("a save finds an error of a material's keywords, its report leads there and
     // The material is known once the index has read the new files.
     await waitFor(messages, (found) => found.length > 0, "the error of the material is found");
     assert.deepEqual(await messages(), ["unity-shader variant: 'MissingInBoth' is not declared in this unit. Seen with _A, _B, as in Assets/Variants/Both.mat."]);
-    const shown = await node("shader:variants", "Further problems: 1");
-    assert.match(nodeOf(shown.context, "shader:variants")!.tooltip!, /4 of 4 checked\nPasses: 1 of 1\nPlatform: .+\nMaterials: 1\n/);
-    assert.equal(nodeOf(shown.context, "shader:variants")!.description, "in 4 keyword combinations");
+    const shown = await line("variants", "Further problems: 1");
+    assert.match(statusOf(shown, "variants")!.tooltip, /4 of 4 checked\nPasses: 1 of 1\nPlatform: .+\nMaterials: 1\n/);
+    assert.equal(statusOf(shown, "variants")!.description, "in 4 keyword combinations");
     // It is not a problem of the keywords shown.
-    assert.equal(nodeOf(shown.context, "shader:problems")?.label, "No problems found");
+    assert.equal(statusOf(shown, "problems")?.label, "No problems found");
 
     // The summary opens the report, and does not check anything again.
-    const summary = nodeOf(shown.context, "shader:variants")!;
-    await vscode.commands.executeCommand(summary.command!, ...summary.arguments ?? []);
+    await press("variants");
     const reports = () => vscode.commands.executeCommand<ReportTab[]>("unityShader.variantReports");
     const report = async (wanted: (tab: ReportTab) => boolean, text: string) =>
       (await waitFor(reports, (tabs) => tabs.length === 1 && wanted(tabs[0]), text))[0];
@@ -101,7 +101,7 @@ test("a save finds an error of a material's keywords, its report leads there and
     const old = await report((tab) => tab.old, "the report says that it is an earlier one");
     assert.equal(old.report!.id, first.report!.id);
     assert.ok(await document.save());
-    await node("shader:variants", "No further problems found");
+    await line("variants", "No further problems found");
     assert.deepEqual(await messages(), []);
     // The tab keeps what it showed until it is opened for the file again.
     assert.equal((await reports())[0].report!.id, first.report!.id);

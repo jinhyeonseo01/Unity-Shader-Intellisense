@@ -114,6 +114,21 @@ test("a shader's previewed keywords reach its headers, and going back discards t
   assert.equal(builds, 1);
 });
 
+test("a keyword that the pass does not declare turns off the ones it shares a choice with, and one for every pass applies", async (t) => {
+  const project = testProject(t, FILES);
+  const { preview, open, context } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  const change = (selections: ReturnType<typeof detail>[], follow: string[] = []) => assert.ok(preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections, follow }));
+  const choice = { options: ["_DETAIL", "_DETAIL_HIGH", "_DETAIL_ULTRA"], value: "_DETAIL_ULTRA" };
+  change([choice, { options: ["SHADERGRAPH_PREVIEW"], value: "SHADERGRAPH_PREVIEW" }]);
+  const { keywords, selections, changes } = await context(uri);
+  assert.deepEqual([keywords[0].owner, keywords[0].applied, keywords[0].previewed], ["material", { value: null, source: "preview", displaced: [] }, true]);
+  assert.deepEqual([selections.map(({ value }) => value), changes], [["_DETAIL_ULTRA", "SHADERGRAPH_PREVIEW"], 2]);
+  // A pick of the group takes the place of the whole choice.
+  change([detail("_DETAIL")], ["SHADERGRAPH_PREVIEW"]);
+  assert.deepEqual((await context(uri)).selections, [detail("_DETAIL")]);
+});
+
 test("a document lists its keyword groups and names, and what turns on the branches they skip", async (t) => {
   const project = testProject(t, FILES);
   const { preview, analyses, open } = server(t, [project]);
@@ -195,6 +210,53 @@ test("a header can be hosted by a pass that only the preview makes include it, o
   assert.deepEqual([(await context(lib)).pass, (await context(lib)).host], ["ForwardLit", "chosen-unavailable"]);
   preview.apply({ kind: "host", projectRoot: project.root, file: header, host: null });
   assert.equal((await context(lib)).host, "auto");
+});
+
+test("a header entered from another file is analyzed in the shader and pass shown there", async (t) => {
+  const other = "Assets/Other.shader";
+  const deep = "Assets/Deep.hlsl";
+  const extra = "Assets/Extra.hlsl";
+  const lib = `#include "Deep.hlsl"\n${LIB}`;
+  const project = testProject(t, { ...FILES, [`Project/${header}`]: lib, [`Project/${deep}`]: "float deep;\n", [`Project/${other}`]: MAIN.replace("Test/Main", "Test/Other"),
+    "Project/Assets/Alone.shader": 'Shader "Test/Alone" { SubShader { Pass {\nHLSLPROGRAM\nfloat a;\nENDHLSL\n} } }' });
+  const { preview, analyses, open, context } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  await analyses.projectIndex(project.root);
+  const [inLib, inDeep, inExtra] = [open(project, header, lib), open(project, deep, "float deep;\n"), open(project, extra, "float extra;\n")];
+  const at = (fileId: string, line = 0) => ({ uri: uriOf(project, fileId), line });
+  const hosted = async (uri: string) => { const { shader: host, pass, host: picked } = await context(uri); return [host, pass, picked]; };
+  const [forward, shadow] = [3, 11];
+  assert.deepEqual(await hosted(inLib), [shader, "ForwardLit", "auto"]);
+
+  // A question asked before the pass is known waits for it.
+  const entering = analyses.enter(inLib, at(other, shadow));
+  assert.deepEqual(await hosted(inLib), [other, "ShadowCaster", "entered"]);
+  await entering;
+  await analyses.enter(inDeep, at(header));
+  assert.deepEqual(await hosted(inDeep), [other, "ShadowCaster", "entered"]);
+  // Only the header that is entered moves.
+  await analyses.enter(inLib, at(shader, forward));
+  assert.deepEqual([await hosted(inLib), await hosted(inDeep)], [[shader, "ForwardLit", "entered"], [other, "ShadowCaster", "entered"]]);
+
+  // The pass does not include it: another one of that shader does.
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader: other, selections: [{ options: ["_NORMAL"], value: "_NORMAL" }], follow: [] });
+  await analyses.enter(inExtra, at(other, shadow));
+  assert.deepEqual(await hosted(inExtra), [other, "ForwardLit", "entered"]);
+
+  // A chosen pass stays, and is what the next header is entered from.
+  const passes = (await analyses.hostChoices(inLib))!.choices;
+  const { line: _, ...picked } = passes.find((choice) => choice.shader === other && choice.name === "ShadowCaster")!;
+  preview.apply({ kind: "host", projectRoot: project.root, file: header, host: picked });
+  await analyses.enter(inLib, at(shader, forward));
+  await analyses.enter(inDeep, at(header));
+  assert.deepEqual([await hosted(inLib), await hosted(inDeep)], [[other, "ShadowCaster", "chosen"], [other, "ShadowCaster", "entered"]]);
+
+  // Two headers entered from each other at once do not wait for each other.
+  await Promise.all([analyses.enter(inLib, at(deep)), analyses.enter(inDeep, at(header))]);
+  assert.deepEqual(await hosted(inDeep), [other, "ShadowCaster", "entered"]);
+
+  // A shader that does not include it leaves the ranking.
+  await analyses.enter(inDeep, at("Assets/Alone.shader", 2));
+  assert.deepEqual(await hosted(inDeep), [shader, "ForwardLit", "auto"]);
 });
 
 test("every feature answers in a shared header as if its host were written with the previewed keyword", async (t) => {
@@ -402,10 +464,14 @@ test("the previewed environment replaces single values of the project's, for one
   const field = (key: string) => form.sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key);
   assert.deepEqual([form.platform, form.quality.scope], [{ key: "platform", base: "d3d12", applied: "metal-ios", scope: "shader" }, null]);
   assert.deepEqual(field("settings.ssao"), { key: "settings.ssao", base: true, applied: false, scope: "project", label: "Screen Space Ambient Occlusion", options: null });
+  // A level is summed up by its own values, whatever is previewed.
+  assert.deepEqual(form.qualityLevels.find(({ name }) => name === project.rendering.qualityLevels[project.rendering.quality!])?.summary,
+    { renderingPath: "Forward+", shadowCascades: 4, softShadows: true, ssao: true });
+  assert.equal(form.qualityLevels.find(({ name }) => name === "Built-in")?.summary, null);
   // It would say nothing while the occlusion is off.
   assert.equal(field("settings.ssaoAfterOpaque"), undefined);
   assert.deepEqual(field("settings.cascadeCount")?.options?.[1], [2, "2"]);
-  assert.ok(field("scene.fog") && form.qualityLevels.includes("Deferred") && form.platforms.includes("metal-ios"));
+  assert.ok(field("scene.fog") && form.qualityLevels.some(({ name }) => name === "Deferred") && form.platforms.includes("metal-ios"));
   // Another level brings its own settings; those previewed stay over them.
   assert.ok(set(null, { quality: "Deferred" }));
   assert.equal((await context(uri)).rendering.quality, "Deferred");

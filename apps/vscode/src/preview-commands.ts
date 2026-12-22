@@ -1,9 +1,8 @@
-// The commands that change what is previewed. The palette runs them on the
-// active shader, the sidebar on the node that was used; both send the same
-// changes. A picker that is dismissed changes nothing.
+// The commands that change what is previewed, for the palette, the keyboard and
+// the sidebar. A picker that is dismissed changes nothing.
 import { randomUUID } from "node:crypto";
 import {
-  commands, ConfigurationTarget, InputBoxValidationSeverity, l10n, QuickPickItemKind, Range, ThemeIcon, Uri, window, workspace, type Disposable, type QuickInputButton, type QuickPickItem,
+  commands, ConfigurationTarget, InputBoxValidationSeverity, l10n, QuickPickItemKind, ThemeIcon, Uri, window, workspace, type Disposable, type QuickInputButton, type QuickPickItem,
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
@@ -11,10 +10,9 @@ import {
   type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
   type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext,
 } from "@clerin/shader-language-server/protocol";
-import type { ContextTarget } from "./context-view";
-import { canBeOff, valueChange, type KeywordsView, type KeywordTarget } from "./keywords-view";
-import { fileName, keywordSource, keywordText, keywordValueText, presetName, projectName } from "./labels";
-import type { Node } from "./node-tree";
+import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
+import { fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
+import { materialKey, materialSections } from "./material-choices";
 import { environmentChange, environmentScope, previewedShader, type Preview, type SavedPreset } from "./preview";
 import type { ContextModel } from "./shader-context";
 
@@ -56,26 +54,23 @@ export class PreviewCommands implements Disposable {
   private readonly preview: Preview;
   private readonly registrations: Disposable[];
 
-  constructor(client: LanguageClient, model: ContextModel, preview: Preview, keywords: KeywordsView) {
+  constructor(client: LanguageClient, model: ContextModel, preview: Preview) {
     this.client = client;
     this.model = model;
     this.preview = preview;
-    const register = <T>(name: string, run: (value: T | undefined) => unknown) =>
-      commands.registerCommand(`unityShader.${name}`, (node?: Node<T>) => run(node?.value));
+    const register = <T>(name: string, run: (value: T | undefined) => unknown) => commands.registerCommand(`unityShader.${name}`, run);
+    // A button in a view's title hands over the view: only text names something.
+    const named = (name: string, run: (value: string | undefined) => unknown) => register<unknown>(name, (value) => run(typeof value === "string" ? value : undefined));
     this.registrations = [
-      register<ContextTarget>("pickPass", () => this.pickPass()),
-      register<ContextTarget>("pickPlatform", () => this.pickEnvironment("platform")),
-      register<ContextTarget>("pickQuality", () => this.pickEnvironment("quality")),
-      register<ContextTarget>("pickMaterial", () => this.pickMaterial()),
-      register<{ name?: string }>("savePreset", (given) => this.savePreset(given?.name)),
-      register<ContextTarget>("resetPreview", () => this.reset()),
+      register("pickPass", () => this.pickPass()),
+      register("pickPlatform", () => this.pickEnvironment("platform")),
+      register("pickQuality", () => this.pickEnvironment("quality")),
+      register("pickMaterial", () => this.pickMaterial()),
+      named("savePreset", (name) => this.savePreset(name)),
+      register("resetPreview", () => this.reset()),
       register<KeywordTarget>("pickKeyword", (target) => this.pickKeyword(target)),
-      register<KeywordTarget | ContextTarget>("revertValue", (target) => target && this.revert(target)),
-      register<KeywordTarget>("openDeclaration", (target) => this.openDeclaration(target)),
-      register<ContextTarget>("pickUnityVersion", (target) => this.pickUnityVersion(target?.projectRoot)),
-      register<ContextTarget>("retryIndex", (target) => this.retryIndex(target)),
-      register("showChangedKeywords", () => keywords.showChangedOnly(true)),
-      register("showAllKeywords", () => keywords.showChangedOnly(false)),
+      named("pickUnityVersion", (projectRoot) => this.pickUnityVersion(projectRoot)),
+      named("retryIndex", (projectRoot) => this.retryIndex(projectRoot)),
     ];
   }
 
@@ -128,8 +123,8 @@ export class PreviewCommands implements Disposable {
     const shader = previewedShader(context);
     const form = await this.client.sendRequest<EnvironmentForm | null>(ENVIRONMENT_REQUEST, { projectRoot, shader } satisfies EnvironmentParams);
     if (!form) return;
-    const { base, applied, scope }: EnvironmentValue = form[key];
-    const values = key === "platform" ? form.platforms : form.qualityLevels;
+    const { base, applied }: EnvironmentValue = form[key];
+    const values = key === "platform" ? form.platforms : form.qualityLevels.map(({ name }) => name);
     if (!values.length) {
       void window.showInformationMessage(l10n.t("The project has no quality levels."));
       return;
@@ -139,10 +134,7 @@ export class PreviewCommands implements Disposable {
     const picked = await pick<string>(values.map((value) => ({ label: value, value, description: value === base ? l10n.t("the project's") : "" })),
       key === "platform" ? l10n.t("Platform to preview in {0}", where) : l10n.t("Quality level to preview in {0}", where), (value) => value === applied);
     if (picked === undefined) return;
-    // Its own value again is no preview, where it is previewed.
-    await this.preview.change(picked === base && scope !== null
-      ? { kind: "revert", projectRoot, shader: scope === "project" ? null : shader, environment: [key] }
-      : { kind: "environment", projectRoot, shader: target, set: environmentChange(key, picked) });
+    await this.preview.change(environmentChange(projectRoot, shader, form[key], picked));
   }
 
   /** Whose packages a folder outside a Unity project is analyzed with. A setting keeps it, so that others who open the folder get the same. */
@@ -171,33 +163,16 @@ export class PreviewCommands implements Disposable {
     if (!found) return;
     const { context, shader } = found;
     const projectRoot = context.project.root;
-    const { slot, presets } = context.material!;
+    const applied = materialKey(context.material!.slot);
     const answer = await this.client.sendRequest<ProjectShaderMaterials | null>(PROJECT_SHADER_MATERIALS_REQUEST,
       { projectRoot, shader } satisfies ProjectShaderMaterialsParams).catch(() => null);
     const trash: QuickInputButton = { iconPath: new ThemeIcon("trash"), tooltip: l10n.t("Delete this preset") };
-    const savedSlot = ({ id, name, keywords, selections }: SavedPreset): MaterialSlot => ({ kind: "saved", id, name, keywords, selections });
-    const items = (): Choice<MaterialSlot>[] => {
-      const saved = this.preview.presets(projectRoot, shader);
-      return [
-        { label: l10n.t("New material"), value: { kind: "new" }, description: l10n.t("the keywords a new material starts with") },
-        ...(presets.length ? [separator(l10n.t("URP presets"))] : []),
-        ...presets.map((id): Choice<MaterialSlot> => ({ label: presetName(id), value: { kind: "preset", id } })),
-        ...(saved.length ? [separator(l10n.t("Saved by you"))] : []),
-        ...saved.map((preset): Choice<MaterialSlot> => ({
-          label: preset.name, value: savedSlot(preset), buttons: [trash],
-          description: [...preset.keywords, ...preset.selections.map(({ value }) => value)].filter(Boolean).join(" "),
-        })),
-        ...(context.project.standalone ? [] : [separator(answer?.complete === false ? l10n.t("Project materials, some could not be read") : l10n.t("Project materials")),
-        ...(answer?.materials ?? []).map(({ guid, fileId, name, path }): Choice<MaterialSlot> => ({
-          label: name ?? fileName(path), value: { kind: "project", guid, fileId, name: name ?? fileName(path) }, description: path,
-        })),
-        ...(answer ? [] : [{ label: l10n.t("The shader index is not ready"), description: l10n.t("project materials are listed once it is") }])]),
-      ];
-    };
-    const same = (value: MaterialSlot) => value.kind === slot.kind && (value.kind === "preset" ? value.id === (slot as typeof value).id
-      : value.kind === "saved" ? value.id === (slot as typeof value).id
-        : value.kind === "project" ? value.guid === (slot as typeof value).guid && value.fileId === (slot as typeof value).fileId : true);
-    const material = await pick(items(), l10n.t("The material {0} is shown with", fileName(shader)), same, async (value) => {
+    const items = (): Choice<MaterialSlot>[] => materialSections(context, this.preview.presets(projectRoot, shader), answer).flatMap(({ title, choices }) => [
+      ...(title === null ? [] : [separator(title)]),
+      ...choices.map(({ label, description, slot }): Choice<MaterialSlot> => ({ label, description, value: slot, ...(slot.kind === "saved" ? { buttons: [trash] } : {}) })),
+      ...(choices.length ? [] : [{ label: l10n.t("The shader index is not ready"), description: l10n.t("project materials are listed once it is") }]),
+    ]);
+    const material = await pick(items(), l10n.t("The material {0} is shown with", fileName(shader)), (slot) => materialKey(slot) === applied, async (value) => {
       const preset = value.kind === "saved" && this.preview.presets(projectRoot, shader).find(({ id }) => id === value.id);
       if (preset) await this.preview.deletePreset(preset);
       return items();
@@ -207,7 +182,7 @@ export class PreviewCommands implements Disposable {
 
   private async pickKeyword(target?: KeywordTarget): Promise<void> {
     const chosen = target ?? await this.pickGroup();
-    if (!chosen?.group) return;
+    if (!chosen) return;
     const { group, material, document } = chosen;
     const values: (string | null)[] = [...(canBeOff(group) ? [null] : []), ...keywordsOf(group)];
     const items: Choice<{ value: string | null; follow?: true }>[] = [
@@ -217,7 +192,7 @@ export class PreviewCommands implements Disposable {
       ...(group.previewed ? [separator(""), { label: l10n.t("Without the preview"), description: keywordValueText(group.base, material, keywordsOf(group).length === 1), value: { value: group.base.value, follow: true as const } }] : []),
     ];
     const picked = await pick(items, l10n.t("Keyword to preview in {0}", fileName(chosen.shader)), ({ value }) => value === group.applied.value);
-    if (picked) await this.preview.change(valueChange(chosen, group, picked.value), document);
+    if (picked) await this.preview.change(valueChange(chosen, picked.value), document);
   }
 
   /** Any group of the pass, found by the name of one of its keywords. */
@@ -225,7 +200,7 @@ export class PreviewCommands implements Disposable {
     const found = this.activeShader();
     if (!found) return undefined;
     const { context: { keywords, material, project }, shader } = found;
-    const groups = keywords.filter((group) => canBeOff(group) || group.options.length > 1);
+    const groups = keywords.filter(changeable);
     if (!groups.length) {
       void window.showInformationMessage(l10n.t("This pass declares no keywords."));
       return undefined;
@@ -237,16 +212,7 @@ export class PreviewCommands implements Disposable {
     return pick<KeywordTarget>(groups.map((group) => ({
       label: keywordsOf(group).join(" / "), description: keywordValueText(group.applied, material, keywordsOf(group).length === 1), detail: `${group.declared.fileId}:${group.declared.line + 1}`,
       value: { projectRoot: project.root, shader, material, options: keywordsOf(group), group },
-    })), l10n.t("Keyword group to preview in {0}", fileName(shader)), ({ group }) => atCursor(group!));
-  }
-
-  private async revert(target: KeywordTarget | ContextTarget): Promise<void> {
-    if ("options" in target) {
-      await this.preview.change({ kind: "keywords", projectRoot: target.projectRoot, shader: target.shader, selections: [], follow: target.options });
-    } else if (target.environment) {
-      const { key, scope } = target.environment;
-      await this.preview.change({ kind: "revert", projectRoot: target.projectRoot, shader: scope === "project" ? null : target.shader ?? null, environment: [key] });
-    }
+    })), l10n.t("Keyword group to preview in {0}", fileName(shader)), ({ group }) => atCursor(group));
   }
 
   private async savePreset(given?: string): Promise<void> {
@@ -265,8 +231,11 @@ export class PreviewCommands implements Disposable {
     }))?.trim();
     if (!name) return;
     const previewed = this.preview.shader(projectRoot, shader).keywords ?? [];
+    // The preview decides its keywords; the others stay as the preset it is over has them.
+    const taken = new Set(previewed.flatMap(({ options }) => options));
     const kept = (slot.kind === "saved" ? slot.selections : [])
-      .filter((selection) => !previewed.some(({ options }) => options.some((option) => selection.options.includes(option))));
+      .map(({ options, value }) => ({ options: options.filter((option) => !taken.has(option)), value: value !== null && taken.has(value) ? null : value }))
+      .filter(({ options }) => options.length);
     const selections: KeywordSelection[] = [...kept, ...previewed];
     const preset: SavedPreset = { id: existing.find((other) => other.name === name)?.id ?? randomUUID(), name, projectRoot, shader, keywords, selections };
     await this.preview.savePreset(preset);
@@ -298,15 +267,10 @@ export class PreviewCommands implements Disposable {
     if (picked === "all") await this.preview.change({ kind: "resetAll" });
   }
 
-  private async openDeclaration(target?: KeywordTarget): Promise<void> {
-    const declared = target?.group?.declared;
-    if (declared?.uri) await window.showTextDocument(Uri.parse(declared.uri), { selection: new Range(declared.line, 0, declared.line, 0) });
-  }
-
-  private async retryIndex(target?: ContextTarget): Promise<void> {
+  private async retryIndex(root?: string): Promise<void> {
     const failed = [...this.model.indexes.values()].filter(({ state }) => state === "failed").map(({ projectRoot }) => projectRoot);
     // The state of the index says how it went.
-    await Promise.allSettled((target ? [target.projectRoot] : failed).map((projectRoot) =>
+    await Promise.allSettled((root ? [root] : failed).map((projectRoot) =>
       this.client.sendRequest(PROJECT_INDEX_REQUEST, { projectRoot } satisfies ProjectIndexParams)));
   }
 }

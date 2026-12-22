@@ -3,9 +3,18 @@
 import { ENVIRONMENT_SECTIONS, type EnvironmentField } from "@clerin/shader-engine/profile/environment-fields";
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ShaderProfiles } from "./shader-profiles";
-import type { EnvironmentForm, EnvironmentFormField, EnvironmentValue, UnityProject } from "../protocol";
+import type { EnvironmentForm, EnvironmentFormField, EnvironmentValue, QualitySummary, UnityProject } from "../protocol";
 
 type Value = string | number | boolean;
+
+const RENDERING_PATHS = new Map(ENVIRONMENT_SECTIONS.flatMap(({ fields }) => fields).find(({ key }) => key === "renderingPath")!.options!);
+
+function qualitySummary(profiles: ShaderProfiles, name: string): QualitySummary | null {
+  const settings = profiles.level(name)?.environment?.settings;
+  if (!settings) return null;
+  const { renderingPath, mainLightShadows, cascadeCount, softShadows, ssao } = settings;
+  return { renderingPath: RENDERING_PATHS.get(renderingPath) ?? renderingPath, shadowCascades: mainLightShadows ? cascadeCount : 0, softShadows, ssao };
+}
 
 export function environmentForm(project: UnityProject, profiles: ShaderProfiles, shader: string | null, revision: number): EnvironmentForm {
   const { platform, quality, environment, items } = profiles.environment(shader);
@@ -25,7 +34,7 @@ export function environmentForm(project: UnityProject, profiles: ShaderProfiles,
   return {
     revision,
     platforms: UNITY_PLATFORM_IDS,
-    qualityLevels: project.rendering.qualityLevels,
+    qualityLevels: project.rendering.qualityLevels.map((name) => ({ name, summary: qualitySummary(profiles, name) })),
     platform: valueOf("platform", platform.id),
     quality: valueOf("quality", quality),
     sections: sections.map(({ id, title, fields }) => ({

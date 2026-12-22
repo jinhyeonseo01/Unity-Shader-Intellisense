@@ -12,6 +12,16 @@ import type { ContextModel } from "./shader-context";
 
 const INTERVAL_MS = 2_000;
 
+const STYLE = `
+h3 { margin: 14px 0 4px; font-size: 11px; font-weight: 700; color: var(--vscode-sideBarSectionHeader-foreground, inherit); }
+.use { padding: 4px 0; }
+.use .line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; }
+.use .value { color: var(--vscode-descriptionForeground); }
+.bar { height: 6px; margin-top: 3px; border: 1px solid var(--vscode-contrastBorder, transparent); background: var(--vscode-editorWidget-border, rgba(128, 128, 128, 0.35)); }
+.bar div { height: 100%; background: var(--vscode-progressBar-background); }
+.over .bar div { background: var(--vscode-editorWarning-foreground); }
+`;
+
 function bytesText(bytes: number): string {
   const units = ["B", "KiB", "MiB", "GiB"];
   const unit = bytes > 0 ? Math.min(units.length - 1, Math.floor(Math.log2(bytes) / 10)) : 0;
@@ -45,7 +55,7 @@ export class ResourcesView extends FormView {
   requests = 0;
 
   constructor(client: LanguageClient, model: ContextModel) {
-    super("unityShader.resources");
+    super("unityShader.resources", STYLE);
     this.client = client;
     this.model = model;
     this.subscription = model.onDidChange(() => this.redrawPage());
