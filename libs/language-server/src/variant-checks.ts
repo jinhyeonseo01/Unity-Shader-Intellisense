@@ -32,10 +32,11 @@ type Options = {
 
 type Found = VariantFinding & { uri: string; context: DocumentContext };
 type Result = { uri: string; complete: boolean; files: ReadonlySet<string>; findings: Found[] };
-type Running = { uri: string; cancel: AbortController; changed: Set<string>; done: Promise<void> };
+/** `uri` is null until the document to check is chosen. `changed`: files that changed since, and whether that was on disk. */
+type Running = { uri: string | null; cancel: AbortController; changed: Map<string, boolean>; done: Promise<void> };
 
-/** Names a file whatever way its URI is written. */
-const fileKey = (uri: string): string => pathKey(fileURLToPath(uri));
+/** Names a file whatever way its URI is written. A document without a file has only its URI. */
+const fileKey = (uri: string): string => uri.startsWith("file:") ? pathKey(fileURLToPath(uri)) : uri;
 
 export class VariantChecks {
   // Both by the saved document's URI. The last one asked for goes first.
@@ -73,7 +74,7 @@ export class VariantChecks {
 
   /** A file changed on disk. No save of an open document follows, so what read it is checked again. */
   diskChanged(uri: string): void {
-    this.again(this.sourceChanged(uri));
+    this.again(this.sourceChanged(uri, true));
   }
 
   /** `changed`: the text it had was not that on the disk. */
@@ -86,7 +87,7 @@ export class VariantChecks {
 
   /** What these documents are shown under changed, or with null every document's project. */
   contextChanged(uris: readonly string[] | null): void {
-    const known = [...this.results.keys(), ...(this.running ? [this.running.uri] : [])];
+    const known = [...this.results.keys(), ...(this.running?.uri ? [this.running.uri] : [])];
     const reached = uris === null ? known : known.filter((uri) => uris.includes(uri));
     for (const uri of reached) this.forget(uri);
     this.again(reached);
@@ -139,10 +140,10 @@ export class VariantChecks {
   }
 
   /** Drops the results that read the file. Returns their documents. */
-  private sourceChanged(uri: string): string[] {
+  private sourceChanged(uri: string, onDisk = false): string[] {
     const key = fileKey(uri);
-    this.running?.changed.add(key);
-    if (this.running && fileKey(this.running.uri) === key) this.running.cancel.abort();
+    if (this.running?.uri) this.running.changed.set(key, onDisk);
+    if (this.running?.uri && fileKey(this.running.uri) === key) this.running.cancel.abort();
     const readers = [...this.results.values()].filter(({ files }) => files.has(key)).map((result) => result.uri);
     for (const reader of readers) this.forget(reader);
     return readers;
@@ -167,7 +168,7 @@ export class VariantChecks {
     if (this.running || !this.waiting.size) return;
     this.woken = false;
     const cancel = new AbortController();
-    const running: Running = { uri: "", cancel, changed: new Set(), done: Promise.resolve() };
+    const running: Running = { uri: null, cancel, changed: new Map(), done: Promise.resolve() };
     this.running = running;
     running.done = this.runOne(running).catch((error: unknown) => {
       this.sink.error(`Variant check failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
@@ -199,13 +200,13 @@ export class VariantChecks {
       if (!this.waiting.delete(uri) || running.cancel.signal.aborted) return true;
       if (!context || context.files.readOnly(context.fileId)) return true;
       if (!scope?.signal) idle("noIndex");
-      else await this.check(analyses, context, running);
+      else await this.check(analyses, context, uri, running);
       return true;
     }
     return false;
   }
 
-  private async check(analyses: ProjectAnalyses, context: DocumentContext, { uri, cancel: { signal }, changed }: Running): Promise<void> {
+  private async check(analyses: ProjectAnalyses, context: DocumentContext, uri: string, { cancel: { signal }, changed }: Running): Promise<void> {
     const platform = context.profiles.environment(context.profile.host?.shader ?? context.fileId).platform.id;
     const from = performance.now();
     let last: VariantReport | null = null;
@@ -218,6 +219,7 @@ export class VariantChecks {
         this.keep(uri, null);
         this.sink.status({ uri, state: "stopped", platform, count: last, problems: 0 });
         this.sink.log(`${context.fileId}: the check under other keywords stopped, because a file or its context changed.`);
+        if (!signal.aborted && [...files].some((file) => changed.get(file))) this.waiting.add(uri);
         return;
       }
       const findings = report.findings.flatMap((finding): Found[] => {

@@ -242,3 +242,22 @@ test("a check out of budget says what it left out, and goes on from there", { ti
   // Another text is analyzed again.
   assert.equal((await check({ budget: { analyses: 1 }, openDocuments: new Map([[SHADER, shader("")]]) })).checked, 1);
 });
+
+test("changes that come before a check has chosen its document break nothing", { timeout: 60_000 }, async (t) => {
+  const project = testProject(t, projectFiles());
+  const ide = await editor(t, project);
+  ide.write(SHADER, shader(BOTH));
+  await ide.analyses.projectIndex(project.root);
+  ide.save(SHADER);
+  ide.checks.diskChanged(ide.uriOf(HEADER));
+  ide.checks.contextChanged(null);
+  ide.checks.edited("untitled:Untitled-1.shader");
+  assert.equal((await ide.until("done")).problems, 1);
+
+  // One that comes later stops the check, and one on disk starts it again.
+  ide.write(SHADER, shader(BOTH + "\n"));
+  ide.during.checking = () => ide.checks.diskChanged(ide.uriOf(HEADER));
+  ide.save(SHADER);
+  await ide.until("stopped");
+  assert.equal((await ide.until("done")).problems, 1);
+});
