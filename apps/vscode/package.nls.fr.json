@@ -3,6 +3,7 @@
   "unityShader.csharp.enabled.description": "Complète et vérifie les noms de shaders, de mots-clés et de propriétés de matériau dans les chaînes des fichiers C#, par exemple `material.SetFloat(\"_Smoothness\", …)`.",
   "unityShader.index.enabled.description": "Crée l’index des shaders du projet Unity en arrière-plan.",
   "unityShader.editorPath.description": "Le dossier d'installation de l'éditeur Unity, celui qui contient `Editor` (Windows, Linux) ou `Unity.app` (macOS). Laissez vide pour chercher l'éditeur de la version de chaque projet dans les dossiers d'installation d'Unity Hub.",
+  "unityShader.standalone.unityVersion.description": "La version d'Unity dont les packages (URP, Core et autres) servent à analyser un dossier hors d'un projet Unity : une version installée sur cet ordinateur, comme `6000.7.1f1`, `auto` pour la plus récente ou `none` pour analyser chaque fichier seul. Un projet Unity définit sa propre version.",
   "unityShader.platform.description": "La plateforme pour laquelle les shaders sont analysés : une API graphique et une cible de build, qui décident des macros `SHADER_API_*` et de plateforme. `auto` prend l'API graphique avec laquelle l'éditeur Unity dessine : la première de ce système dans les paramètres Player du projet ou, avec Auto Graphics API, celle que choisit l'éditeur (Direct3D 12 sous Windows depuis Unity 6.1, Direct3D 11 avant ; Metal sous macOS ; OpenGL Core sous Linux).",
   "unityShader.unifiedRayTracingBackend.description": "Backend pour analyser les fichiers .urtshader. `compute` sélectionne le programme de calcul et `hardware` le programme DXR.",
   "unityShader.inactiveCode.opacity.description": "Visibilité du code inactif, de 0 (masqué) à 1 (comme le code actif). Le code inactif, ce sont les branches `#if` que le préprocesseur ignore avec les mots-clés actuels et les arguments de macro qu'une expansion abandonne. Les noms de macro qu'une directive teste et que les mots-clés actuels laissent non définis sont estompés de la même façon.",
@@ -34,11 +35,11 @@
   "unityShader.showAllKeywords.title": "Afficher tous les mots-clés",
   "unityShader.openDeclaration.title": "Atteindre la déclaration",
   "unityShader.showVariantReport.title": "Afficher le rapport des variantes",
+  "unityShader.pickUnityVersion.title": "Choisir la version d'Unity du dossier de shaders",
   "unityShader.retryIndex.title": "Relancer l'indexation",
   "unityShader.views.context": "Contexte",
   "unityShader.views.keywords": "Mots-clés",
   "unityShader.views.environment": "Environnement de rendu",
   "unityShader.views.resources": "Index et ressources",
-  "unityShader.welcome.empty": "Ouvrez le dossier d'un projet Unity pour analyser ses shaders.\n[Ouvrir un dossier](command:workbench.action.files.openFolder)",
-  "unityShader.welcome.noProject": "Aucun projet Unity n'a été trouvé dans cet espace de travail. Ouvrez le dossier qui contient Assets et ProjectSettings, ou un dossier parent.\n[Ouvrir un dossier](command:workbench.action.files.openFolder)"
+  "unityShader.welcome.empty": "Ouvrez le dossier d'un projet Unity, ou tout dossier contenant des fichiers de shader, pour analyser ses shaders.\n[Ouvrir un dossier](command:workbench.action.files.openFolder)"
 }

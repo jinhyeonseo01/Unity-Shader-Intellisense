@@ -297,8 +297,7 @@ export class ProjectAnalyses<T = unknown> {
   /** Shared package files may affect another project's independent bindings. */
   hasSingleProjectFile(uri: string, root: string): boolean {
     if (!uri.startsWith("file:")) return false;
-    const file = fileURLToPath(uri);
-    const owners = this.projects.filter(({ files }) => files.fileIdOf(file) !== null);
+    const owners = this.holding(fileURLToPath(uri));
     return owners.length === 1 && owners[0].project.root === root;
   }
 
@@ -639,10 +638,16 @@ export class ProjectAnalyses<T = unknown> {
   // The projects that hold a file:// URI of a shader source, with its file id in each.
   private locate(uri: string, accepts = isSourceFile): Located[] {
     if (!uri.startsWith("file:") || !accepts(uri)) return [];
-    const filePath = fileURLToPath(uri);
-    return this.projects.flatMap((project) => {
+    return this.holding(fileURLToPath(uri));
+  }
+
+  /** A folder outside a project can hold a local package of one: its files are the project's. */
+  private holding(filePath: string): Located[] {
+    const found = this.projects.flatMap((project) => {
       const fileId = project.files.fileIdOf(filePath);
       return fileId ? [{ ...project, fileId }] : [];
     });
+    const inProjects = found.filter(({ project }) => !project.standalone);
+    return inProjects.length ? inProjects : found;
   }
 }

@@ -3,6 +3,7 @@
   "unityShader.csharp.enabled.description": "C# 파일의 문자열에 적은 셰이더 이름, 키워드, 머티리얼 속성 이름을 완성하고 검사합니다. 예: `material.SetFloat(\"_Smoothness\", …)`",
   "unityShader.index.enabled.description": "Unity 프로젝트의 셰이더 색인을 백그라운드에서 생성합니다.",
   "unityShader.editorPath.description": "Unity 에디터 설치 폴더입니다. `Editor`(Windows, Linux)나 `Unity.app`(macOS)이 들어 있는 폴더를 지정합니다. 비워 두면 Unity Hub의 설치 폴더에서 각 프로젝트 버전의 에디터를 찾습니다.",
+  "unityShader.standalone.unityVersion.description": "Unity 프로젝트가 아닌 폴더를 분석할 때 패키지(URP, Core 등)를 가져올 Unity 버전입니다. 이 컴퓨터에 설치한 버전(예: `6000.7.1f1`), 가장 최신 버전을 쓰는 `auto`, 파일을 하나씩 따로 분석하는 `none`을 쓸 수 있습니다. Unity 프로젝트에서는 프로젝트가 정한 버전을 씁니다.",
   "unityShader.platform.description": "셰이더를 분석할 플랫폼입니다. 그래픽 API와 빌드 타깃의 조합이며 `SHADER_API_*`와 플랫폼 매크로를 정합니다. `auto`는 Unity 에디터가 그리는 그래픽 API를 씁니다. 프로젝트 Player 설정에 있는 이 OS 목록의 첫째 API이고, Auto Graphics API가 켜져 있으면 에디터가 스스로 고르는 API(Windows는 Unity 6.1부터 Direct3D 12, 그 전은 Direct3D 11, macOS는 Metal, Linux는 OpenGL Core)입니다.",
   "unityShader.unifiedRayTracingBackend.description": ".urtshader 파일을 분석할 백엔드입니다. 컴퓨트 프로그램은 `compute`, DXR 프로그램은 `hardware`를 선택합니다.",
   "unityShader.inactiveCode.opacity.description": "비활성 코드가 보이는 정도입니다. 0은 숨김, 1은 활성 코드와 같습니다. 비활성 코드는 지금 키워드에서 전처리기가 건너뛰는 `#if` 갈래와 매크로 전개가 버리는 인자입니다. 지시문이 검사하는데 지금 키워드로는 정의되지 않은 매크로 이름도 같은 모양으로 흐리게 그립니다.",
@@ -34,11 +35,11 @@
   "unityShader.showAllKeywords.title": "모든 키워드 보기",
   "unityShader.openDeclaration.title": "선언으로 이동",
   "unityShader.showVariantReport.title": "변형 보고서 보기",
+  "unityShader.pickUnityVersion.title": "셰이더 폴더의 Unity 버전 고르기",
   "unityShader.retryIndex.title": "색인 다시 시도",
   "unityShader.views.context": "문맥",
   "unityShader.views.keywords": "키워드",
   "unityShader.views.environment": "렌더링 환경",
   "unityShader.views.resources": "색인과 리소스",
-  "unityShader.welcome.empty": "Unity 프로젝트 폴더를 열면 셰이더를 분석합니다.\n[폴더 열기](command:workbench.action.files.openFolder)",
-  "unityShader.welcome.noProject": "이 작업 공간에서 Unity 프로젝트를 찾지 못했습니다. Assets와 ProjectSettings가 있는 폴더나 그 상위 폴더를 여세요.\n[폴더 열기](command:workbench.action.files.openFolder)"
+  "unityShader.welcome.empty": "Unity 프로젝트 폴더나 셰이더 파일이 든 폴더를 열면 셰이더를 분석합니다.\n[폴더 열기](command:workbench.action.files.openFolder)"
 }

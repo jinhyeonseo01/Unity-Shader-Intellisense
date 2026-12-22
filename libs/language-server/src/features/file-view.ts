@@ -49,8 +49,12 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
   includes: readonly IncludeSuggestion[] = [],
 ): Diagnostic[] {
   if (!view?.diagnostics || context.files.readOnly(context.fileId)) return [];
+  // Without Unity's packages their names and macros are unknown, so nothing the
+  // HLSL parser or binder finds is certain.
+  const alone = context.project.standalone !== undefined && !context.project.packages;
   return view.diagnostics.flatMap((found) => {
-    const severity = severityOf(found, unresolved);
+    const severity = !alone ? severityOf(found, unresolved) : found.code.startsWith("HLSL_") ? null
+      : isMissingPackage(found) ? DiagnosticSeverity.Information : severityOf(found, unresolved);
     if (severity === null) return [];
     const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;
@@ -66,6 +70,10 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
     }];
   });
 }
+
+// Unity's own includes: a package's file, or a .cginc, which the editor has.
+const isMissingPackage = ({ message: { key, args } }: EngineDiagnostic) =>
+  key === "pp.includeNotFound" && /^Packages\/|\.cginc$/i.test(String(args?.path));
 
 const severityOf = ({ code, severity }: EngineDiagnostic, unresolved: UnresolvedSeverity) =>
   code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[severity];

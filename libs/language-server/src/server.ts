@@ -97,6 +97,7 @@ import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
+import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 
 const connection = createConnection(ProposedFeatures.all);
@@ -170,13 +171,14 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
 async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
   const scopeUri = pathToFileURL(projectRoot).href;
-  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp]: unknown[] = await connection.workspace.getConfiguration([
+  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp, unityVersion]: unknown[] = await connection.workspace.getConfiguration([
     { scopeUri, section: "unityShader.editorPath" },
     { scopeUri, section: "unityShader.platform" },
     { scopeUri, section: "unityShader.unifiedRayTracingBackend" },
     { scopeUri, section: "unityShader.index.enabled" },
     { scopeUri, section: "unityShader.completion.autoInclude" },
     { scopeUri, section: "unityShader.csharp.enabled" },
+    { scopeUri, section: "unityShader.standalone.unityVersion" },
   ]);
   return {
     editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
@@ -185,6 +187,7 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
     indexEnabled: indexEnabled !== false,
     autoInclude: autoInclude !== false,
     csharp: csharp !== false,
+    unityVersion: typeof unityVersion === "string" && unityVersion.trim() !== "" ? unityVersion.trim() : "auto",
   };
 }
 
@@ -206,7 +209,9 @@ async function readProjects(): Promise<UnityProject[]> {
     const instead = rendering.source === "preset" ? "URP's PC template settings" : "no URP keywords";
     connection.console.warn(`${root}: ${rendering.notice.file} ${why}; its shaders are analyzed with ${instead}.`);
   }
-  return read;
+  // After the projects, whose packages can be in such a folder.
+  const folders = await Promise.all(standaloneFolders(workspaceFolders, read).map(async (root) => readStandaloneFolder(root, await projectOptions(root), host)));
+  return [...read, ...folders];
 }
 
 function currentProjects(): Promise<UnityProject[]> {
@@ -400,7 +405,7 @@ connection.onInitialized(() => {
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
-      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled"];
+      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled", "unityShader.standalone.unityVersion"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {

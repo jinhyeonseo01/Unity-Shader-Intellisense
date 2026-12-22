@@ -33,7 +33,8 @@ export class ProjectFiles {
   private readonly roots: { id: string; folder: string; readOnly: boolean }[];
 
   constructor(project: UnityProject, platform: NodeJS.Platform) {
-    const roots = [{ id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
+    const roots = [project.standalone ? { id: project.standalone.fileRoot, folder: project.root, readOnly: false }
+      : { id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
     for (const unityPackage of project.packages ?? []) {
       if (unityPackage.path) roots.push({ id: `Packages/${unityPackage.name}`, folder: unityPackage.path, readOnly: unityPackage.readOnly });
     }

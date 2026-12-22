@@ -42,6 +42,12 @@
           "scope": "machine-overridable",
           "markdownDescription": "%unityShader.editorPath.description%"
         },
+        "unityShader.standalone.unityVersion": {
+          "type": "string",
+          "default": "auto",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.standalone.unityVersion.description%"
+        },
         "unityShader.platform": {
           "type": "string",
           "enum": [
@@ -218,6 +224,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.pickUnityVersion",
+        "title": "%unityShader.pickUnityVersion.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.showVariantReport",
         "title": "%unityShader.showVariantReport.title%",
         "category": "%unityShader.category%"
@@ -348,11 +359,6 @@
         "view": "unityShader.context",
         "contents": "%unityShader.welcome.empty%",
         "when": "workbenchState == empty"
-      },
-      {
-        "view": "unityShader.context",
-        "contents": "%unityShader.welcome.noProject%",
-        "when": "workbenchState != empty && unityShader.noProject"
       }
     ],
     "menus": {

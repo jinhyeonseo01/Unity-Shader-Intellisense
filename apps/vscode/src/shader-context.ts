@@ -79,8 +79,9 @@ export class ContextModel implements Disposable {
     const before = this.indexes.get(status.projectRoot)?.state;
     this.indexes.set(status.projectRoot, status);
     if (status.state === "ready" && before !== "ready") this.indexRuns++;
-    // The server reports a project it just read, or one that went away.
-    if (before !== status.state) this.readProjects();
+    // The server reports a project it just read, or one that went away. One
+    // without an index is off each time it is read.
+    if (before !== status.state || status.state === "off") this.readProjects();
     this.changed.fire();
   }
 

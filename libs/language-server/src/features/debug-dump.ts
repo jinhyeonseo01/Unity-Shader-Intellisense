@@ -17,7 +17,7 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
   }
   const { project, files, service, fileId, profile } = context;
   lines.push(
-    `Project: ${project.root}`,
+    `${project.standalone ? "Folder outside a Unity project" : "Project"}: ${project.root}`,
     `  Editor: ${project.editorVersion ?? "no version"} at ${project.editorPath ?? "no install found"}`,
     `  Packages: ${project.packages === null ? "no readable packages-lock.json" : project.packages.length}`,
     ...(project.packages ?? []).map((unityPackage) =>
@@ -49,7 +49,7 @@ const PLATFORM_SOURCES: Record<ProjectPlatform["source"], string> = {
 
 function renderingLines(rendering: ProjectRendering): string[] {
   const level = rendering.quality === null ? "no quality levels" : `quality level ${rendering.quality} "${rendering.qualityLevels[rendering.quality]}"`;
-  const source = { project: "read from the project", preset: "URP's PC template", none: "none (no URP)" }[rendering.source];
+  const source = { project: "read from the project", preset: "URP's templates", none: "none (no URP)" }[rendering.source];
   return [
     `  Rendering environment: ${source}; ${level}, pipeline asset ${rendering.pipelineAsset ?? "none"}`,
     `  Platform: ${rendering.platform.id} (${PLATFORM_SOURCES[rendering.platform.source]})`,

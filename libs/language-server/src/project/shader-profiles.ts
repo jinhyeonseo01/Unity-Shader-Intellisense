@@ -11,6 +11,7 @@ import { materialPresets, newMaterial, presetMaterial, type MaterialDefaults } f
 import { environmentItems, type FoundMaterial, type PreviewStore } from "./preview-store";
 import { projectKeywords } from "./project-keywords";
 import { environmentTokens, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
+import { presetLevel } from "./standalone-folder";
 
 export type AppliedEnvironment = {
   platform: ProjectPlatform;
@@ -184,6 +185,7 @@ export class ShaderProfiles {
     const index = rendering.qualityLevels.indexOf(name);
     if (index < 0) return null;
     if (index === rendering.quality && rendering.source !== "preset") return rendering;
+    if (this.project.standalone) return presetLevel(name);
     if (!this.levels.has(index)) {
       try {
         const { files, ...level } = readQualityLevel(root, index);

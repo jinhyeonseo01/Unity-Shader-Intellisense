@@ -124,6 +124,8 @@ export type ShaderContext = {
     editorFound: boolean;
     /** The version of the URP package as the lock records it, or null when the project has none. */
     urpVersion: string | null;
+    /** Whether it is a folder outside a Unity project (`StandaloneFolder`). */
+    standalone: boolean;
   };
   /**
    * The .shader the document is analyzed in, as a file id: the document
@@ -554,6 +556,17 @@ export type UnityProject = {
   autoInclude?: boolean;
   /** Whether to complete and check the names in the strings of C# files. Defaults to true. */
   csharp?: boolean;
+  /** Set for a workspace folder that is in no Unity project; `root` is then the folder itself. */
+  standalone?: StandaloneFolder;
+};
+
+export type StandaloneFolder = {
+  /** `unityShader.standalone.unityVersion`: a version, `auto` for the first installed one, or `none`. */
+  unityVersion: string;
+  /** The versions found on this computer, the one `auto` takes first. */
+  installed: string[];
+  /** What the ids of its files start with: `Assets`, or `Packages/<name>` for a folder that is a Unity package. */
+  fileRoot: string;
 };
 
 export type UnityPackage = {

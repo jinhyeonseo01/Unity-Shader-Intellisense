@@ -1,14 +1,14 @@
 // The sidebar's first view: the projects of the workspace with their indexes,
 // then the shader being edited and what it is analyzed under. While another
 // kind of file is edited it keeps the last shader, without its commands.
-import { commands, DiagnosticSeverity, l10n, languages, Uri, workspace, type Disposable } from "vscode";
+import { DiagnosticSeverity, l10n, languages, Uri, workspace, type Disposable } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  PROJECT_SHADER_MATERIALS_REQUEST, type IndexStatus, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type UnityProject, type VariantCount,
+  PROJECT_SHADER_MATERIALS_REQUEST, type IndexStatus, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type StandaloneFolder, type UnityProject, type VariantCount,
 } from "@clerin/shader-language-server/protocol";
 import { indexLabel } from "./index-status";
 import {
-  environmentValueText, fileName, materialName, materialOrigin, platformSource, projectName, projectWarnings, qualitySource, qualityText,
+  environmentValueText, fileName, materialName, materialOrigin, platformSource, projectName, projectWarnings, qualitySource, qualityText, versionsText,
 } from "./labels";
 import { NodeTree, type Node } from "./node-tree";
 import { previewedShader } from "./preview";
@@ -20,6 +20,7 @@ export type ContextTarget = { projectRoot: string; shader?: string | null; uri?:
 type ContextNode = Node<ContextTarget>;
 
 const SOURCE = "unity-shader";
+const urpVersion = (packages: UnityProject["packages"]) => packages?.find(({ name }) => name === "com.unity.render-pipelines.universal")?.version ?? null;
 
 export class ContextView implements Disposable {
   private readonly tree: NodeTree<ContextTarget>;
@@ -48,7 +49,6 @@ export class ContextView implements Disposable {
 
   refresh(): void {
     const { projects, last, state } = this.model;
-    void commands.executeCommand("setContext", "unityShader.noProject", projects?.length === 0);
     if (last) this.countMaterials(last.context);
     // While the answer for another file is on its way the last one stays, unlocked.
     const live = state === "known" || state === "ask";
@@ -61,7 +61,8 @@ export class ContextView implements Disposable {
 
   private projectNode(project: UnityProject): ContextNode {
     const { root, editorVersion, editorPath, packages, rendering } = project;
-    const urp = packages?.find(({ name }) => name === "com.unity.render-pipelines.universal")?.version;
+    if (project.standalone) return standaloneNode(project, project.standalone);
+    const urp = urpVersion(packages);
     const warnings = projectWarnings(editorVersion, editorPath !== null, rendering.notice);
     return {
       id: `project:${root}`, label: projectName(root), icon: warnings.length ? "warning" : "folder-library", context: "project",
@@ -132,7 +133,7 @@ export class ContextView implements Disposable {
         ...change("unityShader.resetPreview"), ...(live ? { context: "preview" } : {}),
       }] : []),
       this.problemsNode(context, uri),
-      ...this.variantNode(uri),
+      ...this.variantNode(context, uri),
     ];
     const label = shader === null || shader === context.file ? fileName(context.file) : `${fileName(context.file)} ← ${fileName(shader)}`;
     return {
@@ -161,7 +162,9 @@ export class ContextView implements Disposable {
   }
 
   /** How far the last save was checked under other keywords. */
-  private variantNode(uri: string): ContextNode[] {
+  private variantNode({ project: { standalone } }: ShaderContext, uri: string): ContextNode[] {
+    // It takes the index, which a folder outside a project has not.
+    if (standalone) return [];
     if (workspace.getConfiguration("unityShader", Uri.parse(uri)).get("diagnostics.variants") === "off") return [];
     const { state = "cleared", platform = null, count = null, problems = 0 } = this.model.variantChecks.get(uri) ?? {};
     const node = { id: "shader:variants", command: SHOW_VARIANT_REPORT, arguments: [uri], tooltip: variantTooltip(count, platform) };
@@ -196,6 +199,26 @@ export class ContextView implements Disposable {
       if (answer?.materials.length) this.refresh();
     }, () => undefined);
   }
+}
+
+/** A folder outside a Unity project: the version its packages are from, and what it goes without. */
+function standaloneNode({ root, editorVersion, editorPath, packages }: UnityProject, { unityVersion }: StandaloneFolder): ContextNode {
+  const id = `project:${root}`;
+  const value = { projectRoot: root };
+  const project = { root, editorVersion, editorFound: editorPath !== null, urpVersion: urpVersion(packages), standalone: true };
+  const missing = projectWarnings(editorVersion, project.editorFound, null, true);
+  const choice = unityVersion === "auto" ? l10n.t("the newest one installed") : unityVersion === "none" || editorPath ? l10n.t("chosen") : l10n.t("chosen, not installed");
+  return {
+    id, label: projectName(root), icon: missing.length ? "warning" : "folder", context: "folder", description: l10n.t("folder outside a Unity project"),
+    tooltip: [root, editorPath, ...missing].filter(Boolean).join("\n"), value,
+    children: [
+      { id: `${id}:version`, label: versionsText(project), icon: "versions", description: unityVersion === "auto" && !editorPath ? l10n.t("no supported Unity editor found") : choice,
+        tooltip: l10n.t("Choose Unity version"), command: "unityShader.pickUnityVersion", value },
+      ...missing.map((text): ContextNode => ({ id: `${id}:warning0`, label: text, icon: "warning" })),
+      { id: `${id}:limits`, label: l10n.t("No index and no materials"), icon: "info",
+        description: l10n.t("names come from the open files and what they include"), tooltip: l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials.") },
+    ],
+  };
 }
 
 function variantTooltip(count: VariantCount | null, platform: string | null): string | undefined {

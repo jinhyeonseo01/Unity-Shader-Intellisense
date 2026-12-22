@@ -7,7 +7,7 @@ export function indexLabel({ state, done, total }: IndexStatus): string {
     case "recovering": return total === null ? l10n.t("Recovering shader index") : l10n.t("Recovering shader index {0}/{1}", done, total);
     case "ready": return l10n.t("Shader index ready");
     case "failed": return l10n.t("Shader indexing failed");
-    case "off": return "";
+    case "off": return l10n.t("Shader index off");
   }
 }
 

@@ -123,6 +123,7 @@ interface LanguageService {
 | 키 | 기본 | 뜻 |
 |---|---|---|
 | `unityShader.editorPath` | 자동 | Unity 에디터 설치 폴더(04 §2) |
+| `unityShader.standalone.unityVersion` | `auto` | Unity 프로젝트 밖의 폴더를 분석할 Unity 버전(04 §7) |
 | `unityShader.platform` | `auto` | 프로젝트에서 분석에 쓸 그래픽 API(05 §2) |
 | `unityShader.diagnostics.unresolved` | `warning` | 선언을 못 찾은 이름의 심각도 |
 | `unityShader.diagnostics.variants` | `onSave` | 변형 진단: `off`, `onSave`, `background` |

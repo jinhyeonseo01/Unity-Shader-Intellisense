@@ -6,9 +6,16 @@ import type { EnvironmentItem, KeywordValue, MaterialContext, RenderingNotice, S
 export const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
 export const projectName = (root: string) => path.basename(root);
 
+/** `Unity 6000.7.1f1 · URP 17.7.0`: what a project, or a folder outside one, is analyzed with. */
+export function versionsText({ editorVersion, urpVersion, standalone }: ShaderContext["project"]): string {
+  const versions = [editorVersion && `Unity ${editorVersion}`, urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
+  return versions || (standalone ? l10n.t("without Unity's packages") : "Unity");
+}
+
 /** What keeps the project from being read as Unity would. */
-export function projectWarnings(editorVersion: string | null, editorFound: boolean, notice: RenderingNotice | null): string[] {
+export function projectWarnings(editorVersion: string | null, editorFound: boolean, notice: RenderingNotice | null, standalone = false): string[] {
   const warnings: string[] = [];
+  if (standalone) return editorFound ? [] : [l10n.t("Each file is analyzed alone: includes of Unity's packages are not found")];
   if (notice?.reason === "binary") warnings.push(l10n.t("{0} is not text: set Asset Serialization to Force Text", notice.file));
   if (notice?.reason === "missing") warnings.push(l10n.t("{0} names an asset that is not there", notice.file));
   if (editorVersion && !editorFound) warnings.push(l10n.t("Unity {0} not found: set unityShader.editorPath", editorVersion));
@@ -77,10 +84,12 @@ export function qualityText({ rendering }: ShaderContext): string {
   return rendering.quality ?? l10n.t("None");
 }
 
-export function qualitySource({ rendering, environment }: ShaderContext): string {
+export function qualitySource({ rendering, environment, project }: ShaderContext): string {
   if (rendering.source === "preset" && rendering.notice) return l10n.t("{0} could not be read", rendering.notice.file);
   if (rendering.quality === null) return l10n.t("the project does not use URP");
-  const chosen = environment.some(({ key }) => key === "quality") ? l10n.t("previewed") : l10n.t("the editor's");
+  const previewed = environment.some(({ key }) => key === "quality");
+  if (project.standalone) return previewed ? l10n.t("previewed") : l10n.t("a preset of URP's templates");
+  const chosen = previewed ? l10n.t("previewed") : l10n.t("the editor's");
   return `${chosen}, ${rendering.pipelineAsset ?? l10n.t("without URP")}`;
 }
 

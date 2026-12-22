@@ -3,6 +3,7 @@
   "unityShader.csharp.enabled.description": "Complete and check shader names, keywords and material property names in the strings of C# files, such as `material.SetFloat(\"_Smoothness\", …)`.",
   "unityShader.index.enabled.description": "Build the Unity project's shader index in the background.",
   "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders.",
+  "unityShader.standalone.unityVersion.description": "The Unity version whose packages (URP, Core and others) a folder outside a Unity project is analyzed with: a version installed on this computer, such as `6000.7.1f1`, `auto` for the newest one, or `none` to analyze each file alone. A Unity project sets its own version.",
   "unityShader.platform.description": "The platform shaders are analyzed for: a graphics API and build target, which decide the `SHADER_API_*` and platform macros. `auto` takes the graphics API the Unity editor draws with: the first one for this OS in the project's Player settings, or with Auto Graphics API the editor's own pick (Direct3D 12 on Windows from Unity 6.1, Direct3D 11 before; Metal on macOS; OpenGL Core on Linux).",
   "unityShader.unifiedRayTracingBackend.description": "Analysis backend for .urtshader files. Use `compute` for the compute program or `hardware` for the DXR program.",
   "unityShader.inactiveCode.opacity.description": "How visible inactive code stays, from 0 (hidden) to 1 (like active code). Inactive code is the `#if` branches the preprocessor skips under the current keywords and the macro arguments an expansion drops. Macro names that a directive tests and the current keywords leave undefined are dimmed the same way.",
@@ -34,11 +35,11 @@
   "unityShader.showAllKeywords.title": "Show All Keywords",
   "unityShader.openDeclaration.title": "Go to Declaration",
   "unityShader.showVariantReport.title": "Show Variant Report",
+  "unityShader.pickUnityVersion.title": "Choose Unity Version for Shader Folder",
   "unityShader.retryIndex.title": "Retry Indexing",
   "unityShader.views.context": "Context",
   "unityShader.views.keywords": "Keywords",
   "unityShader.views.environment": "Rendering Environment",
   "unityShader.views.resources": "Index and Resources",
-  "unityShader.welcome.empty": "Open the folder of a Unity project to analyze its shaders.\n[Open Folder](command:workbench.action.files.openFolder)",
-  "unityShader.welcome.noProject": "No Unity project was found in this workspace. Open the folder that holds Assets and ProjectSettings, or one above it.\n[Open Folder](command:workbench.action.files.openFolder)"
+  "unityShader.welcome.empty": "Open the folder of a Unity project, or any folder with shader files, to analyze its shaders.\n[Open Folder](command:workbench.action.files.openFolder)"
 }

@@ -39,6 +39,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
 - 설정 설명은 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
   - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는다.
+  - `unityShader.standalone.unityVersion`: Unity 프로젝트 밖의 폴더를 분석할 Unity 버전. `auto`(기본), 버전, `none`이다. 범위는 `resource`다. 서버가 읽는다(§2.6).
   - `unityShader.platform`: 셰이더를 분석할 플랫폼. `auto`(기본)와 엔진이 잰 플랫폼 ID(`UNITY_PLATFORM_IDS`)다. 범위는 `resource`다. 서버가 읽는다(§2.4). 목록이 엔진과 같은지는 e2e 시험이 본다.
   - `unityShader.unifiedRayTracingBackend`: `.urtshader`의 분석 백엔드. `compute`(기본) 또는 `hardware`다. 범위는 `resource`다.
   - `unityShader.index.enabled`: 프로젝트 백그라운드 색인. 기본값은 `true`이며 범위는 `resource`다.
@@ -149,6 +150,18 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 읽다가 실패하면 다음 요청에서 다시 읽는다.
 - 파일 감시는 클라이언트가 동적 등록을 지원할 때만 한다(VS Code는 지원한다). 워크스페이스 폴더 밖의 파일은 감시하지 않는다. 열린 폴더보다 위에 있는 프로젝트나 프로젝트 밖의 local 패키지가 그렇다.
 
+### 2.6 프로젝트 밖의 폴더 (`standalone-folder.ts`)
+
+Unity 프로젝트가 없는 워크스페이스 폴더는 폴더 하나를 프로젝트 하나처럼 읽는다(`UnityProject.standalone`). 분석, 미리보기, 화면은 프로젝트와 같은 코드를 쓴다.
+
+- **대상**: 프로젝트나 그 패키지 안에 있지 않고, 안에 프로젝트도 없는 폴더다. 겹친 폴더는 바깥 것만 쓴다. 프로젝트의 local 패키지를 품은 폴더에서는 그 패키지의 파일을 프로젝트가 맡는다.
+- **버전과 패키지**: `unityShader.standalone.unityVersion`이 정한다. `auto`는 `unityShader.editorPath`의 에디터, 없으면 Hub 설치 폴더의 6000.7 이상 중 가장 새 것이다. 패키지는 그 에디터의 `BuiltInPackages` 전부다. lock이 없어 무엇을 쓰는지 알 수 없기 때문이다.
+- **파일 ID**: `Assets/...`다. 폴더에 Unity 패키지 이름을 가진 `package.json`이 있으면 `Packages/<이름>/...`이고, 같은 이름의 에디터 패키지 대신 쓴다.
+- **환경**: 품질 레벨 자리에 URP 템플릿의 `PC`(기본), `Mobile`과 URP 없는 `Built-in`이 있다. 고르기와 저장은 품질 레벨 미리보기(§3.5) 그대로다. 저장 열쇠가 폴더 경로라 프로젝트와 섞이지 않는다.
+- **에디터가 없거나 `none`일 때**: 파일을 따로 분석한다. 패키지의 매크로와 이름을 모르므로 `HLSL_*` 진단은 내지 않는다. 찾지 못한 `Packages/...`와 `.cginc` include는 정보로 낮춘다. 폴더 안의 include가 없으면 그대로 경고한다.
+- **없는 것**: 색인, 머티리얼, C# 이름, 변형 검사. 아무 저장소나 열 수 있는 폴더라 전체를 읽지 않는다. 이름은 열린 파일과 그 include에서 찾는다.
+- **화면**: 문맥 뷰의 폴더 줄에 버전(누르면 `unityShader.pickUnityVersion`), 에디터가 없다는 경고, 색인이 없다는 안내가 있다. 고른 버전은 폴더의 `.vscode/settings.json`에 남는다.
+
 ## 3. 파일과 분석
 
 코드는 `libs/language-server/src/project/project-files.ts`와 `project-analyses.ts`에 있다.
@@ -174,7 +187,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 호스트(`diskProjectHost`)는 부를 때마다 디스크를 읽는다. 읽은 내용은 언어 서비스가 들고 있다가, 서버가 그 파일이 바뀌었다고 알리면 버린다.
   - 파일 앞의 BOM은 뗀다. 편집기는 BOM 없이 보이므로 위치가 맞아야 한다.
   - 실시간 언어 서비스는 최신 프로젝트 색인의 역 include 후보로 닫힌 셰이더의 호스트 Pass도 확인한다(§4.1).
-- 두 프로젝트가 함께 쓰는 파일(프로젝트 밖 local 패키지)은 두 서비스 모두에 문서와 변경으로 넘긴다. 질문은 앞 프로젝트가 답한다.
+- 두 프로젝트가 함께 쓰는 파일(프로젝트 밖 local 패키지)은 두 서비스 모두에 문서와 변경으로 넘긴다. 질문은 앞 프로젝트가 답한다. 프로젝트 밖의 폴더(§2.6)는 다른 프로젝트에 없는 파일만 맡는다.
 - 분석은 프로젝트 렌더링 환경의 키워드(§2.4) 위에 머티리얼과 미리보기를 얹은 프로필로 한다(§3.5). 헤더는 현재 환경에서 선택한 호스트 Pass 안에서 분석한다(§4.1).
 - 서버는 초기화가 끝나면 프로젝트를 읽으면서 열린 문서를 모은다. 함께 들어오는 문서 이벤트와 질의는 같은 프로젝트 준비 작업을 기다린다.
 
@@ -479,6 +492,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
     - ShaderLab에서 `{`가 저절로 닫히고, 그 사이 Enter가 들여쓰기
     - 사이드바: 키워드의 기준값·적용값·출처, 바꾸고 한 값 또는 셰이더만 되돌리기, 취소한 목록이 아무것도 바꾸지 않기, 머티리얼과 개인 프리셋, C# 편집 중 잠금, 접으면 자원 조회가 멈추기
     - 창을 다시 열면 미리보기가 돌아오고 그사이 지운 머티리얼은 빠지기. VS Code는 시험 경로로 켜면 저장소를 메모리에만 두므로, `run.mjs`가 이 시험만 일반 창 둘에서 작은 확장으로 돌린다
+    - 프로젝트와 프로젝트 밖의 폴더를 함께 연 창(`folders.test.ts`): 버전·프리셋 고르기와 미리보기가 서로 섞이지 않기. 자기 폴더와 프로필을 쓰므로 다른 창과 동시에 돈다
   - 시험마다 확장을 직접 켜므로 앞 시험에 기대지 않는다.
 - 문법 검사(`apps/vscode/scripts/check-grammars.mjs`): build가 쓴 문법 JSON을 VS Code가 쓰는 토큰화기(`vscode-textmate`, `vscode-oniguruma`, 1.91에 든 버전과 같은 9.0.0·1.7.0, 개발 의존성)로 읽는다.
   - 표본 `.shader`의 스코프 13개: 속성 선언과 attribute, 렌더 상태와 Stencil 값, Unity pragma, 프로그램 블록 안의 HLSL 타입과 semantic

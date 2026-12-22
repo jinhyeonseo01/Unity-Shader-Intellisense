@@ -7,7 +7,7 @@
 import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
 import type { IndexStatus, SearchScope, ShaderContext } from "@clerin/shader-language-server/protocol";
 import { indexDisplay } from "./index-status";
-import { fileName, materialName, materialOrigin, platformSource, projectName, projectWarnings, qualitySource, qualityText } from "./labels";
+import { fileName, materialName, materialOrigin, platformSource, projectName, projectWarnings, qualitySource, qualityText, versionsText } from "./labels";
 import type { ContextModel } from "./shader-context";
 
 /** What the items show, for the e2e tests: they ask through a command. */
@@ -83,12 +83,15 @@ export class StatusItems implements Disposable {
       if (state !== "outside") return;
       this.project.text = l10n.t("Not in a Unity project");
       this.project.detail = "";
+      this.project.command = undefined;
       this.project.severity = LanguageStatusSeverity.Information;
       return;
     }
-    const { root, editorVersion, editorFound, urpVersion } = answer.project;
-    const warnings = projectWarnings(editorVersion, editorFound, answer.rendering.notice);
-    this.project.text = [editorVersion ? `Unity ${editorVersion}` : "Unity", urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
+    const { root, editorVersion, editorFound, standalone } = answer.project;
+    const warnings = projectWarnings(editorVersion, editorFound, answer.rendering.notice, standalone);
+    this.project.text = versionsText(answer.project);
+    this.project.command = standalone
+      ? { title: l10n.t("Choose Unity version"), command: "unityShader.pickUnityVersion", arguments: [{ value: { projectRoot: root } }] } : undefined;
     this.project.detail = warnings.length > 0 ? warnings.join("; ") : projectName(root);
     this.project.severity = warnings.length > 0 ? LanguageStatusSeverity.Warning : LanguageStatusSeverity.Information;
   }

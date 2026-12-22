@@ -3,7 +3,8 @@
 // the extension supports, as a user would, and runs dist/tests/e2e.js there
 // with a copy of the fixture project open, which the tests may change. A file
 // the VSIX lacks fails the tests here. Two more windows then check what one
-// leaves for the next (reopened.test.ts).
+// leaves for the next (reopened.test.ts), and a last one a folder outside a
+// project beside the project (folders.test.ts).
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -30,7 +31,7 @@ const cliPath = (value) => (process.platform === "win32" && /\s/.test(value) ? `
  * extension of its own runs them, writes what they print and quits.
  */
 async function runPlainWindow(executable, args, name) {
-  const driver = path.join(profile, "driver");
+  const driver = path.join(profile, `driver-${name}`);
   const log = path.join(profile, `${name}.log`);
   mkdirSync(driver, { recursive: true });
   writeFileSync(path.join(driver, "package.json"), JSON.stringify({
@@ -80,6 +81,40 @@ function changeWhileClosed() {
   }
 }
 
+// A window of its own: a folder outside a project beside the project, and an
+// editor whose copy of URP it uses, whatever this machine has.
+function writeFoldersWorkspace(folder) {
+  const editor = path.join(folder, "Unity 6000.7.0f1");
+  const resources = process.platform === "darwin" ? ["Unity.app", "Contents", "Resources"] : ["Editor", "Data", "Resources"];
+  const urp = path.join(editor, ...resources, "PackageManager", "BuiltInPackages", "com.unity.render-pipelines.universal");
+  const loose = path.join(folder, "loose");
+  mkdirSync(path.join(urp, "ShaderLibrary"), { recursive: true });
+  writeFileSync(path.join(urp, "package.json"), JSON.stringify({ name: "com.unity.render-pipelines.universal", version: "17.7.0" }));
+  writeFileSync(path.join(urp, "ShaderLibrary", "Core.hlsl"), "float4 FromUrp(float4 color) { return color; }\n");
+  mkdirSync(loose);
+  cpSync(path.join(appDir, "fixtures", "basic"), path.join(folder, "basic"), { recursive: true });
+  writeFileSync(path.join(loose, "Tint.shader"), `Shader "Loose/Tint"
+{
+    SubShader
+    {
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            float4 vert(float4 positionOS : POSITION) : SV_POSITION { return positionOS; }
+            float4 frag() : SV_Target { return FromUrp(1); }
+            ENDHLSL
+        }
+    }
+}
+`);
+  const workspace = path.join(folder, "folders.code-workspace");
+  writeFileSync(workspace, JSON.stringify({ folders: [{ path: "basic" }, { path: "loose" }], settings: { "unityShader.editorPath": editor, "unityShader.index.enabled": false } }));
+  return workspace;
+}
+
 const profile = mkdtempSync(path.join(os.tmpdir(), "unity-shader-e2e-"));
 const installDir = path.join(profile, "installed");
 const emptyExtensionsDir = path.join(profile, "extensions");
@@ -98,19 +133,28 @@ try {
 
   // The installed copy, loaded as the extension under test.
   const extensionDevelopmentPath = path.join(installDir, installed);
-  const launchArgs = [
-    project,
+  const argsOf = (opened, userData) => [
+    opened,
     `--extensions-dir=${emptyExtensionsDir}`,
-    `--user-data-dir=${userDataDir}`,
+    `--user-data-dir=${userData}`,
     // A fresh profile would otherwise open the folder in restricted mode, where
     // extensions that do not declare support for it stay off.
     "--disable-workspace-trust",
   ];
-  await runTests({ vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"), launchArgs });
-  const windowArgs = [...launchArgs, "--skip-welcome", "--skip-release-notes", "--disable-updates", `--extensionDevelopmentPath=${extensionDevelopmentPath}`];
-  await runPlainWindow(vscodeExecutablePath, windowArgs, "first");
-  changeWhileClosed();
-  await runPlainWindow(vscodeExecutablePath, windowArgs, "second");
+  const plain = ["--skip-welcome", "--skip-release-notes", "--disable-updates", `--extensionDevelopmentPath=${extensionDevelopmentPath}`];
+  // It shares no files with the others, so it runs beside them.
+  const foldersArgs = [...argsOf(writeFoldersWorkspace(path.join(profile, "folders")), path.join(profile, "folders-user-data")), ...plain];
+  const folders = runPlainWindow(vscodeExecutablePath, foldersArgs, "folders").then(() => null, (error) => error);
+  try {
+    const launchArgs = argsOf(project, userDataDir);
+    await runTests({ vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"), launchArgs });
+    await runPlainWindow(vscodeExecutablePath, [...launchArgs, ...plain], "first");
+    changeWhileClosed();
+    await runPlainWindow(vscodeExecutablePath, [...launchArgs, ...plain], "second");
+  } finally {
+    const failed = await folders;
+    if (failed) throw failed;
+  }
 } finally {
   rmSync(profile, { recursive: true, force: true });
 }

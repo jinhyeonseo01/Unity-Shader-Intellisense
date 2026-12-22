@@ -3,6 +3,7 @@
   "unityShader.csharp.enabled.description": "C# ファイルの文字列に書かれたシェーダー名、キーワード、マテリアルプロパティ名を補完し、確認します。例: `material.SetFloat(\"_Smoothness\", …)`",
   "unityShader.index.enabled.description": "Unity プロジェクトのシェーダーインデックスをバックグラウンドで作成します。",
   "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。",
+  "unityShader.standalone.unityVersion.description": "Unity プロジェクトではないフォルダーの解析に使うパッケージ（URP、Core など）の Unity バージョン。このコンピューターにインストールしたバージョン（例: `6000.7.1f1`）、最新のものを使う `auto`、ファイルを 1 つずつ単独で解析する `none` を指定できます。Unity プロジェクトではプロジェクトのバージョンを使います。",
   "unityShader.platform.description": "シェーダーを解析するプラットフォームです。グラフィックス API とビルドターゲットの組み合わせで、`SHADER_API_*` とプラットフォームのマクロを決めます。`auto` は Unity エディターが描画に使うグラフィックス API です。プロジェクトの Player 設定にあるこの OS の一覧の先頭、Auto Graphics API が有効ならエディター自身が選ぶもの（Windows は Unity 6.1 から Direct3D 12、それより前は Direct3D 11、macOS は Metal、Linux は OpenGL Core）です。",
   "unityShader.unifiedRayTracingBackend.description": ".urtshader ファイルの解析バックエンドです。コンピュートプログラムには `compute`、DXR プログラムには `hardware` を選びます。",
   "unityShader.inactiveCode.opacity.description": "非アクティブなコードの見え方。0 で非表示、1 でアクティブなコードと同じになります。非アクティブなコードとは、現在のキーワードでプリプロセッサーがスキップする `#if` の分岐と、マクロ展開で捨てられる引数です。ディレクティブが判定し、現在のキーワードでは未定義のマクロ名も同じように薄く表示します。",
@@ -34,11 +35,11 @@
   "unityShader.showAllKeywords.title": "すべてのキーワードを表示",
   "unityShader.openDeclaration.title": "宣言へ移動",
   "unityShader.showVariantReport.title": "バリアントレポートを表示",
+  "unityShader.pickUnityVersion.title": "シェーダーフォルダーの Unity バージョンを選択",
   "unityShader.retryIndex.title": "インデックスを再試行",
   "unityShader.views.context": "コンテキスト",
   "unityShader.views.keywords": "キーワード",
   "unityShader.views.environment": "レンダリング環境",
   "unityShader.views.resources": "インデックスとリソース",
-  "unityShader.welcome.empty": "Unity プロジェクトのフォルダーを開くと、シェーダーを解析します。\n[フォルダーを開く](command:workbench.action.files.openFolder)",
-  "unityShader.welcome.noProject": "このワークスペースに Unity プロジェクトが見つかりませんでした。Assets と ProjectSettings のあるフォルダー、またはその上のフォルダーを開いてください。\n[フォルダーを開く](command:workbench.action.files.openFolder)"
+  "unityShader.welcome.empty": "Unity プロジェクトのフォルダー、またはシェーダーファイルのあるフォルダーを開くと、シェーダーを解析します。\n[フォルダーを開く](command:workbench.action.files.openFolder)"
 }

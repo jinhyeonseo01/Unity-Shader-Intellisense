@@ -49,6 +49,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
       editorVersion: project.editorVersion,
       editorFound: project.editorPath !== null,
       urpVersion: project.packages?.find((unityPackage) => unityPackage.name === URP_PACKAGE)?.version ?? null,
+      standalone: project.standalone !== undefined,
     },
     shader,
     pass,

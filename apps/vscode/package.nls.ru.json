@@ -3,6 +3,7 @@
   "unityShader.csharp.enabled.description": "Дополняет и проверяет имена шейдеров, ключевых слов и свойств материала в строках файлов C#, например `material.SetFloat(\"_Smoothness\", …)`.",
   "unityShader.index.enabled.description": "Создаёт индекс шейдеров проекта Unity в фоновом режиме.",
   "unityShader.editorPath.description": "Папка установки редактора Unity — та, в которой находится `Editor` (Windows, Linux) или `Unity.app` (macOS). Оставьте пустой, чтобы редактор версии каждого проекта искался в папках установки Unity Hub.",
+  "unityShader.standalone.unityVersion.description": "Версия Unity, с пакетами которой (URP, Core и другими) анализируется папка вне проекта Unity: установленная на этом компьютере версия, например `6000.7.1f1`, `auto` для самой новой или `none`, чтобы анализировать каждый файл отдельно. Проект Unity задаёт версию сам.",
   "unityShader.platform.description": "Платформа, для которой анализируются шейдеры: графический API и цель сборки, которые задают макросы `SHADER_API_*` и макросы платформы. `auto` берёт графический API, которым рисует редактор Unity: первый для этой ОС в настройках Player проекта или, при Auto Graphics API, выбор самого редактора (Direct3D 12 в Windows начиная с Unity 6.1, раньше Direct3D 11; Metal в macOS; OpenGL Core в Linux).",
   "unityShader.unifiedRayTracingBackend.description": "Бэкенд анализа файлов .urtshader. `compute` выбирает вычислительную программу, `hardware` — программу DXR.",
   "unityShader.inactiveCode.opacity.description": "Насколько заметен неактивный код: от 0 (скрыт) до 1 (как активный код). Неактивный код — это ветви `#if`, которые препроцессор пропускает при текущих ключевых словах, и аргументы макросов, которые отбрасывает раскрытие. Имена макросов, которые проверяет директива и которые не определены при текущих ключевых словах, затемняются так же.",
@@ -34,11 +35,11 @@
   "unityShader.showAllKeywords.title": "Показать все ключевые слова",
   "unityShader.openDeclaration.title": "Перейти к объявлению",
   "unityShader.showVariantReport.title": "Показать отчёт о вариантах",
+  "unityShader.pickUnityVersion.title": "Выбрать версию Unity для папки с шейдерами",
   "unityShader.retryIndex.title": "Повторить индексацию",
   "unityShader.views.context": "Контекст",
   "unityShader.views.keywords": "Ключевые слова",
   "unityShader.views.environment": "Среда рендеринга",
   "unityShader.views.resources": "Индекс и ресурсы",
-  "unityShader.welcome.empty": "Откройте папку проекта Unity, чтобы анализировать его шейдеры.\n[Открыть папку](command:workbench.action.files.openFolder)",
-  "unityShader.welcome.noProject": "В этой рабочей области не найден проект Unity. Откройте папку с Assets и ProjectSettings или папку выше.\n[Открыть папку](command:workbench.action.files.openFolder)"
+  "unityShader.welcome.empty": "Откройте папку проекта Unity или любую папку с файлами шейдеров, чтобы анализировать шейдеры.\n[Открыть папку](command:workbench.action.files.openFolder)"
 }

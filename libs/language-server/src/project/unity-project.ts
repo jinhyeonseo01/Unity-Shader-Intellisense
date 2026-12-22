@@ -90,6 +90,8 @@ export type ProjectOptions = {
   indexEnabled?: boolean;
   autoInclude?: boolean;
   csharp?: boolean;
+  /** `unityShader.standalone.unityVersion`: whose packages a folder outside a project uses. */
+  unityVersion?: string;
 };
 
 export function readUnityProject(root: string, options: ProjectOptions, host: Host): UnityProject {

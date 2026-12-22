@@ -3,7 +3,7 @@
 // changes. A picker that is dismissed changes nothing.
 import { randomUUID } from "node:crypto";
 import {
-  commands, InputBoxValidationSeverity, l10n, QuickPickItemKind, Range, ThemeIcon, Uri, window, type Disposable, type QuickInputButton, type QuickPickItem,
+  commands, ConfigurationTarget, InputBoxValidationSeverity, l10n, QuickPickItemKind, Range, ThemeIcon, Uri, window, workspace, type Disposable, type QuickInputButton, type QuickPickItem,
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
@@ -72,6 +72,7 @@ export class PreviewCommands implements Disposable {
       register<KeywordTarget>("pickKeyword", (target) => this.pickKeyword(target)),
       register<KeywordTarget | ContextTarget>("revertValue", (target) => target && this.revert(target)),
       register<KeywordTarget>("openDeclaration", (target) => this.openDeclaration(target)),
+      register<ContextTarget>("pickUnityVersion", (target) => this.pickUnityVersion(target?.projectRoot)),
       register<ContextTarget>("retryIndex", (target) => this.retryIndex(target)),
       register("showChangedKeywords", () => keywords.showChangedOnly(true)),
       register("showAllKeywords", () => keywords.showChangedOnly(false)),
@@ -144,6 +145,27 @@ export class PreviewCommands implements Disposable {
       : { kind: "environment", projectRoot, shader: target, set: environmentChange(key, picked) });
   }
 
+  /** Whose packages a folder outside a Unity project is analyzed with. A setting keeps it, so that others who open the folder get the same. */
+  private async pickUnityVersion(projectRoot = this.model.active?.project.root): Promise<void> {
+    const folders = (this.model.projects ?? []).filter(({ standalone }) => standalone);
+    const root = projectRoot ?? (folders.length === 1 ? folders[0].root : undefined);
+    const folder = folders.find((candidate) => candidate.root === root);
+    if (!folder?.standalone) {
+      void window.showInformationMessage(l10n.t("Open a shader file in a folder outside a Unity project first. A Unity project sets its own version."));
+      return;
+    }
+    const { unityVersion, installed } = folder.standalone;
+    const versions = !/^\d/.test(unityVersion) || installed.includes(unityVersion) ? installed : [...installed, unityVersion];
+    const picked = await pick<string>([
+      { label: l10n.t("Automatic"), value: "auto", description: installed.length ? l10n.t("the newest one installed") : l10n.t("no supported Unity editor found") },
+      ...versions.map((version) => ({ label: `Unity ${version}`, value: version, description: installed.includes(version) ? "" : l10n.t("not installed") })),
+      { label: l10n.t("Without Unity's packages"), value: "none", description: l10n.t("analyze each file alone") },
+    ], l10n.t("The Unity version whose packages {0} uses", projectName(folder.root)), (value) => value === unityVersion);
+    if (picked === undefined || picked === unityVersion) return;
+    await workspace.getConfiguration("unityShader", Uri.file(folder.root))
+      .update("standalone.unityVersion", picked === "auto" ? undefined : picked, ConfigurationTarget.WorkspaceFolder);
+  }
+
   private async pickMaterial(): Promise<void> {
     const found = this.activeShader();
     if (!found) return;
@@ -165,11 +187,11 @@ export class PreviewCommands implements Disposable {
           label: preset.name, value: savedSlot(preset), buttons: [trash],
           description: [...preset.keywords, ...preset.selections.map(({ value }) => value)].filter(Boolean).join(" "),
         })),
-        separator(answer?.complete === false ? l10n.t("Project materials, some could not be read") : l10n.t("Project materials")),
+        ...(context.project.standalone ? [] : [separator(answer?.complete === false ? l10n.t("Project materials, some could not be read") : l10n.t("Project materials")),
         ...(answer?.materials ?? []).map(({ guid, fileId, name, path }): Choice<MaterialSlot> => ({
           label: name ?? fileName(path), value: { kind: "project", guid, fileId, name: name ?? fileName(path) }, description: path,
         })),
-        ...(answer ? [] : [{ label: l10n.t("The shader index is not ready"), description: l10n.t("project materials are listed once it is") }]),
+        ...(answer ? [] : [{ label: l10n.t("The shader index is not ready"), description: l10n.t("project materials are listed once it is") }])]),
       ];
     };
     const same = (value: MaterialSlot) => value.kind === slot.kind && (value.kind === "preset" ? value.id === (slot as typeof value).id

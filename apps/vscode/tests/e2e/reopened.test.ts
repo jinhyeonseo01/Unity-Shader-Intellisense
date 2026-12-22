@@ -17,7 +17,7 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "first") {
     const shown = await waitForSidebar(({ context }) => nodeOf(context, "shader:preview")?.label === "Preview 2", "both are previewed");
     assert.equal(nodeOf(shown.context, "shader:platform")?.children?.length, 1);
   });
-} else {
+} else if (process.env.UNITY_SHADER_E2E_WINDOW === "second") {
   test("a new window previews what the last one did, without what the project has lost", async () => {
     await activateExtension();
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(sidebarFile("Sidebar.shader")),
