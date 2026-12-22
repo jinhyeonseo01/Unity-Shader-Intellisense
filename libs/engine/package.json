@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./index/line-conditions": "./src/index/line-conditions.ts",
     "./index/static-includes": "./src/index/static-includes.ts",
     "./index/unit-index": "./src/index/unit-index.ts",
     "./index-client/chunk": "./src/index-client/chunk.ts",

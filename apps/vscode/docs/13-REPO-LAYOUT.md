@@ -50,7 +50,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 | 위치 | 역할 |
 |---|---|
-| `libs/engine/src/index/` | `unit-index.ts`의 단위별 심볼·참조와 `static-includes.ts`의 정적 include 스캔. 디스크와 스레드에 의존하지 않는다 |
+| `libs/engine/src/index/` | `unit-index.ts`의 단위별 심볼·참조와 `static-includes.ts`의 정적 include 스캔, `line-conditions.ts`의 줄별 조건과 매크로 의존 관계. 디스크와 스레드에 의존하지 않는다 |
 | `libs/language-server/src/indexing/` | `project-index.ts`의 전체·증분 색인, `index-worker.ts`의 실행과 검색, `index-cache.ts`의 저장·복구. `project-materials.ts`는 저장된 객체의 관계를 추적한다. |
 | `libs/language-server/src/project/` | 프로젝트 탐색, 파일·YAML 입력 규칙, 프로젝트별 분석과 검색 범위. `ProjectAnalyses`가 색인 예약·승인·실패 전환과 취소를 관리한다. |
 | `libs/language-server/src/features/` | 언어 기능별 요청 해석과 결과 구성. `materials.ts`가 머티리얼 조회 입력을 검증하고 프로젝트의 승인된 색인을 조회한다. |

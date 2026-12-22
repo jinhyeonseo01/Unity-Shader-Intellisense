@@ -34,11 +34,17 @@ type IndexState<T> = {
   revision: number;
   input: AbortController;
   status?: IndexStatus;
-  ready?: { cancel: AbortController; hosts: Map<string, Promise<IndexedHost[] | null>> };
+  ready?: { cancel: AbortController };
+  // The last completed snapshot. Its host candidates outlive an edit, since
+  // the language service confirms each of them against the current files.
+  completed?: { index: T; cancel: AbortController; hosts: Map<string, Promise<IndexedHost[] | null>> };
   timer?: ReturnType<typeof setTimeout>;
   active?: { cancel: AbortController; result: Promise<T | null> };
 };
 const isShader = (fileId: string) => fileId.toLowerCase().endsWith(".shader");
+/** The text of the file's open document, null when it is not open. */
+const openText = ({ service, assets, fileId }: Located) =>
+  assets.get(fileId) ?? service.snapshotOpenDocuments().get(fileId) ?? null;
 const canUseHost = (fileId: string) => !/\.(?:shader|urtshader|raytrace)$/i.test(fileId);
 export type IndexScope = {
   root: string;
@@ -70,6 +76,8 @@ export class ProjectAnalyses<T = unknown> {
     if (indexing) indexing.runner.onSnapshotsLost = (error) => {
       if (this.disposed) return;
       for (const state of this.indices.values()) {
+        state.completed?.cancel.abort();
+        state.completed = undefined;
         if (!state.ready || !state.status) continue;
         state.ready.cancel.abort();
         state.ready = undefined;
@@ -87,34 +95,40 @@ export class ProjectAnalyses<T = unknown> {
 
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
-    for (const { project, files, service, fileId, shaders, assets } of this.locate(uri, isProjectIndexFile)) {
+    for (const located of this.locate(uri, isProjectIndexFile)) {
+      const { project, files, service, fileId, shaders, assets } = located;
+      const unchanged = this.indices.has(files) &&
+        normalizedSource(openText(located) ?? files.readSourceSync(fileId)) === normalizedSource(text);
       if (isSourceFile(fileId)) {
         service.setDocument(fileId, text, version);
         if (isShader(fileId)) shaders.add(fileId);
       } else {
         assets.set(fileId, normalizedSource(text)!);
       }
-      this.indexInputChanged(project, files);
+      if (!unchanged) this.indexInputChanged(project, files);
     }
   }
 
   /** Close a document: analyses read the file from the disk again. */
   closeDocument(uri: string): void {
     this.reads.delete(uri);
-    for (const { project, files, service, fileId, shaders, assets } of this.locate(uri, isProjectIndexFile)) {
+    for (const located of this.locate(uri, isProjectIndexFile)) {
+      const { project, files, service, fileId, shaders, assets } = located;
+      const unchanged = this.indices.has(files) &&
+        normalizedSource(openText(located)) === normalizedSource(files.readSourceSync(fileId));
       if (isSourceFile(fileId)) {
         service.removeDocument(fileId);
         shaders.delete(fileId);
       } else {
         assets.delete(fileId);
       }
-      this.indexInputChanged(project, files);
+      if (!unchanged) this.indexInputChanged(project, files);
     }
   }
 
   /** A saved overlay may now be persisted in the project index. */
   documentSaved(uri: string): void {
-    for (const { project, files } of this.locate(uri, isProjectIndexFile)) this.indexInputChanged(project, files);
+    for (const located of this.locate(uri, isProjectIndexFile)) this.scheduleStore(located);
   }
 
   /** A file changed on disk, was created or was deleted. */
@@ -149,6 +163,7 @@ export class ProjectAnalyses<T = unknown> {
       clearTimeout(state.timer);
       state.active?.cancel.abort();
       state.ready?.cancel.abort();
+      state.completed?.cancel.abort();
       state.input.abort();
     }
     this.indexing?.runner.dispose();
@@ -169,9 +184,27 @@ export class ProjectAnalyses<T = unknown> {
     this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
     state.timer = setTimeout(() => {
       state.timer = undefined;
-      void this.projectIndex(project.root).catch((error: unknown) =>
-        this.indexing?.error?.(`Project index for ${project.root}: ${error instanceof Error ? error.message : String(error)}`));
+      void this.projectIndex(project.root).catch((error: unknown) => this.reportIndexError(project, error));
     }, 400);
+  }
+
+  /** Check the disk and store the index once the buffers are saved, while the current snapshot keeps answering. */
+  private scheduleStore(selected: Project): void {
+    const { project, files } = selected;
+    const state = this.indices.get(files);
+    // An index already scheduled or running for a change reads the disk itself.
+    if (!this.background || !state || state.timer || project.indexEnabled === false) return;
+    state.timer = setTimeout(() => {
+      state.timer = undefined;
+      void (async () => {
+        await state.active?.result;
+        if (state.ready && !state.active && !state.timer && !this.disposed) await this.runIndex(selected, state);
+      })().catch((error: unknown) => this.reportIndexError(project, error));
+    }, 400);
+  }
+
+  private reportIndexError(project: UnityProject, error: unknown): void {
+    this.indexing?.error?.(`Project index for ${project.root}: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   private indexStatus(state: IndexState<T>, status: IndexStatus): void {
@@ -263,29 +296,44 @@ export class ProjectAnalyses<T = unknown> {
     }
   }
 
+  /**
+   * The host among the passes the last completed snapshot found the header in,
+   * confirmed on the current files. Undefined: no snapshot can answer, or the
+   * files changed since it and none of its passes includes the header now.
+   */
   private async indexedHost(context: Located, keywords: readonly string[], current: () => boolean) {
     const { files, fileId, project, service } = context;
-    const ready = this.indices.get(files)?.ready;
-    if (!ready) return undefined;
-    const signal = ready.cancel.signal;
-    let pending = ready.hosts.get(fileId);
-    if (!pending) {
-      const scope: IndexScope = { files, root: project.root, status: "ready", signal };
-      pending = this.searchIndex(scope, { kind: "hosts", fileId }, signal)
-        .then((result) => result?.kind === "hosts" ? result.candidates : null);
-      ready.hosts.set(fileId, pending);
+    const state = this.indices.get(files);
+    while (state?.completed && current() && !this.disposed) {
+      const { completed: { cancel: { signal }, hosts }, input, ready } = state;
+      let pending = hosts.get(fileId);
+      if (!pending) {
+        const scope: IndexScope = { files, root: project.root, status: "ready", signal };
+        pending = this.searchIndex(scope, { kind: "hosts", fileId }, signal)
+          .then((result) => result?.kind === "hosts" ? result.candidates : null);
+        hosts.set(fileId, pending);
+      }
+      const candidates = await pending;
+      if (!current()) return undefined;
+      if (signal.aborted) continue;
+      if (candidates === null) {
+        hosts.delete(fileId);
+        return undefined;
+      }
+      const host = await service.confirmHost(fileId, candidates, keywords, current);
+      if (!current()) return undefined;
+      // An edit cancels the pass analyses it reaches, which then confirm nothing.
+      if (state.input !== input) continue;
+      return host ?? (ready ? null : undefined);
     }
-    const candidates = await pending;
-    if (!current() || signal.aborted || candidates === null) return undefined;
-    const valid = () => current() && !signal.aborted;
-    const host = await service.confirmHost(fileId, candidates, keywords, valid);
-    return valid() ? host : undefined;
+    return undefined;
   }
 
   /**
    * Where an open document is analyzed: in the first project that holds it,
-   * under the keywords of its rendering environment. Headers try indexed
-   * passes first and can use open shaders before a snapshot is available.
+   * under the keywords of its rendering environment. Headers try the passes of
+   * the last snapshot first, also while a change is being indexed, and then
+   * the open shaders.
    */
   async documentContext(uri: string, current = () => true): Promise<DocumentContext | null> {
     const [located] = this.locate(uri);
@@ -300,45 +348,64 @@ export class ProjectAnalyses<T = unknown> {
 
   /** Index one explicitly selected project, publishing only a completed and current snapshot. */
   async projectIndex(projectRoot: string, current = () => true): Promise<T | null> {
-    const indexing = this.indexing;
-    if (!indexing || this.disposed || !current()) return null;
+    if (!this.indexing || this.disposed || !current()) return null;
     const selected = this.projectAtRoot(projectRoot);
     if (!selected || selected.project.indexEnabled === false) return null;
-    const { project, files, service, assets } = selected;
-    const state = this.indexState(files);
+    const state = this.indexState(selected.files);
     clearTimeout(state.timer);
     state.timer = undefined;
     const revision = state.revision;
     if (!state.active || state.active.cancel.signal.aborted) {
       state.ready?.cancel.abort();
       state.ready = undefined;
-      const cancel = new AbortController();
-      const valid = () => !this.disposed && !cancel.signal.aborted && state.revision === revision;
-      this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
-      const result = Promise.resolve().then(() => valid() ? indexing.runner.run({
-        project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets),
-      }, cancel.signal, valid, (progress) => {
-        if (valid()) this.indexStatus(state, { projectRoot: project.root, ...progress });
-      }) : null).then((index) => {
-        if (!valid() || !state.status) return null;
-        if (!index) {
-          this.indexStatus(state, { ...state.status, state: "failed" });
-          return null;
-        }
-        state.ready = { cancel, hosts: new Map() };
-        this.indexStatus(state, { ...state.status, state: "ready" });
-        return index;
-      }, (error: unknown) => {
-        if (!valid() || !state.status) return null;
-        this.indexStatus(state, { ...state.status, state: "failed" });
-        throw error;
-      }).finally(() => {
-        if (state.active?.cancel === cancel) state.active = undefined;
-      });
-      state.active = { cancel, result };
+      this.indexStatus(state, { projectRoot: selected.project.root, state: "indexing", done: 0, total: null });
     }
-    const index = await state.active.result;
+    const index = await this.runIndex(selected, state);
     return current() && state.revision === revision && !this.disposed ? index : null;
+  }
+
+  /**
+   * Share the current run or start one. A run that starts while a snapshot is
+   * ready leaves it in use and reports nothing unless the files turn out to differ.
+   */
+  private runIndex({ project, files, service, assets }: Project, state: IndexState<T>): Promise<T | null> {
+    if (state.active && !state.active.cancel.signal.aborted) return state.active.result;
+    const { indexing } = this;
+    if (!indexing) return Promise.resolve(null);
+    const revision = state.revision;
+    const cancel = new AbortController();
+    const valid = () => !this.disposed && !cancel.signal.aborted && state.revision === revision;
+    const result = Promise.resolve().then(() => valid() ? indexing.runner.run({
+      project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets),
+    }, cancel.signal, valid, (progress) => {
+      if (valid() && !state.ready) this.indexStatus(state, { projectRoot: project.root, ...progress });
+    }) : null).then((index) => {
+      if (!valid() || !state.status) return null;
+      if (!index) {
+        if (!state.ready) this.indexStatus(state, { ...state.status, state: "failed" });
+        return null;
+      }
+      if (state.completed?.index !== index) {
+        state.completed?.cancel.abort();
+        state.completed = { index, cancel: new AbortController(), hosts: new Map() };
+        if (state.ready) {
+          state.ready.cancel.abort();
+          state.ready = undefined;
+          this.indexStatus(state, { ...state.status, state: "indexing" });
+        }
+      }
+      state.ready ??= { cancel };
+      this.indexStatus(state, { ...state.status, state: "ready" });
+      return index;
+    }, (error: unknown) => {
+      if (!valid() || !state.status) return null;
+      if (!state.ready) this.indexStatus(state, { ...state.status, state: "failed" });
+      throw error;
+    }).finally(() => {
+      if (state.active?.cancel === cancel) state.active = undefined;
+    });
+    state.active = { cancel, result };
+    return result;
   }
 
   /**

@@ -19,10 +19,11 @@ export type IndexSearch = {
   cancelled: Int32Array<SharedArrayBuffer>;
 };
 
-export type ToIndexWorker = IndexBuild | IndexSearch | { type: "settled"; id: string; accepted: boolean };
+export type ToIndexWorker = IndexBuild | IndexSearch | { type: "settled"; id: string; accepted: boolean; stored: boolean };
 
 export type FromIndexWorker =
   | { type: "progress"; id: string; progress: IndexProgress }
-  | { type: "prepared"; id: string; summary: ProjectIndexSummary | null; staged: boolean }
+  /** `snapshot`: the id searches name it by, that of an earlier build when no input changed since. */
+  | { type: "prepared"; id: string; snapshot: string; summary: ProjectIndexSummary | null; staged: boolean }
   | { type: "found"; id: string; result: IndexQueryResult | null }
   | { type: "error"; id: string; message: string };

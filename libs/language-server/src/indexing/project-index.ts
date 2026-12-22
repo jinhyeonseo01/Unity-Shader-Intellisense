@@ -97,7 +97,10 @@ async function readInventory(ids: readonly string[], read: (id: string) => Promi
   return current() ? inputs : null;
 }
 
-/** Build a snapshot, reusing whole unit contributions whose observed inputs still agree. */
+/**
+ * Build a snapshot, reusing whole unit contributions whose observed inputs
+ * still agree. Returns `previous` itself when every input does.
+ */
 export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex | null> {
   const { host, current } = input;
   const previous = input.previous?.projectRoot === input.projectRoot ? input.previous : null;
@@ -144,6 +147,11 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     for (const fileId of edited) addUsers(previous.includedBy, fileId);
     for (const [fileId, present] of previous.observations.candidates) {
       if (exists(fileId) !== present) addUsers(previous.triedBy, fileId);
+    }
+    if (current() && !edited.size && !dirtyUnits.size && !changedEntries(previous.observations.assets, assets).length) {
+      const readable = inventory.size - unreadableFiles.length;
+      input.progress?.(readable, readable);
+      return previous;
     }
   }
 

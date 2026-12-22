@@ -1,4 +1,5 @@
 import type { FileLocation, ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
+import { renameLocationKey } from "@clerin/shader-engine/language-service/rename";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
@@ -6,7 +7,7 @@ import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, ProjectShaderMaterialsParams, UnityProject } from "../protocol";
 import { unitKey, type ProjectIndex } from "./project-index";
 import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
-import { referenceUnits, visitReferenceProfiles } from "./reference-profiles";
+import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 import { projectRename, type ProjectRenameQuery, type RenameFile } from "./project-rename";
 import { materialChain, shaderMaterials } from "./project-materials";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
@@ -68,7 +69,8 @@ function workspaceSymbols(index: ProjectIndex, name: string, current: () => bool
 async function projectReferences(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform,
   { target, includeDeclaration }: Extract<IndexQuery, { kind: "references" }>, current: () => boolean,
 ): Promise<IndexQueryResult> {
-  const host = diskProjectHost(new ProjectFiles(project, platform));
+  const files = new ProjectFiles(project, platform);
+  const host = diskProjectHost(files);
   const { inventory, sources, declarations } = index.observations;
   const text = (id: string) => sources.has(id) ? sources.get(id) : inventory.get(id);
   const analyzer = new WorkspaceAnalyzer({
@@ -81,20 +83,61 @@ async function projectReferences(index: ProjectIndex, project: UnityProject, pla
   });
   const locations = new Map<string, FileLocation>();
   const unreadable = index.unreadableFiles.length > 0;
-  const units = referenceUnits(index, [target.fileId]).sort((a, b) =>
-    Number(b.files.has(target.fileId)) - Number(a.files.has(target.fileId)));
-  const checkedUnits = await visitReferenceProfiles(project, analyzer, units, false, current, ({ services }) => {
+  const scope = new ReferenceScope(index, target.name, (id) => !files.readOnly(id));
+  // A declaration Unity generates has no file a unit could include.
+  const generated = !index.files.has(target.fileId);
+  const walks = scope.units.filter((unit) => unit.open || (unit.sites.size > 0 && (generated || unit.files.has(target.fileId))))
+    .map((unit) => ({
+      sites: unit.sites,
+      // How many of its places to confirm are left. Pasted names have none to count.
+      left: unit.open || scope.pastes(unit) ? Infinity : unit.sites.size,
+      profiles: new UnitProfiles(project, analyzer, unit.unit, scope.conditions(unit)),
+    }));
+  const waiting = new Map<string, typeof walks>();
+  for (const walk of walks) for (const site of walk.sites) {
+    const users = waiting.get(site);
+    if (users) users.push(walk);
+    else waiting.set(site, [walk]);
+  }
+  const settle = (key: string) => {
+    for (const walk of waiting.get(key) ?? []) walk.left--;
+    waiting.delete(key);
+  };
+  for (let analyses = 0; analyses < MAX_SEARCH_ANALYSES && current(); analyses++) {
+    // Every unit's own variant comes before a second one of any unit, and
+    // the unit with the most unconfirmed places first: what it confirms can
+    // leave nothing to look for in the others.
+    let next: typeof walks[number] | undefined;
+    for (const walk of walks) {
+      if (!walk.left || walk.profiles.exhausted) continue;
+      if (!next || walk.profiles.visited < next.profiles.visited ||
+        (walk.profiles.visited === next.profiles.visited && walk.left > next.left)) next = walk;
+    }
+    if (!next) break;
+    const run = await next.profiles.next(current);
+    if (!run?.legal) continue;
+    const { services } = run;
     const result = services.unit.result;
-    for (const loc of services.confirmedReferences(target, includeDeclaration)) {
+    // The name of another declaration refers to that one in every variant.
+    for (const { name, declToken } of services.unit.bound.symbols.values()) {
+      const token = name === target.name ? result.tokens[declToken] : undefined;
+      if (token && !token.expansion) settle(renameLocationKey(token));
+    }
+    const wanted = new Set(services.confirmedReferences(target, includeDeclaration).map(renameLocationKey));
+    for (const loc of services.confirmedReferences(target, true)) {
       const file = result.files.get(loc.fileId);
       if (!file || loc.fileId.startsWith("<unity>/")) continue;
+      const key = renameLocationKey(loc);
+      settle(key);
+      if (!wanted.has(key)) continue;
       const at = file.positionOf(loc.start);
       const length = Math.min(loc.end - loc.start, file.lineText(at.line).length - at.col + 1);
       if (length > 0) locations.set(JSON.stringify([loc.fileId, at.line, at.col]), { fileId: loc.fileId, ...at, length });
     }
-  });
-  return { kind: "references", locations: [...locations.values()], checkedUnits, totalUnits: units.length,
-    incomplete: unreadable || checkedUnits < units.length };
+  }
+  const checkedUnits = walks.filter(({ left, profiles }) => !left || (profiles.finished && profiles.complete)).length;
+  return { kind: "references", locations: [...locations.values()], checkedUnits, totalUnits: walks.length,
+    incomplete: unreadable || checkedUnits < walks.length };
 }
 
 export async function searchIndex(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: IndexQuery,
