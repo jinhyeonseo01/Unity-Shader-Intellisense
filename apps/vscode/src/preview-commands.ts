@@ -48,6 +48,9 @@ function pick<T>(items: Choice<T>[], placeholder: string, current: (value: T) =>
   });
 }
 
+/** In place of a material: the one selected in Unity. */
+const FOLLOW = "follow";
+
 export class PreviewCommands implements Disposable {
   private readonly client: LanguageClient;
   private readonly model: ContextModel;
@@ -163,21 +166,26 @@ export class PreviewCommands implements Disposable {
     if (!found) return;
     const { context, shader } = found;
     const projectRoot = context.project.root;
-    const applied = materialKey(context.material!.slot);
+    const { slot: current, follow } = context.material!;
+    const applied = follow === null ? materialKey(current) : FOLLOW;
+    const connected = (this.model.connections.get(projectRoot) ?? "absent") !== "absent";
     const answer = await this.client.sendRequest<ProjectShaderMaterials | null>(PROJECT_SHADER_MATERIALS_REQUEST,
       { projectRoot, shader } satisfies ProjectShaderMaterialsParams).catch(() => null);
     const trash: QuickInputButton = { iconPath: new ThemeIcon("trash"), tooltip: l10n.t("Delete this preset") };
-    const items = (): Choice<MaterialSlot>[] => materialSections(context, this.preview.presets(projectRoot, shader), answer).flatMap(({ title, choices }) => [
-      ...(title === null ? [] : [separator(title)]),
-      ...choices.map(({ label, description, slot }): Choice<MaterialSlot> => ({ label, description, value: slot, ...(slot.kind === "saved" ? { buttons: [trash] } : {}) })),
-      ...(choices.length ? [] : [{ label: l10n.t("The shader index is not ready"), description: l10n.t("project materials are listed once it is") }]),
-    ]);
-    const material = await pick(items(), l10n.t("The material {0} is shown with", fileName(shader)), (slot) => materialKey(slot) === applied, async (value) => {
-      const preset = value.kind === "saved" && this.preview.presets(projectRoot, shader).find(({ id }) => id === value.id);
+    const items = (): Choice<MaterialSlot | typeof FOLLOW>[] => [
+      ...(connected || follow !== null ? [{ label: l10n.t("Follow the selection in Unity"), value: FOLLOW } as const] : []),
+      ...materialSections(context, this.preview.presets(projectRoot, shader), answer).flatMap(({ title, choices }) => [
+        ...(title === null ? [] : [separator(title)]),
+        ...choices.map(({ label, description, slot }): Choice<MaterialSlot> => ({ label, description, value: slot, ...(slot.kind === "saved" ? { buttons: [trash] } : {}) })),
+        ...(choices.length ? [] : [{ label: l10n.t("The shader index is not ready"), description: l10n.t("project materials are listed once it is") }]),
+      ]),
+    ];
+    const material = await pick(items(), l10n.t("The material {0} is shown with", fileName(shader)), (slot) => (slot === FOLLOW ? FOLLOW : materialKey(slot)) === applied, async (value) => {
+      const preset = value !== FOLLOW && value.kind === "saved" && this.preview.presets(projectRoot, shader).find(({ id }) => id === value.id);
       if (preset) await this.preview.deletePreset(preset);
       return items();
     });
-    if (material) await this.preview.change({ kind: "material", projectRoot, shader, material });
+    if (material) await this.preview.change(material === FOLLOW ? { kind: "follow", projectRoot, shader, on: true } : { kind: "material", projectRoot, shader, material });
   }
 
   private async pickKeyword(target?: KeywordTarget): Promise<void> {

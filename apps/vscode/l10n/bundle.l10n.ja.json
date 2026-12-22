@@ -309,5 +309,12 @@
   "The package in Unity has another version than this extension": "Unity のパッケージのバージョンがこの拡張機能と異なります",
   "Copy URL": "URL をコピー",
   "Install the Shader IntelliSense package in Unity": "Unity に Shader IntelliSense パッケージをインストール",
-  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "Unity で Window > Package Manager を開き、+ > Install package from git URL を選んでこの URL を貼り付けます。パッケージの更新も同じ手順です。"
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "Unity で Window > Package Manager を開き、+ > Install package from git URL を選んでこの URL を貼り付けます。パッケージの更新も同じ手順です。",
+  "No material selected in Unity uses this shader": "Unity で選択中のマテリアルにこのシェーダーを使うものはありません",
+  "Several materials selected in Unity use this shader": "Unity で選択中の複数のマテリアルがこのシェーダーを使っています",
+  "{0}, not saved in Unity": "{0}、Unity で未保存",
+  "{0}, selected in Unity": "{0}、Unity で選択中",
+  "Follow the selection in Unity": "Unity の選択に追従",
+  "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "Unity で選択中のマテリアルでシェーダーを表示します。保存前の変更も反映します。ここでマテリアルを選ぶと追従を終えます。",
+  "{0}. The material chosen below is used.": "{0}。下で選んだマテリアルを使います。"
 }

@@ -309,5 +309,12 @@
   "The package in Unity has another version than this extension": "Unity의 패키지 버전이 이 확장과 다릅니다",
   "Copy URL": "URL 복사",
   "Install the Shader IntelliSense package in Unity": "Unity에 Shader IntelliSense 패키지 설치",
-  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "Unity에서 Window > Package Manager를 열고 + > Install package from git URL을 골라 이 URL을 붙여 넣으세요. 패키지를 갱신할 때도 똑같이 합니다."
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "Unity에서 Window > Package Manager를 열고 + > Install package from git URL을 골라 이 URL을 붙여 넣으세요. 패키지를 갱신할 때도 똑같이 합니다.",
+  "No material selected in Unity uses this shader": "Unity에서 선택한 머티리얼 중에 이 셰이더를 쓰는 것이 없습니다",
+  "Several materials selected in Unity use this shader": "Unity에서 선택한 머티리얼 여러 개가 이 셰이더를 씁니다",
+  "{0}, not saved in Unity": "{0}, Unity에서 저장하지 않음",
+  "{0}, selected in Unity": "{0}, Unity에서 선택",
+  "Follow the selection in Unity": "Unity 선택 따라가기",
+  "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "Unity에서 선택한 머티리얼로 셰이더를 봅니다. 저장하기 전의 변경도 반영합니다. 여기서 머티리얼을 고르면 따라가기가 꺼집니다.",
+  "{0}. The material chosen below is used.": "{0}. 아래에서 고른 머티리얼을 씁니다."
 }

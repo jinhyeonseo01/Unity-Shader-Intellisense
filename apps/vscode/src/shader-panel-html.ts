@@ -9,7 +9,7 @@ import {
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
 import {
-  environmentValueText, fileName, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
+  environmentValueText, fileName, followNotice, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
   qualitySource, qualityText, sceneLabel, urpVersion, versionsText,
 } from "./labels";
 import { materialKey, type MaterialSection } from "./material-choices";
@@ -64,7 +64,7 @@ button:disabled, select:disabled, input:disabled { opacity: 0.55; cursor: defaul
 @keyframes turn { to { transform: rotate(1turn); } }
 .pick { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 3px 7px; text-align: left; overflow-wrap: anywhere; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--edge); border-radius: 2px; }
 .pick:not(:disabled)::after { content: ""; flex: none; width: 5px; height: 5px; margin: 5px 2px 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.dims { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+.dims, .follow { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
 .tabs { display: flex; }
 .tabs button { flex: 1 1 0; min-width: 0; padding: 5px 4px 6px; color: var(--vscode-panelTitle-inactiveForeground, var(--dim)); background: none; border: 0; border-bottom: 2px solid transparent; }
 .tabs button:hover { color: var(--vscode-foreground); background: none; }
@@ -230,11 +230,11 @@ export function panelHtml(panel: Panel): string {
     `<header class="head">${aboutHtml(shader, panel.dims)}<div class="tabs" role="tablist">`,
     tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0),
     tab("environment", l10n.t("Environment"), context.environment.length ? l10n.t("{0}, changed", qualityText(context)) : qualityText(context), context.environment.length > 0),
-    tab("material", l10n.t("Material"), material ? materialName(material) : l10n.t("None")),
+    tab("material", l10n.t("Material"), !material ? l10n.t("None") : material.follow === "applied" ? l10n.t("{0}, selected in Unity", materialName(material)) : materialName(material)),
     "</div></header>",
     body("keywords", keywordsHtml(panel, context, live)),
     body("environment", panel.environment ? environmentHtml(panel.environment, context, live) : ""),
-    body("material", materialHtml(panel.materials, context, live)),
+    body("material", materialHtml(panel.materials, context, live, panel.connections.get(context.project.root))),
     footer,
   ].join("");
 }
@@ -418,14 +418,20 @@ function environmentHtml({ form, target, projectRoot }: NonNullable<Panel["envir
   ].join("");
 }
 
-function materialHtml(sections: MaterialSection[], context: ShaderContext, live: boolean): string {
+function materialHtml(sections: MaterialSection[], context: ShaderContext, live: boolean, connection: UnityConnection["state"] | undefined): string {
   const { material } = context;
   if (!material) return `<p class="note">${h(l10n.t("No .shader hosts this file, so it has no material or keywords to preview."))}</p>`;
+  const notice = followNotice(material);
+  // Without the Unity package there is no selection to follow.
+  const follow = connection === undefined || (connection === "absent" && material.follow === null) ? "" : `<label class="follow" title="${
+    h(l10n.t("Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it."))}">${h(l10n.t("Follow the selection in Unity"))} ${
+    switchHtml("follow", l10n.t("Follow the selection in Unity"), material.follow !== null, !live)}</label>${
+    notice === null ? "" : `<p class="note">${h(l10n.t("{0}. The material chosen below is used.", notice))}</p>`}`;
   const applied = materialKey(material.slot);
   const listed = sections.some(({ choices }) => choices.some(({ slot }) => materialKey(slot) === applied));
   // The index can be away while its material is still applied.
   const all: MaterialSection[] = listed ? sections : [{ title: null, choices: [{ label: materialName(material), description: "", slot: material.slot }] }, ...sections];
-  return all.map(({ title, choices }) => `${title === null ? "" : `<h3>${h(title)}</h3>`}${choices.length ? "" : `<p class="note">${h(l10n.t("The shader index is not ready"))}: ${h(l10n.t("project materials are listed once it is"))}</p>`}${
+  return follow + all.map(({ title, choices }) => `${title === null ? "" : `<h3>${h(title)}</h3>`}${choices.length ? "" : `<p class="note">${h(l10n.t("The shader index is not ready"))}: ${h(l10n.t("project materials are listed once it is"))}</p>`}${
     choices.map(({ label, description, slot }) => {
       const key = materialKey(slot);
       const chosen = key === applied;

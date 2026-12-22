@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import * as vscode from "vscode";
 import { projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
-import { openShader, projectOf, waitForSidebar } from "./sidebar";
+import { openShader, projectOf, rowOf, SHADER_ID, setValue, sidebar, tabOf, waitForSidebar } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
 const stateFile = (name: string) => projectFile("Library", "ShaderIntelliSense", `${name}.json`);
@@ -45,6 +45,31 @@ test("the project tells whether Unity is connected", async () => {
     await waitForSidebar((shown) => /Not connected to Unity/.test(projectOf(shown, root())), "the sidebar tells that Unity is closed");
   });
   assert.ok((await vscode.commands.getCommands()).includes("unityShader.connectUnity"));
+});
+
+test("a shader that follows Unity's selection is shown with the selected material before it is saved", async () => {
+  const select = (materials: object[]) => tell("selection", { ...SESSION, materials });
+  const material = (keywords: string[], unsaved: boolean) => ({
+    guid: "a".repeat(32), fileId: "2100000", name: "Live", path: "Assets/Live.mat", shader: SHADER_ID, keywords, unsaved,
+  });
+  const notice = (text: RegExp) => (shown: Awaited<ReturnType<typeof sidebar>>) => text.test(shown.shader.html);
+  await withUnity(async () => {
+    await select([]);
+    await setValue("follow", true);
+    await waitForSidebar(notice(/No material selected in Unity uses this shader/), "nothing is selected");
+    const before = Date.now();
+    // A new material has the keyword on.
+    await select([material([], true)]);
+    const shown = await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "Off", "the material's keyword is off");
+    assert.ok(Date.now() - before < 1_000, `it took ${Date.now() - before} ms`);
+    assert.equal(tabOf(shown, "material"), "Live.mat, selected in Unity");
+    assert.match(shown.shader.html, /Assets\/Live\.mat, not saved in Unity/);
+    await select([material(["_RIM"], false)]);
+    await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "On" && !notice(/not saved in Unity/)(now), "the keyword is on, and saved");
+  });
+  await waitForSidebar(notice(/Not connected to Unity\. The material chosen below is used/), "the earlier choice is back");
+  await setValue("follow", false);
+  await waitForSidebar((shown) => !notice(/Follow the selection in Unity/)(shown), "a project without the package has no selection to follow");
 });
 
 test("errors of Unity's compiler are shown in their file, open or not, until it changes", async () => {

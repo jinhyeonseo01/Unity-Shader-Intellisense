@@ -214,6 +214,15 @@ export type MaterialContext = {
   origin: MaterialOrigin | null;
   /** The presets the shader has. */
   presets: UrpPresetId[];
+  /**
+   * How the shader follows Unity's selection; null when it does not. Only
+   * `applied` is a material of the selection. With the others it is the one
+   * chosen before, since the selection has none or several with the shader, or
+   * no editor is connected.
+   */
+  follow: "applied" | "none" | "many" | "disconnected" | null;
+  /** Its file has other keywords than it has in Unity. */
+  unsaved: boolean;
 };
 /**
  * drawers: the default values and keyword drawers of the shader's Properties;
@@ -254,7 +263,8 @@ export type ProjectPreview = {
   /** The host pass chosen for a header; for a .shader, the pass its shared code shows as. */
   hosts: Record<string, HostPass>;
 };
-export type ShaderPreview = { material?: MaterialSlot; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
+/** `follow`: the material selected in Unity goes before `material`. */
+export type ShaderPreview = { material?: MaterialSlot; follow?: true; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
 
 /**
  * Notification from the client: the user moved to the document from the last
@@ -271,7 +281,9 @@ export const SET_PREVIEW_REQUEST = "unityShader/setPreview";
 export type PreviewChange =
   /** `follow`: keywords whose groups go back to their base. */
   | { kind: "keywords"; projectRoot: string; shader: string; selections: KeywordSelection[]; follow: string[] }
+  /** It ends following Unity's selection. */
   | { kind: "material"; projectRoot: string; shader: string; material: MaterialSlot }
+  | { kind: "follow"; projectRoot: string; shader: string; on: boolean }
   | { kind: "environment"; projectRoot: string; shader: string | null; set: EnvironmentChange }
   | { kind: "host"; projectRoot: string; file: string; host: HostPass | null }
   /** Back to the base, by `EnvironmentItem.key`. */

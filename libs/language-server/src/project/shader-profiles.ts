@@ -12,6 +12,7 @@ import { environmentItems, type FoundMaterial, type PreviewStore } from "./previ
 import { projectKeywords } from "./project-keywords";
 import { environmentTokens, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
 import { presetLevel } from "./standalone-folder";
+import type { SelectedMaterial, UnityBridge } from "./unity-bridge";
 
 export type AppliedEnvironment = {
   platform: ProjectPlatform;
@@ -21,6 +22,9 @@ export type AppliedEnvironment = {
   items: EnvironmentItem[];
   tokens: string[];
 };
+
+/** What the project's Unity editor tells. */
+export type UnityState = Pick<UnityBridge, "selectedMaterials">;
 
 /** Finds a material in the project's current index; null while no index can answer. */
 export type FindMaterial = (guid: string, fileId: string) => Promise<ProjectMaterialResult | null>;
@@ -40,9 +44,13 @@ export class ShaderProfiles {
   private readonly read: (shader: string) => string | null;
   // By shader, until its file changes.
   private readonly newMaterials = new Map<string, MaterialDefaults>();
+  private readonly unity: UnityState | undefined;
+  // By shader that follows Unity's selection, what it last was given.
+  private followed = new Map<string, string>();
 
   /** `read`: the text of a shader now. */
-  constructor(project: UnityProject, preview: PreviewStore, read: (shader: string) => string | null) {
+  constructor(project: UnityProject, preview: PreviewStore, read: (shader: string) => string | null, unity?: UnityState) {
+    this.unity = unity;
     this.project = project;
     this.preview = preview;
     this.read = read;
@@ -92,6 +100,29 @@ export class ShaderProfiles {
 
   material(shader: string | null): MaterialContext | null {
     if (shader === null) return null;
+    const { follow, material } = this.selected(shader);
+    if (!material) return { ...this.chosenMaterial(shader), follow, unsaved: false };
+    const { guid, fileId, name, path, keywords, unsaved } = material;
+    return { slot: { kind: "project", guid, fileId, name }, status: "resolved", path, keywords, origin: null, presets: materialPresets(this.project, shader), follow, unsaved };
+  }
+
+  /** The shaders whose material is another since Unity's selection changed. */
+  selectionChanged(): string[] {
+    const following = Object.entries(this.preview.project(this.project.root).shaders).filter(([, { follow }]) => follow);
+    const before = this.followed;
+    this.followed = new Map(following.map(([shader]) => [shader, JSON.stringify(this.selected(shader))]));
+    return [...this.followed].flatMap(([shader, now]) => (before.get(shader) === now ? [] : [shader]));
+  }
+
+  private selected(shader: string): { follow: MaterialContext["follow"]; material?: SelectedMaterial } {
+    if (!this.preview.project(this.project.root).shaders[shader]?.follow) return { follow: null };
+    const selected = this.unity?.selectedMaterials(this.project.root);
+    if (!selected) return { follow: "disconnected" };
+    const using = selected.filter((material) => material.shader === shader);
+    return using.length === 1 ? { follow: "applied", material: using[0] } : { follow: using.length ? "many" : "none" };
+  }
+
+  private chosenMaterial(shader: string): Omit<MaterialContext, "follow" | "unsaved"> {
     const slot = this.slot(shader);
     const presets = materialPresets(this.project, shader);
     if (slot.kind === "project") {

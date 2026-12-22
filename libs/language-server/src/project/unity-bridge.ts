@@ -7,12 +7,13 @@ import path from "node:path";
 import type { UnityConnection, UnityProject } from "../protocol";
 import { isRecord } from "./files";
 import { pathKey } from "./path-key";
+import { isUnityFileId, unityGuid } from "./unity-yaml";
 
 export const BRIDGE_PACKAGE = "com.clerin.shader-intellisense";
 /** As in the package's StateFile.cs. */
 const FORMAT = 1;
 const FOLDER = path.join("Library", "ShaderIntelliSense");
-const FILES = ["editor", "compile-messages"] as const;
+const FILES = ["editor", "selection", "compile-messages"] as const;
 export type BridgeFile = (typeof FILES)[number];
 
 export type UnityEditor = { session: string; bridge: string; unity: string; process: number };
@@ -21,6 +22,9 @@ export type UnityEditor = { session: string; bridge: string; unity: string; proc
 export type CompileMessage = { shader: string; file: string; line: number; severity: "Error" | "Warning"; message: string; details: string; platforms: string[] };
 /** `sources`: the files the messages are about, with the hash of the bytes that were compiled. */
 export type CompileMessages = { messages: CompileMessage[]; sources: { file: string; sha256: string }[] };
+
+/** A material selected in Unity. `shader`: its asset. `keywords`: those it has in memory; `unsaved`: its file has others. */
+export type SelectedMaterial = { guid: string; fileId: string; name: string; path: string; shader: string; keywords: string[]; unsaved: boolean };
 
 /** A file as last read. `stamp`: its time and size, null while it is not there. */
 type Read = { stamp: string | null; content: unknown; missed: boolean };
@@ -73,6 +77,14 @@ function messagesOf(content: Record<string, unknown>): CompileMessages {
   };
 }
 
+function selectionOf(content: Record<string, unknown>): SelectedMaterial[] {
+  return recordsIn(content.materials).flatMap(({ guid, fileId, name, path: file, shader, keywords, unsaved }) => {
+    const id = unityGuid(guid);
+    return id && isUnityFileId(fileId) && typeof name === "string" && typeof file === "string" && typeof shader === "string"
+      && Array.isArray(keywords) && areStrings(keywords) ? [{ guid: id, fileId, name, path: file, shader, keywords, unsaved: unsaved === true }] : [];
+  });
+}
+
 export class UnityBridge {
   private readonly platform: NodeJS.Platform;
   private readonly host: BridgeHost;
@@ -118,6 +130,12 @@ export class UnityBridge {
   /** Null unless the editor is connected. */
   editor(root: string): UnityEditor | null {
     return this.projects.get(pathKey(root, this.platform))?.editor ?? null;
+  }
+
+  /** The materials of what is selected in Unity; null while no editor is connected or it has not told. */
+  selectedMaterials(root: string): SelectedMaterial[] | null {
+    const content = this.content(root, "selection");
+    return content && selectionOf(content);
   }
 
   /** What Unity's compiler said; null while no editor is connected or it has not told. */

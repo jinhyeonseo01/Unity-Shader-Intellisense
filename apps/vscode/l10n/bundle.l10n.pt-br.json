@@ -309,5 +309,12 @@
   "The package in Unity has another version than this extension": "O pacote no Unity tem uma versão diferente desta extensão",
   "Copy URL": "Copiar URL",
   "Install the Shader IntelliSense package in Unity": "Instalar o pacote Shader IntelliSense no Unity",
-  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "No Unity, abra Window > Package Manager, escolha + > Install package from git URL e cole esta URL. Para atualizar o pacote, repita o mesmo."
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "No Unity, abra Window > Package Manager, escolha + > Install package from git URL e cole esta URL. Para atualizar o pacote, repita o mesmo.",
+  "No material selected in Unity uses this shader": "Nenhum material selecionado no Unity usa este shader",
+  "Several materials selected in Unity use this shader": "Vários materiais selecionados no Unity usam este shader",
+  "{0}, not saved in Unity": "{0}, não salvo no Unity",
+  "{0}, selected in Unity": "{0}, selecionado no Unity",
+  "Follow the selection in Unity": "Seguir a seleção no Unity",
+  "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "Mostrar o shader com o material selecionado no Unity, mesmo antes de ser salvo. Escolher um material aqui encerra isso.",
+  "{0}. The material chosen below is used.": "{0}. É usado o material escolhido abaixo."
 }

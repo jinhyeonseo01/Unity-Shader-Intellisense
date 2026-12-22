@@ -309,5 +309,12 @@
   "The package in Unity has another version than this extension": "Unity 中的包与此扩展的版本不同",
   "Copy URL": "复制 URL",
   "Install the Shader IntelliSense package in Unity": "在 Unity 中安装 Shader IntelliSense 包",
-  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "在 Unity 中打开 Window > Package Manager，选择 + > Install package from git URL，然后粘贴此 URL。更新包时重复同样的操作。"
+  "In Unity, open Window > Package Manager, choose + > Install package from git URL, and paste this URL. To update the package, do the same again.": "在 Unity 中打开 Window > Package Manager，选择 + > Install package from git URL，然后粘贴此 URL。更新包时重复同样的操作。",
+  "No material selected in Unity uses this shader": "在 Unity 中选择的材质都不使用此着色器",
+  "Several materials selected in Unity use this shader": "在 Unity 中选择的多个材质使用此着色器",
+  "{0}, not saved in Unity": "{0}，在 Unity 中未保存",
+  "{0}, selected in Unity": "{0}，在 Unity 中选择",
+  "Follow the selection in Unity": "跟随 Unity 中的选择",
+  "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "使用在 Unity 中选择的材质显示着色器，保存前的更改也会反映。在此处选择材质会结束跟随。",
+  "{0}. The material chosen below is used.": "{0}。将使用下方选择的材质。"
 }

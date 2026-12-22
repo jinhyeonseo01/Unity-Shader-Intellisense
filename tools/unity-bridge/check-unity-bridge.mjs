@@ -46,6 +46,7 @@ try {
   await bridge.follow([asRead]);
   await checkOpening();
   await checkCompileMessages();
+  await checkSelection();
   await checkSession();
 } finally {
   await session.quit();
@@ -149,6 +150,41 @@ async function checkCompileMessages() {
   check("the errors go with their files", await until(() => told().messages.every(({ file }) => !file.startsWith("Assets/Broken 폴더/"))), true);
   const others = told().messages.slice(0, 3);
   if (others.length) console.log(`     also told: ${JSON.stringify(others).slice(0, 600)}`);
+}
+
+/** How long it takes until the server knows a value, which must be well under a second. */
+async function arrives(name, read, expected) {
+  const start = Date.now();
+  const arrived = await until(() => JSON.stringify(read()) === JSON.stringify(expected), 5_000);
+  const took = Date.now() - start;
+  check(name, arrived ? expected : read(), expected);
+  check(`${name}, within 0.6 s`, took < 600 || took, true);
+}
+
+async function checkSelection() {
+  const lit = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
+  const file = path.join(project, "Assets", "Lit.mat");
+  await session.step("CreateMaterial", "Assets/Other.mat|Universal Render Pipeline/Unlit");
+  await session.step("Save");
+  const text = fs.readFileSync(file, "utf8");
+  const selected = () => bridge.selectedMaterials(project)?.map(({ path: asset, shader, keywords, unsaved }) => [asset, shader, keywords, unsaved]);
+  await session.step("Select", "Assets/Lit.mat");
+  await arrives("a selected material is told", selected, [["Assets/Lit.mat", lit, [], false]]);
+  check("the material has its GUID", fs.readFileSync(`${file}.meta`, "utf8").includes(bridge.selectedMaterials(project)[0]?.guid), true);
+  await session.step("SetKeyword", "Assets/Lit.mat|_NORMALMAP|on");
+  await arrives("a keyword that is not saved is told", selected, [["Assets/Lit.mat", lit, ["_NORMALMAP"], true]]);
+  check("the material's file is as it was", fs.readFileSync(file, "utf8"), text);
+  await session.step("UndoLast");
+  await arrives("undoing it is told as saved", selected, [["Assets/Lit.mat", lit, [], false]]);
+  await session.step("SetKeyword", "Assets/Lit.mat|_METALLICSPECGLOSSMAP|on");
+  await session.step("Save");
+  await arrives("saving it is told", selected, [["Assets/Lit.mat", lit, ["_METALLICSPECGLOSSMAP"], false]]);
+  await session.step("Select", "scene|Assets/Lit.mat");
+  await arrives("the material of a selected object is told", selected, [["Assets/Lit.mat", lit, ["_METALLICSPECGLOSSMAP"], false]]);
+  await session.step("Select", "Assets/Lit.mat|Assets/Other.mat|Assets/Settings");
+  await arrives("several selected materials are told", () => selected()?.map(([asset]) => asset), ["Assets/Lit.mat", "Assets/Other.mat"]);
+  await session.step("Select", "Assets/Settings");
+  await arrives("no material is told", selected, []);
 }
 
 async function checkSession() {

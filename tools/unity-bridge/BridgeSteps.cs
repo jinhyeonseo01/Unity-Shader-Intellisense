@@ -63,6 +63,38 @@ public static class BridgeSteps
         return "";
     }
 
+    /// <summary>Selects assets, or a cube in the scene that uses a material: "scene|path".</summary>
+    public static string Select(string argument)
+    {
+        var parts = argument.Split('|');
+        if (parts[0] != "scene")
+        {
+            Selection.objects = parts.Select(AssetDatabase.LoadMainAssetAtPath).ToArray();
+            return "";
+        }
+        var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        cube.GetComponent<Renderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(parts[1]);
+        Selection.activeObject = cube;
+        return "";
+    }
+
+    /// <summary>"path|keyword|on": what the material's inspector does.</summary>
+    public static string SetKeyword(string argument)
+    {
+        var parts = argument.Split('|');
+        var material = AssetDatabase.LoadAssetAtPath<Material>(parts[0]);
+        Undo.IncrementCurrentGroup();
+        Undo.RecordObject(material, "keyword");
+        if (parts[2] == "on") material.EnableKeyword(parts[1]);
+        else material.DisableKeyword(parts[1]);
+        EditorUtility.SetDirty(material);
+        Undo.FlushUndoRecordObjects();
+        return "";
+    }
+
+    public static string UndoLast() { Undo.PerformUndo(); return ""; }
+    public static string Save() { AssetDatabase.SaveAssets(); return ""; }
+
     public static string DiagnosticsReport() => (string)TypeCache.GetMethodsWithAttribute<SettingsProviderAttribute>()
         .Single(method => method.DeclaringType.FullName == "Clerin.ShaderIntelliSense.BridgeSettingsPage")
         .DeclaringType.Assembly.GetType("Clerin.ShaderIntelliSense.DiagnosticsReport").GetMethod("Create").Invoke(null, null);

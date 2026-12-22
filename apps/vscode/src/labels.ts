@@ -49,8 +49,19 @@ export function materialName({ slot, path: file }: MaterialContext): string {
   }
 }
 
+/** Why the shader does not have the material of Unity's selection, which it follows. */
+export function followNotice({ follow }: MaterialContext): string | null {
+  switch (follow) {
+    case "none": return l10n.t("No material selected in Unity uses this shader");
+    case "many": return l10n.t("Several materials selected in Unity use this shader");
+    case "disconnected": return l10n.t("Not connected to Unity");
+    default: return null;
+  }
+}
+
 /** Where the material's keywords come from, or why they are not known. */
-export function materialOrigin({ slot, status, origin, path: file }: MaterialContext): string {
+export function materialOrigin({ slot, status, origin, path: file, follow, unsaved }: MaterialContext): string {
+  if (follow === "applied") return unsaved ? l10n.t("{0}, not saved in Unity", file ?? "") : file ?? "";
   switch (status) {
     case "resolved": break;
     case "pending": return l10n.t("waiting for the index");

@@ -93,9 +93,10 @@ function fromItems(items: ReadonlyMap<string, unknown>): EnvironmentChange {
 }
 
 /** A shader's preview without the parts that say nothing; undefined when none is left. */
-function tidyShader({ material, keywords, environment }: ShaderPreview): ShaderPreview | undefined {
+function tidyShader({ material, follow, keywords, environment }: ShaderPreview): ShaderPreview | undefined {
   const tidy: ShaderPreview = {
     ...(material && material.kind !== "new" ? { material } : {}),
+    ...(follow ? { follow } : {}),
     ...(keywords?.length ? { keywords } : {}),
     ...(environment && !isEmpty(environment) ? { environment } : {}),
   };
@@ -139,7 +140,8 @@ export class PreviewStore {
           const selection = selectionOf(found);
           if (selection) keywords = withSelection(keywords, selection);
         }
-        const preview = tidyShader({ keywords, environment: environmentOf(value.environment), material: materialOf(value.material) ?? undefined });
+        const preview = tidyShader({ keywords, environment: environmentOf(value.environment), material: materialOf(value.material) ?? undefined,
+          ...(value.follow === true ? { follow: true } : {}) });
         if (preview) kept.shaders[shader] = preview;
       }
       for (const [file, value] of Object.entries(isRecord(hosts) ? hosts : {})) {
@@ -188,7 +190,10 @@ export class PreviewStore {
     if (change.kind === "resetAll") {
       for (const project of this.projects.values()) {
         this.put(project.root, { ...project, environment: undefined,
-          shaders: Object.fromEntries(Object.entries(project.shaders).flatMap(([shader, { material }]) => (material ? [[shader, { material }]] : []))) });
+          shaders: Object.fromEntries(Object.entries(project.shaders).flatMap(([shader, { material, follow }]) => {
+            const kept = tidyShader({ material, follow });
+            return kept ? [[shader, kept]] : [];
+          })) });
       }
       this.commit(null, []);
       return true;
@@ -210,9 +215,9 @@ export class PreviewStore {
     this.commit({ projectRoot, file: null }, dropped);
   }
 
-  /** What the project's Unity editor tells, which the previews are over, changed. */
-  unityChanged(projectRoot: string): void {
-    this.commit({ projectRoot, file: null }, []);
+  /** What the project's Unity editor tells changed: for one shader, or with null for the whole project. */
+  unityChanged(projectRoot: string, shader: string | null): void {
+    this.commit({ projectRoot, file: shader }, []);
   }
 
   private next(change: Change): ProjectPreview | null {
@@ -240,8 +245,10 @@ export class PreviewStore {
       }
       case "material": {
         const material = materialOf(change.material);
-        return material && { ...before, material };
+        return material && { ...before, material, follow: undefined };
       }
+      case "follow":
+        return { ...before, follow: change.on === true || undefined };
       case "environment": {
         const set = environmentItems(change.set);
         const known = environmentItems(environmentOf(change.set));
@@ -254,7 +261,7 @@ export class PreviewStore {
         return { ...before, environment: fromItems(items) };
       }
       case "resetShader":
-        return { material: before.material };
+        return { material: before.material, follow: before.follow };
     }
   }
 

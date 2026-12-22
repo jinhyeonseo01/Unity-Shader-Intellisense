@@ -152,6 +152,7 @@ export class ShaderPanel extends FormView {
       const options = keywordsOf(group);
       return valueChange({ projectRoot, shader, material, options, group }, typeof value === "string" ? value || null : value ? options[0] : null);
     }
+    if (shader !== null && key === "follow") return { kind: "follow", projectRoot, shader, on: value === true };
     if (shader !== null && key === "material") {
       const chosen = materialSections(context, this.preview.presets(projectRoot, shader), this.materials.found)
         .flatMap(({ choices }) => choices).find(({ slot }) => materialKey(slot) === value);

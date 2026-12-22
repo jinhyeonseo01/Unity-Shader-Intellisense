@@ -15,7 +15,7 @@ import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, Hos
 import { environmentForm } from "./environment-form";
 import { PreviewStore, type EnteredPass, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
-import { ShaderProfiles, type FindMaterial } from "./shader-profiles";
+import { ShaderProfiles, type FindMaterial, type UnityState } from "./shader-profiles";
 
 type Project = {
   project: UnityProject;
@@ -91,7 +91,7 @@ export class ProjectAnalyses<T = unknown> {
   private readonly entering = new Map<string, Promise<void>>();
 
   constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES, indexing?: ProjectIndexing<T>,
-    preview = new PreviewStore(platform),
+    preview = new PreviewStore(platform), unity?: UnityState,
   ) {
     this.platform = platform;
     this.preview = preview;
@@ -112,7 +112,7 @@ export class ProjectAnalyses<T = unknown> {
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
       const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, projectCacheBytes);
-      const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader));
+      const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader), unity);
       return { project, files, service, profiles, shaders: new Set<string>(), assets: new Map<string, string>() };
     });
   }
@@ -536,6 +536,11 @@ export class ProjectAnalyses<T = unknown> {
     if (!reach) return true;
     if (path.relative(located.project.root, reach.projectRoot) !== "") return false;
     return reach.file === null || located.fileId === reach.file || (isShader(reach.file) && canUseHost(located.fileId));
+  }
+
+  /** The shaders whose material is another since the selection in the project's Unity editor changed. */
+  selectionChanged(root: string): string[] {
+    return this.projectAtRoot(root)?.profiles.selectionChanged() ?? [];
   }
 
   private finder(project: Project): FindMaterial {

@@ -152,8 +152,12 @@ const preview = new PreviewStore(process.platform, (reach, dropped) => {
 // It outlives the analyses too: Unity goes on while the projects are read again.
 const unity = new UnityBridge(process.platform, {
   changed: (projectRoot, files) => {
-    if (files.includes("compile-messages")) void currentAnalyses().then((built) => placeUnityMessages(built, projectRoot), () => undefined);
-    if (files.some((name) => name !== "compile-messages")) preview.unityChanged(projectRoot);
+    void currentAnalyses().then((built) => {
+      if (files.includes("compile-messages")) placeUnityMessages(built, projectRoot);
+      const following = built.selectionChanged(projectRoot);
+      if (files.includes("editor")) preview.unityChanged(projectRoot, null);
+      else for (const shader of following) preview.unityChanged(projectRoot, shader);
+    }, () => undefined);
   },
   connected: (state) => {
     if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
@@ -268,7 +272,7 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (status.state !== previous) variantChecks.indexChanged();
         },
         error: (message) => connection.console.error(message),
-      }, preview);
+      }, preview, unity);
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
       if (analyses === building) {
         built.startIndexing();
