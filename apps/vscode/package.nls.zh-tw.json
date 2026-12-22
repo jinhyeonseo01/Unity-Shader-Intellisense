@@ -31,6 +31,8 @@
   "unityShader.pickMaterial.title": "選擇材質...",
   "unityShader.pickKeyword.title": "預覽關鍵字...",
   "unityShader.savePreset.title": "將關鍵字儲存為預設集...",
+  "unityShader.exportPresets.title": "匯出儲存的關鍵字...",
+  "unityShader.importPresets.title": "匯入儲存的關鍵字...",
   "unityShader.resetPreview.title": "重設預覽...",
   "unityShader.showVariantReport.title": "顯示變體報告",
   "unityShader.pickUnityVersion.title": "選擇著色器資料夾的 Unity 版本",

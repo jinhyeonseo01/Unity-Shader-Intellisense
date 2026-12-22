@@ -241,6 +241,10 @@ async function checkSession() {
   await delay(1_000);
   check("nothing is written while nothing changes", fs.statSync(file).mtimeMs, written);
 
+  // Ten times a second.
+  const cost = Number(await session.step("IdleCost"));
+  check(`looking for changes costs under a millisecond (${cost} µs)`, cost < 1_000, true);
+
   const loaded = path.join(project, "Driver", "loaded.txt");
   const before = fs.readFileSync(loaded, "utf8");
   states.length = 0;

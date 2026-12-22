@@ -31,6 +31,8 @@
   "unityShader.pickMaterial.title": "Material wählen...",
   "unityShader.pickKeyword.title": "Keyword in der Vorschau...",
   "unityShader.savePreset.title": "Keywords als Vorgabe speichern...",
+  "unityShader.exportPresets.title": "Gespeicherte Keywords exportieren...",
+  "unityShader.importPresets.title": "Gespeicherte Keywords importieren...",
   "unityShader.resetPreview.title": "Vorschau zurücksetzen...",
   "unityShader.showVariantReport.title": "Variantenbericht anzeigen",
   "unityShader.pickUnityVersion.title": "Unity-Version für den Shader-Ordner wählen",

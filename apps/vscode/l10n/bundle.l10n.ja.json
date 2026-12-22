@@ -321,5 +321,18 @@
   "Not saved in Unity, the file has {0}": "Unity で未保存、ファイルの値は {0}",
   "The project's URP has no setting of a name that is known": "プロジェクトの URP に既知の名前の設定がありません",
   "The values are those Unity has now, saved or not.": "値は Unity の現在のものです（未保存のものも含む）。",
-  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} はまだ測定していないため、{0} {2} の規則を使います。"
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} はまだ測定していないため、{0} {2} の規則を使います。",
+  "Choose the presets to write to a file": "ファイルに書き出すプリセットを選択",
+  "No keywords are saved in {0} yet.": "{0} には保存したキーワードがまだありません。",
+  "Shader presets": "シェーダープリセット",
+  "Presets written to {0}: {1}": "{0} に書き出したプリセット: {1}",
+  "{0} is not a file of shader presets, or it is damaged. Nothing was imported.": "{0} はシェーダープリセットのファイルではないか、壊れています。何も読み込んでいません。",
+  "{0} was written by a newer version of the extension. Nothing was imported.": "{0} は新しいバージョンの拡張機能で書き出されています。何も読み込んでいません。",
+  "replaces your preset {0}": "保存済みのプリセット {0} を置き換えます",
+  "not in the shader: {0}": "シェーダーにない: {0}",
+  "Choose the presets to import": "読み込むプリセットを選択",
+  "Presets imported: {0}": "読み込んだプリセット: {0}",
+  "{0} is not in {1}. Choose the shader its presets are for.": "{0} は {1} にありません。プリセットを使うシェーダーを選択してください。",
+  "Import saved keywords…": "保存したキーワードを読み込む…",
+  "Export…": "書き出す…"
 }

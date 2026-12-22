@@ -31,6 +31,8 @@
   "unityShader.pickMaterial.title": "Выбрать материал...",
   "unityShader.pickKeyword.title": "Предпросмотр ключевого слова...",
   "unityShader.savePreset.title": "Сохранить ключевые слова как набор...",
+  "unityShader.exportPresets.title": "Экспортировать сохранённые ключевые слова...",
+  "unityShader.importPresets.title": "Импортировать сохранённые ключевые слова...",
   "unityShader.resetPreview.title": "Сбросить предпросмотр...",
   "unityShader.showVariantReport.title": "Показать отчёт о вариантах",
   "unityShader.pickUnityVersion.title": "Выбрать версию Unity для папки с шейдерами",

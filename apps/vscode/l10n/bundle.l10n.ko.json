@@ -321,5 +321,18 @@
   "Not saved in Unity, the file has {0}": "Unity에서 저장하지 않음, 파일의 값은 {0}",
   "The project's URP has no setting of a name that is known": "프로젝트의 URP에 알려진 이름의 설정이 없음",
   "The values are those Unity has now, saved or not.": "저장 여부와 관계없이 Unity가 지금 쓰는 값입니다.",
-  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1}은(는) 아직 측정하지 않아 {0} {2}의 규칙으로 계산합니다."
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1}은(는) 아직 측정하지 않아 {0} {2}의 규칙으로 계산합니다.",
+  "Choose the presets to write to a file": "파일로 쓸 프리셋 고르기",
+  "No keywords are saved in {0} yet.": "{0}에 저장한 키워드가 아직 없습니다.",
+  "Shader presets": "셰이더 프리셋",
+  "Presets written to {0}: {1}": "{0}에 쓴 프리셋: {1}개",
+  "{0} is not a file of shader presets, or it is damaged. Nothing was imported.": "{0}은(는) 셰이더 프리셋 파일이 아니거나 손상되었습니다. 아무것도 가져오지 않았습니다.",
+  "{0} was written by a newer version of the extension. Nothing was imported.": "{0}은(는) 더 새로운 버전의 확장이 쓴 파일입니다. 아무것도 가져오지 않았습니다.",
+  "replaces your preset {0}": "내 프리셋 {0}을(를) 덮어씀",
+  "not in the shader: {0}": "셰이더에 없음: {0}",
+  "Choose the presets to import": "가져올 프리셋 고르기",
+  "Presets imported: {0}": "가져온 프리셋: {0}개",
+  "{0} is not in {1}. Choose the shader its presets are for.": "{0}이(가) {1}에 없습니다. 이 프리셋을 쓸 셰이더를 고르세요.",
+  "Import saved keywords…": "저장한 키워드 가져오기…",
+  "Export…": "내보내기…"
 }

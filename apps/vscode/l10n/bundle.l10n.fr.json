@@ -321,5 +321,18 @@
   "Not saved in Unity, the file has {0}": "Non enregistré dans Unity, le fichier contient {0}",
   "The project's URP has no setting of a name that is known": "L'URP du projet n'a aucun paramètre portant un nom connu",
   "The values are those Unity has now, saved or not.": "Les valeurs sont celles que Unity a actuellement, enregistrées ou non.",
-  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} n'est pas encore mesuré : les règles de {0} {2} sont utilisées."
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} n'est pas encore mesuré : les règles de {0} {2} sont utilisées.",
+  "Choose the presets to write to a file": "Choisir les préréglages à écrire dans un fichier",
+  "No keywords are saved in {0} yet.": "Aucun mot-clé n'est encore enregistré dans {0}.",
+  "Shader presets": "Préréglages de shader",
+  "Presets written to {0}: {1}": "Préréglages écrits dans {0} : {1}",
+  "{0} is not a file of shader presets, or it is damaged. Nothing was imported.": "{0} n'est pas un fichier de préréglages de shader ou est endommagé. Rien n'a été importé.",
+  "{0} was written by a newer version of the extension. Nothing was imported.": "{0} a été écrit par une version plus récente de l'extension. Rien n'a été importé.",
+  "replaces your preset {0}": "remplace votre préréglage {0}",
+  "not in the shader: {0}": "absents du shader : {0}",
+  "Choose the presets to import": "Choisir les préréglages à importer",
+  "Presets imported: {0}": "Préréglages importés : {0}",
+  "{0} is not in {1}. Choose the shader its presets are for.": "{0} n'est pas dans {1}. Choisissez le shader de ses préréglages.",
+  "Import saved keywords…": "Importer des mots-clés enregistrés…",
+  "Export…": "Exporter…"
 }

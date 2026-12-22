@@ -276,6 +276,16 @@
         "icon": "$(save)"
       },
       {
+        "command": "unityShader.exportPresets",
+        "title": "%unityShader.exportPresets.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.importPresets",
+        "title": "%unityShader.importPresets.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.resetPreview",
         "title": "%unityShader.resetPreview.title%",
         "category": "%unityShader.category%",
@@ -398,6 +408,14 @@
         },
         {
           "command": "unityShader.savePreset",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.exportPresets",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.importPresets",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
         },
         {

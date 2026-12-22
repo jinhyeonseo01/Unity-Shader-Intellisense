@@ -31,6 +31,8 @@
   "unityShader.pickMaterial.title": "选择材质...",
   "unityShader.pickKeyword.title": "预览关键字...",
   "unityShader.savePreset.title": "将关键字保存为预设...",
+  "unityShader.exportPresets.title": "导出保存的关键字...",
+  "unityShader.importPresets.title": "导入保存的关键字...",
   "unityShader.resetPreview.title": "重置预览...",
   "unityShader.showVariantReport.title": "显示变体报告",
   "unityShader.pickUnityVersion.title": "选择着色器文件夹的 Unity 版本",

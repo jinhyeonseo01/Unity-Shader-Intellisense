@@ -47,6 +47,7 @@ import {
   SET_PREVIEW_REQUEST,
   SHADER_FILES_NOTIFICATION,
   SHADER_FILES_REQUEST,
+  SHADER_KEYWORDS_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
   UNITY_CONNECTION_NOTIFICATION,
@@ -76,6 +77,7 @@ import {
   type SetPreviewResult,
   type ShaderContext,
   type ShaderFileList,
+  type ShaderKeywordsParams,
   type SkippedBranch,
   type SkippedBranchesParams,
   type SkippedBranchParams,
@@ -660,6 +662,9 @@ connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: Enviro
   (await currentAnalyses()).environmentForm(projectRoot, shader));
 
 connection.onRequest(KEYWORD_CATALOG_REQUEST, (): KeywordCatalog => ({ sections: [...KEYWORD_SECTIONS], undeclared: UNDECLARED_KEYWORDS, choices: KEYWORD_CHOICES }));
+
+connection.onRequest(SHADER_KEYWORDS_REQUEST, ({ projectRoot, shader }: ShaderKeywordsParams, token): Promise<string[] | null> =>
+  whileCurrent(token, (built) => built.shaderKeywords(projectRoot, shader)));
 
 connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => whileCurrent(token, async (built, current) => {
   const choices = await built.hostChoices(uri, current);

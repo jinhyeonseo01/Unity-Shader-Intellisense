@@ -449,7 +449,8 @@ function materialHtml(sections: MaterialSection[], context: ShaderContext, live:
       return optionHtml("material", key, h(label), about.filter(Boolean).map(breakable),
         { chosen, live, end: slot.kind === "saved" && live ? link("deletePreset", l10n.t("Delete"), { key: slot.id, title: l10n.t("Delete this preset") }) : "" });
     }).join("")}`).join("")
-    + (live ? `<p class="actions"><button data-action="savePreset">${h(l10n.t("Save these keywords…"))}</button></p>` : "");
+    + (live ? `<p class="actions"><button data-action="savePreset">${h(l10n.t("Save these keywords…"))}</button></p><p class="actions">${
+      link("importPresets", l10n.t("Import saved keywords…"))} ${sections.some(({ choices }) => choices.some(({ slot }) => slot.kind === "saved")) ? link("exportPresets", l10n.t("Export…")) : ""}</p>` : "");
 }
 
 function projectHtml(project: UnityProject, status: IndexStatus | undefined, connection: UnityConnection["state"] | undefined): string {

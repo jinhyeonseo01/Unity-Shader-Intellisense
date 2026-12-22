@@ -355,6 +355,10 @@ export type EnvironmentFormSection = { id: string; title: string | null; fields:
 /** `options`: value and label of each choice; null for a switch. `unknown`: the project's URP does not have the setting or its keywords under the names that are read. */
 export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: true };
 
+/** Request: the keywords that change a shader in some pass, those Unity sets without a declaration included. Null for a shader the project does not have. */
+export const SHADER_KEYWORDS_REQUEST = "unityShader/shaderKeywords";
+export type ShaderKeywordsParams = { projectRoot: string; shader: string };
+
 /** Request: the passes that include a header, for the user to pick its host. Empty for a file that is not hosted. */
 export const HOST_CHOICES_REQUEST = "unityShader/hostChoices";
 export type HostChoicesParams = { uri: string };

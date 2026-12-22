@@ -13,6 +13,7 @@ import {
 import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
 import { fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
 import { materialKey, materialSections } from "./material-choices";
+import { exportPresets, importPresets } from "./preset-files";
 import { environmentChange, environmentScope, previewedShader, type Preview, type SavedPreset } from "./preview";
 import type { ContextModel } from "./shader-context";
 
@@ -70,6 +71,8 @@ export class PreviewCommands implements Disposable {
       register("pickQuality", () => this.pickEnvironment("quality")),
       register("pickMaterial", () => this.pickMaterial()),
       named("savePreset", (name) => this.savePreset(name)),
+      named("exportPresets", (file) => this.exchangePresets((root, shader) => exportPresets(this.preview, root, shader, file))),
+      named("importPresets", (file) => this.exchangePresets((root, shader) => importPresets(this.client, this.preview, root, shader, file))),
       register("resetPreview", () => this.reset()),
       register<KeywordTarget>("pickKeyword", (target) => this.pickKeyword(target)),
       named("pickUnityVersion", (projectRoot) => this.pickUnityVersion(projectRoot)),
@@ -250,6 +253,11 @@ export class PreviewCommands implements Disposable {
     // The preset is now the shader's base, and holds what was previewed.
     const applied = await this.preview.change({ kind: "material", projectRoot, shader, material: { kind: "saved", id: preset.id, name, keywords, selections } });
     if (applied && previewed.length) await this.preview.change({ kind: "keywords", projectRoot, shader, selections: [], follow: previewed.flatMap(({ options }) => options) });
+  }
+
+  private async exchangePresets(run: (projectRoot: string, shader: string | null) => Promise<void>): Promise<void> {
+    const context = this.active();
+    if (context) await run(context.project.root, previewedShader(context));
   }
 
   private async reset(): Promise<void> {

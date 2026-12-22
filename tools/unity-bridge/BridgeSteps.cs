@@ -124,6 +124,18 @@ public static class BridgeSteps
     public static string UndoLast() { Undo.PerformUndo(); return ""; }
     public static string Save() { AssetDatabase.SaveAssets(); return ""; }
 
+    /// <summary>What a look for changes costs the editor while nothing changes, in microseconds.</summary>
+    public static string IdleCost()
+    {
+        const int Times = 1000;
+        var send = TypeCache.GetTypesDerivedFrom<AssetPostprocessor>().First(type => type.Assembly.GetName().Name == "Clerin.ShaderIntelliSense.Editor")
+            .Assembly.GetType("Clerin.ShaderIntelliSense.EditorSession").GetMethod("Send", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        var argument = new object[] { false };
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < Times; i++) send.Invoke(null, argument);
+        return ((int)(watch.Elapsed.TotalMilliseconds * 1000 / Times)).ToString();
+    }
+
     public static string DiagnosticsReport() => (string)TypeCache.GetMethodsWithAttribute<SettingsProviderAttribute>()
         .Single(method => method.DeclaringType.FullName == "Clerin.ShaderIntelliSense.BridgeSettingsPage")
         .DeclaringType.Assembly.GetType("Clerin.ShaderIntelliSense.DiagnosticsReport").GetMethod("Create").Invoke(null, null);

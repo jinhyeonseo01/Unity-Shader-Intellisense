@@ -114,6 +114,40 @@ test("a material of the project and saved keywords are the base a preview change
   await waitForSidebar((now) => tabOf(now, "material") === "New material", "the material is a new one again");
 });
 
+test("saved keywords go to another shader through a file", async () => {
+  await openShader();
+  const file = sidebarFile("shared.json").fsPath;
+  const preset = { id: "of-another-project", name: "Shared", shader: "Assets/Elsewhere.shader", keywords: ["_RIM"], selections: [{ options: ["_DETAIL_A", "_DETAIL_B"], value: "_DETAIL_B" }] };
+  const saved = async () => (await sidebar()).shader.html.match(/value="saved:[^"]*"/g)?.length ?? 0;
+  const before = await saved();
+  // Damaged: a value that is none of its options.
+  const damaged = { ...preset, selections: [{ options: ["_DETAIL_A"], value: "_DETAIL_B" }] };
+  await writeText(sidebarFile("shared.json"), JSON.stringify({ format: "unity-shader-presets", version: 1, presets: [preset, damaged] }));
+  await vscode.commands.executeCommand("unityShader.importPresets", file);
+  assert.equal(await saved(), before);
+
+  await writeText(sidebarFile("shared.json"), JSON.stringify({ format: "unity-shader-presets", version: 1, presets: [preset] }));
+  const importing = vscode.commands.executeCommand("unityShader.importPresets", file);
+  // The project has no such shader: the one in use is offered first. Then the list of presets.
+  await pause(1_000);
+  await choose(0);
+  await pause(1_000);
+  await choose(0);
+  await importing;
+  await setValue("material", "saved:of-another-project");
+  const shown = await waitForSidebar((now) => tabOf(now, "material") === "Shared", "the imported keywords are the base");
+  assert.deepEqual([rowOf(shown, "_RIM")!.value, rowOf(shown, "_DETAIL_A")!.value], ["On", "B"]);
+
+  const exporting = vscode.commands.executeCommand("unityShader.exportPresets", file);
+  await choose(0);
+  await exporting;
+  const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(sidebarFile("shared.json")));
+  assert.deepEqual(JSON.parse(text).presets.find(({ name }: { name: string }) => name === "Shared"), { ...preset, shader: SHADER_ID });
+  assert.ok(!text.includes(JSON.stringify(root()).slice(1, -1)));
+  await press("deletePreset", "of-another-project");
+  await waitForSidebar((now) => tabOf(now, "material") === "New material", "the material is a new one again");
+});
+
 test("while a script is edited the sidebar keeps the last shader, locked", async () => {
   await openShader();
   const script = sidebarFile("Script.cs");

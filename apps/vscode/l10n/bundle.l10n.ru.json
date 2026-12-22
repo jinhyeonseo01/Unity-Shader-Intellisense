@@ -321,5 +321,18 @@
   "Not saved in Unity, the file has {0}": "Не сохранено в Unity, в файле: {0}",
   "The project's URP has no setting of a name that is known": "В URP проекта нет настройки с известным именем",
   "The values are those Unity has now, saved or not.": "Это текущие значения Unity, сохранённые или нет.",
-  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} ещё не измерен: используются правила {0} {2}."
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} ещё не измерен: используются правила {0} {2}.",
+  "Choose the presets to write to a file": "Выберите пресеты для записи в файл",
+  "No keywords are saved in {0} yet.": "В {0} пока нет сохранённых ключевых слов.",
+  "Shader presets": "Пресеты шейдеров",
+  "Presets written to {0}: {1}": "Записано пресетов в {0}: {1}",
+  "{0} is not a file of shader presets, or it is damaged. Nothing was imported.": "{0} не является файлом пресетов шейдеров или повреждён. Ничего не импортировано.",
+  "{0} was written by a newer version of the extension. Nothing was imported.": "{0} записан более новой версией расширения. Ничего не импортировано.",
+  "replaces your preset {0}": "заменит ваш пресет {0}",
+  "not in the shader: {0}": "нет в шейдере: {0}",
+  "Choose the presets to import": "Выберите пресеты для импорта",
+  "Presets imported: {0}": "Импортировано пресетов: {0}",
+  "{0} is not in {1}. Choose the shader its presets are for.": "{0} нет в {1}. Выберите шейдер для этих пресетов.",
+  "Import saved keywords…": "Импортировать сохранённые ключевые слова…",
+  "Export…": "Экспортировать…"
 }

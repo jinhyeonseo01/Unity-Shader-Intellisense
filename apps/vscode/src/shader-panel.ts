@@ -182,7 +182,9 @@ export class ShaderPanel extends FormView {
       case "pickUnityVersion": return void commands.executeCommand("unityShader.pickUnityVersion", key);
       case "connectUnity": return void commands.executeCommand("unityShader.connectUnity");
       case "pickPass": return void commands.executeCommand("unityShader.pickPass");
-      case "savePreset": return void commands.executeCommand("unityShader.savePreset");
+      case "savePreset":
+      case "exportPresets":
+      case "importPresets": return void commands.executeCommand(`unityShader.${action}`);
     }
     const { last } = this.model;
     if (!last) return;

@@ -321,5 +321,18 @@
   "Not saved in Unity, the file has {0}": "Não salvo no Unity, o arquivo tem {0}",
   "The project's URP has no setting of a name that is known": "A URP do projeto não tem uma configuração com nome conhecido",
   "The values are those Unity has now, saved or not.": "Os valores são os que o Unity tem agora, salvos ou não.",
-  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} ainda não foi medido: são usadas as regras de {0} {2}."
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} ainda não foi medido: são usadas as regras de {0} {2}.",
+  "Choose the presets to write to a file": "Escolha as predefinições a gravar em um arquivo",
+  "No keywords are saved in {0} yet.": "Ainda não há keywords salvas em {0}.",
+  "Shader presets": "Predefinições de shader",
+  "Presets written to {0}: {1}": "Predefinições gravadas em {0}: {1}",
+  "{0} is not a file of shader presets, or it is damaged. Nothing was imported.": "{0} não é um arquivo de predefinições de shader ou está danificado. Nada foi importado.",
+  "{0} was written by a newer version of the extension. Nothing was imported.": "{0} foi gravado por uma versão mais nova da extensão. Nada foi importado.",
+  "replaces your preset {0}": "substitui sua predefinição {0}",
+  "not in the shader: {0}": "não estão no shader: {0}",
+  "Choose the presets to import": "Escolha as predefinições a importar",
+  "Presets imported: {0}": "Predefinições importadas: {0}",
+  "{0} is not in {1}. Choose the shader its presets are for.": "{0} não está em {1}. Escolha o shader das predefinições.",
+  "Import saved keywords…": "Importar keywords salvas…",
+  "Export…": "Exportar…"
 }

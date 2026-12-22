@@ -6,6 +6,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
@@ -560,6 +561,13 @@ export class ProjectAnalyses<T = unknown> {
   async findMaterial(root: string, shader: string, slot: MaterialSlot): Promise<(() => void) | null> {
     const project = this.projectAtRoot(root);
     return project ? await project.profiles.findMaterial(shader, slot, this.finder(project)) || null : null;
+  }
+
+  async shaderKeywords(root: string, shader: string): Promise<string[] | null> {
+    const project = this.projectAtRoot(root);
+    if (!project || !isShader(shader) || project.files.readSourceSync(shader) === null) return null;
+    const { keywords } = await project.service.keywordContext(shader, { keywords: project.profiles.keywords(shader), host: null });
+    return [...keywords, ...UNDECLARED_KEYWORDS];
   }
 
   async environmentForm(root: string, shader: string | null): Promise<EnvironmentForm | null> {

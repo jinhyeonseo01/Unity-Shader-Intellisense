@@ -321,5 +321,18 @@
   "Not saved in Unity, the file has {0}": "在 Unity 中未保存，文件中的值为 {0}",
   "The project's URP has no setting of a name that is known": "项目的 URP 中没有已知名称的设置",
   "The values are those Unity has now, saved or not.": "这些是 Unity 当前的值，无论是否已保存。",
-  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} 尚未测量：使用 {0} {2} 的规则。"
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} 尚未测量：使用 {0} {2} 的规则。",
+  "Choose the presets to write to a file": "选择要写入文件的预设",
+  "No keywords are saved in {0} yet.": "{0} 中还没有保存的关键字。",
+  "Shader presets": "着色器预设",
+  "Presets written to {0}: {1}": "已写入 {0} 的预设：{1}",
+  "{0} is not a file of shader presets, or it is damaged. Nothing was imported.": "{0} 不是着色器预设文件，或已损坏。未导入任何内容。",
+  "{0} was written by a newer version of the extension. Nothing was imported.": "{0} 由更新版本的扩展写入。未导入任何内容。",
+  "replaces your preset {0}": "将替换你的预设 {0}",
+  "not in the shader: {0}": "着色器中没有：{0}",
+  "Choose the presets to import": "选择要导入的预设",
+  "Presets imported: {0}": "已导入的预设：{0}",
+  "{0} is not in {1}. Choose the shader its presets are for.": "{0} 不在 {1} 中。请选择这些预设所用的着色器。",
+  "Import saved keywords…": "导入保存的关键字…",
+  "Export…": "导出…"
 }

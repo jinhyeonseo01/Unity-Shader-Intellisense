@@ -113,7 +113,7 @@ export class ShaderProfiles {
     if (!told) return { rendering: inFiles, saved: null };
     const setting = inFiles.platform.source === "setting" ? inFiles.platform.id : "auto";
     const rendering = readProjectRendering(root, packages, { setting, os: this.platform }, told);
-    this.follow(rendering.files);
+    this.watch(rendering.files);
     if (!told.assets.length || rendering.source !== "project") return { rendering, saved: null };
     try {
       return { rendering, saved: readQualityLevel(root, rendering.quality).environment };
@@ -123,7 +123,7 @@ export class ShaderProfiles {
   }
 
   /** A change to these files changes the project too. */
-  private follow(files: readonly string[]): void {
+  private watch(files: readonly string[]): void {
     const { rendering } = this.project;
     rendering.files.push(...files.filter((file) => !rendering.files.includes(file)));
   }
@@ -288,7 +288,7 @@ export class ShaderProfiles {
     if (!this.levels.has(index)) {
       try {
         const { files, ...level } = readQualityLevel(root, index, this.unity?.environment(root));
-        this.follow(files);
+        this.watch(files);
         this.levels.set(index, level);
       } catch {
         this.levels.set(index, null);
