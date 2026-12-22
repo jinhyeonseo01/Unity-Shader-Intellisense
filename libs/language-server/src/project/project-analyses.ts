@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { IndexRunner } from "../indexing/index-job";
-import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
 import type { DocumentAnalysis, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
 import { PreviewStore, type PreviewReach } from "./preview-store";
@@ -44,7 +44,7 @@ type IndexState<T> = {
   ready?: { cancel: AbortController };
   // The last completed snapshot. Its host candidates outlive an edit, since
   // the language service confirms each of them against the current files.
-  completed?: { index: T; cancel: AbortController; hosts: Map<string, Promise<IndexedHost[] | null>> };
+  completed?: { index: T; cancel: AbortController; hosts: Map<string, Promise<IndexedHosts | null>> };
   timer?: ReturnType<typeof setTimeout>;
   active?: { cancel: AbortController; result: Promise<T | null> };
 };
@@ -66,6 +66,8 @@ type ProjectIndexing<T> = {
   error?: (message: string) => void;
 };
 
+// Each has to be preprocessed under the previewed environment to know.
+const MAX_POSSIBLE_HOSTS = 32;
 export const DEFAULT_SERVER_CACHE_BYTES = 4 * 1024 ** 3;
 
 export class ProjectAnalyses<T = unknown> {
@@ -321,11 +323,11 @@ export class ProjectAnalyses<T = unknown> {
     const state = this.indices.get(files);
     while (state?.completed && current() && !this.disposed) {
       const { completed: { cancel: { signal } }, input, ready } = state;
-      const candidates = await this.hostCandidates(project, files, fileId, state.completed);
+      const indexed = await this.hostCandidates(project, files, fileId, state.completed);
       if (!current()) return undefined;
       if (signal.aborted) continue;
-      if (candidates === null) return undefined;
-      const host = await service.confirmHost(fileId, candidates, (shader) => profiles.keywords(shader), current);
+      if (indexed === null) return undefined;
+      const host = await service.confirmHost(fileId, indexed.candidates, (shader) => profiles.keywords(shader), current);
       if (!current()) return undefined;
       // An edit cancels the pass analyses it reaches, which then confirm nothing.
       if (state.input !== input) continue;
@@ -337,17 +339,17 @@ export class ProjectAnalyses<T = unknown> {
   /** The passes a completed snapshot found the header in, in the index's order; null when it cannot answer. */
   private async hostCandidates(project: UnityProject, files: ProjectFiles, fileId: string,
     { cancel: { signal }, hosts }: NonNullable<IndexState<T>["completed"]>,
-  ): Promise<IndexedHost[] | null> {
+  ): Promise<IndexedHosts | null> {
     let pending = hosts.get(fileId);
     if (!pending) {
       const scope: IndexScope = { files, root: project.root, status: "ready", signal };
       pending = this.searchIndex(scope, { kind: "hosts", fileId }, signal)
-        .then((result) => result?.kind === "hosts" ? result.candidates : null);
+        .then((result) => result?.kind === "hosts" ? result : null);
       hosts.set(fileId, pending);
     }
-    const candidates = await pending;
-    if (candidates === null && hosts.get(fileId) === pending) hosts.delete(fileId);
-    return candidates;
+    const found = await pending;
+    if (found === null && hosts.get(fileId) === pending) hosts.delete(fileId);
+    return found;
   }
 
   /**
@@ -355,7 +357,7 @@ export class ProjectAnalyses<T = unknown> {
    * .shader has its own profile, and a header that of the shader that hosts
    * it: the pass the user chose, while it includes the header, else one the
    * last snapshot found (also while a change is being indexed), else one of
-   * the shaders that are open or previewed.
+   * the shaders that are open, previewed, or under a previewed environment.
    */
   async documentContext(uri: string, current = () => true): Promise<DocumentContext | null> {
     const [located] = this.locate(uri);
@@ -373,12 +375,21 @@ export class ProjectAnalyses<T = unknown> {
     const isChosen = host ? true : this.chosenHost(located) ? "unavailable" : false;
     if (!host && current()) {
       const indexed = isShaderHeader(fileId) ? await this.indexedHost(located, current) : undefined;
-      const { environment, shaders: previewed } = this.preview.project(context.project.root);
-      // The index did not follow an include that only a preview turns on.
-      const others = new Set([...Object.keys(previewed), ...(indexed === undefined || environment ? shaders : [])]);
-      host = indexed ?? await service.autoHost(fileId, [...others], keywordsOf, current);
+      if (!indexed && current()) {
+        const others = new Set([...await this.previewedHosts(located), ...(indexed === undefined ? shaders : [])]);
+        host = await service.autoHost(fileId, [...others], keywordsOf, current);
+      } else host = indexed ?? null;
     }
     return current() ? { ...context, profile: { keywords: keywordsOf(host?.shader ?? fileId), host }, chosen: isChosen, revision } : null;
+  }
+
+  /** The shaders whose preview can turn on an include of the header that the index did not follow. */
+  private async previewedHosts({ project, files, fileId, shaders }: Located): Promise<string[]> {
+    const { environment, shaders: previewed } = this.preview.project(project.root);
+    if (!environment) return Object.keys(previewed);
+    const completed = this.indices.get(files)?.completed;
+    const indexed = completed && isShaderHeader(fileId) ? await this.hostCandidates(project, files, fileId, completed) : null;
+    return [...Object.keys(previewed), ...shaders, ...(indexed?.possible.slice(0, MAX_POSSIBLE_HOSTS) ?? [])];
   }
 
   private chosenHost({ project, fileId }: Located): HostPass | undefined {
@@ -416,8 +427,8 @@ export class ProjectAnalyses<T = unknown> {
     const completed = this.indices.get(files)?.completed;
     const indexed = completed && isShaderHeader(fileId) ? await this.hostCandidates(project, files, fileId, completed) : null;
     // The index's order first: the shaders of its first candidates.
-    const candidates = new Set([...(host ? [host.shader] : []), ...(indexed ?? []).map(({ shader }) => shader),
-      ...shaders, ...Object.keys(this.preview.project(project.root).shaders)]);
+    const candidates = new Set([...(host ? [host.shader] : []), ...(indexed?.candidates ?? []).map(({ shader }) => shader),
+      ...shaders, ...await this.previewedHosts(located)]);
     for (const shader of candidates) {
       for (const { subShader, pass, passName, label, line } of await service.hostPasses(fileId, shader, profiles.keywords(shader), current)) {
         choices.push({ shader, subShader, pass, name: passName, label, line: line === null ? null : line - 1 });

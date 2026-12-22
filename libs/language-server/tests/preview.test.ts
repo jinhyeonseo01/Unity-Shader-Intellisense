@@ -6,6 +6,12 @@ import { test, type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { DocumentViews } from "../src/document-views";
+import { completion, projectCompletion, signatureHelp } from "../src/features/completion";
+import { documentSymbols } from "../src/features/document-symbols";
+import { documentDiagnostics, inactiveCode } from "../src/features/file-view";
+import { hover } from "../src/features/hover";
+import { definition } from "../src/features/navigation";
+import { semanticTokens } from "../src/features/semantic-tokens";
 import { shaderContext } from "../src/features/shader-context";
 import type { IndexRunner } from "../src/indexing/index-job";
 import { IndexWorker } from "../src/indexing/index-worker-client";
@@ -152,6 +158,85 @@ test("a header can be hosted by a pass that only the preview makes include it, o
   assert.deepEqual([(await context(lib)).pass, (await context(lib)).host], ["ForwardLit", "chosen-unavailable"]);
   preview.apply({ kind: "host", projectRoot: project.root, file: header, host: null });
   assert.equal((await context(lib)).host, "auto");
+});
+
+test("every feature answers in a shared header as if its host were written with the previewed keyword", async (t) => {
+  const shared = [
+    "#if defined(_DETAIL)", '#include "Extra.hlsl"', "float3 Shade(float3 a, float b) { return a * b; }", "#else", "float Shade(float a) { return a; }", "#endif",
+    "float Use() { return Shade(", "1", ", 1).x; }", "#if defined(_DETAIL_HIGH)", "float high;", "#endif",
+  ].join("\n");
+  const source = MAIN.replace("#if defined(_NORMAL)", "#if 0");
+  // The first option of a multi_compile without "_" is on.
+  const onByDefault = source.replace("shader_feature_local _ _DETAIL", "multi_compile_local _DETAIL");
+  const other = "Assets/Other.shader";
+  const files = { ...FILES, [`Project/${header}`]: shared, [`Project/${shader}`]: source, [`Project/${other}`]: source.replace("Test/Main", "Test/Other") };
+  const written = testProject(t, { ...files, [`Project/${shader}`]: onByDefault });
+  const previewed = testProject(t, files);
+  const answers = async (project: UnityProject, prepare?: (preview: PreviewStore) => void) => {
+    const { preview, analyses, open, context } = server(t, [project]);
+    open(project, shader, project === written ? onByDefault : source);
+    open(project, other, files[`Project/${other}`]);
+    const uri = open(project, header, shared);
+    // With its include the pass reads more files, and the server would pick the other shader.
+    preview.apply({ kind: "host", projectRoot: project.root, file: header, host: { shader, subShader: 0, pass: 0, name: "ForwardLit" } });
+    prepare?.(preview);
+    const at = (await analyses.documentContext(uri))!;
+    const call = { line: 6, character: 23 };
+    const view = (await at.service.fileView(header, at.profile))!;
+    const all = {
+      definition: await definition(at, call), hover: await hover(at, call), signature: await signatureHelp(at, { line: 7, character: 1 }),
+      completion: (await completion(at, { line: 7, character: 0 })).filter(({ label }) => label !== "_DETAIL"),
+      tokens: await semanticTokens(at), symbols: await documentSymbols(at), diagnostics: documentDiagnostics(at, view, "warning"), inactive: inactiveCode(view),
+    };
+    const cursor = await hover(at, { line: 10, character: 7 });
+    return { text: JSON.stringify(all).replaceAll(pathToFileURL(project.root).href, "file:///project"), cursor, revision: preview.revision, keywords: (await context(uri)).keywords };
+  };
+  const expected = await answers(written);
+  const off = await answers(previewed);
+  const on = await answers(previewed, (preview) => {
+    preview.apply({ kind: "keywords", projectRoot: previewed.root, shader, selections: [detail("_DETAIL")] });
+    // What another shader previews is its own.
+    preview.apply({ kind: "keywords", projectRoot: previewed.root, shader: other, selections: [detail("_DETAIL_HIGH")] });
+  });
+  assert.notEqual(off.text, expected.text);
+  assert.deepEqual(JSON.parse(on.text), JSON.parse(expected.text));
+  // The hover of the inactive branch tries its keyword for that answer only.
+  assert.match(JSON.stringify(on.cursor), /_DETAIL_HIGH/);
+  assert.equal(on.revision, 3);
+  assert.equal(on.keywords[0].applied.value, "_DETAIL");
+});
+
+test("a previewed environment turns on an include of a closed shader, which then hosts the header", async (t) => {
+  const project = testProject(t, { ...FILES, [`Project/${shader}`]: MAIN.replace("#if defined(_NORMAL)", "#if defined(SHADER_API_VULKAN)") });
+  const { preview, analyses, open, context } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  await analyses.projectIndex(project.root);
+  const extra = open(project, "Assets/Extra.hlsl", "float extra;\n");
+  await analyses.projectIndex(project.root);
+  assert.equal((await context(extra)).shader, null);
+  preview.apply({ kind: "environment", projectRoot: project.root, shader: null, set: { platform: "vulkan-windows" } });
+  assert.equal((await context(extra)).shader, shader);
+  assert.deepEqual((await analyses.hostChoices(extra))?.choices.map(({ name }) => name), ["ForwardLit"]);
+  preview.apply({ kind: "resetAll" });
+  assert.equal((await context(extra)).shader, null);
+});
+
+test("include suggestions use the shader's preview and stay when its pass is picked", async (t) => {
+  const text = MAIN.replace('#include "Lib.hlsl"', "").replace("#if defined(_NORMAL)", "#if 1").replace("ENDHLSL", "float a() { return Extr; }\nENDHLSL").replace('#include "Extra.hlsl"', "");
+  const conditional = "#if defined(_DETAIL)\nfloat ExtraValue;\n#endif\n";
+  const project = testProject(t, { ...FILES, [`Project/${shader}`]: text, "Project/Assets/Extra.hlsl": conditional,
+    "Project/Assets/Uses.shader": MAIN.replace("Test/Main", "Test/Uses").replace("#pragma shader_feature_local _ _DETAIL _DETAIL_HIGH", "#define _DETAIL 1").replace("#if defined(_NORMAL)", "#if 1") });
+  const { preview, analyses, open } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  const uri = open(project, shader, text);
+  await analyses.projectIndex(project.root);
+  const line = text.split("\n").findIndex((row) => row.includes("Extr;"));
+  const character = text.split("\n")[line].indexOf("Extr;") + 4;
+  const offered = async () => (await projectCompletion(analyses, (await analyses.documentContext(uri))!, { line, character }, text.split("\n")[line].slice(0, character),
+    () => true, new AbortController().signal)).items.some(({ label }) => label === "ExtraValue");
+  assert.equal(await offered(), false);
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail("_DETAIL")] });
+  assert.equal(await offered(), true);
+  preview.apply({ kind: "host", projectRoot: project.root, file: shader, host: { shader, subShader: 0, pass: 1, name: "ShadowCaster" } });
+  assert.equal(await offered(), true);
 });
 
 test("a chosen material gives its keywords, follows its file and is dropped with it", async (t) => {

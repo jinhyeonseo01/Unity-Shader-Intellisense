@@ -171,7 +171,8 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
 ): Promise<IncludeSuggestion[]> {
   const { fileId, profile, openDocuments } = query;
   const overlay = openDocuments.get(fileId);
-  if (overlay === undefined || !current() || profile.host) return [];
+  // A .shader's own pass can be its host. A header's belongs to others.
+  if (overlay === undefined || !current() || (profile.host && profile.host.shader !== fileId)) return [];
   // Changing a shared header would require validating its other consumers.
   if (isShaderHeader(fileId) && (!query.currentIndex || index.unreadableFiles.length || index.includedBy.has(fileId) || index.unmodeledIncludes.size ||
     [...index.files.values()].some((edges) => edges.some((edge) => edge.targetFileId === fileId)))) return [];

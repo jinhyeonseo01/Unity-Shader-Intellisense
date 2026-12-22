@@ -24,6 +24,8 @@ export type IndexQuery =
 
 type IndexedSymbol = FileLocation & { name: string; kind: string };
 export type IndexedHost = { shader: string; pass: PassId };
+/** `possible`: other shaders with an include, in any branch, that leads to the header. */
+export type IndexedHosts = { candidates: IndexedHost[]; possible: string[] };
 
 export type IndexQueryResult =
   | ShaderNameResult
@@ -32,7 +34,7 @@ export type IndexQueryResult =
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
   | { kind: "rename"; files: RenameFile[] | null }
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
-  | { kind: "hosts"; candidates: IndexedHost[] }
+  | ({ kind: "hosts" } & IndexedHosts)
   | { kind: "references"; locations: FileLocation[]; checkedUnits: number; totalUnits: number; incomplete: boolean };
 
 function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolean): IndexQueryResult {
@@ -46,9 +48,26 @@ function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolea
         passName: unit.passName, fileCount: unit.files.size - 1 });
     }
   }
-  return { kind: "hosts", candidates: rankHosts(hosts).map((host) => ({
+  const candidates = rankHosts(hosts).map((host) => ({
     shader: host.shaderFileId, pass: { subShader: host.subShaderIndex, pass: host.passIndex },
-  })) };
+  }));
+  const found = new Set(candidates.map(({ shader }) => shader));
+  const possible = [...reaching(index, fileId)].filter((id) => /\.shader$/i.test(id) && !found.has(id)).sort();
+  return { kind: "hosts", candidates, possible };
+}
+
+/** The files that lead to a file by the includes they write, whatever their conditions. */
+function reaching(index: ProjectIndex, fileId: string): Set<string> {
+  const users = new Map<string, string[]>();
+  for (const [from, includes] of index.files) for (const { targetFileId } of includes) {
+    if (!targetFileId) continue;
+    const known = users.get(targetFileId);
+    if (known) known.push(from);
+    else users.set(targetFileId, [from]);
+  }
+  const reached = new Set([fileId]);
+  for (const id of reached) for (const user of users.get(id) ?? []) reached.add(user);
+  return reached;
 }
 
 function workspaceSymbols(index: ProjectIndex, name: string, current: () => boolean): IndexQueryResult {
