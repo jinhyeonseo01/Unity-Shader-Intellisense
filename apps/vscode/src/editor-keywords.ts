@@ -155,6 +155,12 @@ export class EditorKeywords implements Disposable {
           ? `${link(l10n.t("Turn on in the preview"), CHANGE_PREVIEW, changeArguments(skipped.change, view))} (${skipped.keywords.map((keyword) => `\`+${keyword}\``).join(" ")})`
           : l10n.t("No keywords this pass declares were found to turn it on. It may depend on the platform, on a keyword being off or on the file's own defines."));
       }
+    } else if (!name) {
+      // The directive of a skipped branch. A keyword it names has links of its own.
+      const skipped = await this.skippedAt(view, at.line, token);
+      if (skipped?.keywords && skipped.change) {
+        text.appendMarkdown(`${link(l10n.t("Turn on this section in the preview"), CHANGE_PREVIEW, changeArguments(skipped.change, view))} (${skipped.keywords.map((keyword) => `\`+${keyword}\``).join(" ")})`);
+      }
     }
     return text.value && !token.isCancellationRequested ? new Hover(text, document.getWordRangeAtPosition(at)) : undefined;
   }

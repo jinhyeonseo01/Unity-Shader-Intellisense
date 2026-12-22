@@ -383,6 +383,33 @@ test("dropped macro arguments: arguments a macro called by the body drops", () =
   assert.equal(r.droppedArgs[0].definition.location.start, text.indexOf("OUTER(x)"));
 });
 
+test("a keyword declared with dynamic_branch has the runtime branching flag in every stage", async () => {
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
+  const id = "Assets/Flags.shader";
+  // Measured with Unity 6000.7.1f1 (PreprocessVariant): dynamic_branch wins over the other pragmas of the
+  // keyword, in either order, and its stage suffix does not limit where the flag is defined.
+  const flags = (stage: "vertex" | "fragment", ...pragmas: string[]) => outText(preprocessUnityPass({
+    file: new SourceFile(id, `Shader "X" { SubShader { Pass {
+HLSLPROGRAM
+${pragmas.map((pragma) => `#pragma ${pragma}`).join("\n")}
+#if KEY_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING
+branching
+#endif
+#if KEY_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS
+variants
+#endif
+ENDHLSL
+} } }
+`), subShaderIndex: 0, passIndex: 0, platform: "d3d11", stage, keywords: [], resolveInclude: () => null, loadFile: () => null,
+  })!.result).split(" ").filter((word) => word === "branching" || word === "variants").join(" ");
+  assert.equal(flags("fragment", "multi_compile _ KEY"), "variants");
+  assert.equal(flags("fragment", "shader_feature KEY"), "variants");
+  for (const stage of ["vertex", "fragment"] as const) for (const pragmas of [
+    ["dynamic_branch _ KEY"], ["dynamic_branch_local_fragment _ KEY"],
+    ["multi_compile _ KEY", "dynamic_branch _ KEY"], ["dynamic_branch _ KEY", "shader_feature _ KEY"],
+  ]) assert.equal(flags(stage, ...pragmas), "branching", `${stage}: ${pragmas.join(", ")}`);
+});
+
 test("stage-specific keyword pragmas declare `<KEYWORD>_KEYWORD_DECLARED` only in their stage", async () => {
   const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {

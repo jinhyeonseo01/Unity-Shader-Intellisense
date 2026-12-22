@@ -15,7 +15,7 @@ Dateien auf der Seite „Shaders“ sind schreibgeschützt, doch alles, was Sie 
 
 Bewegen Sie den Mauszeiger über eine Funktion, ein Struct, ein Makro oder eine Variable, um die Signatur (bzw. den Makrorumpf), die Art sowie Datei und Zeile der Definition zu sehen.
 
-Ein Kommentar direkt über der Deklaration erscheint unter der Signatur. In Arbeitsbereichen nennt eine überladene Funktion die Zahl ihrer Überladungen; `+` unten im Hover listet alle auf, `−` klappt sie wieder ein.
+Ein Kommentar direkt über der Deklaration erscheint unter der Signatur. In Arbeitsbereichen nennt eine überladene Funktion die Zahl ihrer Überladungen; `+` unten im Hover listet alle auf, `−` klappt sie wieder ein. In Arbeitsbereichen zeigt ein Makro, das ein `#if` prüft, das mit den aktuellen Schlüsselwörtern aber nicht definiert ist, sein `#define` und die Bedingungen darum.
 
 Ein Name in einem `#define`-Rumpf wird dort aufgelöst, wo das Makro expandiert wird. Expandiert der aktuelle Shader das Makro nie, ist der Name trotzdem verknüpft: mit der Deklaration, die er am Ende des kompilierten Codes hat, und der Hover sagt, dass das Makro nicht expandiert wird. „Gehe zu Definition“ springt dorthin, wo der Name geschrieben steht: Ein Parameter, der im Rumpf eines Makros verwendet wird, führt zu seiner Deklaration in diesem Rumpf, und ein Name, den ein Makro schreibt, führt zum Text des Makros, nicht zur Zeile, die es expandiert.
 

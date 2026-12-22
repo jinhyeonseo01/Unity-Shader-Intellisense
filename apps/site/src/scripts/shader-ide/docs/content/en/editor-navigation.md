@@ -15,7 +15,7 @@ Files on the Shaders page are read-only, but everything you need to read them wo
 
 Hover a function, struct, macro or variable to see its signature (or the macro body), its kind, and the file and line where it is defined.
 
-A comment written right above the declaration is shown under the signature. In Workspaces, a function with overloads says how many there are; the `+` at the bottom of the hover lists them all and `−` folds the list again.
+A comment written right above the declaration is shown under the signature. In Workspaces, a function with overloads says how many there are; the `+` at the bottom of the hover lists them all and `−` folds the list again. In Workspaces, a macro that an `#if` tests but that nothing defines under the current keywords shows the `#define` and the conditions around it.
 
 A name inside a `#define` body is resolved where the macro is expanded. If the current shader never expands that macro, the name is still linked: to the declaration it has at the end of the compiled code, and the hover says the macro is not expanded. Go to definition lands where the name is written: a parameter used in a macro's body goes to its declaration in that body, and a name a macro writes goes to the macro's text, not to the line that expands it.
 

@@ -434,6 +434,60 @@ test("cursor queries confirm the smallest declared keyword combination without c
   assert.equal((await ls.hover(SHADER_ID, never, noProfile))?.title, "#if defined(UNDECLARED)");
 });
 
+test("a macro that a skipped include defines names its conditions and the two keywords it needs", async () => {
+  const probes = [
+    "#ifndef PROBES_INCLUDED",
+    "#define PROBES_INCLUDED",
+    "#ifndef USE_OCCLUSION",
+    "#if !defined(LIGHTMAP) && (defined(PROBES_L1) || defined(PROBES_L2))",
+    "    #if (MASK_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING)",
+    "        #define USE_OCCLUSION 1",
+    "    #elif defined(MIXING) || defined(MASK)",
+    "        #define USE_OCCLUSION 1",
+    "    #endif",
+    "#endif",
+    "#endif",
+    "#endif",
+  ].join("\n");
+  const { service: ls } = service({ "Assets/Probes.hlsl": { text: probes, context: null! } });
+  ls.setDocument("Assets/Gi.hlsl", '#ifndef GI_INCLUDED\n#define GI_INCLUDED\n#if defined(PROBES_L1) || defined(PROBES_L2)\n#include "Probes.hlsl"\n#endif\n#endif\n', 1);
+  const shader = [
+    'Shader "Test/Derived" { SubShader { Pass { Name "ForwardLit" HLSLPROGRAM',
+    "#pragma multi_compile _ LIGHTMAP",
+    "#pragma multi_compile _ MIXING",
+    "#pragma multi_compile _ MASK",
+    "#pragma multi_compile _ PROBES_L1 PROBES_L2",
+    '#include "Gi.hlsl"',
+    "#ifdef USE_OCCLUSION",
+    "float occlusion;",
+    "#endif",
+    "#ifdef NOWHERE",
+    "float nowhere;",
+    "#endif",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const found = async (keywords: string[] = []) => (await ls.skippedBranches(SHADER_ID, 1, 99, { keywords, host: null })).map(({ line, keywords }) => [line, keywords]);
+  assert.deepEqual(await found(), [[7, ["MIXING", "PROBES_L1"]], [10, null]]);
+  // With one of the two on, the other is enough.
+  assert.deepEqual(await found(["PROBES_L1"]), [[7, ["MIXING"]], [10, null]]);
+  assert.deepEqual(await found(["MASK"]), [[7, ["PROBES_L1"]], [10, null]]);
+  const use = at(shader, 7, "USE_OCCLUSION");
+  const defined = { fileId: "Assets/Probes.hlsl", line: 6, col: 17, length: "USE_OCCLUSION".length };
+  assert.deepEqual(await ls.hover(SHADER_ID, use, noProfile), { titleTypes: [], kind: "macro", type: null, location: defined, title: [
+    "#if defined(PROBES_L1) || defined(PROBES_L2)",
+    "    #if !defined(LIGHTMAP) && (defined(PROBES_L1) || defined(PROBES_L2))",
+    "        #if (MASK_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING)",
+    "            #define USE_OCCLUSION 1",
+    "        #elif defined(MIXING) || defined(MASK)",
+    "            #define USE_OCCLUSION 1",
+  ].join("\n") });
+  assert.deepEqual(await ls.definition(SHADER_ID, use, noProfile), [defined, { ...defined, line: 8 }]);
+  // Once it is defined, the definition in effect.
+  assert.equal((await ls.hover(SHADER_ID, use, { keywords: ["PROBES_L1", "MASK"], host: null }))?.title, "#define USE_OCCLUSION 1");
+  assert.equal(await ls.hover(SHADER_ID, at(shader, 10, "NOWHERE"), noProfile), null);
+});
+
 test("skipped branches name the keywords that turn them on, also through macros and for a branch in a branch", async (t) => {
   const tries = t.mock.method(WorkspaceAnalyzer.prototype, "inactiveLines").mock;
   const { service: ls } = service();
