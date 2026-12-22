@@ -56,6 +56,10 @@ export const MESSAGES = {
   "variant.declared": "{keyword} is declared here.",
   "variant.host": "The pass {pass} is here.",
   "shaderName.notFound": "\"{name}\" was not found in this project’s indexed ShaderLab sources.",
+  "rename.propertyTaken": "{file} already has a property '{name}'.",
+  "rename.propertyKeyword": "'{name}' gives its name to {keywords}. Name the keyword in the attribute first.",
+  "rename.usedOutside": "{file} uses '{name}' by name and would lose it.",
+  "rename.notSearched": "The project is too large to look for other uses of '{name}'.",
   "urt.raygenHeader": "The Unity Core {backend} ray generation header could not be loaded.",
   // Quick fixes
   "fix.write": "Write '{text}'",
@@ -63,6 +67,9 @@ export const MESSAGES = {
   "fix.removeNew": "Remove 'new'",
   "fix.fillComponent": "Fill the missing component with 0",
   "fix.fillComponents": "Fill the missing components with 0",
+  "fix.declareScaleOffset": "Declare '{name}' in UnityPerMaterial",
+  "fix.copyBuffer": "Write the UnityPerMaterial of the pass {pass}",
+  "fix.declareKeyword": "Declare {keywords} in the pass {pass}",
   // ShaderLab
   "sl.unterminatedComment": "Unterminated comment.",
   "sl.unterminatedString": "Unterminated string.",
@@ -94,6 +101,17 @@ export const MESSAGES = {
   "sl.badValue": "Invalid value '{value}' for {command}.",
   "sl.noBlock": "'{command}' takes no block.",
   "sl.programEnd": "'{opener}' ends with {closer}.",
+  // Material properties and HLSL
+  "sl.propertyReadsZero": "The {property} property '{name}' does not reach a variable of type {type}, which reads 0.",
+  "sl.propertyReadsGray": "The {property} property '{name}' does not reach a variable of type {type}, which samples a gray texture.",
+  "sl.propertyHere": "The property is here.",
+  "sl.variableHere": "The variable is here.",
+  "sl.missingScaleOffset": "'{name}', the tiling and offset of the texture '{texture}', is not declared.",
+  "sl.batcherOutside": "The SRP Batcher cannot draw this shader: the material property '{name}' is not in UnityPerMaterial.",
+  "sl.batcherNoProperty": "The SRP Batcher cannot draw this shader: '{name}' is in UnityPerMaterial, and Properties does not have it.",
+  "sl.batcherDiffers": "The SRP Batcher cannot draw this shader: UnityPerMaterial of the pass {pass} differs from that of {first} ({difference}).",
+  "sl.bufferHere": "The buffer of the pass {pass} is here.",
+  "sl.toggleUndeclared": "'{name}' turns on {keywords}, which no pass declares.",
 } as const;
 
 export type MessageKey = keyof typeof MESSAGES;

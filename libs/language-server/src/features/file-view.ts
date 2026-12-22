@@ -17,7 +17,7 @@ import type { IncludeSuggestion } from "../indexing/auto-include";
 import { fileUri, lspRange, lspSpan } from "./positions";
 
 /** The name editors show beside these diagnostics. */
-const SOURCE = "unity-shader";
+export const SOURCE = "unity-shader";
 /** The name beside those that are not in what the document is shown under. */
 const VARIANT_SOURCE = "unity-shader variant";
 

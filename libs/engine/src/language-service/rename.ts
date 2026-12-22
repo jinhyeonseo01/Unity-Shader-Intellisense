@@ -5,9 +5,11 @@ import { fileTokens } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
 import type { ReferenceTarget, UnitServices } from "../services/services";
+import type { PropertySite } from "../shaderlab/material-properties";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
+import { uniformNamed } from "./shader-properties";
 import { directLocation, functionDeclarations, functionKey } from "./source-structure";
 
 const ENTRY_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry", "kernel"]);
@@ -53,12 +55,22 @@ export function projectRenameSelection(unit: UnitServices, file: SourceFile, off
   if (!symbol || symbol.container !== null || symbol.prototype || symbol.name !== token.text) return null;
   const at = binding && directLocation(unit, binding.token);
   if (!stage && (!at || at.fileId !== file.fileId || at.start !== token.start)) return null;
+  const target = renameTarget(unit, symbol);
+  return target && { target, selection: { fileId: file.fileId, start: token.start, end: token.end } };
+}
+
+/** The variable a material property sets, chosen by the property's name in ShaderLab. */
+export function propertyRenameSelection(unit: UnitServices, file: SourceFile, { name, start, end }: PropertySite):
+  { target: ProjectRenameTarget; selection: Location } | null {
+  const symbol = uniformNamed(unit, name);
+  const target = symbol && renameTarget(unit, symbol);
+  return target && { target, selection: { fileId: file.fileId, start, end } };
+}
+
+function renameTarget(unit: UnitServices, symbol: BoundSymbol): ProjectRenameTarget | null {
   const declaration = directLocation(unit, symbol.declToken);
-  if (!declaration) return null;
-  return {
-    target: { ...unit.boundReferenceTarget(symbol), declaration, signature: symbol.kind === "function" ? functionKey(symbol) : undefined },
-    selection: { fileId: file.fileId, start: token.start, end: token.end },
-  };
+  return declaration && { ...unit.boundReferenceTarget(symbol), declaration, signature: symbol.kind === "function" ? functionKey(symbol) : undefined,
+    ...(uniformNamed(unit, symbol.name) === symbol ? { property: true } : {}) };
 }
 
 export function renameSpellings(file: SourceFile, name: string): Location[] {

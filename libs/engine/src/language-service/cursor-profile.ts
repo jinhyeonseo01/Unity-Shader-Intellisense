@@ -93,10 +93,16 @@ function withMacroSources(names: Iterable<string>, files: Iterable<SourceFile>):
 /** The directives that decide whether the branch is compiled. */
 export const branchCondition = (branch: Branch | null) => enclosing(branch).flatMap(({ tests }) => tests).join("\n");
 
+/** The .shader the unit's pass is in. */
+export function unitShader({ unit: { pass, result } }: UnitServices): SourceFile | null {
+  return (pass && [...result.files.values()].find((source) => source.fileId.endsWith(".shader"))) ?? null;
+}
+
 /** The name of the unit's pass, which some environment keywords depend on. */
-export function unitPassName({ unit: { pass, result } }: UnitServices): string | null {
-  const shader = pass && [...result.files.values()].find((source) => source.fileId.endsWith(".shader"));
-  return (shader && parseShaderLab(shader).subShaders[pass.subShader]?.passes[pass.pass]?.name) || null;
+export function unitPassName(services: UnitServices): string | null {
+  const { pass } = services.unit;
+  const shader = unitShader(services);
+  return (pass && shader && parseShaderLab(shader).subShaders[pass.subShader]?.passes[pass.pass]?.name) || null;
 }
 
 /** The chosen keywords once the added ones are on: they take the place of what else their groups had on. */

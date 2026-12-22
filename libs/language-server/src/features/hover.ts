@@ -12,7 +12,9 @@ import { enginePosition } from "./positions";
 export async function hover(context: DocumentContext, position: Position, skippedShown = false, current?: () => boolean): Promise<Hover | null> {
   const answer = await context.service.hover(context.fileId, enginePosition(position), context.profile, current);
   if (!answer || (skippedShown && answer.kind === "condition")) return null;
-  const parts = [answer.kind === "shaderlab" ? "```shaderlab\n" + answer.title + "\n```" : codeBlock([answer.title])];
+  const shaderLab = (text: string) => "```shaderlab\n" + text + "\n```";
+  const parts = [answer.kind === "shaderlab" || answer.kind === "property" ? shaderLab(answer.title) : codeBlock([answer.title])];
+  if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLab(answer.linked));
   if (answer.activationKeywords?.length && !skippedShown) parts.unshift("Cursor profile: " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
   if (answer.doc) parts.push(commentMarkdown(answer.doc));
   if (answer.manualPage) {

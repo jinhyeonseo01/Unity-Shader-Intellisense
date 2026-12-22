@@ -6,10 +6,12 @@
 import { tokenLocation, type BindIssue } from "../bind/binder";
 import type { ParseError } from "../hlsl/ast";
 import type { UnitServices } from "../services/services";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
+import { unitShader } from "./cursor-profile";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
@@ -50,13 +52,13 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   };
   // Only tokens written here as they are can be edited.
   const editable = (...indexes: number[]) => indexes.every((i) => tokens[i] && !tokens[i].expansion && tokens[i].fileId === fileId);
-  const edit = (range: Range, text: string): TextEdit => ({ ...span(file, range), text });
+  const edit = (range: Range, text: string): TextEdit => ({ ...diagnosticSpan(file, range), text });
 
   const add = (code: string, severity: DiagnosticSeverity, range: Range, text: Message, extra: Pick<Diagnostic, "related" | "fixes"> = {}) => {
     const key = `${code}:${range.start}:${JSON.stringify(text)}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ code, severity, message: text, ...span(file, range), ...extra });
+    out.push({ code, severity, message: text, ...diagnosticSpan(file, range), ...extra });
   };
   const replace = (title: Message, range: Range, text: string): Pick<Diagnostic, "fixes"> => ({ fixes: [{ title, edits: [edit(range, text)] }] });
 
@@ -122,7 +124,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
           const name = s && services.nameLocation(s.declToken);
           const at = name && services.unit.result.files.get(name.fileId);
           if (!s || !name || !at) return [];
-          return [{ fileId: name.fileId, ...span(at, name), message: message("hlsl.candidate", { signature: `${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` }) }];
+          return [{ fileId: name.fileId, ...diagnosticSpan(at, name), message: message("hlsl.candidate", { signature: `${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` }) }];
         });
         add("HLSL_NO_OVERLOAD", "error", range, message("hlsl.noOverload", { name: issue.name, args }), related.length ? { related } : {});
         return;
@@ -163,11 +165,31 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
       add("HLSL_CSHARP_HABIT", "error", range, message("hlsl.csharpType", { name: t.text, hlsl: hlslType }), editable(i) ? replace(message("fix.write", { text: hlslType }), range, hlslType) : {});
       return;
     }
+    if (missingScaleOffset(t.text, range)) return;
     add("HLSL_UNRESOLVED", "warning", range, message("hlsl.unresolved", { name: t.text }));
+  }
+
+  // `_Map_ST`, which `TRANSFORM_TEX(uv, _Map)` writes, for the texture property `_Map`.
+  function missingScaleOffset(name: string, range: Range): boolean {
+    const texture = name.endsWith("_ST") ? name.slice(0, -"_ST".length) : "";
+    const shader = texture ? unitShader(services) : null;
+    const property = shader && parseShaderLab(shader).properties.find((candidate) => candidate.name === texture);
+    if (property?.default?.kind !== "texture" || services.unit.result.includes.some(({ targetFileId }) => targetFileId === null)) return false;
+    const buffer = services.unit.ast.decls.find((decl) => decl.kind === "CBufferDecl" && decl.name === "UnityPerMaterial");
+    const end = buffer && rangeOf(buffer.last);
+    const fixes: DiagnosticFix[] = [];
+    if (file && end) {
+      const line = file.lineOf(end.start);
+      const indent = file.lineText(line).match(/^\s*/)![0];
+      const at = { line, col: 1, endLine: line, endCol: 1 };
+      fixes.push({ title: message("fix.declareScaleOffset", { name }), edits: [{ ...at, text: `${indent}    float4 ${name};\n` }] });
+    }
+    add("SL_MISSING_ST", "error", range, message("sl.missingScaleOffset", { name, texture }), fixes.length ? { fixes } : {});
+    return true;
   }
 }
 
-function span(file: SourceFile, range: Range): { line: number; col: number; endLine: number; endCol: number } {
+export function diagnosticSpan(file: SourceFile, range: Range): { line: number; col: number; endLine: number; endCol: number } {
   const a = file.positionOf(range.start);
   const b = file.positionOf(range.end);
   return { line: a.line, col: a.col, endLine: b.line, endCol: b.col };

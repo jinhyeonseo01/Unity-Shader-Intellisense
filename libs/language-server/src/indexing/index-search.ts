@@ -9,7 +9,8 @@ import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMateria
 import { unitKey, type ProjectIndex } from "./project-index";
 import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
 import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
-import { projectRename, type ProjectRenameQuery, type RenameFile } from "./project-rename";
+import { projectRename, type ProjectRename, type ProjectRenameQuery } from "./project-rename";
+import { propertyShaders } from "./project-properties";
 import { materialChain, shaderMaterials } from "./project-materials";
 import { checkVariants, type VariantQuery, type VariantReport } from "./variant-check";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
@@ -36,7 +37,7 @@ export type IndexQueryResult =
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
   | { kind: "variants"; report: VariantReport | null }
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
-  | { kind: "rename"; files: RenameFile[] | null }
+  | ({ kind: "rename" } & ProjectRename)
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
   | ({ kind: "hosts" } & IndexedHosts)
   | { kind: "references"; locations: FileLocation[]; checkedUnits: number; totalUnits: number; incomplete: boolean };
@@ -158,6 +159,10 @@ async function projectReferences(index: ProjectIndex, project: UnityProject, pla
       if (length > 0) locations.set(JSON.stringify([loc.fileId, at.line, at.col]), { fileId: loc.fileId, ...at, length });
     }
   }
+  for (const { file, sites } of propertyShaders(index, target)) for (const { name, start, declaration } of sites) {
+    const at = file.positionOf(start);
+    if (includeDeclaration || !declaration) locations.set(JSON.stringify([file.fileId, at.line, at.col]), { fileId: file.fileId, ...at, length: name.length });
+  }
   const checkedUnits = walks.filter(({ left, profiles }) => !left || (profiles.finished && profiles.complete)).length;
   return { kind: "references", locations: [...locations.values()], checkedUnits, totalUnits: walks.length,
     incomplete: unreadable || checkedUnits < walks.length };
@@ -170,7 +175,7 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
   if (query.kind === "hosts") return indexedHosts(index, query.fileId, current);
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
-  if (query.kind === "rename") return { kind: "rename", files: await projectRename(index, project, platform, query, current) };
+  if (query.kind === "rename") return { kind: "rename", ...await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);
   if (query.kind === "material") return { kind: "material", material: materialChain(index.materials, query.guid, query.fileId) };
   if (query.kind === "shaderMaterials") return { kind: "shaderMaterials", found: shaderMaterials(index.materials, query.shader) };

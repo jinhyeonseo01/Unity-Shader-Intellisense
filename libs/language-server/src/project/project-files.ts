@@ -65,6 +65,16 @@ export class ProjectFiles {
     return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
   }
 
+  /** The text on disk; null when it cannot be read or is longer than `maxBytes`. */
+  async readText(fileId: string, maxBytes: number): Promise<string | null> {
+    const file = this.pathOf(fileId);
+    try {
+      return file && (await fs.promises.stat(file)).size <= maxBytes ? await fs.promises.readFile(file, "utf8") : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** The text on disk now, for a comparison that has to finish within the change that asks for it. */
   readSourceSync(fileId: string): string | null {
     const file = this.pathOf(fileId);

@@ -72,6 +72,7 @@ import {
 } from "./protocol";
 import { projectCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
 import { includeActions } from "./features/include-actions";
+import { quickFixes } from "./features/quick-fixes";
 import { debugDump } from "./features/debug-dump";
 import { documentSymbols } from "./features/document-symbols";
 import { callEdges, callOrigin, prepareCalls, prepareRename, renameAcrossFiles } from "./features/editing";
@@ -505,7 +506,12 @@ connection.onCodeAction(({ textDocument, context: request }, token) => answerSea
   const version = documents.get(textDocument.uri)?.version;
   if (version === undefined) return [];
   const context = await built.documentContext(textDocument.uri, current);
-  return context && current() ? includeActions(built, context, textDocument.uri, version, request.diagnostics, signal, current) : [];
+  if (!context || !current()) return [];
+  const answers = await Promise.all([
+    quickFixes(context, textDocument.uri, version, request.diagnostics, current),
+    includeActions(built, context, textDocument.uri, version, request.diagnostics, signal, current),
+  ]);
+  return answers.flat();
 }));
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));

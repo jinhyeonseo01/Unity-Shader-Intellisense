@@ -37,6 +37,7 @@
     "oracle:rendering-settings": "node tools/oracle/rendering-settings-oracle.mjs",
     "oracle:material-keywords": "node tools/oracle/material-keywords-oracle.mjs",
     "oracle:material-defaults": "node tools/oracle/material-defaults-oracle.mjs",
+    "oracle:shader-properties": "node tools/oracle/shader-properties-oracle.mjs",
     "check:core-preprocess": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-core-preprocess-all.mjs",
     "review:sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-review-sample.mjs",
     "review:server-sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-server-review-sample.mjs",

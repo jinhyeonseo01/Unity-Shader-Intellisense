@@ -14,9 +14,12 @@ import type { Location } from "../preprocess/preprocessor";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseKeywordGroups, type KeywordGroup } from "../profile/build-profile";
 import type { HoverInfo, ReferenceTarget, UnitServices } from "../services/services";
+import { symbolTitle } from "../services/symbol-title";
+import { typeToString } from "../types/type";
 import { fileViewFromUnits, unitLineFilter, type FileView } from "../services/file-view";
 import { keywordNames, type KeywordName } from "../services/keyword-names";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
+import { propertySiteAt, propertySites, propertyTitle, type PropertySite } from "../shaderlab/material-properties";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { message } from "../text/message";
@@ -31,7 +34,7 @@ import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
 import {
-  branchAt, branchCondition, branchKeywords, conditionalBranches, directiveOutline, hasBody, lineIsInactive, unitPassName, withKeywords,
+  branchAt, branchCondition, branchKeywords, conditionalBranches, directiveOutline, hasBody, lineIsInactive, unitPassName, unitShader, withKeywords,
   type Branch,
 } from "./cursor-profile";
 import { directiveAt, directiveCompletions } from "./directive-completion";
@@ -39,7 +42,8 @@ import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
 import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
 import { shaderLabCompletions } from "./shaderlab-completion";
 import { callHierarchy } from "./call-hierarchy";
-import { projectRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
+import { projectRenameSelection, propertyRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
+import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
 import { hlslFolds } from "./source-structure";
 
 export type { ReferenceTarget } from "../services/services";
@@ -55,7 +59,11 @@ export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | n
 /** The keywords a shader is analyzed under. */
 export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonly string[]>;
 
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string };
+/**
+ * `linked`: the other side of a name in both Properties and HLSL, as it is
+ * declared there.
+ */
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string; linked?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**
@@ -163,19 +171,60 @@ export class LanguageService {
 
   // ---- position queries ----
 
+  /** From the declaration of a material property, the variables it sets, and back. */
   async definition(fileId: string, at: Position, profile: QueryProfile, current?: () => boolean): Promise<FileLocation[]> {
+    const property = await this.propertyAt(fileId, at);
+    if (property) return property.site.declaration ? this.propertyVariables(property, profile, current) : this.propertyEntry(property.file, property.site.name);
     const unit = await this.unitAt(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return [];
-    return this.positions(unit, unit.definition(fileId, offset));
+    const found = unit.definition(fileId, offset);
+    if (found.length === 1 && found[0].fileId === fileId && found[0].start <= offset && offset <= found[0].end) {
+      const entry = this.entryOf(unit, fileId, offset);
+      if (entry.length) return entry;
+    }
+    return this.positions(unit, found);
   }
 
   /** Every declaration of the name, also in branches the profile skips (`UnitServices.declarations`). */
   async declarations(fileId: string, at: Position, profile: QueryProfile, current?: () => boolean): Promise<FileLocation[]> {
+    const property = await this.propertyAt(fileId, at);
+    if (property) return [...this.propertyEntry(property.file, property.site.name), ...await this.propertyVariables(property, profile, current)];
     const unit = await this.unitAt(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return [];
-    return this.positions(unit, unit.declarations(fileId, offset));
+    return [...this.positions(unit, unit.declarations(fileId, offset)), ...this.entryOf(unit, fileId, offset)];
+  }
+
+  /** The name of a material property ShaderLab writes at the position. */
+  private async propertyAt(fileId: string, at: Position): Promise<{ file: SourceFile; site: PropertySite } | null> {
+    if (!fileId.endsWith(".shader")) return null;
+    await this.host.ready();
+    const file = await this.analyzer.sourceFile(fileId);
+    const site = file && propertySiteAt(parseShaderLab(file), file.offsetOf(at));
+    return site ? { file, site } : null;
+  }
+
+  private propertyEntry(file: SourceFile, name: string): FileLocation[] {
+    const found = propertySites(parseShaderLab(file)).find((site) => site.name === name && site.declaration);
+    return found ? [{ fileId: file.fileId, ...file.positionOf(found.start), length: name.length }] : [];
+  }
+
+  /** The Properties entry that sets the variable at the position. */
+  private entryOf(unit: UnitServices, fileId: string, offset: number): FileLocation[] {
+    const symbol = unit.boundNameAt(fileId, offset)?.symbol;
+    const shader = symbol && uniformNamed(unit, symbol.name) === symbol ? unitShader(unit) : null;
+    return shader ? this.propertyEntry(shader, symbol!.name) : [];
+  }
+
+  /** Where the shader's passes declare the property's variable, each place once. */
+  private async propertyVariables({ file, site }: { file: SourceFile; site: PropertySite }, profile: QueryProfile, current?: () => boolean): Promise<FileLocation[]> {
+    const found = new Map<string, FileLocation>();
+    for (const unit of await this.unitsOf(file.fileId, profile, current) ?? []) {
+      const symbol = uniformNamed(unit, site.name);
+      for (const at of symbol ? this.positions(unit, [unit.nameLocation(symbol.declToken)]) : []) found.set(JSON.stringify(at), at);
+    }
+    return [...found.values()];
   }
 
   /** References in the units that answer; `unitFiles` are the files those units read (outside them only an index can answer). */
@@ -188,12 +237,29 @@ export class LanguageService {
 
   /** Find a project search target in the cursor's active context and confirm the local results. */
   async referenceSearch(fileId: string, at: Position, profile: QueryProfile, includeDeclaration: boolean, current = () => true):
-    Promise<{ target: ReferenceTarget; locations: FileLocation[] } | null> {
+    Promise<{ target: ReferenceTarget | null; locations: FileLocation[] } | null> {
+    const property = await this.propertyAt(fileId, at);
+    if (property) {
+      const { file, site: { name } } = property;
+      const units = (await this.unitsOf(fileId, profile, current) ?? []).filter((unit) => uniformNamed(unit, name));
+      if (!current()) return null;
+      const target = units.length ? units[0].boundReferenceTarget(uniformNamed(units[0], name)!) : null;
+      if (target) return { target: { ...target, property: true }, locations: units.flatMap((unit) => this.referencesOf(unit, target, includeDeclaration)) };
+      return { target, locations: propertySites(parseShaderLab(file)).filter((site) => site.name === name && (includeDeclaration || !site.declaration))
+        .map(({ start }) => ({ fileId, ...file.positionOf(start), length: name.length })) };
+    }
     const { unit } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null || !current()) return null;
     const target = unit.referenceTargetAt(fileId, offset);
-    return target ? { target, locations: this.positions(unit, unit.confirmedReferences(target, includeDeclaration)) } : null;
+    if (!target) return null;
+    const symbol = unit.boundNameAt(fileId, offset)?.symbol;
+    return { target: symbol && uniformNamed(unit, symbol.name) === symbol ? { ...target, property: true } : target,
+      locations: this.referencesOf(unit, target, includeDeclaration) };
+  }
+
+  private referencesOf(unit: UnitServices, target: ReferenceTarget, includeDeclaration: boolean): FileLocation[] {
+    return this.positions(unit, [...unit.confirmedReferences(target, includeDeclaration), ...propertyReferences(unit, target, includeDeclaration)]);
   }
 
   async hover(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {
@@ -207,12 +273,28 @@ export class LanguageService {
       const help = name && SHADERLAB_HELP[name];
       if (name && help) return { title: name, titleTypes: [], kind: "shaderlab", type: null,
         doc: help[0], manualPage: help[1], location: null };
+      const site = propertySiteAt(doc, offset);
+      const entry = site && doc.properties.find((property) => property.name === site.name);
+      if (site) {
+        if (!entry) return null;
+        const units = await this.unitsOf(fileId, profile, current) ?? [];
+        const unit = units.find((candidate) => uniformNamed(candidate, site.name));
+        const symbol = unit && uniformNamed(unit, site.name);
+        const linked = symbol && symbolTitle(symbol.kind, symbol.name, typeToString(symbol.type), null).text;
+        const [location = null] = site.declaration ? unit ? this.positions(unit, [unit.nameLocation(symbol!.declToken)]) : [] : this.propertyEntry(file, site.name);
+        return { title: propertyTitle(file, entry), titleTypes: [], kind: "property", type: null, location, ...(linked ? { linked } : {}) };
+      }
     }
     const { unit, condition, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null || !current()) return null;
     const h = unit.hover(fileId, offset);
+    const shader = h?.kind === "variable" ? unitShader(unit) : null;
+    const symbol = shader && unit.boundNameAt(fileId, offset)?.symbol;
+    const entry = shader && symbol && uniformNamed(unit, symbol.name) === symbol
+      ? parseShaderLab(shader).properties.find(({ name }) => name === symbol.name) : undefined;
     if (h) return { ...h, location: h.location ? this.position(unit, h.location) : null,
+      ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}),
       ...(keywords?.length ? { activationKeywords: keywords } : {}) };
     return condition ? { title: condition, titleTypes: [], kind: "condition", location: null, type: null } : null;
   }
@@ -398,10 +480,12 @@ export class LanguageService {
     Promise<{ target: ProjectRenameTarget; selection: FileSpan } | null> {
     const document = this.documents.get(fileId);
     if (!document) return null;
-    const unit = await this.unitAt(fileId, at.line, profile, current);
+    const property = await this.propertyAt(fileId, at);
+    const unit = property ? (await this.unitsOf(fileId, profile, current))?.find((candidate) => uniformNamed(candidate, property.site.name))
+      : await this.unitAt(fileId, at.line, profile, current);
     const file = unit?.unit.result.files.get(fileId);
     if (!unit || !file || !current() || document !== this.documents.get(fileId)) return null;
-    const found = projectRenameSelection(unit, file, file.offsetOf(at));
+    const found = property ? propertyRenameSelection(unit, file, property.site) : projectRenameSelection(unit, file, file.offsetOf(at));
     if (!found) return null;
     const start = file.positionOf(found.selection.start);
     const end = file.positionOf(found.selection.end);
@@ -470,6 +554,7 @@ export class LanguageService {
       }
       const seen = new Set<string>();
       for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
+      addPropertyDiagnostics(units, fileId, diagnostics);
       if (fileId.toLowerCase().endsWith(".urtshader")) {
         const backend = unifiedRayTracingBackend(profile.keywords);
         const epilogue = unifiedRayTracingEpilogueId(backend);

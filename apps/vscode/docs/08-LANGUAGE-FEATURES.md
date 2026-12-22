@@ -103,7 +103,7 @@
 
 ### 4.2 ShaderLab과 프로젝트 (07 §5)
 
-`SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`(열거 값), `SL_PROPERTY_DEFAULT`(기본값 모양), `SL_PROPERTY_TYPE_MISMATCH`(Properties ↔ HLSL 타입), `SL_MISSING_ST`(`TRANSFORM_TEX`에 `_X_ST` 없음), `SL_SRP_BATCHER`(Pass 사이 `UnityPerMaterial` 다름, 버퍼 밖 머티리얼 속성), `SL_TOGGLE_KEYWORD`(토글 키워드가 어느 Pass에도 선언되지 않음), `SL_DUPLICATE_LIGHTMODE`, `SL_USEPASS_NOT_FOUND`, `SL_FALLBACK_NOT_FOUND`.
+`SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`(열거 값), `SL_PROPERTY_DEFAULT`(기본값 모양), `SL_PROPERTY_TYPE`(Properties ↔ HLSL 타입, warning), `SL_MISSING_ST`(`TRANSFORM_TEX`에 `_X_ST` 없음, error), `SL_SRP_BATCHER`(Pass 사이 `UnityPerMaterial` 다름, 버퍼 밖 머티리얼 속성. 그림은 같고 성능만 달라 info), `SL_TOGGLE_KEYWORD`(토글 키워드가 어느 Pass에도 선언되지 않음, warning), `SL_DUPLICATE_LIGHTMODE`, `SL_USEPASS_NOT_FOUND`, `SL_FALLBACK_NOT_FOUND`.
 
 ### 4.3 출처와 시점
 
@@ -144,7 +144,7 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 
 ### 5.3 리팩터링
 
-- 지역 변수와 매개변수는 현장 단위에서 분석한다. 3h는 최상위 HLSL 선언과 사용처를 프로젝트 범위에서 바꾼다. Properties와 HLSL을 함께 바꾸는 기능은 4단계 연결 검사와 함께 넣는다.
+- 지역 변수와 매개변수는 현장 단위에서 분석한다. 3h는 최상위 HLSL 선언과 사용처를 프로젝트 범위에서 바꾼다. 4g는 Properties와 HLSL을 함께 바꾸고, C# 문자열·머티리얼·애니메이션이 그 이름을 쓰면 이유를 알리고 보류한다.
 - 진입 함수는 현재 분석되는 `#pragma vertex`, `#pragma fragment` 같은 단계 지시문도 함께 바꾼다. Built-in Surface Shader 진입 함수는 표면 셰이더의 생성 Pass 분석이 필요하다.
 - Pass 이름(`Name "ForwardLit"`)을 바꾸면 `UsePass "셰이더/PASS"` 참조도 바꾸고, `UsePass` 쪽은 대문자로 쓴다(Unity가 대문자로 비교한다, 09 §2). 셰이더 이름(`Shader "…"`)을 바꾸면 `Fallback`, `UsePass`, `Dependency` 및 바인딩을 확인한 C#의 `Shader.Find` 리터럴(§11)을 함께 바꾼다.
 - `UsePass`의 셰이더 경로 부분은 셰이더 선언으로, 끝의 Pass 부분은 `Name` 선언으로 이동한다. 같은 이름이 여러 SubShader에 있으면 각 SubShader의 마지막 Pass를 후보로 보여준다. 중복 선언, 바인딩이 불확실한 간접 Pass, 새 이름의 충돌, 입력 변경, 읽기 전용 또는 공유 파일이 있으면 편집 전체를 보류한다. Unity는 지원되는 SubShader를 순서대로 검사한다. [Unity UsePass](https://docs.unity.com/en-us/engine/6000.0/manual/materials-and-shaders/shaders/reference/sl-reference/sl-sub-shader-object/sl-use-pass)

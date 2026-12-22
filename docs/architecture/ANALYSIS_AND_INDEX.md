@@ -85,6 +85,15 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 
 **진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
 
+**Properties와 HLSL**(`shaderlab/material-properties.ts`, `language-service/shader-properties.ts`): 속성과 같은 이름의 전역 변수(`static`·`groupshared` 제외)를 짝으로 본다. 규칙은 Unity 6000.7.1f1, URP 17.7.0, D3D11에서 잰 결과다(`libs/engine/tests/shader-properties.unity.json`).
+
+- 이동: Properties의 이름 → 모든 Pass의 HLSL 선언, HLSL 선언 → Properties, `Cull [_Cull]` 같은 참조 → Properties. HLSL에서 쓴 자리는 HLSL 선언으로 간다. 호버는 반대편 선언을 함께 준다(`linked`).
+- `SL_PROPERTY_TYPE`(warning): 변수가 속성 값을 받지 못한다. Float·Range·Int·Integer는 스칼라만, Color·Vector는 벡터만 받고 나머지는 0을 읽는다. 성분 수와 int·half 차이는 상관없다. 텍스처의 종류가 다르거나 숫자 속성을 텍스처로 읽으면 회색이 나온다.
+- `SL_MISSING_ST`(error): 텍스처 속성의 `_X_ST`를 쓰는데 선언이 없다. Unity도 오류로 끝난다.
+- `SL_SRP_BATCHER`(info): SRP Batcher가 그리지 못한다. 렌더 파이프라인 패키지를 include하는 Pass만 본다. 진입 함수에서 닿는 코드가 읽는 이름만 따진다: `UnityPerMaterial` 밖의 머티리얼 값, 버퍼 안에 있지만 Properties에 없는 이름, 같은 SubShader의 Pass마다 크기(16바이트 단위)나 자리가 다른 버퍼. 멤버의 순서만 다르거나 half와 float가 섞인 것은 Unity도 받아들인다. 그림은 그대로이고 묶어 그리기만 안 되므로 심각도는 정보다.
+- `SL_TOGGLE_KEYWORD`(warning): `[Toggle]`·`[KeywordEnum]`이 켜는 키워드를 어느 Pass도 선언하지 않는다. HLSL이나 렌더 상태가 그 숫자를 읽으면, `UsePass`가 있거나 include를 다 찾지 못했으면 말하지 않는다.
+- 보지 않는 것: 지금 키워드로 꺼진 코드의 버퍼 멤버(저장할 때의 변형 검사는 `.shader`의 Pass 하나씩이라 Pass 사이 비교가 없다), `UsePass`로 빌린 Pass의 버퍼.
+
 ## 3. 키워드 프로파일
 
 프로파일 = **선택한 키워드 + 분석 문맥(호스트 `.shader`·Pass)**. 프로파일과 출처(색인 또는 분석)의 규칙은 `language-service/profile.ts` `resolveProfile()` 한 곳에 있다: 색인은 패키지 파일마다 한 프로파일(키워드 없음, 색인 문맥)만 담으므로, 질의의 프로파일이 정확히 그것일 때만 색인이 답한다. 사이트에서는 `bootstrap/index-v6-bridge.ts` `resolveProfile()`이 색인 unit의 문맥을 읽어 이 규칙을 부른다.
@@ -132,7 +141,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 | `pnpm check:unity-defines` | 주입 define 표 |
 | `pnpm check:index` | 생성된 색인의 형식과 불변식 |
 | `pnpm check:file-view --profiles` | 색인 뷰와 런타임 뷰가 같은지(프로파일마다) |
-| `pnpm test:core` | 코어 단위·골든 테스트. ShaderLab 오라클(`tools/checks/oracle/shaderlab/oracle.json`)과 파서 대조도 여기 있다: 패키지 `.shader` 93개와 `probes/`의 셰이더마다 Shader 이름, Properties(타입, flag·attribute, 기본값, 범위), SubShader 태그·LOD, Pass 이름·`LightMode`. Unity는 Fallback 사슬의 SubShader를 자기 것 뒤에 붙여 세고, 태그 값은 대소문자를 가리지 않는 이름이라 처음 본 철자로 돌려준다 |
+| `pnpm test:core` | 코어 단위·골든 테스트. ShaderLab 오라클(`tools/checks/oracle/shaderlab/oracle.json`)과 파서 대조도 여기 있다: 패키지 `.shader` 93개와 `probes/`의 셰이더마다 Shader 이름, Properties(타입, flag·attribute, 기본값, 범위), SubShader 태그·LOD, Pass 이름·`LightMode`. Unity는 Fallback 사슬의 SubShader를 자기 것 뒤에 붙여 세고, 태그 값은 대소문자를 가리지 않는 이름이라 처음 본 철자로 돌려준다. Properties와 HLSL의 진단도 Unity가 그린 색과 SRP Batcher 판정에 대조한다(`shader-properties.unity.json`) |
 
 색인 생성기도 검사다. 패키지 Pass 단위는 Unity가 컴파일하는 코드라서, 거기의 파스 오류와 `HLSL_*` error 진단은 분석기의 빈틈이고 생성이 실패한다. 혼자 분석하는 헤더는 이름을 정의하는 include가 없을 수 있어 파스 오류를 경고로만 센다(`--parse-errors`가 자리를 나열한다).
 

@@ -121,6 +121,7 @@ export function createMonacoProviderRegistry(
               contents: [
                 ...(activation.length ? [{ value: activation.map((keyword) => `\`+${keyword}\``).join(" ") }] : []),
                 code([indexedHover]),
+                ...(indexedHover.linked ? [code([{ title: indexedHover.linked }])] : []),
                 ...(indexedHover.doc ? [{ value: commentMarkdown(indexedHover.doc) }] : []),
                 ...(indexedHover.kind === "condition" ? [] : [indexedHover.location && !activation.length
                   ? {
