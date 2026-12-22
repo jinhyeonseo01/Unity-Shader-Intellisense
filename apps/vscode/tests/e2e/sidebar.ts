@@ -1,13 +1,14 @@
 // The sidebar as the extension draws it, for the tests that use it.
 import * as vscode from "vscode";
 import type { MaterialSlot, PreviewChange } from "@clerin/shader-language-server/protocol";
+import type { FilesView, ShownNode } from "../../src/files-view";
 import type { PageMessage } from "../../src/page";
 import type { ShownStatus } from "../../src/status-items";
 import { activateExtension, projectFile, writeText } from "./extension";
 import { waitFor } from "./harness";
 
 type Shown = { visible: boolean; html: string; description: string };
-export type Sidebar = { shader: Shown; resources: Shown & { requests: number } };
+export type Sidebar = { files: ReturnType<FilesView["shown"]>; shader: Shown; resources: Shown & { requests: number } };
 
 /** What the sidebar shows, after what a control of its shader view sends if one is given. */
 export const sidebar = (message?: PageMessage) => vscode.commands.executeCommand<Sidebar>("unityShader.sidebar", message);
@@ -58,6 +59,11 @@ export const projectOf = ({ shader: { html } }: Sidebar, root: string) =>
 
 export const waitForSidebar = (accept: (shown: Sidebar) => boolean, what: string) => waitFor(sidebar, accept, what);
 export const openSidebar = () => vscode.commands.executeCommand("unityShader.shader.focus");
+export const openFiles = () => vscode.commands.executeCommand("unityShader.files.focus");
+
+/** What the file tree has below the labels on the way to a node; undefined without that node. */
+export const childrenOf = ({ files }: Sidebar, ...at: string[]): ShownNode[] | undefined =>
+  at.reduce<ShownNode[] | undefined>((nodes, name) => nodes?.find(({ label }) => label === name)?.children, files.nodes);
 
 export const SHADER_ID = "Assets/Sidebar/Sidebar.shader";
 export const sidebarFile = (name: string) => projectFile("Assets", "Sidebar", name);

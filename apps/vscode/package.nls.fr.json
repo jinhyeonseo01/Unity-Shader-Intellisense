@@ -35,6 +35,11 @@
   "unityShader.showVariantReport.title": "Afficher le rapport des variantes",
   "unityShader.pickUnityVersion.title": "Choisir la version d'Unity du dossier de shaders",
   "unityShader.retryIndex.title": "Relancer l'indexation",
+  "unityShader.files.openToSide.title": "Ouvrir sur le côté",
+  "unityShader.files.copyIncludePath.title": "Copier le chemin d'include",
+  "unityShader.files.reveal.title": "Afficher dans le gestionnaire de fichiers du système",
+  "unityShader.views.files": "Fichiers",
+  "unityShader.views.files.welcome": "Ouvrez le dossier d'un projet Unity pour lister ses fichiers de shader.\n[Ouvrir un dossier](command:vscode.openFolder)",
   "unityShader.views.shader": "Shader",
   "unityShader.views.resources": "Index et ressources"
 }

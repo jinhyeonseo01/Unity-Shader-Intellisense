@@ -294,5 +294,11 @@
   "one at a time": "solo una a la vez",
   "in use": "en uso",
   "{0} on": "{0} activas",
-  "{0}, changed": "{0}, cambiado"
+  "{0}, changed": "{0}, cambiado",
+  "could not be read": "no se pudo leer",
+  "read-only": "solo lectura",
+  "the editor's copy": "copia del editor",
+  "outside the project": "fuera del proyecto",
+  "The project has no shader files.": "El proyecto no tiene archivos de shader.",
+  "Only the files of a Unity project are listed here.": "Aquí solo se listan los archivos de un proyecto de Unity."
 }

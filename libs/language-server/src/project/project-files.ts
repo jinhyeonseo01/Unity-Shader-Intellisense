@@ -103,13 +103,22 @@ export class ProjectFiles {
     }
   }
 
-  /** Shader sources under Unity's resolved roots, in logical path order. */
-  async sourceFileIds(current: () => boolean, strict = false, accepts = isSourceFile): Promise<string[]> {
+  /**
+   * Shader sources under Unity's resolved roots, in logical path order. With
+   * `strict` a folder that cannot be read is an error, or is added to
+   * `unreadable` if that is given.
+   */
+  async sourceFileIds(current: () => boolean, strict = false, accepts = isSourceFile, unreadable?: string[]): Promise<string[]> {
     const pending = this.roots.map(({ id }) => id);
     const files: string[] = [];
     while (pending.length && current()) {
       const directory = pending.pop()!;
-      for (const entry of await this.listDirectory(directory, strict)) {
+      const entries = await this.listDirectory(directory, strict).catch((error: unknown) => {
+        if (!unreadable) throw error;
+        unreadable.push(directory);
+        return [];
+      });
+      for (const entry of entries) {
         const id = `${directory}/${entry.name}`;
         if (entry.directory) pending.push(id);
         else if (accepts(id)) files.push(id);

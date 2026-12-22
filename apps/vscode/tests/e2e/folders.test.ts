@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import type { UnityProject } from "@clerin/shader-language-server/protocol";
 import { activateExtension, workspaceFolder } from "./extension";
 import { test, waitFor } from "./harness";
-import { changePreview, fieldOf, fileOf, openShader, openSidebar, projectOf, SHADER_ID, statusItems, statusOf, tabOf, waitForSidebar } from "./sidebar";
+import { changePreview, childrenOf, fieldOf, fileOf, openFiles, openShader, openSidebar, projectOf, SHADER_ID, statusItems, statusOf, tabOf, waitForSidebar } from "./sidebar";
 
 if (process.env.UNITY_SHADER_E2E_WINDOW === "folders") {
   const loose = () => vscode.workspace.workspaceFolders![1].uri;
@@ -26,6 +26,14 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "folders") {
     const [definition] = await vscode.commands.executeCommand<vscode.Location[]>("vscode.executeDefinitionProvider",
       document.uri, document.positionAt(document.getText().indexOf("FromUrp") + 1));
     assert.ok(definition.uri.path.endsWith("/ShaderLibrary/Core.hlsl"));
+  });
+
+  test("the file tree lists the project without an index, and names the folder only", async () => {
+    await activateExtension();
+    await openFiles();
+    const { files } = await waitForSidebar((shown) => childrenOf(shown, "basic", "Packages") !== undefined, "the project is listed");
+    assert.deepEqual(files.nodes.map(({ label, description, children }) => [label, description, children!.length > 0]),
+      [["basic", undefined, true], ["loose", "folder outside a Unity project", false]]);
   });
 
   test("its version and preview do not reach the project in the same window", async () => {

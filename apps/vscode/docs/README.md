@@ -4,7 +4,7 @@
 
 - 2단계를 완료했다. ShaderLab 편집, 이름 바꾸기·접기·호출 계층, `.urtshader`의 두 백엔드와 `.raytrace`의 DXR 분석이 들어 있다. [로드맵 §2](11-ROADMAP.md#2-타이핑-경험), [2단계 통합 검토](../../../docs/reviews/stage-2-integration-2026-12-20.md), [현재 확장 구조](../../../docs/architecture/VSCODE_EXTENSION.md)를 참고한다.
 - 3단계에서 프로젝트 증분 색인과 검색, 닫힌 셰이더의 호스트 자동 선택, 미포함 심볼 완성, 파일 간 이름 변경, 셰이더·Pass 이름 표와 머티리얼 색인과 첫 색인·복구 진행 표시를 완료했다. [3단계 통합 검토](../../../docs/reviews/stage-3-integration.md)
-- 4단계에서 미리보기와 변형 진단·보고서, 머티리얼 칸, 단독 모드를 완료했다. 다음은 5단계 Unity 연결이다. 공개는 6단계 뒤 한 번 한다. [5단계 세부 계획](15-STAGE-5-UNITY-BRIDGE.md)
+- 4단계에서 미리보기와 변형 진단·보고서, 머티리얼 칸, 단독 모드, 사이드바의 파일 탐색기를 완료했다. 다음은 5단계 Unity 연결이다. 공개는 6단계 뒤 한 번 한다. [5단계 세부 계획](15-STAGE-5-UNITY-BRIDGE.md)
 - 지원하는 Unity는 6000.7과 그 뒤 버전이다(01 §5).
 - 문서에서 "사이트 저장소"는 이 저장소를 말한다. 이 폴더 안의 문서끼리는 상대 링크로 잇는다.
 
@@ -25,7 +25,7 @@
 | [docs/08-LANGUAGE-FEATURES.md](08-LANGUAGE-FEATURES.md) | LSP 기능 대응, 자동 완성 문맥, include 자동 추가, 진단 목록, 코드 액션, 정의와 선언, 호버, 편집기 안 키워드 표시, 비활성 흐리게, C# 문자열의 셰이더 이름·키워드 |
 | [docs/09-PROJECT-INDEX.md](09-PROJECT-INDEX.md) | 프로젝트 색인 생성·갱신, 참조 후보 검증, 버퍼 우선순위와 복구 |
 | [docs/10-UI.md](10-UI.md) | 작업별 화면 배치, 심볼·그래프·보고서의 연속 탐색과 복귀, 단계별 [사용성 검증](10-UI.md#8-사용성-검증) |
-| [docs/11-ROADMAP.md](11-ROADMAP.md) | [공개 순서](11-ROADMAP.md#공개-순서)와 4a~4k 미리보기·변형, 5a~5f Unity 연결, 6a~6g 시각화·배포의 완료 기준 |
+| [docs/11-ROADMAP.md](11-ROADMAP.md) | [공개 순서](11-ROADMAP.md#공개-순서)와 4a~4l 미리보기·변형·파일 탐색기, 5a~5f Unity 연결, 6a~6g 시각화·배포의 완료 기준 |
 | [docs/12-RISKS-AND-OPEN-QUESTIONS.md](12-RISKS-AND-OPEN-QUESTIONS.md) | 정한 것, 정할 것(전역 키워드·세션 만료·배포), 위험, 확인 필요 목록 |
 | [docs/13-REPO-LAYOUT.md](13-REPO-LAYOUT.md) | 저장소 구조: 한 저장소 안의 패키지, 경계 규칙, 검사, 사이트·확장 배포 |
 | [docs/14-STAGE-4-MATERIAL-CONTEXT.md](14-STAGE-4-MATERIAL-CONTEXT.md) | 4a 프로젝트 머티리얼 키워드의 Unity 오라클과 서버 조회 |

@@ -12,6 +12,7 @@ import "./diagnostics.test";
 import "./status-items.test";
 import "./grammar.test";
 import "./sidebar.test";
+import "./files-view.test";
 import "./editor-keywords.test";
 import "./variant-checks.test";
 

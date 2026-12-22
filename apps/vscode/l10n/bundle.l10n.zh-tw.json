@@ -294,5 +294,11 @@
   "one at a time": "只能選一個",
   "in use": "使用中",
   "{0} on": "{0} 個開啟",
-  "{0}, changed": "{0}，已修改"
+  "{0}, changed": "{0}，已修改",
+  "could not be read": "無法讀取",
+  "read-only": "唯讀",
+  "the editor's copy": "編輯器中的複本",
+  "outside the project": "專案之外",
+  "The project has no shader files.": "專案中沒有著色器檔案。",
+  "Only the files of a Unity project are listed here.": "這裡只列出 Unity 專案的檔案。"
 }

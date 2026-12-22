@@ -82,6 +82,8 @@ interface LanguageService {
 | `unityShader/documentAnalysis` | 요청 | 열린 문서의 분석이 읽은 것: 파일 ID, 읽은 파일, 찾지 못한 include. e2e 시험이 명령 `unityShader.documentAnalysis`로 묻는다. `unityShader/debugDump`에도 들어간다 |
 | `unityShader/projects` | 요청 | 인식한 Unity 프로젝트들: 루트, 에디터 버전, 에디터 경로, 해석한 패키지와 경로·읽기 전용 여부. e2e 시험은 명령 팔레트에 없는 명령 `unityShader.projects`로 묻는다 |
 | `unityShader/projectIndex` | 요청 | 절대 프로젝트 루트 하나의 현재 색인을 생성하거나 갱신해 파일 ID, 단위 수, 읽을 수 없었던 파일을 반환한다. VS Code 통합 시험은 같은 이름의 내부 명령으로 호출한다 |
+| `unityShader/shaderFiles` | 요청 | 프로젝트마다 셰이더 파일 ID와 그것이 든 최상위 폴더(종류, 디스크 경로, 패키지 버전, 읽기 전용 여부), 읽지 못한 폴더. 색인을 시작하거나 기다리지 않는다 |
+| `unityShader/shaderFilesChanged` | 알림 | 셰이더 파일의 생성·삭제나 패키지 변경으로 위 목록이 바뀐 프로젝트 |
 | `unityShader/context` | 요청 | 파일의 호스트·Pass와 후보, 환경·머티리얼·키워드별 기준값·적용값·출처·미확정 사유, 적용 중인 미리보기 수 |
 | `unityShader/environment` | 요청 | 렌더링 환경 폼에 그릴 항목과 기준값·적용값·미리보기 범위, 고를 수 있는 플랫폼과 품질 레벨 |
 | `unityShader/hostChoices` | 요청 | 헤더를 include하는 Pass 목록과 지금 쓰는 Pass |

@@ -294,5 +294,11 @@
   "one at a time": "только одно",
   "in use": "используется",
   "{0} on": "вкл.: {0}",
-  "{0}, changed": "{0}, изменено"
+  "{0}, changed": "{0}, изменено",
+  "could not be read": "не удалось прочитать",
+  "read-only": "только чтение",
+  "the editor's copy": "копия из редактора",
+  "outside the project": "вне проекта",
+  "The project has no shader files.": "В проекте нет файлов шейдеров.",
+  "Only the files of a Unity project are listed here.": "Здесь перечислены только файлы проекта Unity."
 }

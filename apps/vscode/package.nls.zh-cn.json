@@ -35,6 +35,11 @@
   "unityShader.showVariantReport.title": "显示变体报告",
   "unityShader.pickUnityVersion.title": "选择着色器文件夹的 Unity 版本",
   "unityShader.retryIndex.title": "重试索引",
+  "unityShader.files.openToSide.title": "在侧边打开",
+  "unityShader.files.copyIncludePath.title": "复制 include 路径",
+  "unityShader.files.reveal.title": "在系统的文件管理器中显示",
+  "unityShader.views.files": "文件",
+  "unityShader.views.files.welcome": "打开 Unity 项目的文件夹，即可列出其着色器文件。\n[打开文件夹](command:vscode.openFolder)",
   "unityShader.views.shader": "着色器",
   "unityShader.views.resources": "索引和资源"
 }

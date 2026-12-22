@@ -294,5 +294,11 @@
   "one at a time": "하나만 선택",
   "in use": "사용 중",
   "{0} on": "{0}개 켜짐",
-  "{0}, changed": "{0} · 수정됨"
+  "{0}, changed": "{0} · 수정됨",
+  "could not be read": "읽지 못함",
+  "read-only": "읽기 전용",
+  "the editor's copy": "에디터의 사본",
+  "outside the project": "프로젝트 밖",
+  "The project has no shader files.": "프로젝트에 셰이더 파일이 없습니다.",
+  "Only the files of a Unity project are listed here.": "여기에는 Unity 프로젝트의 파일만 나옵니다."
 }

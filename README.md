@@ -211,7 +211,7 @@ Members (`light.`), types, semantics, `#pragma`, include paths, ShaderLab blocks
 
 ### Explore, and connect to Unity
 
-- **Explore**: a variant report (how many variants each pass compiles, and which keyword groups make them), checks between ShaderLab properties and HLSL variables, keyword and property names in C# strings, a standalone mode for folders that are not Unity projects, the include graph and the shader library, a symbol explorer that also searches descriptions, and the preprocessed output of a pass.
+- **Explore**: a variant report (how many variants each pass compiles, and which keyword groups make them), checks between ShaderLab properties and HLSL variables, keyword and property names in C# strings, a standalone mode for folders that are not Unity projects, a file view with only the shaders of the project and its packages, the include graph, a symbol explorer that also searches descriptions, and the preprocessed output of a pass.
 - **Connect**: the Unity bridge, an optional editor package that sends what only the Unity editor knows (global keywords set at runtime, the material you selected, the real compile errors), presets shared with your team, and the language server on npm for Neovim, Zed, Helix and other LSP editors.
 
 <details>

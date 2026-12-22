@@ -35,6 +35,11 @@
   "unityShader.showVariantReport.title": "변형 보고서 보기",
   "unityShader.pickUnityVersion.title": "셰이더 폴더의 Unity 버전 고르기",
   "unityShader.retryIndex.title": "색인 다시 시도",
+  "unityShader.files.openToSide.title": "옆에서 열기",
+  "unityShader.files.copyIncludePath.title": "include 경로 복사",
+  "unityShader.files.reveal.title": "시스템 파일 관리자에서 보기",
+  "unityShader.views.files": "파일",
+  "unityShader.views.files.welcome": "Unity 프로젝트 폴더를 열면 셰이더 파일의 목록이 나옵니다.\n[폴더 열기](command:vscode.openFolder)",
   "unityShader.views.shader": "셰이더",
   "unityShader.views.resources": "색인과 리소스"
 }

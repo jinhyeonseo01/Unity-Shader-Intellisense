@@ -14,6 +14,7 @@ import {
   PROJECTS_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
+  SHADER_FILES_NOTIFICATION,
   VARIANT_CHECK_NOTIFICATION,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -33,6 +34,7 @@ import {
 } from "@clerin/shader-language-server/protocol";
 import { EditorKeywords } from "./editor-keywords";
 import { FileViews } from "./file-views";
+import { FilesView } from "./files-view";
 import { dimInactiveCode, dimsInactiveCode, InactiveCode } from "./inactive-code";
 import { KeywordNames } from "./keyword-names";
 import type { PageMessage } from "./page";
@@ -83,6 +85,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       indexStatus: true,
       searchScope: true,
       variantChecks: true,
+      shaderFiles: true,
       preview: preview.state,
     } satisfies ServerInitialization),
   };
@@ -94,6 +97,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const model = new ContextModel(languageClient, SHADER_DOCUMENTS);
   const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
   const shaderPanel = new ShaderPanel(languageClient, model, preview, context.workspaceState);
+  const filesView = new FilesView(languageClient);
   const resourcesView = new ResourcesView(languageClient, model);
   const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
   context.subscriptions.push(
@@ -104,6 +108,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     preview,
     model,
     statusItems,
+    filesView,
     shaderPanel,
     resourcesView,
     variantReports,
@@ -111,12 +116,14 @@ export async function activate(context: ExtensionContext): Promise<void> {
     languageClient.onDidChangeState(({ newState }) => {
       if (newState === State.Stopped) {
         model.clear();
+        filesView.stopped();
         resourcesView.clear();
         variantReports.clear();
       } else if (newState === State.Running) {
         preview.restarted();
         model.readProjects();
         model.refresh();
+        filesView.started();
       }
     }),
     // A method has one handler: it hands each view to all.
@@ -124,6 +131,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       fileViews.set(view);
       model.viewed(view.uri, view.version);
     }),
+    languageClient.onNotification(SHADER_FILES_NOTIFICATION, () => filesView.refresh()),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
     languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
       model.variantChecked(check);
@@ -162,7 +170,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
     commands.registerCommand("unityShader.sidebar", (message?: PageMessage) => {
       if (message) shaderPanel.received(message);
-      return { shader: shaderPanel.shown(), resources: { ...resourcesView.shown(), requests: resourcesView.requests } };
+      return { files: filesView.shown(), shader: shaderPanel.shown(), resources: { ...resourcesView.shown(), requests: resourcesView.requests } };
     }),
   );
   await languageClient.start();

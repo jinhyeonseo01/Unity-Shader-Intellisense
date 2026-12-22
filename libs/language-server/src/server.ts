@@ -45,6 +45,8 @@ import {
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
   SET_PREVIEW_REQUEST,
+  SHADER_FILES_NOTIFICATION,
+  SHADER_FILES_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
   VARIANT_CHECK_NOTIFICATION,
@@ -72,6 +74,7 @@ import {
   type SetPreviewParams,
   type SetPreviewResult,
   type ShaderContext,
+  type ShaderFileList,
   type SkippedBranch,
   type SkippedBranchesParams,
   type SkippedBranchParams,
@@ -102,6 +105,7 @@ import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
+import { shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
@@ -126,6 +130,7 @@ let reportsSearchScope = false;
 let analysisGeneration = 0;
 let reportsPreview = false;
 let reportsVariantChecks = false;
+let reportsShaderFiles = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
 // It outlives the analyses: reading the projects again keeps what the user previews.
@@ -275,7 +280,12 @@ function projectsChanged(): void {
   for (const projectRoot of reportedRoots) reportIndexStatus({ projectRoot, state: "off", done: 0, total: null });
   views?.projectsChanged();
   variantChecks.contextChanged(null);
+  shaderFilesChanged();
   startBackgroundIndex();
+}
+
+function shaderFilesChanged(): void {
+  if (reportsShaderFiles) void connection.sendNotification(SHADER_FILES_NOTIFICATION);
 }
 
 // Whether a project as last read took its rendering environment from one of
@@ -352,6 +362,7 @@ connection.onInitialize((params) => {
   reportsIndexStatus = initialization?.indexStatus === true;
   reportsPreview = initialization?.preview !== undefined;
   reportsVariantChecks = initialization?.variantChecks === true;
+  reportsShaderFiles = initialization?.shaderFiles === true;
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -424,6 +435,8 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
     projectsChanged();
     return;
   }
+  // Open documents too: a file can be deleted while the editor shows it.
+  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
   if (sources.length) whenAnalyzed((built) => {
     sources.forEach((change) => built.fileChanged(change.uri));
@@ -568,6 +581,8 @@ connection.languages.callHierarchy.onOutgoingCalls(async ({ item }, token) =>
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
+connection.onRequest(SHADER_FILES_REQUEST, async (): Promise<ShaderFileList[]> =>
+  Promise.all((await currentProjects()).map((project) => shaderFiles(project, process.platform))));
 connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, token) =>
   answerSearch(token, (built, signal, current) => projectMaterial(built, params, signal, current)));
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
