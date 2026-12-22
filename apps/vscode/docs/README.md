@@ -25,11 +25,11 @@
 | [docs/08-LANGUAGE-FEATURES.md](08-LANGUAGE-FEATURES.md) | LSP 기능 대응, 자동 완성 문맥, include 자동 추가, 진단 목록, 코드 액션, 정의와 선언, 호버, 편집기 안 키워드 표시, 비활성 흐리게, C# 문자열의 셰이더 이름·키워드 |
 | [docs/09-PROJECT-INDEX.md](09-PROJECT-INDEX.md) | 프로젝트 색인 생성·갱신, 참조 후보 검증, 버퍼 우선순위와 복구 |
 | [docs/10-UI.md](10-UI.md) | 작업별 화면 배치, 심볼·그래프·보고서의 연속 탐색과 복귀, 단계별 [사용성 검증](10-UI.md#8-사용성-검증) |
-| [docs/11-ROADMAP.md](11-ROADMAP.md) | [공개 순서](11-ROADMAP.md#공개-순서)와 4a~4l 미리보기·변형·파일 탐색기, 5a~5f Unity 연결, 6a~6g 시각화·배포의 완료 기준 |
+| [docs/11-ROADMAP.md](11-ROADMAP.md) | [공개 순서](11-ROADMAP.md#공개-순서)와 4a~4l 미리보기·변형·파일 탐색기, 5a~5g Unity 연결, 6a~6g 시각화·배포의 완료 기준 |
 | [docs/12-RISKS-AND-OPEN-QUESTIONS.md](12-RISKS-AND-OPEN-QUESTIONS.md) | 정한 것, 정할 것(전역 키워드·세션 만료·배포), 위험, 확인 필요 목록 |
 | [docs/13-REPO-LAYOUT.md](13-REPO-LAYOUT.md) | 저장소 구조: 한 저장소 안의 패키지, 경계 규칙, 검사, 사이트·확장 배포 |
 | [docs/14-STAGE-4-MATERIAL-CONTEXT.md](14-STAGE-4-MATERIAL-CONTEXT.md) | 4a 프로젝트 머티리얼 키워드의 Unity 오라클과 서버 조회 |
-| [docs/15-STAGE-5-UNITY-BRIDGE.md](15-STAGE-5-UNITY-BRIDGE.md) | 5단계 세부 계획: 브리지의 역할, 잴 것, 파일 형식 초안, 작업별 단계 |
+| [docs/15-STAGE-5-UNITY-BRIDGE.md](15-STAGE-5-UNITY-BRIDGE.md) | 5단계 세부 계획: 브리지의 역할, 셰이더 열기, 저장하지 않은 변경의 동기화, 잴 것, 파일 형식 초안, 작업별 단계 |
 
 처음 읽는다면 01 → 03 → 11 순서로 본다. 구현된 동작은 [현재 확장 구조](../../../docs/architecture/VSCODE_EXTENSION.md), 작업 순서와 완료 기준은 [로드맵](11-ROADMAP.md), 결정과 미해결 위험은 [12](12-RISKS-AND-OPEN-QUESTIONS.md)에 둔다. 색인을 다룰 때는 [09 §5~6](09-PROJECT-INDEX.md#5-참조의-정확도)과 [08 §5.3](08-LANGUAGE-FEATURES.md#53-리팩터링)을 함께 본다.
 

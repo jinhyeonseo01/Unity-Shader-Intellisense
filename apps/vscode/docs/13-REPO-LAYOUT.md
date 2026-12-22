@@ -100,7 +100,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 - `main`에 태그 `vscode-vX.Y.Z`를 붙이고, 로컬에서 VS Code Marketplace(`@vscode/vsce`)와 Open VSX(`ovsx`, VSCodium·Cursor 등)에 같은 VSIX를 낸다(12 §1 D10, D11). `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
 - 확장은 esbuild로 번들한 뒤 `vsce package --no-dependencies`로 묶는다. pnpm workspace의 `node_modules`를 VSIX에 넣지 않기 위해서다. 하위 폴더의 README 상대 링크가 Marketplace에서 맞는 주소로 바뀌는지는 **확인 필요**(`vsce`의 `--baseContentUrl`).
 - 언어 서버는 VSIX에 묶는다. 독립 실행 패키지는 6e에서 npm에 낸다. Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 6e의 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
-- **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
+- **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 이 저장소가 커서 첫 설치가 느릴 수 있다. 6f의 후보 확인에서 시간을 재고, 너무 느리면 브리지만 담은 저장소나 OpenUPM을 처음부터 쓴다. 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
 - **README의 🚧**: 저장소 README(영어와 번역 3개)는 확장이 나온 것처럼 쓰여 있다. 첫 출시 때 🚧 표시(설치 링크, 확장 ID, 최소 VS Code 버전, 스크린샷과 애니메이션, 설정·명령 이름, 확장 개발 명령)를 채우고, "in development" 배지를 Marketplace·Open VSX 배지로 바꾼다. 바뀐 계획이 있으면 README도 같이 고친다.
