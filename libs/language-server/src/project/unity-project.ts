@@ -8,6 +8,7 @@ import { isFile, isFolder, readText } from "./files";
 import { readProjectRendering } from "./rendering-settings";
 import { findUnityEditor, type Host } from "./unity-editor";
 import { readPackages } from "./unity-packages";
+import { pathKey } from "./path-key";
 
 /**
  * A Unity project folder holds these three. Solution and project files are no
@@ -38,7 +39,7 @@ export function findUnityProjects(workspaceFolders: string[]): string[] {
   for (const folder of workspaceFolders) {
     const enclosing = enclosingProject(path.resolve(folder));
     for (const root of enclosing ? [enclosing] : projectsBelow(path.resolve(folder), SEARCH_DEPTH)) {
-      projects.set(process.platform === "win32" ? root.toLowerCase() : root, root);
+      projects.set(pathKey(root), root);
     }
   }
   return [...projects.values()];

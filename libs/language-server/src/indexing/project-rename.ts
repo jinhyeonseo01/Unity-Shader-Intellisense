@@ -8,6 +8,7 @@ import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
 import type { UnityProject } from "../protocol";
+import { pathKey } from "../project/path-key";
 import type { ProjectIndex, ProjectIndexUnit } from "./project-index";
 import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 
@@ -116,8 +117,7 @@ export async function projectRename(index: ProjectIndex, project: UnityProject, 
     const address = files.pathOf(id);
     if (!address) return null;
     // Editing one logical alias would also alter consumers of the other.
-    const canonical = await realpath(address);
-    const key = platform === "win32" ? canonical.toLowerCase() : canonical;
+    const key = pathKey(await realpath(address), platform);
     if (physical.has(key)) return null;
     physical.add(key);
   }

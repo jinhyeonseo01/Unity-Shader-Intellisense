@@ -49,6 +49,7 @@
     "check:file-view": "node --max-old-space-size=8192 --import ./tools/_lib/ts-register.mjs tools/checks/check-file-view.mjs",
     "check:keywords": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-keyword-presets.mjs",
     "check:unity-defines": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-unity-defines.mjs",
+    "check:server-environment": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-oracle.mjs --adapter server --oracle tools/checks/oracle/preprocess/environment-oracle.json --filter stage=fragment --sources tools/oracle/unity-project/Library/PackageCache --thresholds environmentOracle",
     "check:server-latency": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-server-latency.mjs",
     "check:perf-core": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-perf-core.mjs",
     "verify": "node tools/verify.mjs",

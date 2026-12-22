@@ -287,20 +287,27 @@ function whenAnalyzed(change: (built: ProjectAnalyses) => void): void {
   analyses?.then(change, () => undefined);
 }
 
+// Answers from the analyses as they are when asked; a change meanwhile makes the answer obsolete.
+function whileCurrent<R>(token: CancellationToken, answer: (built: ProjectAnalyses<ProjectIndexSummary>, current: () => boolean) => Promise<R>): Promise<R> {
+  const generation = analysisGeneration;
+  return answerDocumentRequest(token, () => analysisGeneration === generation, async (current) => answer(await currentAnalyses(), current));
+}
+
 // A question about an open document, answered where it is analyzed; `none`
 // for a document in no Unity project. Edits reach the analyses before a
 // question that follows them: both wait on the same promise, in order.
-function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(answer: (context: DocumentContext, params: P, current: () => boolean) => Promise<R>, none: R) {
-  return (params: P, token: CancellationToken): Promise<R> => {
-    const generation = analysisGeneration;
-    return answerDocumentRequest(token, () => analysisGeneration === generation, async (current) => {
-      const built = await currentAnalyses();
-      if (!current()) return none;
-      const context = await built.documentContext(params.textDocument.uri, current);
-      return context && current() ? answer(context, params, current) : none;
-    });
-  };
+function whereAnalyzed<R>(uri: string, token: CancellationToken, answer: (context: DocumentContext, current: () => boolean) => Promise<R>, none: R): Promise<R> {
+  return whileCurrent(token, async (built, current) => {
+    if (!current()) return none;
+    const context = await built.documentContext(uri, current);
+    return context && current() ? answer(context, current) : none;
+  });
 }
+
+const aboutDocument = <P extends { textDocument: TextDocumentIdentifier }, R>(
+  answer: (context: DocumentContext, params: P, current: () => boolean) => Promise<R>, none: R,
+) => (params: P, token: CancellationToken): Promise<R> =>
+  whereAnalyzed(params.textDocument.uri, token, (context, current) => answer(context, params, current), none);
 
 function reportSearchScope(scope: SearchScope): void {
   if (reportsSearchScope) {
@@ -314,12 +321,10 @@ function reportSearchScope(scope: SearchScope): void {
 async function answerSearch<R>(token: CancellationToken,
   answer: (built: ProjectAnalyses, signal: AbortSignal, current: () => boolean) => Promise<R>,
 ): Promise<R> {
-  const generation = analysisGeneration;
   const cancel = new AbortController();
   const subscription = token.onCancellationRequested(() => cancel.abort());
   try {
-    return await answerDocumentRequest(token, () => analysisGeneration === generation,
-      async (current) => answer(await currentAnalyses(), cancel.signal, current));
+    return await whileCurrent(token, (built, current) => answer(built, cancel.signal, current));
   } finally {
     cancel.abort();
     subscription.dispose();
@@ -425,7 +430,7 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
     if (isSourceFile(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
   }
 });
-// Either setting: the projects are read again, and every view is sent again.
+// Whichever setting changed: the projects are read again, and every view is sent again.
 connection.onDidChangeConfiguration(projectsChanged);
 
 // Whether a document has the text of its file: opening or closing it then changes nothing that was read.
@@ -536,8 +541,8 @@ connection.languages.callHierarchy.onPrepare(aboutDocument((context, { textDocum
 function callsFor(item: CallHierarchyItem, token: CancellationToken, direction: "incoming" | "outgoing") {
   const origin = callOrigin(item);
   if (!origin) return Promise.resolve([]);
-  return aboutDocument((context, _params, current) => documents.get(origin.uri)?.version === origin.version
-    ? callEdges(context, origin, item, direction, current) : Promise.resolve([]), [])({ textDocument: { uri: origin.uri } }, token);
+  return whereAnalyzed(origin.uri, token, (context, current) => documents.get(origin.uri)?.version === origin.version
+    ? callEdges(context, origin, item, direction, current) : Promise.resolve([]), []);
 }
 connection.languages.callHierarchy.onIncomingCalls(async ({ item }, token) =>
   (await callsFor(item, token, "incoming")).map(({ node, fromRanges }) => ({ from: node, fromRanges })));
@@ -551,35 +556,23 @@ connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, t
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
   answerSearch(token, (built, signal, current) => projectShaderMaterials(built, params, signal, current)));
 
-connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> => {
-  const generation = analysisGeneration;
-  return answerDocumentRequest(token, () => generation === analysisGeneration,
-    async (current) => (await currentAnalyses()).projectIndex(projectRoot, current));
-});
+connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> =>
+  whileCurrent(token, (built, current) => built.projectIndex(projectRoot, current)));
 
-connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> => {
-  const generation = analysisGeneration;
-  return answerDocumentRequest(token, () => generation === analysisGeneration, async (current) => {
-    const context = await (await currentAnalyses()).documentContext(uri, current);
-    return context && current() ? shaderContext(context, line, current) : null;
-  });
-});
-
+connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> =>
+  whereAnalyzed<ShaderContext | null>(uri, token, (context, current) => shaderContext(context, line, current), null));
 connection.onRequest(SKIPPED_BRANCHES_REQUEST, ({ uri, first, last }: SkippedBranchesParams, token): Promise<SkippedBranch[]> =>
-  aboutDocument((context, _params, current) => skippedBranches(context, first, last, current), [])({ textDocument: { uri } }, token));
+  whereAnalyzed(uri, token, (context, current) => skippedBranches(context, first, last, current), []));
 connection.onRequest(SKIPPED_BRANCH_REQUEST, ({ uri, line }: SkippedBranchParams, token): Promise<SkippedBranch | null> =>
-  aboutDocument((context, _params, current) => skippedBranchAt(context, line, current), null)({ textDocument: { uri } }, token));
+  whereAnalyzed(uri, token, (context, current) => skippedBranchAt(context, line, current), null));
 
 connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: EnvironmentParams): Promise<EnvironmentForm | null> =>
   (await currentAnalyses()).environmentForm(projectRoot, shader));
 
-connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => {
-  const generation = analysisGeneration;
-  return answerDocumentRequest(token, () => generation === analysisGeneration, async (current) => {
-    const choices = await (await currentAnalyses()).hostChoices(uri, current);
-    return choices && { revision: preview.revision, ...choices };
-  });
-});
+connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => whileCurrent(token, async (built, current) => {
+  const choices = await built.hostChoices(uri, current);
+  return choices && { revision: preview.revision, ...choices };
+}));
 
 connection.onRequest(SET_PREVIEW_REQUEST, async ({ change, revision, document }: SetPreviewParams): Promise<SetPreviewResult> => {
   const refused = (reason: "stale" | "invalid") => ({ applied: false as const, reason, revision: preview.revision });

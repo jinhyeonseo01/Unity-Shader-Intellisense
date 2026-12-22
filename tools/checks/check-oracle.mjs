@@ -196,8 +196,10 @@ async function main() {
     entry.success && Object.entries(args.filter).every(([key, value]) => String(entry[key]) === value)
   ));
   for (const entry of selected) {
-    totals.cases += 1;
     const prediction = await adapter.predictCase(entry, Object.keys(entry.files));
+    // Not a case the adapter can set up.
+    if (!prediction) continue;
+    totals.cases += 1;
     for (const [fileId, hash] of Object.entries(entry.files)) {
       const truth = fromRanges(oracle.sets[hash].ranges);
       const domain = domainFor(fileId, truth);

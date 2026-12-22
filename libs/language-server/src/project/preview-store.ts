@@ -10,6 +10,7 @@ import type {
   DroppedMaterial, EnvironmentChange, HostPass, KeywordSelection, MaterialContext, MaterialSlot, PreviewChange, PreviewState, ProjectPreview, ShaderPreview,
 } from "../protocol";
 import { isUnityFileId, unityGuid } from "./unity-yaml";
+import { pathKey } from "./path-key";
 
 /** What is known of a chosen material. */
 export type FoundMaterial = Pick<MaterialContext, "status" | "path" | "keywords">;
@@ -149,7 +150,7 @@ export class PreviewStore {
   }
 
   project(root: string): ProjectPreview {
-    return this.projects.get(this.key(root)) ?? { root, shaders: {}, hosts: {} };
+    return this.projects.get(pathKey(root, this.platform)) ?? { root, shaders: {}, hosts: {} };
   }
 
   foundMaterial(root: string, shader: string, slot: string): FoundMaterial | undefined {
@@ -242,15 +243,11 @@ export class PreviewStore {
   private put(root: string, project: ProjectPreview): void {
     const { environment, ...rest } = project;
     const tidy = { ...rest, ...(environment && !isEmpty(environment) ? { environment } : {}) };
-    if (isEmpty(tidy.shaders) && isEmpty(tidy.hosts) && !tidy.environment) this.projects.delete(this.key(root));
-    else this.projects.set(this.key(root), tidy);
+    if (isEmpty(tidy.shaders) && isEmpty(tidy.hosts) && !tidy.environment) this.projects.delete(pathKey(root, this.platform));
+    else this.projects.set(pathKey(root, this.platform), tidy);
   }
 
   private materialKey(root: string, shader: string): string {
-    return `${this.key(root)}|${shader}`;
-  }
-
-  private key(root: string): string {
-    return this.platform === "win32" ? root.toLowerCase() : root;
+    return `${pathKey(root, this.platform)}|${shader}`;
   }
 }

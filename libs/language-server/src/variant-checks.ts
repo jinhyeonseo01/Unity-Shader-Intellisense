@@ -8,6 +8,7 @@ import type { Diagnostic } from "vscode-languageserver/node";
 import { variantDiagnostic, type UnresolvedSeverity } from "./features/file-view";
 import { fileUri } from "./features/positions";
 import { diagnosticKey, type VariantFinding, type VariantReport } from "./indexing/variant-check";
+import { pathKey } from "./project/path-key";
 import type { DocumentContext, ProjectAnalyses } from "./project/project-analyses";
 import type { VariantCheck, VariantCombination } from "./protocol";
 
@@ -34,10 +35,7 @@ type Result = { uri: string; complete: boolean; files: ReadonlySet<string>; find
 type Running = { uri: string; cancel: AbortController; changed: Set<string>; done: Promise<void> };
 
 /** Names a file whatever way its URI is written. */
-function fileKey(uri: string): string {
-  const file = fileURLToPath(uri);
-  return process.platform === "win32" ? file.toLowerCase() : file;
-}
+const fileKey = (uri: string): string => pathKey(fileURLToPath(uri));
 
 export class VariantChecks {
   // Both by the saved document's URI. The last one asked for goes first.
@@ -215,7 +213,7 @@ export class VariantChecks {
     // What the materials turn on is told before the rest is looked for.
     for (const samples of [false, true]) {
       const report = await analyses.checkVariants(context, samples, signal);
-      const files = new Set((report?.files ?? []).flatMap((id) => context.files.pathOf(id) ?? []).map((file) => process.platform === "win32" ? file.toLowerCase() : file));
+      const files = new Set((report?.files ?? []).flatMap((id) => context.files.pathOf(id) ?? []).map((file) => pathKey(file)));
       if (!report || signal.aborted || [...files].some((file) => changed.has(file))) {
         this.keep(uri, null);
         this.sink.status({ uri, state: "stopped", platform, count: last, problems: 0 });

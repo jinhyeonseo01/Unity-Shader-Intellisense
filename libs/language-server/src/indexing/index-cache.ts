@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { deserialize, serialize } from "node:v8";
+import { pathKey } from "../project/path-key";
 import type { IndexJob } from "./index-job";
 import type { CacheFile } from "./index-worker-messages";
 import type { ProjectIndex } from "./project-index";
@@ -12,8 +13,7 @@ const DIGEST_BYTES = 32;
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
 
 export function indexCacheFile(directory: string, root: string, platform: NodeJS.Platform): string {
-  const key = platform === "win32" ? root.toLowerCase() : root;
-  return path.join(directory, createHash("sha256").update(key).digest("hex") + ".index");
+  return path.join(directory, createHash("sha256").update(pathKey(root, platform)).digest("hex") + ".index");
 }
 
 export function indexCacheIdentity({ project, platform }: IndexJob, engine: string): string {
