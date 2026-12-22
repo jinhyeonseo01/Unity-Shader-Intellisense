@@ -140,11 +140,12 @@ export type ShaderContext = {
   /** The first and last line (0-based) of that pass when the document is the shader itself. */
   passLines: [number, number] | null;
   /**
-   * How a header's host was picked: by the server, by the user, or by the
-   * server because the pass the user chose no longer includes the header.
+   * How a header's host was picked: by the server, as the place the user came
+   * to the header from, by the user, or by the server because the pass the
+   * user chose no longer includes the header.
    * Null for a file that is not hosted.
    */
-  host: "auto" | "chosen" | "chosen-unavailable" | null;
+  host: "auto" | "entered" | "chosen" | "chosen-unavailable" | null;
   /** The material whose keywords the shader is analyzed with; null without a shader. */
   material: MaterialContext | null;
   /** The keyword groups the pass declares, in source order. */
@@ -254,6 +255,15 @@ export type ProjectPreview = {
   hosts: Record<string, HostPass>;
 };
 export type ShaderPreview = { material?: MaterialSlot; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
+
+/**
+ * Notification from the client: the user moved to the document from the last
+ * shader file they looked at, at that line (0-based). A header is then
+ * analyzed in the shader and pass of that place, while they include it.
+ */
+export const ENTERED_NOTIFICATION = "unityShader/entered";
+export type DocumentPlace = { uri: string; line: number };
+export type EnteredParams = { uri: string; from: DocumentPlace };
 
 export const SET_PREVIEW_REQUEST = "unityShader/setPreview";
 

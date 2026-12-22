@@ -8,6 +8,7 @@
   "No pass": "Pass 없음",
   "Pass at the cursor": "커서 위치의 Pass",
   "Pass, chosen": "고른 Pass",
+  "Pass, of the shader you came from": "Pass, 직전에 보던 셰이더 기준",
   "Pass, picked automatically": "자동으로 고른 Pass",
   "Pass, picked automatically: the chosen one no longer includes this file": "자동으로 고른 Pass: 골랐던 Pass가 더는 이 파일을 include하지 않음",
   "Material": "머티리얼",

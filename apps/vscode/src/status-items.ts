@@ -106,7 +106,9 @@ export class StatusItems implements Disposable {
     const ownShader = shader === file;
     const cursor = cursorKeywords?.length ? l10n.t("Cursor profile {0}", cursorKeywords.map((keyword) => `+${keyword}`).join(" ")) : null;
     const previewed = changes > 0 ? l10n.t("Preview {0}", changes) : null;
-    this.context.text = [shader === null ? l10n.t("No host shader") : pass ?? fileName(shader), previewed, cursor].filter(Boolean).join(" · ");
+    // A header's pass is in another file than the one that is edited.
+    const where = shader === null ? l10n.t("No host shader") : !pass ? fileName(shader) : ownShader ? pass : `${fileName(shader)} › ${pass}`;
+    this.context.text = [where, previewed, cursor].filter(Boolean).join(" · ");
     // Plain text: values are file names and pass names, which Markdown could misread.
     this.context.tooltip = [
       shader === null

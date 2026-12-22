@@ -212,6 +212,53 @@ test("a header can be hosted by a pass that only the preview makes include it, o
   assert.equal((await context(lib)).host, "auto");
 });
 
+test("a header entered from another file is analyzed in the shader and pass shown there", async (t) => {
+  const other = "Assets/Other.shader";
+  const deep = "Assets/Deep.hlsl";
+  const extra = "Assets/Extra.hlsl";
+  const lib = `#include "Deep.hlsl"\n${LIB}`;
+  const project = testProject(t, { ...FILES, [`Project/${header}`]: lib, [`Project/${deep}`]: "float deep;\n", [`Project/${other}`]: MAIN.replace("Test/Main", "Test/Other"),
+    "Project/Assets/Alone.shader": 'Shader "Test/Alone" { SubShader { Pass {\nHLSLPROGRAM\nfloat a;\nENDHLSL\n} } }' });
+  const { preview, analyses, open, context } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  await analyses.projectIndex(project.root);
+  const [inLib, inDeep, inExtra] = [open(project, header, lib), open(project, deep, "float deep;\n"), open(project, extra, "float extra;\n")];
+  const at = (fileId: string, line = 0) => ({ uri: uriOf(project, fileId), line });
+  const hosted = async (uri: string) => { const { shader: host, pass, host: picked } = await context(uri); return [host, pass, picked]; };
+  const [forward, shadow] = [3, 11];
+  assert.deepEqual(await hosted(inLib), [shader, "ForwardLit", "auto"]);
+
+  // A question asked before the pass is known waits for it.
+  const entering = analyses.enter(inLib, at(other, shadow));
+  assert.deepEqual(await hosted(inLib), [other, "ShadowCaster", "entered"]);
+  await entering;
+  await analyses.enter(inDeep, at(header));
+  assert.deepEqual(await hosted(inDeep), [other, "ShadowCaster", "entered"]);
+  // Only the header that is entered moves.
+  await analyses.enter(inLib, at(shader, forward));
+  assert.deepEqual([await hosted(inLib), await hosted(inDeep)], [[shader, "ForwardLit", "entered"], [other, "ShadowCaster", "entered"]]);
+
+  // The pass does not include it: another one of that shader does.
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader: other, selections: [{ options: ["_NORMAL"], value: "_NORMAL" }], follow: [] });
+  await analyses.enter(inExtra, at(other, shadow));
+  assert.deepEqual(await hosted(inExtra), [other, "ForwardLit", "entered"]);
+
+  // A chosen pass stays, and is what the next header is entered from.
+  const passes = (await analyses.hostChoices(inLib))!.choices;
+  const { line: _, ...picked } = passes.find((choice) => choice.shader === other && choice.name === "ShadowCaster")!;
+  preview.apply({ kind: "host", projectRoot: project.root, file: header, host: picked });
+  await analyses.enter(inLib, at(shader, forward));
+  await analyses.enter(inDeep, at(header));
+  assert.deepEqual([await hosted(inLib), await hosted(inDeep)], [[other, "ShadowCaster", "chosen"], [other, "ShadowCaster", "entered"]]);
+
+  // Two headers entered from each other at once do not wait for each other.
+  await Promise.all([analyses.enter(inLib, at(deep)), analyses.enter(inDeep, at(header))]);
+  assert.deepEqual(await hosted(inDeep), [other, "ShadowCaster", "entered"]);
+
+  // A shader that does not include it leaves the ranking.
+  await analyses.enter(inDeep, at("Assets/Alone.shader", 2));
+  assert.deepEqual(await hosted(inDeep), [shader, "ForwardLit", "auto"]);
+});
+
 test("every feature answers in a shared header as if its host were written with the previewed keyword", async (t) => {
   const shared = [
     "#if defined(_DETAIL)", '#include "Extra.hlsl"', "float3 Shade(float3 a, float b) { return a * b; }", "#else", "float Shade(float a) { return a; }", "#endif",

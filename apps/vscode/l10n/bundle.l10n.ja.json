@@ -8,6 +8,7 @@
   "No pass": "Pass なし",
   "Pass at the cursor": "カーソル位置の Pass",
   "Pass, chosen": "選択した Pass",
+  "Pass, of the shader you came from": "Pass: 直前に見ていたシェーダーのもの",
   "Pass, picked automatically": "自動で選ばれた Pass",
   "Pass, picked automatically: the chosen one no longer includes this file": "自動で選ばれた Pass: 選択した Pass はこのファイルを include しなくなりました",
   "Material": "マテリアル",

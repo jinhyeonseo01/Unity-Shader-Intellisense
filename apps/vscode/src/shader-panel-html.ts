@@ -237,18 +237,19 @@ export function panelHtml(panel: Panel): string {
 
 function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>): string {
   const { file, shader, pass, host, project } = context;
-  const hosted = shader !== null && shader !== file;
   // Only a pass is chosen: a program without passes hosts a header as a whole.
   const choosable = live && (shader === null || previewedShader(context) !== null) && (host !== null || shader === null || /\.shader$/i.test(file));
-  const about = host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen") : host === "auto" ? l10n.t("Pass, picked automatically")
+  const about = host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen")
+    : host === "entered" ? l10n.t("Pass, of the shader you came from") : host === "auto" ? l10n.t("Pass, picked automatically")
     : l10n.t("Pass, picked automatically: the chosen one no longer includes this file");
   const icons: Record<StatusLine["kind"], string> = { ok: "✓", busy: "", none: "–", warning: "⚠", error: "✕" };
   const classes: Record<StatusLine["kind"], string> = { ok: "ok", busy: "busy", none: "", warning: "warn", error: "error" };
-  return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong>${hosted ? ` <small title="${h(shader)}">← ${h(fileName(shader))}</small>` : ""}</div>
+  return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${classes[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${icons[kind]}</i><span>${h(label)}${
     description ? ` <small>· ${h(description)}</small>` : ""}</span></button>`).join("")}
-<button class="pick" data-action="pickPass" title="${h(about)}"${attribute("disabled", !choosable)}>${h(shader === null ? l10n.t("No host shader") : pass ?? l10n.t("No pass"))}</button>
+<button class="pick" data-action="pickPass" title="${h(shader === null ? about : `${about}\n${shader}`)}"${attribute("disabled", !choosable)}><span>${
+  shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(pass ?? l10n.t("No pass"))}`}</span></button>
 ${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""}</div>`;
 }
 

@@ -4,7 +4,8 @@
 import { CancellationTokenSource, EventEmitter, languages, window, workspace, type Disposable, type DocumentSelector } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  CONTEXT_REQUEST, PROJECTS_REQUEST, type ContextParams, type IndexStatus, type ShaderContext, type UnityProject, type VariantCheck,
+  CONTEXT_REQUEST, ENTERED_NOTIFICATION, PROJECTS_REQUEST, type ContextParams, type DocumentPlace, type EnteredParams, type IndexStatus, type ShaderContext,
+  type UnityProject, type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
 
 /** `ask`: the answer has not come; `outside`: the file is in no Unity project; `none`: no shader file is active. */
@@ -34,6 +35,8 @@ export class ContextModel implements Disposable {
   private asked = 0;
   private askedLine = -1;
   private askedUri: string | undefined;
+  // The last shader file the user was in, and where; other kinds of files leave it.
+  private place: DocumentPlace | null = null;
   private askedProjects = 0;
   private request: CancellationTokenSource | undefined;
   // The version of each open file whose diagnostics have arrived.
@@ -116,6 +119,11 @@ export class ContextModel implements Disposable {
     }
     this.askedLine = editor.selection.active.line;
     const params: ContextParams = { uri: editor.document.uri.toString(), line: this.askedLine };
+    // Before the question below, which it changes the answer of.
+    if (this.place && this.place.uri !== params.uri) {
+      this.client.sendNotification(ENTERED_NOTIFICATION, { uri: params.uri, from: this.place } satisfies EnteredParams).catch(() => undefined);
+    }
+    this.place = params;
     if (params.uri !== this.askedUri) this.set("ask", null);
     else this.clearCursorProfile();
     this.askedUri = params.uri;

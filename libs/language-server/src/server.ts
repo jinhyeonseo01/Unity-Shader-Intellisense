@@ -29,6 +29,7 @@ import {
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
+  ENTERED_NOTIFICATION,
   ENVIRONMENT_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
@@ -52,6 +53,7 @@ import {
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type EnteredParams,
   type EnvironmentForm,
   type EnvironmentParams,
   type HostChoices,
@@ -580,6 +582,10 @@ connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMat
 
 connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
   variantChecks.report(uri, await unresolvedSetting(uri)));
+
+connection.onNotification(ENTERED_NOTIFICATION, ({ uri, from }: EnteredParams) => {
+  currentAnalyses().then((built) => built.enter(uri, from)).catch((error: unknown) => connection.console.error(String(error)));
+});
 
 connection.onNotification(CHECK_VARIANTS_NOTIFICATION, ({ uri }: VariantReportParams) => {
   if (documents.get(uri)) variantChecks.request(uri);

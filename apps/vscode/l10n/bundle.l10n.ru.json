@@ -8,6 +8,7 @@
   "No pass": "Нет Pass",
   "Pass at the cursor": "Pass у курсора",
   "Pass, chosen": "Pass, выбран вами",
+  "Pass, of the shader you came from": "Pass шейдера, из которого вы перешли",
   "Pass, picked automatically": "Pass, выбран автоматически",
   "Pass, picked automatically: the chosen one no longer includes this file": "Pass, выбран автоматически: выбранный вами больше не включает этот файл",
   "Material": "Материал",

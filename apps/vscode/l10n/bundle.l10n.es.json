@@ -8,6 +8,7 @@
   "No pass": "Sin Pass",
   "Pass at the cursor": "Pass en el cursor",
   "Pass, chosen": "Pass, elegido",
+  "Pass, of the shader you came from": "Pass del shader desde el que has venido",
   "Pass, picked automatically": "Pass, elegido automáticamente",
   "Pass, picked automatically: the chosen one no longer includes this file": "Pass, elegido automáticamente: el que se eligió ya no incluye este archivo",
   "Material": "Material",

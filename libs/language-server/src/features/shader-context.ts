@@ -60,7 +60,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     shader,
     pass,
     passLines,
-    host: !isHeader ? null : chosen === "unavailable" ? "chosen-unavailable" : chosen ? "chosen" : profile.host ? "auto" : null,
+    host: !isHeader ? null : chosen === "unavailable" ? "chosen-unavailable" : chosen === "entered" ? "entered" : chosen ? "chosen" : profile.host ? "auto" : null,
     material: profiles.material(owner),
     keywords,
     selections: [...layers.selections],

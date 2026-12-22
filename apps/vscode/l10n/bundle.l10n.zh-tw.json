@@ -8,6 +8,7 @@
   "No pass": "沒有 Pass",
   "Pass at the cursor": "游標處的 Pass",
   "Pass, chosen": "已選擇的 Pass",
+  "Pass, of the shader you came from": "Pass：來自先前檢視的著色器",
   "Pass, picked automatically": "自動選擇的 Pass",
   "Pass, picked automatically: the chosen one no longer includes this file": "自動選擇的 Pass：先前選擇的 Pass 不再包含此檔案",
   "Material": "材質",

@@ -15,6 +15,9 @@ import { pathKey } from "./path-key";
 /** What is known of a chosen material. */
 export type FoundMaterial = Pick<MaterialContext, "status" | "path" | "keywords">;
 
+/** The shader and pass a header was entered from; no pass for a program without passes. */
+export type EnteredPass = { shader: string; pass: { subShader: number; pass: number } | null; name: string | null };
+
 /** What a change reaches: one shader (its headers with it), a header's or shader's pass, or a whole project; null for every project. */
 export type PreviewReach = { projectRoot: string; file: string | null } | null;
 
@@ -113,6 +116,8 @@ export class PreviewStore {
    */
   private readonly materials = new Map<string, { slot: string; found: FoundMaterial }>();
   private readonly projects = new Map<string, ProjectPreview>();
+  /** By project and header. The client does not keep it: it is where the user is, not what they set. */
+  private readonly entered = new Map<string, EnteredPass>();
   private readonly changed: (reach: PreviewReach, dropped: DroppedMaterial[]) => void;
   private readonly platform: NodeJS.Platform;
 
@@ -153,15 +158,28 @@ export class PreviewStore {
     return this.projects.get(pathKey(root, this.platform)) ?? { root, shaders: {}, hosts: {} };
   }
 
+  enteredPass(root: string, header: string): EnteredPass | undefined {
+    return this.entered.get(this.fileKey(root, header));
+  }
+
+  /** The header was entered from the pass, or from a place that has none. */
+  enter(root: string, header: string, pass: EnteredPass | null): void {
+    const key = this.fileKey(root, header);
+    if (JSON.stringify(this.entered.get(key) ?? null) === JSON.stringify(pass)) return;
+    if (pass) this.entered.set(key, pass);
+    else this.entered.delete(key);
+    this.commit({ projectRoot: root, file: header }, []);
+  }
+
   foundMaterial(root: string, shader: string, slot: string): FoundMaterial | undefined {
-    const kept = this.materials.get(this.materialKey(root, shader));
+    const kept = this.materials.get(this.fileKey(root, shader));
     return kept?.slot === slot ? kept.found : undefined;
   }
 
   /** Returns whether it differs from what was known. */
   keepMaterial(root: string, shader: string, slot: string, found: FoundMaterial): boolean {
     const before = this.foundMaterial(root, shader, slot);
-    this.materials.set(this.materialKey(root, shader), { slot, found });
+    this.materials.set(this.fileKey(root, shader), { slot, found });
     return JSON.stringify(before) !== JSON.stringify(found);
   }
 
@@ -247,7 +265,7 @@ export class PreviewStore {
     else this.projects.set(pathKey(root, this.platform), tidy);
   }
 
-  private materialKey(root: string, shader: string): string {
-    return `${pathKey(root, this.platform)}|${shader}`;
+  private fileKey(root: string, file: string): string {
+    return `${pathKey(root, this.platform)}|${file}`;
   }
 }

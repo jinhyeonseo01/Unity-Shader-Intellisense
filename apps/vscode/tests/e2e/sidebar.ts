@@ -48,7 +48,7 @@ export function statusOf({ shader: { html } }: Sidebar, action: string) {
 }
 
 export const fileOf = ({ shader: { html } }: Sidebar) => text(html, /<strong[^>]*>([^<]*)/);
-export const passOf = ({ shader: { html } }: Sidebar) => text(html, /data-action="pickPass"[^>]*>([^<]*)/);
+export const passOf = ({ shader: { html } }: Sidebar) => text(html, /data-action="pickPass"[^>]*>([^]*?)<\/button>/);
 export const lockedOf = ({ shader: { html } }: Sidebar) => html.includes("last shader, locked");
 /** What a tab says under its name. */
 export const tabOf = ({ shader: { html } }: Sidebar, tab: string) => text(html, new RegExp(`id="tab-${tab}"[^>]*>[^<]*<small[^>]*>([^<]*)`));
