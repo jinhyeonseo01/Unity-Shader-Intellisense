@@ -7,6 +7,8 @@
   "No host shader": "Sem shader host",
   "No pass": "Sem Pass",
   "Pass at the cursor": "Pass no cursor",
+  "Dim inactive code": "Esmaecer código inativo",
+  "Show the code that is not compiled with these keywords dimmed. This does not change the analysis.": "Mostra esmaecido o código que não é compilado com estas palavras-chave. A análise não muda.",
   "Pass, chosen": "Pass, escolhido",
   "Pass, of the shader you came from": "Pass do shader de onde você veio",
   "Pass, picked automatically": "Pass, escolhido automaticamente",

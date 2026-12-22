@@ -7,6 +7,8 @@
   "No host shader": "호스트 셰이더 없음",
   "No pass": "Pass 없음",
   "Pass at the cursor": "커서 위치의 Pass",
+  "Dim inactive code": "비활성 코드 흐리게 표시",
+  "Show the code that is not compiled with these keywords dimmed. This does not change the analysis.": "지금 키워드로 컴파일되지 않는 코드를 흐리게 표시합니다. 분석은 바뀌지 않습니다.",
   "Pass, chosen": "고른 Pass",
   "Pass, of the shader you came from": "Pass, 직전에 보던 셰이더 기준",
   "Pass, picked automatically": "자동으로 고른 Pass",

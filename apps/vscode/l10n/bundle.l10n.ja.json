@@ -7,6 +7,8 @@
   "No host shader": "ホストシェーダーなし",
   "No pass": "Pass なし",
   "Pass at the cursor": "カーソル位置の Pass",
+  "Dim inactive code": "非アクティブなコードを薄く表示",
+  "Show the code that is not compiled with these keywords dimmed. This does not change the analysis.": "このキーワードではコンパイルされないコードを薄く表示します。解析は変わりません。",
   "Pass, chosen": "選択した Pass",
   "Pass, of the shader you came from": "Pass: 直前に見ていたシェーダーのもの",
   "Pass, picked automatically": "自動で選ばれた Pass",

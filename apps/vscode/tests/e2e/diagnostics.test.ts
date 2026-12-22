@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import type { DrawnInactiveCode } from "../../src/inactive-code";
 import { activateExtension, colorsHeader, featuresHeader, featuresShader, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
+import { openSidebar, setValue, waitForSidebar } from "./sidebar";
 
 const drawnOver = (uri: vscode.Uri) => () => vscode.commands.executeCommand<DrawnInactiveCode | null>("unityShader.inactiveCode", uri.toString());
 
@@ -39,7 +40,20 @@ test("inactive branches are dimmed as the unityShader.inactiveCode settings say"
     await settings().update("background", true, vscode.ConfigurationTarget.Global);
     const drawn = await waitFor(drawnOver(featuresHeader()), (shown) => shown?.style.backgroundColor !== undefined, "the branch takes the background");
     assert.deepEqual(drawn, { ranges: dimmed, style: { backgroundColor: "unityShader.inactiveCodeBackground" } });
+
+    // The switch of the sidebar and the command change one setting.
+    await openSidebar();
+    const switched = (on: boolean) => waitForSidebar(({ shader: { html } }) => new RegExp(`data-key="dims"[^>]* checked`).test(html) === on, `the switch is ${on ? "on" : "off"}`);
+    await switched(true);
+    await setValue("dims", false);
+    await waitFor(drawnOver(featuresHeader()), (shown) => shown === null, "nothing is dimmed");
+    await switched(false);
+    assert.equal(settings().get("enabled"), false);
+    await vscode.commands.executeCommand("unityShader.toggleInactiveCode");
+    await waitFor(drawnOver(featuresHeader()), (shown) => JSON.stringify(shown?.ranges) === JSON.stringify(dimmed), "it is dimmed again");
+    await switched(true);
   } finally {
+    await settings().update("enabled", undefined, vscode.ConfigurationTarget.Global);
     await settings().update("opacity", undefined, vscode.ConfigurationTarget.Global);
     await settings().update("background", undefined, vscode.ConfigurationTarget.Global);
   }

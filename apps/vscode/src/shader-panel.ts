@@ -10,6 +10,7 @@ import {
   type ProjectShaderMaterialsParams, type ShaderContext, type VariantCount,
 } from "@clerin/shader-language-server/protocol";
 import { FormView } from "./form-view";
+import { dimInactiveCode, dimsInactiveCode } from "./inactive-code";
 import { valueChange } from "./keyword-target";
 import { materialKey, materialSections } from "./material-choices";
 import type { PageMessage } from "./page";
@@ -42,6 +43,7 @@ export class ShaderPanel extends FormView {
     this.subscriptions = [
       model.onDidChange(() => this.refresh()),
       preview.onDidChange(() => this.refresh()),
+      workspace.onDidChangeConfiguration((event) => event.affectsConfiguration("unityShader.inactiveCode") && this.redrawPage()),
       languages.onDidChangeDiagnostics(({ uris }) => {
         if (uris.some((uri) => uri.toString() === model.last?.uri)) this.redrawPage();
       }),
@@ -81,6 +83,7 @@ export class ShaderPanel extends FormView {
     const { environment } = this;
     this.draw(panelHtml({
       projects, indexes, catalog: this.catalog,
+      dims: dimsInactiveCode(),
       advanced: this.storage.get<boolean>(ADVANCED_KEY) === true,
       shader: context ? { context, live: this.live, status: [this.problems(context, last.uri), ...this.variants(context, last.uri)] } : null,
       environment: context && environment?.params.projectRoot === context.project.root && environment.params.shader === shader
@@ -125,6 +128,7 @@ export class ShaderPanel extends FormView {
     if (message.type === "action") return void this.act(message.action, message.key);
     const { key, value } = message;
     if (key === "advanced") return void this.storage.update(ADVANCED_KEY, value === true).then(() => this.redrawPage());
+    if (key === "dims") return void dimInactiveCode(value === true).catch(() => this.redraw());
     const change = this.live ? this.changeOf(key, value) : null;
     if (change) this.send([change]);
     else this.redraw();
