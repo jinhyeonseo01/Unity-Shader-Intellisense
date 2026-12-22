@@ -1,0 +1,14 @@
+{
+    "name": "Clerin.ShaderIntelliSense.Editor",
+    "rootNamespace": "Clerin.ShaderIntelliSense",
+    "references": [],
+    "includePlatforms": ["Editor"],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

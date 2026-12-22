@@ -1,0 +1,49 @@
+// The steps check-unity-bridge.mjs asks for (see BridgeDriver.cs).
+
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+public static class BridgeSteps
+{
+    const string Prefix = "Clerin.ShaderIntelliSense.";
+
+    public static string Ready() => Application.unityVersion;
+    public static string Quit()
+    {
+        // The settings belong to the user of this computer, not to the project.
+        foreach (var key in new[] { "OpenShaders", "VsCodePath" }) EditorPrefs.DeleteKey(Prefix + key);
+        EditorApplication.delayCall += () => EditorApplication.Exit(0);
+        return "";
+    }
+
+    public static string SetVsCode(string path) { EditorPrefs.SetString(Prefix + "VsCodePath", path); return ""; }
+    public static string SetOpenShaders(string on) { EditorPrefs.SetBool(Prefix + "OpenShaders", on == "on"); return ""; }
+
+    /// <summary>"path", or "path|line": what a double-click on an asset or on a message does.</summary>
+    public static string OpenAsset(string argument)
+    {
+        var parts = argument.Split('|');
+        var asset = AssetDatabase.LoadMainAssetAtPath(parts[0]);
+        return (parts.Length > 1 ? AssetDatabase.OpenAsset(asset, int.Parse(parts[1])) : AssetDatabase.OpenAsset(asset)).ToString();
+    }
+
+    /// <summary>Selects an asset and runs the item of its context menu.</summary>
+    public static string OpenFromMenu(string path)
+    {
+        Selection.activeObject = AssetDatabase.LoadMainAssetAtPath(path);
+        return EditorApplication.ExecuteMenuItem("Assets/Open Shader in VS Code").ToString();
+    }
+
+    /// <summary>"path|shader": a material asset with a shader.</summary>
+    public static string CreateMaterial(string argument)
+    {
+        var parts = argument.Split('|');
+        AssetDatabase.CreateAsset(new Material(Shader.Find(parts[1])), parts[0]);
+        return "";
+    }
+
+    public static string DiagnosticsReport() => (string)TypeCache.GetMethodsWithAttribute<SettingsProviderAttribute>()
+        .Single(method => method.DeclaringType.FullName == "Clerin.ShaderIntelliSense.BridgeSettingsPage")
+        .DeclaringType.Assembly.GetType("Clerin.ShaderIntelliSense.DiagnosticsReport").GetMethod("Create").Invoke(null, null);
+}

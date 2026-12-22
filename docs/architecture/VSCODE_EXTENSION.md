@@ -542,3 +542,21 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 시간: Lit.shader의 첫 뷰, 첫 정의 이동, 편집 뒤 뷰, 표본 위치의 정의 이동·호버·완성
   - render pipeline과 Shader Graph 패키지의 `.shader`를 하나씩 열어 error 진단을 센다.
   - Unity가 넣는 이름(`SHADER_API_*`, `*_KEYWORD_DECLARED`, 동적 분기 키워드의 uniform)은 정의 이동 결과가 없다. 서버가 `<unity>/` 파일을 가리키는 답을 버리기 때문이다(§4.1).
+
+## 6. Unity 패키지
+
+`unity-bridge/`는 사용자가 Unity 프로젝트에 설치하는 에디터 전용 패키지(C#)다. 없어도 확장은 그대로 동작한다. 에셋, 장면, 프로젝트 설정은 바꾸지 않고 네트워크를 쓰지 않는다. 설정은 개인의 것이라 `EditorPrefs`에 둔다.
+
+### 6.1 셰이더 열기
+
+`ShaderOpener.cs`가 `[OnOpenAsset(-1)]`로 Unity의 코드 편집기보다 먼저 받아, 서버의 `SOURCE_EXTENSIONS`와 같은 확장자만 VS Code로 연다. C#은 External Script Editor가 그대로 연다. External Script Editor가 이미 VS Code면 아무것도 하지 않는다.
+
+- 파일은 `FileUtil.GetPhysicalPath`로 찾는다. `PackageCache`의 패키지는 에셋 경로에 파일이 없다. 이 경로는 확장이 읽는 경로와 같아서 같은 문서로 열린다.
+- VS Code에는 프로젝트 폴더와 `-g 파일:줄:열`을 넘긴다. 프로젝트에 `.code-workspace`가 하나면 폴더 대신 그것을 넘긴다. 프로젝트를 연 창이 있으면 그 창에서 열린다.
+- VS Code는 `VsCode.cs`가 사용자가 고른 경로, 기본 설치 폴더, Windows 레지스트리의 등록 순으로 찾는다. 고른 경로가 없어졌으면 다른 것을 찾지 않고 알린다.
+- 열지 못하면 Unity의 기본 동작으로 넘기고, 같은 이유는 콘솔에 한 번만 남긴다. `Preferences > Shader IntelliSense`의 진단 보고서에 마지막 실패가 있다.
+- 에셋의 우클릭 메뉴 `Open Shader in VS Code`는 셰이더 파일이나 머티리얼의 셰이더를 연다. 자동으로 열기를 꺼도 쓸 수 있다.
+
+### 6.2 시험
+
+`pnpm check:unity-bridge --unity <Unity.exe>`가 임시 프로젝트에 패키지를 설치하고 Unity를 띄워 확인한다. 시험 코드는 파일로 요청을 받는 `tools/unity-bridge/BridgeDriver.cs`로 에디터 안에서 돌고, VS Code 대신 받은 인자를 적는 대역을 쓴다. Unity가 있어야 하므로 `pnpm verify`에는 들지 않는다. `--project <폴더>`를 주면 프로젝트를 남겨 다시 쓴다.
