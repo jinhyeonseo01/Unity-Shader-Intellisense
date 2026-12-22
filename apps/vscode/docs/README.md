@@ -3,7 +3,7 @@
 열려 있는 Unity 프로젝트를 이해하는 셰이더 편집 확장 "Shader IntelliSense for Unity"(게시자 `clerin`)의 개발 계획 문서 묶음이다. 작성 2026-12-15. 확장은 사이트와 같은 이 저장소의 `apps/vscode/`에 있다([13-REPO-LAYOUT.md](13-REPO-LAYOUT.md)).
 
 - 2단계를 완료했다. ShaderLab 편집, 이름 바꾸기·접기·호출 계층, `.urtshader`의 두 백엔드와 `.raytrace`의 DXR 분석이 들어 있다. [로드맵 §2](11-ROADMAP.md#2-타이핑-경험), [2단계 통합 검토](../../../docs/reviews/stage-2-integration-2026-12-20.md), [현재 확장 구조](../../../docs/architecture/VSCODE_EXTENSION.md)를 참고한다.
-- 3단계에서 프로젝트 증분 색인과 검색, 닫힌 셰이더의 호스트 자동 선택, 미포함 심볼 완성, 파일 간 이름 변경, 셰이더·Pass 이름 표와 머티리얼 색인과 첫 색인·복구 진행 표시를 완료했다. 4단계는 머티리얼의 유효 키워드를 검증하는 4a부터 시작한다. [3단계 통합 검토](../../../docs/reviews/stage-3-integration.md), [4a 세부 계획](14-STAGE-4-MATERIAL-CONTEXT.md)
+- 3단계에서 프로젝트 증분 색인과 검색, 닫힌 셰이더의 호스트 자동 선택, 미포함 심볼 완성, 파일 간 이름 변경, 셰이더·Pass 이름 표와 머티리얼 색인과 첫 색인·복구 진행 표시를 완료했다. 4단계를 진행한다. 머티리얼의 유효 키워드(4a)는 Unity로 재서 확정했다. [3단계 통합 검토](../../../docs/reviews/stage-3-integration.md), [4a 세부 계획](14-STAGE-4-MATERIAL-CONTEXT.md)
 - 지원하는 Unity는 6000.7과 그 뒤 버전이다(01 §5).
 - 문서에서 "사이트 저장소"는 이 저장소를 말한다. 이 폴더 안의 문서끼리는 상대 링크로 잇는다.
 

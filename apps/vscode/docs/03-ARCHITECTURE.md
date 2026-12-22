@@ -91,7 +91,7 @@ interface LanguageService {
 | `unityShader/symbolDetail` | 요청 | 동명 정의와 시그니처, 선택한 선언과 현재 Pass의 바인딩, 매크로 전개, 확인한 참조 수와 범위, 설명 |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | 검사 시점과 Pass·플랫폼별 그룹, 추정·관찰·검사 수와 생략 사유, 조합별 진단과 원문 위치 |
-| `unityShader/projectMaterial` | 요청 | 승인된 프로젝트 색인에서 GUID와 선택적 객체 ID로 조회한 머티리얼·부모 체인과 해석 상태. 3단계에서는 저장된 키워드를 제공하고 4a에서 유효 키워드의 근거를 확인한다. |
+| `unityShader/projectMaterial` | 요청 | 승인된 프로젝트 색인에서 GUID와 선택적 객체 ID로 조회한 머티리얼·부모 체인과 해석 상태. 체인을 확인하면 유효 키워드 집합을, 아니면 미확정 이유를 준다. |
 | `unityShader/projectShaderMaterials` | 요청 | 프로젝트와 셰이더 GUID로 확인한 머티리얼 목록과 목록의 완전성. 두 조회 모두 현재 스냅숏이 없으면 `null`을 반환한다. |
 | `unityShader/indexStatus` | 알림 | 초기화 옵션 `indexStatus`를 켠 클라이언트에 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패)를 보낸다. 꺼짐은 작업 공간에서 제거한 프로젝트에도 적용한다. |
 | `unityShader/resourceUsage`(4b 설계, 4e 연결) | 선택 요청 | 서버 전체와 프로젝트별 사용량을 구분한 읽기 전용 표본(10 §2.2). 측정 시각·대상 루트·색인 리비전·바이트 단위 사용량과 한도·측정값 또는 추정값 여부·파일 수·재사용 단위 수를 반환한다. 알 수 없는 수치는 `null`로 구별한다. |

@@ -35,6 +35,7 @@
     "oracle:templates": "node --import ./tools/_lib/ts-register.mjs tools/oracle/compile-templates.mjs",
     "oracle:shaderlab": "node tools/oracle/shaderlab-oracle.mjs",
     "oracle:rendering-settings": "node tools/oracle/rendering-settings-oracle.mjs",
+    "oracle:material-keywords": "node tools/oracle/material-keywords-oracle.mjs",
     "check:core-preprocess": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-core-preprocess-all.mjs",
     "review:sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-review-sample.mjs",
     "review:server-sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-server-review-sample.mjs",

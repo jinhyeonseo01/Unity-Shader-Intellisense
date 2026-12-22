@@ -5,7 +5,7 @@ import { deserialize, serialize } from "node:v8";
 import type { IndexJob } from "./index-job";
 import type { ProjectIndex } from "./project-index";
 
-const SCHEMA = 5;
+const SCHEMA = 6;
 const CACHE_HEADER = Buffer.from(`Unity Shader Index ${SCHEMA}\n`);
 const DIGEST_BYTES = 32;
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest();

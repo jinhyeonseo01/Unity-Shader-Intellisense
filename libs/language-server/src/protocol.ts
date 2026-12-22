@@ -118,15 +118,22 @@ export type ProjectMaterial = {
   fileId: string;
   guid: string;
   name: string | null;
+  /** `m_ValidKeywords` and `m_InvalidKeywords` as saved; null when the file does not have the list. */
   validKeywords: string[] | null;
+  invalidKeywords: string[] | null;
   shader: UnityAssetReference | null;
   shaderPath: string | null;
   parent: UnityAssetReference | null;
 };
-export type ProjectMaterialResult = {
-  chain: ProjectMaterial[];
-  status: "resolved" | "missing" | "ambiguous" | "cycle" | "unsupported" | "incomplete";
-};
+/**
+ * `chain`: the material, then its parents as far as they were found. Only a
+ * resolved chain has `keywords`, the set the material turns on (which can be
+ * empty); another status says why the set is not known.
+ */
+export type ProjectMaterialResult = { chain: ProjectMaterial[] } & (
+  | { status: "resolved"; keywords: string[] }
+  | { status: "missing" | "ambiguous" | "cycle" | "unsupported" | "incomplete" | "shaderMismatch" }
+);
 export const PROJECT_SHADER_MATERIALS_REQUEST = "unityShader/projectShaderMaterials";
 export type ProjectShaderMaterialsParams = ProjectIndexParams & { shaderGuid: string };
 export type ProjectShaderMaterials = { materials: ProjectMaterial[]; complete: boolean };

@@ -14,7 +14,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/serverStatus` | 서버가 가진 열린 문서와 각 문서의 마지막 버전 |
 | `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
 | `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
-| `unityShader/projectMaterial` | 프로젝트 절대 루트·GUID와 선택적 객체 ID로 찾은 저장값과 부모 체인, 해석 상태 |
+| `unityShader/projectMaterial` | 프로젝트 절대 루트·GUID와 선택적 객체 ID로 찾은 저장값과 부모 체인, 해석 상태. 체인을 모두 확인하면 머티리얼이 켜는 키워드 집합(빈 집합 포함)을 함께 준다 |
 | `unityShader/projectShaderMaterials` | 프로젝트 절대 루트·셰이더 GUID에 대응하는 머티리얼 목록과 색인 범위의 완전성 |
 | `unityShader/indexStatus` | 초기화 옵션 `indexStatus: true`를 보낸 클라이언트에 프로젝트별 상태와 처리한 소스 수·전체 수를 보낸다. 읽을 수 있는 소스를 집계하기 전의 전체 수는 `null`이다. 꺼지거나 사라진 프로젝트는 `off`로 철회한다 |
 | `unityShader/searchScope` | 프로젝트 참조 또는 작업공간 심볼 검색이 확인한 범위. 현재 단위에서만 검색했으면 전체 수가 `null`이다 |
@@ -169,7 +169,12 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 같은 스냅숏에서 `shader-links.ts`는 CST의 셰이더와 Pass 선언을 `UsePass`, `Fallback`, `Dependency` 및 지원하는 C# `Shader.Find` 리터럴과 연결한다. C# 이름 완성은 마지막 승인된 셰이더 이름 표와 열린 버퍼의 리터럴을 사용한다. `shader-name-query.ts`는 현재 리비전의 표로 누락 진단과 이름 변경을 처리한다. C# 편집은 명시적인 `global::UnityEngine.Shader.Find`로 한정한다. 이름 변경은 최신 스냅숏의 원문과 디스크 인벤토리를 확인하고, HLSL과 같은 파일별 버전·쓰기 가능 여부 검사를 거친다. 패키지 소스에서 찾을 수 없는 항목은 색인 범위를 명시한 정보 진단으로 남긴다.
 
-`project-materials.ts`는 Unity YAML `m_Shader`와 `m_Parent`의 GUID·`fileID`를 프로젝트별 `.meta` 표에 연결한다. `unityShader/projectMaterial`은 확인된 부모 체인과 조회 상태를, `unityShader/projectShaderMaterials`는 확인된 머티리얼 목록과 색인 범위를 제공한다. 다른 에셋의 `.meta`나 YAML을 읽을 수 없어도 해당 요청에서 확인한 항목은 유지한다. 이 응답에는 파일에 저장된 키워드가 들어간다. 유효 키워드 계산과 미리보기는 4단계 과제다.
+`project-materials.ts`는 Unity YAML `m_Shader`와 `m_Parent`의 GUID·`fileID`를 프로젝트별 `.meta` 표에 연결한다. `unityShader/projectMaterial`은 확인된 부모 체인과 조회 상태를, `unityShader/projectShaderMaterials`는 확인된 머티리얼 목록과 색인 범위를 제공한다. 다른 에셋의 `.meta`나 YAML을 읽을 수 없어도 해당 요청에서 확인한 항목은 유지한다. 유지하는 원시값은 `m_ValidKeywords`와 `m_InvalidKeywords`다.
+
+머티리얼이 켜는 키워드는 **자기 파일의 두 목록을 합친 것**이다(`materialKeywords`). 부모가 있는 변형도 같다. Unity는 변형을 만들 때 부모의 키워드를 복사할 수는 있어도, 그 뒤의 부모 변경을 자식에 넘기지 않는다. `m_InvalidKeywords`를 넣는 까닭은 저장한 뒤에 셰이더가 그 키워드를 선언하면 다시 켜지기 때문이다. 셰이더가 더는 선언하지 않는 키워드는 엔진이 Pass의 선언과 맞출 때 빠진다. 부모 누락·중복 GUID·순환·지원하지 않는 형식·체인 안의 셰이더 불일치에서는 집합 대신 이유(`status`)를 준다.
+
+- 확인: `pnpm oracle:material-keywords --unity <Unity.exe>`가 Unity로 사례를 만들고, 새 에디터 프로세스에서 다시 읽은 API 값과 시험 Pass가 그린 픽셀을 `libs/language-server/tests/fixtures/material-keywords.unity.json`에 쓴다. 서버 시험(`tests/materials.test.ts`)이 같은 파일을 읽어 활성 갈래를 픽셀과 대조한다. 2026-12-22, 6000.7.1f1에서 머티리얼 50개가 모두 일치했다.
+
 파일 원문과 후보 경로의 존재 여부가 같으면 직전에 승인한 스냅숏이나 디스크 캐시의 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 버퍼·감시 파일·설정이 바뀌면 이전 작업을 취소한다. 원문이 그대로인 열기·닫기는 변경으로 보지 않는다. 현재 리비전에 해당하는 작업만 스냅숏 교체를 승인한다. 재색인 중에도 닫힌 헤더 호스트는 마지막으로 완성한 스냅숏의 후보에서 찾고, 언어 서비스가 최신 원문으로 확인한다. 입력이 같으면 스냅숏과 캐시 파일을 그대로 둔다. 저장하지 않은 버퍼의 스냅숏은 메모리에서 쓴다. 디스크 캐시는 별도 파일에 완전히 쓴 뒤 최신 리비전을 확인한 서버가 이름을 바꿔 공개한다. 잘렸거나 손상된 캐시는 원본에서 재생성한다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
 
 색인 입력은 한 번에 최대 16개씩 읽고 논리 경로 순서로 묶는다. 디스크 원문과 열린 버퍼의 줄바꿈은 `project-files.ts`에서 같은 규칙으로 정규화한다. 정상 캐시를 열었을 때부터 손상된 캐시를 다시 만들 때까지 복구 상태를 사용한다. 재사용한 소스도 한 번씩 센다. 파일 수가 모두 찬 뒤에도 스냅숏 승인이 남을 수 있다.
