@@ -12,6 +12,7 @@
   "unityShader.inlayHints.inactiveBranches.all": "En todos los archivos, también los de los paquetes.",
   "unityShader.inlayHints.inactiveBranches.off": "En ninguno.",
   "unityShader.inactiveCodeBackground.description": "Fondo del código inactivo cuando la opción `unityShader.inactiveCode.background` está activada.",
+  "unityShader.diagnostics.variants.description": "Cuándo se comprueban los shaders con palabras clave distintas de las mostradas: `onSave` comprueba un shader guardado, o los passes que incluyen una cabecera guardada, con las palabras clave de los materiales del proyecto, las de un material nuevo y las que cambian una sola; `background` también lo hace al dejar de escribir; `off` no lo hace. Las combinaciones que superan un límite de tiempo se omiten.",
   "unityShader.diagnostics.unresolved.description": "Cómo se informa un nombre para el que el análisis no encuentra declaración (`HLSL_UNRESOLVED`): como `error`, `warning`, `information` o `hint`; con `off` no se informa.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Mostrar el estado del análisis",

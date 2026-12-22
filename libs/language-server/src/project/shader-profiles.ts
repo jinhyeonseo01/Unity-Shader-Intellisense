@@ -81,6 +81,14 @@ export class ShaderProfiles {
     return projectKeywords(this.project, fileId, tokens);
   }
 
+  /** The profile tokens of a file under other materials, without its previewed keywords: a new one's, and none's. */
+  otherKeywords(fileId: string): { initial: string[]; environment: string[] } {
+    const isShader = /\.shader$/i.test(fileId);
+    const environment = projectKeywords(this.project, fileId, this.environment(isShader ? fileId : null).tokens);
+    const material = isShader ? this.newMaterial(fileId).keywords : [];
+    return { initial: layeredKeywords({ environment, material, selections: [] }), environment };
+  }
+
   material(shader: string | null): MaterialContext | null {
     if (shader === null) return null;
     const slot = this.slot(shader);

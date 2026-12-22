@@ -50,6 +50,11 @@ export const MESSAGES = {
   "hlsl.availableThrough": "'{name}' is available through {headers}.",
   "inactive.branch": "Inactive: the preprocessor skips this branch.",
   "inactive.argument": "Inactive: the expansion of {macro} drops this argument.",
+  "variant.keywords": "Seen with {keywords}.",
+  "variant.material": "Seen with {keywords}, as in {material}.",
+  "variant.pass": "Seen in the pass {pass}.",
+  "variant.declared": "{keyword} is declared here.",
+  "variant.host": "The pass {pass} is here.",
   "shaderName.notFound": "\"{name}\" was not found in this project’s indexed ShaderLab sources.",
   "urt.raygenHeader": "The Unity Core {backend} ray generation header could not be loaded.",
   // Quick fixes

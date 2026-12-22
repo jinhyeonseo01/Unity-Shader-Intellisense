@@ -1,6 +1,7 @@
 // The language server's entry point. VS Code (apps/vscode) starts it as a Node
 // process; another editor can start it the same way and pick the transport on
 // the command line (--stdio, --node-ipc or --socket).
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { getHeapStatistics } from "node:v8";
@@ -42,6 +43,7 @@ import {
   SET_PREVIEW_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
+  VARIANT_CHECK_NOTIFICATION,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -81,10 +83,11 @@ import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
+import { VariantChecks, variantSetting } from "./variant-checks";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
-import { isProjectIndexFile, isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
+import { isProjectIndexFile, isSourceFile, normalizedSource, SOURCE_EXTENSIONS, withoutByteOrderMark } from "./project/project-files";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
@@ -119,13 +122,17 @@ const reportedRoots = new Set<string>();
 let reportsSearchScope = false;
 let analysisGeneration = 0;
 let reportsPreview = false;
+let reportsVariantChecks = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
 // It outlives the analyses: reading the projects again keeps what the user previews.
 const preview = new PreviewStore(process.platform, (reach, dropped) => {
   analysisGeneration++;
-  void analyses?.then((built) => views?.contextChanged(documents.all().flatMap(({ uri }) => built.previewReaches(uri, reach) ? [uri] : [])),
-    () => undefined);
+  void analyses?.then((built) => {
+    const reached = documents.all().flatMap(({ uri }) => built.previewReaches(uri, reach) ? [uri] : []);
+    views?.contextChanged(reached);
+    variantChecks.contextChanged(reached);
+  }, () => undefined);
   if (reportsPreview) {
     void connection.sendNotification(PREVIEW_NOTIFICATION, { revision: preview.revision, state: preview.state(), dropped } satisfies PreviewNotification);
   }
@@ -134,6 +141,20 @@ const preview = new PreviewStore(process.platform, (reach, dropped) => {
 let views: DocumentViews | undefined;
 // Views are made once the changes pause this long, as typing does between words.
 const VIEW_DELAY_MS = 300;
+// Checks under other keywords, with the setting `background`, start after this.
+const VARIANT_DELAY_MS = 1500;
+const variantChecks = new VariantChecks(currentAnalyses, {
+  found: (uris) => void views?.variantsChanged(uris),
+  status: (check) => {
+    if (reportsVariantChecks) void connection.sendNotification(VARIANT_CHECK_NOTIFICATION, check);
+  },
+  log: (line) => connection.console.info(line),
+  error: (message) => connection.console.error(message),
+}, {
+  delayMs: VARIANT_DELAY_MS,
+  setting: async (uri) => variantSetting(capabilities.workspace?.configuration
+    ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.variants" }) : undefined),
+});
 
 function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
   return (folders ?? []).filter((folder) => folder.uri.startsWith("file:")).map((folder) => fileURLToPath(folder.uri));
@@ -210,6 +231,7 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (status.state === "ready" || previous === "ready" || status.state === "failed") {
             views?.contextChanged(documents.all().flatMap(({ uri }) => built.indexAffects(uri, status) ? [uri] : []));
           }
+          if (status.state !== previous) variantChecks.indexChanged();
         },
         error: (message) => connection.console.error(message),
       }, preview);
@@ -242,6 +264,7 @@ function projectsChanged(): void {
   disposeAnalyses();
   for (const projectRoot of reportedRoots) reportIndexStatus({ projectRoot, state: "off", done: 0, total: null });
   views?.projectsChanged();
+  variantChecks.contextChanged(null);
   startBackgroundIndex();
 }
 
@@ -313,6 +336,7 @@ connection.onInitialize((params) => {
   reportsSearchScope = initialization?.searchScope === true;
   reportsIndexStatus = initialization?.indexStatus === true;
   reportsPreview = initialization?.preview !== undefined;
+  reportsVariantChecks = initialization?.variantChecks === true;
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -329,7 +353,8 @@ connection.onInitialize((params) => {
       },
       error: (message) => connection.console.error(message),
     },
-    { fileView: drawsSkipped, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting },
+    { fileView: drawsSkipped, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting,
+      variants: (uri, shown, unresolved, open) => variantChecks.diagnostics(uri, shown, unresolved, open) },
   );
   return {
     capabilities: {
@@ -362,7 +387,7 @@ connection.onInitialized(() => {
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
-      "unityShader.index.enabled", "unityShader.completion.autoInclude"];
+      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -373,7 +398,10 @@ connection.onInitialized(() => {
   }
   startBackgroundIndex();
 });
-connection.onShutdown(disposeAnalyses);
+connection.onShutdown(() => {
+  variantChecks.dispose();
+  disposeAnalyses();
+});
 
 // A change on disk to a shader source reaches the analyses that read it; a
 // change to any other watched file is a project change, but for assets no
@@ -386,7 +414,12 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
     return;
   }
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
-  if (sources.length) whenAnalyzed((built) => sources.forEach((change) => built.fileChanged(change.uri)));
+  if (sources.length) whenAnalyzed((built) => {
+    sources.forEach((change) => built.fileChanged(change.uri));
+    // A material or its .meta can turn on other keywords.
+    if (sources.some(({ uri }) => !isSourceFile(uri) && !/\.cs$/i.test(uri))) variantChecks.contextChanged(null);
+    for (const { uri } of sources) if (isSourceFile(uri)) variantChecks.diskChanged(uri);
+  });
   // An open document is analyzed from its buffer, so saving it changes nothing.
   for (const change of sources) {
     if (isSourceFile(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
@@ -395,8 +428,24 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
 // Either setting: the projects are read again, and every view is sent again.
 connection.onDidChangeConfiguration(projectsChanged);
 
-documents.onDidOpen(({ document }) => views?.changed(document.uri, true));
+// Whether a document has the text of its file: opening or closing it then changes nothing that was read.
+function sameAsDisk(document: TextDocument): boolean {
+  try {
+    return normalizedSource(withoutByteOrderMark(fs.readFileSync(fileURLToPath(document.uri), "utf8"))) === normalizedSource(document.getText());
+  } catch {
+    return false;
+  }
+}
+
+const justOpened = new Set<string>();
+documents.onDidOpen(({ document }) => {
+  justOpened.add(document.uri);
+  views?.changed(document.uri, true);
+});
 documents.onDidChangeContent(({ document }) => {
+  // The first content of a document comes as a change too.
+  const opened = justOpened.delete(document.uri);
+  if (isSourceFile(document.uri) && !(opened && sameAsDisk(document))) variantChecks.edited(document.uri);
   const { uri, version } = document;
   const text = document.getText();
   whenAnalyzed((built) => built.setDocument(uri, text, version));
@@ -405,9 +454,11 @@ documents.onDidChangeContent(({ document }) => {
 documents.onDidClose(({ document }) => {
   whenAnalyzed((built) => built.closeDocument(document.uri));
   views?.closed(document.uri);
+  if (isSourceFile(document.uri)) variantChecks.closed(document.uri, !sameAsDisk(document));
 });
 documents.onDidSave(({ document }) => {
   void analyses?.then((built) => built.documentSaved(document.uri), () => undefined);
+  if (isSourceFile(document.uri)) variantChecks.saved(document.uri);
 });
 
 connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {

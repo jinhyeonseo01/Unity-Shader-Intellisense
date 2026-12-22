@@ -12,6 +12,7 @@
   "unityShader.inlayHints.inactiveBranches.all": "パッケージを含むすべてのファイル。",
   "unityShader.inlayHints.inactiveBranches.off": "表示しない。",
   "unityShader.inactiveCodeBackground.description": "設定 `unityShader.inactiveCode.background` がオンのときの、非アクティブなコードの背景色。",
+  "unityShader.diagnostics.variants.description": "表示中とは別のキーワードでシェーダーを検査するタイミング。`onSave` は保存したシェーダー、または保存したヘッダーを含む Pass を、プロジェクトのマテリアルのキーワード、新しいマテリアルのキーワード、そこから 1 つだけ変えた組み合わせで検査します。`background` は入力が止まったときにも検査し、`off` は検査しません。時間の上限を超える組み合わせは省略します。",
   "unityShader.diagnostics.unresolved.description": "解析で宣言が見つからない名前（`HLSL_UNRESOLVED`）の報告方法。`error`、`warning`、`information`、`hint` のいずれか、または報告しない場合は `off` を指定します。",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "解析状態を表示",

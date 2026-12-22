@@ -4,7 +4,7 @@
 import { CancellationTokenSource, EventEmitter, languages, window, workspace, type Disposable, type DocumentSelector } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  CONTEXT_REQUEST, PROJECTS_REQUEST, type ContextParams, type IndexStatus, type ShaderContext, type UnityProject,
+  CONTEXT_REQUEST, PROJECTS_REQUEST, type ContextParams, type IndexStatus, type ShaderContext, type UnityProject, type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
 
 /** `ask`: the answer has not come; `outside`: the file is in no Unity project; `none`: no shader file is active. */
@@ -24,6 +24,8 @@ export class ContextModel implements Disposable {
   readonly indexes = new Map<string, IndexStatus>();
   /** Counts the indexes that became ready: what was asked of one before may be out of date. */
   indexRuns = 0;
+  /** The last check of each file under other keywords. */
+  readonly variantChecks = new Map<string, VariantCheck>();
   private readonly client: LanguageClient;
   // The documents the server answers for.
   private readonly selector: DocumentSelector;
@@ -53,7 +55,10 @@ export class ContextModel implements Disposable {
         this.stopRequest();
         this.clearCursorProfile();
       }),
-      workspace.onDidCloseTextDocument((document) => this.viewedVersions.delete(document.uri.toString())),
+      workspace.onDidCloseTextDocument((document) => {
+        this.viewedVersions.delete(document.uri.toString());
+        this.variantChecks.delete(document.uri.toString());
+      }),
     ];
   }
 
@@ -79,6 +84,11 @@ export class ContextModel implements Disposable {
     this.changed.fire();
   }
 
+  variantChecked(check: VariantCheck): void {
+    this.variantChecks.set(check.uri, check);
+    if (check.uri === this.last?.uri) this.changed.fire();
+  }
+
   /** The server stopped: nothing it told holds any more. */
   clear(): void {
     this.asked++;
@@ -87,6 +97,7 @@ export class ContextModel implements Disposable {
     this.askedUri = undefined;
     this.indexes.clear();
     this.viewedVersions.clear();
+    this.variantChecks.clear();
     this.projects = null;
     this.last = null;
     this.set("none", null);

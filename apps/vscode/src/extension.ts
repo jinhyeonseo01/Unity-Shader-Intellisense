@@ -14,6 +14,7 @@ import {
   PROJECTS_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
+  VARIANT_CHECK_NOTIFICATION,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
@@ -28,6 +29,7 @@ import {
   type ServerInitialization,
   type SetPreviewParams,
   type UnityProject,
+  type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
 import { ContextView } from "./context-view";
 import { EnvironmentView } from "./environment-view";
@@ -80,6 +82,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
       indexStatus: true,
       searchScope: true,
+      variantChecks: true,
       preview: preview.state,
     } satisfies ServerInitialization),
   };
@@ -123,6 +126,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       model.viewed(view.uri, view.version);
     }),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
+    languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => model.variantChecked(check)),
     languageClient.onNotification(PREVIEW_NOTIFICATION, (change: PreviewNotification) => {
       preview.notified(change);
       model.refresh();
@@ -137,9 +141,11 @@ export async function activate(context: ExtensionContext): Promise<void> {
     }),
   );
   // Not in the command palette. The hints, actions and hovers in the editor run
-  // the first; the e2e tests ask through the others what the server holds.
+  // the first and the sidebar the second; the e2e tests ask through the others
+  // what the server holds.
   context.subscriptions.push(
     commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
+    commands.registerCommand("unityShader.showLog", () => languageClient.outputChannel.show(true)),
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
     commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),
     commands.registerCommand("unityShader.projectIndex", (projectRoot: string) =>

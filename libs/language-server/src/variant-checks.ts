@@ -1,0 +1,261 @@
+// Runs the checks of saved shader files under other keywords
+// (indexing/variant-check.ts), one at a time, and keeps what each found until
+// a file it read or its context changes. A check starts at a save, or with
+// the setting `background` when typing stops, and waits for the project's
+// index, which knows the materials and the passes that include a header.
+import { fileURLToPath } from "node:url";
+import type { Diagnostic } from "vscode-languageserver/node";
+import { variantDiagnostic, type UnresolvedSeverity } from "./features/file-view";
+import { fileUri } from "./features/positions";
+import { diagnosticKey, type VariantFinding, type VariantReport } from "./indexing/variant-check";
+import type { DocumentContext, ProjectAnalyses } from "./project/project-analyses";
+import type { VariantCheck, VariantCombination } from "./protocol";
+
+/** The setting `unityShader.diagnostics.variants`. */
+export type VariantSetting = "off" | "onSave" | "background";
+export const variantSetting = (value: unknown): VariantSetting => value === "off" || value === "background" ? value : "onSave";
+
+export type VariantSink = {
+  /** What the checks found in these files changed. */
+  found(uris: string[]): void;
+  status(check: VariantCheck): void;
+  log(line: string): void;
+  error(message: string): void;
+};
+
+type Options = {
+  setting(uri: string): Promise<VariantSetting>;
+  /** How long after the last change a check with the setting `background` starts. */
+  delayMs: number;
+};
+
+type Found = VariantFinding & { uri: string; context: DocumentContext };
+type Result = { uri: string; complete: boolean; files: ReadonlySet<string>; findings: Found[] };
+type Running = { uri: string; cancel: AbortController; changed: Set<string>; done: Promise<void> };
+
+/** Names a file whatever way its URI is written. */
+function fileKey(uri: string): string {
+  const file = fileURLToPath(uri);
+  return process.platform === "win32" ? file.toLowerCase() : file;
+}
+
+export class VariantChecks {
+  // Both by the saved document's URI. The last one asked for goes first.
+  private readonly waiting = new Set<string>();
+  private readonly results = new Map<string, Result>();
+  private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private running: Running | null = null;
+  // Something was asked for while one ran.
+  private woken = false;
+  private readonly analyses: () => Promise<ProjectAnalyses>;
+  private readonly sink: VariantSink;
+  private readonly options: Options;
+
+  constructor(analyses: () => Promise<ProjectAnalyses>, sink: VariantSink, options: Options) {
+    this.analyses = analyses;
+    this.sink = sink;
+    this.options = options;
+  }
+
+  saved(uri: string): void {
+    this.stopTimer(uri);
+    if (this.results.get(uri)?.complete || (this.running?.uri === uri && !this.running.cancel.signal.aborted)) return;
+    this.ask(uri);
+  }
+
+  /** The text of an open document changed. */
+  edited(uri: string): void {
+    this.sourceChanged(uri);
+    this.stopTimer(uri);
+    this.timers.set(uri, setTimeout(() => {
+      this.timers.delete(uri);
+      void this.options.setting(uri).then((setting) => setting === "background" && this.ask(uri), () => undefined);
+    }, this.options.delayMs));
+  }
+
+  /** A file changed on disk. No save of an open document follows, so what read it is checked again. */
+  diskChanged(uri: string): void {
+    this.again(this.sourceChanged(uri));
+  }
+
+  /** `changed`: the text it had was not that on the disk. */
+  closed(uri: string, changed: boolean): void {
+    this.stopTimer(uri);
+    this.waiting.delete(uri);
+    this.forget(uri);
+    if (changed) this.diskChanged(uri);
+  }
+
+  /** What these documents are shown under changed, or with null every document's project. */
+  contextChanged(uris: readonly string[] | null): void {
+    const known = [...this.results.keys(), ...(this.running ? [this.running.uri] : [])];
+    const reached = uris === null ? known : known.filter((uri) => uris.includes(uri));
+    for (const uri of reached) this.forget(uri);
+    this.again(reached);
+  }
+
+  /** The index of a project changed its state. */
+  indexChanged(): void {
+    this.next();
+  }
+
+  /** The problems the checks found in a file, but for those already `shown` and with `off` the unresolved names. */
+  diagnostics(uri: string, shown: ReadonlySet<string>, unresolved: UnresolvedSeverity, open: boolean): Diagnostic[] {
+    const key = fileKey(uri);
+    const seen = new Set(shown);
+    return [...this.results.values()].flatMap(({ findings }) => findings).flatMap((finding) => {
+      const same = diagnosticKey(finding.found);
+      // A note about a file that is not open would only fill the list.
+      if (seen.has(same) || fileKey(finding.uri) !== key || (!open && finding.found.severity === "info")) return [];
+      const diagnostic = variantDiagnostic(finding.context, finding, unresolved);
+      if (diagnostic) seen.add(same);
+      return diagnostic ?? [];
+    });
+  }
+
+  /** Resolves when no check runs or can start. */
+  async settled(): Promise<void> {
+    while (this.running) await this.running.done;
+  }
+
+  dispose(): void {
+    for (const uri of this.timers.keys()) this.stopTimer(uri);
+    this.waiting.clear();
+    this.running?.cancel.abort();
+  }
+
+  private ask(uri: string): void {
+    this.waiting.delete(uri);
+    this.waiting.add(uri);
+    this.next();
+  }
+
+  private again(uris: readonly string[]): void {
+    for (const uri of uris) this.waiting.add(uri);
+    this.next();
+  }
+
+  private stopTimer(uri: string): void {
+    clearTimeout(this.timers.get(uri));
+    this.timers.delete(uri);
+  }
+
+  /** Drops the results that read the file. Returns their documents. */
+  private sourceChanged(uri: string): string[] {
+    const key = fileKey(uri);
+    this.running?.changed.add(key);
+    if (this.running && fileKey(this.running.uri) === key) this.running.cancel.abort();
+    const readers = [...this.results.values()].filter(({ files }) => files.has(key)).map((result) => result.uri);
+    for (const reader of readers) this.forget(reader);
+    return readers;
+  }
+
+  private forget(uri: string): void {
+    if (this.running?.uri === uri) this.running.cancel.abort();
+    if (!this.results.has(uri)) return;
+    this.keep(uri, null);
+    this.sink.status({ uri, state: "cleared", platform: null, count: null, problems: 0 });
+  }
+
+  private keep(uri: string, result: Result | null): void {
+    const files = new Set([...this.results.get(uri)?.findings ?? [], ...result?.findings ?? []].map((finding) => finding.uri));
+    if (result) this.results.set(uri, result);
+    else this.results.delete(uri);
+    if (files.size) this.sink.found([...files]);
+  }
+
+  private next(): void {
+    this.woken = true;
+    if (this.running || !this.waiting.size) return;
+    this.woken = false;
+    const cancel = new AbortController();
+    const running: Running = { uri: "", cancel, changed: new Set(), done: Promise.resolve() };
+    this.running = running;
+    running.done = this.runOne(running).catch((error: unknown) => {
+      this.sink.error(`Variant check failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+      return true;
+    }).then((again) => {
+      this.running = null;
+      if (again || this.woken) this.next();
+    });
+  }
+
+  /** Checks the first document that can be. False: the others wait for their index. */
+  private async runOne(running: Running): Promise<boolean> {
+    const analyses = await this.analyses();
+    for (const uri of [...this.waiting].reverse()) {
+      if (!this.waiting.has(uri)) continue;
+      running.uri = uri;
+      const idle = (state: VariantCheck["state"]) => this.sink.status({ uri, state, platform: null, count: null, problems: 0 });
+      if (await this.options.setting(uri) === "off") {
+        this.waiting.delete(uri);
+        continue;
+      }
+      const context = await analyses.documentContext(uri);
+      const scope = context && analyses.indexScope(context.project.root);
+      if (scope && scope.status !== "ready" && scope.status !== "off" && scope.status !== "failed") {
+        idle("index");
+        continue;
+      }
+      // A change meanwhile put it back, or asks for it again.
+      if (!this.waiting.delete(uri) || running.cancel.signal.aborted) return true;
+      if (!context || context.files.readOnly(context.fileId)) return true;
+      if (!scope?.signal) idle("noIndex");
+      else await this.check(analyses, context, running);
+      return true;
+    }
+    return false;
+  }
+
+  private async check(analyses: ProjectAnalyses, context: DocumentContext, { uri, cancel: { signal }, changed }: Running): Promise<void> {
+    const platform = context.profiles.environment(context.profile.host?.shader ?? context.fileId).platform.id;
+    const from = performance.now();
+    let last: VariantReport | null = null;
+    this.sink.status({ uri, state: "checking", platform, count: null, problems: 0 });
+    // What the materials turn on is told before the rest is looked for.
+    for (const samples of [false, true]) {
+      const report = await analyses.checkVariants(context, samples, signal);
+      const files = new Set((report?.files ?? []).flatMap((id) => context.files.pathOf(id) ?? []).map((file) => process.platform === "win32" ? file.toLowerCase() : file));
+      if (!report || signal.aborted || [...files].some((file) => changed.has(file))) {
+        this.keep(uri, null);
+        this.sink.status({ uri, state: "stopped", platform, count: last, problems: 0 });
+        this.sink.log(`${context.fileId}: the check under other keywords stopped, because a file or its context changed.`);
+        return;
+      }
+      const findings = report.findings.flatMap((finding): Found[] => {
+        const file = fileUri(context.files, finding.fileId);
+        return file ? [{ ...finding, uri: file, context }] : [];
+      });
+      last = report;
+      this.keep(uri, { uri, complete: samples && report.limit === null, files, findings });
+      const { checked, total, passes, totalPasses, limit, materials } = report;
+      // The document's own view has the problems of its passes, and a header's those of the first one.
+      const [own] = report.combinations;
+      const inView = (item: Found) => !item.changes.length && item.fileId === context.fileId &&
+        (item.shader === context.fileId || (item.shader === own.shader && item.pass === own.pass));
+      this.sink.status({ uri, state: samples ? "done" : "checking", platform, count: { checked, total, passes, totalPasses, limit, materials },
+        problems: findings.filter((item) => item.found.severity !== "info" && !inView(item)).length });
+    }
+    for (const line of reportLines(context.fileId, platform, last!, performance.now() - from)) this.sink.log(line);
+  }
+}
+
+const LIMITS = { time: "the time limit", analyses: "the limit of analyses", memory: "the memory limit" };
+
+/** What was checked and what was not, for the output channel. */
+function reportLines(fileId: string, platform: string, report: VariantReport, ms: number): string[] {
+  const { checked, total, passes, totalPasses, limit, materials, findings, combinations } = report;
+  const left = [total > checked && `${total - checked} left out`, totalPasses > passes && `${totalPasses - passes} passes not reached`].filter(Boolean).join(", ");
+  const unknown = [materials.unknown && `${materials.unknown} with unknown keywords`, !materials.complete && "some assets could not be read"].filter(Boolean).join(", ");
+  const byPass = new Map<string, VariantCombination[]>();
+  for (const item of combinations) {
+    const pass = [item.shader === fileId ? null : item.shader, item.pass].filter(Boolean).join(" ") || fileId;
+    byPass.set(pass, [...byPass.get(pass) ?? [], item]);
+  }
+  return [
+    `${fileId} on ${platform}: ${checked} keyword combinations checked, passes: ${passes}, in ${Math.round(ms)} ms, ${findings.length} diagnostics` +
+      `${limit ? `; stopped at ${LIMITS[limit]}` : ""}${left ? ` (${left})` : ""}. Materials: ${materials.known}${unknown ? ` (${unknown})` : ""}. Other combinations are not checked.`,
+    ...[...byPass].map(([pass, items]) => `  ${pass}: ${items.map(({ source, material, keywords }) =>
+      `${material ?? source} [${keywords.join(" ")}]`).join(", ")}`),
+  ];
+}

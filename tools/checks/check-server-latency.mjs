@@ -5,7 +5,8 @@
 // Each round edits a comment of an open shader and asks for completion: a name
 // of the shader's own header, or one that needs an include of the packages.
 // "typed" is the first answer after an edit, which has to read the new text,
-// as after each key a person presses.
+// as after each key a person presses. "checking" is while a copy of URP's Lit
+// is checked under other keywords, as after a save.
 // The documents are open buffers; nothing is written to the project.
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/checks/check-server-latency.mjs [--rounds 20] [--limit 50] [--project <Unity project>]
@@ -120,12 +121,29 @@ for (let round = 1; round <= args.rounds; round += 1) {
   await ask("local", "ready");
   await ask("include", "ready");
 }
+const urp = project.packages.find(({ name }) => name === "com.unity.render-pipelines.universal").path;
+const lit = uriOf("Assets/LatencyLit.shader");
+analyses.setDocument(lit, fs.readFileSync(path.join(urp, "Shaders", "Lit.shader"), "utf8"), 1);
+await analyses.projectIndex(project.root);
+const litContext = await analyses.documentContext(lit);
+let checking = true;
+const check = analyses.checkVariants(litContext, true, signal).finally(() => (checking = false));
+for (let round = 0; checking; round += 1) {
+  text = SHADER.replace("edit 0", `check ${round}`);
+  analyses.setDocument(shader, text, ++version);
+  await ask(round % 2 ? "local" : "include", "checking");
+  await probe("checking");
+  await new Promise((resolve) => setTimeout(resolve, 60));
+}
+const checked = await check;
+if (!checked) throw new Error("The check under other keywords did not finish.");
+console.log(`[server-latency] ${checked.checked} of ${checked.total} keyword combinations of Lit checked meanwhile`);
 analyses.dispose();
 
 let failed = missing > 0;
 for (const [name, values] of Object.entries(times)) {
   const [p50, p95, max] = [percentile(values, 0.5), percentile(values, 0.95), Math.max(...values)];
-  const over = /^(?:typed|indexing|ready) (?:local|include)$/.test(name) && p95 > args.limit;
+  const over = /^(?:typed|indexing|ready|checking) (?:local|include)$/.test(name) && p95 > args.limit;
   failed ||= over;
   console.log(`  ${name.padEnd(18)} n=${String(values.length).padStart(4)}  p50 ${p50.toFixed(1)}  p95 ${p95.toFixed(1)}  max ${max.toFixed(1)} ms${over ? `  over ${args.limit}` : ""}`);
 }

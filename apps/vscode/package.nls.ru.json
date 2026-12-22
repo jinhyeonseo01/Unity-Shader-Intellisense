@@ -12,6 +12,7 @@
   "unityShader.inlayHints.inactiveBranches.all": "Во всех файлах, включая файлы пакетов.",
   "unityShader.inlayHints.inactiveBranches.off": "Нигде.",
   "unityShader.inactiveCodeBackground.description": "Фон неактивного кода, когда включён параметр `unityShader.inactiveCode.background`.",
+  "unityShader.diagnostics.variants.description": "Когда проверять шейдеры с ключевыми словами, отличными от показанных: `onSave` проверяет сохранённый шейдер или проходы, включающие сохранённый заголовок, с ключевыми словами материалов проекта, нового материала и с изменением одного ключевого слова; `background` делает это и после паузы в наборе; `off` не проверяет. Комбинации сверх ограничения по времени пропускаются.",
   "unityShader.diagnostics.unresolved.description": "Как сообщать об имени, для которого анализ не находит объявления (`HLSL_UNRESOLVED`): `error`, `warning`, `information` или `hint`; при `off` сообщения нет.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "Показать состояние анализа",

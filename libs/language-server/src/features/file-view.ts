@@ -3,19 +3,23 @@
 // draws the inactive code from `unityShader/fileView`, with the disabled macro
 // names; others get the inactive code as Hint diagnostics tagged Unnecessary,
 // which editors fade, and the names by their semantic token modifier.
-import { DiagnosticSeverity, DiagnosticTag, type Diagnostic, type Range } from "vscode-languageserver/node";
+import { DiagnosticSeverity, DiagnosticTag, type Diagnostic, type DiagnosticRelatedInformation, type Range } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
+import type { Diagnostic as EngineDiagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import type { FileViewAnswer } from "@clerin/shader-engine/language-service/language-service";
 import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
 import { formatMessage, message, type Message } from "@clerin/shader-engine/text/message";
+import type { VariantFinding } from "../indexing/variant-check";
 import type { FileViewParams } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
 import type { IncludeSuggestion } from "../indexing/auto-include";
-import { fileUri, lspSpan } from "./positions";
+import { fileUri, lspRange, lspSpan } from "./positions";
 
 /** The name editors show beside these diagnostics. */
 const SOURCE = "unity-shader";
+/** The name beside those that are not in what the document is shown under. */
+const VARIANT_SOURCE = "unity-shader variant";
 
 const SEVERITIES = { error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information };
 
@@ -46,14 +50,11 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
 ): Diagnostic[] {
   if (!view?.diagnostics || context.files.readOnly(context.fileId)) return [];
   return view.diagnostics.flatMap((found) => {
-    const severity = found.code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[found.severity];
+    const severity = severityOf(found, unresolved);
     if (severity === null) return [];
     const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;
-    const related = (found.related ?? []).flatMap((at) => {
-      const uri = fileUri(context.files, at.fileId);
-      return uri ? [{ location: { uri, range: lspSpan(at) }, message: formatMessage(at.message) }] : [];
-    });
+    const related = relatedInformation(context, found);
     return [{
       range: lspSpan(found),
       severity,
@@ -64,6 +65,40 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
       ...(related.length > 0 ? { relatedInformation: related } : {}),
     }];
   });
+}
+
+const severityOf = ({ code, severity }: EngineDiagnostic, unresolved: UnresolvedSeverity) =>
+  code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[severity];
+
+function relatedInformation({ files }: DocumentContext, { related = [] }: EngineDiagnostic): DiagnosticRelatedInformation[] {
+  return related.flatMap((at) => {
+    const uri = fileUri(files, at.fileId);
+    return uri ? [{ location: { uri, range: lspSpan(at) }, message: formatMessage(at.message) }] : [];
+  });
+}
+
+/** A diagnostic found under other keywords or in another pass, with where that is; null when the setting drops it. */
+export function variantDiagnostic(context: DocumentContext, { found, shader, pass, line, changes, material }: VariantFinding, unresolved: UnresolvedSeverity): Diagnostic | null {
+  const severity = severityOf(found, unresolved);
+  if (severity === null) return null;
+  const at = (fileId: string, line: number, text: Message): DiagnosticRelatedInformation[] => {
+    const uri = fileUri(context.files, fileId);
+    return uri ? [{ location: { uri, range: lspRange({ line, col: 1, length: 0 }) }, message: formatMessage(text) }] : [];
+  };
+  const keywords = changes.map(({ keyword, on }) => (on ? keyword : `!${keyword}`)).join(", ");
+  const passName = pass === null ? shader : `${pass} (${shader})`;
+  const seen = !changes.length ? message("variant.pass", { pass: passName })
+    : material ? message("variant.material", { keywords, material }) : message("variant.keywords", { keywords });
+  const related = [
+    ...relatedInformation(context, found),
+    ...changes.flatMap(({ keyword, pragma }) => (pragma ? at(pragma.fileId, pragma.line, message("variant.declared", { keyword })) : [])),
+    ...(line === null ? [] : at(shader, line, message("variant.host", { pass: passName }))),
+  ];
+  return {
+    range: lspSpan(found), severity, code: found.code, source: VARIANT_SOURCE,
+    message: `${formatMessage(found.message).replace(/[^.!?]$/, "$&.")} ${formatMessage(seen)}`,
+    ...(related.length ? { relatedInformation: related } : {}),
+  };
 }
 
 /** The inactive code and the disabled macro names of the document's view, for `unityShader/fileView`. */

@@ -12,6 +12,7 @@
   "unityShader.inlayHints.inactiveBranches.all": "在所有檔案中，包括套件中的檔案。",
   "unityShader.inlayHints.inactiveBranches.off": "不顯示。",
   "unityShader.inactiveCodeBackground.description": "開啟設定 `unityShader.inactiveCode.background` 時非作用中程式碼的背景色。",
+  "unityShader.diagnostics.variants.description": "何時以不同於目前顯示的關鍵字檢查著色器：`onSave` 會以專案材質的關鍵字、新材質的關鍵字以及只改變其中一個關鍵字的組合，檢查已儲存的著色器或包含已儲存標頭檔的 Pass；`background` 在停止輸入時也會檢查；`off` 不檢查。超出時間限制的組合會被略過。",
   "unityShader.diagnostics.unresolved.description": "分析找不到宣告的名稱（`HLSL_UNRESOLVED`）如何回報：`error`、`warning`、`information` 或 `hint`；設為 `off` 則不回報。",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "顯示分析狀態",

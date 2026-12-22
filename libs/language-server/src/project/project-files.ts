@@ -26,7 +26,7 @@ export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.tes
 export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
 
 // The editor shows a file without its byte order mark; positions must agree.
-const withoutByteOrderMark = (text: string) => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+export const withoutByteOrderMark = (text: string) => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.

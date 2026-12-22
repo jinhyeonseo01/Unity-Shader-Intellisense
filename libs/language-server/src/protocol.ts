@@ -359,6 +359,51 @@ export const PROJECT_SHADER_MATERIALS_REQUEST = "unityShader/projectShaderMateri
 export type ProjectShaderMaterialsParams = ProjectIndexParams & { shader: string };
 export type ProjectShaderMaterials = { materials: ProjectMaterial[]; complete: boolean };
 
+/**
+ * Notification: how far a saved shader file is checked under other keywords
+ * (`unityShader.diagnostics.variants`). What it finds comes as diagnostics.
+ */
+export const VARIANT_CHECK_NOTIFICATION = "unityShader/variantCheck";
+
+/** What stopped a check before its last combination. */
+export type VariantLimit = "time" | "analyses" | "memory";
+
+/** The combinations of keywords a check knows of are those shown, of the materials and of a new material, and the last with one keyword changed. */
+export type VariantCount = {
+  checked: number;
+  /** With those the limit left out; a pass that was not reached has none. */
+  total: number;
+  passes: number;
+  totalPasses: number;
+  limit: VariantLimit | null;
+  /** The materials of the shaders. `unknown`: those whose keywords the index cannot tell. `complete`: false when it could not read every asset. */
+  materials: { known: number; unknown: number; complete: boolean };
+};
+
+/** A checked combination; `keywords`: those the pass declares that are on. */
+export type VariantCombination = {
+  shader: string;
+  pass: string | null;
+  source: "shown" | "material" | "initial" | "sample";
+  /** A material with this combination. */
+  material: string | null;
+  keywords: string[];
+};
+
+export type VariantCheck = {
+  uri: string;
+  /**
+   * index: it waits for the project's index. checking: `count` is what is
+   * done so far. stopped: it did not finish. noIndex: the project has no
+   * index to check with. cleared: a change made the result out of date.
+   */
+  state: "index" | "checking" | "done" | "stopped" | "noIndex" | "cleared";
+  platform: string | null;
+  count: VariantCount | null;
+  /** The errors and warnings found besides those the document is shown with. */
+  problems: number;
+};
+
 export const INDEX_STATUS_NOTIFICATION = "unityShader/indexStatus";
 
 /** The worker reports only ongoing work. Counts include reused shader sources. */
@@ -386,6 +431,8 @@ export type ServerInitialization = {
   indexStoragePath?: string;
   indexStatus?: boolean;
   searchScope?: boolean;
+  /** Asks for `VARIANT_CHECK_NOTIFICATION`. */
+  variantChecks?: boolean;
   /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
   preview?: PreviewState;
 };

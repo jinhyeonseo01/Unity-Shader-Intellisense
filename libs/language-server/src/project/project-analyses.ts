@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { VariantReport, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
 import type { DocumentAnalysis, EnvironmentForm, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
 import { environmentForm } from "./environment-form";
@@ -316,6 +317,29 @@ export class ProjectAnalyses<T = unknown> {
       this.indexing?.error?.(`Include search for ${fileId}: ${error instanceof Error ? error.message : String(error)}`);
       return [];
     }
+  }
+
+  /**
+   * Check a document, or for a header the passes that include it, under other
+   * keywords than those shown, on the text that is open now. Null: the
+   * project's index is not current, or the check was stopped.
+   */
+  async checkVariants({ project, files, fileId, service, profiles, profile }: DocumentContext, samples: boolean, signal: AbortSignal): Promise<VariantReport | null> {
+    const runner = this.indexing?.runner;
+    const index = this.indices.get(files);
+    if (!runner?.search || !index?.ready || !index.completed || this.disposed) return null;
+    const hosts: IndexedHost[] = [];
+    if (isShaderHeader(fileId)) {
+      const { host } = profile;
+      const found = await this.hostCandidates(project, files, fileId, index.completed);
+      if (signal.aborted) return null;
+      if (host?.pass) hosts.push({ shader: host.shader, pass: host.pass });
+      hosts.push(...(found?.candidates ?? []).filter(({ shader, pass }) => shader !== host?.shader || pass.subShader !== host.pass?.subShader || pass.pass !== host.pass?.pass));
+    }
+    const tokens = new Map([...new Set(hosts.length ? hosts.map(({ shader }) => shader) : [fileId])].map((id): [string, VariantTokens] =>
+      [id, { shown: profiles.keywords(id), ...profiles.otherKeywords(id) }]));
+    const result = await runner.search(project.root, { kind: "variants", fileId, hosts, tokens, openDocuments: service.snapshotOpenDocuments(), samples }, signal);
+    return !signal.aborted && result?.kind === "variants" ? result.report : null;
   }
 
   /**

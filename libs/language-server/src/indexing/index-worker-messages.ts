@@ -21,10 +21,10 @@ export type IndexSearch = {
 
 /**
  * Whether an answer stays good when a newer snapshot replaces its own. Include
- * suggestions do: the snapshot only proposes them, and each was tried on the
- * current text.
+ * suggestions and variant checks do: the snapshot only proposes what to try,
+ * and each was tried on the current text.
  */
-export const outlivesSnapshot = (query: IndexQuery) => query.kind === "autoInclude";
+export const outlivesSnapshot = (query: IndexQuery) => query.kind === "autoInclude" || query.kind === "variants";
 
 export type ToIndexWorker = IndexBuild | IndexSearch | { type: "fileChanged"; root: string; fileId: string } | { type: "settled"; id: string; accepted: boolean; stored: boolean };
 

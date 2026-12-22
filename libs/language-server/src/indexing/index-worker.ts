@@ -8,6 +8,7 @@ import { includeCatalog, trialSourceChanged } from "./auto-include";
 import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
 import { buildUsage, indexSummary, runIndexJob } from "./index-job";
 import { searchIndex } from "./index-search";
+import { variantSourceChanged } from "./variant-check";
 import { outlivesSnapshot, type BuildUsage, type CacheFile, type FromIndexWorker, type IndexBuild, type IndexSearch, type ToIndexWorker } from "./index-worker-messages";
 import type { ProjectIndex } from "./project-index";
 import type { UnityProject } from "../protocol";
@@ -31,6 +32,16 @@ const typing = new Set<Promise<void>>();
 async function yieldBuild(): Promise<void> {
   await setImmediate();
   while (typing.size) await Promise.all(typing);
+}
+// A check of other keywords goes on when nothing else is left to do.
+const others = new Set<Promise<void>>();
+async function yieldCheck(): Promise<void> {
+  await setImmediate();
+  while (others.size) await Promise.all(others);
+}
+function beforeChecks(work: Promise<void>): void {
+  others.add(work);
+  void work.finally(() => others.delete(work));
 }
 let pending: { id: string; settle: (reply: { accepted: boolean; stored: boolean }) => void } | undefined;
 
@@ -104,7 +115,7 @@ async function search(message: IndexSearch): Promise<void> {
   const current = () => (outlivesSnapshot(query) || saved === completed.get(root)) && Atomics.load(cancelled, 0) === 0;
   try {
     const result = saved?.id === snapshot && current()
-      ? await searchIndex(saved.index, saved.project, saved.platform, query, current) : null;
+      ? await searchIndex(saved.index, saved.project, saved.platform, query, current, yieldCheck) : null;
     send({ type: "found", id, result: current() ? result : null });
   } catch (error) {
     send({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
@@ -114,13 +125,16 @@ async function search(message: IndexSearch): Promise<void> {
 port.on("message", (message: ToIndexWorker) => {
   if (message.type === "build") {
     queue = queue.then(() => prepare(message));
+    beforeChecks(queue);
   } else if (message.type === "search") {
     const found = search(message);
+    if (message.query.kind !== "variants") beforeChecks(found);
     if (message.query.kind !== "autoInclude") return;
     typing.add(found);
     void found.finally(() => typing.delete(found));
   } else if (message.type === "fileChanged") {
     trialSourceChanged(message.root, message.fileId);
+    variantSourceChanged(message.root, message.fileId);
   } else if (pending?.id === message.id) {
     const { settle } = pending;
     pending = undefined;

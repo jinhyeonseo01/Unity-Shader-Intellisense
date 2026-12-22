@@ -136,6 +136,17 @@
           "scope": "language-overridable",
           "markdownDescription": "%unityShader.inlayHints.inactiveBranches.description%"
         },
+        "unityShader.diagnostics.variants": {
+          "type": "string",
+          "enum": [
+            "off",
+            "onSave",
+            "background"
+          ],
+          "default": "onSave",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.diagnostics.variants.description%"
+        },
         "unityShader.diagnostics.unresolved": {
           "type": "string",
           "enum": [

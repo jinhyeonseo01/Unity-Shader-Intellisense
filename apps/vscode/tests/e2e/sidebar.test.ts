@@ -96,7 +96,7 @@ test("while a script is edited the sidebar keeps the last shader, locked", async
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(script));
   const shown = await waitForSidebar(({ context }) => nodeOf(context, "shader")?.icon === "lock", "the shader is locked");
   const shader = nodeOf(shown.context, "shader")!;
-  assert.ok(shader.label === "Sidebar.shader" && shader.children!.filter(({ id }) => id !== "shader:problems").every(({ command }) => command === undefined));
+  assert.ok(shader.label === "Sidebar.shader" && shader.children!.filter(({ id }) => id !== "shader:problems" && id !== "shader:variants").every(({ command }) => command === undefined));
   assert.ok(groupOf(shown, "_RIM") && groupOf(shown, "_RIM")!.checked === undefined);
   // The project and its index stay in reach.
   assert.equal(nodeOf(shown.context, `project:${root()}:index`)?.command, "unityShader.resources.focus");

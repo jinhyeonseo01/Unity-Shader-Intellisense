@@ -12,6 +12,7 @@
   "unityShader.inlayHints.inactiveBranches.all": "패키지를 포함한 모든 파일에서.",
   "unityShader.inlayHints.inactiveBranches.off": "보이지 않음.",
   "unityShader.inactiveCodeBackground.description": "설정 `unityShader.inactiveCode.background`를 켰을 때 비활성 코드의 배경색입니다.",
+  "unityShader.diagnostics.variants.description": "셰이더를 화면에 적용한 것과 다른 키워드로 언제 검사할지 정합니다. `onSave`는 저장한 셰이더, 또는 저장한 헤더를 포함하는 Pass를 프로젝트 머티리얼의 키워드, 새 머티리얼의 키워드, 거기서 키워드 하나를 바꾼 조합으로 검사합니다. `background`는 입력이 멈췄을 때도 검사하고, `off`는 검사하지 않습니다. 시간 한도를 넘는 조합은 생략합니다.",
   "unityShader.diagnostics.unresolved.description": "분석이 선언을 찾지 못한 이름(`HLSL_UNRESOLVED`)을 어떻게 알릴지 정합니다. `error`, `warning`, `information`, `hint` 중 하나이고, `off`이면 알리지 않습니다.",
   "unityShader.category": "Unity Shader",
   "unityShader.showAnalysisState.title": "분석 상태 보기",

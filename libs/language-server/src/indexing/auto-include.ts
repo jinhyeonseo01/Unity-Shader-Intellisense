@@ -3,10 +3,10 @@ import { includeEditSite, includedDeclaration, keepsIncludeBehavior, type Includ
 import { completionsAt } from "@clerin/shader-engine/language-service/completion";
 import type { Position, QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
-import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
-import { diskProjectHost, isShaderHeader, ProjectFiles } from "../project/project-files";
+import { isShaderHeader } from "../project/project-files";
 import type { UnityProject } from "../protocol";
 import type { ProjectIndex } from "./project-index";
+import { TrialSources } from "./trial-sources";
 
 export type AutoIncludeQuery = {
   kind: "autoInclude";
@@ -102,51 +102,6 @@ function entryPlans(index: ProjectIndex, declarations: readonly IncludeDeclarati
 
 const MAX_TRIALS = 16;
 const MAX_OPTIONS = 8;
-
-/**
- * The sources and preprocessed prefixes of a project's trials. The next
- * keystroke tries includes in nearly the same text, where only the part after
- * the package headers has to be analyzed again.
- */
-class TrialSources {
-  readonly project: UnityProject;
-  readonly files: ProjectFiles;
-  readonly analyzer: WorkspaceAnalyzer;
-  private readonly texts = new Map<string, string>();
-
-  constructor(project: UnityProject, platform: NodeJS.Platform) {
-    this.project = project;
-    this.files = new ProjectFiles(project, platform);
-    const host = diskProjectHost(this.files);
-    this.analyzer = new WorkspaceAnalyzer({
-      editorVersion: project.editorVersion ?? undefined,
-      exists: (id) => this.texts.has(id) || host.exists(id),
-      fetchSource: host.fetchSource,
-      yieldAnalysis: host.yieldAnalysis,
-      maxRounds: Infinity,
-    });
-  }
-
-  set(fileId: string, text: string): void {
-    if (this.texts.get(fileId) === text) return;
-    this.texts.set(fileId, text);
-    this.analyzer.setDocument(fileId, text);
-  }
-
-  /** Read the documents as they are open now; a trial that was cancelled can have left its edit. */
-  open(documents: ReadonlyMap<string, string>): void {
-    for (const [id, text] of documents) this.set(id, text);
-    for (const id of this.texts.keys()) {
-      if (documents.has(id)) continue;
-      this.texts.delete(id);
-      this.analyzer.removeDocument(id);
-    }
-  }
-
-  diskChanged(fileId: string): void {
-    if (!this.texts.has(fileId)) this.analyzer.removeDocument(fileId);
-  }
-}
 
 // Only the project whose shader is being typed in needs its trials fast.
 let sources: TrialSources | undefined;

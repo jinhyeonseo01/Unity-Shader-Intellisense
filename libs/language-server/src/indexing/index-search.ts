@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers/promises";
 import type { FileLocation, ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
 import { renameLocationKey } from "@clerin/shader-engine/language-service/rename";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
@@ -10,12 +11,14 @@ import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./au
 import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 import { projectRename, type ProjectRenameQuery, type RenameFile } from "./project-rename";
 import { materialChain, shaderMaterials } from "./project-materials";
+import { checkVariants, type VariantQuery, type VariantReport } from "./variant-check";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
 
 export type IndexQuery =
   | AutoIncludeQuery
   | ProjectRenameQuery
   | ShaderNameQuery
+  | VariantQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
   | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shader">)
   | { kind: "symbols"; name: string }
@@ -31,6 +34,7 @@ export type IndexQueryResult =
   | ShaderNameResult
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
+  | { kind: "variants"; report: VariantReport | null }
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
   | { kind: "rename"; files: RenameFile[] | null }
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
@@ -160,8 +164,9 @@ async function projectReferences(index: ProjectIndex, project: UnityProject, pla
 }
 
 export async function searchIndex(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: IndexQuery,
-  current: () => boolean,
+  current: () => boolean, yieldCheck: () => Promise<void> = setImmediate,
 ): Promise<IndexQueryResult> {
+  if (query.kind === "variants") return { kind: "variants", report: await checkVariants(index, project, platform, query, current, yieldCheck) };
   if (query.kind === "hosts") return indexedHosts(index, query.fileId, current);
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };

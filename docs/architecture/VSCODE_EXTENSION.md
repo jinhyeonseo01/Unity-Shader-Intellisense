@@ -29,6 +29,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4). 키워드 그룹과 값, 키워드 이름의 자리, `.shader`의 Pass 머리 줄도 담는다(§4.8) |
 | `unityShader/skippedBranches` | 문서(`uri`)의 줄 범위(`first`~`last`)에서 시작하는 건너뛴 갈래마다 조건, 켜는 키워드, 켜는 미리보기 변경(§4.8). 건너뛴 갈래 안의 갈래는 뺀다 |
 | `unityShader/skippedBranch` | 한 줄이 시작하거나 든 건너뛴 갈래 하나. 건너뛰지 않는 줄이면 `null`이다 |
+| `unityShader/variantCheck` | 초기화 옵션 `variantChecks: true`를 보낸 클라이언트에 보내는 알림(§4.9). 저장한 파일 하나의 검사 상태, 플랫폼, 검사한 조합·Pass·머티리얼 수, 멈춘 한도, 찾은 문제 수를 담는다. 진단 자체는 표준 진단으로 보낸다 |
 
 - e2e 시험은 명령 팔레트에 없는 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.projectIndex`, `unityShader.documentAnalysis`를 쓴다. `unityShader.inactiveCode`는 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 상태 항목의 표시 내용을, `unityShader.sidebar`는 사이드바 네 뷰의 내용을 준다. `unityShader.changePreview`는 미리보기를 바꾼다.
 - 확장이 실행 중에 보이는 글(상태 항목, 사이드바, 목록)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지 검사한다.
@@ -41,6 +42,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.index.enabled`: 프로젝트 백그라운드 색인. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.completion.autoInclude`는 색인으로 검증한 미포함 심볼의 완성·진단·빠른 수정을 제어한다. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
+  - `unityShader.diagnostics.variants`: 다른 키워드로 검사할 때. `onSave`(기본), `background`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.9).
   - `unityShader.preview.scope`: 미리보기한 플랫폼·품질 레벨·환경 값을 적용할 범위. `shader`(기본) 또는 `project`다. 범위는 `resource`다. 확장이 읽는다(§4.7).
   - `unityShader.inlayHints.keywords`: `#pragma` 줄 끝의 키워드 값 힌트. 기본값은 `true`다. 확장이 읽는다(§4.8).
   - `unityShader.inlayHints.inactiveBranches`: 건너뛴 갈래를 켜는 키워드 힌트. `project`(기본, Unity가 관리하는 파일은 뺌), `all`, `off`다. 확장이 읽는다(§4.8).
@@ -137,7 +139,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 서버는 프로젝트 목록을 처음 물을 때 읽는다. 아래 일이 생기면 그 결과를 버리고, 다음에 물을 때 다시 읽는다.
   - 감시하는 파일 가운데 셰이더 소스(§3.3)가 아닌 것이 바뀔 때: `**/ProjectSettings/ProjectVersion.txt`, `**/Packages/manifest.json`, `**/Packages/packages-lock.json`, `**/Library/PackageCache/*/package.json`
   - 렌더링 환경을 읽은 파일(`rendering.files`, 없던 파일 포함)이 바뀔 때. `**/*.asset`을 감시하지만, Unity는 다른 에셋도 자주 쓰므로 어느 프로젝트도 읽지 않은 에셋의 변경은 무시한다.
-  - 서버가 읽는 설정(`unityShader.editorPath`, `unityShader.platform`, `unityShader.diagnostics.unresolved`)이 바뀔 때. 서버는 이 셋만 등록해 변경을 받는다. 확장의 설정이 바뀌어도 프로젝트를 다시 읽지 않는다.
+  - 서버가 읽는 설정(§1)이 바뀔 때. 서버는 자기가 읽는 설정만 등록해 변경을 받는다. 확장의 설정이 바뀌어도 프로젝트를 다시 읽지 않는다.
   - 워크스페이스 폴더가 바뀔 때
 - 프로젝트를 다시 읽으면 §3의 분석도 새로 만든다.
 - Unity가 패키지를 풀면서 파일을 한꺼번에 바꿔도 다시 읽기는 한 번이다.
@@ -407,6 +409,19 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 3. 바깥 갈래를 켜는 조합에 하나를 더한 것.
 
 같은 그룹에서 이미 켜진 키워드는 새 키워드가 대신한다. 대신하지 않는 후보를 먼저 시도한다. 키워드를 켜서 풀리는 조건만 찾는다. 키워드를 끄거나 플랫폼을 바꿔야 하는 갈래에는 답이 없다. 시도한 결과는 파일·Pass마다 들고 있다가 키워드, 그 파일의 지시문, 다른 파일이 바뀌면 버린다.
+
+### 4.9 다른 키워드로 검사하기
+
+화면에 적용한 키워드에서는 드러나지 않는 오류를 저장할 때 찾는다. 서버의 `variant-checks.ts`가 언제 무엇을 검사할지 정하고, 색인 작업 스레드의 `indexing/variant-check.ts`가 분석한다.
+
+- **대상**: 저장한 `.shader`의 모든 Pass. 헤더면 색인이 아는 호스트 Pass 전부이고, 지금 보이는 호스트가 먼저다. Unity가 관리하는 파일은 검사하지 않는다.
+- **순서**: 화면에 적용한 조합 → 그 셰이더를 쓰는 머티리얼의 조합 → 새 머티리얼의 조합 → 새 머티리얼에서 그룹 하나를 바꾼 표본. 표본은 Pass마다 하나씩 돌아가며 고르고, 프로젝트 파일의 조건문에 영향을 주는 그룹을 먼저 바꾼다. 미리보기로 바꾼 키워드는 첫 조합에만 들어간다. 환경 미리보기는 모든 조합에 들어간다.
+- **같은 조합**: Pass가 선언한 그룹에서 실제로 켜지는 키워드가 같으면 한 번만 분석한다.
+- **한도**(`VARIANT_BUDGET`): 분석 시간 10초, 분석 256번, 작업 스레드 힙의 70%. 머티리얼까지의 검사와 표본까지의 검사에 각각 적용한다. 한도에 걸린 조합은 수를 세어 알린다. 분석 결과는 읽은 파일이 바뀔 때까지 작업 스레드에 남으므로, 같은 파일을 다시 저장하면 남은 조합부터 이어서 본다.
+- **양보**: 색인, 검색, 자동 include 요청이 있으면 끝날 때까지 기다린다. 기다린 시간은 한도에 넣지 않는다. 색인이 준비되지 않았으면 준비된 뒤 시작한다.
+- **취소**: 저장한 파일을 고치거나 문맥이 바뀌면 멈춘다. 검사가 읽은 다른 파일이 그 사이 바뀌었으면 결과를 버린다. 끝난 결과도 읽은 파일이 바뀌면 지운다. 머티리얼·미리보기·설정·디스크의 소스가 바뀌면 다시 검사한다.
+- **진단**: 위치·코드·인자가 같은 진단은 한 번만 보인다. 열린 문서가 이미 보이는 진단은 뺀다. 나머지는 출처를 `unity-shader variant`로 하고, 글 뒤에 화면의 조합에 가장 가까운 조건을 붙인다(`Seen with _A, !_B, as in Assets/M.mat.`). 관련 위치로 키워드를 선언한 `#pragma`와 Pass를 준다. 열지 않은 프로젝트 파일의 오류와 경고도 Problems에 보인다.
+- **요약**: 문맥 뷰의 "다른 문제" 줄이 상태와 검사한 조합 수, 멈춘 한도를 보인다. 툴팁에는 Pass·플랫폼·머티리얼 수와 검사하지 않은 조합이 있다는 안내가 있다. 출력 채널에는 Pass마다 검사한 조합을 모두 적는다.
 
 ## 5. 묶기와 시험
 

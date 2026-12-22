@@ -4,10 +4,13 @@
 // those are analyzed again: one at a time, after the changes stop for a
 // moment, since an analysis can take a second and typing changes the file
 // at every key.
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
 import { documentKeywords } from "./features/keywords";
+import { diagnosticKey } from "./indexing/variant-check";
 import { shaderNameDiagnostics } from "./features/shader-names";
 import { isUnityAssetInput } from "./project/project-files";
 import type { ProjectAnalyses } from "./project/project-analyses";
@@ -28,7 +31,14 @@ export type ViewOptions = {
   delayMs: number;
   /** The setting `unityShader.diagnostics.unresolved` for a document. */
   unresolved(uri: string): Promise<UnresolvedSeverity>;
+  /**
+   * What the checks under other keywords found in a file (`VariantChecks`).
+   * `shown`: the `diagnosticKey`s of its own view; `open`: whether it has one.
+   */
+  variants?(uri: string, shown: ReadonlySet<string>, unresolved: UnresolvedSeverity, open: boolean): Diagnostic[];
 };
+
+const samePath = (a: string, b: string) => path.relative(fileURLToPath(a), fileURLToPath(b)) === "";
 
 type OpenDocuments = { get(uri: string): TextDocument | undefined; all(): TextDocument[] };
 
@@ -42,6 +52,8 @@ export class DocumentViews {
   private generation = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | null = null;
+  // The diagnostics each open document's last view gave, without those of other variants.
+  private readonly published = new Map<string, { version: number; diagnostics: Diagnostic[]; shown: ReadonlySet<string>; unresolved: UnresolvedSeverity }>();
   private readonly analyses: () => Promise<ProjectAnalyses>;
   private readonly documents: OpenDocuments;
   private readonly sink: ViewSink;
@@ -67,7 +79,9 @@ export class DocumentViews {
 
   /** A document closed: its diagnostics go, and the documents that read it read the disk again. */
   closed(uri: string): void {
+    this.published.delete(uri);
     this.sink.diagnostics({ uri, diagnostics: [] });
+    if (this.options.variants) void this.variantsChanged([uri]);
     this.changed(uri, true);
   }
 
@@ -84,6 +98,26 @@ export class DocumentViews {
     this.generation++;
     for (const uri of uris) this.contextChanges.add(uri);
     this.schedule();
+  }
+
+  /** What the checks under other keywords found in these files changed. */
+  async variantsChanged(uris: readonly string[]): Promise<void> {
+    for (const uri of uris) {
+      // The editor can write the URI of an open document in another way.
+      const document = this.documents.get(uri) ?? this.documents.all().find((open) => open.uri.startsWith("file:") && samePath(open.uri, uri));
+      if (document) {
+        // A view on its way brings them itself.
+        if (this.published.get(document.uri)?.version === document.version) this.publish(document.uri);
+        continue;
+      }
+      const unresolved = await this.options.unresolved(uri);
+      if (!this.documents.get(uri)) this.sink.diagnostics({ uri, diagnostics: this.options.variants?.(uri, new Set(), unresolved, false) ?? [] });
+    }
+  }
+
+  private publish(uri: string): void {
+    const { version, diagnostics, shown, unresolved } = this.published.get(uri)!;
+    this.sink.diagnostics({ uri, version, diagnostics: [...diagnostics, ...this.options.variants?.(uri, shown, unresolved, true) ?? []] });
   }
 
   /** Resolves when every change so far has its views sent. */
@@ -175,7 +209,8 @@ export class DocumentViews {
       }
       else diagnostics.push(...inactiveDiagnostics(view, document));
     }
-    this.sink.diagnostics({ uri, version, diagnostics });
+    this.published.set(uri, { version, diagnostics, shown: new Set(view?.diagnostics?.map(diagnosticKey)), unresolved });
+    this.publish(uri);
     return found?.reaches ?? [];
   }
 }
