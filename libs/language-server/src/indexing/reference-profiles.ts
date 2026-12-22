@@ -1,5 +1,5 @@
-import { conditionDependencies, lineConditions } from "@clerin/shader-engine/index/line-conditions";
-import { renameLocationKey, renameSpellings } from "@clerin/shader-engine/language-service/rename";
+import { conditionDependencies, lineConditions, linesWriting } from "@clerin/shader-engine/index/line-conditions";
+import { overloadDependencies, renameLocationKey, renameSpellings } from "@clerin/shader-engine/language-service/rename";
 import type { Location } from "@clerin/shader-engine/preprocess/preprocessor";
 import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
 import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
@@ -33,6 +33,9 @@ export class ReferenceScope {
   private readonly sources = new Map<string, SourceFile>();
   // Lines that write the name or a macro that expands to it. Null: too many such macros to follow.
   private readonly lines: ReadonlyMap<string, ReadonlySet<number>> | null;
+  // Macros that can make the name by pasting tokens, and those that expand to one of them.
+  private readonly makers: ReadonlySet<string>;
+  private readonly makerLines = new Map<string, ReadonlySet<number>>();
 
   constructor(index: ProjectIndex, name: string, editable: (fileId: string) => boolean) {
     this.index = index;
@@ -42,7 +45,9 @@ export class ReferenceScope {
       const file = this.source(id);
       if (file) this.inspect(file, name);
     }
-    this.lines = this.linesOf(name);
+    const users = this.macroUsers();
+    this.lines = this.linesOf(name, users);
+    this.makers = this.makersOf(name, users);
     this.units = index.units.map((unit) => this.reach(unit));
   }
 
@@ -54,10 +59,11 @@ export class ReferenceScope {
 
   /**
    * The names that can decide whether the unit compiles a line that writes
-   * the searched name. Editable files count whole: they can also build it
-   * with token pasting. Null: any name can.
+   * the searched name, or in an editable file one that can make it by pasting
+   * tokens. `overloads`: also those that can decide which overload a call
+   * picks. Null: any name can.
    */
-  conditions({ unit, files, open }: ReferenceUnit): ReadonlySet<string> | null {
+  conditions({ unit, files, open }: ReferenceUnit, overloads: ReturnType<typeof overloadDependencies> = null): ReadonlySet<string> | null {
     if (open || !this.lines) return null;
     const users = new Map<string, { file: SourceFile; line: number }[]>();
     for (const id of files) {
@@ -70,16 +76,22 @@ export class ReferenceScope {
         users.set(targetFileId, lines);
       }
     }
-    const names = new Set<string>();
+    const names = new Set(overloads?.names);
     const reached = new Set<string>();
     for (const id of files) {
-      const whole = this.editable(id);
-      const lines = this.lines.get(id);
-      if (!whole && !lines) continue;
-      reached.add(id);
       const file = this.source(id)!;
-      if (whole) for (const name of lineConditions(file).all) names.add(name);
-      else for (const line of lines!) for (const name of lineConditions(file).at(line)) names.add(name);
+      const lines = [...this.lines.get(id) ?? [], ...this.editable(id) ? this.linesMaking(id) : []];
+      if (overloads) {
+        for (const { fileId, start } of overloads.declared) if (fileId === id) lines.push(file.lineOf(start));
+        // Another variant can declare one more function of a name an argument calls.
+        const { functions } = lineConditions(file);
+        for (const name of overloads.names) lines.push(...functions.get(name) ?? []);
+        // Or a variable of the same name closer to the call.
+        if (overloads.callers.has(id)) for (const name of lineConditions(file).all) names.add(name);
+      }
+      if (!lines.length) continue;
+      reached.add(id);
+      for (const line of lines) for (const name of lineConditions(file).at(line)) names.add(name);
     }
     for (const id of reached) {
       if (id === unit.fileId) continue;
@@ -96,7 +108,16 @@ export class ReferenceScope {
     return [...files].some((id) => this.editable(id) && this.source(id)?.text.includes("##"));
   }
 
-  private linesOf(name: string): Map<string, Set<number>> | null {
+  private linesMaking(id: string): ReadonlySet<number> {
+    const known = this.makerLines.get(id);
+    if (known) return known;
+    const lines = linesWriting(this.source(id)!, this.makers);
+    this.makerLines.set(id, lines);
+    return lines;
+  }
+
+  /** Per name, the macros whose replacement lists write it. */
+  private macroUsers(): Map<string, Set<string>> {
     const macros = new Map<string, Set<string>>();
     for (const id of this.index.files.keys()) {
       const file = this.source(id);
@@ -107,6 +128,20 @@ export class ReferenceScope {
         macros.set(used, users);
       }
     }
+    return macros;
+  }
+
+  private makersOf(name: string, macros: ReadonlyMap<string, ReadonlySet<string>>): Set<string> {
+    const makers = new Set<string>();
+    for (const id of this.index.files.keys()) {
+      const file = this.source(id);
+      for (const [macro, made] of file ? lineConditions(file).pasted : []) if (made.some((pattern) => pattern.test(name))) makers.add(macro);
+    }
+    for (const maker of makers) for (const macro of macros.get(maker) ?? []) makers.add(macro);
+    return makers;
+  }
+
+  private linesOf(name: string, macros: ReadonlyMap<string, ReadonlySet<string>>): Map<string, Set<number>> | null {
     const written = new Set([name]);
     for (const used of written) for (const macro of macros.get(used) ?? []) written.add(macro);
     if (written.size > MAX_ALIASES) return null;
@@ -173,7 +208,7 @@ export type ReferenceProfile = {
 /**
  * The keyword variants of one unit, from the project's own on, each a change
  * of one group from an earlier one. With `conditions`, a group none of them
- * names stays as the project has it until `includeAll`.
+ * names stays as the project has it.
  */
 export class UnitProfiles {
   visited = 0;
@@ -183,7 +218,7 @@ export class UnitProfiles {
   private readonly analyzer: WorkspaceAnalyzer;
   private readonly unit: ProjectIndexUnit;
   private readonly queue: string[][] = [];
-  private held: string[][] = [];
+  private held: { group: KeywordGroup; keywords: string[] }[] = [];
   private readonly seen = new Set<string>();
   private readonly groups: KeywordGroup[][] = [];
 
@@ -203,10 +238,21 @@ export class UnitProfiles {
     return this.finished || this.visited >= MAX_UNIT_ANALYSES;
   }
 
-  includeAll(): void {
-    this.conditions = null;
-    for (const keywords of this.held) this.enqueue(keywords);
+  /** Add to the conditions; the variants held back for one of these come too. */
+  widen(names: ReadonlySet<string>): void {
+    if (!this.conditions) return;
+    this.conditions = new Set([...this.conditions, ...names]);
+    const held = this.held;
     this.held = [];
+    for (const { group, keywords } of held) {
+      if (this.matters(group)) this.enqueue(keywords);
+      else this.held.push({ group, keywords });
+    }
+  }
+
+  /** How many variants the groups the first one declares make. */
+  get size(): number {
+    return (this.groups[0] ?? []).filter((group) => this.matters(group)).reduce((count, { options }) => count * options.length, 1);
   }
 
   /**
@@ -254,7 +300,7 @@ export class UnitProfiles {
         if (!exclusive(chosen)) continue;
         const next = option === "_" ? rest : [...rest, option];
         if (this.matters(group)) this.enqueue(next);
-        else this.held.push(next);
+        else this.held.push({ group, keywords: next });
       }
     }
     return { services: run.services, keywords, legal, missing };

@@ -36,9 +36,11 @@ export async function createAdapter({ repoRoot, readSource }) {
   const { readProjectRendering } = await server("rendering-settings.ts");
   const read = readUnityProject(path.join(repoRoot, "tools", "oracle", "unity-project"), { editorPath: null, platform: "auto" },
     { platform: process.platform, env: process.env, home: os.homedir() });
-  // The oracle's project has the packages but no URP asset: the settings come from the one of the server's tests.
+  // The oracle's project has the packages but no URP asset: the settings come
+  // from the one of the server's tests, the lightmap encoding from its own.
   const settings = path.join(repoRoot, "libs", "language-server", "tests", "fixtures", "urp-settings");
-  const project = { ...read, rendering: readProjectRendering(settings, read.packages, { setting: "auto", os: process.platform }) };
+  const rendering = readProjectRendering(settings, read.packages, { setting: "auto", os: process.platform });
+  const project = { ...read, rendering: { ...rendering, lightmapEncodings: read.rendering.lightmapEncodings } };
   const preview = new PreviewStore(process.platform);
   const analyses = new ProjectAnalyses([project], process.platform, undefined, undefined, preview);
   const uriOf = (fileId) => {

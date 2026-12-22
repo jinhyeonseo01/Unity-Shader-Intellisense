@@ -3,8 +3,9 @@
 // Monarch grammar reads. They take the scope names of VS Code's own grammars
 // (source.hlsl, source.shaderlab) and so replace them everywhere, hover code
 // blocks included. Semantic tokens color names once the server answers; these
-// color the first view and what has no semantic token: comments, strings,
-// directives, attributes, semantics and ShaderLab commands.
+// color the first view, the code in a hover, which gets no semantic tokens,
+// and what has none anywhere: comments, strings, directives, attributes,
+// semantics and ShaderLab commands.
 import catalog from "@clerin/shader-engine/data/unity-language-catalog.json";
 import {
   HLSL_CONSTANTS,
@@ -57,6 +58,11 @@ export function hlslGrammar(): Grammar {
   // `TEXCOORD3`, `SV_Target1`: the catalog lists some numbered semantics; any
   // number may follow. Semantics ignore case, so one spelling of each will do.
   const semantics = [...new Map(catalog.keywords.semantics.map((name) => [name.replace(/\d+$/, "").toLowerCase(), name.replace(/\d+$/, "")])).values()];
+  const name = "[A-Za-z_]\\w*";
+  const builtinType = `(?:${words(hlsl.types)}|\\b(?:${HLSL_VECTOR_MATRIX_TYPE}|${HLSL_RESOURCE_TYPE})\\b|${words([...HLSL_OTHER_TYPES, ...HLSL_SAMPLER_TYPES])})`;
+  const notType = `(?:${words([...hlsl.core, ...hlsl.qualifiers, ...hlsl.interpolation, ...HLSL_DECLARATION_KEYWORDS, "defined"])}|\\b${UNITY_MACRO_NAME}\\b|${builtinType})`;
+  // What can follow a name where it is declared.
+  const declared = "(?=\\s*(?:[,;)=:\\[]|$))";
   return {
     name: "HLSL (Unity)",
     scopeName: "source.hlsl",
@@ -67,6 +73,7 @@ export function hlslGrammar(): Grammar {
       { include: "#numbers" },
       { include: "#attributes" },
       { include: "#semantics" },
+      { include: "#declarations" },
       { include: "#keywords" },
       { include: "#types" },
       { include: "#names" },
@@ -76,9 +83,12 @@ export function hlslGrammar(): Grammar {
       preprocessor: {
         patterns: [
           { match: "^\\s*(#\\s*define)\\s+([A-Za-z_]\\w*)", captures: captured("keyword.control.directive.hlsl", "entity.name.function.preprocessor.hlsl") },
+          // To the end of the line, whose words declare nothing: `multi_compile _ _A _B`.
           {
-            match: `^\\s*(#\\s*pragma)\\s+(${words(catalog.keywords.pragmaDirectives)})`,
-            captures: captured("keyword.control.directive.hlsl", "keyword.control.directive.pragma.hlsl"),
+            begin: `^\\s*(#\\s*(?:pragma|error|warning)\\b)(?:\\s+(${words(catalog.keywords.pragmaDirectives)}))?`,
+            end: "$",
+            beginCaptures: captured("keyword.control.directive.hlsl", "keyword.control.directive.pragma.hlsl"),
+            patterns: ["comments", "strings", "numbers", "keywords", "types", "names"].map((rule) => ({ include: `#${rule}` })),
           },
           { match: '^\\s*(#\\s*include(?:_with_pragmas)?)\\s*("[^"]*"|<[^>]*>)', captures: captured("keyword.control.directive.hlsl", "string.quoted.double.include.hlsl") },
           { name: "keyword.control.directive.hlsl", match: "^\\s*#\\s*[A-Za-z_]\\w*" },
@@ -86,6 +96,23 @@ export function hlslGrammar(): Grammar {
       },
       attributes: { match: `(?<![\\w\\])])(\\[)\\s*((?i:${words(hlsl.attributes)}))`, captures: { 2: { name: "entity.other.attribute-name.hlsl" } } },
       semantics: { match: `(:)\\s*((?i:\\b(?:${semantics.map(escape).join("|")})\\d*\\b))`, captures: { 2: { name: "support.variable.semantic.hlsl" } } },
+      // The project's own types and the names declared with a type.
+      declarations: {
+        patterns: [
+          {
+            match: `(${words(HLSL_DECLARATION_KEYWORDS.filter((keyword) => keyword !== "typedef"))})\\s+(${name})`,
+            captures: captured("storage.type.hlsl", "entity.name.type.hlsl"),
+          },
+          { match: `(\\b${HLSL_RESOURCE_TYPE})\\s*<\\s*(?!${builtinType})(${name})`, captures: captured("support.type.hlsl", "entity.name.type.hlsl") },
+          { match: `(${builtinType})\\s+(${name})${declared}`, captures: captured("support.type.hlsl", "variable.other.hlsl") },
+          { match: `(?<=>)\\s*(${name})${declared}`, captures: captured("variable.other.hlsl") },
+          {
+            match: `\\b(?!${notType})(${name})\\s+(?!${notType})(${name})${declared}`,
+            captures: captured("entity.name.type.hlsl", "variable.other.hlsl"),
+          },
+          { name: "entity.name.type.hlsl", match: `\\b(?!${notType})${name}(?=\\s+(?!${notType})${name}\\s*\\()` },
+        ],
+      },
       keywords: {
         patterns: [
           { name: "keyword.control.hlsl", match: words(hlsl.core) },
@@ -131,6 +158,13 @@ export function shaderlabGrammar(): Grammar {
     contentName: "meta.embedded.block.hlsl",
     patterns: [{ include: "source.hlsl" }],
   });
+  // An attribute with arguments: `[Space(10)]`.
+  const drawer = (names: string, args: Rule[], contentName?: string): Rule => ({
+    begin: `\\[\\s*(${names})\\s*\\(`,
+    end: "\\)|$",
+    beginCaptures: captured("entity.other.attribute-name.shaderlab"),
+    ...(contentName ? { contentName } : { patterns: [...args, { include: "#strings" }, { include: "#numbers" }] }),
+  });
   return {
     name: "ShaderLab (Unity)",
     scopeName: "source.shaderlab",
@@ -166,6 +200,17 @@ export function shaderlabGrammar(): Grammar {
       // `[HDR]`, `[Toggle(_KW)]` before a property; `[_Cull]` for a property's value.
       attributes: {
         patterns: [
+          drawer("Header|Tooltip", [], "string.unquoted.attribute.shaderlab"),
+          drawer("Toggle|ToggleOff|MaterialToggle", [{ name: "entity.name.function.preprocessor.shaderlab", match: "\\b[A-Za-z_]\\w*" }]),
+          // `[Enum(UnityEngine.Rendering.CullMode)]` names a C# enum, `[Enum(Off, 0, On, 1)]` lists names and values.
+          drawer("Enum", [
+            { name: "entity.name.namespace.shaderlab", match: "\\b[A-Za-z_]\\w*(?=\\s*\\.)" },
+            { name: "entity.name.type.enum.shaderlab", match: "(?<=[.+])[A-Za-z_]\\w*|(?<=\\()[A-Za-z_]\\w*(?=\\s*[)+])" },
+            { name: "variable.other.enummember.shaderlab", match: "\\b[A-Za-z_]\\w*" },
+          ]),
+          drawer("KeywordEnum", [{ name: "variable.other.enummember.shaderlab", match: "\\b[A-Za-z_]\\w*" }]),
+          // The others, a project's own drawers among them.
+          drawer("[A-Za-z_]\\w*", []),
           { match: `(\\[)\\s*(${words(shaderlab.propertyAttributes)})`, captures: { 2: { name: "entity.other.attribute-name.shaderlab" } } },
           { include: "#property-reference" },
         ],

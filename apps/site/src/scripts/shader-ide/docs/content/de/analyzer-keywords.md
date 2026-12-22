@@ -9,7 +9,7 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 
 Ein Unity-Shader wird für jede Kombination von Schlüsselwörtern anders kompiliert. Ob ein Schlüsselwort, das wie `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE` deklariert ist, eingeschaltet ist, entscheidet, welche `#if`-Blöcke mitkompiliert werden und welche wegfallen. Die IDE wertet `#if` mit den von Ihnen gewählten Schlüsselwörtern aus und **blendet die Blöcke ab, die nicht kompiliert werden**. Gehe zu Definition und Hover folgen ebenfalls dem eingeschalteten Zweig.
 
-Im Arbeitsbereich können Hover, Vervollständigung und Signaturhilfe eine temporäre Schlüsselwortkombination für die inaktive Zeile am Cursor verwenden. Im Hover steht vor jedem zusätzlich verwendeten Schlüsselwort ein `+`. Das ausgewählte Analyseprofil steuert weiterhin die Abdunklung und den Sprung zur Definition.
+Im Arbeitsbereich können Hover, Vervollständigung, Signaturhilfe und der Sprung zur Definition eine temporäre Schlüsselwortkombination für die inaktive Zeile am Cursor verwenden. Im Hover steht vor jedem zusätzlich verwendeten Schlüsselwort ein `+`. Das ausgewählte Analyseprofil steuert weiterhin die Abdunklung.
 
 Im Arbeitsbereich bietet die Vervollständigung nach `#` und `#pragma` Direktiven an. In `#if`-Bedingungen schlägt sie deklarierte Schlüsselwörter und vordefinierte Makros des Passes vor.
 

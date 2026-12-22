@@ -21,10 +21,14 @@ export type PackageContext = { kind: string; shader?: string; subShader?: number
 /**
  * Host pass a header is analyzed in instead of its index context (the viewer's
  * host setting): a `.shader` and one of its passes, or null for the pass the
- * index rule picks in that shader (`autoHostPass`). For a .shader itself
+ * index rule picks in that shader (`autoHostPass`). A program without passes
+ * (`isWholeFileProgram`) hosts a header as a whole, with no pass. For a .shader itself
  * (`shader` is the file): the pass its shared code shows as (`shaderLineOwners`).
  */
 export type AnalysisHost = { shader: string; pass: PassId | null };
+
+/** A source Unity compiles as one program, not as the passes of a .shader. */
+export const isWholeFileProgram = (fileId: string) => /\.(?:compute|raytrace|urtshader)$/i.test(fileId);
 
 /** A pass of a host `.shader` whose unit includes the header, as the pass selector lists it. */
 export type HostPassChoice = PassId & { passName: string | null; label: string; fileCount: number; line: number | null };
@@ -171,18 +175,18 @@ export class PackageUnits {
         : [])));
   }
 
-  private filesInPass(shader: string, pass: PassId, keywords: readonly string[], current: () => boolean): Promise<UnitFileLines | null> {
-    const key = `${shader}|${passKey(pass)}|${keywords.join(",")}`;
+  private filesInPass(shader: string, pass: PassId | null, keywords: readonly string[], current: () => boolean): Promise<UnitFileLines | null> {
+    const key = `${shader}|${pass ? passKey(pass) : ""}|${keywords.join(",")}`;
     return this.passFiles.get(key, shader, (dependencies, cancelled) =>
-      this.analyzer.unitFiles(shader, { keywords: [...keywords], pass, dependencies, cancelled }), current);
+      this.analyzer.unitFiles(shader, { keywords: [...keywords], pass: pass ?? undefined, dependencies, cancelled }), current);
   }
 
-  /** Whether the pass, under the keywords, reads the file. */
-  async passIncludes(fileId: string, { shader, pass }: { shader: string; pass: PassId }, keywords: readonly string[],
+  /** Whether the pass, or the whole-file program, reads the file under the keywords. */
+  async passIncludes(fileId: string, { shader, pass }: AnalysisHost, keywords: readonly string[],
     current: () => boolean,
   ): Promise<boolean> {
     // A stale pass index must not fall through to another pass in the shader.
-    if (!(await this.passes(shader)).some((candidate) => passKey(candidate) === passKey(pass))) return false;
+    if (!isWholeFileProgram(shader) && !(await this.passes(shader)).some((candidate) => pass && passKey(candidate) === passKey(pass))) return false;
     return (await this.filesInPass(shader, pass, keywords, current))?.has(fileId) ?? false;
   }
 
@@ -226,6 +230,7 @@ export class PackageUnits {
   }
 
   private async hostUnit(fileId: string, host: AnalysisHost, keywords: readonly string[], current: () => boolean): Promise<UnitServices | null> {
+    if (isWholeFileProgram(host.shader)) return this.analyze(host.shader, keywords, undefined, current);
     const { active } = await this.hostPass(fileId, host, current);
     return active ? this.analyze(host.shader, keywords, active, current) : null;
   }

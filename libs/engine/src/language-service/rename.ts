@@ -29,6 +29,15 @@ function pragmaEntry(tokens: readonly Token[], index: number): string | undefine
     && !pragma.atLineStart && !stage.atLineStart && !entry.atLineStart ? stage.text : undefined;
 }
 
+/** The function an entry pragma names at the offset: `#pragma vertex Vert`. */
+export function entryFunctionAt(unit: UnitServices, file: SourceFile, offset: number): BoundSymbol | undefined {
+  if (!/^\s*#/.test(file.lineText(file.lineOf(offset)))) return;
+  const tokens = sourceTokens(file);
+  const index = tokens.findIndex((token) => token.kind === "identifier" && token.start <= offset && offset < token.end);
+  const stage = pragmaEntry(tokens, index);
+  return stage ? entrySymbol(unit, file, tokens[index], stage) : undefined;
+}
+
 function entrySymbol(unit: UnitServices, file: SourceFile, token: Token, stage: string) {
   const honored = unit.unit.result.pragmas.some((pragma) => pragma.honored && !pragma.otherPlatform && pragma.fileId === file.fileId
     && pragma.line === file.lineOf(token.start) && pragma.text.split(/\s+/, 2).join(" ") === stage + " " + token.text);
@@ -139,6 +148,65 @@ export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarg
     }
   }
   return { changes, other, unresolved };
+}
+
+/**
+ * What picks among the overloads of a name at its calls: the names the
+ * overloads and the arguments take their types from, where those are
+ * declared, and the files with the calls. Null when the unit has one function
+ * of the name at most.
+ */
+export function overloadDependencies(unit: UnitServices, name: string): { names: Set<string>; declared: Location[]; callers: Set<string> } | null {
+  const { bound, result: { tokens, files } } = unit.unit;
+  const overloads = [...bound.symbols.values()].filter((symbol) => symbol.kind === "function" && symbol.name === name);
+  if (overloads.length < 2) return null;
+  const names = new Set<string>();
+  const declared: Location[] = [];
+  const callers = new Set<string>();
+  const seen = new Set<BoundSymbol>();
+  const bySite = new Map(bound.occurrences.map(({ token, symbolId }) => [token, bound.symbols.get(symbolId)]));
+  const step = (from: number, open: string, close: string, by: 1 | -1) => {
+    let depth = 0;
+    let i = from;
+    do {
+      if (tokens[i].text === open) depth++;
+      else if (tokens[i].text === close) depth--;
+      i += by;
+    } while (depth > 0 && i >= 0 && i < tokens.length);
+    return i - by;
+  };
+  const read = (first: number, last: number) => {
+    for (let i = first; i <= last; i++) {
+      const { kind, text, expansion } = tokens[i];
+      if (kind === "identifier") names.add(text);
+      // The macro as the source writes it: another variant can define it otherwise.
+      const macro = expansion && /^\w+/.exec(files.get(expansion.fileId)?.text.slice(expansion.start, expansion.end) ?? "");
+      if (macro) names.add(macro[0]);
+      const symbol = bySite.get(i);
+      if (symbol) declare(symbol);
+    }
+  };
+  const declare = (symbol: BoundSymbol) => {
+    if (seen.has(symbol)) return;
+    seen.add(symbol);
+    declared.push(unit.nameLocation(symbol.declToken));
+    const owner = symbol.container === null ? undefined : bound.symbols.get(symbol.container);
+    if (owner && owner.kind !== "function") declare(owner);
+    if (symbol.kind === "struct" || symbol.kind === "cbuffer") return;
+    // Back to where the declaration starts: its type, and the names before it in a list.
+    let first = symbol.declToken;
+    while (first > 0 && !/^[;{}(]$/.test(tokens[first - 1].text) && !(symbol.kind === "parameter" && tokens[first - 1].text === ",")) {
+      first = tokens[first - 1].text === ")" ? step(first - 1, ")", "(", -1) : first - 1;
+    }
+    read(first, symbol.kind === "function" ? step(symbol.declToken + 1, "(", ")", 1) : symbol.declToken);
+  };
+  overloads.forEach(declare);
+  for (const { token } of bound.calls) {
+    if (tokens[token].text !== name) continue;
+    callers.add(unit.nameLocation(token).fileId);
+    read(token + 1, step(token + 1, "(", ")", 1));
+  }
+  return { names, declared, callers };
 }
 
 /** Both units run the same pass/profile, with an overlay for the proposed edit. */

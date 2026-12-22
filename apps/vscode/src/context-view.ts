@@ -113,7 +113,8 @@ export class ContextView implements Disposable {
         id: `${id}:pass`, label: shader === null ? l10n.t("No host shader") : pass ?? l10n.t("No pass"), icon: "symbol-event",
         description: host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen") : host === "auto" ? l10n.t("Pass, picked automatically")
           : l10n.t("Pass, picked automatically: the chosen one no longer includes this file"),
-        value, ...change("unityShader.pickPass"),
+        // A program without passes hosts the header as a whole.
+        value, ...(shader !== null && owner === null ? {} : change("unityShader.pickPass")),
       }] : []),
       { id: `${id}:platform`, label: platform.id, icon: "device-desktop", description: l10n.t("Platform, {0}", platformSource(context)), value,
         children: environmentNode("platform"), ...change("unityShader.pickPlatform") },

@@ -1,7 +1,8 @@
 import { realpath } from "node:fs/promises";
 import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
 import {
-  classifyRenameUnit, dependsOnShaderStage, keepsRenameBindings, renameLocationKey, renameSpellings, validRenameName, type ProjectRenameTarget,
+  classifyRenameUnit, dependsOnShaderStage, keepsRenameBindings, overloadDependencies, renameLocationKey, renameSpellings, validRenameName,
+  type ProjectRenameTarget,
 } from "@clerin/shader-engine/language-service/rename";
 import type { Location } from "@clerin/shader-engine/preprocess/preprocessor";
 import { propertyKeywords } from "@clerin/shader-engine/shaderlab/property-keywords";
@@ -43,12 +44,14 @@ export async function projectRename(index: ProjectIndex, project: UnityProject, 
     const user = await outsidePropertyUse(index, files, target.name, shaders, current);
     if (user !== null) return { files: null, heldBy: user ? message("rename.usedOutside", { name: target.name, file: user }) : message("rename.notSearched", { name: target.name }) };
   }
-  return { files: await renamedFiles(index, project, files, platform, query, shaders, current) };
+  const found = await renamedFiles(index, project, files, platform, query, shaders, current);
+  if (Array.isArray(found)) return { files: found };
+  return { files: null, ...(current() ? { heldBy: found ?? message("rename.unconfirmed", { name: target.name }) } : {}) };
 }
 
 async function renamedFiles(index: ProjectIndex, project: UnityProject, files: ProjectFiles, platform: NodeJS.Platform,
   { target, newName, openDocuments }: ProjectRenameQuery, shaders: readonly PropertyShader[], current: () => boolean,
-): Promise<RenameFile[] | null> {
+): Promise<RenameFile[] | Message | null> {
   const host = diskProjectHost(files);
   const { inventory, sources, candidates } = index.observations;
   const observed = new Map([...inventory, ...sources]);
@@ -90,39 +93,45 @@ async function renamedFiles(index: ProjectIndex, project: UnityProject, files: P
   let analyses = 0;
   for (const candidate of units) {
     const conditions = scope.conditions(candidate);
-    // Left-out keywords cannot reveal another use. They can still change a
-    // type, which matters once the name has more than one declaration.
     const newNames = conditions ? [...candidate.files].some((id) => observed.get(id)?.includes(newName) &&
       renameSpellings(new SourceFile(id, observed.get(id)!), newName).length) : false;
-    let partial = conditions !== null;
-    if (newNames || (conditions && [...conditions].some((name) => name.startsWith("SHADER_STAGE_")))) return null;
+    const staged = (names: ReadonlySet<string> | null) => !!names && [...names].some((name) => name.startsWith("SHADER_STAGE_"));
+    if (newNames) return message("rename.nameInUse", { name: newName });
+    if (staged(conditions)) return null;
     const walk = new UnitProfiles(analyzer, candidate.unit, conditions);
-    let last: Awaited<ReturnType<UnitProfiles["next"]>> = null;
-    for (;;) {
-      while (!walk.exhausted && analyses < MAX_SEARCH_ANALYSES) {
-        analyses++;
-        const run = last = await walk.next(current);
-        if (!run?.legal || run.missing || !walk.enumerable || (!partial && dependsOnShaderStage(run.services))) return null;
-        const classified = classifyRenameUnit(run.services, target);
-        if (!classified) return null;
-        profiles.push({ unit: candidate.unit, keywords: run.keywords });
-        for (const file of run.services.unit.result.files.values()) {
-          scope.inspect(file, target.name);
-          if (owners.includes(candidate)) reached.add(file.fileId);
-        }
-        for (const location of classified.changes) changes.set(renameLocationKey(location), location);
-        for (const location of classified.other) other.add(renameLocationKey(location));
-        for (const location of classified.unresolved) unresolved.add(renameLocationKey(location));
+    const before = analyses;
+    while (!walk.finished) {
+      analyses++;
+      const run = await walk.next(current);
+      if (!run?.legal || run.missing || (!conditions && dependsOnShaderStage(run.services))) return null;
+      // Left-out keywords cannot reveal another use. They can still change
+      // the type of an argument, which matters once the name has overloads.
+      const overloads = conditions && overloadDependencies(run.services, target.name);
+      if (overloads) {
+        const names = scope.conditions(candidate, overloads)!;
+        if (staged(names)) return null;
+        walk.widen(names);
       }
-      if (!walk.finished) return null;
-      if (!partial || ![...candidate.sites].some((site) => other.has(site) || unresolved.has(site))) break;
-      partial = false;
-      walk.includeAll();
-      if (!walk.enumerable || (last && dependsOnShaderStage(last.services))) return null;
+      if (!walk.enumerable) return null;
+      if (before + walk.size > MAX_SEARCH_ANALYSES) {
+        return message("rename.tooManyVariants", { name: target.name, count: walk.size, file: candidate.unit.fileId });
+      }
+      const classified = classifyRenameUnit(run.services, target);
+      if (!classified) return null;
+      profiles.push({ unit: candidate.unit, keywords: run.keywords });
+      for (const file of run.services.unit.result.files.values()) {
+        scope.inspect(file, target.name);
+        if (owners.includes(candidate)) reached.add(file.fileId);
+      }
+      for (const location of classified.changes) changes.set(renameLocationKey(location), location);
+      for (const location of classified.other) other.add(renameLocationKey(location));
+      for (const location of classified.unresolved) unresolved.add(renameLocationKey(location));
     }
   }
   if (!current() || !changes.has(renameLocationKey(target.declaration))) return null;
-  if ([...changes.keys()].some((key) => other.has(key) || unresolved.has(key))) return null;
+  const ambiguous = [...changes].find(([key]) => other.has(key));
+  if (ambiguous) return message("rename.sharedUse", { name: target.name, file: ambiguous[1].fileId });
+  if ([...changes.keys()].some((key) => unresolved.has(key))) return null;
   for (const [id, sites] of spellings) for (const site of reached.has(id) ? sites : []) {
     const key = renameLocationKey(site);
     if (!changes.has(key) && !other.has(key)) return null;
@@ -148,7 +157,8 @@ async function renamedFiles(index: ProjectIndex, project: UnityProject, files: P
   const edits: RenameFile[] = [];
   const overlay = new Map<string, string>();
   for (const [id, spans] of locations) {
-    if (!current() || !await files.writableSource(id)) return null;
+    if (!current()) return null;
+    if (!await files.writableSource(id)) return message("rename.readOnly", { name: target.name, file: id });
     const text = observed.get(id);
     if (text === undefined || text === null) return null;
     const file = new SourceFile(id, text);
@@ -174,7 +184,9 @@ async function renamedFiles(index: ProjectIndex, project: UnityProject, files: P
     if (!baseline || !current()) return null;
     const result = baseline.unit.result;
     if (![...overlay.keys()].some((id) => result.files.has(id))) continue;
-    if (result.finalMacros.has(newName) || [...result.files.values()].some((file) => renameSpellings(file, newName).length)) return null;
+    if (result.finalMacros.has(newName) || [...result.files.values()].some((file) => renameSpellings(file, newName).length)) {
+      return message("rename.nameInUse", { name: newName });
+    }
     const renamed = (await trial.analyze(unit.fileId, 1, options))?.services;
     if (!renamed || !keepsRenameBindings(baseline, renamed, editKeys, newName)) return null;
   }

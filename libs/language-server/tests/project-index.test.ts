@@ -266,6 +266,56 @@ test("incremental rows and reverse lookups agree with a fresh index through edit
   assert.ok(index.triedBy.has(added) && !index.includedBy.has(added) && !index.files.has(added));
 });
 
+test("edits during the first index leave it running, and the next one starts from it", async (t) => {
+  const main = "Assets/Main.shader";
+  const root = fixtureTree(t, { ...unityProject("Game"), [`Game/${main}`]: "// 0" });
+  const projectRoot = path.join(root, "Game");
+  const runs: { text?: string; signal: AbortSignal; current: () => boolean; progress: (done: number) => void; finish: (index: object | null) => void }[] = [];
+  const statuses: string[] = [];
+  let started: () => void = () => undefined;
+  const nextRun = () => new Promise<void>((resolve) => (started = resolve));
+  const analyses = new ProjectAnalyses<object>([read(projectRoot)], process.platform, undefined, {
+    runner: {
+      run: (job, signal, current, progress) => new Promise((finish) => {
+        runs.push({ text: job.openDocuments.get(main), signal, current, finish, progress: (done) => progress({ state: "indexing", done, total: 9 }) });
+        started();
+      }),
+      dispose: () => undefined,
+    },
+    status: ({ state, done, total }) => statuses.push(`${state} ${done}/${total}`),
+  });
+  t.after(() => analyses.dispose());
+  const edit = (version: number) => analyses.setDocument(pathToFileURL(path.join(projectRoot, main)).href, `// ${version}`, version);
+  let running = nextRun();
+  analyses.startIndexing();
+  await running;
+  runs[0].progress(4);
+  edit(1);
+  running = nextRun();
+  // Longer than the wait before a new index.
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(runs.length, 1);
+  assert.ok(!runs[0].signal.aborted && runs[0].current());
+  runs[0].progress(5);
+  assert.deepEqual(statuses, ["indexing 0/null", "indexing 4/9", "indexing 5/9"]);
+
+  runs[0].finish({});
+  await running;
+  assert.equal(runs[1].text, "// 1");
+  assert.ok(!statuses.some((status) => status.startsWith("ready")));
+  // A snapshot to start from exists now, so an edit replaces the run.
+  running = nextRun();
+  edit(2);
+  assert.ok(runs[1].signal.aborted);
+  runs[1].finish(null);
+  await running;
+  assert.equal(runs[2].text, "// 2");
+  runs[2].progress(9);
+  runs[2].finish({});
+  assert.ok(await analyses.projectIndex(projectRoot));
+  assert.equal(statuses.at(-1), "ready 9/9");
+});
+
 test("a changed external macro declaration rebinds only units that could consult it", async (t) => {
   const reader = "Assets/Reader.hlsl";
   const definition = "Assets/Flags.hlsl";

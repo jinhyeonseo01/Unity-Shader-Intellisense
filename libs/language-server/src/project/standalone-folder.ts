@@ -68,9 +68,9 @@ export function presetLevel(name: string): QualityLevelEnvironment | null {
 }
 
 function presetRendering(platformSetting: string, os: NodeJS.Platform): ProjectRendering {
-  const platform = projectPlatform(platformSetting, os, () => undefined);
+  const platform = projectPlatform(platformSetting, os, undefined);
   const qualityLevels = Object.keys(PRESETS);
   const { environment } = presetLevel(qualityLevels[0])!;
   return { qualityLevels, quality: 0, pipelineAsset: null, source: "preset", notice: null, platform, environment,
-    keywords: environmentTokens(environment, platform.id), files: [] };
+    lightmapEncodings: {}, keywords: environmentTokens(environment, platform.id, {}), files: [] };
 }

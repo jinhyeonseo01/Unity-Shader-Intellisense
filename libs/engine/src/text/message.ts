@@ -62,6 +62,11 @@ export const MESSAGES = {
   "rename.propertyKeyword": "'{name}' gives its name to {keywords}. Name the keyword in the attribute first.",
   "rename.usedOutside": "{file} uses '{name}' by name and would lose it.",
   "rename.notSearched": "The project is too large to look for other uses of '{name}'.",
+  "rename.tooManyVariants": "{file} compiles the lines that use '{name}' under {count} keyword combinations, too many to check.",
+  "rename.sharedUse": "{file} uses '{name}' for different declarations, depending on the shader or its keywords.",
+  "rename.nameInUse": "'{name}' is already a name in these shaders.",
+  "rename.readOnly": "{file} uses '{name}' and cannot be edited.",
+  "rename.unconfirmed": "Not every use of '{name}' could be confirmed, so nothing was renamed.",
   "urt.raygenHeader": "The Unity Core {backend} ray generation header could not be loaded.",
   // Quick fixes
   "fix.write": "Write '{text}'",

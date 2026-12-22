@@ -297,3 +297,21 @@ test("changes that come before a check has chosen its document break nothing", {
   await ide.until("stopped");
   assert.equal((await ide.until("done")).problems, 1);
 });
+
+test("a change while a check finds the document's context does not lose the check", { timeout: 60_000 }, async (t) => {
+  const project = testProject(t, projectFiles());
+  const ide = await editor(t, project);
+  ide.write(SHADER, shader(BOTH));
+  await ide.analyses.projectIndex(project.root);
+  const uri = ide.uriOf(SHADER);
+  const find = ide.analyses.documentContext.bind(ide.analyses);
+  // As when the index is ready and with it the new keywords of a previewed material.
+  t.mock.method(ide.analyses, "documentContext", async (...args: Parameters<typeof find>) => {
+    const context = await find(...args);
+    ide.checks.contextChanged([uri]);
+    return context;
+  }, { times: 1 });
+  ide.checks.saved(uri);
+  await ide.settled();
+  assert.equal(ide.states.at(-1)?.state, "done");
+});
