@@ -11,6 +11,7 @@ import { documentSymbols } from "../src/features/document-symbols";
 import { documentDiagnostics, inactiveCode } from "../src/features/file-view";
 import { hover } from "../src/features/hover";
 import { definition } from "../src/features/navigation";
+import { documentKeywords, skippedBranchAt, skippedBranches } from "../src/features/keywords";
 import { semanticTokens } from "../src/features/semantic-tokens";
 import { shaderContext } from "../src/features/shader-context";
 import type { IndexRunner } from "../src/indexing/index-job";
@@ -90,7 +91,7 @@ test("a shader's previewed keywords reach its headers, and going back discards t
   open(project, shader, MAIN);
   const lib = open(project, header, LIB);
   const [[off]] = [await inactive(lib)];
-  const set = (value: string | null) => assert.ok(preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail(value)] }));
+  const set = (value: string | null) => assert.ok(preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail(value)], follow: [] }));
 
   set("_DETAIL");
   const [on] = await inactive(lib);
@@ -106,11 +107,47 @@ test("a shader's previewed keywords reach its headers, and going back discards t
   during.view = () => set("_DETAIL");
   set("_DETAIL_HIGH");
   assert.deepEqual(await inactive(lib), [on]);
-  preview.apply({ kind: "revert", projectRoot: project.root, shader, keywords: ["_DETAIL"] });
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [], follow: ["_DETAIL"] });
   assert.deepEqual((await inactive(lib)).at(-1), off);
   assert.equal((await context(lib)).changes, 0);
   // The index is of the project's own values.
   assert.equal(builds, 1);
+});
+
+test("a document lists its keyword groups and names, and what turns on the branches they skip", async (t) => {
+  const project = testProject(t, FILES);
+  const { preview, analyses, open } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  const lib = open(project, header, LIB);
+  const found = async (at: string) => (await analyses.documentContext(at))!;
+  const named = async (at: string) => {
+    const { groups, names, pragmas, ...rest } = await documentKeywords(await found(at));
+    return { ...rest, pragmas: pragmas.map((group) => groups[group].declared.line),
+      names: names.map(({ name, range, group }) => [name, range.start.line, groups[group].applied.value, groups[group].applied.source]) };
+  };
+  const main = await named(uri);
+  assert.deepEqual([main.shader, main.projectRoot, main.readOnly, main.material?.slot.kind], [shader, project.root, false, "new"]);
+  assert.deepEqual([main.pragmas, main.names], [[2, 3], [
+    ["_DETAIL", 2, null, "default"], ["_DETAIL_HIGH", 2, null, "default"], ["_NORMAL", 3, null, "default"], ["_NORMAL", 5, null, "default"],
+  ]]);
+  const change = (selections: object[], follow: string[] = []) => ({ kind: "keywords", projectRoot: project.root, shader, selections, follow });
+  assert.deepEqual(await skippedBranches(await found(uri), 0, 20),
+    [{ line: 5, condition: "#if defined(_NORMAL)", keywords: ["_NORMAL"], change: change([{ options: ["_NORMAL"], value: "_NORMAL" }]) }]);
+
+  // The header is in the shader's pass, and so are its keywords.
+  const off = await skippedBranchAt(await found(lib), 1);
+  assert.deepEqual(off, { line: 0, condition: "#if defined(_DETAIL)", keywords: ["_DETAIL"], change: change([detail("_DETAIL")]) });
+  assert.ok(preview.apply(off!.change!));
+  const header1 = await named(lib);
+  assert.deepEqual([header1.shader, header1.pragmas, header1.names], [shader, [], [["_DETAIL", 0, "_DETAIL", "preview"]]]);
+  // What is on has no keyword to turn on for its #else.
+  assert.deepEqual(await skippedBranchAt(await found(lib), 3), { line: 2, condition: "#if defined(_DETAIL)\n#else", keywords: null, change: null });
+  assert.equal(await skippedBranchAt(await found(lib), 1), null);
+
+  // Turning on what only the preview turned off follows the material again.
+  preview.apply({ kind: "material", projectRoot: project.root, shader, material: { kind: "saved", id: "1", name: "Mine", keywords: ["_DETAIL"], selections: [] } });
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail(null)], follow: [] });
+  assert.deepEqual((await skippedBranchAt(await found(lib), 1))?.change, change([], ["_DETAIL", "_DETAIL_HIGH"]));
 });
 
 test("a question under other keywords leaves the document's context alone", async (t) => {
@@ -130,7 +167,7 @@ test("a shader of the same path in another project has its own preview", async (
   const [a, b] = [testProject(t, FILES), testProject(t, FILES)];
   const { preview, open, context } = server(t, [a, b]);
   const [inA, inB] = [open(a, shader, MAIN), open(b, shader, MAIN)];
-  preview.apply({ kind: "keywords", projectRoot: a.root, shader, selections: [detail("_DETAIL")] });
+  preview.apply({ kind: "keywords", projectRoot: a.root, shader, selections: [detail("_DETAIL")], follow: [] });
   const value = async (uri: string) => (await context(uri, 2)).keywords[0].applied.value;
   assert.deepEqual([await value(inA), await value(inB)], ["_DETAIL", null]);
 });
@@ -142,7 +179,7 @@ test("a header can be hosted by a pass that only the preview makes include it, o
   const extra = open(project, "Assets/Extra.hlsl", "float extra;\n");
   const lib = open(project, header, LIB);
   assert.equal((await context(extra)).shader, null);
-  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [{ options: ["_NORMAL"], value: "_NORMAL" }] });
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [{ options: ["_NORMAL"], value: "_NORMAL" }], follow: [] });
   assert.equal((await context(extra)).shader, shader);
 
   const choices = (await analyses.hostChoices(lib))!;
@@ -189,14 +226,16 @@ test("every feature answers in a shared header as if its host were written with 
       tokens: await semanticTokens(at), symbols: await documentSymbols(at), diagnostics: documentDiagnostics(at, view, "warning"), inactive: inactiveCode(view),
     };
     const cursor = await hover(at, { line: 10, character: 7 });
+    // A client that says itself what turns the line on gets only the declaration.
+    assert.doesNotMatch(JSON.stringify(await hover(at, { line: 10, character: 7 }, true)), /_DETAIL_HIGH/);
     return { text: JSON.stringify(all).replaceAll(pathToFileURL(project.root).href, "file:///project"), cursor, revision: preview.revision, keywords: (await context(uri)).keywords };
   };
   const expected = await answers(written);
   const off = await answers(previewed);
   const on = await answers(previewed, (preview) => {
-    preview.apply({ kind: "keywords", projectRoot: previewed.root, shader, selections: [detail("_DETAIL")] });
+    preview.apply({ kind: "keywords", projectRoot: previewed.root, shader, selections: [detail("_DETAIL")], follow: [] });
     // What another shader previews is its own.
-    preview.apply({ kind: "keywords", projectRoot: previewed.root, shader: other, selections: [detail("_DETAIL_HIGH")] });
+    preview.apply({ kind: "keywords", projectRoot: previewed.root, shader: other, selections: [detail("_DETAIL_HIGH")], follow: [] });
   });
   assert.notEqual(off.text, expected.text);
   assert.deepEqual(JSON.parse(on.text), JSON.parse(expected.text));
@@ -233,7 +272,7 @@ test("include suggestions use the shader's preview and stay when its pass is pic
   const offered = async () => (await projectCompletion(analyses, (await analyses.documentContext(uri))!, { line, character }, text.split("\n")[line].slice(0, character),
     () => true, new AbortController().signal)).items.some(({ label }) => label === "ExtraValue");
   assert.equal(await offered(), false);
-  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail("_DETAIL")] });
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail("_DETAIL")], follow: [] });
   assert.equal(await offered(), true);
   preview.apply({ kind: "host", projectRoot: project.root, file: shader, host: { shader, subShader: 0, pass: 1, name: "ShadowCaster" } });
   assert.equal(await offered(), true);
@@ -383,9 +422,9 @@ test("a change or a stored state with values a preview cannot have is refused or
   const store = new PreviewStore("win32", (reach) => reached.push(reach));
   const projectRoot = "C:\\Game";
   const refused: PreviewChange[] = [
-    { kind: "keywords", projectRoot, shader: header, selections: [detail("_DETAIL")] },
-    { kind: "keywords", projectRoot, shader, selections: [{ options: ["_A"], value: "_B" }] },
-    { kind: "keywords", projectRoot, shader, selections: [{ options: ["@platform:d3d12"], value: null }] },
+    { kind: "keywords", projectRoot, shader: header, selections: [detail("_DETAIL")], follow: [] },
+    { kind: "keywords", projectRoot, shader, selections: [{ options: ["_A"], value: "_B" }], follow: [] },
+    { kind: "keywords", projectRoot, shader, selections: [{ options: ["@platform:d3d12"], value: null }], follow: [] },
     { kind: "environment", projectRoot, shader, set: { platform: "gamecube" } },
     { kind: "environment", projectRoot, shader: null, set: { settings: { cascadeCount: 9 } as never } },
     { kind: "material", projectRoot, shader, material: { kind: "project", guid: "x", fileId: "1", name: "M" } },
@@ -394,7 +433,7 @@ test("a change or a stored state with values a preview cannot have is refused or
   for (const change of refused) assert.equal(store.apply(change), false, JSON.stringify(change));
   assert.deepEqual([store.revision, reached.length], [0, 0]);
 
-  assert.ok(store.apply({ kind: "keywords", projectRoot, shader, selections: [detail("_DETAIL")] }));
+  assert.ok(store.apply({ kind: "keywords", projectRoot, shader, selections: [detail("_DETAIL")], follow: [] }));
   const saved = store.state();
   const restored = new PreviewStore("win32");
   restored.restore({ projects: [...saved.projects, { root: "C:\\Other", shaders: { [shader]: { keywords: [{ options: [], value: null }] } }, hosts: { [header]: 1 } }, 3] });

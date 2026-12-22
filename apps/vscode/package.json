@@ -118,6 +118,24 @@
           "default": false,
           "markdownDescription": "%unityShader.inactiveCode.background.description%"
         },
+        "unityShader.inlayHints.keywords": {
+          "type": "boolean",
+          "default": true,
+          "scope": "language-overridable",
+          "markdownDescription": "%unityShader.inlayHints.keywords.description%"
+        },
+        "unityShader.inlayHints.inactiveBranches": {
+          "type": "string",
+          "enum": ["project", "all", "off"],
+          "enumDescriptions": [
+            "%unityShader.inlayHints.inactiveBranches.project%",
+            "%unityShader.inlayHints.inactiveBranches.all%",
+            "%unityShader.inlayHints.inactiveBranches.off%"
+          ],
+          "default": "project",
+          "scope": "language-overridable",
+          "markdownDescription": "%unityShader.inlayHints.inactiveBranches.description%"
+        },
         "unityShader.diagnostics.unresolved": {
           "type": "string",
           "enum": [
@@ -250,6 +268,20 @@
         "title": "%unityShader.retryIndex.title%",
         "category": "%unityShader.category%",
         "icon": "$(refresh)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "unityShader.pickKeyword",
+        "key": "ctrl+k k",
+        "mac": "cmd+k k",
+        "when": "editorTextFocus && editorLangId == shaderlab || editorTextFocus && editorLangId == hlsl"
+      },
+      {
+        "command": "unityShader.resetPreview",
+        "key": "ctrl+k backspace",
+        "mac": "cmd+k backspace",
+        "when": "editorTextFocus && editorLangId == shaderlab || editorTextFocus && editorLangId == hlsl"
       }
     ],
     "viewsContainers": {

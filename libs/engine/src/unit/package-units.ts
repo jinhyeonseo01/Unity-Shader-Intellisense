@@ -13,7 +13,7 @@ import { defaultHost, type HostPass } from "./host-bridge";
 import { defaultViewPass, passKey, shaderLineOwners, viewPassOf, type PassId } from "./unity-pass-unit";
 import type { UnitFileLines, WorkspaceAnalyzer } from "./workspace-analyzer";
 import { addUsage, AnalysisCache, HOST_CACHE_BYTES, UNIT_CACHE_BYTES, type CacheUsage } from "./analysis-cache";
-import { estimatePreprocessBytes } from "../preprocess/preprocessor";
+import { estimatePreprocessBytes, type LineRange } from "../preprocess/preprocessor";
 
 /** Analysis context of a package file, as written in its Index v6 unit. */
 export type PackageContext = { kind: string; shader?: string; subShader?: number; pass?: number };
@@ -154,6 +154,11 @@ export class PackageUnits {
       if (result) this.paths.set(result.services, dependencies);
       return result?.services ?? null;
     }, current);
+  }
+
+  /** The lines of `target` that the unit of `fileId` skips under the keywords; null when it does not read that text of it. */
+  inactiveLines(fileId: string, target: SourceFile, keywords: readonly string[], pass: PassId | null, current: () => boolean): Promise<readonly LineRange[] | null> {
+    return this.analyzer.inactiveLines(fileId, target, { keywords: [...keywords], pass: pass ?? undefined, cancelled: () => !current() });
   }
 
   /** Program passes of a .shader (each is its own translation unit). */

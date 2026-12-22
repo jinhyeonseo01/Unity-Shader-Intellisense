@@ -7,6 +7,7 @@
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
+import { documentKeywords } from "./features/keywords";
 import { shaderNameDiagnostics } from "./features/shader-names";
 import { isUnityAssetInput } from "./project/project-files";
 import type { ProjectAnalyses } from "./project/project-analyses";
@@ -166,7 +167,12 @@ export class DocumentViews {
     if (namesContext) diagnostics.push(...await shaderNameDiagnostics(analyses, namesContext, current));
     if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     if (!isUnityAssetInput(uri)) {
-      if (this.options.fileView) this.sink.fileView({ uri, version, ...inactiveCode(view) });
+      if (this.options.fileView) {
+        const keywords = found && await documentKeywords(found.context, current);
+        const passes = found && /\.shader$/i.test(uri) ? await found.context.service.programPasses(found.context.fileId) : [];
+        if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
+        this.sink.fileView({ uri, version, ...inactiveCode(view), keywords, passes: passes.map(({ label, lines }) => ({ label, line: lines[0] - 1 })) });
+      }
       else diagnostics.push(...inactiveDiagnostics(view, document));
     }
     this.sink.diagnostics({ uri, version, diagnostics });

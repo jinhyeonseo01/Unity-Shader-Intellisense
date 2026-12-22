@@ -56,6 +56,46 @@ export type FileViewParams = {
   inactiveSpans: Range[];
   /** Macro names a directive tests (`#if defined(_NORMALMAP)`) that the current keywords leave undefined. */
   disabledNames: Range[];
+  /** Null for a document in no Unity project. */
+  keywords: DocumentKeywords | null;
+  /** The passes with a program, when the document is a .shader. */
+  passes: { line: number; label: string }[];
+};
+
+/** The shader keywords a document names in its `#pragma` lines and conditions, by the pass each line shows. */
+export type DocumentKeywords = {
+  projectRoot: string;
+  /** The .shader whose preview the document is shown with; null when it has none. */
+  shader: string | null;
+  material: MaterialContext | null;
+  /** Whether Unity keeps the file, which its user does not edit. */
+  readOnly: boolean;
+  groups: KeywordGroupContext[];
+  /** Those of `groups` that a line of the document declares. */
+  pragmas: number[];
+  /** `group`: in `groups`. */
+  names: { name: string; range: Range; group: number }[];
+};
+
+/**
+ * Requests: the branches of a document that its keywords skip, with what
+ * turns each on. `SKIPPED_BRANCHES_REQUEST` answers for those that start in
+ * the lines, but for the ones inside another; `SKIPPED_BRANCH_REQUEST` for
+ * the innermost that the line starts or is in, or null.
+ */
+export const SKIPPED_BRANCHES_REQUEST = "unityShader/skippedBranches";
+export const SKIPPED_BRANCH_REQUEST = "unityShader/skippedBranch";
+/** Lines are 0-based, the last one included. */
+export type SkippedBranchesParams = { uri: string; first: number; last: number };
+export type SkippedBranchParams = { uri: string; line: number };
+export type SkippedBranch = {
+  /** Its directive's. */
+  line: number;
+  /** The directives that decide it. */
+  condition: string;
+  /** What to turn on; null when no keywords of the pass were found that do. */
+  keywords: string[] | null;
+  change: PreviewChange | null;
 };
 
 /**
@@ -203,16 +243,30 @@ export const SET_PREVIEW_REQUEST = "unityShader/setPreview";
 
 /** `shader`: null for the values the whole project previews. */
 export type PreviewChange =
-  | { kind: "keywords"; projectRoot: string; shader: string; selections: KeywordSelection[] }
+  /** `follow`: keywords whose groups go back to their base. */
+  | { kind: "keywords"; projectRoot: string; shader: string; selections: KeywordSelection[]; follow: string[] }
   | { kind: "material"; projectRoot: string; shader: string; material: MaterialSlot }
   | { kind: "environment"; projectRoot: string; shader: string | null; set: EnvironmentChange }
   | { kind: "host"; projectRoot: string; file: string; host: HostPass | null }
-  /** Back to the base: the groups with these options, or the `EnvironmentItem.key`s. */
-  | { kind: "revert"; projectRoot: string; shader: string | null; keywords?: string[]; environment?: string[] }
+  /** Back to the base, by `EnvironmentItem.key`. */
+  | { kind: "revert"; projectRoot: string; shader: string | null; environment: string[] }
   /** The shader's keywords and its own environment; its material and the project's environment stay. */
   | { kind: "resetShader"; projectRoot: string; shader: string }
   /** Every keyword and environment value of the workspace; materials stay. */
   | { kind: "resetAll" };
+
+/** A group's keywords, without the option for none. */
+export const keywordsOf = ({ options }: Pick<KeywordGroupContext, "options">): string[] => options.filter((option) => option !== "_");
+
+/** The change that gives keyword groups these values. One that is the group's base is no preview: the group follows it again. */
+export function keywordChange(projectRoot: string, shader: string, picks: (KeywordSelection & { base: string | null })[]): PreviewChange {
+  const follows = ({ value, base }: (typeof picks)[number]) => value === base;
+  return {
+    kind: "keywords", projectRoot, shader,
+    selections: picks.filter((pick) => !follows(pick)).map(({ options, value }) => ({ options, value })),
+    follow: picks.filter(follows).flatMap(({ options }) => options),
+  };
+}
 
 /** A change that no longer fits what the user saw (another revision or document version) is refused. */
 export type SetPreviewParams = { change: PreviewChange; revision: number; document?: { uri: string; version: number } };

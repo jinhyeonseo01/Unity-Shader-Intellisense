@@ -2,16 +2,15 @@
 // it is read in, the platform and the project settings, the material, and the
 // pass's keyword groups with the layer that decides each. It reads the state
 // and changes nothing.
-import { pathToFileURL } from "node:url";
-import { keywordGroupValue } from "@clerin/shader-engine/profile/keyword-layers";
 import { passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
-import type { KeywordGroupContext, ShaderContext } from "../protocol";
+import type { ShaderContext } from "../protocol";
+import { groupContext, previewOwner } from "./keywords";
 
 export async function shaderContext(context: DocumentContext, line: number, current = () => true): Promise<ShaderContext> {
-  const { project, files, service, profiles, fileId, profile, chosen, revision } = context;
+  const { project, service, profiles, fileId, profile, chosen, revision } = context;
   let shader: string | null = null;
   let pass: string | null = null;
   let passLines: ShaderContext["passLines"] = null;
@@ -34,23 +33,12 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     const host = await service.analysisHost(hostShader, { keywords: profile.keywords, host: null });
     pass = (host && hostPass && host.choices.find((choice) => passKey(choice) === passKey(hostPass))?.label) || null;
   }
-  // Only a .shader has a preview of its own; anything else is under the project's.
-  const owner = shader?.toLowerCase().endsWith(".shader") ? shader : null;
+  const owner = previewOwner(context);
   const environment = profiles.environment(owner);
   const layers = profiles.layers(owner);
   const declared = current() ? await service.passKeywords(fileId, line + 1, profile, current) : null;
-  const passName = owner && declared?.pass
-    ? (await service.programPasses(owner)).find((candidate) => passKey(candidate) === passKey(declared.pass!))?.passName ?? null : null;
   const overlaps = (options: readonly string[], others: readonly string[]) => options.some((option) => others.includes(option));
-  const groups = declared?.groups ?? [];
-  const keywords = groups.map(({ directive, kind, options, fileId: declaredIn, line: declaredAt }): KeywordGroupContext => {
-    const declaredPath = files.pathOf(declaredIn);
-    return {
-      directive, kind, options, ...keywordGroupValue({ options }, layers, passName),
-      declared: { uri: declaredPath && pathToFileURL(declaredPath).href, fileId: declaredIn, line: declaredAt - 1 },
-      previewed: layers.selections.some((selection) => overlaps(selection.options, options)),
-    };
-  });
+  const keywords = (declared?.groups ?? []).map(groupContext(context, owner, declared?.passName ?? null));
   const cursorKeywords = current() ? await service.requiredKeywords(fileId, { line: line + 1, col: 1 }, profile, current) : null;
   const isHeader = shader !== fileId;
   return {
@@ -68,7 +56,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     host: !isHeader ? null : chosen === "unavailable" ? "chosen-unavailable" : chosen ? "chosen" : profile.host ? "auto" : null,
     material: profiles.material(owner),
     keywords,
-    otherSelections: layers.selections.filter(({ options }) => !groups.some((group) => overlaps(options, group.options))),
+    otherSelections: layers.selections.filter(({ options }) => !keywords.some((group) => overlaps(options, group.options))),
     environment: environment.items,
     changes: layers.selections.length + environment.items.length,
     ...(cursorKeywords?.length ? { cursorKeywords } : {}),

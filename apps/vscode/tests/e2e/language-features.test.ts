@@ -343,7 +343,7 @@ test("editing inactive code offers hover, completion and signatures in a cursor 
   const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, position);
   const markdown = hovers.flatMap((entry) => entry.contents.map((content) => typeof content === "string" ? content : content.value)).join("\n");
   assert.match(markdown, /float DotNormal\(float value\)/);
-  assert.match(markdown, /\+_NORMALMAP/);
+  assert.match(markdown, /`\+_NORMALMAP`/);
   const completion = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
   assert.ok(completion.items.some((item) => item.label === "DotNormal"));
   const signature = await vscode.commands.executeCommand<vscode.SignatureHelp>(

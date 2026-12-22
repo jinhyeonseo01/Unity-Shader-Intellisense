@@ -7,12 +7,12 @@ import {
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST,
-  type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type KeywordSelection, type MaterialSlot,
+  keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST,
+  type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
   type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext,
 } from "@clerin/shader-language-server/protocol";
 import type { ContextTarget } from "./context-view";
-import { canBeOff, keywordsOf, selectionChange, type KeywordsView, type KeywordTarget } from "./keywords-view";
+import { canBeOff, valueChange, type KeywordsView, type KeywordTarget } from "./keywords-view";
 import { fileName, keywordSource, keywordText, keywordValueText, presetName, projectName } from "./labels";
 import type { Node } from "./node-tree";
 import { environmentChange, environmentScope, previewedShader, type Preview, type SavedPreset } from "./preview";
@@ -186,8 +186,7 @@ export class PreviewCommands implements Disposable {
   private async pickKeyword(target?: KeywordTarget): Promise<void> {
     const chosen = target ?? await this.pickGroup();
     if (!chosen?.group) return;
-    const { group } = chosen;
-    const { material } = this.model.last?.context ?? { material: null };
+    const { group, material, document } = chosen;
     const values: (string | null)[] = [...(canBeOff(group) ? [null] : []), ...keywordsOf(group)];
     const items: Choice<{ value: string | null; follow?: true }>[] = [
       ...values.map((value) => ({
@@ -196,7 +195,7 @@ export class PreviewCommands implements Disposable {
       ...(group.previewed ? [separator(""), { label: l10n.t("Without the preview"), description: keywordValueText(group.base, material, keywordsOf(group).length === 1), value: { value: group.base.value, follow: true as const } }] : []),
     ];
     const picked = await pick(items, l10n.t("Keyword to preview in {0}", fileName(chosen.shader)), ({ value }) => value === group.applied.value);
-    if (picked) await this.preview.change(selectionChange(chosen, picked.value));
+    if (picked) await this.preview.change(valueChange(chosen, group, picked.value), document);
   }
 
   /** Any group of the pass, found by the name of one of its keywords. */
@@ -209,15 +208,19 @@ export class PreviewCommands implements Disposable {
       void window.showInformationMessage(l10n.t("This pass declares no keywords."));
       return undefined;
     }
+    // The list starts at the group the cursor's line declares.
+    const editor = window.activeTextEditor;
+    const atCursor = ({ declared }: KeywordGroupContext) => declared.uri !== null && declared.line === editor?.selection.active.line
+      && Uri.parse(declared.uri).toString() === editor.document.uri.toString();
     return pick<KeywordTarget>(groups.map((group) => ({
       label: keywordsOf(group).join(" / "), description: keywordValueText(group.applied, material, keywordsOf(group).length === 1), detail: `${group.declared.fileId}:${group.declared.line + 1}`,
-      value: { projectRoot: project.root, shader, options: keywordsOf(group), group },
-    })), l10n.t("Keyword group to preview in {0}", fileName(shader)));
+      value: { projectRoot: project.root, shader, material, options: keywordsOf(group), group },
+    })), l10n.t("Keyword group to preview in {0}", fileName(shader)), ({ group }) => atCursor(group!));
   }
 
   private async revert(target: KeywordTarget | ContextTarget): Promise<void> {
     if ("options" in target) {
-      await this.preview.change({ kind: "revert", projectRoot: target.projectRoot, shader: target.shader, keywords: target.options });
+      await this.preview.change({ kind: "keywords", projectRoot: target.projectRoot, shader: target.shader, selections: [], follow: target.options });
     } else if (target.environment) {
       const { key, scope } = target.environment;
       await this.preview.change({ kind: "revert", projectRoot: target.projectRoot, shader: scope === "project" ? null : target.shader ?? null, environment: [key] });
@@ -247,7 +250,7 @@ export class PreviewCommands implements Disposable {
     await this.preview.savePreset(preset);
     // The preset is now the shader's base, and holds what was previewed.
     const applied = await this.preview.change({ kind: "material", projectRoot, shader, material: { kind: "saved", id: preset.id, name, keywords, selections } });
-    if (applied && previewed.length) await this.preview.change({ kind: "revert", projectRoot, shader, keywords: previewed.flatMap(({ options }) => options) });
+    if (applied && previewed.length) await this.preview.change({ kind: "keywords", projectRoot, shader, selections: [], follow: previewed.flatMap(({ options }) => options) });
   }
 
   private async reset(): Promise<void> {

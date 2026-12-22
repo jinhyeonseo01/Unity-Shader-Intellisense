@@ -211,8 +211,8 @@ export class PreviewStore {
     switch (change.kind) {
       case "keywords": {
         const selections = change.selections.map(selectionOf);
-        if (!selections.length || !selections.every((selection) => selection !== null)) return null;
-        return { ...before, keywords: selections.reduce(withSelection, before.keywords ?? []) };
+        if (!(selections.length || change.follow.length) || !selections.every((selection) => selection !== null)) return null;
+        return { ...before, keywords: selections.reduce(withSelection, withoutSelection(before.keywords ?? [], change.follow)) };
       }
       case "material": {
         const material = materialOf(change.material);
@@ -226,8 +226,8 @@ export class PreviewStore {
       }
       case "revert": {
         const items = environmentItems(before.environment);
-        for (const key of change.environment ?? []) items.delete(key);
-        return { ...before, keywords: withoutSelection(before.keywords ?? [], change.keywords ?? []), environment: fromItems(items) };
+        for (const key of change.environment) items.delete(key);
+        return { ...before, environment: fromItems(items) };
       }
       case "resetShader":
         return { material: before.material };

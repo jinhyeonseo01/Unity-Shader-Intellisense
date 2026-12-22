@@ -14,14 +14,15 @@ import type { Location } from "../preprocess/preprocessor";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseKeywordGroups, type KeywordGroup } from "../profile/build-profile";
 import type { HoverInfo, ReferenceTarget, UnitServices } from "../services/services";
-import { fileViewFromUnits, type FileView } from "../services/file-view";
+import { fileViewFromUnits, unitLineFilter, type FileView } from "../services/file-view";
+import { keywordNames, type KeywordName } from "../services/keyword-names";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { message } from "../text/message";
 import { SourceFile } from "../text/source-file";
 import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
-import { passKey, type PassId } from "../unit/unity-pass-unit";
+import { passKey, shaderLineOwners, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
 import { addUsage, workspaceCacheBudget, type CacheUsage } from "../unit/analysis-cache";
@@ -29,7 +30,10 @@ import { completionsAt, type CompletionItem } from "./completion";
 import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
-import { cursorProfiles, lineIsInactive } from "./cursor-profile";
+import {
+  branchAt, branchCondition, branchKeywords, conditionalBranches, directiveOutline, hasBody, lineIsInactive, unitPassName, withKeywords,
+  type Branch,
+} from "./cursor-profile";
 import { directiveAt, directiveCompletions } from "./directive-completion";
 import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
 import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
@@ -62,6 +66,10 @@ export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 export type UnitFiles = { files: string[]; candidates: string[]; unresolved: string[]; injected: [string, string][] };
 export type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
 export type KeywordContext = { keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] };
+/** One unit's keyword groups, those the asked file declares in the unit's lines, and the names there. */
+export type UnitKeywords = { passName: string | null; groups: KeywordGroup[]; declared: KeywordGroup[]; names: KeywordName[] };
+/** `line`: of its directive. `keywords`: what the pass can turn on to compile it; null when no such keywords were found. */
+export type SkippedBranch = { line: number; condition: string; keywords: string[] | null };
 export type HostChoice = PassId & { label: string };
 /** The host passes a file can be analyzed in, the one the index rule picks and the one in use. */
 export type AnalysisHostAnswer = { indexShader: string; shader: string; choices: HostChoice[]; auto: PassId | null; active: PassId | null };
@@ -90,6 +98,9 @@ export class LanguageService {
   private readonly documents = new Map<string, { text: string; version: number }>();
   // Program passes of each .shader document, for the version they were read from.
   private readonly programs = new Map<string, { version: number; passes: PassId[] }>();
+  // Which branches of a file each tried keyword set compiles. They hold until
+  // another file changes, or a directive or the profile does (`basis`).
+  private readonly trials = new Map<string, { basis: string; compiled: Map<string, boolean[]> }>();
   private declarationSites: { table: MacroDeclarationTable; positions: Map<string, Position> } | null = null;
 
   constructor(host: LanguageServiceHost, cacheBudgetBytes?: number) {
@@ -120,6 +131,7 @@ export class LanguageService {
     this.documents.set(fileId, { text, version });
     this.analyzer.setDocument(fileId, text);
     this.packageUnits.invalidate(fileId);
+    this.forgetTrials(fileId);
   }
 
   /** Close a document. The next analysis reads the file from the host, if it is still there. */
@@ -128,6 +140,7 @@ export class LanguageService {
     this.analyzer.removeDocument(fileId);
     this.programs.delete(fileId);
     this.packageUnits.invalidate(fileId);
+    this.trials.clear();
     this.packageUnits.releaseUnusedFiles(this.documents.keys());
   }
 
@@ -140,7 +153,12 @@ export class LanguageService {
     if (this.documents.has(fileId)) return;
     this.analyzer.removeDocument(fileId);
     this.packageUnits.invalidate(fileId);
+    this.trials.clear();
     this.pruneAfterView = true;
+  }
+
+  private forgetTrials(changed: string): void {
+    for (const key of this.trials.keys()) if (!key.startsWith(`${changed}|`)) this.trials.delete(key);
   }
 
   // ---- position queries ----
@@ -258,16 +276,77 @@ export class LanguageService {
     const file = unit?.unit.result.files.get(fileId);
     if (!unit || !file || !current()) return { unit: null, condition: null, keywords: null };
     if (!lineIsInactive(unit, fileId, line)) return { unit, condition: null, keywords: [] };
-    const { condition, combinations } = cursorProfiles(unit, file, line, profile.keywords);
-    for (const keywords of combinations) {
-      if (!current()) break;
-      const alternate = await this.unitAt(fileId, line, { ...profile, keywords: [...profile.keywords, ...keywords] }, current);
-      if (!current()) break;
-      if (alternate?.unit.result.files.get(fileId) !== file
-        || alternate.unit.pass?.subShader !== unit.unit.pass?.subShader || alternate.unit.pass?.pass !== unit.unit.pass?.pass) continue;
-      if (!lineIsInactive(alternate, fileId, line)) return { unit: alternate, condition, keywords };
+    const branch = branchAt(file, line);
+    const keywords = branch && await this.keywordsFor(branch, unit, file, profile, current);
+    if (keywords && current()) {
+      const alternate = await this.unitAt(fileId, line, { ...profile, keywords: withKeywords(unit, profile.keywords, keywords) }, current);
+      if (alternate?.unit.result.files.get(fileId) === file) return { unit: alternate, condition: branchCondition(branch), keywords };
     }
-    return { unit, condition: condition || unit.inactiveCondition(fileId, line, file), keywords: null };
+    return { unit, condition: branchCondition(branch) || unit.inactiveCondition(fileId, line, file), keywords: null };
+  }
+
+  /** Few of the unit's keywords that compile the branch, found by trying them; null when none did (`branchKeywords`). */
+  private async keywordsFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<string[] | null> {
+    const { pass, result } = unit.unit;
+    const root = pass ? [...result.files.keys()].find((id) => id.endsWith(".shader")) ?? file.fileId : file.fileId;
+    const selected = normalized(profile.keywords);
+    const key = `${file.fileId}|${root}|${pass ? passKey(pass) : ""}`;
+    const basis = `${selected.join(" ")}\n${directiveOutline(file)}`;
+    let trials = this.trials.get(key);
+    if (trials?.basis !== basis) this.trials.set(key, trials = { basis, compiled: new Map() });
+    const at = conditionalBranches(file).indexOf(branch);
+    const outer = async () => {
+      const { parent } = branch;
+      return parent && lineIsInactive(unit, file.fileId, parent.line + 1) ? this.keywordsFor(parent, unit, file, profile, current) : null;
+    };
+    for await (const keywords of branchKeywords(unit, branch, profile.keywords, outer)) {
+      const tried = keywords.join(" ");
+      let compiled = trials.compiled.get(tried);
+      if (!compiled) {
+        const inactive = await this.packageUnits.inactiveLines(root, file, normalized(withKeywords(unit, selected, keywords)), pass ?? null, current);
+        if (!current()) return null;
+        // The unit does not read the file under these, or the text changed meanwhile.
+        if (!inactive) continue;
+        compiled = conditionalBranches(file).map(({ line }) => !inactive.some(({ startLine, endLine }) => line + 1 >= startLine && line + 1 <= endLine));
+        trials.compiled.set(tried, compiled);
+      }
+      if (compiled[at]) return keywords;
+    }
+    return null;
+  }
+
+  /**
+   * The branches that start in the lines and are skipped although the code
+   * around them is compiled, each with the keywords that turn it on
+   * (`requiredKeywords`).
+   */
+  async skippedBranches(fileId: string, first: number, last: number, profile: QueryProfile, current = () => true): Promise<SkippedBranch[]> {
+    const file = await this.analyzer.sourceFile(fileId);
+    const skipped: SkippedBranch[] = [];
+    for (const branch of file ? conditionalBranches(file) : []) {
+      if (branch.line < first || branch.line > last || !hasBody(branch)) continue;
+      const unit = await this.unitAt(fileId, branch.line, profile, current);
+      if (!current()) return [];
+      if (!unit || unit.unit.result.files.get(fileId) !== file) continue;
+      if (!lineIsInactive(unit, fileId, branch.line + 1) || (branch.parent && lineIsInactive(unit, fileId, branch.parent.line + 1))) continue;
+      skipped.push(await this.skippedBranch(branch, unit, file!, profile, current));
+    }
+    return current() ? skipped : [];
+  }
+
+  /** The skipped branch the line starts or is in; null for a line that is compiled. */
+  async skippedBranchAt(fileId: string, line: number, profile: QueryProfile, current = () => true): Promise<SkippedBranch | null> {
+    const unit = await this.unitAt(fileId, line, profile, current);
+    const file = unit?.unit.result.files.get(fileId);
+    if (!unit || !file || !current()) return null;
+    const starts = conditionalBranches(file).find((branch) => branch.line === line);
+    const branch = starts && hasBody(starts) && lineIsInactive(unit, fileId, line + 1) ? starts
+      : lineIsInactive(unit, fileId, line) ? branchAt(file, line) : null;
+    return branch && this.skippedBranch(branch, unit, file, profile, current);
+  }
+
+  private async skippedBranch(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<SkippedBranch> {
+    return { line: branch.line, condition: branchCondition(branch), keywords: await this.keywordsFor(branch, unit, file, profile, current) };
   }
 
   // ---- whole-file queries ----
@@ -455,7 +534,7 @@ export class LanguageService {
 
   /** The keyword groups the unit that answers for `line` declares, each declaration once, and the unit's pass. */
   async passKeywords(fileId: string, line: number, profile: QueryProfile, current?: () => boolean):
-    Promise<{ pass: PassId | null; groups: KeywordGroup[] } | null> {
+    Promise<{ passName: string | null; groups: KeywordGroup[] } | null> {
     const unit = await this.unitAt(fileId, line, profile, current);
     if (!unit) return null;
     const groups = new Map<string, KeywordGroup>();
@@ -463,7 +542,24 @@ export class LanguageService {
       const key = group.options.join(" ");
       if (group.options.some((option) => option !== "_") && !groups.has(key)) groups.set(key, group);
     }
-    return { pass: unit.unit.pass ?? null, groups: [...groups.values()] };
+    return { passName: unitPassName(unit), groups: [...groups.values()] };
+  }
+
+  /** Where the file names keywords, by the unit that answers for the line, with every group that unit declares. */
+  async keywordNames(fileId: string, profile: QueryProfile, current = () => true): Promise<UnitKeywords[]> {
+    const units = await this.unitsOf(fileId, profile, current);
+    if (!units || !current()) return [];
+    let owners: ReadonlyMap<number, string> | null = null;
+    return units.flatMap((unit) => {
+      const file = unit.unit.result.files.get(fileId);
+      if (!file) return [];
+      const pass = fileId.endsWith(".shader") ? unit.unit.pass : null;
+      if (pass) owners ??= shaderLineOwners(parseShaderLab(file), viewOf(fileId, profile));
+      const owned = unitLineFilter(pass, owners);
+      const groups = parseKeywordGroups(unit.unit.result.pragmas);
+      const names = keywordNames(file, new Set(groups.flatMap(({ options }) => options.filter((option) => option !== "_")))).filter(({ line }) => owned(line));
+      return [{ passName: unitPassName(unit), groups, declared: groups.filter((group) => group.fileId === fileId && owned(group.line)), names }];
+    });
   }
 
   /**

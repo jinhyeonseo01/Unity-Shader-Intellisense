@@ -3,28 +3,27 @@
 // group of which one is on. Each shows what the project gives it, what is
 // applied and which layer decided.
 import { commands, l10n, type Disposable } from "vscode";
-import type { KeywordGroupContext, KeywordSelection, KeywordValue, ShaderContext } from "@clerin/shader-language-server/protocol";
+import {
+  keywordChange, keywordsOf, type KeywordGroupContext, type KeywordValue, type MaterialContext, type PreviewChange, type SetPreviewParams, type ShaderContext,
+} from "@clerin/shader-language-server/protocol";
 import { fileName, keywordSource, keywordText, keywordValueText } from "./labels";
 import { NodeTree, type Node } from "./node-tree";
 import { previewedShader, type Preview } from "./preview";
 import type { ContextModel } from "./shader-context";
 
-/** `group`: null for a previewed group the pass does not declare. */
-export type KeywordTarget = { projectRoot: string; shader: string; options: string[]; group: KeywordGroupContext | null };
+/** `group`: null for a previewed group the pass does not declare. `document`: the text it was chosen on, if any. */
+export type KeywordTarget = {
+  projectRoot: string; shader: string; material: MaterialContext | null; options: string[]; group: KeywordGroupContext | null; document?: SetPreviewParams["document"];
+};
 type KeywordNode = Node<KeywordTarget>;
 
 const CHANGED_ONLY = "unityShader.changedOnly";
 
-/** A group's keywords, without the option for none. */
-export const keywordsOf = ({ options }: Pick<KeywordGroupContext, "options">) => options.filter((option) => option !== "_");
 export const canBeOff = ({ options }: Pick<KeywordGroupContext, "options">) => options.includes("_");
 
-/** What to send for a group to have the value: a pick, or none when that is its value without the preview. */
-export function selectionChange({ projectRoot, shader, group, options }: KeywordTarget, value: string | null) {
-  return group && group.base.value === value
-    ? { kind: "revert" as const, projectRoot, shader, keywords: options }
-    : { kind: "keywords" as const, projectRoot, shader, selections: [{ options, value } satisfies KeywordSelection] };
-}
+/** What gives the group the value. */
+export const valueChange = ({ projectRoot, shader, options }: KeywordTarget, group: KeywordGroupContext, value: string | null): PreviewChange =>
+  keywordChange(projectRoot, shader, [{ options, base: group.base.value, value }]);
 
 export class KeywordsView implements Disposable {
   private readonly tree: NodeTree<KeywordTarget>;
@@ -35,8 +34,8 @@ export class KeywordsView implements Disposable {
   constructor(model: ContextModel, preview: Preview) {
     this.model = model;
     this.tree = new NodeTree<KeywordTarget>("unityShader.keywords", ({ value }, on) => {
-      if (!value) return;
-      void preview.change(selectionChange(value, on ? value.options[0] : null)).then((applied) => applied || this.tree.redraw(), () => this.tree.redraw());
+      if (!value?.group) return;
+      void preview.change(valueChange(value, value.group, on ? value.options[0] : null)).then((applied) => applied || this.tree.redraw(), () => this.tree.redraw());
     });
     this.subscriptions = [this.tree, model.onDidChange(() => this.refresh())];
   }
@@ -110,16 +109,16 @@ export class KeywordsView implements Disposable {
       ...(previewed ? { children: [{ id: `${id}:base`, label: valueText(base), description: l10n.t("Without the preview"), icon: "history" }] } : {}),
       ...(single && change ? { checked: applied.value !== null } : {}),
       ...(!single && change ? { command: "unityShader.pickKeyword" } : {}),
-      ...(shader !== null ? { value: { projectRoot: project.root, shader, options, group } } : {}),
+      ...(shader !== null ? { value: { projectRoot: project.root, shader, material, options, group } } : {}),
       context: ["keyword", previewed && change && "previewed", declared.uri && "declared"].filter(Boolean).join(" "),
     };
   }
 
-  private otherNodes({ otherSelections, project, shader }: ShaderContext, live: boolean): KeywordNode[] {
+  private otherNodes({ otherSelections, project, shader, material }: ShaderContext, live: boolean): KeywordNode[] {
     return otherSelections.map(({ options, value }): KeywordNode => ({
       id: `other:${options.join(" ")}`, label: options.length === 1 ? options[0] : value ?? `${keywordText(null)}: ${options.join(" / ")}`,
       description: `${l10n.t("Preview")}: ${keywordText(value)}`, icon: "eye",
-      value: { projectRoot: project.root, shader: shader!, options, group: null }, ...(live ? { context: "keyword previewed" } : {}),
+      value: { projectRoot: project.root, shader: shader!, material, options, group: null }, ...(live ? { context: "keyword previewed" } : {}),
     }));
   }
 }

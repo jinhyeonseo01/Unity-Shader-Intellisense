@@ -11,7 +11,7 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "first") {
   test("a preview is left for the window that opens next", async () => {
     await openShader();
     const projectRoot = workspaceFolder().uri.fsPath;
-    assert.ok(await changePreview({ kind: "keywords", projectRoot, shader: SHADER_ID, selections: [{ options: ["_DETAIL_A", "_DETAIL_B"], value: "_DETAIL_A" }] }));
+    assert.ok(await changePreview({ kind: "keywords", projectRoot, shader: SHADER_ID, selections: [{ options: ["_DETAIL_A", "_DETAIL_B"], value: "_DETAIL_A" }], follow: [] }));
     assert.ok(await changePreview({ kind: "environment", projectRoot, shader: SHADER_ID, set: { platform: "vulkan-android" } }));
     assert.ok(await changePreview({ kind: "material", projectRoot, shader: SHADER_ID, material: ROCK }));
     const shown = await waitForSidebar(({ context }) => nodeOf(context, "shader:preview")?.label === "Preview 2", "both are previewed");

@@ -26,7 +26,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/resourceUsage` | 서버와 색인이 지금 쓰는 자원(§3.6). 대답하려고 분석을 시작하거나 기다리지 않는다 |
 | `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
 | `unityShader/debugDump` | 문서 하나(`uri`)의 분석 상태를 적은 글(§4.3) |
-| `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4) |
+| `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4). 키워드 그룹과 값, 키워드 이름의 자리, `.shader`의 Pass 머리 줄도 담는다(§4.8) |
+| `unityShader/skippedBranches` | 문서(`uri`)의 줄 범위(`first`~`last`)에서 시작하는 건너뛴 갈래마다 조건, 켜는 키워드, 켜는 미리보기 변경(§4.8). 건너뛴 갈래 안의 갈래는 뺀다 |
+| `unityShader/skippedBranch` | 한 줄이 시작하거나 든 건너뛴 갈래 하나. 건너뛰지 않는 줄이면 `null`이다 |
 
 - e2e 시험은 명령 팔레트에 없는 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.projectIndex`, `unityShader.documentAnalysis`를 쓴다. `unityShader.inactiveCode`는 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 상태 항목의 표시 내용을, `unityShader.sidebar`는 사이드바 네 뷰의 내용을 준다. `unityShader.changePreview`는 미리보기를 바꾼다.
 - 확장이 실행 중에 보이는 글(상태 항목, 사이드바, 목록)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지 검사한다.
@@ -40,6 +42,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.completion.autoInclude`는 색인으로 검증한 미포함 심볼의 완성·진단·빠른 수정을 제어한다. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.preview.scope`: 미리보기한 플랫폼·품질 레벨·환경 값을 적용할 범위. `shader`(기본) 또는 `project`다. 범위는 `resource`다. 확장이 읽는다(§4.7).
+  - `unityShader.inlayHints.keywords`: `#pragma` 줄 끝의 키워드 값 힌트. 기본값은 `true`다. 확장이 읽는다(§4.8).
+  - `unityShader.inlayHints.inactiveBranches`: 건너뛴 갈래를 켜는 키워드 힌트. `project`(기본, Unity가 관리하는 파일은 뺌), `all`, `off`다. 확장이 읽는다(§4.8).
   - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
 - 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
 
@@ -208,7 +212,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 같은 Pass와 프로필의 동시 요청은 분석을 공유한다. 문서를 닫거나 편집 뒤 파일 뷰를 만들면 열린 문서와 캐시에서 더 이상 쓰지 않는 원문을 정리한다(`ANALYSIS_AND_INDEX.md` §2).
 - LSP 취소는 해당 요청의 응답 대기를 끝낸다. 공유 분석은 유효한 요청이 기다리는 동안 계속한다. 편집·파일 감시·프로젝트 설정이 바뀌면 이전 상태에서 시작한 위치 질의 결과는 버린다.
 - 서버는 이미 읽은 헤더에 들어가기 직전과 전처리·파싱·바인딩·서비스 구축 사이에 메시지를 처리한다. 무효화된 입력이나 기다리는 요청이 없는 분석은 경계에서 멈춘다. 진단과 의존 경로를 같은 분석에서 얻고, 파일 뷰를 기다리던 중 프로젝트 상태가 달라지면 다음 차례에 갱신한다.
-- 비활성 줄의 완성·호버·시그니처는 엔진이 확인한 커서 프로필로 답한다. 호버는 추가 키워드나 줄의 조건을, 상태 표시줄은 현재 커서 줄에 추가된 키워드를 표시한다. 진단, 시맨틱 토큰, 흐리게와 정의 이동은 프로젝트 프로필을 쓴다.
+- 비활성 줄의 완성·호버·시그니처는 엔진이 확인한 커서 프로필로 답한다. 추가 키워드와 줄의 조건은 확장의 호버가 보인다(§4.8). 그런 호버가 없는 클라이언트(`unityShaderFileView`를 알리지 않음)에는 서버의 호버가 적는다. 상태 표시줄은 현재 커서 줄에 추가된 키워드를 표시한다. 진단, 시맨틱 토큰, 흐리게와 정의 이동은 프로젝트 프로필을 쓴다.
 
 ### 3.4 읽기 전용 파일
 
@@ -363,7 +367,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 색인 항목(상태 표시줄 오른쪽)은 활성 셰이더의 프로젝트를 따른다. 누르면 "색인과 리소스" 뷰로 간다. 빈 편집기나 C# 파일에서는 작업 공간을 요약한다. `index-status.ts`는 한 프로젝트면 색인·복구 중 처리한 소스 수와 전체 수를, 여럿이면 진행 중인 프로젝트 수와 전체 프로젝트 수를 표시한다. 도움말에 경로별 상태와 수를 남긴다. 실패와 준비를 구별하고 색인이 꺼지거나 제거된 프로젝트는 빼며 서버가 멈추면 표시를 지운다.
 - 검색 결과가 일부 범위만 확인했으면 상태 표시줄에 현재 셰이더 단위만 확인했는지, 후보 단위 또는 프로젝트를 몇 개 확인했는지 표시한다.
 - 다시 묻는 때: 활성 편집기가 바뀔 때, `.shader`에서 커서가 다른 줄로 갈 때, 활성 문서의 `unityShader/fileView`가 올 때. 마지막 알림은 분석마다 오므로 호스트, 프로젝트, 설정이 바뀐 것을 따라간다. 늦게 온 앞 요청의 답은 버린다.
-- `unityShader/fileView` 알림은 확장이 한 곳에서 받아 비활성 코드와 문맥 모델에 넘긴다. 상태 항목과 사이드바는 모델이 바뀔 때 다시 그린다. 클라이언트는 메시지마다 처리기를 하나만 둔다.
+- `unityShader/fileView` 알림은 확장이 한 곳에서 받아 `FileViews`(`file-views.ts`, 문서마다 마지막 뷰)와 문맥 모델에 넘긴다. 비활성 코드와 §4.8의 표시는 `FileViews`에서 지금 본문 버전의 뷰만 읽는다. 상태 항목과 사이드바는 모델이 바뀔 때 다시 그린다. 클라이언트는 메시지마다 처리기를 하나만 둔다.
 
 ### 4.7 사이드바와 미리보기 명령
 
@@ -382,6 +386,27 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 - 서버가 보낸 `unityShader/previewChanged`를 작업 공간 저장소(`unityShader.preview`)에 둔다. 서버를 띄울 때마다 초기화 옵션으로 돌려주므로 창을 다시 열거나 서버가 다시 떠도 이어진다.
 - 개인 프리셋도 작업 공간 저장소(`unityShader.presets`)에 있다. 머티리얼이 켠 키워드와 미리보기로 고른 그룹 값을 담고, 환경 값은 담지 않는다. 저장하면 그 프리셋이 셰이더의 머티리얼이 되고 담긴 미리보기는 되돌린다. 쓰던 프리셋을 지우면 새 머티리얼로 돌아간다.
 - 고른 머티리얼이 없어졌으면 이유를 알린다(§3.5의 `dropped`). 색인이 에셋을 다 읽지 못했으면 없다고 단정하지 않고 "미확정"으로 남긴다.
+
+### 4.8 편집기 안의 키워드
+
+서버는 값과 자리만 주고(`features/keywords.ts`), 확장이 VS Code의 제공자로 힌트·코드 액션·호버·CodeLens를 만든다(`editor-keywords.ts`, `keyword-names.ts`). 글이 10개 언어의 UI이고, 누르면 실행되는 명령이 확장에만 있어서다. 모두 사이드바와 같은 두 명령 `unityShader.changePreview`와 `unityShader.pickKeyword`를 쓴다. 본문을 편집하지 않는다.
+
+- **값 힌트**: 그룹을 선언한 `#pragma` 줄 끝에 지금 값(`◂ _DETAIL_B`)을 보인다. 키워드가 하나인 그룹은 켜짐·꺼짐이다. 미리보기로 달라졌으면 `· 미리보기`를 붙인다. 힌트를 Ctrl+클릭하면 그 그룹의 목록이 열린다.
+- **갈래 힌트**: 건너뛴 `#if`·`#elif`·`#else` 줄 끝에 켜는 키워드(`◂ +_DETAIL_B`)를 보인다. Ctrl+클릭하면 미리보기에서 켠다. 켜는 조합을 찾지 못하면 보이지 않는다.
+- **모양**: 키워드 이름을 미리보기로 켬(굵게+밑줄), 켬(굵게), 기본으로 켬(기울임), 켜졌지만 밀려남(취소선)으로 그린다. 꺼진 이름은 그대로다.
+- **코드 액션**: 키워드 이름 위에서는 그 그룹의 다른 값, 건너뛴 구간이나 그 갈래의 줄에서는 구간 켜기다.
+- **호버**: 키워드 이름의 상태와 값을 정한 곳, 바꾸는 링크를 보인다. 건너뛴 줄에는 조건과 켜는 링크를 보이고, 조합이 없으면 그렇다고 적는다. 링크로는 위의 두 명령만 실행된다(`enabledCommands`).
+- **CodeLens**: Pass 머리 줄 위에 Pass 이름과 LightMode를 보인다.
+- **단축키**: 셰이더 파일에서 키워드 고르기 `Ctrl+K K`, 미리보기 되돌리기 `Ctrl+K Backspace`(macOS는 `Cmd`). 고르기 목록은 커서 줄이 선언한 그룹에서 시작한다.
+- 변경은 문서의 URI와 버전을 함께 보낸다. 본문이 달라졌으면 서버가 거절한다. 새 뷰가 오면 힌트와 CodeLens를 다시 묻는다.
+
+갈래를 켜는 키워드는 엔진이 실제로 전처리해 확인한다(`language-service/cursor-profile.ts` `branchKeywords`). 가장 작은 조합부터 다음 순서로 시도한다.
+
+1. 갈래를 감싼 조건에 나오는 키워드 하나. 조건이 검사하는 매크로가 파일 안의 `#define`으로 정해지면, 그 `#define`을 감싼 조건의 키워드도 후보다(예: `REQUIRES_TANGENT`).
+2. 조건에 나오는 키워드 둘.
+3. 바깥 갈래를 켜는 조합에 하나를 더한 것.
+
+같은 그룹에서 이미 켜진 키워드는 새 키워드가 대신한다. 대신하지 않는 후보를 먼저 시도한다. 키워드를 켜서 풀리는 조건만 찾는다. 키워드를 끄거나 플랫폼을 바꿔야 하는 갈래에는 답이 없다. 시도한 결과는 파일·Pass마다 들고 있다가 키워드, 그 파일의 지시문, 다른 파일이 바뀌면 버린다.
 
 ## 5. 묶기와 시험
 

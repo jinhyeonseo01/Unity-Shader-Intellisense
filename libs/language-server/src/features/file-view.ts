@@ -67,7 +67,7 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
 }
 
 /** The inactive code and the disabled macro names of the document's view, for `unityShader/fileView`. */
-export function inactiveCode(view: FileViewAnswer | null): Omit<FileViewParams, "uri" | "version"> {
+export function inactiveCode(view: FileViewAnswer | null): Pick<FileViewParams, "inactiveLines" | "inactiveSpans" | "disabledNames"> {
   const inactive = view?.inactive ?? [];
   // A name on a skipped line (an `#elif` after a branch that is off) is dimmed with its line.
   const active = (token: SemanticToken) => !inactive.some((range) => token.line >= range.startLine && token.line <= range.endLine);

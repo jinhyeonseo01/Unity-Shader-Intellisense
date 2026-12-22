@@ -26,11 +26,15 @@ import {
   type SearchScope,
   type ServerStatus,
   type ServerInitialization,
+  type SetPreviewParams,
   type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { ContextView } from "./context-view";
 import { EnvironmentView } from "./environment-view";
+import { EditorKeywords } from "./editor-keywords";
+import { FileViews } from "./file-views";
 import { InactiveCode } from "./inactive-code";
+import { KeywordNames } from "./keyword-names";
 import { KeywordsView } from "./keywords-view";
 import { Preview } from "./preview";
 import { PreviewCommands } from "./preview-commands";
@@ -82,7 +86,8 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
   const preview = new Preview(languageClient, context.workspaceState);
-  const inactiveCode = new InactiveCode(languageClient);
+  const fileViews = new FileViews();
+  const inactiveCode = new InactiveCode(languageClient, fileViews);
   const model = new ContextModel(languageClient, SHADER_DOCUMENTS);
   const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
   const contextView = new ContextView(languageClient, model);
@@ -90,7 +95,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const environmentView = new EnvironmentView(languageClient, model, preview);
   const resourcesView = new ResourcesView(languageClient, model);
   context.subscriptions.push(
+    fileViews,
     inactiveCode,
+    new KeywordNames(fileViews),
+    new EditorKeywords(languageClient, fileViews, SHADER_DOCUMENTS),
     preview,
     model,
     statusItems,
@@ -109,9 +117,9 @@ export async function activate(context: ExtensionContext): Promise<void> {
         model.refresh();
       }
     }),
-    // A method has one handler: it hands each view to both.
+    // A method has one handler: it hands each view to all.
     languageClient.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
-      inactiveCode.show(view);
+      fileViews.set(view);
       model.viewed(view.uri, view.version);
     }),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
@@ -128,8 +136,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
       await window.showTextDocument(await workspace.openTextDocument({ content }));
     }),
   );
-  // Not in the command palette: the e2e tests ask through these what the server holds.
+  // Not in the command palette. The hints, actions and hovers in the editor run
+  // the first; the e2e tests ask through the others what the server holds.
   context.subscriptions.push(
+    commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
     commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),
     commands.registerCommand("unityShader.projectIndex", (projectRoot: string) =>
@@ -144,7 +154,6 @@ export async function activate(context: ExtensionContext): Promise<void> {
       context: contextView.shown(), keywords: keywordsView.shown(), environment: environmentView.shown(),
       resources: { ...resourcesView.shown(), requests: resourcesView.requests },
     })),
-    commands.registerCommand("unityShader.changePreview", (change: PreviewChange) => preview.change(change)),
   );
   await languageClient.start();
 }

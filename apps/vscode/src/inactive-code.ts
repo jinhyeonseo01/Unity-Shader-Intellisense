@@ -15,7 +15,8 @@ import {
   type TextEditorDecorationType,
 } from "vscode";
 import type { LanguageClient, StaticFeature } from "vscode-languageclient/node";
-import { FILE_VIEW_CAPABILITY, type FileViewParams } from "@clerin/shader-language-server/protocol";
+import { FILE_VIEW_CAPABILITY } from "@clerin/shader-language-server/protocol";
+import type { FileViews } from "./file-views";
 
 const BACKGROUND_COLOR = "unityShader.inactiveCodeBackground";
 
@@ -33,23 +34,21 @@ const fileViewCapability: StaticFeature = {
 };
 
 export class InactiveCode implements Disposable {
-  // The last view of each open document, by URI.
-  private readonly views = new Map<string, FileViewParams>();
+  private readonly views: FileViews;
   private readonly drawn = new Map<string, DrawnInactiveCode>();
   private style: DrawnInactiveCode["style"] = {};
   private decorations = this.makeDecorations();
   private readonly subscriptions: Disposable[];
 
   /** Call before the client starts: it declares the capability at initialization. */
-  constructor(client: LanguageClient) {
+  constructor(client: LanguageClient, views: FileViews) {
+    this.views = views;
     client.registerFeature(fileViewCapability);
     this.subscriptions = [
       // An editor that comes back into view has lost its decorations.
       window.onDidChangeVisibleTextEditors((editors) => editors.forEach((editor) => this.draw(editor))),
-      workspace.onDidCloseTextDocument((document) => {
-        this.views.delete(document.uri.toString());
-        this.drawn.delete(document.uri.toString());
-      }),
+      views.onDidChange((uri) => window.visibleTextEditors.filter(({ document }) => document.uri.toString() === uri).forEach((editor) => this.draw(editor))),
+      workspace.onDidCloseTextDocument((document) => this.drawn.delete(document.uri.toString())),
       workspace.onDidChangeConfiguration((event) => {
         if (!event.affectsConfiguration("unityShader.inactiveCode")) return;
         this.disposeDecorations();
@@ -57,12 +56,6 @@ export class InactiveCode implements Disposable {
         window.visibleTextEditors.forEach((editor) => this.draw(editor));
       }),
     ];
-  }
-
-  /** Draws a view the server sent (`unityShader/fileView`) in the editors that show its document. */
-  show(view: FileViewParams): void {
-    this.views.set(view.uri, view);
-    for (const editor of window.visibleTextEditors) if (editor.document.uri.toString() === view.uri) this.draw(editor);
   }
 
   /** What is drawn over the document at `uri`; null when nothing is. The e2e tests ask through a command. */
@@ -99,10 +92,9 @@ export class InactiveCode implements Disposable {
   private draw(editor: TextEditor): void {
     const document = editor.document;
     const uri = document.uri.toString();
-    const view = this.views.get(uri);
-    // A view of another version is followed by the view of this one; until
-    // then the editor keeps the decorations it moved with the edits.
-    if (!view || view.version !== document.version) return;
+    const view = this.views.of(document);
+    // Until the view of this text comes, the editor keeps the decorations it moved with the edits.
+    if (!view) return;
     const last = document.lineCount - 1;
     const lines = view.inactiveLines
       .filter(([first]) => first <= last)

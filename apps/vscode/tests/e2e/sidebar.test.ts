@@ -28,7 +28,7 @@ test("the sidebar shows a keyword's value, its source and what a preview makes o
   assert.equal(nodeOf(shown.context, "shader:preview"), undefined);
   shown = await waitForSidebar(({ context }) => nodeOf(context, "shader:problems")?.icon === "pass", "the pass is checked");
 
-  assert.ok(await changePreview({ kind: "keywords", projectRoot: root(), shader: SHADER_ID, selections: [{ options: ["_RIM"], value: null }] }));
+  assert.ok(await changePreview({ kind: "keywords", projectRoot: root(), shader: SHADER_ID, selections: [{ options: ["_RIM"], value: null }], follow: [] }));
   shown = await waitForSidebar((now) => groupOf(now, "_RIM")?.checked === false, "the check box follows the preview");
   assert.deepEqual(valuesOf(groupOf(shown, "_RIM")), ["Preview: Off", "New material: On"]);
   assert.deepEqual([shown.keywords.description, nodeOf(shown.context, "shader:preview")?.label], ["Preview 1", "Preview 1"]);
@@ -78,7 +78,7 @@ test("a material of the project and saved keywords are the base a preview change
   assert.equal(groupOf(shown, "_RIM")!.description, "Default: Off");
   assert.equal(groupOf(shown, "_DETAIL_A")!.label, "_DETAIL_B");
 
-  await changePreview({ kind: "keywords", projectRoot, shader: SHADER_ID, selections: [{ options: ["_RIM"], value: "_RIM" }] });
+  await changePreview({ kind: "keywords", projectRoot, shader: SHADER_ID, selections: [{ options: ["_RIM"], value: "_RIM" }], follow: [] });
   await waitForSidebar((now) => groupOf(now, "_RIM")?.checked === true, "the rim is previewed over the material");
   await vscode.commands.executeCommand("unityShader.savePreset", { value: { name: "Rock with rim" } });
   shown = await waitForSidebar((now) => nodeOf(now.context, "shader:material")?.label === "Rock with rim" && !nodeOf(now.context, "shader:preview"),

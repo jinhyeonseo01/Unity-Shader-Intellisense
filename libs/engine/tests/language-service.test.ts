@@ -422,12 +422,99 @@ test("cursor queries confirm the smallest declared keyword combination without c
   assert.ok((await ls.signatureHelp(SHADER_ID, { line: 7, col: at(shader, 7, "sin(").col + 4 }, noProfile))?.signatures.length);
   assert.deepEqual(await ls.definition(SHADER_ID, branch, noProfile), []);
   assert.deepEqual(await ls.fileView(SHADER_ID, noProfile), view);
-  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER"], host: null }), null);
-  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@forward"], host: null }), null);
-  assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@gbuffer"], host: null }), ["DETAIL", "NORMAL"]);
+  // What the group has on makes way, whichever kind of pass it was chosen for.
+  for (const keywords of [["OTHER"], ["OTHER@forward"], ["OTHER@gbuffer"]]) {
+    assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, { keywords, host: null }), ["DETAIL", "NORMAL"]);
+    assert.equal((await ls.hover(SHADER_ID, branch, { keywords, host: null }))?.title, "float branchValue");
+  }
   const never = at(shader, 12, "never");
   assert.equal(await ls.requiredKeywords(SHADER_ID, never, noProfile), null);
   assert.equal((await ls.hover(SHADER_ID, never, noProfile))?.title, "#if defined(UNDECLARED)");
+});
+
+test("skipped branches name the keywords that turn them on, also through macros and for a branch in a branch", async (t) => {
+  const tries = t.mock.method(WorkspaceAnalyzer.prototype, "inactiveLines").mock;
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Branches" { SubShader { Pass { Name "ForwardLit" HLSLPROGRAM',
+    "#pragma shader_feature_local _ NORMAL",
+    "#pragma multi_compile_local _ DETAIL OTHER",
+    "#pragma shader_feature_local FANCY",
+    "#if defined(NORMAL)",
+    "#define HAS_NORMAL 1",
+    "#endif",
+    "#define NEEDS_TANGENT HAS_NORMAL",
+    "float4 frag() : SV_Target {",
+    "#if NEEDS_TANGENT",
+    "float tangent;",
+    "#if defined(DETAIL)",
+    "#if defined(FANCY)",
+    "float fancy;",
+    "#endif",
+    "#endif",
+    "#elif defined(OTHER)",
+    "float other;",
+    "#else",
+    "float plain;",
+    "#endif",
+    "#if defined(DETAIL)",
+    "#endif",
+    "#ifdef SHADER_API_NEVER",
+    "return 1;",
+    "#endif",
+    "return 0;",
+    "}",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const found = async (keywords: string[] = []) => (await ls.skippedBranches(SHADER_ID, 1, 99, { keywords, host: null })).map(({ line, keywords }) => [line, keywords]);
+  // Not the branches inside a skipped one, nor one without a line of its own.
+  assert.deepEqual(await found(), [[5, ["NORMAL"]], [10, ["NORMAL"]], [17, ["OTHER"]], [24, null]]);
+  // A keyword takes the place of the one its group has on.
+  assert.deepEqual(await found(["DETAIL"]), [[5, ["NORMAL"]], [10, ["NORMAL"]], [17, ["OTHER"]], [24, null]]);
+  // On already: a branch that needs a keyword off has nothing to turn on.
+  assert.deepEqual(await found(["NORMAL"]), [[12, ["DETAIL"]], [17, null], [19, null], [24, null]]);
+  assert.deepEqual(await ls.skippedBranches(SHADER_ID, 11, 20, noProfile), [
+    { line: 17, condition: "#if NEEDS_TANGENT\n#elif defined(OTHER)", keywords: ["OTHER"] },
+  ]);
+  // The cursor's branch: from its directive, or from inside.
+  assert.deepEqual((await ls.skippedBranchAt(SHADER_ID, 10, noProfile))?.keywords, ["NORMAL"]);
+  assert.deepEqual(await ls.skippedBranchAt(SHADER_ID, 14, noProfile),
+    { line: 13, condition: "#if NEEDS_TANGENT\n#if defined(DETAIL)\n#if defined(FANCY)", keywords: ["DETAIL", "FANCY", "NORMAL"] });
+  assert.equal(await ls.skippedBranchAt(SHADER_ID, 20, noProfile), null);
+  // Typing between the directives moves them and tries nothing again; editing one does.
+  await found();
+  const tried = tries.callCount();
+  const longer = shader.replace("float tangent;", "float tangent;\nfloat more;");
+  ls.setDocument(SHADER_ID, longer, 2);
+  assert.deepEqual(await found(), [[5, ["NORMAL"]], [10, ["NORMAL"]], [18, ["OTHER"]], [25, null]]);
+  assert.equal(tries.callCount(), tried);
+  ls.setDocument(SHADER_ID, longer.replace("defined(OTHER)", "defined(DETAIL)"), 3);
+  assert.deepEqual((await found())[2], [18, ["DETAIL"]]);
+});
+
+test("keyword names are found in directives, in the lines of the pass that declares them", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Names" { SubShader {',
+    'Pass { Name "First" HLSLPROGRAM',
+    "#pragma multi_compile _ FOO BAR // FOO",
+    "#if defined(FOO) && !BAR",
+    "#elif defined(NEVER)",
+    "float FOO_VALUE; float FOO;",
+    "#endif",
+    "ENDHLSL }",
+    'Pass { Name "Second" HLSLPROGRAM',
+    "#ifdef FOO",
+    "#endif",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const units = await ls.keywordNames(SHADER_ID, noProfile);
+  assert.deepEqual(units.map(({ passName, declared, names }) => [passName, declared.map(({ line }) => line), names.map(({ name, line, col }) => `${name}@${line}:${col}`)]), [
+    ["First", [3], ["FOO@3:25", "BAR@3:29", "FOO@4:13", "BAR@4:22"]],
+    ["Second", [], []],
+  ]);
 });
 
 test("editing a header stops an obsolete analysis between phases", async () => {

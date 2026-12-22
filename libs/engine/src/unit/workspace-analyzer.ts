@@ -8,7 +8,7 @@
 
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { SourceFile } from "../text/source-file";
-import { preprocessSteps, PreprocessPrefixCache, type PreprocessResult } from "../preprocess/preprocessor";
+import { preprocessSteps, PreprocessPrefixCache, type LineRange, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
@@ -146,6 +146,15 @@ export class WorkspaceAnalyzer {
       files.set(targetFileId, fromFileId === fileId ? line : files.get(fromFileId) ?? null);
     }
     return files;
+  }
+
+  /**
+   * The lines of `target` the unit skips, preprocessed only: what a set of
+   * keywords turns on. Null when the unit does not read that text of it.
+   */
+  async inactiveLines(fileId: string, target: SourceFile, options: AnalysisOptions = {}): Promise<readonly LineRange[] | null> {
+    const result = (await this.preprocessUnit(fileId, 1, options))?.result;
+    return result?.files.get(target.fileId) === target ? result.inactiveRanges.get(target.fileId) ?? [] : null;
   }
 
   private async preprocessUnit(

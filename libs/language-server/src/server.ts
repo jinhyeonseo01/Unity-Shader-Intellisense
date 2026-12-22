@@ -40,6 +40,8 @@ import {
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
   SET_PREVIEW_REQUEST,
+  SKIPPED_BRANCH_REQUEST,
+  SKIPPED_BRANCHES_REQUEST,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -61,6 +63,9 @@ import {
   type SetPreviewParams,
   type SetPreviewResult,
   type ShaderContext,
+  type SkippedBranch,
+  type SkippedBranchesParams,
+  type SkippedBranchParams,
   type UnityProject,
 } from "./protocol";
 import { projectCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
@@ -70,6 +75,7 @@ import { documentSymbols } from "./features/document-symbols";
 import { callEdges, callOrigin, prepareCalls, prepareRename, renameAcrossFiles } from "./features/editing";
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
 import { hover } from "./features/hover";
+import { skippedBranchAt, skippedBranches } from "./features/keywords";
 import { declaration, definition } from "./features/navigation";
 import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
@@ -113,6 +119,8 @@ const reportedRoots = new Set<string>();
 let reportsSearchScope = false;
 let analysisGeneration = 0;
 let reportsPreview = false;
+// The client draws inactive code itself, and explains it.
+let drawsSkipped = false;
 // It outlives the analyses: reading the projects again keeps what the user previews.
 const preview = new PreviewStore(process.platform, (reach, dropped) => {
   analysisGeneration++;
@@ -309,6 +317,7 @@ connection.onInitialize((params) => {
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
   const experimental = capabilities.experimental as Record<string, unknown> | undefined;
+  drawsSkipped = experimental?.[FILE_VIEW_CAPABILITY] === true;
   views = new DocumentViews(
     currentAnalyses,
     documents,
@@ -320,7 +329,7 @@ connection.onInitialize((params) => {
       },
       error: (message) => connection.console.error(message),
     },
-    { fileView: experimental?.[FILE_VIEW_CAPABILITY] === true, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting },
+    { fileView: drawsSkipped, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting },
   );
   return {
     capabilities: {
@@ -422,7 +431,7 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
   if (current()) reportSearchScope(scope);
   return symbols;
 }));
-connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
+connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, drawsSkipped, current), null));
 connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
   if (/\.cs$/i.test(textDocument.uri)) {
     const names = built.nameContext(textDocument.uri, "completion");
@@ -504,6 +513,11 @@ connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Pro
     return context && current() ? shaderContext(context, line, current) : null;
   });
 });
+
+connection.onRequest(SKIPPED_BRANCHES_REQUEST, ({ uri, first, last }: SkippedBranchesParams, token): Promise<SkippedBranch[]> =>
+  aboutDocument((context, _params, current) => skippedBranches(context, first, last, current), [])({ textDocument: { uri } }, token));
+connection.onRequest(SKIPPED_BRANCH_REQUEST, ({ uri, line }: SkippedBranchParams, token): Promise<SkippedBranch | null> =>
+  aboutDocument((context, _params, current) => skippedBranchAt(context, line, current), null)({ textDocument: { uri } }, token));
 
 connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: EnvironmentParams): Promise<EnvironmentForm | null> =>
   (await currentAnalyses()).environmentForm(projectRoot, shader));

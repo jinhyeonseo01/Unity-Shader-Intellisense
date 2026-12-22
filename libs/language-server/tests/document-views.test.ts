@@ -170,8 +170,9 @@ test("a change sends views to the open documents it reaches, and only to those",
 
   at.open("Assets/Other.hlsl", OTHER);
   assert.deepEqual(await at.sent(), ["Assets/Other.hlsl"]);
-  const { uri: _, ...view } = at.fileView("Assets/Other.hlsl")!;
-  assert.deepEqual(view, { version: 1, inactiveLines: [[1, 1]], inactiveSpans: [], disabledNames: [] });
+  const { uri: _, keywords, ...view } = at.fileView("Assets/Other.hlsl")!;
+  assert.deepEqual([keywords?.shader, keywords?.groups], [null, []]);
+  assert.deepEqual(view, { version: 1, inactiveLines: [[1, 1]], inactiveSpans: [], disabledNames: [], passes: [] });
 
   // The shader reads the header; the other header reads neither.
   at.edit("Assets/Lib.hlsl", `${LIB}\n`);
@@ -230,8 +231,10 @@ test("the name of a keyword that is off is dimmed where a directive tests it", a
   const at = editor(testProject(t, { "Project/Assets/Keywords.shader": shader }), true);
   at.open("Assets/Keywords.shader", shader);
   await at.sent();
-  const { inactiveLines, disabledNames } = at.fileView("Assets/Keywords.shader")!;
+  const { inactiveLines, disabledNames, passes, keywords } = at.fileView("Assets/Keywords.shader")!;
   assert.deepEqual(inactiveLines, [[5, 7]]);
+  assert.deepEqual(passes, [{ line: 0, label: "Pass 0" }]);
+  assert.deepEqual(keywords?.names.map(({ name, range }) => [name, range.start.line]), [["_FIRST", 2], ["_SECOND", 3], ["_FIRST", 4], ["_SECOND", 6]]);
   // `_SECOND` is on a skipped line, which is dimmed whole.
   assert.deepEqual(disabledNames, [{ start: { line: 4, character: 12 }, end: { line: 4, character: 18 } }]);
 });

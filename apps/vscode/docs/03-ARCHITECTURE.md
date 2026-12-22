@@ -87,7 +87,8 @@ interface LanguageService {
 | `unityShader/hostChoices` | 요청 | 헤더를 include하는 Pass 목록과 지금 쓰는 Pass |
 | `unityShader/previewChanged` | 알림 | 미리보기 전체 상태. 클라이언트가 저장했다가 초기화 때 돌려준다 |
 | `unityShader/setPreview` | 요청 | 미리보기 바꾸기(호스트 Pass, 플랫폼, 품질 레벨, 머티리얼, 키워드 켬·끔), 되돌리기(한 값, 이 셰이더, 작업 공간 전체) |
-| `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간, 키워드 이름 자리와 상태(미리보기로 켬, 켬, 기본으로 켬, 꺼짐, 밀려남). 클라이언트가 데코레이션으로 그린다(08 §9, §10). LSP에 "비활성 영역" 표준이 없다. 클라이언트가 받는다고 알릴 때만 보내고, 아니면 비활성 줄을 `Unnecessary` 진단으로 보낸다(08 §10) |
+| `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간, 키워드 그룹과 값·출처, 키워드 이름 자리, Pass 머리 줄. 클라이언트가 데코레이션·힌트·호버·코드 액션·CodeLens로 보인다(08 §8~§10, D33). LSP에 "비활성 영역" 표준이 없다. 클라이언트가 받는다고 알릴 때만 보내고, 아니면 비활성 줄을 `Unnecessary` 진단으로 보낸다(08 §10) |
+| `unityShader/skippedBranches`, `unityShader/skippedBranch` | 요청 | 줄 범위 또는 한 줄의 건너뛴 갈래: 조건, 켜는 키워드, 켜는 미리보기 변경(05 §3.3) |
 | `unityShader/includeGraph` | 요청 | 초점 파일의 정적 include 관계와 요청한 호스트·Pass에서 실제로 읽은 경로, 비활성·미해결·미확정 근거(09, 10 §5) |
 | `unityShader/includeTree` | 요청 | include / include하는 곳 트리(사이드바 트리 뷰) |
 | `unityShader/symbolSearch` | 요청 | 6c QuickPick과 심볼 탐색기의 공통 검색. 프로젝트·검색어·패키지 또는 Assets·종류·묶기 조건을 받아 확인 범위와 선언 위치를 포함한 결과를 나눠 보낸다(09 §5) |
@@ -104,7 +105,7 @@ interface LanguageService {
 
 4b에서 엔진은 분석 캐시의 사용량 추정과 예산, 색인 스레드는 파일·단위 집계와 자체 힙, 서버는 프로세스 메모리와 승인한 디스크 캐시의 크기를 담당한다. 서버가 최신 집계만 모아 응답한다. 확장은 4e에서 상세 영역이 보일 때만 약 2초 간격으로 조회한다. 요청은 겹치지 않게 하고 숨김·서버 교체·루트 변경 뒤 도착한 응답은 폐기한다. 기존 진행 알림은 독립적으로 유지한다. 조회를 위해 원문을 열거하거나 캐시를 직렬화하거나 분석 작업을 대기시키지 않는다.
 
-환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `workspace/inlayHint/refresh`, `workspace/codeLens/refresh`, `unityShader/fileView`를 보낸다.
+환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `unityShader/fileView`를 보낸다. 인레이 힌트와 CodeLens는 클라이언트가 만들므로 새 `fileView`가 오면 클라이언트가 다시 그린다.
 
 ### 4.1 편집 문맥과 분석 탭의 경계
 
