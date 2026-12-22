@@ -1,7 +1,7 @@
 import { isMap, isUnityFileId, metaGuid, parseUnityYaml, unityGuid, type YamlValue } from "../project/unity-yaml";
 import type { ProjectMaterial, ProjectMaterialResult, ProjectShaderMaterials, UnityAssetReference } from "../protocol";
 
-type MaterialFields = Pick<ProjectMaterial, "fileId" | "name" | "validKeywords" | "shader" | "parent">;
+type MaterialFields = Pick<ProjectMaterial, "fileId" | "name" | "validKeywords" | "invalidKeywords" | "shader" | "parent">;
 type IndexedMaterial = MaterialFields & { validParent: boolean; validShader: boolean };
 export type MaterialIndex = {
   guids: ReadonlyMap<string, string[]>;
@@ -16,6 +16,9 @@ function reference(value: YamlValue | undefined): UnityAssetReference | null | u
   const guid = unityGuid(value.guid);
   return value.guid === undefined || guid ? { guid, fileId: value.fileID } : undefined;
 }
+
+const keywordList = (value: YamlValue | undefined): string[] | null =>
+  Array.isArray(value) && value.every((keyword) => typeof keyword === "string") ? value : null;
 
 export function indexMaterials(inputs: ReadonlyMap<string, string | null>): MaterialIndex {
   const guids = new Map<string, string[]>();
@@ -39,9 +42,8 @@ export function indexMaterials(inputs: ReadonlyMap<string, string | null>): Mate
       const rows = objects?.filter(({ classId, className }) => classId === 21 && className === "Material").map(({ fileId, fields }) => {
         const parent = fields.m_Parent === undefined ? null : reference(fields.m_Parent);
         const shader = reference(fields.m_Shader);
-        const keywords = fields.m_ValidKeywords;
         return { fileId, name: typeof fields.m_Name === "string" ? fields.m_Name : null,
-          validKeywords: Array.isArray(keywords) && keywords.every((keyword) => typeof keyword === "string") ? keywords : null,
+          validKeywords: keywordList(fields.m_ValidKeywords), invalidKeywords: keywordList(fields.m_InvalidKeywords),
           shader: shader ?? null, parent: parent ?? null, validParent: parent !== undefined, validShader: shader !== undefined };
       });
       if (!rows?.length || rows.some(({ validShader }) => !validShader) || new Set(rows.map(({ fileId }) => fileId)).size !== rows.length) {
@@ -67,15 +69,27 @@ export function indexMaterials(inputs: ReadonlyMap<string, string | null>): Mate
   return { guids, materials, byShader, complete };
 }
 
-export function shaderMaterials(index: MaterialIndex, shaderGuid: string): ProjectShaderMaterials {
-  const materials = (index.byShader.get(shaderGuid) ?? []).flatMap(({ guid, fileId }) =>
+export function shaderMaterials(index: MaterialIndex, shader: string): ProjectShaderMaterials {
+  const guids = [...index.guids].flatMap(([guid, paths]) => (paths.length === 1 && paths[0] === shader ? [guid] : []));
+  const materials = guids.flatMap((guid) => index.byShader.get(guid) ?? []).flatMap(({ guid, fileId }) =>
     materialChain(index, guid, fileId).chain.slice(0, 1));
   return { materials, complete: index.complete };
 }
 
+/**
+ * The keywords a material turns on. Unity takes them from the material's own
+ * file, a variant's too (material-keywords.unity.json): the parent's
+ * keywords do not reach it. Both lists count, because Unity sorts them when it
+ * saves and a shader edited since may declare a keyword listed as invalid. A
+ * pass then takes those it declares.
+ */
+function materialKeywords({ validKeywords, invalidKeywords }: ProjectMaterial): string[] | null {
+  return validKeywords && invalidKeywords && [...new Set([...validKeywords, ...invalidKeywords])].sort();
+}
+
 export function materialChain(index: MaterialIndex, guid: string, fileId?: string): ProjectMaterialResult {
   const chain: ProjectMaterial[] = [];
-  const finish = (status: ProjectMaterialResult["status"]) => ({ chain, status });
+  const finish = (status: Exclude<ProjectMaterialResult["status"], "resolved">) => ({ chain, status });
   const visited = new Set<string>();
   for (;;) {
     const paths = index.guids.get(guid);
@@ -98,7 +112,14 @@ export function materialChain(index: MaterialIndex, guid: string, fileId?: strin
       /\.shader$/i.test(candidate) && row.shader?.fileId === "4800000") ? candidate : null;
     chain.push({ ...row, path, guid, shaderPath });
     if (!validParent || !validShader) return finish("unsupported");
-    if (!row.parent) return finish("resolved");
+    // Unity draws a variant with its parent's shader, so files that disagree
+    // are not a state Unity saved.
+    const [{ shader }] = chain;
+    if (row.shader?.guid !== shader?.guid || row.shader?.fileId !== shader?.fileId) return finish("shaderMismatch");
+    if (!row.parent) {
+      const keywords = shader && materialKeywords(chain[0]);
+      return keywords ? { chain, status: "resolved", keywords } : finish("unsupported");
+    }
     guid = row.parent.guid ?? guid;
     fileId = row.parent.fileId;
   }

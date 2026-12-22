@@ -26,14 +26,15 @@ export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.tes
 export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
 
 // The editor shows a file without its byte order mark; positions must agree.
-const withoutByteOrderMark = (text: string) => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+export const withoutByteOrderMark = (text: string) => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.
   private readonly roots: { id: string; folder: string; readOnly: boolean }[];
 
   constructor(project: UnityProject, platform: NodeJS.Platform) {
-    const roots = [{ id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
+    const roots = [project.standalone ? { id: project.standalone.fileRoot, folder: project.root, readOnly: false }
+      : { id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
     for (const unityPackage of project.packages ?? []) {
       if (unityPackage.path) roots.push({ id: `Packages/${unityPackage.name}`, folder: unityPackage.path, readOnly: unityPackage.readOnly });
     }
@@ -63,6 +64,16 @@ export class ProjectFiles {
   pathOf(fileId: string): string | null {
     const root = this.rootOf(fileId);
     return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
+  }
+
+  /** The text on disk; null when it cannot be read or is longer than `maxBytes`. */
+  async readText(fileId: string, maxBytes: number): Promise<string | null> {
+    const file = this.pathOf(fileId);
+    try {
+      return file && (await fs.promises.stat(file)).size <= maxBytes ? await fs.promises.readFile(file, "utf8") : null;
+    } catch {
+      return null;
+    }
   }
 
   /** The text on disk now, for a comparison that has to finish within the change that asks for it. */

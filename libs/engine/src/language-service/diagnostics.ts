@@ -6,18 +6,21 @@
 import { tokenLocation, type BindIssue } from "../bind/binder";
 import type { ParseError } from "../hlsl/ast";
 import type { UnitServices } from "../services/services";
+import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
+import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
+import { unitShader } from "./cursor-profile";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
-export type DiagnosticFix = { title: string; edits: TextEdit[] };
-export type RelatedLocation = { fileId: string; line: number; col: number; endLine: number; endCol: number; message: string };
+export type DiagnosticFix = { title: Message; edits: TextEdit[] };
+export type RelatedLocation = { fileId: string; line: number; col: number; endLine: number; endCol: number; message: Message };
 export type Diagnostic = {
   code: string;
   severity: DiagnosticSeverity;
-  message: string;
+  message: Message;
   line: number;
   col: number;
   endLine: number;
@@ -49,15 +52,15 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   };
   // Only tokens written here as they are can be edited.
   const editable = (...indexes: number[]) => indexes.every((i) => tokens[i] && !tokens[i].expansion && tokens[i].fileId === fileId);
-  const edit = (range: Range, text: string): TextEdit => ({ ...span(file, range), text });
+  const edit = (range: Range, text: string): TextEdit => ({ ...diagnosticSpan(file, range), text });
 
-  const add = (code: string, severity: DiagnosticSeverity, range: Range, message: string, extra: Pick<Diagnostic, "related" | "fixes"> = {}) => {
-    const key = `${code}:${range.start}:${message}`;
+  const add = (code: string, severity: DiagnosticSeverity, range: Range, text: Message, extra: Pick<Diagnostic, "related" | "fixes"> = {}) => {
+    const key = `${code}:${range.start}:${JSON.stringify(text)}`;
     if (seen.has(key)) return;
     seen.add(key);
-    out.push({ code, severity, message, ...span(file, range), ...extra });
+    out.push({ code, severity, message: text, ...diagnosticSpan(file, range), ...extra });
   };
-  const replace = (title: string, range: Range, text: string): Pick<Diagnostic, "fixes"> => ({ fixes: [{ title, edits: [edit(range, text)] }] });
+  const replace = (title: Message, range: Range, text: string): Pick<Diagnostic, "fixes"> => ({ fixes: [{ title, edits: [edit(range, text)] }] });
 
   for (const e of services.unit.ast.errors) parseDiagnostic(e);
   for (const issue of bound.issues) issueDiagnostic(issue);
@@ -80,11 +83,11 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     const both = rangeOf(e.token, e.token + 1);
     if (hlslType && both && editable(e.token, e.token + 1)) {
       explained.add(e.token + 1);
-      add("HLSL_CSHARP_HABIT", "error", both, `HLSL constructs without 'new', and its type for C# '${type.text}' is '${hlslType}'.`, replace(`Write '${hlslType}'`, both, hlslType));
+      add("HLSL_CSHARP_HABIT", "error", both, message("hlsl.newType", { name: type.text, hlsl: hlslType }), replace(message("fix.write", { text: hlslType }), both, hlslType));
       return;
     }
     const next = rangeOf(e.token + 1);
-    add("HLSL_CSHARP_HABIT", "error", range, "HLSL constructs without 'new'.", next && editable(e.token) ? replace("Remove 'new'", { start: range.start, end: next.start }, "") : {});
+    add("HLSL_CSHARP_HABIT", "error", range, e.message, next && editable(e.token) ? replace(message("fix.removeNew"), { start: range.start, end: next.start }, "") : {});
   }
 
   function issueDiagnostic(issue: BindIssue) {
@@ -94,11 +97,11 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         if (!range) return;
         const hlslType = CSHARP_TYPES[issue.name];
         if (hlslType) {
-          add("HLSL_CSHARP_HABIT", "error", range, `'${issue.name}' is a C# type. HLSL writes '${hlslType}'.`, editable(issue.token) ? replace(`Write '${hlslType}'`, range, hlslType) : {});
+          add("HLSL_CSHARP_HABIT", "error", range, message("hlsl.csharpType", { name: issue.name, hlsl: hlslType }), editable(issue.token) ? replace(message("fix.write", { text: hlslType }), range, hlslType) : {});
           return;
         }
         const similar = editable(issue.token) ? similarNames(issue.name, typeNamesOf(services)) : [];
-        add("HLSL_UNKNOWN_TYPE", "error", range, `Unknown type '${issue.name}'.`, similar.length ? { fixes: similar.map((name) => ({ title: `Write '${name}'`, edits: [edit(range, name)] })) } : {});
+        add("HLSL_UNKNOWN_TYPE", "error", range, message("hlsl.unknownType", { name: issue.name }), similar.length ? { fixes: similar.map((name) => ({ title: message("fix.write", { text: name }), edits: [edit(range, name)] })) } : {});
         return;
       }
       case "constructorArity": {
@@ -107,9 +110,9 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         const missing = issue.expected - issue.given;
         const close = tokens[issue.last];
         const fixes = missing > 0 && close?.text === ")" && editable(issue.last)
-          ? { fixes: [{ title: `Fill the missing ${missing === 1 ? "component" : "components"} with 0`, edits: [edit({ start: close.start, end: close.start }, ", 0".repeat(missing))] }] }
+          ? { fixes: [{ title: message(missing === 1 ? "fix.fillComponent" : "fix.fillComponents"), edits: [edit({ start: close.start, end: close.start }, ", 0".repeat(missing))] }] }
           : {};
-        add("HLSL_CONSTRUCTOR_ARITY", "error", range, `'${typeToString(issue.type)}' takes ${issue.expected} components; ${issue.given} given.`, fixes);
+        add("HLSL_CONSTRUCTOR_ARITY", "error", range, message("hlsl.constructorArity", { type: typeToString(issue.type), expected: issue.expected, given: issue.given }), fixes);
         return;
       }
       case "noOverload": {
@@ -121,14 +124,14 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
           const name = s && services.nameLocation(s.declToken);
           const at = name && services.unit.result.files.get(name.fileId);
           if (!s || !name || !at) return [];
-          return [{ fileId: name.fileId, ...span(at, name), message: `Candidate: ${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` }];
+          return [{ fileId: name.fileId, ...diagnosticSpan(at, name), message: message("hlsl.candidate", { signature: `${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` }) }];
         });
-        add("HLSL_NO_OVERLOAD", "error", range, `No overload of '${issue.name}' takes (${args}).`, related.length ? { related } : {});
+        add("HLSL_NO_OVERLOAD", "error", range, message("hlsl.noOverload", { name: issue.name, args }), related.length ? { related } : {});
         return;
       }
       case "swizzle": {
         const range = rangeOf(issue.token);
-        if (range) add("HLSL_SWIZZLE_RANGE", "error", range, `'${issue.name}' is not a swizzle of ${typeToString(issue.object)}.`);
+        if (range) add("HLSL_SWIZZLE_RANGE", "error", range, message("hlsl.swizzle", { name: issue.name, type: typeToString(issue.object) }));
         return;
       }
       case "truncation": {
@@ -138,8 +141,8 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         const edits = issue.parenthesize
           ? [edit({ start: range.start, end: range.start }, "("), edit({ start: range.end, end: range.end }, `)${swizzle}`)]
           : [edit({ start: range.end, end: range.end }, swizzle)];
-        add("HLSL_IMPLICIT_TRUNCATION", "warning", range, `Implicit truncation of ${typeToString(issue.from)} to ${typeToString(issue.to)}.`,
-          editable(issue.first, issue.last) ? { fixes: [{ title: `Write '${swizzle}'`, edits }] } : {});
+        add("HLSL_IMPLICIT_TRUNCATION", "warning", range, message("hlsl.truncation", { from: typeToString(issue.from), to: typeToString(issue.to) }),
+          editable(issue.first, issue.last) ? { fixes: [{ title: message("fix.write", { text: swizzle }), edits }] } : {});
         return;
       }
     }
@@ -154,19 +157,39 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     const member = tokens[i + 1]?.text === "." && tokens[i + 2]?.kind === "identifier" ? CSHARP_MEMBERS[`${t.text}.${tokens[i + 2].text}`] : undefined;
     const whole = member ? rangeOf(i, i + 2) : null;
     if (member && whole) {
-      add("HLSL_CSHARP_HABIT", "error", whole, `'${t.text}.${tokens[i + 2].text}' is C#. HLSL writes '${member}'.`, editable(i, i + 2) ? replace(`Write '${member}'`, whole, member) : {});
+      add("HLSL_CSHARP_HABIT", "error", whole, message("hlsl.csharpMember", { name: `${t.text}.${tokens[i + 2].text}`, hlsl: member }), editable(i, i + 2) ? replace(message("fix.write", { text: member }), whole, member) : {});
       return;
     }
     const hlslType = CSHARP_TYPES[t.text];
     if (hlslType) {
-      add("HLSL_CSHARP_HABIT", "error", range, `'${t.text}' is a C# type. HLSL writes '${hlslType}'.`, editable(i) ? replace(`Write '${hlslType}'`, range, hlslType) : {});
+      add("HLSL_CSHARP_HABIT", "error", range, message("hlsl.csharpType", { name: t.text, hlsl: hlslType }), editable(i) ? replace(message("fix.write", { text: hlslType }), range, hlslType) : {});
       return;
     }
-    add("HLSL_UNRESOLVED", "warning", range, `'${t.text}' is not declared in this unit.`);
+    if (missingScaleOffset(t.text, range)) return;
+    add("HLSL_UNRESOLVED", "warning", range, message("hlsl.unresolved", { name: t.text }));
+  }
+
+  // `_Map_ST`, which `TRANSFORM_TEX(uv, _Map)` writes, for the texture property `_Map`.
+  function missingScaleOffset(name: string, range: Range): boolean {
+    const texture = name.endsWith("_ST") ? name.slice(0, -"_ST".length) : "";
+    const shader = texture ? unitShader(services) : null;
+    const property = shader && parseShaderLab(shader).properties.find((candidate) => candidate.name === texture);
+    if (property?.default?.kind !== "texture" || services.unit.result.includes.some(({ targetFileId }) => targetFileId === null)) return false;
+    const buffer = services.unit.ast.decls.find((decl) => decl.kind === "CBufferDecl" && decl.name === "UnityPerMaterial");
+    const end = buffer && rangeOf(buffer.last);
+    const fixes: DiagnosticFix[] = [];
+    if (file && end) {
+      const line = file.lineOf(end.start);
+      const indent = file.lineText(line).match(/^\s*/)![0];
+      const at = { line, col: 1, endLine: line, endCol: 1 };
+      fixes.push({ title: message("fix.declareScaleOffset", { name }), edits: [{ ...at, text: `${indent}    float4 ${name};\n` }] });
+    }
+    add("SL_MISSING_ST", "error", range, message("sl.missingScaleOffset", { name, texture }), fixes.length ? { fixes } : {});
+    return true;
   }
 }
 
-function span(file: SourceFile, range: Range): { line: number; col: number; endLine: number; endCol: number } {
+export function diagnosticSpan(file: SourceFile, range: Range): { line: number; col: number; endLine: number; endCol: number } {
   const a = file.positionOf(range.start);
   const b = file.positionOf(range.end);
   return { line: a.line, col: a.col, endLine: b.line, endCol: b.col };

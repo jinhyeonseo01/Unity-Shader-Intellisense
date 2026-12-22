@@ -1,3 +1,4 @@
+import { formatMessage } from "@clerin/shader-engine/text/message";
 import type { ViewerLocation, ViewerOutlineItem } from "../types";
 import type { languages } from "monaco-editor";
 import type { MonacoLike, RuntimeState } from "./runtime-state";
@@ -120,6 +121,7 @@ export function createMonacoProviderRegistry(
               contents: [
                 ...(activation.length ? [{ value: activation.map((keyword) => `\`+${keyword}\``).join(" ") }] : []),
                 code([indexedHover]),
+                ...(indexedHover.linked ? [code([{ title: indexedHover.linked }])] : []),
                 ...(indexedHover.doc ? [{ value: commentMarkdown(indexedHover.doc) }] : []),
                 ...(indexedHover.kind === "condition" ? [] : [indexedHover.location && !activation.length
                   ? {
@@ -252,7 +254,7 @@ export function createMonacoProviderRegistry(
             const d = applied.diagnostics.find((x) => x.code === marker.code && x.line === marker.startLineNumber && x.col === marker.startColumn
               && x.endLine === marker.endLineNumber && x.endCol === marker.endColumn);
             return (d?.fixes ?? []).map((fix, i): languages.CodeAction => ({
-              title: fix.title,
+              title: formatMessage(fix.title),
               kind: "quickfix",
               diagnostics: [marker],
               isPreferred: i === 0,

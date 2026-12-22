@@ -11,6 +11,9 @@ import "./language-features.test";
 import "./diagnostics.test";
 import "./status-items.test";
 import "./grammar.test";
+import "./sidebar.test";
+import "./editor-keywords.test";
+import "./variant-checks.test";
 
 export function run(): Promise<void> {
   return runRegisteredTests();

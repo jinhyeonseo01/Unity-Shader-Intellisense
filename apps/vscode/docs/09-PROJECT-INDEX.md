@@ -22,7 +22,7 @@
 | 키워드 목록 | 있음(`keywords.json`) | 같음 + 선언한 셰이더·Pass |
 | 셰이더 이름 표 | 없음 | `Shader "이름"` → 파일, Pass 이름(대문자 비교) → Pass(`UsePass`, `Fallback`) |
 | 진입 헤더 계산 | 없음 | 선언·실제 include에서 요청한 이름의 진입 헤더와 선행 헤더를 계산하고 현재 Pass에 시험한다(08 §3.2) |
-| 머티리얼 표 | 없음 | 머티리얼 GUID와 YAML `fileID` → `.mat` 객체. 셰이더 GUID → 그 GUID를 기록한 머티리얼. 부모를 따라 저장된 `m_ValidKeywords`를 각 객체별로 읽는다. 유효 키워드 계산은 [4a의 Unity 오라클](14-STAGE-4-MATERIAL-CONTEXT.md)에서 검증한다. |
+| 머티리얼 표 | 없음 | 머티리얼 GUID와 YAML `fileID` → `.mat` 객체. 셰이더 GUID → 그 GUID를 기록한 머티리얼. 객체마다 저장된 `m_ValidKeywords`와 `m_InvalidKeywords`를 읽는다. 유효 키워드는 자기 파일의 두 목록을 합친 것이다([4a의 측정 결과](14-STAGE-4-MATERIAL-CONTEXT.md#4-측정-결과)). |
 | 원문 `sources/` | 있음 | 읽은 원문을 프로젝트 스냅숏에 보관한다. 열린 버퍼를 우선하고 나머지는 디스크에서 읽는다 |
 
 ## 3. 만들기와 캐시

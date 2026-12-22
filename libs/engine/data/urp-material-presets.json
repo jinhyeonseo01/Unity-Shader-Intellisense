@@ -1,0 +1,58 @@
+{
+  "17.7.0": {
+    "unityVersion": "6000.7.1f1",
+    "shaders": {
+      "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader": {
+        "default": [],
+        "alphaClip": ["_ALPHATEST_ON"],
+        "transparentAlpha": ["_ALPHAPREMULTIPLY_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "transparentPremultiply": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentAdditive": ["_ALPHAPREMULTIPLY_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "transparentMultiply": ["_ALPHAMODULATE_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "specularWorkflow": ["_SPECULAR_SETUP"],
+        "normalMap": ["_NORMALMAP"],
+        "detailMap": ["_DETAIL_MULX2"],
+        "emission": ["_EMISSION"]
+      },
+      "Packages/com.unity.render-pipelines.universal/Shaders/ComplexLit.shader": {
+        "default": [],
+        "alphaClip": ["_ALPHATEST_ON"],
+        "transparentAlpha": ["_ALPHAPREMULTIPLY_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "transparentPremultiply": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentAdditive": ["_ALPHAPREMULTIPLY_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "transparentMultiply": ["_ALPHAMODULATE_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "specularWorkflow": ["_SPECULAR_SETUP"],
+        "normalMap": ["_NORMALMAP"],
+        "detailMap": ["_DETAIL_MULX2"],
+        "emission": ["_EMISSION"]
+      },
+      "Packages/com.unity.render-pipelines.universal/Shaders/SimpleLit.shader": {
+        "default": [],
+        "alphaClip": ["_ALPHATEST_ON"],
+        "transparentAlpha": ["_ALPHAPREMULTIPLY_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "transparentPremultiply": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentAdditive": ["_ALPHAPREMULTIPLY_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "transparentMultiply": ["_ALPHAMODULATE_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "normalMap": ["_NORMALMAP"],
+        "emission": ["_EMISSION"]
+      },
+      "Packages/com.unity.render-pipelines.universal/Shaders/BakedLit.shader": {
+        "default": [],
+        "alphaClip": ["_ALPHATEST_ON"],
+        "transparentAlpha": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentPremultiply": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentAdditive": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentMultiply": ["_ALPHAMODULATE_ON","_SURFACE_TYPE_TRANSPARENT"],
+        "normalMap": ["_NORMALMAP"]
+      },
+      "Packages/com.unity.render-pipelines.universal/Shaders/Unlit.shader": {
+        "default": [],
+        "alphaClip": ["_ALPHATEST_ON"],
+        "transparentAlpha": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentPremultiply": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentAdditive": ["_SURFACE_TYPE_TRANSPARENT"],
+        "transparentMultiply": ["_ALPHAMODULATE_ON","_SURFACE_TYPE_TRANSPARENT"]
+      }
+    }
+  }
+}

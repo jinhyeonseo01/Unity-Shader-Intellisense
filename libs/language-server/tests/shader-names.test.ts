@@ -162,7 +162,7 @@ const childGuid = "b".repeat(32);
 const parentGuid = "c".repeat(32);
 const meta = (guid: string) => "fileFormatVersion: 2\nguid: " + guid + "\n";
 const pointer = (guid: string, fileId = "2100000") => "{fileID: " + fileId + ", guid: " + guid + ", type: 2}";
-const material = (name: string, parent: string, keywords = "") => [
+const material = (name: string, parent: string, keywords = "  m_ValidKeywords: []\n  m_InvalidKeywords: []") => [
   "%YAML 1.1",
   "--- !u!21 &2100000",
   "Material:",
@@ -193,11 +193,11 @@ test("material GUID chains track project roots, open edits, cycles, and duplicat
   assert.equal((await get(second)).chain[1].name, "Second");
   const index = await runIndexJob({ project: first, platform: process.platform, openDocuments: new Map() }, null, always);
   assert.ok(index);
-  const byShader = await searchIndex(index, first, process.platform, { kind: "shaderMaterials", shaderGuid }, always);
+  const byShader = await searchIndex(index, first, process.platform, { kind: "shaderMaterials", shader }, always);
   assert.equal(byShader.kind, "shaderMaterials");
   assert.deepEqual(byShader.found.materials.map((row) => row.guid).sort(), [childGuid, parentGuid]);
   assert.equal(byShader.found.complete, true);
-  const cycle = await get(first, new Map([["Assets/Parent.mat", material("Edited", pointer(childGuid))]]));
+  const cycle = await get(first, new Map([["Assets/Parent.mat", material("Edited", pointer(childGuid), "")]]));
   assert.equal(cycle.status, "cycle");
   assert.equal(cycle.chain[1].validKeywords, null);
   fs.renameSync(path.join(first.root, "Assets/Parent.mat"), path.join(first.root, "Assets/Moved.mat"));
@@ -218,7 +218,7 @@ test("unindexed materials limit enumeration without erasing resolvable GUID chai
   const check = async () => {
     const index = await runIndexJob({ project, platform: process.platform, openDocuments: new Map() }, null, always);
     assert.ok(index);
-    const byShader = await searchIndex(index, project, process.platform, { kind: "shaderMaterials", shaderGuid }, always);
+    const byShader = await searchIndex(index, project, process.platform, { kind: "shaderMaterials", shader }, always);
     assert.equal(byShader.kind, "shaderMaterials");
     assert.deepEqual(byShader.found.materials.map(({ name }) => name), ["Child"]);
     assert.equal(byShader.found.complete, false);

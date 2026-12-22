@@ -524,17 +524,23 @@ export function readPragmaFacts(result: PreprocessResult, enabled: ReadonlySet<s
 }
 
 /**
- * Keywords enabled in the unit: the requested ones, plus the first option of
- * every group none of whose keywords is requested (Unity's variant choice).
+ * Keywords enabled in the unit, as Unity picks a variant (measured,
+ * tests/material-defaults.unity.json): of the requested keywords of a group
+ * the first one it lists, whatever layer or order they were turned on in, and
+ * without any the first option of a group that has no "_".
  */
 export function effectiveKeywords(facts: Pick<PragmaFacts, "keywordGroups">, requested: readonly string[]): Set<string> {
   const asked = new Set(requested);
-  const enabled = new Set(requested);
-  for (const group of facts.keywordGroups) {
-    const first = group.options[0];
-    if (first !== "_" && !group.options.some((option) => asked.has(option))) enabled.add(first);
+  const used = new Set<string>();
+  const displaced = new Set<string>();
+  for (const { options } of facts.keywordGroups) {
+    const [first, ...others] = options.filter((option) => asked.has(option));
+    if (first !== undefined) used.add(first);
+    else if (!options.includes("_")) used.add(options[0]);
+    // Another group can still use it.
+    for (const other of others) displaced.add(other);
   }
-  return enabled;
+  return new Set([...requested.filter((keyword) => used.has(keyword) || !displaced.has(keyword)), ...used]);
 }
 
 export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessResult; facts: PragmaFacts } | null {

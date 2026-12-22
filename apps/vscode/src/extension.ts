@@ -9,24 +9,41 @@ import {
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_NOTIFICATION,
   INDEX_STATUS_NOTIFICATION,
+  PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
+  VARIANT_CHECK_NOTIFICATION,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
   type FileViewParams,
   type IndexStatus,
+  type PreviewChange,
+  type PreviewNotification,
   type ProjectIndexParams,
   type ProjectIndexSummary,
   type SearchScope,
   type ServerStatus,
   type ServerInitialization,
+  type SetPreviewParams,
   type UnityProject,
+  type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
+import { ContextView } from "./context-view";
+import { EnvironmentView } from "./environment-view";
+import { EditorKeywords } from "./editor-keywords";
+import { FileViews } from "./file-views";
 import { InactiveCode } from "./inactive-code";
+import { KeywordNames } from "./keyword-names";
+import { KeywordsView } from "./keywords-view";
+import { Preview } from "./preview";
+import { PreviewCommands } from "./preview-commands";
+import { ResourcesView } from "./resources-view";
+import { ContextModel } from "./shader-context";
 import { StatusItems } from "./status-items";
+import { VariantReports } from "./variant-report";
 
 // Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
 // .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
@@ -61,28 +78,66 @@ export async function activate(context: ExtensionContext): Promise<void> {
       provideCodeActions: (document, range, options, token, next) =>
         shaderDocument(document) ? next(document, range, options, token) : undefined,
     },
-    initializationOptions: {
+    // Asked at each start: a server that takes over goes on with the last preview.
+    initializationOptions: () => ({
       indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
       indexStatus: true,
       searchScope: true,
-    } satisfies ServerInitialization,
+      variantChecks: true,
+      preview: preview.state,
+    } satisfies ServerInitialization),
   };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
-  const inactiveCode = new InactiveCode(languageClient);
-  const statusItems = new StatusItems(languageClient, SHADER_DOCUMENTS);
+  const preview = new Preview(languageClient, context.workspaceState);
+  const fileViews = new FileViews();
+  const inactiveCode = new InactiveCode(languageClient, fileViews);
+  const model = new ContextModel(languageClient, SHADER_DOCUMENTS);
+  const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
+  const contextView = new ContextView(languageClient, model);
+  const keywordsView = new KeywordsView(model, preview);
+  const environmentView = new EnvironmentView(languageClient, model, preview);
+  const resourcesView = new ResourcesView(languageClient, model);
+  const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
   context.subscriptions.push(
+    fileViews,
     inactiveCode,
+    new KeywordNames(fileViews),
+    new EditorKeywords(languageClient, fileViews, SHADER_DOCUMENTS),
+    preview,
+    model,
     statusItems,
+    contextView,
+    keywordsView,
+    environmentView,
+    resourcesView,
+    variantReports,
+    new PreviewCommands(languageClient, model, preview, keywordsView),
     languageClient.onDidChangeState(({ newState }) => {
-      if (newState === State.Stopped) statusItems.clearIndexes();
+      if (newState === State.Stopped) {
+        model.clear();
+        resourcesView.clear();
+        variantReports.clear();
+      } else if (newState === State.Running) {
+        preview.restarted();
+        model.readProjects();
+        model.refresh();
+      }
     }),
-    // A method has one handler: it hands each view to both.
+    // A method has one handler: it hands each view to all.
     languageClient.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
-      inactiveCode.show(view);
-      statusItems.viewed(view.uri, view.version);
+      fileViews.set(view);
+      model.viewed(view.uri, view.version);
     }),
-    languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => statusItems.indexed(status)),
+    languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
+    languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
+      model.variantChecked(check);
+      variantReports.checked(check);
+    }),
+    languageClient.onNotification(PREVIEW_NOTIFICATION, (change: PreviewNotification) => {
+      preview.notified(change);
+      model.refresh();
+    }),
     languageClient.onNotification(SEARCH_SCOPE_NOTIFICATION, (scope: SearchScope) => statusItems.searched(scope)),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
     commands.registerCommand("unityShader.showAnalysisState", async () => {
@@ -92,8 +147,12 @@ export async function activate(context: ExtensionContext): Promise<void> {
       await window.showTextDocument(await workspace.openTextDocument({ content }));
     }),
   );
-  // Not in the command palette: the e2e tests ask through these what the server holds.
+  // Not in the command palette. The hints, actions and hovers in the editor run
+  // the first and the sidebar the second; the e2e tests ask through the others
+  // what the server holds.
   context.subscriptions.push(
+    commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
+    commands.registerCommand("unityShader.showLog", () => languageClient.outputChannel.show(true)),
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
     commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),
     commands.registerCommand("unityShader.projectIndex", (projectRoot: string) =>
@@ -104,9 +163,13 @@ export async function activate(context: ExtensionContext): Promise<void> {
     ),
     commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
     commands.registerCommand("unityShader.statusItems", () => statusItems.shown()),
+    commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
+    commands.registerCommand("unityShader.sidebar", () => ({
+      context: contextView.shown(), keywords: keywordsView.shown(), environment: environmentView.shown(),
+      resources: { ...resourcesView.shown(), requests: resourcesView.requests },
+    })),
   );
   await languageClient.start();
-  statusItems.refresh();
 }
 
 export function deactivate(): Promise<void> | undefined {

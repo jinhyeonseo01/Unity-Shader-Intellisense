@@ -235,6 +235,11 @@ export function readQualityLevel(root: string, level: number | null): QualityLev
   return { ...readLevel(reader, levels, level ?? current), files: reader.files };
 }
 
+/** The profile tokens of an environment on a platform: the platform, then the keywords it turns on. */
+export function environmentTokens(environment: RenderingEnvironment | null, platform: string): string[] {
+  return [platformToken(platform), ...(environment ? environmentKeywords(environment, platform) : [])];
+}
+
 /** The keywords an environment turns on on a platform, as profile tokens. */
 export function environmentKeywords(environment: RenderingEnvironment, platform: string): string[] {
   return passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, platform, kind)).sort();
@@ -264,8 +269,7 @@ export function readProjectRendering(root: string, packages: readonly { name: st
       throw error;
     }
   });
-  const tokens = (environment: RenderingEnvironment | null) =>
-    [platformToken(platform.id), ...(environment ? environmentKeywords(environment, platform.id) : [])];
+  const tokens = (environment: RenderingEnvironment | null) => environmentTokens(environment, platform.id);
   let qualityLevels: string[] = [];
   let quality: number | null = null;
   try {
@@ -274,12 +278,14 @@ export function readProjectRendering(root: string, packages: readonly { name: st
     quality = current;
     const { pipelineAsset, environment } = readLevel(reader, levels, current);
     return {
-      qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, platform, keywords: tokens(environment), files: reader.files,
+      qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, platform, environment,
+      keywords: tokens(environment), files: reader.files,
     };
   } catch (error) {
     if (!(error instanceof Unreadable)) throw error;
     const urp = packages?.some((unityPackage) => unityPackage.name === URP_PACKAGE) ?? false;
-    const keywords = tokens(urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null);
-    return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, platform, keywords, files: reader.files };
+    const environment = urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null;
+    return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, platform, environment,
+      keywords: tokens(environment), files: reader.files };
   }
 }

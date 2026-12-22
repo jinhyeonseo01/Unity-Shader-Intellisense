@@ -60,17 +60,20 @@ export const SIGNATURE_TRIGGERS = ["(", ","];
 export async function projectCompletion(analyses: ProjectAnalyses, context: DocumentContext, position: Position, linePrefix: string,
   current: () => boolean, signal: AbortSignal, trigger?: string, snippets = false,
 ): Promise<CompletionList> {
-  const items = await completion(context, position, current, trigger, snippets);
   const enabled = !trigger && context.project.indexEnabled !== false && context.project.autoInclude !== false &&
     !context.files.readOnly(context.fileId) && !/^\s*#/.test(linePrefix);
-  if (!enabled || !current()) return { items, isIncomplete: false };
   const word = /[A-Za-z_][A-Za-z0-9_]*$/.exec(linePrefix);
-  if (!word || word[0].length < 2) return { items, isIncomplete: true };
-  if (/(?:\.|::)\s*$/.test(linePrefix.slice(0, word.index))) return { items, isIncomplete: false };
-  const suggestions = await analyses.suggestIncludes(context, {
-    positions: [enginePosition(position)], completion: true, visibleNames: items.map(({ label }) => label),
-  }, current, signal);
+  const member = !!word && /(?:\.|::)\s*$/.test(linePrefix.slice(0, word.index));
+  // The index worker tries includes on its own thread while this one reads the names in scope.
+  const [items, suggestions] = await Promise.all([
+    completion(context, position, current, trigger, snippets),
+    enabled && !member && word && word[0].length >= 2
+      ? analyses.suggestIncludes(context, { positions: [enginePosition(position)], completion: true }, current, signal) : [],
+  ]);
+  if (!enabled || member || !current()) return { items, isIncomplete: false };
+  const inScope = new Set(items.map(({ label }) => label));
   for (const suggestion of suggestions) {
+    if (inScope.has(suggestion.name)) continue;
     const { name, kind, line, startCol, endCol, insert, headers, text } = suggestion;
     const point = { line: insert.line - 1, character: insert.col - 1 };
     items.push({

@@ -13,12 +13,11 @@ export async function projectMaterial(analyses: ProjectAnalyses, { projectRoot, 
   return current() && !scope.signal.aborted && result?.kind === "material" ? result.material : null;
 }
 
-export async function projectShaderMaterials(analyses: ProjectAnalyses, { projectRoot, shaderGuid }: ProjectShaderMaterialsParams,
+export async function projectShaderMaterials(analyses: ProjectAnalyses, { projectRoot, shader }: ProjectShaderMaterialsParams,
   signal: AbortSignal, current: () => boolean,
 ): Promise<ProjectShaderMaterials | null> {
-  const key = unityGuid(shaderGuid);
   const scope = analyses.indexScope(projectRoot);
-  if (!key || !scope?.signal || !current()) return null;
-  const result = await analyses.searchIndex(scope, { kind: "shaderMaterials", shaderGuid: key }, signal);
+  if (typeof shader !== "string" || !scope?.signal || !current()) return null;
+  const result = await analyses.searchIndex(scope, { kind: "shaderMaterials", shader }, signal);
   return current() && !scope.signal.aborted && result?.kind === "shaderMaterials" ? result.found : null;
 }

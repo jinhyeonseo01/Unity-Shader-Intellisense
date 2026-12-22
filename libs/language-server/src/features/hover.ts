@@ -8,11 +8,14 @@ import type { DocumentContext } from "../project/project-analyses";
 import { codeBlock, commentMarkdown, declaredAt } from "./markdown";
 import { enginePosition } from "./positions";
 
-export async function hover(context: DocumentContext, position: Position, current?: () => boolean): Promise<Hover | null> {
+/** `skippedShown`: the client itself says what turns on a skipped line. */
+export async function hover(context: DocumentContext, position: Position, skippedShown = false, current?: () => boolean): Promise<Hover | null> {
   const answer = await context.service.hover(context.fileId, enginePosition(position), context.profile, current);
-  if (!answer) return null;
-  const parts = [answer.kind === "shaderlab" ? "```shaderlab\n" + answer.title + "\n```" : codeBlock([answer.title])];
-  if (answer.activationKeywords?.length) parts.unshift("Cursor profile: " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
+  if (!answer || (skippedShown && answer.kind === "condition")) return null;
+  const shaderLab = (text: string) => "```shaderlab\n" + text + "\n```";
+  const parts = [answer.kind === "shaderlab" || answer.kind === "property" ? shaderLab(answer.title) : codeBlock([answer.title])];
+  if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLab(answer.linked));
+  if (answer.activationKeywords?.length && !skippedShown) parts.unshift("Cursor profile: " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
   if (answer.doc) parts.push(commentMarkdown(answer.doc));
   if (answer.manualPage) {
     const { editorPath, editorVersion } = context.project;

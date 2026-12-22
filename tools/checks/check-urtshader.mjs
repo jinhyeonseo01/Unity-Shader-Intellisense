@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { formatMessage } from "../../libs/engine/src/text/message.ts";
 import { ProjectAnalyses } from "../../libs/language-server/src/project/project-analyses.ts";
 import { readUnityProject } from "../../libs/language-server/src/project/unity-project.ts";
 import { HARDWARE_RAY_TRACING_PROFILE, UNIFIED_RT_RAYGEN_HEADERS } from "../../libs/engine/src/unit/unified-ray-tracing.ts";
@@ -35,7 +36,7 @@ for (const entry of shaders) {
     assert.ok(!analysis.read.files.includes(other), target + " excludes the other Core epilogue");
     for (const include of analysis.read.unresolved) errors.push(target + ": unresolved include " + include);
     for (const diagnostic of analysis.view.diagnostics ?? []) {
-      if (diagnostic.severity === "error") errors.push(target + ":" + diagnostic.line + " " + diagnostic.code + " " + diagnostic.message);
+      if (diagnostic.severity === "error") errors.push(target + ":" + diagnostic.line + " " + diagnostic.code + " " + formatMessage(diagnostic.message));
     }
     if (entry.name === "TraceVirtualOffset.urtshader") {
       const lines = text.split(/\r?\n/);

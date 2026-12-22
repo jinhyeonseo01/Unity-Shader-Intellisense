@@ -1,8 +1,10 @@
 // The language server's entry point. VS Code (apps/vscode) starts it as a Node
 // process; another editor can start it the same way and pick the transport on
 // the command line (--stdio, --node-ipc or --socket).
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { getHeapStatistics } from "node:v8";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   createConnection,
@@ -22,51 +24,80 @@ import {
 } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
+  CHECK_VARIANTS_NOTIFICATION,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
+  ENVIRONMENT_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
+  HOST_CHOICES_REQUEST,
   INDEX_STATUS_NOTIFICATION,
+  PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECT_MATERIAL_REQUEST,
   PROJECT_SHADER_MATERIALS_REQUEST,
   PROJECTS_REQUEST,
+  RESOURCE_USAGE_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
+  SET_PREVIEW_REQUEST,
+  SKIPPED_BRANCH_REQUEST,
+  SKIPPED_BRANCHES_REQUEST,
+  VARIANT_CHECK_NOTIFICATION,
+  VARIANT_REPORT_REQUEST,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type EnvironmentForm,
+  type EnvironmentParams,
+  type HostChoices,
+  type HostChoicesParams,
   type IndexStatus,
+  type PreviewNotification,
   type ProjectIndexParams,
   type ProjectIndexSummary,
   type ProjectMaterialParams,
   type ProjectShaderMaterialsParams,
+  type ResourceUsage,
   type SearchScope,
   type ServerInitialization,
   type ServerStatus,
+  type SetPreviewParams,
+  type SetPreviewResult,
   type ShaderContext,
+  type SkippedBranch,
+  type SkippedBranchesParams,
+  type SkippedBranchParams,
   type UnityProject,
+  type VariantReport,
+  type VariantReportParams,
 } from "./protocol";
 import { projectCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
 import { includeActions } from "./features/include-actions";
+import { quickFixes } from "./features/quick-fixes";
 import { debugDump } from "./features/debug-dump";
 import { documentSymbols } from "./features/document-symbols";
 import { callEdges, callOrigin, prepareCalls, prepareRename, renameAcrossFiles } from "./features/editing";
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
 import { hover } from "./features/hover";
+import { skippedBranchAt, skippedBranches } from "./features/keywords";
 import { declaration, definition } from "./features/navigation";
 import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
+import { VariantChecks, variantSetting } from "./variant-checks";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
-import { isProjectIndexFile, isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
+import { isProjectIndexFile, isSourceFile, normalizedSource, SOURCE_EXTENSIONS, withoutByteOrderMark } from "./project/project-files";
+import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
+import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
+import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 
 const connection = createConnection(ProposedFeatures.all);
@@ -97,10 +128,40 @@ let reportsIndexStatus = false;
 const reportedRoots = new Set<string>();
 let reportsSearchScope = false;
 let analysisGeneration = 0;
+let reportsPreview = false;
+let reportsVariantChecks = false;
+// The client draws inactive code itself, and explains it.
+let drawsSkipped = false;
+// It outlives the analyses: reading the projects again keeps what the user previews.
+const preview = new PreviewStore(process.platform, (reach, dropped) => {
+  analysisGeneration++;
+  void analyses?.then((built) => {
+    const reached = documents.all().flatMap(({ uri }) => built.previewReaches(uri, reach) ? [uri] : []);
+    views?.contextChanged(reached);
+    variantChecks.contextChanged(reached);
+  }, () => undefined);
+  if (reportsPreview) {
+    void connection.sendNotification(PREVIEW_NOTIFICATION, { revision: preview.revision, state: preview.state(), dropped } satisfies PreviewNotification);
+  }
+});
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
 // Views are made once the changes pause this long, as typing does between words.
 const VIEW_DELAY_MS = 300;
+// Checks under other keywords, with the setting `background`, start after this.
+const VARIANT_DELAY_MS = 1500;
+const variantChecks = new VariantChecks(currentAnalyses, {
+  found: (uris) => void views?.variantsChanged(uris),
+  status: (check) => {
+    if (reportsVariantChecks) void connection.sendNotification(VARIANT_CHECK_NOTIFICATION, check);
+  },
+  log: (line) => connection.console.info(line),
+  error: (message) => connection.console.error(message),
+}, {
+  delayMs: VARIANT_DELAY_MS,
+  setting: async (uri) => variantSetting(capabilities.workspace?.configuration
+    ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.variants" }) : undefined),
+});
 
 function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
   return (folders ?? []).filter((folder) => folder.uri.startsWith("file:")).map((folder) => fileURLToPath(folder.uri));
@@ -110,12 +171,14 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
 async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
   const scopeUri = pathToFileURL(projectRoot).href;
-  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude]: unknown[] = await connection.workspace.getConfiguration([
+  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp, unityVersion]: unknown[] = await connection.workspace.getConfiguration([
     { scopeUri, section: "unityShader.editorPath" },
     { scopeUri, section: "unityShader.platform" },
     { scopeUri, section: "unityShader.unifiedRayTracingBackend" },
     { scopeUri, section: "unityShader.index.enabled" },
     { scopeUri, section: "unityShader.completion.autoInclude" },
+    { scopeUri, section: "unityShader.csharp.enabled" },
+    { scopeUri, section: "unityShader.standalone.unityVersion" },
   ]);
   return {
     editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
@@ -123,6 +186,8 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
     unifiedRayTracingBackend: unifiedRayTracingBackend === "hardware" ? "hardware" : "compute",
     indexEnabled: indexEnabled !== false,
     autoInclude: autoInclude !== false,
+    csharp: csharp !== false,
+    unityVersion: typeof unityVersion === "string" && unityVersion.trim() !== "" ? unityVersion.trim() : "auto",
   };
 }
 
@@ -144,7 +209,9 @@ async function readProjects(): Promise<UnityProject[]> {
     const instead = rendering.source === "preset" ? "URP's PC template settings" : "no URP keywords";
     connection.console.warn(`${root}: ${rendering.notice.file} ${why}; its shaders are analyzed with ${instead}.`);
   }
-  return read;
+  // After the projects, whose packages can be in such a folder.
+  const folders = await Promise.all(standaloneFolders(workspaceFolders, read).map(async (root) => readStandaloneFolder(root, await projectOptions(root), host)));
+  return [...read, ...folders];
 }
 
 function currentProjects(): Promise<UnityProject[]> {
@@ -175,11 +242,12 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (analyses !== building) return;
           reportIndexStatus(status);
           if (status.state === "ready" || previous === "ready" || status.state === "failed") {
-            views?.indexChanged(documents.all().flatMap(({ uri }) => built.indexAffects(uri, status) ? [uri] : []));
+            views?.contextChanged(documents.all().flatMap(({ uri }) => built.indexAffects(uri, status) ? [uri] : []));
           }
+          if (status.state !== previous) variantChecks.indexChanged();
         },
         error: (message) => connection.console.error(message),
-      });
+      }, preview);
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
       if (analyses === building) built.startIndexing();
       else built.dispose();
@@ -209,6 +277,7 @@ function projectsChanged(): void {
   disposeAnalyses();
   for (const projectRoot of reportedRoots) reportIndexStatus({ projectRoot, state: "off", done: 0, total: null });
   views?.projectsChanged();
+  variantChecks.contextChanged(null);
   startBackgroundIndex();
 }
 
@@ -231,20 +300,27 @@ function whenAnalyzed(change: (built: ProjectAnalyses) => void): void {
   analyses?.then(change, () => undefined);
 }
 
+// Answers from the analyses as they are when asked; a change meanwhile makes the answer obsolete.
+function whileCurrent<R>(token: CancellationToken, answer: (built: ProjectAnalyses<ProjectIndexSummary>, current: () => boolean) => Promise<R>): Promise<R> {
+  const generation = analysisGeneration;
+  return answerDocumentRequest(token, () => analysisGeneration === generation, async (current) => answer(await currentAnalyses(), current));
+}
+
 // A question about an open document, answered where it is analyzed; `none`
 // for a document in no Unity project. Edits reach the analyses before a
 // question that follows them: both wait on the same promise, in order.
-function aboutDocument<P extends { textDocument: TextDocumentIdentifier }, R>(answer: (context: DocumentContext, params: P, current: () => boolean) => Promise<R>, none: R) {
-  return (params: P, token: CancellationToken): Promise<R> => {
-    const generation = analysisGeneration;
-    return answerDocumentRequest(token, () => analysisGeneration === generation, async (current) => {
-      const built = await currentAnalyses();
-      if (!current()) return none;
-      const context = await built.documentContext(params.textDocument.uri, current);
-      return context && current() ? answer(context, params, current) : none;
-    });
-  };
+function whereAnalyzed<R>(uri: string, token: CancellationToken, answer: (context: DocumentContext, current: () => boolean) => Promise<R>, none: R): Promise<R> {
+  return whileCurrent(token, async (built, current) => {
+    if (!current()) return none;
+    const context = await built.documentContext(uri, current);
+    return context && current() ? answer(context, current) : none;
+  });
 }
+
+const aboutDocument = <P extends { textDocument: TextDocumentIdentifier }, R>(
+  answer: (context: DocumentContext, params: P, current: () => boolean) => Promise<R>, none: R,
+) => (params: P, token: CancellationToken): Promise<R> =>
+  whereAnalyzed(params.textDocument.uri, token, (context, current) => answer(context, params, current), none);
 
 function reportSearchScope(scope: SearchScope): void {
   if (reportsSearchScope) {
@@ -258,12 +334,10 @@ function reportSearchScope(scope: SearchScope): void {
 async function answerSearch<R>(token: CancellationToken,
   answer: (built: ProjectAnalyses, signal: AbortSignal, current: () => boolean) => Promise<R>,
 ): Promise<R> {
-  const generation = analysisGeneration;
   const cancel = new AbortController();
   const subscription = token.onCancellationRequested(() => cancel.abort());
   try {
-    return await answerDocumentRequest(token, () => analysisGeneration === generation,
-      async (current) => answer(await currentAnalyses(), cancel.signal, current));
+    return await whileCurrent(token, (built, current) => answer(built, cancel.signal, current));
   } finally {
     cancel.abort();
     subscription.dispose();
@@ -279,9 +353,13 @@ connection.onInitialize((params) => {
   indexStoragePath = typeof storage === "string" && path.isAbsolute(storage) ? storage : undefined;
   reportsSearchScope = initialization?.searchScope === true;
   reportsIndexStatus = initialization?.indexStatus === true;
+  reportsPreview = initialization?.preview !== undefined;
+  reportsVariantChecks = initialization?.variantChecks === true;
+  preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
   const experimental = capabilities.experimental as Record<string, unknown> | undefined;
+  drawsSkipped = experimental?.[FILE_VIEW_CAPABILITY] === true;
   views = new DocumentViews(
     currentAnalyses,
     documents,
@@ -293,7 +371,8 @@ connection.onInitialize((params) => {
       },
       error: (message) => connection.console.error(message),
     },
-    { fileView: experimental?.[FILE_VIEW_CAPABILITY] === true, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting },
+    { fileView: drawsSkipped, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting,
+      variants: (uri, shown, unresolved, open) => variantChecks.diagnostics(uri, shown, unresolved, open) },
   );
   return {
     capabilities: {
@@ -326,7 +405,7 @@ connection.onInitialized(() => {
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
-      "unityShader.index.enabled", "unityShader.completion.autoInclude"];
+      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled", "unityShader.standalone.unityVersion"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -337,7 +416,10 @@ connection.onInitialized(() => {
   }
   startBackgroundIndex();
 });
-connection.onShutdown(disposeAnalyses);
+connection.onShutdown(() => {
+  variantChecks.dispose();
+  disposeAnalyses();
+});
 
 // A change on disk to a shader source reaches the analyses that read it; a
 // change to any other watched file is a project change, but for assets no
@@ -350,17 +432,38 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
     return;
   }
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
-  if (sources.length) whenAnalyzed((built) => sources.forEach((change) => built.fileChanged(change.uri)));
+  if (sources.length) whenAnalyzed((built) => {
+    sources.forEach((change) => built.fileChanged(change.uri));
+    // A material or its .meta can turn on other keywords.
+    if (sources.some(({ uri }) => !isSourceFile(uri) && !/\.cs$/i.test(uri))) variantChecks.contextChanged(null);
+    for (const { uri } of sources) if (isSourceFile(uri)) variantChecks.diskChanged(uri);
+  });
   // An open document is analyzed from its buffer, so saving it changes nothing.
   for (const change of sources) {
     if (isSourceFile(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
   }
 });
-// Either setting: the projects are read again, and every view is sent again.
+// Whichever setting changed: the projects are read again, and every view is sent again.
 connection.onDidChangeConfiguration(projectsChanged);
 
-documents.onDidOpen(({ document }) => views?.changed(document.uri, true));
+// Whether a document has the text of its file: opening or closing it then changes nothing that was read.
+function sameAsDisk(document: TextDocument): boolean {
+  try {
+    return normalizedSource(withoutByteOrderMark(fs.readFileSync(fileURLToPath(document.uri), "utf8"))) === normalizedSource(document.getText());
+  } catch {
+    return false;
+  }
+}
+
+const justOpened = new Set<string>();
+documents.onDidOpen(({ document }) => {
+  justOpened.add(document.uri);
+  views?.changed(document.uri, true);
+});
 documents.onDidChangeContent(({ document }) => {
+  // The first content of a document comes as a change too.
+  const opened = justOpened.delete(document.uri);
+  if (isSourceFile(document.uri) && !(opened && sameAsDisk(document))) variantChecks.edited(document.uri);
   const { uri, version } = document;
   const text = document.getText();
   whenAnalyzed((built) => built.setDocument(uri, text, version));
@@ -369,9 +472,11 @@ documents.onDidChangeContent(({ document }) => {
 documents.onDidClose(({ document }) => {
   whenAnalyzed((built) => built.closeDocument(document.uri));
   views?.closed(document.uri);
+  if (isSourceFile(document.uri)) variantChecks.closed(document.uri, !sameAsDisk(document));
 });
 documents.onDidSave(({ document }) => {
   void analyses?.then((built) => built.documentSaved(document.uri), () => undefined);
+  if (isSourceFile(document.uri)) variantChecks.saved(document.uri);
 });
 
 connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
@@ -395,13 +500,14 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
   if (current()) reportSearchScope(scope);
   return symbols;
 }));
-connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, current), null));
+connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, drawsSkipped, current), null));
 connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
   if (/\.cs$/i.test(textDocument.uri)) {
     const names = built.nameContext(textDocument.uri, "completion");
     const text = documents.get(textDocument.uri)?.getText();
-    const items = names && text && /\bShader\b/.test(text) ? await completeShaderName(built, names, position, text, signal, current) : [];
-    return { items, isIncomplete: false };
+    if (!names?.scope.csharp || !text?.includes("UnityEngine")) return { items: [], isIncomplete: false };
+    const items = /\bShader\b/.test(text) ? await completeShaderName(built, names, position, text, signal, current) : [];
+    return items.length ? { items, isIncomplete: false } : completeCSharpNames(built, names, position, text, signal, current);
   }
   const context = await built.documentContext(textDocument.uri, current);
   const linePrefix = documents.get(textDocument.uri)?.getText({ start: { line: position.line, character: 0 }, end: position }) ?? "";
@@ -413,7 +519,12 @@ connection.onCodeAction(({ textDocument, context: request }, token) => answerSea
   const version = documents.get(textDocument.uri)?.version;
   if (version === undefined) return [];
   const context = await built.documentContext(textDocument.uri, current);
-  return context && current() ? includeActions(built, context, textDocument.uri, version, request.diagnostics, signal, current) : [];
+  if (!context || !current()) return [];
+  const answers = await Promise.all([
+    quickFixes(context, textDocument.uri, version, request.diagnostics, current),
+    includeActions(built, context, textDocument.uri, version, request.diagnostics, signal, current),
+  ]);
+  return answers.flat();
 }));
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
@@ -449,8 +560,8 @@ connection.languages.callHierarchy.onPrepare(aboutDocument((context, { textDocum
 function callsFor(item: CallHierarchyItem, token: CancellationToken, direction: "incoming" | "outgoing") {
   const origin = callOrigin(item);
   if (!origin) return Promise.resolve([]);
-  return aboutDocument((context, _params, current) => documents.get(origin.uri)?.version === origin.version
-    ? callEdges(context, origin, item, direction, current) : Promise.resolve([]), [])({ textDocument: { uri: origin.uri } }, token);
+  return whereAnalyzed(origin.uri, token, (context, current) => documents.get(origin.uri)?.version === origin.version
+    ? callEdges(context, origin, item, direction, current) : Promise.resolve([]), []);
 }
 connection.languages.callHierarchy.onIncomingCalls(async ({ item }, token) =>
   (await callsFor(item, token, "incoming")).map(({ node, fromRanges }) => ({ from: node, fromRanges })));
@@ -464,18 +575,54 @@ connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, t
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
   answerSearch(token, (built, signal, current) => projectShaderMaterials(built, params, signal, current)));
 
-connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> => {
-  const generation = analysisGeneration;
-  return answerDocumentRequest(token, () => generation === analysisGeneration,
-    async (current) => (await currentAnalyses()).projectIndex(projectRoot, current));
+connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
+  variantChecks.report(uri, await unresolvedSetting(uri)));
+
+connection.onNotification(CHECK_VARIANTS_NOTIFICATION, ({ uri }: VariantReportParams) => {
+  if (documents.get(uri)) variantChecks.request(uri);
 });
 
-connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> => {
-  const generation = analysisGeneration;
-  return answerDocumentRequest(token, () => generation === analysisGeneration, async (current) => {
-    const context = await (await currentAnalyses()).documentContext(uri, current);
-    return context && current() ? shaderContext(context, line, current) : null;
-  });
+connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> =>
+  whileCurrent(token, (built, current) => built.projectIndex(projectRoot, current)));
+
+connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> =>
+  whereAnalyzed<ShaderContext | null>(uri, token, (context, current) => shaderContext(context, line, current), null));
+connection.onRequest(SKIPPED_BRANCHES_REQUEST, ({ uri, first, last }: SkippedBranchesParams, token): Promise<SkippedBranch[]> =>
+  whereAnalyzed(uri, token, (context, current) => skippedBranches(context, first, last, current), []));
+connection.onRequest(SKIPPED_BRANCH_REQUEST, ({ uri, line }: SkippedBranchParams, token): Promise<SkippedBranch | null> =>
+  whereAnalyzed(uri, token, (context, current) => skippedBranchAt(context, line, current), null));
+
+connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: EnvironmentParams): Promise<EnvironmentForm | null> =>
+  (await currentAnalyses()).environmentForm(projectRoot, shader));
+
+connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => whileCurrent(token, async (built, current) => {
+  const choices = await built.hostChoices(uri, current);
+  return choices && { revision: preview.revision, ...choices };
+}));
+
+connection.onRequest(SET_PREVIEW_REQUEST, async ({ change, revision, document }: SetPreviewParams): Promise<SetPreviewResult> => {
+  const refused = (reason: "stale" | "invalid") => ({ applied: false as const, reason, revision: preview.revision });
+  const stale = () => revision !== preview.revision || (document && documents.get(document.uri)?.version !== document.version);
+  if (stale()) return refused("stale");
+  let remember: (() => void) | null = null;
+  if (change.kind === "material") {
+    remember = await (await currentAnalyses()).findMaterial(change.projectRoot, change.shader, change.material);
+    if (!remember) return refused("invalid");
+    // Another change can arrive while the index looks the material up.
+    if (stale()) return refused("stale");
+  }
+  remember?.();
+  return preview.apply(change) ? { applied: true, revision: preview.revision } : refused("invalid");
+});
+
+connection.onRequest(RESOURCE_USAGE_REQUEST, async (): Promise<ResourceUsage> => {
+  const { used_heap_size, heap_size_limit } = getHeapStatistics();
+  return {
+    sampledAt: Date.now(),
+    process: { bytes: process.memoryUsage.rss(), limit: null },
+    serverHeap: { bytes: used_heap_size, limit: heap_size_limit },
+    ...(await currentAnalyses()).resourceUsage(),
+  };
 });
 
 connection.onRequest(

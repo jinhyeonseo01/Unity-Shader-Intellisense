@@ -2,6 +2,7 @@ import { realpath } from "node:fs/promises";
 import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
 import type { UnityProject } from "../protocol";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, ProjectFiles } from "../project/project-files";
+import { pathKey } from "../project/path-key";
 import type { ProjectIndex } from "./project-index";
 import { canResolveIndirectPass, findSiteAt, nameAt, nameDefinitions, nameKey, type NameSite } from "./shader-links";
 
@@ -23,7 +24,7 @@ export type ShaderNameResult = {
   renameable?: boolean;
 };
 
-function hasCompletePackages(project: UnityProject): boolean {
+export function hasCompletePackages(project: UnityProject): boolean {
   return !(project.packages ?? []).some((entry) => entry.path === null && entry.source !== "builtin");
 }
 
@@ -83,7 +84,7 @@ async function canWrite(files: ProjectFiles, platform: NodeJS.Platform, ids: Ite
     if (!current() || !path || !await files.writableSource(id)) return false;
     const canonical = await realpath(path).catch(() => null);
     if (!canonical) return false;
-    const key = platform === "win32" ? canonical.toLowerCase() : canonical;
+    const key = pathKey(canonical, platform);
     if (seen.has(key)) return false;
     seen.add(key);
   }

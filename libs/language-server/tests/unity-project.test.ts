@@ -104,6 +104,7 @@ test("reading a project gives its version, editor, packages and rendering enviro
       source: "none",
       notice: null,
       platform: { id: "glcore-linux", source: "editor-default" },
+      environment: null,
       keywords: ["@platform:glcore-linux"],
       files: ["ProjectSettings.asset", "QualitySettings.asset", "GraphicsSettings.asset"].map((file) => path.join(game, "ProjectSettings", file)),
     },

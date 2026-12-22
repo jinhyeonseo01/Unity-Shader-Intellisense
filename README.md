@@ -45,7 +45,7 @@ Unity Shader IntelliSense analyzes shaders the way Unity compiles them: one shad
 | | 🌐 Unity Shader Web IDE | 🧩 Shader IntelliSense for Unity |
 |---|---|---|
 | **Use it to** | Read and learn Unity's shader source | Write shaders in your own Unity project |
-| **Where** | In the browser, nothing to install | VS Code (Marketplace, Open VSX) and other LSP editors |
+| **Where** | In the browser, nothing to install | VS Code (Marketplace, Open VSX) |
 | **Unity version** | The latest: Unity 6000.7, URP and Core 17.7.0 | The one your project uses, 6000.7 or later |
 | **Keywords** | You pick them: material presets, rendering environment | Read from your project, with previews on top |
 | **Get it** | [uslearn.clerindev.com](https://uslearn.clerindev.com/) | [Install](#install) 🚧 *not released yet* |
@@ -165,7 +165,7 @@ All shortcuts, and how each screen works, are in the [User Guide](https://uslear
 > [!NOTE]
 > The extension is not released yet. This section describes its first release as planned in [`apps/vscode/docs/`](apps/vscode/docs/README.md) (Korean). 🚧 marks what is filled in when it ships: links, IDs, versions and screenshots.
 
-Your shader is only right for the Unity version, the packages and the settings of your project. **Shader IntelliSense for Unity** reads all three from the project you open, and helps while you write: completion that adds the include for you, diagnostics for every variant, and the links between ShaderLab, HLSL and your materials.
+Your shader is only right for the Unity version, the packages and the settings of your project. **Shader IntelliSense for Unity** reads all three from the project you open, and helps while you write: completion that adds the include for you, diagnostics that also check other variants, and keywords that follow your materials.
 
 🚧 *Screenshot: a shader with a hover, dimmed code and the context in the status bar.*
 
@@ -175,17 +175,16 @@ Your shader is only right for the Unity version, the packages and the settings o
 2. Open your Unity project's folder.
 3. Open any `.shader`, `.hlsl`, `.cginc` or `.compute` file.
 
-The extension finds the project's Unity version and the editor installed for it, and reads `Packages/packages-lock.json` to find the package files the project uses. Nothing is copied or bundled: it reads the files already on your machine. If it does not find the editor, set `unityShader.editorPath`. A folder that is not a Unity project, such as a folder of `.hlsl` files, opens in standalone mode: you pick a Unity version, and keywords come from presets as in the web IDE.
+The extension finds the project's Unity version and the editor installed for it, and reads `Packages/packages-lock.json` to find the package files the project uses. Nothing is copied or bundled: it reads the files already on your machine. If it does not find the editor, set `unityShader.editorPath`.
 
 Requirements: VS Code 🚧 *minimum version*, and a supported Unity version (see *Supported Unity versions* below).
 
 ### Your project, your variants
 
-The status bar shows the project (Unity and URP versions) and the context: host shader › pass · platform · quality level. Code that does not compile in that context is dimmed, and its hover says which keywords turn it on. Inside a dimmed block, completion and hover keep working with a setup in which it compiles.
+The status bar shows the project (Unity and URP versions) and the context: the pass, and how many values you preview. A click opens the sidebar with the host shader, platform, quality level, material and keywords. Code that does not compile in that context is dimmed, and its hover says which keywords turn it on. Inside a dimmed block, completion and hover keep working with a setup in which it compiles.
 
 - **Keywords view**: starts from your project's settings; check a keyword to preview it without touching the project.
-- **Every variant on save**: errors that appear only in another variant are reported with their condition, "only with `_NORMALMAP`".
-- **Variant Report**: how many variants each pass compiles, and which keyword groups make them.
+- **Other variants on save**: the keyword combinations your materials use and a sample of single keywords are checked; an error that appears only there is reported with its condition, "only with `_NORMALMAP`".
 
 ### Complete as you type
 
@@ -200,32 +199,22 @@ Members (`light.`), types, semantics, `#pragma`, include paths, ShaderLab blocks
 
 - **HLSL**: unknown types, constructors with the wrong number of components, calls no overload takes, swizzles the type does not have, vectors silently cut.
 - **Unity habits**: `Vector3` → `float3`, `Mathf.Lerp` → `lerp`, `Time.time` → `_Time.y`, each with a quick fix.
-- **ShaderLab and HLSL together**: a property without its `UnityPerMaterial` variable, `[Toggle(_KW)]` without its `shader_feature`, passes that break SRP Batcher compatibility.
-- **Unity's own errors**: with the [Unity bridge](#unity-bridge-optional), Unity's compile errors appear in the same Problems list.
 
 ### Navigate, read and see
 
-- **Navigation**: go to definition across packages, find references, rename, call hierarchy, outline, `Ctrl+T` for any symbol, and **Find Symbol** that also searches descriptions.
+- **Navigation**: go to definition across packages, find references, rename, call hierarchy, outline, and `Ctrl+T` for any symbol.
 - **Richer hovers**: the signature, the comment, a description of key symbols, and the macro's expansion in the current setup. Inlay hints show the real type behind `real3` and the condition each `#endif` closes.
-- **ShaderLab and materials**: hover a property for the HLSL variable it feeds, jump from `UsePass` and `Fallback` to the shader they name, see the materials that use a shader.
-- **Unity Shader sidebar**: Context, Keywords, Rendering Environment, Include Hierarchy and Shader Library (the project's packages, read-only).
-- **Editor tabs**: Include Graph (the web IDE's graph), Symbol Details, Variant Report, and Preprocessed Output, a read-only document of what the compiler gets.
+- **ShaderLab and materials**: jump from `UsePass` and `Fallback` to the shader they name, see the materials that use a shader.
+- **Unity Shader sidebar**: Context, Keywords and Rendering Environment.
 
-🚧 *Screenshots: the sidebar and the Include Graph tab.*
+🚧 *Screenshot: the sidebar.*
 
-### Unity bridge (optional)
+### After the first release
 
-Some things only the Unity editor knows: the global keywords set at runtime, the keywords of the material you selected, and the real compile errors. A small editor package sends them to the extension. In Unity, open **Package Manager → + → Add package from git URL** and enter:
+Planned, in this order:
 
-```
-https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-vX.Y.Z
-```
-
-🚧 *`vscode-vX.Y.Z` becomes the released tag; an OpenUPM listing may follow.*
-
-### Other editors
-
-The language server is a program of its own and is also published on npm, so Neovim, Zed, Helix and other LSP editors can use it. 🚧 *Package name and configuration examples at release.*
+- **Second release**: a variant report (how many variants each pass compiles, and which keyword groups make them), checks between ShaderLab properties and HLSL variables, keyword and property names in C# strings, a standalone mode for folders that are not Unity projects, the include graph and the shader library, a symbol explorer that also searches descriptions, and the preprocessed output of a pass.
+- **Third release**: the Unity bridge, an optional editor package that sends what only the Unity editor knows (global keywords set at runtime, the material you selected, the real compile errors), presets shared with your team, and the language server on npm for Neovim, Zed, Helix and other LSP editors.
 
 <details>
 <summary><b>Supported Unity versions</b></summary>
@@ -235,8 +224,6 @@ The language server is a program of its own and is also published on npm, so Neo
 Unity 6000.7 and later. When a new Unity version comes out, it is measured and added: the defines Unity injects and the URP settings the rendering environment reads.
 
 Versions older than 6000.7 are not supported. Their projects open, but are analyzed as Unity 6000.7.
-
-With the Unity bridge, the extension takes the defines straight from your editor.
 
 </details>
 
@@ -251,7 +238,7 @@ With the Unity bridge, the extension takes the defines straight from your editor
 | `unityShader.platform` | `auto` | The graphics API and build target shaders are read for; `auto` is the one the Unity editor draws with |
 | `unityShader.inactiveCode.opacity` | `0.5` | How much inactive code is dimmed |
 | `unityShader.inactiveCode.background` | `false` | Mark inactive code with a background color instead of dimming it |
-| `unityShader.diagnostics.variants` | `onSave` | Checking every variant: `off`, `onSave` or `background` |
+| `unityShader.diagnostics.variants` | `onSave` | Checking other variants: `off`, `onSave` or `background` |
 | `unityShader.diagnostics.unresolved` | `warning` | Severity of names with no declaration |
 | `unityShader.completion.autoInclude` | `true` | Offer symbols that are not included yet, and add the include |
 | `unityShader.preview.scope` | `shader` | Keyword previews per shader file, or for the whole project |
@@ -266,10 +253,6 @@ With the Unity bridge, the extension takes the defines straight from your editor
 
 | Command | What it does |
 |---|---|
-| Unity Shader: Find Symbol | Search every symbol, with descriptions |
-| Unity Shader: Show Include Graph | Open the include graph for the current file |
-| Unity Shader: Open Preprocessed Output | Show what the compiler gets for the current context |
-| Unity Shader: Show Variant Report | Variants and keyword groups of the current shader |
 | Unity Shader: Select Pass | Choose the host shader and pass a header is analyzed in |
 
 </details>
@@ -282,6 +265,7 @@ With the Unity bridge, the extension takes the defines straight from your editor
 - Shader Graph: only the generated shader is analyzed, when you open it with **View Generated Shader** (Unity writes it to `Temp/`).
 - HDRP files get definition, hover and completion, but no rendering environment model.
 - There is no HLSL formatter.
+- Diagnostic messages are in English, Korean and Simplified Chinese. With any other display language they are in English.
 
 </details>
 
@@ -296,8 +280,6 @@ flowchart LR
   E --> S["Language server<br/>(libs/language-server)"]
   U["Your Unity project<br/>Assets/ + package cache"] --> S
   S --> V["🧩 VS Code"]
-  S --> O["Neovim · Zed · Helix"]
-  B["Unity bridge<br/>(optional)"] -.-> S
 ```
 
 The engine is plain TypeScript with no browser or Node APIs: lexer → preprocessor (macro expansion, Unity pass rules, injected defines) → HLSL and ShaderLab parsers → binder and types → language services. The web IDE answers most questions from an index built ahead of time and runs the engine in a Web Worker for the rest; the extension runs the same engine in its language server, on your project's files.
@@ -309,7 +291,7 @@ The engine is plain TypeScript with no browser or Node APIs: lexer → preproces
 
 <br />
 
-No. It is a model of Unity's preprocessor and compiler front end: it reads code, and does not compile or render shaders. The preprocessing is checked against Unity's own output, and in the extension the Unity bridge adds Unity's real compile errors.
+No. It is a model of Unity's preprocessor and compiler front end: it reads code, and does not compile or render shaders. The preprocessing is checked against Unity's own output.
 
 </details>
 
@@ -369,11 +351,9 @@ pnpm verify     # all checks, about 3 minutes
 | Path | What it is |
 |---|---|
 | `libs/engine/` | The analysis engine (`@clerin/shader-engine`) |
-| `libs/language-server/` | The language server: LSP adapter, scheduler and project context. Also published on npm |
-| `libs/include-graph/` | The include graph, shared by the web IDE and the extension |
+| `libs/language-server/` | The language server: LSP adapter, scheduler and project context |
 | `apps/site/` | The web IDE (`@clerin/shader-site`), Astro + Monaco Editor |
 | `apps/vscode/` | The VS Code extension: client, webviews, TextMate grammar, test projects, and its development plan in `docs/` (Korean) |
-| `unity-bridge/` | The Unity editor bridge (C#, a UPM package) |
 | `tools/` | The shader index generator, the checks and the Unity oracle tools |
 | `Packages/` | Unity shader sources for the web IDE |
 | `release/index-v6/` | The shader index the site's deploy uses, made with `pnpm release:index` |

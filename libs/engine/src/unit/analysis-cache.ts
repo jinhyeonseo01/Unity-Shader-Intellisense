@@ -12,6 +12,10 @@ export function workspaceCacheBudget(bytes = PREFIX_CACHE_BYTES + UNIT_CACHE_BYT
   return { prefixBytes, hostBytes, analysisBytes };
 }
 
+/** Bytes kept, as estimated, and the most that may be. */
+export type CacheUsage = { bytes: number; budget: number };
+export const addUsage = (a: CacheUsage, b: CacheUsage): CacheUsage => ({ bytes: a.bytes + b.bytes, budget: a.budget + b.budget });
+
 /** Retained entries are bounded by both count and estimated allocation size. */
 export class AnalysisCache<T> {
   private readonly entries = new Map<string, { value: T; bytes: number }>();
@@ -22,6 +26,10 @@ export class AnalysisCache<T> {
   constructor(maxEntries: number, maxBytes: number) {
     this.maxEntries = maxEntries;
     this.maxBytes = maxBytes;
+  }
+
+  usage(): CacheUsage {
+    return { bytes: this.bytes, budget: this.maxBytes };
   }
 
   get(key: string): T | undefined {

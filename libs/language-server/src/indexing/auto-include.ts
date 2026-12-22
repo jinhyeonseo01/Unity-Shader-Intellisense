@@ -1,11 +1,12 @@
 import { setImmediate } from "node:timers/promises";
 import { includeEditSite, includedDeclaration, keepsIncludeBehavior, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
+import { completionsAt } from "@clerin/shader-engine/language-service/completion";
 import type { Position, QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
-import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
-import { diskProjectHost, isShaderHeader, ProjectFiles } from "../project/project-files";
+import { isShaderHeader } from "../project/project-files";
 import type { UnityProject } from "../protocol";
 import type { ProjectIndex } from "./project-index";
+import { TrialSources } from "./trial-sources";
 
 export type AutoIncludeQuery = {
   kind: "autoInclude";
@@ -14,7 +15,6 @@ export type AutoIncludeQuery = {
   profile: QueryProfile;
   openDocuments: ReadonlyMap<string, string>;
   completion: boolean;
-  visibleNames?: readonly string[];
   currentIndex: boolean;
 };
 
@@ -34,12 +34,12 @@ const packageOf = (id: string) => /^Packages\/[^/]+/.exec(id)?.[0];
 const publicLibrary = (id: string) => /^Packages\/[^/]+\/ShaderLibrary\//.test(id);
 
 /** Populate the worker's derived lookup before publishing a snapshot, without serializing it. */
-export async function includeCatalog(index: ProjectIndex, current: () => boolean): Promise<Map<string, IncludeDeclaration[]> | null> {
+export async function includeCatalog(index: ProjectIndex, current: () => boolean, yieldAnalysis: () => Promise<void> = setImmediate): Promise<Map<string, IncludeDeclaration[]> | null> {
   const cached = catalogs.get(index);
   if (cached) return cached;
   const names = new Map<string, Map<string, IncludeDeclaration>>();
   for (const [i, unit] of index.units.entries()) {
-    if (i && i % 16 === 0) await setImmediate();
+    if (i && i % 4 === 0) await yieldAnalysis();
     if (!current()) return null;
     for (const [fileId, rows] of unit.files) {
       if (!isShaderHeader(fileId)) continue;
@@ -103,30 +103,41 @@ function entryPlans(index: ProjectIndex, declarations: readonly IncludeDeclarati
 const MAX_TRIALS = 16;
 const MAX_OPTIONS = 8;
 
-export async function autoInclude(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: AutoIncludeQuery,
+// Only the project whose shader is being typed in needs its trials fast.
+let sources: TrialSources | undefined;
+let lastTrials: Promise<unknown> = Promise.resolve();
+
+/** A file changed on disk: trials read it again. */
+export function trialSourceChanged(root: string, fileId: string): void {
+  if (sources?.project.root === root) sources.diskChanged(fileId);
+}
+
+/** Trials share their sources, so they run one after another. */
+export function autoInclude(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: AutoIncludeQuery,
+  current: () => boolean,
+): Promise<IncludeSuggestion[]> {
+  const run = lastTrials.then(() => tryIncludes(index, project, platform, query, current));
+  lastTrials = run.catch(() => undefined);
+  return run;
+}
+
+async function tryIncludes(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: AutoIncludeQuery,
   current: () => boolean,
 ): Promise<IncludeSuggestion[]> {
   const { fileId, profile, openDocuments } = query;
   const overlay = openDocuments.get(fileId);
-  if (overlay === undefined || !current() || profile.host) return [];
+  // A .shader's own pass can be its host. A header's belongs to others.
+  if (overlay === undefined || !current() || (profile.host && profile.host.shader !== fileId)) return [];
   // Changing a shared header would require validating its other consumers.
   if (isShaderHeader(fileId) && (!query.currentIndex || index.unreadableFiles.length || index.includedBy.has(fileId) || index.unmodeledIncludes.size ||
     [...index.files.values()].some((edges) => edges.some((edge) => edge.targetFileId === fileId)))) return [];
-  const files = new ProjectFiles(project, platform);
+  if (sources?.project.root !== project.root) sources = new TrialSources(project, platform);
+  const { files, analyzer } = sources;
   if (files.readOnly(fileId)) return [];
-  const host = diskProjectHost(files);
-  const analyzer = new WorkspaceAnalyzer({
-    editorVersion: project.editorVersion ?? undefined,
-    exists: (id) => openDocuments.has(id) || host.exists(id),
-    fetchSource: async (id) => openDocuments.get(id) ?? host.fetchSource(id),
-    yieldAnalysis: host.yieldAnalysis,
-    prefixBytes: 0,
-    maxRounds: Infinity,
-  });
+  sources.open(openDocuments);
   const file = new SourceFile(fileId, overlay);
   const known = await includeCatalog(index, current);
   if (!known || !current()) return [];
-  const visible = new Set(query.visibleNames);
   let trials = 0;
   const answers: IncludeSuggestion[] = [];
   for (const at of query.positions) {
@@ -135,16 +146,18 @@ export async function autoInclude(index: ProjectIndex, project: UnityProject, pl
     if (!site || (query.completion && site.prefix.length < 2)) continue;
     const original = file.text.slice(site.start, site.end);
     const prefix = site.prefix.toLowerCase();
-    const names = query.completion ? [...known.keys()].filter((name) => !visible.has(name) && name.toLowerCase().startsWith(prefix))
-      .sort((a, b) => Number(b === original) - Number(a === original) || a.length - b.length || a.localeCompare(b)).slice(0, MAX_OPTIONS)
+    const matches = query.completion ? [...known.keys()].filter((name) => name.toLowerCase().startsWith(prefix))
       : known.has(original) ? [original] : [];
-    if (!names.length) continue;
+    if (!matches.length) continue;
     const options = { keywords: [...profile.keywords], pass: site.pass ?? undefined, cancelled: () => !current() };
     const base = (await analyzer.analyze(fileId, at.line, options))?.services;
     if (!base || !current()) continue;
     const pp = base.unit.result;
     const written = pp.tokens.findIndex((token) => token.fileId === fileId && token.start === site.start && !token.expansion);
     if (written < 0 || (!query.completion && !base.unit.bound.unresolved.includes(written))) continue;
+    const visible = new Set(query.completion ? completionsAt(base, fileId, at.line, at.col).map(({ label }) => label) : []);
+    const names = matches.filter((name) => !visible.has(name))
+      .sort((a, b) => Number(b === original) - Number(a === original) || a.length - b.length || a.localeCompare(b)).slice(0, MAX_OPTIONS);
     const included = new Set([...pp.files.keys(), ...pp.includes.flatMap((edge) => edge.targetFileId ? [edge.targetFileId] : [])]);
     for (const name of names) {
       if (!current() || trials >= MAX_TRIALS) break;
@@ -159,9 +172,9 @@ export async function autoInclude(index: ProjectIndex, project: UnityProject, pl
         const edited = file.text.slice(0, site.insert) + text + file.text.slice(site.insert, site.start) +
           name + file.text.slice(site.end);
         trials++;
-        analyzer.setDocument(fileId, edited);
+        sources.set(fileId, edited);
         const trial = (await analyzer.analyze(fileId, at.line + headers.length, options))?.services;
-        analyzer.removeDocument(fileId);
+        sources.set(fileId, overlay);
         const editedFile = trial?.unit.result.files.get(fileId);
         if (!trial || !editedFile || !current() || headers.some((id) => !trial.unit.result.files.has(id))) continue;
         const bound = includedDeclaration(trial, editedFile, site.start + text.length, name, declarations, query.completion);

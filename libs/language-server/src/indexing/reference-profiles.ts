@@ -6,7 +6,6 @@ import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { effectiveKeywords, passSegments, readPragmaFacts, splitProfileKeywords } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
-import { projectKeywords } from "../project/project-keywords";
 import type { UnityProject } from "../protocol";
 import type { ProjectIndex, ProjectIndexUnit } from "./project-index";
 
@@ -181,7 +180,6 @@ export class UnitProfiles {
   /** False once a variant could not be read whole. */
   complete = true;
   private conditions: ReadonlySet<string> | null;
-  private readonly project: UnityProject;
   private readonly analyzer: WorkspaceAnalyzer;
   private readonly unit: ProjectIndexUnit;
   private readonly queue: string[][] = [];
@@ -189,12 +187,11 @@ export class UnitProfiles {
   private readonly seen = new Set<string>();
   private readonly groups: KeywordGroup[][] = [];
 
-  constructor(project: UnityProject, analyzer: WorkspaceAnalyzer, unit: ProjectIndexUnit, conditions: ReadonlySet<string> | null) {
-    this.project = project;
+  constructor(analyzer: WorkspaceAnalyzer, unit: ProjectIndexUnit, conditions: ReadonlySet<string> | null) {
     this.analyzer = analyzer;
     this.unit = unit;
     this.conditions = conditions;
-    this.enqueue(projectKeywords(project, unit.fileId));
+    this.enqueue(unit.keywords);
   }
 
   /** No variant is left to visit. */

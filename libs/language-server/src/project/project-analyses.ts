@@ -7,16 +7,20 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { IndexRunner } from "../indexing/index-job";
-import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
-import type { DocumentAnalysis, IndexStatus, UnityProject } from "../protocol";
+import type { DocumentAnalysis, EnvironmentForm, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
+import { environmentForm } from "./environment-form";
+import { PreviewStore, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
-import { projectKeywords } from "./project-keywords";
+import { ShaderProfiles, type FindMaterial } from "./shader-profiles";
 
 type Project = {
   project: UnityProject;
   files: ProjectFiles;
   service: LanguageService;
+  profiles: ShaderProfiles;
   // Open shaders can host a header while the project index is unavailable.
   shaders: Set<string>;
   assets: Map<string, string>;
@@ -24,8 +28,13 @@ type Project = {
 
 type Located = Project & { fileId: string };
 
-/** An open document's project, its file id there, and the profile its questions are answered under. */
-export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile };
+/**
+ * An open document's project, its file id there, and the profile its questions
+ * are answered under. `chosen`: whether the user picked the host of a header,
+ * or `unavailable` when that pass does not include it now. `revision`: the
+ * preview's when it was read.
+ */
+export type DocumentContext = Omit<Located, "shaders"> & { profile: QueryProfile; chosen: boolean | "unavailable"; revision: number };
 
 // Keep other paths tried separate: only files actually read can gain a host.
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
@@ -37,7 +46,7 @@ type IndexState<T> = {
   ready?: { cancel: AbortController };
   // The last completed snapshot. Its host candidates outlive an edit, since
   // the language service confirms each of them against the current files.
-  completed?: { index: T; cancel: AbortController; hosts: Map<string, Promise<IndexedHost[] | null>> };
+  completed?: { index: T; cancel: AbortController; hosts: Map<string, Promise<IndexedHosts | null>> };
   timer?: ReturnType<typeof setTimeout>;
   active?: { cancel: AbortController; result: Promise<T | null> };
 };
@@ -45,12 +54,15 @@ const isShader = (fileId: string) => fileId.toLowerCase().endsWith(".shader");
 /** The text of the file's open document, null when it is not open. */
 const openText = ({ service, assets, fileId }: Located) =>
   assets.get(fileId) ?? service.snapshotOpenDocuments().get(fileId) ?? null;
+/** Whether a file can be analyzed in a pass of a .shader that includes it. */
 const canUseHost = (fileId: string) => !/\.(?:shader|urtshader|raytrace)$/i.test(fileId);
 export type IndexScope = {
   root: string;
   files: ProjectFiles;
   status: IndexStatus["state"];
   signal?: AbortSignal;
+  /** Whether the names in C# strings are completed and checked. */
+  csharp: boolean;
 };
 type ProjectIndexing<T> = {
   runner: IndexRunner<T>;
@@ -58,20 +70,26 @@ type ProjectIndexing<T> = {
   error?: (message: string) => void;
 };
 
+// Each has to be preprocessed under the previewed environment to know.
+const MAX_POSSIBLE_HOSTS = 32;
 export const DEFAULT_SERVER_CACHE_BYTES = 4 * 1024 ** 3;
 
 export class ProjectAnalyses<T = unknown> {
   private readonly projects: Project[];
   private readonly platform: NodeJS.Platform;
   private readonly indexing?: ProjectIndexing<T>;
+  private readonly preview: PreviewStore;
   private readonly indices = new Map<ProjectFiles, IndexState<T>>();
   private background = false;
   private disposed = false;
   // By document URI.
   private readonly reads = new Map<string, Reads>();
 
-  constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES, indexing?: ProjectIndexing<T>) {
+  constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES, indexing?: ProjectIndexing<T>,
+    preview = new PreviewStore(platform),
+  ) {
     this.platform = platform;
+    this.preview = preview;
     this.indexing = indexing;
     if (indexing) indexing.runner.onSnapshotsLost = (error) => {
       if (this.disposed) return;
@@ -81,7 +99,7 @@ export class ProjectAnalyses<T = unknown> {
         if (!state.ready || !state.status) continue;
         state.ready.cancel.abort();
         state.ready = undefined;
-        this.indexStatus(state, { ...state.status, state: "failed" });
+        this.indexStatus(state, { ...state.status, state: "failed", error: error.message });
       }
       indexing.error?.(error.message);
     };
@@ -89,14 +107,16 @@ export class ProjectAnalyses<T = unknown> {
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
       const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, projectCacheBytes);
-      return { project, files, service, shaders: new Set<string>(), assets: new Map<string, string>() };
+      const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader));
+      return { project, files, service, profiles, shaders: new Set<string>(), assets: new Map<string, string>() };
     });
   }
 
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
     for (const located of this.locate(uri, isProjectIndexFile)) {
-      const { project, files, service, fileId, shaders, assets } = located;
+      const { project, files, service, profiles, fileId, shaders, assets } = located;
+      profiles.fileChanged(fileId);
       const unchanged = this.indices.has(files) &&
         normalizedSource(openText(located) ?? files.readSourceSync(fileId)) === normalizedSource(text);
       if (isSourceFile(fileId)) {
@@ -113,7 +133,8 @@ export class ProjectAnalyses<T = unknown> {
   closeDocument(uri: string): void {
     this.reads.delete(uri);
     for (const located of this.locate(uri, isProjectIndexFile)) {
-      const { project, files, service, fileId, shaders, assets } = located;
+      const { project, files, service, profiles, fileId, shaders, assets } = located;
+      profiles.fileChanged(fileId);
       const unchanged = this.indices.has(files) &&
         normalizedSource(openText(located)) === normalizedSource(files.readSourceSync(fileId));
       if (isSourceFile(fileId)) {
@@ -133,8 +154,12 @@ export class ProjectAnalyses<T = unknown> {
 
   /** A file changed on disk, was created or was deleted. */
   fileChanged(uri: string): void {
-    for (const { project, files, service, fileId } of this.locate(uri, isProjectIndexFile)) {
-      if (isSourceFile(fileId)) service.hostFileChanged(fileId);
+    for (const { project, files, service, profiles, fileId } of this.locate(uri, isProjectIndexFile)) {
+      profiles.fileChanged(fileId);
+      if (isSourceFile(fileId)) {
+        service.hostFileChanged(fileId);
+        this.indexing?.runner.fileChanged?.(project.root, fileId);
+      }
       this.indexInputChanged(project, files);
     }
   }
@@ -222,7 +247,7 @@ export class ProjectAnalyses<T = unknown> {
   private scopeOf({ project, files }: Project): IndexScope {
     const index = this.indices.get(files);
     const status = project.indexEnabled === false ? "off" : index?.status?.state ?? "indexing";
-    return { files, root: project.root, status, signal: index?.ready?.cancel.signal };
+    return { files, root: project.root, status, signal: index?.ready?.cancel.signal, csharp: project.csharp !== false };
   }
 
   indexScope(root: string): IndexScope | undefined {
@@ -272,13 +297,12 @@ export class ProjectAnalyses<T = unknown> {
   /** Shared package files may affect another project's independent bindings. */
   hasSingleProjectFile(uri: string, root: string): boolean {
     if (!uri.startsWith("file:")) return false;
-    const file = fileURLToPath(uri);
-    const owners = this.projects.filter(({ files }) => files.fileIdOf(file) !== null);
+    const owners = this.holding(fileURLToPath(uri));
     return owners.length === 1 && owners[0].project.root === root;
   }
 
   async suggestIncludes({ project, files, fileId, service, profile }: DocumentContext,
-    query: Pick<AutoIncludeQuery, "positions" | "completion" | "visibleNames">, current: () => boolean, signal?: AbortSignal,
+    query: Pick<AutoIncludeQuery, "positions" | "completion">, current: () => boolean, signal?: AbortSignal,
   ): Promise<IncludeSuggestion[]> {
     const runner = this.indexing?.runner;
     const index = this.indices.get(files);
@@ -297,30 +321,43 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   /**
+   * Check a document, or for a header the passes that include it, under other
+   * keywords than those shown, on the text that is open now. Null: the
+   * project's index is not current, or the check was stopped.
+   */
+  async checkVariants({ project, files, fileId, service, profiles, profile }: DocumentContext, samples: boolean, signal: AbortSignal): Promise<VariantResult | null> {
+    const runner = this.indexing?.runner;
+    const index = this.indices.get(files);
+    if (!runner?.search || !index?.ready || !index.completed || this.disposed) return null;
+    const hosts: IndexedHost[] = [];
+    if (isShaderHeader(fileId)) {
+      const { host } = profile;
+      const found = await this.hostCandidates(project, files, fileId, index.completed);
+      if (signal.aborted) return null;
+      if (host?.pass) hosts.push({ shader: host.shader, pass: host.pass });
+      hosts.push(...(found?.candidates ?? []).filter(({ shader, pass }) => shader !== host?.shader || pass.subShader !== host.pass?.subShader || pass.pass !== host.pass?.pass));
+    }
+    const tokens = new Map([...new Set(hosts.length ? hosts.map(({ shader }) => shader) : [fileId])].map((id): [string, VariantTokens] =>
+      [id, { shown: profiles.keywords(id), ...profiles.otherKeywords(id) }]));
+    const result = await runner.search(project.root, { kind: "variants", fileId, hosts, tokens, openDocuments: service.snapshotOpenDocuments(), samples }, signal);
+    return !signal.aborted && result?.kind === "variants" ? result.report : null;
+  }
+
+  /**
    * The host among the passes the last completed snapshot found the header in,
    * confirmed on the current files. Undefined: no snapshot can answer, or the
    * files changed since it and none of its passes includes the header now.
    */
-  private async indexedHost(context: Located, keywords: readonly string[], current: () => boolean) {
-    const { files, fileId, project, service } = context;
+  private async indexedHost(context: Located, current: () => boolean) {
+    const { files, fileId, project, service, profiles } = context;
     const state = this.indices.get(files);
     while (state?.completed && current() && !this.disposed) {
-      const { completed: { cancel: { signal }, hosts }, input, ready } = state;
-      let pending = hosts.get(fileId);
-      if (!pending) {
-        const scope: IndexScope = { files, root: project.root, status: "ready", signal };
-        pending = this.searchIndex(scope, { kind: "hosts", fileId }, signal)
-          .then((result) => result?.kind === "hosts" ? result.candidates : null);
-        hosts.set(fileId, pending);
-      }
-      const candidates = await pending;
+      const { completed: { cancel: { signal } }, input, ready } = state;
+      const indexed = await this.hostCandidates(project, files, fileId, state.completed);
       if (!current()) return undefined;
       if (signal.aborted) continue;
-      if (candidates === null) {
-        hosts.delete(fileId);
-        return undefined;
-      }
-      const host = await service.confirmHost(fileId, candidates, keywords, current);
+      if (indexed === null) return undefined;
+      const host = await service.confirmHost(fileId, indexed.candidates, (shader) => profiles.keywords(shader), current);
       if (!current()) return undefined;
       // An edit cancels the pass analyses it reaches, which then confirm nothing.
       if (state.input !== input) continue;
@@ -329,21 +366,154 @@ export class ProjectAnalyses<T = unknown> {
     return undefined;
   }
 
+  /** The passes a completed snapshot found the header in, in the index's order; null when it cannot answer. */
+  private async hostCandidates(project: UnityProject, files: ProjectFiles, fileId: string,
+    { cancel: { signal }, hosts }: NonNullable<IndexState<T>["completed"]>,
+  ): Promise<IndexedHosts | null> {
+    let pending = hosts.get(fileId);
+    if (!pending) {
+      const scope: IndexScope = { files, root: project.root, status: "ready", signal, csharp: project.csharp !== false };
+      pending = this.searchIndex(scope, { kind: "hosts", fileId }, signal)
+        .then((result) => result?.kind === "hosts" ? result : null);
+      hosts.set(fileId, pending);
+    }
+    const found = await pending;
+    if (found === null && hosts.get(fileId) === pending) hosts.delete(fileId);
+    return found;
+  }
+
   /**
-   * Where an open document is analyzed: in the first project that holds it,
-   * under the keywords of its rendering environment. Headers try the passes of
-   * the last snapshot first, also while a change is being indexed, and then
-   * the open shaders.
+   * Where an open document is analyzed: in the first project that holds it. A
+   * .shader has its own profile, and a header that of the shader that hosts
+   * it: the pass the user chose, while it includes the header, else one the
+   * last snapshot found (also while a change is being indexed), else one of
+   * the shaders that are open, previewed, or under a previewed environment.
    */
   async documentContext(uri: string, current = () => true): Promise<DocumentContext | null> {
     const [located] = this.locate(uri);
     if (!located) return null;
     const { shaders, ...context } = located;
-    const keywords = projectKeywords(context.project, context.fileId);
-    if (!canUseHost(context.fileId)) return { ...context, profile: { keywords, host: null } };
-    const indexed = isShaderHeader(context.fileId) ? await this.indexedHost(located, keywords, current) : undefined;
-    const host = indexed === undefined ? await context.service.autoHost(context.fileId, [...shaders], current, keywords) : indexed;
-    return current() ? { ...context, profile: { keywords, host } } : null;
+    const { fileId, service, profiles } = context;
+    const { revision } = this.preview;
+    const keywordsOf = (shader: string) => profiles.keywords(shader);
+    const chosen = await this.chosenPass(located);
+    if (!canUseHost(fileId)) {
+      const own = chosen?.shader === fileId ? chosen : null;
+      return current() ? { ...context, profile: { keywords: keywordsOf(fileId), host: own }, chosen: own !== null, revision } : null;
+    }
+    let host = chosen && await service.confirmHost(fileId, [chosen], keywordsOf, current);
+    const isChosen = host ? true : this.chosenHost(located) ? "unavailable" : false;
+    if (!host && current()) {
+      const indexed = isShaderHeader(fileId) ? await this.indexedHost(located, current) : undefined;
+      if (!indexed && current()) {
+        const others = new Set([...await this.previewedHosts(located), ...(indexed === undefined ? shaders : [])]);
+        host = await service.autoHost(fileId, [...others], keywordsOf, current);
+      } else host = indexed ?? null;
+    }
+    return current() ? { ...context, profile: { keywords: keywordsOf(host?.shader ?? fileId), host }, chosen: isChosen, revision } : null;
+  }
+
+  /** The shaders whose preview can turn on an include of the header that the index did not follow. */
+  private async previewedHosts({ project, files, fileId, shaders }: Located): Promise<string[]> {
+    const { environment, shaders: previewed } = this.preview.project(project.root);
+    if (!environment) return Object.keys(previewed);
+    const completed = this.indices.get(files)?.completed;
+    const indexed = completed && isShaderHeader(fileId) ? await this.hostCandidates(project, files, fileId, completed) : null;
+    return [...Object.keys(previewed), ...shaders, ...(indexed?.possible.slice(0, MAX_POSSIBLE_HOSTS) ?? [])];
+  }
+
+  private chosenHost({ project, fileId }: Located): HostPass | undefined {
+    return this.preview.project(project.root).hosts[fileId];
+  }
+
+  /** The pass the user chose for the file, found by its name when an edit moved it. */
+  private async chosenPass(located: Located): Promise<IndexedHost | null> {
+    const chosen = this.chosenHost(located);
+    if (!chosen) return null;
+    const passes = await located.service.programPasses(chosen.shader);
+    const named = passes.filter(({ passName }) => passName === chosen.name);
+    const pass = named.find(({ subShader, pass: index }) => subShader === chosen.subShader && index === chosen.pass)
+      ?? (chosen.name !== null && named.length === 1 ? named[0] : undefined);
+    return pass ? { shader: chosen.shader, pass: { subShader: pass.subShader, pass: pass.pass } } : null;
+  }
+
+  /** The passes a header can be analyzed in, or a .shader's own, and the one in use. */
+  async hostChoices(uri: string, current = () => true): Promise<Omit<HostChoices, "revision"> | null> {
+    const [located] = this.locate(uri);
+    const context = located && await this.documentContext(uri, current);
+    if (!context || !current()) return null;
+    const { project, files, fileId, service, profiles, shaders } = located;
+    const { host } = context.profile;
+    const choices: HostChoices["choices"] = [];
+    if (isShader(fileId)) {
+      for (const { subShader, pass, passName, label } of await service.programPasses(fileId)) {
+        choices.push({ shader: fileId, subShader, pass, name: passName, label, line: null });
+      }
+      const active = host?.pass ?? (await service.analysisHost(fileId, context.profile) || null)?.active;
+      const index = choices.findIndex(({ subShader, pass }) => subShader === active?.subShader && pass === active?.pass);
+      return { choices, active: index < 0 ? null : index, auto: !context.chosen };
+    }
+    if (!canUseHost(fileId)) return { choices, active: null, auto: true };
+    const completed = this.indices.get(files)?.completed;
+    const indexed = completed && isShaderHeader(fileId) ? await this.hostCandidates(project, files, fileId, completed) : null;
+    // The index's order first: the shaders of its first candidates.
+    const candidates = new Set([...(host ? [host.shader] : []), ...(indexed?.candidates ?? []).map(({ shader }) => shader),
+      ...shaders, ...await this.previewedHosts(located)]);
+    for (const shader of candidates) {
+      for (const { subShader, pass, passName, label, line } of await service.hostPasses(fileId, shader, profiles.keywords(shader), current)) {
+        choices.push({ shader, subShader, pass, name: passName, label, line: line === null ? null : line - 1 });
+      }
+      if (!current()) return null;
+    }
+    const active = choices.findIndex(({ shader, subShader, pass }) => shader === host?.shader && subShader === host.pass?.subShader && pass === host.pass?.pass);
+    return { choices, active: active < 0 ? null : active, auto: context.chosen !== true };
+  }
+
+  /** The open documents a preview change can reach. A shader's profile is also that of the headers it hosts. */
+  previewReaches(uri: string, reach: PreviewReach): boolean {
+    const [located] = this.locate(uri);
+    if (!located) return false;
+    if (!reach) return true;
+    if (path.relative(located.project.root, reach.projectRoot) !== "") return false;
+    return reach.file === null || located.fileId === reach.file || (isShader(reach.file) && canUseHost(located.fileId));
+  }
+
+  private finder(project: Project): FindMaterial {
+    return async (guid, fileId) => {
+      const scope = this.scopeOf(project);
+      const result = scope.signal ? await this.searchIndex(scope, { kind: "material", guid, fileId }, scope.signal) : null;
+      return result?.kind === "material" ? result.material : null;
+    };
+  }
+
+  /** Look a material up before a shader's preview takes it. Null: the project has none like it. The result makes it known. */
+  async findMaterial(root: string, shader: string, slot: MaterialSlot): Promise<(() => void) | null> {
+    const project = this.projectAtRoot(root);
+    return project ? await project.profiles.findMaterial(shader, slot, this.finder(project)) || null : null;
+  }
+
+  environmentForm(root: string, shader: string | null): EnvironmentForm | null {
+    const project = this.projectAtRoot(root);
+    return project ? environmentForm(project.project, project.profiles, shader, this.preview.revision) : null;
+  }
+
+  // The materials a preview names are files of the project: a new index can
+  // have changed, moved or lost them.
+  private async refreshMaterials(project: Project): Promise<void> {
+    const { changed, dropped } = await project.profiles.refreshMaterials(this.finder(project));
+    if (!this.disposed && (changed || dropped.length)) this.preview.materialsChanged(project.project.root, dropped);
+  }
+
+  /** What the analyses and the index hold now, from counts they already keep. */
+  resourceUsage(): Pick<ResourceUsage, "indexHeap" | "projects"> {
+    const runner = this.indexing?.runner;
+    return {
+      indexHeap: runner?.heap?.() ?? null,
+      projects: this.projects.map(({ project: { root }, service }): ProjectUsage => {
+        const { bytes, budget } = service.cacheUsage();
+        return { projectRoot: root, analysisCache: { bytes, limit: budget }, index: runner?.usage?.(root) ?? null };
+      }),
+    };
   }
 
   /** Index one explicitly selected project, publishing only a completed and current snapshot. */
@@ -368,7 +538,8 @@ export class ProjectAnalyses<T = unknown> {
    * Share the current run or start one. A run that starts while a snapshot is
    * ready leaves it in use and reports nothing unless the files turn out to differ.
    */
-  private runIndex({ project, files, service, assets }: Project, state: IndexState<T>): Promise<T | null> {
+  private runIndex(selected: Project, state: IndexState<T>): Promise<T | null> {
+    const { project, service, assets } = selected;
     if (state.active && !state.active.cancel.signal.aborted) return state.active.result;
     const { indexing } = this;
     if (!indexing) return Promise.resolve(null);
@@ -396,10 +567,11 @@ export class ProjectAnalyses<T = unknown> {
       }
       state.ready ??= { cancel };
       this.indexStatus(state, { ...state.status, state: "ready" });
+      void this.refreshMaterials(selected);
       return index;
     }, (error: unknown) => {
       if (!valid() || !state.status) return null;
-      if (!state.ready) this.indexStatus(state, { ...state.status, state: "failed" });
+      if (!state.ready) this.indexStatus(state, { ...state.status, state: "failed", error: error instanceof Error ? error.message : String(error) });
       throw error;
     }).finally(() => {
       if (state.active?.cancel === cancel) state.active = undefined;
@@ -466,10 +638,16 @@ export class ProjectAnalyses<T = unknown> {
   // The projects that hold a file:// URI of a shader source, with its file id in each.
   private locate(uri: string, accepts = isSourceFile): Located[] {
     if (!uri.startsWith("file:") || !accepts(uri)) return [];
-    const filePath = fileURLToPath(uri);
-    return this.projects.flatMap((project) => {
+    return this.holding(fileURLToPath(uri));
+  }
+
+  /** A folder outside a project can hold a local package of one: its files are the project's. */
+  private holding(filePath: string): Located[] {
+    const found = this.projects.flatMap((project) => {
       const fileId = project.files.fileIdOf(filePath);
       return fileId ? [{ ...project, fileId }] : [];
     });
+    const inProjects = found.filter(({ project }) => !project.standalone);
+    return inProjects.length ? inProjects : found;
   }
 }

@@ -44,6 +44,22 @@ export function readPackages(projectRoot: string, editor: string | null, platfor
   return packages;
 }
 
+/** The packages an editor holds itself, all of them: no lock says which ones are used. */
+export function readBuiltInPackages(editor: string, platform: NodeJS.Platform): UnityPackage[] {
+  const folder = builtInPackagesFolder(editor, platform);
+  let names: string[];
+  try {
+    names = fs.readdirSync(folder);
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    const manifest = readJson(path.join(folder, name, "package.json"));
+    return isRecord(manifest) && manifest.name === name && typeof manifest.version === "string"
+      ? [{ name, version: manifest.version, source: "builtin", path: path.join(folder, name), readOnly: true }] : [];
+  });
+}
+
 function isPackageFolder(folder: string): boolean {
   return isFile(path.join(folder, "package.json"));
 }

@@ -14,7 +14,8 @@ import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
 import { dxrIntrinsics } from "../types/dxr";
 
-export type ReferenceTarget = { key: string; fileId: string; name: string; kind: "hlsl" | "macro" | "keyword" };
+/** `property`: a variable that a material property of the same name sets. */
+export type ReferenceTarget = { key: string; fileId: string; name: string; kind: "hlsl" | "macro" | "keyword"; property?: boolean };
 
 function referenceTarget(kind: ReferenceTarget["kind"], name: string, at: Location, detail?: unknown): ReferenceTarget {
   return { kind, name, fileId: at.fileId, key: JSON.stringify([kind, name, at.fileId, at.start, at.end, detail]) };

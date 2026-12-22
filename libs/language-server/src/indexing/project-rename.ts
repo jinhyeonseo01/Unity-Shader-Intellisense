@@ -4,11 +4,15 @@ import {
   classifyRenameUnit, dependsOnShaderStage, keepsRenameBindings, renameLocationKey, renameSpellings, validRenameName, type ProjectRenameTarget,
 } from "@clerin/shader-engine/language-service/rename";
 import type { Location } from "@clerin/shader-engine/preprocess/preprocessor";
+import { propertyKeywords } from "@clerin/shader-engine/shaderlab/property-keywords";
+import { message, type Message } from "@clerin/shader-engine/text/message";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
 import type { UnityProject } from "../protocol";
+import { pathKey } from "../project/path-key";
 import type { ProjectIndex, ProjectIndexUnit } from "./project-index";
+import { outsidePropertyUse, propertyShaders, type PropertyShader } from "./project-properties";
 import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 
 export type ProjectRenameQuery = {
@@ -19,12 +23,32 @@ export type ProjectRenameQuery = {
 };
 
 export type RenameFile = { fileId: string; text: string; locations: FileSpan[] };
+/** `files` is null where the edit is not known to be whole; `heldBy` then says what stands against it, where that is one thing. */
+export type ProjectRename = { files: RenameFile[] | null; heldBy?: Message };
 
 export async function projectRename(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform,
-  { target, newName, openDocuments }: ProjectRenameQuery, current: () => boolean,
-): Promise<RenameFile[] | null> {
-  if (!validRenameName(newName) || newName === target.name || index.unreadableFiles.length || !current()) return null;
+  query: ProjectRenameQuery, current: () => boolean,
+): Promise<ProjectRename> {
+  const { target, newName } = query;
+  if (!validRenameName(newName) || newName === target.name || index.unreadableFiles.length || !current()) return { files: null };
   const files = new ProjectFiles(project, platform);
+  const shaders = propertyShaders(index, target);
+  if (target.property) {
+    const taken = shaders.find(({ doc }) => doc.properties.some(({ name }) => name === newName));
+    if (taken) return { files: null, heldBy: message("rename.propertyTaken", { name: newName, file: taken.file.fileId }) };
+    // `[Toggle] _Rim` turns on `_RIM_ON`: the keyword's name comes from the property's.
+    const drawer = shaders.flatMap(({ sites }) => sites.flatMap(({ declaration }) => declaration ?? []))
+      .find((property) => propertyKeywords(property)?.keywords.join() !== propertyKeywords({ ...property, name: newName })?.keywords.join());
+    if (drawer) return { files: null, heldBy: message("rename.propertyKeyword", { name: target.name, keywords: propertyKeywords(drawer)!.keywords.join(", ") }) };
+    const user = await outsidePropertyUse(index, files, target.name, shaders, current);
+    if (user !== null) return { files: null, heldBy: user ? message("rename.usedOutside", { name: target.name, file: user }) : message("rename.notSearched", { name: target.name }) };
+  }
+  return { files: await renamedFiles(index, project, files, platform, query, shaders, current) };
+}
+
+async function renamedFiles(index: ProjectIndex, project: UnityProject, files: ProjectFiles, platform: NodeJS.Platform,
+  { target, newName, openDocuments }: ProjectRenameQuery, shaders: readonly PropertyShader[], current: () => boolean,
+): Promise<RenameFile[] | null> {
   const host = diskProjectHost(files);
   const { inventory, sources, candidates } = index.observations;
   const observed = new Map([...inventory, ...sources]);
@@ -72,7 +96,7 @@ export async function projectRename(index: ProjectIndex, project: UnityProject, 
       renameSpellings(new SourceFile(id, observed.get(id)!), newName).length) : false;
     let partial = conditions !== null;
     if (newNames || (conditions && [...conditions].some((name) => name.startsWith("SHADER_STAGE_")))) return null;
-    const walk = new UnitProfiles(project, analyzer, candidate.unit, conditions);
+    const walk = new UnitProfiles(analyzer, candidate.unit, conditions);
     let last: Awaited<ReturnType<UnitProfiles["next"]>> = null;
     for (;;) {
       while (!walk.exhausted && analyses < MAX_SEARCH_ANALYSES) {
@@ -105,19 +129,19 @@ export async function projectRename(index: ProjectIndex, project: UnityProject, 
   }
 
   const locations = new Map<string, Location[]>();
-  for (const site of changes.values()) {
+  const inShaderLab = shaders.flatMap(({ file, sites }) => sites.map(({ start, end }) => ({ fileId: file.fileId, start, end })));
+  for (const site of [...changes.values(), ...inShaderLab]) {
     const entries = locations.get(site.fileId) ?? [];
     entries.push(site);
     locations.set(site.fileId, entries);
   }
   const physical = new Set<string>();
-  for (const [id, sites] of spellings) {
-    if (!sites.length || !current()) continue;
+  for (const id of new Set([...spellings.keys(), ...locations.keys()])) {
+    if (!current()) return null;
     const address = files.pathOf(id);
     if (!address) return null;
     // Editing one logical alias would also alter consumers of the other.
-    const canonical = await realpath(address);
-    const key = platform === "win32" ? canonical.toLowerCase() : canonical;
+    const key = pathKey(await realpath(address), platform);
     if (physical.has(key)) return null;
     physical.add(key);
   }

@@ -40,7 +40,7 @@
 - 언어 서버는 별도 Node 프로세스다(VS Code가 `vscode-languageclient`로 띄운다).
 - 분석은 동기 코드라 긴 작업이 이벤트 루프를 막는다. 그래서 둘로 나눈다.
   - **대화형**(서버 주 스레드): 열린 문서의 증분 분석과 질의. 증분 분석(06 §3)으로 짧게 유지한다.
-  - **백그라운드**(작업 스레드): 프로젝트 색인과 디스크 캐시를 처리한다. 서버는 열린 버퍼 스냅숏을 넘기고 진행 상태와 요약을 받는다. 입력이 바뀌면 공유 취소 플래그를 세우고, 최신 리비전의 완료 결과를 승인한다. 변형 진단은 4단계다.
+  - **백그라운드**(작업 스레드): 프로젝트 색인과 디스크 캐시, 변형 진단을 처리한다. 변형 진단은 다른 요청이 없을 때 이어 간다. 서버는 열린 버퍼 스냅숏을 넘기고 진행 상태와 요약을 받는다. 입력이 바뀌면 공유 취소 플래그를 세우고, 최신 리비전의 완료 결과를 승인한다.
 - 요청마다 문서 버전을 붙이고, 낡은 결과는 버린다(사이트 워커와 같은 규칙). LSP `$/cancelRequest`를 단계 사이에서 확인한다(06 §3.4).
 
 ## 3. 언어 서비스 API
@@ -83,25 +83,29 @@ interface LanguageService {
 | `unityShader/projects` | 요청 | 인식한 Unity 프로젝트들: 루트, 에디터 버전, 에디터 경로, 해석한 패키지와 경로·읽기 전용 여부. e2e 시험은 명령 팔레트에 없는 명령 `unityShader.projects`로 묻는다 |
 | `unityShader/projectIndex` | 요청 | 절대 프로젝트 루트 하나의 현재 색인을 생성하거나 갱신해 파일 ID, 단위 수, 읽을 수 없었던 파일을 반환한다. VS Code 통합 시험은 같은 이름의 내부 명령으로 호출한다 |
 | `unityShader/context` | 요청 | 파일의 호스트·Pass와 후보, 환경·머티리얼·키워드별 기준값·적용값·출처·미확정 사유, 적용 중인 미리보기 수 |
+| `unityShader/environment` | 요청 | 렌더링 환경 폼에 그릴 항목과 기준값·적용값·미리보기 범위, 고를 수 있는 플랫폼과 품질 레벨 |
+| `unityShader/hostChoices` | 요청 | 헤더를 include하는 Pass 목록과 지금 쓰는 Pass |
+| `unityShader/previewChanged` | 알림 | 미리보기 전체 상태. 클라이언트가 저장했다가 초기화 때 돌려준다 |
 | `unityShader/setPreview` | 요청 | 미리보기 바꾸기(호스트 Pass, 플랫폼, 품질 레벨, 머티리얼, 키워드 켬·끔), 되돌리기(한 값, 이 셰이더, 작업 공간 전체) |
-| `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간, 키워드 이름 자리와 상태(미리보기로 켬, 켬, 기본으로 켬, 꺼짐, 밀려남). 클라이언트가 데코레이션으로 그린다(08 §9, §10). LSP에 "비활성 영역" 표준이 없다. 클라이언트가 받는다고 알릴 때만 보내고, 아니면 비활성 줄을 `Unnecessary` 진단으로 보낸다(08 §10) |
+| `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간, 키워드 그룹과 값·출처, 키워드 이름 자리, Pass 머리 줄. 클라이언트가 데코레이션·힌트·호버·코드 액션·CodeLens로 보인다(08 §8~§10, D33). LSP에 "비활성 영역" 표준이 없다. 클라이언트가 받는다고 알릴 때만 보내고, 아니면 비활성 줄을 `Unnecessary` 진단으로 보낸다(08 §10) |
+| `unityShader/skippedBranches`, `unityShader/skippedBranch` | 요청 | 줄 범위 또는 한 줄의 건너뛴 갈래: 조건, 켜는 키워드, 켜는 미리보기 변경(05 §3.3) |
 | `unityShader/includeGraph` | 요청 | 초점 파일의 정적 include 관계와 요청한 호스트·Pass에서 실제로 읽은 경로, 비활성·미해결·미확정 근거(09, 10 §5) |
 | `unityShader/includeTree` | 요청 | include / include하는 곳 트리(사이드바 트리 뷰) |
 | `unityShader/symbolSearch` | 요청 | 6c QuickPick과 심볼 탐색기의 공통 검색. 프로젝트·검색어·패키지 또는 Assets·종류·묶기 조건을 받아 확인 범위와 선언 위치를 포함한 결과를 나눠 보낸다(09 §5) |
 | `unityShader/symbolDetail` | 요청 | 동명 정의와 시그니처, 선택한 선언과 현재 Pass의 바인딩, 매크로 전개, 확인한 참조 수와 범위, 설명 |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | 검사 시점과 Pass·플랫폼별 그룹, 추정·관찰·검사 수와 생략 사유, 조합별 진단과 원문 위치 |
-| `unityShader/projectMaterial` | 요청 | 승인된 프로젝트 색인에서 GUID와 선택적 객체 ID로 조회한 머티리얼·부모 체인과 해석 상태. 3단계에서는 저장된 키워드를 제공하고 4a에서 유효 키워드의 근거를 확인한다. |
-| `unityShader/projectShaderMaterials` | 요청 | 프로젝트와 셰이더 GUID로 확인한 머티리얼 목록과 목록의 완전성. 두 조회 모두 현재 스냅숏이 없으면 `null`을 반환한다. |
+| `unityShader/projectMaterial` | 요청 | 승인된 프로젝트 색인에서 GUID와 선택적 객체 ID로 조회한 머티리얼·부모 체인과 해석 상태. 체인을 확인하면 유효 키워드 집합을, 아니면 미확정 이유를 준다. |
+| `unityShader/projectShaderMaterials` | 요청 | 프로젝트와 셰이더 파일 ID로 확인한 머티리얼 목록과 목록의 완전성. 두 조회 모두 현재 스냅숏이 없으면 `null`을 반환한다. |
 | `unityShader/indexStatus` | 알림 | 초기화 옵션 `indexStatus`를 켠 클라이언트에 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패)를 보낸다. 꺼짐은 작업 공간에서 제거한 프로젝트에도 적용한다. |
-| `unityShader/resourceUsage`(4b 설계, 4e 연결) | 선택 요청 | 서버 전체와 프로젝트별 사용량을 구분한 읽기 전용 표본(10 §2.2). 측정 시각·대상 루트·색인 리비전·바이트 단위 사용량과 한도·측정값 또는 추정값 여부·파일 수·재사용 단위 수를 반환한다. 알 수 없는 수치는 `null`로 구별한다. |
+| `unityShader/resourceUsage` | 선택 요청 | 서버 전체와 프로젝트별 사용량을 구분한 읽기 전용 표본(10 §2.2). 측정 시각·대상 루트·색인 리비전·바이트 단위 사용량과 한도·측정값 또는 추정값 여부·파일 수·재사용 단위 수를 반환한다. 알 수 없는 수치는 `null`로 구별한다. |
 | `unityShader/searchScope` | 알림 | 표준 `textDocument/references`와 `workspace/symbol` 결과가 확인한 범위. VS Code는 일부 범위만 확인한 경우 상태 표시줄로 알린다(09 §5) |
 | `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
 | `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다. 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |
 
 4b에서 엔진은 분석 캐시의 사용량 추정과 예산, 색인 스레드는 파일·단위 집계와 자체 힙, 서버는 프로세스 메모리와 승인한 디스크 캐시의 크기를 담당한다. 서버가 최신 집계만 모아 응답한다. 확장은 4e에서 상세 영역이 보일 때만 약 2초 간격으로 조회한다. 요청은 겹치지 않게 하고 숨김·서버 교체·루트 변경 뒤 도착한 응답은 폐기한다. 기존 진행 알림은 독립적으로 유지한다. 조회를 위해 원문을 열거하거나 캐시를 직렬화하거나 분석 작업을 대기시키지 않는다.
 
-환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `workspace/inlayHint/refresh`, `workspace/codeLens/refresh`, `unityShader/fileView`를 보낸다.
+환경이 바뀌면 서버는 `workspace/semanticTokens/refresh`, `workspace/diagnostic/refresh`(pull 진단을 쓸 때), `unityShader/fileView`를 보낸다. 인레이 힌트와 CodeLens는 클라이언트가 만들므로 새 `fileView`가 오면 클라이언트가 다시 그린다.
 
 ### 4.1 편집 문맥과 분석 탭의 경계
 
@@ -119,6 +123,7 @@ interface LanguageService {
 | 키 | 기본 | 뜻 |
 |---|---|---|
 | `unityShader.editorPath` | 자동 | Unity 에디터 설치 폴더(04 §2) |
+| `unityShader.standalone.unityVersion` | `auto` | Unity 프로젝트 밖의 폴더를 분석할 Unity 버전(04 §7) |
 | `unityShader.platform` | `auto` | 프로젝트에서 분석에 쓸 그래픽 API(05 §2) |
 | `unityShader.diagnostics.unresolved` | `warning` | 선언을 못 찾은 이름의 심각도 |
 | `unityShader.diagnostics.variants` | `onSave` | 변형 진단: `off`, `onSave`, `background` |

@@ -42,6 +42,12 @@
           "scope": "machine-overridable",
           "markdownDescription": "%unityShader.editorPath.description%"
         },
+        "unityShader.standalone.unityVersion": {
+          "type": "string",
+          "default": "auto",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.standalone.unityVersion.description%"
+        },
         "unityShader.platform": {
           "type": "string",
           "enum": [
@@ -79,6 +85,14 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.platform.description%"
         },
+        "unityShader.preview.scope": {
+          "type": "string",
+          "enum": ["shader", "project"],
+          "enumDescriptions": ["%unityShader.preview.scope.shader%", "%unityShader.preview.scope.project%"],
+          "default": "shader",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.preview.scope.description%"
+        },
         "unityShader.unifiedRayTracingBackend": {
           "type": "string",
           "enum": ["compute", "hardware"],
@@ -98,6 +112,12 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.completion.autoInclude.description%"
         },
+        "unityShader.csharp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.csharp.enabled.description%"
+        },
         "unityShader.inactiveCode.opacity": {
           "type": "number",
           "default": 0.5,
@@ -109,6 +129,35 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "%unityShader.inactiveCode.background.description%"
+        },
+        "unityShader.inlayHints.keywords": {
+          "type": "boolean",
+          "default": true,
+          "scope": "language-overridable",
+          "markdownDescription": "%unityShader.inlayHints.keywords.description%"
+        },
+        "unityShader.inlayHints.inactiveBranches": {
+          "type": "string",
+          "enum": ["project", "all", "off"],
+          "enumDescriptions": [
+            "%unityShader.inlayHints.inactiveBranches.project%",
+            "%unityShader.inlayHints.inactiveBranches.all%",
+            "%unityShader.inlayHints.inactiveBranches.off%"
+          ],
+          "default": "project",
+          "scope": "language-overridable",
+          "markdownDescription": "%unityShader.inlayHints.inactiveBranches.description%"
+        },
+        "unityShader.diagnostics.variants": {
+          "type": "string",
+          "enum": [
+            "off",
+            "onSave",
+            "background"
+          ],
+          "default": "onSave",
+          "scope": "resource",
+          "markdownDescription": "%unityShader.diagnostics.variants.description%"
         },
         "unityShader.diagnostics.unresolved": {
           "type": "string",
@@ -173,6 +222,143 @@
         "command": "unityShader.showAnalysisState",
         "title": "%unityShader.showAnalysisState.title%",
         "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.pickUnityVersion",
+        "title": "%unityShader.pickUnityVersion.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.showVariantReport",
+        "title": "%unityShader.showVariantReport.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.pickPass",
+        "title": "%unityShader.pickPass.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "unityShader.pickPlatform",
+        "title": "%unityShader.pickPlatform.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.pickQuality",
+        "title": "%unityShader.pickQuality.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.pickMaterial",
+        "title": "%unityShader.pickMaterial.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.pickKeyword",
+        "title": "%unityShader.pickKeyword.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(search)"
+      },
+      {
+        "command": "unityShader.savePreset",
+        "title": "%unityShader.savePreset.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(save)"
+      },
+      {
+        "command": "unityShader.resetPreview",
+        "title": "%unityShader.resetPreview.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "unityShader.revertValue",
+        "title": "%unityShader.revertValue.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(discard)"
+      },
+      {
+        "command": "unityShader.showChangedKeywords",
+        "title": "%unityShader.showChangedKeywords.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "unityShader.showAllKeywords",
+        "title": "%unityShader.showAllKeywords.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(filter-filled)"
+      },
+      {
+        "command": "unityShader.openDeclaration",
+        "title": "%unityShader.openDeclaration.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "unityShader.retryIndex",
+        "title": "%unityShader.retryIndex.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(refresh)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "unityShader.pickKeyword",
+        "key": "ctrl+k k",
+        "mac": "cmd+k k",
+        "when": "editorTextFocus && editorLangId == shaderlab || editorTextFocus && editorLangId == hlsl"
+      },
+      {
+        "command": "unityShader.resetPreview",
+        "key": "ctrl+k backspace",
+        "mac": "cmd+k backspace",
+        "when": "editorTextFocus && editorLangId == shaderlab || editorTextFocus && editorLangId == hlsl"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "unityShader",
+          "title": "Unity Shader",
+          "icon": "media/view-container.svg"
+        }
+      ]
+    },
+    "views": {
+      "unityShader": [
+        {
+          "id": "unityShader.context",
+          "name": "%unityShader.views.context%",
+          "contextualTitle": "Unity Shader"
+        },
+        {
+          "id": "unityShader.keywords",
+          "name": "%unityShader.views.keywords%",
+          "contextualTitle": "Unity Shader"
+        },
+        {
+          "id": "unityShader.environment",
+          "name": "%unityShader.views.environment%",
+          "contextualTitle": "Unity Shader",
+          "type": "webview",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "unityShader.resources",
+          "name": "%unityShader.views.resources%",
+          "contextualTitle": "Unity Shader",
+          "type": "webview",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "unityShader.context",
+        "contents": "%unityShader.welcome.empty%",
+        "when": "workbenchState == empty"
       }
     ],
     "menus": {
@@ -180,6 +366,114 @@
         {
           "command": "unityShader.showAnalysisState",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.showVariantReport",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.pickPass",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.pickPlatform",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.pickQuality",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.pickMaterial",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.pickKeyword",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.savePreset",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.revertValue",
+          "when": "false"
+        },
+        {
+          "command": "unityShader.openDeclaration",
+          "when": "false"
+        },
+        {
+          "command": "unityShader.showChangedKeywords",
+          "when": "false"
+        },
+        {
+          "command": "unityShader.showAllKeywords",
+          "when": "false"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "unityShader.savePreset",
+          "when": "view == unityShader.context",
+          "group": "navigation@1"
+        },
+        {
+          "command": "unityShader.resetPreview",
+          "when": "view == unityShader.context",
+          "group": "navigation@2"
+        },
+        {
+          "command": "unityShader.pickKeyword",
+          "when": "view == unityShader.keywords",
+          "group": "navigation@1"
+        },
+        {
+          "command": "unityShader.showChangedKeywords",
+          "when": "view == unityShader.keywords && !unityShader.changedOnly",
+          "group": "navigation@2"
+        },
+        {
+          "command": "unityShader.showAllKeywords",
+          "when": "view == unityShader.keywords && unityShader.changedOnly",
+          "group": "navigation@2"
+        },
+        {
+          "command": "unityShader.resetPreview",
+          "when": "view == unityShader.keywords",
+          "group": "navigation@3"
+        },
+        {
+          "command": "unityShader.savePreset",
+          "when": "view == unityShader.keywords",
+          "group": "1_presets"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "unityShader.revertValue",
+          "when": "view == unityShader.context && viewItem == previewed",
+          "group": "inline"
+        },
+        {
+          "command": "unityShader.resetPreview",
+          "when": "view == unityShader.context && viewItem == preview",
+          "group": "inline"
+        },
+        {
+          "command": "unityShader.retryIndex",
+          "when": "view == unityShader.context && viewItem == indexFailed",
+          "group": "inline"
+        },
+        {
+          "command": "unityShader.revertValue",
+          "when": "view == unityShader.keywords && viewItem =~ /previewed/",
+          "group": "inline@1"
+        },
+        {
+          "command": "unityShader.openDeclaration",
+          "when": "view == unityShader.keywords && viewItem =~ /declared/",
+          "group": "inline@2"
         }
       ]
     }
@@ -189,6 +483,7 @@
     "dist/index-worker.js",
     "dist/server.js",
     "dist/syntaxes/*.json",
+    "media/view-container.svg",
     "package.nls.json",
     "package.nls.*.json",
     "l10n/*.json",

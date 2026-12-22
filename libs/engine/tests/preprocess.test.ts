@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { SourceFile } from "../src/text/source-file";
 import { fileTokens, lex } from "../src/lexer/lexer";
 import { evaluateExpression } from "../src/preprocess/expr-eval";
+import { formatMessage } from "../src/text/message";
 import { preprocess, type PreprocessResult } from "../src/preprocess/preprocessor";
 import { createIncludeResolver, fileIdRoot, isPackageFileId } from "../src/preprocess/include-resolver";
 import { bindMacros } from "../src/bind/binder";
@@ -65,7 +66,7 @@ test("preprocessing the same files again gives the same result", () => {
 test("expr: precedence, ternary, comparisons", () => {
   const ev = (src: string) => {
     const r = evaluateExpression(lex(new SourceFile("e", src)));
-    return r.ok ? r.value : `err:${r.error}`;
+    return r.ok ? r.value : `err:${formatMessage(r.error)}`;
   };
   assert.equal(ev("1 + 2 * 3 == 7"), 1);
   assert.equal(ev("(45 >= 35) && !0"), 1);

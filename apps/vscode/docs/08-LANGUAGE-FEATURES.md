@@ -103,7 +103,7 @@
 
 ### 4.2 ShaderLab과 프로젝트 (07 §5)
 
-`SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`(열거 값), `SL_PROPERTY_DEFAULT`(기본값 모양), `SL_PROPERTY_TYPE_MISMATCH`(Properties ↔ HLSL 타입), `SL_MISSING_ST`(`TRANSFORM_TEX`에 `_X_ST` 없음), `SL_SRP_BATCHER`(Pass 사이 `UnityPerMaterial` 다름, 버퍼 밖 머티리얼 속성), `SL_TOGGLE_KEYWORD`(토글 키워드가 어느 Pass에도 선언되지 않음), `SL_DUPLICATE_LIGHTMODE`, `SL_USEPASS_NOT_FOUND`, `SL_FALLBACK_NOT_FOUND`.
+`SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`(열거 값), `SL_PROPERTY_DEFAULT`(기본값 모양), `SL_PROPERTY_TYPE`(Properties ↔ HLSL 타입, warning), `SL_MISSING_ST`(`TRANSFORM_TEX`에 `_X_ST` 없음, error), `SL_SRP_BATCHER`(Pass 사이 `UnityPerMaterial` 다름, 버퍼 밖 머티리얼 속성. 그림은 같고 성능만 달라 info), `SL_TOGGLE_KEYWORD`(토글 키워드가 어느 Pass에도 선언되지 않음, warning), `SL_DUPLICATE_LIGHTMODE`, `SL_USEPASS_NOT_FOUND`, `SL_FALLBACK_NOT_FOUND`.
 
 ### 4.3 출처와 시점
 
@@ -144,7 +144,7 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 
 ### 5.3 리팩터링
 
-- 지역 변수와 매개변수는 현장 단위에서 분석한다. 3h는 최상위 HLSL 선언과 사용처를 프로젝트 범위에서 바꾼다. Properties와 HLSL을 함께 바꾸는 기능은 4단계 연결 검사와 함께 넣는다.
+- 지역 변수와 매개변수는 현장 단위에서 분석한다. 3h는 최상위 HLSL 선언과 사용처를 프로젝트 범위에서 바꾼다. 4g는 Properties와 HLSL을 함께 바꾸고, C# 문자열·머티리얼·애니메이션이 그 이름을 쓰면 이유를 알리고 보류한다.
 - 진입 함수는 현재 분석되는 `#pragma vertex`, `#pragma fragment` 같은 단계 지시문도 함께 바꾼다. Built-in Surface Shader 진입 함수는 표면 셰이더의 생성 Pass 분석이 필요하다.
 - Pass 이름(`Name "ForwardLit"`)을 바꾸면 `UsePass "셰이더/PASS"` 참조도 바꾸고, `UsePass` 쪽은 대문자로 쓴다(Unity가 대문자로 비교한다, 09 §2). 셰이더 이름(`Shader "…"`)을 바꾸면 `Fallback`, `UsePass`, `Dependency` 및 바인딩을 확인한 C#의 `Shader.Find` 리터럴(§11)을 함께 바꾼다.
 - `UsePass`의 셰이더 경로 부분은 셰이더 선언으로, 끝의 Pass 부분은 `Name` 선언으로 이동한다. 같은 이름이 여러 SubShader에 있으면 각 SubShader의 마지막 Pass를 후보로 보여준다. 중복 선언, 바인딩이 불확실한 간접 Pass, 새 이름의 충돌, 입력 변경, 읽기 전용 또는 공유 파일이 있으면 편집 전체를 보류한다. Unity는 지원되는 SubShader를 순서대로 검사한다. [Unity UsePass](https://docs.unity.com/en-us/engine/6000.0/manual/materials-and-shaders/shaders/reference/sl-reference/sl-sub-shader-object/sl-use-pass)
@@ -206,11 +206,12 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
   | 꺼짐 | — | 그대로 |
   | 밀려남 | 켜졌지만 같은 그룹의 다른 키워드에 밀려 쓰이지 않는다 | 취소선 |
 
-  미리보기는 한 그룹에 하나만 켜므로(엔진 `profile/keyword-selection.ts`) 밀려남은 미리보기에서 생기지 않는다. 머티리얼의 `m_ValidKeywords`나 브리지가 준 값이 한 그룹에서 둘 이상을 켤 때만 생긴다. 그 키워드 위의 코드 액션 "충돌하는 키워드 끄기"가 미리보기에서 나머지를 끈다. 둘 이상 켜졌을 때 Unity가 어느 것을 쓰는지는 오라클 프로젝트로 확인한다(12 §4). 호버는 상태와 함께 값을 정한 곳(렌더링 환경, 머티리얼 이름, 미리보기)을 보인다(§8). 시맨틱 토큰으로는 모든 테마에서 굵게·밑줄을 보장할 수 없으므로 `unityShader/fileView`(03 §4)가 키워드 자리와 상태를 보내고 클라이언트가 데코레이션으로 그린다.
+  미리보기는 한 그룹에 하나만 켜므로(엔진 `profile/keyword-selection.ts`) 밀려남은 미리보기에서 생기지 않는다. 머티리얼의 `m_ValidKeywords`나 브리지가 준 값이 한 그룹에서 둘 이상을 켤 때만 생긴다. 그 키워드 위의 코드 액션 "충돌하는 키워드 끄기"가 미리보기에서 나머지를 끈다. 둘 이상 켜졌을 때 Unity는 `#pragma`에 먼저 적힌 것을 쓴다(12 D32). 호버는 상태와 함께 값을 정한 곳(렌더링 환경, 머티리얼 이름, 미리보기)을 보인다(§8). 시맨틱 토큰으로는 모든 테마에서 굵게·밑줄을 보장할 수 없으므로 `unityShader/fileView`(03 §4)가 키워드 자리와 그룹의 값을 보내고 클라이언트가 데코레이션으로 그린다.
 - **꺼진 갈래 힌트**: 지금 프로필에서 꺼진 `#if`, `#elif`, `#else` 줄 끝에 그 갈래를 켜는 키워드를 보인다: `◂ +_ADDITIONAL_LIGHTS`(`requiredKeywords`, 05 §3.3). 누르면 미리보기에서 켠다. 켜는 조합이 없으면(플랫폼 조건 등) 보이지 않는다. 기본은 프로젝트 파일에서만이다(`unityShader.inlayHints.inactiveBranches`: `project`, `all`, `off`). 패키지 파일에는 꺼진 `#if`가 수백 개라 소음이 된다. Rider의 Code Vision 힌트와 같은 일을 줄을 끼워 넣지 않고 한다.
-- **단축키**: Rider가 쓰는 동작은 VS Code에 같은 자리가 있다: 코드 액션(Rider의 Alt+Enter → Ctrl+.), 정의(F12), 참조(Shift+F12), 이름 바꾸기(F2), 호버 열기(Ctrl+K Ctrl+I). 확장은 두 명령에 단축키를 더한다. "키워드 고르기"는 Rider의 Variants 위젯에 해당하고, 지금 셰이더의 키워드 그룹과 옵션을 QuickPick 하나로 고른다. 다른 하나는 "미리보기 되돌리기"다. 셰이더 파일에서만 동작하게 한다(`when: editorLangId == shaderlab || editorLangId == hlsl`). 키 조합은 VS Code 기본 단축키와 겹치지 않는 것으로 4단계에서 정한다(12 §4).
+- **단축키**: Rider가 쓰는 동작은 VS Code에 같은 자리가 있다: 코드 액션(Rider의 Alt+Enter → Ctrl+.), 정의(F12), 참조(Shift+F12), 이름 바꾸기(F2), 호버 열기(Ctrl+K Ctrl+I). 확장은 두 명령에 단축키를 더한다. "키워드 고르기"는 Rider의 Variants 위젯에 해당하고, 지금 셰이더의 키워드 그룹과 옵션을 QuickPick 하나로 고른다. 다른 하나는 "미리보기 되돌리기"다. 셰이더 파일에서만 동작하게 한다(`when: editorLangId == shaderlab || editorLangId == hlsl`). 키는 `Ctrl+K K`와 `Ctrl+K Backspace`(macOS는 `Cmd`)다. VS Code 1.91(Windows)의 기본 단축키 목록에 없는 조합이다(D34).
 - **CodeLens**는 Pass 머리에만 둔다: `ForwardLit · UniversalForward · 변형 약 N개`(05 §3.1, §4.2).
-- 미리보기가 바뀌면 서버는 인레이 힌트와 CodeLens도 다시 그리게 한다(`workspace/inlayHint/refresh`, `workspace/codeLens/refresh`).
+- 힌트·코드 액션·호버·CodeLens는 확장이 VS Code 제공자로 만든다(D33). 미리보기가 바뀌어 새 `fileView`가 오면 확장이 힌트와 CodeLens를 다시 그린다.
+- 힌트의 명령은 VS Code에서 Ctrl+클릭으로 실행된다. 그냥 클릭은 커서를 옮긴다.
 
 ## 10. 비활성 구간 흐리게
 
@@ -225,8 +226,13 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 | 호출(문자열 인자) | 완성 | 검사 |
 |---|---|---|
 | `Shader.Find("` | 셰이더 이름(09 §2 셰이더 이름 표). 고르면 그 셰이더로 이동도 된다 | 없는 이름 |
-| `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 4단계에서 선언한 키워드와 전역·로컬 범위를 연결 | 확인된 문맥에서 누락된 키워드 |
-| `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | 4단계에서 Properties 이름 연결(07 §5) | 확인된 문맥에서 누락된 속성 |
+| `EnableKeyword("`, `DisableKeyword("`, `IsKeywordEnabled("`, `SetKeyword`, `new LocalKeyword(…, "` | 셰이더가 읽는 파일의 키워드. `Shader.EnableKeyword`처럼 전역 호출이면 전역 키워드만 | 확인된 셰이더에 없는 키워드(`CS_KEYWORD_NOT_FOUND`) |
+| `SetFloat("`, `SetColor("`, `SetVector("`, `SetTexture("`, `HasProperty("`, `Shader.PropertyToID("` | Properties 이름. 호출의 타입에 맞는 속성이 먼저 온다 | 확인된 셰이더에 없는 속성(`CS_PROPERTY_NOT_FOUND`) |
 
 - 스캐너는 `global::UnityEngine.Shader.Find`, `UnityEngine.Shader.Find`, 파일 수준에 `using UnityEngine`이 있는 `Shader.Find`의 직접 문자열 리터럴을 읽는다. 주석·문자열 속 예시, 연결·보간으로 만든 값, 별칭과 동적 호출은 범위 밖이다. 이름 변경은 `global::UnityEngine.Shader.Find`의 리터럴로 한정한다. 바꾸기 전이나 후의 이름을 가진 호출에서 수신자를 확정할 수 없으면 이름 변경 전체를 보류한다. 다른 형태의 C# 호출까지 편집하려면 C#의 실제 바인딩 정보가 필요하다.
+- 키워드·속성 호출은 파일이 수신자의 타입을 보여 줄 때만 읽는다. 변수의 선언이 모두 유니티의 `Material`, `MaterialPropertyBlock`, `Renderer` 등이어야 한다. 사용자 타입, 별칭, 람다 매개변수, 다른 파일의 필드, 동적 문자열은 읽지 않는다. 같은 이름의 타입을 프로젝트가 선언했고 그 파일에서 보이면 역시 읽지 않는다.
+- 셰이더는 머티리얼의 모든 값이 이 파일의 `new Material(Shader.Find("…"))`에서 올 때만 확정한다. 매개변수, `public`·`internal`·`protected`·`[SerializeField]` 필드, `ref`·`out`으로 넘긴 변수, `shader`를 바꾼 머티리얼은 확정하지 않는다. 확정하지 못하면 프로젝트 전체의 이름을 완성으로 보이고 검사는 하지 않는다.
+- 없는 이름은 `Fallback`·`UsePass`로 이어지는 셰이더까지 모두 읽었을 때만 경고한다. 매크로 include, 표면 셰이더, 중복된 셰이더 이름이 있으면 경고하지 않는다. Properties에 없어도 HLSL에 같은 이름이 있으면 경고하지 않는다. 머티리얼은 그런 변수도 설정할 수 있다.
+- C#의 키워드·속성 문자열은 편집하지 않는다. 속성 이름 변경은 C#이 그 이름을 쓰면 보류한다(§6).
+- `unityShader.csharp.enabled`를 끄면 C#의 완성과 검사가 모두 꺼진다. 정의로 이동과 참조는 남는다.
 - 에디터의 내장 셰이더와 Shader Graph가 생성하는 셰이더 이름은 현재 소스 이름 표의 범위 밖이다. 미해결 진단은 프로젝트의 색인된 ShaderLab 소스에서 찾지 못했다는 정보다. `Fallback Off`에는 이름 조회를 하지 않는다.

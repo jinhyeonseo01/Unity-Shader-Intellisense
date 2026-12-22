@@ -47,3 +47,37 @@ test("the installed extension renames the matching overload across an open heade
     await Promise.allSettled([header, closed].map((uri) => vscode.workspace.fs.delete(uri)));
   }
 });
+
+test("a material property is renamed with its variable, unless a script names it, and its quick fix applies", async () => {
+  await activateExtension();
+  const uri = projectFile("Assets", "Shaders", "PropertyLink.shader");
+  const script = projectFile("Assets", "PropertyLink.cs");
+  const text = [
+    'Shader "Test/PropertyLink" {', "Properties {", '_LinkTint ("Tint", Color) = (1,1,1,1)', '[Toggle(_LINK_GLOW)] _LinkGlow ("Glow", Float) = 0', "}", "SubShader { Pass {",
+    "HLSLPROGRAM", "#pragma vertex vert", "#pragma fragment frag", "float4 _LinkTint;", "float4 vert() : SV_POSITION { return 0; }",
+    "float4 frag() : SV_Target { return _LinkTint; }", "ENDHLSL", "} } }",
+  ].join("\n");
+  try {
+    await writeText(uri, text);
+    const document = await vscode.workspace.openTextDocument(uri);
+    await vscode.window.showTextDocument(document);
+    const undeclared = async () => vscode.languages.getDiagnostics(uri).find(({ code }) => code === "SL_TOGGLE_KEYWORD");
+    const found = await waitFor(undeclared, (d) => d !== undefined, "a toggle no pass declares is said");
+    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", uri, found!.range, vscode.CodeActionKind.QuickFix.value);
+    const fix = actions.find(({ edit, title }) => edit && title.includes("_LINK_GLOW"));
+    assert.ok(fix?.edit && await vscode.workspace.applyEdit(fix.edit));
+    await waitFor(undeclared, (d) => d === undefined, "the fix clears it");
+    assert.match(document.getText(), /#pragma shader_feature_local _LINK_GLOW\n/);
+    await document.save();
+
+    const outcome = () => vscode.commands.executeCommand<vscode.WorkspaceEdit | undefined>("vscode.executeDocumentRenameProvider",
+      uri, document.positionAt(document.getText().indexOf("_LinkTint") + 1), "_LinkColor")
+      .then((edit) => edit?.get(uri).length ?? 0, (error: unknown) => String(error));
+    await waitFor(outcome, (result) => result === 3, "the property, the variable and its use change together");
+    await writeText(script, 'class PropertyLink { void F(UnityEngine.Material m) { m.SetColor("_LinkTint", default); } }');
+    await waitFor(outcome, (result) => typeof result === "string" && result.includes("Assets/PropertyLink.cs"), "a script that names the property holds the rename");
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+    await Promise.allSettled([uri, script].map((file) => vscode.workspace.fs.delete(file)));
+  }
+});
