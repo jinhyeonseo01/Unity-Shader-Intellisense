@@ -66,9 +66,11 @@ export class ShaderProfiles {
 
   /** The layers a shader's keywords come from; without a shader, the project's environment. */
   layers(shader: string | null): KeywordLayers {
+    const material = this.material(shader);
     return {
       environment: this.environment(shader).tokens,
-      material: this.material(shader)?.keywords ?? [],
+      material: material?.keywords ?? [],
+      materialSelections: material?.slot.kind === "saved" ? material.slot.selections : [],
       selections: shader === null ? [] : this.preview.project(this.project.root).shaders[shader]?.keywords ?? [],
     };
   }
@@ -87,6 +89,7 @@ export class ShaderProfiles {
       const found = this.preview.foundMaterial(this.project.root, shader, slotKey(slot)) ?? PENDING;
       return { slot, ...found, origin: null, presets };
     }
+    if (slot.kind === "saved") return { slot, status: "resolved", path: null, keywords: slot.keywords, origin: null, presets };
     const preset = slot.kind === "preset" ? presetMaterial(this.project, shader, slot.id) : null;
     // A preset the shader has no more is as good as none.
     return { slot: preset ? slot : NEW_MATERIAL, status: "resolved", path: null, ...(preset ?? this.newMaterial(shader)), presets };

@@ -181,7 +181,7 @@ Requirements: VS Code 🚧 *minimum version*, and a supported Unity version (see
 
 ### Your project, your variants
 
-The status bar shows the project (Unity and URP versions) and the context: host shader › pass · platform · quality level. Code that does not compile in that context is dimmed, and its hover says which keywords turn it on. Inside a dimmed block, completion and hover keep working with a setup in which it compiles.
+The status bar shows the project (Unity and URP versions) and the context: the pass, and how many values you preview. A click opens the sidebar with the host shader, platform, quality level, material and keywords. Code that does not compile in that context is dimmed, and its hover says which keywords turn it on. Inside a dimmed block, completion and hover keep working with a setup in which it compiles.
 
 - **Keywords view**: starts from your project's settings; check a keyword to preview it without touching the project.
 - **Other variants on save**: the keyword combinations your materials use and a sample of single keywords are checked; an error that appears only there is reported with its condition, "only with `_NORMALMAP`".

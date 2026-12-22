@@ -1,7 +1,7 @@
 import { l10n } from "vscode";
 import type { IndexStatus } from "@clerin/shader-language-server/protocol";
 
-function label({ state, done, total }: IndexStatus): string {
+export function indexLabel({ state, done, total }: IndexStatus): string {
   switch (state) {
     case "indexing": return total === null ? l10n.t("Indexing shaders") : l10n.t("Indexing shaders {0}/{1}", done, total);
     case "recovering": return total === null ? l10n.t("Recovering shader index") : l10n.t("Recovering shader index {0}/{1}", done, total);
@@ -22,10 +22,10 @@ export function indexDisplay(statuses: Iterable<IndexStatus>, root?: string) {
   const icon = running ? (failed ? "$(warning) $(sync~spin)" : "$(sync~spin)") : failed ? "$(warning)" : "$(check)";
   const summary = running && visible.length > 1
     ? l10n.t("Indexing shaders in {0}/{1} projects", running, visible.length)
-    : label(failed ?? visible[0]);
+    : indexLabel(failed ?? visible[0]);
   const tooltip = visible.map((item) => {
     const count = !busy(item) && item.total !== null ? ` ${item.done}/${item.total}` : "";
-    return `${item.projectRoot} — ${label(item)}${count}`;
+    return `${item.projectRoot} — ${indexLabel(item)}${count}`;
   }).join("\n");
   return { text: `${icon} ${summary}`, tooltip, single: visible.length === 1 ? visible[0] : null };
 }

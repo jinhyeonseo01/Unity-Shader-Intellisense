@@ -78,6 +78,7 @@ test("a document's context names its shader and pass, the platform and the setti
     project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0" },
     shader: null,
     pass: null,
+    passLines: null,
     platform: { id: "d3d12", source: "editor-default" },
     rendering: { source: "preset", quality: "PC", pipelineAsset: null, notice: { reason: "binary", file: "ProjectSettings/QualitySettings.asset" } },
   });

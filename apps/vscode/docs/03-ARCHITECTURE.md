@@ -83,6 +83,7 @@ interface LanguageService {
 | `unityShader/projects` | 요청 | 인식한 Unity 프로젝트들: 루트, 에디터 버전, 에디터 경로, 해석한 패키지와 경로·읽기 전용 여부. e2e 시험은 명령 팔레트에 없는 명령 `unityShader.projects`로 묻는다 |
 | `unityShader/projectIndex` | 요청 | 절대 프로젝트 루트 하나의 현재 색인을 생성하거나 갱신해 파일 ID, 단위 수, 읽을 수 없었던 파일을 반환한다. VS Code 통합 시험은 같은 이름의 내부 명령으로 호출한다 |
 | `unityShader/context` | 요청 | 파일의 호스트·Pass와 후보, 환경·머티리얼·키워드별 기준값·적용값·출처·미확정 사유, 적용 중인 미리보기 수 |
+| `unityShader/environment` | 요청 | 렌더링 환경 폼에 그릴 항목과 기준값·적용값·미리보기 범위, 고를 수 있는 플랫폼과 품질 레벨 |
 | `unityShader/hostChoices` | 요청 | 헤더를 include하는 Pass 목록과 지금 쓰는 Pass |
 | `unityShader/previewChanged` | 알림 | 미리보기 전체 상태. 클라이언트가 저장했다가 초기화 때 돌려준다 |
 | `unityShader/setPreview` | 요청 | 미리보기 바꾸기(호스트 Pass, 플랫폼, 품질 레벨, 머티리얼, 키워드 켬·끔), 되돌리기(한 값, 이 셰이더, 작업 공간 전체) |
@@ -96,7 +97,7 @@ interface LanguageService {
 | `unityShader/projectMaterial` | 요청 | 승인된 프로젝트 색인에서 GUID와 선택적 객체 ID로 조회한 머티리얼·부모 체인과 해석 상태. 체인을 확인하면 유효 키워드 집합을, 아니면 미확정 이유를 준다. |
 | `unityShader/projectShaderMaterials` | 요청 | 프로젝트와 셰이더 파일 ID로 확인한 머티리얼 목록과 목록의 완전성. 두 조회 모두 현재 스냅숏이 없으면 `null`을 반환한다. |
 | `unityShader/indexStatus` | 알림 | 초기화 옵션 `indexStatus`를 켠 클라이언트에 프로젝트별 처리한 소스 수·전체 수와 상태(꺼짐·색인 중·준비됨·복구 중·실패)를 보낸다. 꺼짐은 작업 공간에서 제거한 프로젝트에도 적용한다. |
-| `unityShader/resourceUsage`(4e에서 화면에 연결) | 선택 요청 | 서버 전체와 프로젝트별 사용량을 구분한 읽기 전용 표본(10 §2.2). 측정 시각·대상 루트·색인 리비전·바이트 단위 사용량과 한도·측정값 또는 추정값 여부·파일 수·재사용 단위 수를 반환한다. 알 수 없는 수치는 `null`로 구별한다. |
+| `unityShader/resourceUsage` | 선택 요청 | 서버 전체와 프로젝트별 사용량을 구분한 읽기 전용 표본(10 §2.2). 측정 시각·대상 루트·색인 리비전·바이트 단위 사용량과 한도·측정값 또는 추정값 여부·파일 수·재사용 단위 수를 반환한다. 알 수 없는 수치는 `null`로 구별한다. |
 | `unityShader/searchScope` | 알림 | 표준 `textDocument/references`와 `workspace/symbol` 결과가 확인한 범위. VS Code는 일부 범위만 확인한 경우 상태 표시줄로 알린다(09 §5) |
 | `unityShader/debugDump` | 요청 | 파일 하나의 분석 상태를 텍스트로: 프로젝트와 패키지 해석, 호스트와 프로필(주입 define, 키워드), include 해석 결과와 경로, 파스 트리 요약. 확장은 개발자 명령 "Unity Shader: 분석 상태 보기"로 제목 없는 문서에 연다. 버그 보고에 붙인다(shader-validator의 `debug/dumpAst`, `debug/dumpDependency`에 해당) |
 | `unityShader/serverStatus` | 요청 | 서버가 가진 열린 문서와 문서마다 마지막으로 받은 버전. 문서 동기화 e2e 시험이 쓴다. 확장은 명령 팔레트에 없는 명령 `unityShader.serverStatus`로 묻는다 |

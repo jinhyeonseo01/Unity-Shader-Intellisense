@@ -26,6 +26,7 @@ import {
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
+  ENVIRONMENT_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
   HOST_CHOICES_REQUEST,
@@ -43,6 +44,8 @@ import {
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type EnvironmentForm,
+  type EnvironmentParams,
   type HostChoices,
   type HostChoicesParams,
   type IndexStatus,
@@ -501,6 +504,9 @@ connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Pro
     return context && current() ? shaderContext(context, line, current) : null;
   });
 });
+
+connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: EnvironmentParams): Promise<EnvironmentForm | null> =>
+  (await currentAnalyses()).environmentForm(projectRoot, shader));
 
 connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => {
   const generation = analysisGeneration;

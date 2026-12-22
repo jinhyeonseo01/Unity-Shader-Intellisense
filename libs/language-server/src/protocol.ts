@@ -93,6 +93,8 @@ export type ShaderContext = {
   shader: string | null;
   /** The pass of that shader, as the pass list labels it; null when it has no program pass. */
   pass: string | null;
+  /** The first and last line (0-based) of that pass when the document is the shader itself. */
+  passLines: [number, number] | null;
   /**
    * How a header's host was picked: by the server, by the user, or by the
    * server because the pass the user chose no longer includes the header.
@@ -137,6 +139,11 @@ export type MaterialSlot =
   | { kind: "new" }
   /** A usual setting of a URP shader's inspector. */
   | { kind: "preset"; id: UrpPresetId }
+  /**
+   * Choices the user saved under a name, which the client keeps: the keywords
+   * of the material they were made over and the groups previewed on it.
+   */
+  | { kind: "saved"; id: string; name: string; keywords: string[]; selections: KeywordSelection[] }
   /** A material of the project. `name` tells the user which one is gone. */
   | { kind: "project"; guid: string; fileId: string; name: string };
 export type MaterialContext = {
@@ -217,6 +224,30 @@ export type PreviewNotification = { revision: number; state: PreviewState; dropp
 /** A chosen material that went away or now uses another shader; the shader is back to a new material. */
 export type DroppedMaterial = { projectRoot: string; shader: string; name: string; reason: "missing" | "otherShader" };
 
+/**
+ * Request: the environment of a shader, or with null of the whole project, as
+ * a form shows it: every value it can preview, with the choices. Null for a
+ * project the server does not have.
+ */
+export const ENVIRONMENT_REQUEST = "unityShader/environment";
+export type EnvironmentParams = { projectRoot: string; shader: string | null };
+export type EnvironmentForm = {
+  revision: number;
+  platforms: readonly string[];
+  /** By name; empty for a project without quality settings. */
+  qualityLevels: string[];
+  platform: EnvironmentValue;
+  quality: EnvironmentValue;
+  /** Empty for a project without URP. A field that means nothing under the applied values is left out. */
+  sections: EnvironmentFormSection[];
+};
+/** The value without the preview and with it; `scope` is where it is previewed, null where it is not. */
+export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null };
+/** Titles and labels are Unity's. Those of the scene assumptions, which Unity has no name for, are null: the client names them by `id` and `key`. */
+export type EnvironmentFormSection = { id: string; title: string | null; fields: EnvironmentFormField[] };
+/** `options`: value and label of each choice; null for a switch. */
+export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null };
+
 /** Request: the passes that include a header, for the user to pick its host. Empty for a file that is not hosted. */
 export const HOST_CHOICES_REQUEST = "unityShader/hostChoices";
 export type HostChoicesParams = { uri: string };
@@ -286,6 +317,8 @@ export type IndexProgress = {
 /** The project owner publishes terminal states. Off also withdraws a removed root. */
 export type IndexStatus = ProjectIndexParams & Omit<IndexProgress, "state"> & {
   state: IndexProgress["state"] | "off" | "ready" | "failed";
+  /** Why it failed, when that is known. */
+  error?: string;
 };
 
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";

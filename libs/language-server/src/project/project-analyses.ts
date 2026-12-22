@@ -9,7 +9,8 @@ import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin
 import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
-import type { DocumentAnalysis, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
+import type { DocumentAnalysis, EnvironmentForm, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
+import { environmentForm } from "./environment-form";
 import { PreviewStore, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
 import { ShaderProfiles, type FindMaterial } from "./shader-profiles";
@@ -95,7 +96,7 @@ export class ProjectAnalyses<T = unknown> {
         if (!state.ready || !state.status) continue;
         state.ready.cancel.abort();
         state.ready = undefined;
-        this.indexStatus(state, { ...state.status, state: "failed" });
+        this.indexStatus(state, { ...state.status, state: "failed", error: error.message });
       }
       indexing.error?.(error.message);
     };
@@ -466,6 +467,11 @@ export class ProjectAnalyses<T = unknown> {
     return project ? await project.profiles.findMaterial(shader, slot, this.finder(project)) || null : null;
   }
 
+  environmentForm(root: string, shader: string | null): EnvironmentForm | null {
+    const project = this.projectAtRoot(root);
+    return project ? environmentForm(project.project, project.profiles, shader, this.preview.revision) : null;
+  }
+
   // The materials a preview names are files of the project: a new index can
   // have changed, moved or lost them.
   private async refreshMaterials(project: Project): Promise<void> {
@@ -540,7 +546,7 @@ export class ProjectAnalyses<T = unknown> {
       return index;
     }, (error: unknown) => {
       if (!valid() || !state.status) return null;
-      if (!state.ready) this.indexStatus(state, { ...state.status, state: "failed" });
+      if (!state.ready) this.indexStatus(state, { ...state.status, state: "failed", error: error instanceof Error ? error.message : String(error) });
       throw error;
     }).finally(() => {
       if (state.active?.cancel === cancel) state.active = undefined;

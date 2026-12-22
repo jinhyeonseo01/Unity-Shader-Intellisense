@@ -749,7 +749,7 @@ test("language service: a .shader document is its own analysis host", async () =
   ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
   ls.setDocument(SHADER_ID, SHADER, 1);
   assert.deepEqual(await ls.analysisHost(SHADER_ID, noProfile), {
-    indexShader: SHADER_ID, shader: SHADER_ID, choices: [{ subShader: 0, pass: 0, passName: "Forward", label: "Forward" }],
+    indexShader: SHADER_ID, shader: SHADER_ID, choices: [{ subShader: 0, pass: 0, passName: "Forward", label: "Forward", lines: [5, 12] }],
     auto: { subShader: 0, pass: 0 }, active: { subShader: 0, pass: 0 },
   });
   // A workspace header is analyzed alone, in no host pass.
@@ -767,8 +767,8 @@ test("language service: a line of a .shader answers in the pass whose program ho
   const { service: ls } = service();
   ls.setDocument(SHADER_ID, TWO_PASSES, 1);
   ls.setDocument(LIB_ID, "float x;", 1);
-  const shadow = { subShader: 0, pass: 0, passName: "ShadowCaster", label: "ShadowCaster" };
-  const lit = { subShader: 0, pass: 1, passName: "Lit", label: "Lit (UniversalForward)" };
+  const shadow = { subShader: 0, pass: 0, passName: "ShadowCaster", label: "ShadowCaster", lines: [8, 14] };
+  const lit = { subShader: 0, pass: 1, passName: "Lit", label: "Lit (UniversalForward)", lines: [15, 22] };
   assert.deepEqual(await ls.passAt(SHADER_ID, 12, noProfile), shadow);
   assert.deepEqual(await ls.passAt(SHADER_ID, 20, noProfile), lit);
   // Shared code and lines outside any program show as the Forward pass unless the profile picks another.

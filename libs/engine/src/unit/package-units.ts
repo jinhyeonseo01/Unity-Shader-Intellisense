@@ -271,7 +271,8 @@ export function lineOwner(file: SourceFile, line: number, view: PassId | null): 
 }
 
 /** A pass of a .shader its shared code can show as, as the pass selector lists it. */
-export type ViewPassChoice = PassId & { passName: string | null; label: string };
+/** `lines`: the first and last line of the pass block (1-based). */
+export type ViewPassChoice = PassId & { passName: string | null; label: string; lines: [number, number] };
 
 /**
  * The passes of a .shader its shared code can show as (those with a
@@ -282,8 +283,9 @@ export function shaderViewPass(file: SourceFile, view: PassId | null): { choices
   const structure = parseShaderLab(file);
   const outline = new Map(shaderStructureOutline(file, structure).map((row) => [row.symbolId, row]));
   const choices: ViewPassChoice[] = structure.subShaders.flatMap((sub) => sub.passes.filter((pass) => pass.program).map((pass) => {
-    const name = outline.get(`${file.fileId}#pass:${sub.index}.${pass.index}`)?.name ?? pass.name ?? `Pass ${pass.index}`;
-    return { subShader: sub.index, pass: pass.index, passName: pass.name, label: passListLabel({ name, lightMode: pass.lightMode, subShader: sub.index }, structure.subShaders.length) };
+    const row = outline.get(`${file.fileId}#pass:${sub.index}.${pass.index}`);
+    const name = row?.name ?? pass.name ?? `Pass ${pass.index}`;
+    return { lines: [pass.line, row?.end.line ?? pass.line], subShader: sub.index, pass: pass.index, passName: pass.name, label: passListLabel({ name, lightMode: pass.lightMode, subShader: sub.index }, structure.subShaders.length) };
   }));
   return { choices, auto: defaultViewPass(structure), active: viewPassOf(structure, view) };
 }

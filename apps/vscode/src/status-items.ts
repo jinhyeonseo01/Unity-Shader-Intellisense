@@ -1,14 +1,14 @@
-// Items about the active shader file. The context item, in the status
-// bar, says where the file is analyzed: shader › pass · platform · quality
-// level, and in its tooltip where each of them comes from. The project item,
-// among the language status items (`{}` beside the language name, where the
-// user can pin it), gives the project's Unity and URP versions and turns into
-// a warning when the server could not read its settings or find its editor.
-import * as path from "node:path";
-import { CancellationTokenSource, l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, workspace, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
-import type { LanguageClient } from "vscode-languageclient/node";
+// Items about the active shader file. The context item, in the status bar,
+// says which pass it is analyzed in and how much is previewed, and in its
+// tooltip under what; a click opens the sidebar's context view. The project
+// item, among the language status items (`{}` beside the language name, where
+// the user can pin it), gives the project's Unity and URP versions and turns
+// into a warning when the server could not read its settings or find its editor.
+import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
+import type { IndexStatus, SearchScope, ShaderContext } from "@clerin/shader-language-server/protocol";
 import { indexDisplay } from "./index-status";
-import { CONTEXT_REQUEST, type ContextParams, type IndexStatus, type SearchScope, type ShaderContext } from "@clerin/shader-language-server/protocol";
+import { fileName, materialName, materialOrigin, platformSource, projectName, projectWarnings, qualitySource, qualityText } from "./labels";
+import type { ContextModel } from "./shader-context";
 
 /** What the items show, for the e2e tests: they ask through a command. */
 export type ShownStatus = {
@@ -19,67 +19,26 @@ export type ShownStatus = {
   search: SearchScope | null;
 };
 
-const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
-
 export class StatusItems implements Disposable {
-  private readonly client: LanguageClient;
-  // The documents the server answers for.
-  private readonly selector: DocumentSelector;
+  private readonly model: ContextModel;
   private readonly context = window.createStatusBarItem("unityShader.context", StatusBarAlignment.Right, 100);
   private readonly index = window.createStatusBarItem("unityShader.index", StatusBarAlignment.Right, 99);
-  private readonly indexStatuses = new Map<string, IndexStatus>();
   private displayedIndex: ReturnType<typeof indexDisplay> = null;
   private readonly project: LanguageStatusItem;
-  private readonly subscriptions: Disposable[];
-  // Answers can come back out of order: only the last request's is shown.
-  private asked = 0;
-  private askedLine = -1;
-  private askedUri: string | undefined;
-  private request: CancellationTokenSource | undefined;
-  private shownContext: ShaderContext | null = null;
+  private readonly subscription: Disposable;
   private contextShown = false;
   private search: SearchScope | null = null;
   private searchMessage?: Disposable;
 
-  constructor(client: LanguageClient, selector: DocumentSelector) {
-    this.client = client;
-    this.selector = selector;
+  constructor(model: ContextModel, selector: DocumentSelector) {
+    this.model = model;
     this.project = languages.createLanguageStatusItem("unityShader.project", selector);
     this.context.name = l10n.t("Unity Shader Context");
+    this.context.command = "unityShader.context.focus";
     this.index.name = l10n.t("Unity Shader Index");
+    this.index.command = "unityShader.resources.focus";
     this.project.name = l10n.t("Unity Project");
-    this.subscriptions = [
-      window.onDidChangeActiveTextEditor(() => this.refresh()),
-      // Pass selection and inactive code both depend on the cursor's line.
-      window.onDidChangeTextEditorSelection(({ textEditor }) => {
-        if (textEditor === window.activeTextEditor && textEditor.selection.active.line !== this.askedLine) {
-          this.refresh();
-        }
-      }),
-      workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
-        if (!contentChanges.length || document !== window.activeTextEditor?.document) return;
-        this.asked++;
-        this.stopRequest();
-        this.clearCursorProfile();
-      }),
-    ];
-  }
-
-  /** The server analyzed the document at `uri` again: its host, the project or its settings may have changed. */
-  viewed(uri: string, version: number): void {
-    const document = window.activeTextEditor?.document;
-    if (document?.uri.toString() === uri && document.version === version) this.refresh();
-  }
-
-  indexed(status: IndexStatus): void {
-    if (status.state === "off") this.indexStatuses.delete(status.projectRoot);
-    else this.indexStatuses.set(status.projectRoot, status);
-    this.showIndex();
-  }
-
-  clearIndexes(): void {
-    this.indexStatuses.clear();
-    this.showIndex();
+    this.subscription = model.onDidChange(() => this.show());
   }
 
   searched(scope: SearchScope): void {
@@ -92,39 +51,6 @@ export class StatusItems implements Disposable {
       : scope.total === null ? l10n.t("References checked in the current shader unit only.")
         : l10n.t("Project references checked in {0}/{1} units. Results may be incomplete.", scope.checked, scope.total);
     this.searchMessage = window.setStatusBarMessage(text, 8_000);
-  }
-
-  /** Asks the server for the active file's context and shows it. */
-  refresh(): void {
-    const editor = window.activeTextEditor;
-    this.stopRequest();
-    if (!editor || !languages.match(this.selector, editor.document)) {
-      this.asked++;
-      this.askedUri = undefined;
-      this.showContext(null);
-      return;
-    }
-    const ask = ++this.asked;
-    this.askedLine = editor.selection.active.line;
-    const params: ContextParams = { uri: editor.document.uri.toString(), line: this.askedLine };
-    if (params.uri !== this.askedUri) this.showContext(null);
-    else this.clearCursorProfile();
-    this.askedUri = params.uri;
-    const request = new CancellationTokenSource();
-    this.request = request;
-    const finish = () => {
-      if (this.request !== request) return;
-      this.request = undefined;
-      request.dispose();
-    };
-    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params, request.token).then(
-      (answer) => {
-        finish();
-        if (ask === this.asked) this.show(answer);
-      },
-      // The server stopped or is restarting; the next view it sends asks again.
-      finish,
-    );
   }
 
   shown(): ShownStatus {
@@ -142,84 +68,59 @@ export class StatusItems implements Disposable {
   }
 
   dispose(): void {
-    this.asked++;
-    this.stopRequest();
-    this.subscriptions.forEach((subscription) => subscription.dispose());
+    this.subscription.dispose();
     this.context.dispose();
     this.index.dispose();
     this.searchMessage?.dispose();
     this.project.dispose();
   }
 
-  private stopRequest(): void {
-    const request = this.request;
-    this.request = undefined;
-    request?.cancel();
-    request?.dispose();
-  }
-
-  private clearCursorProfile(): void {
-    if (this.shownContext?.cursorKeywords?.length) this.showContext({ ...this.shownContext, cursorKeywords: [] });
-  }
-
-  private show(answer: ShaderContext | null): void {
+  private show(): void {
+    const { active: answer, state } = this.model;
     this.showContext(answer);
+    this.showIndex();
     if (!answer) {
+      if (state !== "outside") return;
       this.project.text = l10n.t("Not in a Unity project");
       this.project.detail = "";
       this.project.severity = LanguageStatusSeverity.Information;
       return;
     }
     const { root, editorVersion, editorFound, urpVersion } = answer.project;
-    const { notice } = answer.rendering;
-    const warnings: string[] = [];
-    if (notice?.reason === "binary") warnings.push(l10n.t("{0} is not text: set Asset Serialization to Force Text", notice.file));
-    if (notice?.reason === "missing") warnings.push(l10n.t("{0} names an asset that is not there", notice.file));
-    if (editorVersion && !editorFound) warnings.push(l10n.t("Unity {0} not found: set unityShader.editorPath", editorVersion));
+    const warnings = projectWarnings(editorVersion, editorFound, answer.rendering.notice);
     this.project.text = [editorVersion ? `Unity ${editorVersion}` : "Unity", urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
-    this.project.detail = warnings.length > 0 ? warnings.join("; ") : path.basename(root);
+    this.project.detail = warnings.length > 0 ? warnings.join("; ") : projectName(root);
     this.project.severity = warnings.length > 0 ? LanguageStatusSeverity.Warning : LanguageStatusSeverity.Information;
   }
 
   private showContext(answer: ShaderContext | null): void {
-    this.shownContext = answer;
-    this.showIndex();
     this.contextShown = answer !== null;
     if (!answer) {
       this.context.hide();
       return;
     }
-    const { shader, pass, platform, rendering, cursorKeywords } = answer;
-    const ownShader = shader !== null && window.activeTextEditor?.document.languageId === "shaderlab";
-    const host = shader === null ? l10n.t("No host shader") : [fileName(shader), pass].filter(Boolean).join(" › ");
-    const quality = rendering.source === "preset" ? l10n.t("URP template") : rendering.quality;
+    const { shader, pass, platform, material, changes, cursorKeywords, file } = answer;
+    const ownShader = shader === file;
     const cursor = cursorKeywords?.length ? l10n.t("Cursor profile {0}", cursorKeywords.map((keyword) => `+${keyword}`).join(" ")) : null;
-    this.context.text = [host, platform.id, quality, cursor].filter(Boolean).join(" · ");
+    const previewed = changes > 0 ? l10n.t("Preview {0}", changes) : null;
+    this.context.text = [shader === null ? l10n.t("No host shader") : pass ?? fileName(shader), previewed, cursor].filter(Boolean).join(" · ");
     // Plain text: values are file names and pass names, which Markdown could misread.
     this.context.tooltip = [
       shader === null
         ? l10n.t("No shader pass includes this file in the current context. It is analyzed alone.")
         : ownShader ? l10n.t("Shader: {0}", shader) : l10n.t("Shader: {0} (the shader that includes this file)", shader),
       pass && (ownShader ? l10n.t("Pass: {0} (at the cursor)", pass) : l10n.t("Pass: {0}", pass)),
+      l10n.t("Platform: {0}, {1}", platform.id, platformSource(answer)),
+      l10n.t("Quality level: {0}, {1}", qualityText(answer), qualitySource(answer)),
+      material && l10n.t("Material: {0}, {1}", materialName(material), materialOrigin(material)),
+      previewed && l10n.t("Preview: {0} changes over the project's values", changes),
       cursor,
-      platform.source === "setting"
-        ? l10n.t("Platform: {0}, set in unityShader.platform", platform.id)
-        : platform.source === "player-settings"
-          ? l10n.t("Platform: {0}, the editor's graphics API in the project's Player settings", platform.id)
-          : l10n.t("Platform: {0}, the graphics API the editor picks itself (Auto Graphics API)", platform.id),
-      rendering.source === "preset" && rendering.notice
-        ? l10n.t("Settings: URP's PC template, because {0} could not be read", rendering.notice.file)
-        : rendering.quality === null
-          ? l10n.t("Settings: none, the project does not use URP")
-          : rendering.pipelineAsset
-            ? l10n.t("Quality level: {0}, the editor's, with {1}", rendering.quality, rendering.pipelineAsset)
-            : l10n.t("Quality level: {0}, the editor's, without URP", rendering.quality),
     ].filter(Boolean).join("\n");
     this.context.show();
   }
 
   private showIndex(): void {
-    const display = indexDisplay(this.indexStatuses.values(), this.shownContext?.project.root);
+    const display = indexDisplay(this.model.indexes.values(), this.model.active?.project.root);
     this.displayedIndex = display;
     if (!display) {
       this.index.hide();

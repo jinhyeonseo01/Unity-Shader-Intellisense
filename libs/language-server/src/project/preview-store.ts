@@ -38,6 +38,12 @@ function materialOf(value: unknown): MaterialSlot | null {
     const id = URP_PRESET_IDS.find((known) => known === value.id);
     return id && id !== "default" ? { kind: "preset", id } : null;
   }
+  if (value.kind === "saved") {
+    const { id, name, keywords, selections } = value;
+    if (typeof id !== "string" || typeof name !== "string" || !Array.isArray(keywords) || !keywords.every(isName) || !Array.isArray(selections)) return null;
+    const picks = selections.map(selectionOf);
+    return picks.every((pick) => pick !== null) ? { kind: "saved", id, name, keywords: [...keywords], selections: picks.reduce(withSelection, []) } : null;
+  }
   if (value.kind !== "project" || typeof value.name !== "string" || !isUnityFileId(value.fileId)) return null;
   const guid = unityGuid(value.guid);
   return guid ? { kind: "project", guid, fileId: value.fileId, name: value.name } : null;

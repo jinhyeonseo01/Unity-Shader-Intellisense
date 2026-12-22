@@ -23,6 +23,7 @@ const EXPECTED_FILES = [
   "dist/server.js",
   "dist/syntaxes/hlsl.tmLanguage.json",
   "dist/syntaxes/shaderlab.tmLanguage.json",
+  "media/view-container.svg",
   "package.json",
   "package.nls.json",
   ...LOCALES.map((locale) => `package.nls.${locale}.json`),

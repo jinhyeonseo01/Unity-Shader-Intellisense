@@ -279,6 +279,25 @@ test("a preset turns on what Unity's inspector sets, and only for a shader that 
   assert.ok(!preview.apply({ kind: "material", projectRoot: project.root, shader: lit, material: { kind: "preset", id: "gone" as "normalMap" } }));
 });
 
+test("choices saved under a name are the shader's base, over which a preview starts empty", async (t) => {
+  const project = testProject(t, FILES);
+  const { preview, open, context, analyses } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  const material = { kind: "saved" as const, id: "1", name: "Mine", keywords: ["_NORMAL"], selections: [detail("_DETAIL_HIGH")] };
+  assert.ok(await analyses.findMaterial(project.root, shader, material));
+  assert.ok(preview.apply({ kind: "material", projectRoot: project.root, shader, material }));
+  const shown = await context(uri, 2);
+  assert.deepEqual([shown.material?.slot, shown.changes, shown.passLines], [material, 0, [0, 9]]);
+  assert.deepEqual(shown.keywords.map(({ base }) => [base.value, base.source]), [["_DETAIL_HIGH", "material"], ["_NORMAL", "material"]]);
+  assert.ok(!preview.apply({ kind: "material", projectRoot: project.root, shader, material: { ...material, selections: [{ options: ["_A"], value: "_B" }] } }));
+  const restored = new PreviewStore(process.platform);
+  restored.restore(JSON.parse(JSON.stringify(preview.state())));
+  assert.deepEqual(restored.state(), preview.state());
+  // A project without URP has a platform to choose and no settings.
+  const form = analyses.environmentForm(project.root, shader)!;
+  assert.deepEqual([form.sections, form.platform.applied], [[], shown.platform.id]);
+});
+
 test("a chosen material gives its keywords, follows its file and is dropped with it", async (t) => {
   const guid = "a".repeat(32);
   const material = (keyword: string) => ["%YAML 1.1", "--- !u!21 &2100000", "Material:", "  m_Name: Sample",
@@ -340,6 +359,14 @@ test("the previewed environment replaces single values of the project's, for one
     { key: "settings.ssao", base: true, applied: false, scope: "project" },
   ]);
   assert.deepEqual([shown.changes, shown.platform], [2, { id: "metal-ios", source: "preview" }]);
+  const form = analyses.environmentForm(root, shader)!;
+  const field = (key: string) => form.sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key);
+  assert.deepEqual([form.platform, form.quality.scope], [{ key: "platform", base: "d3d12", applied: "metal-ios", scope: "shader" }, null]);
+  assert.deepEqual(field("settings.ssao"), { key: "settings.ssao", base: true, applied: false, scope: "project", label: "Screen Space Ambient Occlusion", options: null });
+  // It would say nothing while the occlusion is off.
+  assert.equal(field("settings.ssaoAfterOpaque"), undefined);
+  assert.deepEqual(field("settings.cascadeCount")?.options?.[1], [2, "2"]);
+  assert.ok(field("scene.fog") && form.qualityLevels.includes("Deferred") && form.platforms.includes("metal-ios"));
   // Another level brings its own settings; those previewed stay over them.
   assert.ok(set(null, { quality: "Deferred" }));
   assert.equal((await context(uri)).rendering.quality, "Deferred");

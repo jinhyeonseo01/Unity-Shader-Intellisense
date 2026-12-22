@@ -22,21 +22,22 @@ test("the status items follow the active file and the pass at the cursor, and wa
   const cursorAt = (line: number) => (shader.selection = new vscode.Selection(line, 0, line, 0));
 
   cursorAt(lineOf("return 0;"));
-  let status = await waitFor(shown, (s) => s.context?.text === `Features.shader › ShadowCaster · ${editorPlatform}`, "the context names the pass at the cursor");
+  let status = await waitFor(shown, (s) => s.context?.text === "ShadowCaster", "the context names the pass at the cursor");
   assert.equal(status.project.text, "Unity 6000.7.0f1");
   cursorAt(lineOf("struct Surface"));
-  status = await waitFor(shown, (s) => s.context?.text === `Features.shader › ForwardLit · ${editorPlatform}`, "the context follows the cursor into another pass");
+  status = await waitFor(shown, (s) => s.context?.text === "ForwardLit", "the context follows the cursor into another pass");
   assert.deepEqual(status.context?.tooltip.split("\n"), [
     "Shader: Assets/Shaders/Features.shader",
     "Pass: ForwardLit (at the cursor)",
     `Platform: ${editorPlatform}, the graphics API the editor picks itself (Auto Graphics API)`,
-    "Settings: none, the project does not use URP",
+    "Quality level: None, the project does not use URP",
+    "Material: New material, from the drawers in Properties",
   ]);
 
   // The header is analyzed in the pass the index's rule picks in the open shader.
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(featuresHeader()));
   status = await waitFor(shown, (s) => s.context?.tooltip.startsWith("Shader: Assets/Shaders/Features.shader (the shader that includes this file)") === true, "the context follows the active editor");
-  assert.equal(status.context?.text, `Features.shader › ForwardLit · ${editorPlatform}`);
+  assert.equal(status.context?.text, "ForwardLit");
 
   const quality = projectFile("ProjectSettings", "QualitySettings.asset");
   const notText = "ProjectSettings/QualitySettings.asset is not text: set Asset Serialization to Force Text";
@@ -61,11 +62,12 @@ test("a header follows ranked closed shader hosts and refreshes diagnostics afte
     [`Shader "Test/${pass}" { SubShader { Pass { Name "${pass}"`, "HLSLPROGRAM", body, "ENDHLSL", "} } }"].join("\n");
   const original = shader("ForwardHost", `#define HOST_SCALE 1\n${include}`);
   const headerStatus = async () => ({
-    context: (await shown()).context?.text,
+    context: (await shown()).context,
     unresolved: vscode.languages.getDiagnostics(header).some((diagnostic) => diagnostic.code === "HLSL_UNRESOLVED"),
   });
   const verify = (text: string, unresolved: boolean) => waitFor(headerStatus,
-    (status) => status.context === `${text} · ${editorPlatform}` && status.unresolved === unresolved,
+    ({ context, unresolved: found }) => found === unresolved && context !== null
+      && [context.tooltip.split("\n")[0].replace(/^Shader: .*\/| \(.*$/g, ""), context.text].join(" › ").endsWith(text),
     `the header names ${text} and its diagnostics follow that pass`);
   try {
     await writeText(header, "float HostValue() { return HOST_SCALE; }\n");
@@ -100,10 +102,10 @@ test("the platform is the one unityShader.platform names, any the engine measure
   const settings = () => vscode.workspace.getConfiguration("unityShader");
   try {
     await settings().update("platform", "vulkan-android", vscode.ConfigurationTarget.Workspace);
-    const status = await waitFor(shown, (s) => s.context?.text.endsWith(" · vulkan-android") === true, "the context takes the platform of the setting");
+    const status = await waitFor(shown, (s) => s.context?.tooltip.includes("Platform: vulkan-android") === true, "the context takes the platform of the setting");
     assert.ok(status.context?.tooltip.split("\n").includes("Platform: vulkan-android, set in unityShader.platform"));
   } finally {
     await settings().update("platform", undefined, vscode.ConfigurationTarget.Workspace);
   }
-  await waitFor(shown, (s) => s.context?.text.endsWith(` · ${editorPlatform}`) === true, "the context goes back to the editor's platform");
+  await waitFor(shown, (s) => s.context?.tooltip.includes(`Platform: ${editorPlatform}`) === true, "the context goes back to the editor's platform");
 });

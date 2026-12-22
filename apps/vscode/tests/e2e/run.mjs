@@ -2,8 +2,11 @@
 // source folder: it installs the VSIX into a fresh profile of the oldest VS Code
 // the extension supports, as a user would, and runs dist/tests/e2e.js there
 // with a copy of the fixture project open, which the tests may change. A file
-// the VSIX lacks fails the tests here.
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+// the VSIX lacks fails the tests here. Two more windows then check what one
+// leaves for the next (reopened.test.ts).
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,9 +19,66 @@ const vsix = path.join(appDir, "out", `${manifest.name}-${manifest.version}.vsix
 const version = manifest.engines.vscode.replace(/^\^/, "");
 // VS Code builds are downloaded once and kept here.
 const cachePath = path.join(appDir, ".vscode-test");
+const PLAIN_WINDOW_LIMIT_MS = 90_000;
 
 // On Windows the VS Code CLI runs through a shell, which splits unquoted paths at spaces.
 const cliPath = (value) => (process.platform === "win32" && /\s/.test(value) ? `"${value}"` : value);
+
+/**
+ * Runs the tests of reopened.test.ts in a window that keeps its state. VS Code
+ * keeps all storage in memory while it runs a tests path, so here a small
+ * extension of its own runs them, writes what they print and quits.
+ */
+async function runPlainWindow(executable, args, name) {
+  const driver = path.join(profile, "driver");
+  const log = path.join(profile, `${name}.log`);
+  mkdirSync(driver, { recursive: true });
+  writeFileSync(path.join(driver, "package.json"), JSON.stringify({
+    name: "e2e-driver", publisher: "test", version: "0.0.1", engines: manifest.engines, main: "./main.js", activationEvents: ["onStartupFinished"],
+  }));
+  writeFileSync(path.join(driver, "main.js"), `
+    const { appendFileSync } = require("node:fs");
+    const print = (...values) => appendFileSync(${JSON.stringify(log)}, values.join(" ") + "\\n");
+    exports.activate = () => {
+      // The methods of VS Code's own console cannot be replaced one by one.
+      globalThis.console = { ...console, log: print, error: print };
+      require(${JSON.stringify(path.join(appDir, "dist", "tests", "e2e-reopened.js"))}).run()
+        .then(() => print("[e2e] window passed"), (error) => print(error.stack))
+        .then(() => require("vscode").commands.executeCommand("workbench.action.quit"));
+    };
+  `);
+  const window = spawn(executable, [...args, `--extensionDevelopmentPath=${driver}`],
+    { env: { ...process.env, UNITY_SHADER_E2E_WINDOW: name }, stdio: "ignore" });
+  const timer = setTimeout(() => window.kill(), PLAIN_WINDOW_LIMIT_MS);
+  await new Promise((resolve, reject) => window.once("exit", resolve).once("error", reject));
+  clearTimeout(timer);
+  const printed = existsSync(log) ? readFileSync(log, "utf8") : "";
+  console.log(printed);
+  if (!printed.includes("[e2e] window passed")) throw new Error(`The ${name} window's tests failed or did not end`);
+}
+
+// Between the windows the project gets URP with its settings and loses the
+// material the first one chose. Each asset gets a .meta, as Unity would write:
+// only then can the index tell that a material is gone.
+function changeWhileClosed() {
+  const settings = fileURLToPath(new URL("../../../../libs/language-server/tests/fixtures/urp-settings", import.meta.url));
+  cpSync(path.join(settings, "Assets"), path.join(project, "Assets"), { recursive: true });
+  for (const name of ["GraphicsSettings.asset", "QualitySettings.asset"]) {
+    cpSync(path.join(settings, "ProjectSettings", name), path.join(project, "ProjectSettings", name));
+  }
+  const lockFile = path.join(project, "Packages", "packages-lock.json");
+  const lock = JSON.parse(readFileSync(lockFile, "utf8"));
+  lock.dependencies["com.unity.render-pipelines.universal"] = { version: "17.7.0", depth: 0, source: "builtin", dependencies: {} };
+  writeFileSync(lockFile, JSON.stringify(lock, null, 2));
+  for (const name of ["Rock.mat", "Rock.mat.meta"]) rmSync(path.join(project, "Assets", "Sidebar", name));
+  for (const folder of ["Assets", "Packages"]) {
+    const files = readdirSync(path.join(project, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && !entry.name.endsWith(".meta"));
+    for (const { parentPath, name } of files) {
+      const meta = path.join(parentPath, `${name}.meta`);
+      if (!existsSync(meta)) writeFileSync(meta, `guid: ${randomUUID().replaceAll("-", "")}\n`);
+    }
+  }
+}
 
 const profile = mkdtempSync(path.join(os.tmpdir(), "unity-shader-e2e-"));
 const installDir = path.join(profile, "installed");
@@ -36,20 +96,21 @@ try {
   const installed = readdirSync(installDir).find((name) => name.toLowerCase().startsWith(`${extensionId}-`));
   if (!installed) throw new Error(`${extensionId} was not installed into ${installDir}`);
 
-  await runTests({
-    vscodeExecutablePath,
-    // The installed copy, loaded as the extension under test.
-    extensionDevelopmentPath: path.join(installDir, installed),
-    extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"),
-    launchArgs: [
-      project,
-      `--extensions-dir=${emptyExtensionsDir}`,
-      `--user-data-dir=${userDataDir}`,
-      // A fresh profile would otherwise open the folder in restricted mode, where
-      // extensions that do not declare support for it stay off.
-      "--disable-workspace-trust",
-    ],
-  });
+  // The installed copy, loaded as the extension under test.
+  const extensionDevelopmentPath = path.join(installDir, installed);
+  const launchArgs = [
+    project,
+    `--extensions-dir=${emptyExtensionsDir}`,
+    `--user-data-dir=${userDataDir}`,
+    // A fresh profile would otherwise open the folder in restricted mode, where
+    // extensions that do not declare support for it stay off.
+    "--disable-workspace-trust",
+  ];
+  await runTests({ vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"), launchArgs });
+  const windowArgs = [...launchArgs, "--skip-welcome", "--skip-release-notes", "--disable-updates", `--extensionDevelopmentPath=${extensionDevelopmentPath}`];
+  await runPlainWindow(vscodeExecutablePath, windowArgs, "first");
+  changeWhileClosed();
+  await runPlainWindow(vscodeExecutablePath, windowArgs, "second");
 } finally {
   rmSync(profile, { recursive: true, force: true });
 }

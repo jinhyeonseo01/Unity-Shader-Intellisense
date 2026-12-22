@@ -14,9 +14,13 @@ export async function shaderContext(context: DocumentContext, line: number, curr
   const { project, files, service, profiles, fileId, profile, chosen, revision } = context;
   let shader: string | null = null;
   let pass: string | null = null;
+  let passLines: ShaderContext["passLines"] = null;
   if (fileId.toLowerCase().endsWith(".shader")) {
     shader = fileId;
-    pass = (await service.passAt(fileId, line + 1, profile))?.label ?? null;
+    const at = await service.passAt(fileId, line + 1, profile);
+    pass = at?.label ?? null;
+    const lines = at && (await service.programPasses(fileId)).find((candidate) => passKey(candidate) === passKey(at))?.lines;
+    passLines = lines ? [lines[0] - 1, lines[1] - 1] : null;
   } else if (fileId.toLowerCase().endsWith(".urtshader")) {
     shader = fileId;
     pass = unifiedRayTracingBackend(profile.keywords) === "hardware" ? "RayTracingShader" : "ComputeShader";
@@ -60,6 +64,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     },
     shader,
     pass,
+    passLines,
     host: !isHeader ? null : chosen === "unavailable" ? "chosen-unavailable" : chosen ? "chosen" : profile.host ? "auto" : null,
     material: profiles.material(owner),
     keywords,

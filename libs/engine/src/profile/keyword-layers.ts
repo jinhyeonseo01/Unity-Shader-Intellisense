@@ -1,7 +1,8 @@
 // The keywords a shader is analyzed under, in the layers that decide them: the
 // rendering environment, then the material, then what the user previews on
 // top. A preview picks one option of a keyword group, so it takes the whole
-// group: the options the layers below turned on there go off.
+// group: the options the layers below turned on there go off. A material kept
+// with such picks (a preset the user saved) has them in its own layer.
 
 import { splitProfileKeywords } from "../unit/unity-pass-unit";
 import type { KeywordGroup } from "./build-profile";
@@ -18,6 +19,8 @@ export type KeywordLayers = {
   environment: readonly string[];
   /** The keywords the material turns on. */
   material: readonly string[];
+  /** The groups the material has a pick of its own for, over the environment. */
+  materialSelections?: readonly KeywordSelection[];
   selections: readonly KeywordSelection[];
 };
 
@@ -35,9 +38,9 @@ export type KeywordGroupValue = { base: KeywordValue; applied: KeywordValue };
 const nameOf = (token: string) => (token.startsWith("@") ? null : token.split("@")[0]);
 
 /** The profile tokens of all layers. */
-export function layeredKeywords({ environment, material, selections }: KeywordLayers): string[] {
+export function layeredKeywords({ environment, material, materialSelections = [], selections }: KeywordLayers): string[] {
   let tokens = [...environment, ...material];
-  for (const { options, value } of selections) {
+  for (const { options, value } of [...materialSelections, ...selections]) {
     tokens = tokens.filter((token) => !options.includes(nameOf(token) ?? ""));
     if (value !== null) tokens.push(value);
   }
@@ -57,18 +60,24 @@ export function withoutSelection(selections: readonly KeywordSelection[], option
 /** A group's value without the preview and with it, in the pass of that name. */
 export function keywordGroupValue(group: Pick<KeywordGroup, "options">, layers: KeywordLayers, passName: string | null): KeywordGroupValue {
   const inPass = (tokens: readonly string[]) => new Set(splitProfileKeywords(tokens, passName).keywords);
-  const environment = inPass(layers.environment);
   const material = inPass(layers.material);
-  const valueIn = (enabled: ReadonlySet<string>, sourceOf: (name: string) => KeywordSource): KeywordValue => {
+  const pickIn = (selections: readonly KeywordSelection[] = []) =>
+    selections.filter(({ options }) => options.some((option) => group.options.includes(option))).at(-1);
+  // `picks`: the selections that decide the group, the last layer first.
+  const valueOf = (from: KeywordLayers, picks: { pick: KeywordSelection | undefined; source: KeywordSource }[]): KeywordValue => {
+    const enabled = inPass(layeredKeywords(from));
     const [value, ...displaced] = group.options.filter((option) => enabled.has(option));
-    if (value !== undefined) return { value, source: sourceOf(value), displaced };
-    return { value: group.options.includes("_") ? null : group.options[0], source: "default", displaced: [] };
+    if (value !== undefined) {
+      const source = picks.find(({ pick }) => pick?.value === value)?.source ?? (material.has(value) ? "material" : "environment");
+      return { value, source, displaced };
+    }
+    // Off by choice, unless the group cannot be off.
+    const canBeOff = group.options.includes("_");
+    const chosen = canBeOff ? picks.find(({ pick }) => pick)?.source : undefined;
+    return { value: canBeOff ? null : group.options[0], source: chosen ?? "default", displaced: [] };
   };
-  const base = valueIn(new Set([...environment, ...material]), (name) => (material.has(name) ? "material" : "environment"));
-  const selection = layers.selections.filter(({ options }) => options.some((option) => group.options.includes(option))).at(-1);
-  if (!selection) return { base, applied: base };
-  const applied = valueIn(inPass(layeredKeywords(layers)),
-    (name) => (selection.value === name ? "preview" : material.has(name) ? "material" : "environment"));
-  // Off by choice, unless the group cannot be off.
-  return { base, applied: applied.value === null ? { ...applied, source: "preview" } : applied };
+  const own = { pick: pickIn(layers.materialSelections), source: "material" as const };
+  const base = valueOf({ ...layers, selections: [] }, [own]);
+  const pick = pickIn(layers.selections);
+  return { base, applied: pick ? valueOf(layers, [{ pick, source: "preview" }, own]) : base };
 }

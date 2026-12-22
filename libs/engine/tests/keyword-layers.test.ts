@@ -41,6 +41,19 @@ test("a group tells its value, the layer that set it and the value it goes back 
     { value: "_SHADOWS", source: "environment", displaced: ["_SHADOWS_CASCADE"] });
 });
 
+test("a material's own pick replaces the environment's keyword and lies under the preview", () => {
+  const materialSelections = [{ options: ["_SHADOWS", "_SHADOWS_CASCADE"], value: "_SHADOWS_CASCADE" }, { options: ["_FOG"], value: null }];
+  const saved = { ...layers, materialSelections };
+  assert.deepEqual(layeredKeywords(saved), ["@platform:d3d12", "_DETAIL_A", "_SHADOWS_CASCADE", "_SSAO@forward"]);
+  const cascade = { value: "_SHADOWS_CASCADE", source: "material", displaced: [] };
+  assert.deepEqual(keywordGroupValue(shadows, saved, null), { base: cascade, applied: cascade });
+  const off = { value: null, source: "material", displaced: [] };
+  assert.deepEqual(keywordGroupValue({ options: ["_", "_FOG"] }, saved, null).base, off);
+  const selections = [{ options: ["_FOG"], value: "_FOG" }];
+  assert.deepEqual(keywordGroupValue({ options: ["_", "_FOG"] }, { ...saved, selections }, null),
+    { base: off, applied: { value: "_FOG", source: "preview", displaced: [] } });
+});
+
 test("one group keeps one selection", () => {
   const first = withSelection([], { options: ["_A", "_B"], value: "_A" });
   const second = withSelection(first, { options: ["_C"], value: "_C" });
