@@ -12,7 +12,7 @@ import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-p
 import { projectRename, type ProjectRename, type ProjectRenameQuery } from "./project-rename";
 import { propertyShaders } from "./project-properties";
 import { materialChain, shaderMaterials } from "./project-materials";
-import { checkVariants, type VariantQuery, type VariantReport } from "./variant-check";
+import { checkVariants, type VariantQuery, type VariantResult } from "./variant-check";
 import { csharpNameQuery, type CSharpNameQuery, type CSharpNameResult } from "./csharp-name-query";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
 
@@ -38,7 +38,7 @@ export type IndexQueryResult =
   | CSharpNameResult
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
-  | { kind: "variants"; report: VariantReport | null }
+  | { kind: "variants"; report: VariantResult | null }
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
   | ({ kind: "rename" } & ProjectRename)
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }

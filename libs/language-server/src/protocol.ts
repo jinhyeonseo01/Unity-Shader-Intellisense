@@ -382,13 +382,70 @@ export type VariantCount = {
 
 /** A checked combination; `keywords`: those the pass declares that are on. */
 export type VariantCombination = {
+  source: "shown" | "material" | "initial" | "sample";
+  keywords: string[];
+  /** The first materials with this combination, and how many have it. */
+  materials: string[];
+  materialCount: number;
+  /** Places in the report's `problems`. */
+  problems: number[];
+};
+
+/** How many variants the pragmas allow for a stage, as decimal digits: the numbers can be larger than a number holds. */
+export type VariantStage = {
+  stage: string;
+  declared: string;
+  /** With only the `shader_feature` combinations of the materials whose keywords are known, and that of none. */
+  estimate: string;
+};
+
+export type VariantGroup = { directive: string; options: string[]; fileId: string; uri: string | null; line: number };
+
+/** What a check knows of a pass. One it did not reach has no groups, stages or combinations. */
+export type VariantPass = {
   shader: string;
   pass: string | null;
-  source: "shown" | "material" | "initial" | "sample";
-  /** A material with this combination. */
-  material: string | null;
-  keywords: string[];
+  /** The pass in its shader. */
+  uri: string | null;
+  line: number | null;
+  groups: VariantGroup[];
+  /** Pragmas that make variants of their own, which the stages leave out. */
+  uncounted: string[];
+  stages: VariantStage[];
+  /** The different combinations the materials have. */
+  observed: number;
+  /** Combinations the limit left out. */
+  skipped: number;
+  combinations: VariantCombination[];
 };
+
+/** Positions are zero-based, as in LSP. */
+export type VariantProblem = { fileId: string; uri: string | null; line: number; character: number; severity: "error" | "warning" | "info"; code: string; message: string };
+
+/** Request: what the last check of a file found, or null. It starts no check. */
+export const VARIANT_REPORT_REQUEST = "unityShader/variantReport";
+export type VariantReportParams = { uri: string };
+export type VariantReport = {
+  uri: string;
+  /** Tells a check from the others of the file. */
+  id: number;
+  /** When its last result came, in milliseconds since 1970. */
+  checkedAt: number;
+  /** False while the check goes on. */
+  done: boolean;
+  projectRoot: string;
+  fileId: string;
+  platform: string;
+  count: VariantCount;
+  passes: VariantPass[];
+  problems: VariantProblem[];
+};
+
+/** Notification to the server: check the file under other keywords now, whatever the setting says. */
+export const CHECK_VARIANTS_NOTIFICATION = "unityShader/checkVariants";
+
+/** The `data` of a diagnostic a check found: the combination it was seen with. */
+export type VariantDiagnosticData = { variantOf: string; shader: string; pass: string | null; keywords: string[] };
 
 export type VariantCheck = {
   uri: string;
@@ -402,6 +459,8 @@ export type VariantCheck = {
   count: VariantCount | null;
   /** The errors and warnings found besides those the document is shown with. */
   problems: number;
+  /** The `VariantReport.id` of what it found, or null. */
+  report: number | null;
 };
 
 export const INDEX_STATUS_NOTIFICATION = "unityShader/indexStatus";

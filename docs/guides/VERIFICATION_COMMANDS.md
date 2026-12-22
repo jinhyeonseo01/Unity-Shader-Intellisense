@@ -53,6 +53,7 @@ updated: 2026-12-17
 | `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:material-keywords --unity <Unity.exe>` | 약 5분 | 머티리얼과 변형이 켜는 키워드를 Unity로 다시 재서 언어 서버 시험의 고정 자료를 만든다. 대조는 `pnpm test:server`가 한다 |
 | `pnpm oracle:shader-properties --unity <Unity.exe>` | 약 2분 | 머티리얼 속성이 HLSL 변수에 닿는 값과 SRP Batcher 판정을 Unity로 다시 잰다. 대조는 `pnpm test:core`가 한다 |
+| `pnpm oracle:variant-counts --unity <Unity.exe>` | 약 2분 | 작은 셰이더를 빌드할 때 Unity가 스테이지마다 만드는 변형을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm test:core` | 1초 | 분석 코어 단위·골든 테스트(`libs/engine/tests/`). 색인이 낡았으면 처음에 36초가 붙는다(테스트 파일이 동시에 필요로 해도 한 번만 만든다) |
 | `pnpm test:site` | 1초 미만 | 사이트 상태 테스트(`apps/site/tests/`): 렌더링 환경 상태, 워크스페이스 include 간선 |
 | `pnpm test:server` | 1초 미만 | 언어 서버 단위 테스트(`libs/language-server/tests/`): Unity 프로젝트·에디터·패키지 찾기. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다 |

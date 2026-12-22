@@ -38,7 +38,7 @@ test("keyword groups say their value at their #pragma, and a hint, an action and
   await reset();
   await waitForHints(uri, [[RIM_PRAGMA, "◂ On"], [DETAIL_PRAGMA, "◂ Off"]]);
   const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", uri);
-  assert.deepEqual(lenses.map(({ range, command }) => [range.start.line, command?.title]), [[5, "ForwardLit"]]);
+  assert.deepEqual(lenses.map(({ range, command }) => [range.start.line, command?.title]), [[5, "ForwardLit"], [5, "Variant report"]]);
 
   const pragma = "            #pragma shader_feature_local _ ";
   const choices = await actions(uri, DETAIL_PRAGMA, pragma.length + 1);

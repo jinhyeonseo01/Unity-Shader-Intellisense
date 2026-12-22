@@ -1,0 +1,313 @@
+{
+  "unity": "6000.7.1f1",
+  "cases": [
+    {
+      "name": "Independent",
+      "pragmas": [
+        "multi_compile _ A",
+        "multi_compile_local _ B C"
+      ],
+      "materials": [
+        []
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "A",
+          "A B",
+          "A C",
+          "B",
+          "C"
+        ],
+        "vertex": [
+          "",
+          "A",
+          "A B",
+          "A C",
+          "B",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "Repeated",
+      "pragmas": [
+        "multi_compile _ A",
+        "multi_compile _ A"
+      ],
+      "materials": [
+        []
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "A"
+        ],
+        "vertex": [
+          "",
+          "A"
+        ]
+      }
+    },
+    {
+      "name": "Shared",
+      "pragmas": [
+        "multi_compile _ A B",
+        "multi_compile _ B C"
+      ],
+      "materials": [
+        []
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "A",
+          "A B",
+          "A C",
+          "B",
+          "B C",
+          "C"
+        ],
+        "vertex": [
+          "",
+          "A",
+          "A B",
+          "A C",
+          "B",
+          "B C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "Stages",
+      "pragmas": [
+        "multi_compile _ A",
+        "multi_compile_fragment _ B C",
+        "multi_compile_vertex _ D"
+      ],
+      "materials": [
+        []
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "A",
+          "A B",
+          "A C",
+          "B",
+          "C"
+        ],
+        "vertex": [
+          "",
+          "A",
+          "A D",
+          "D"
+        ]
+      }
+    },
+    {
+      "name": "NoNone",
+      "pragmas": [
+        "multi_compile A B",
+        "shader_feature C D"
+      ],
+      "materials": [
+        [],
+        [
+          "D"
+        ]
+      ],
+      "built": {
+        "fragment": [
+          "A C",
+          "A D",
+          "B C",
+          "B D"
+        ],
+        "vertex": [
+          "A C",
+          "A D",
+          "B C",
+          "B D"
+        ]
+      }
+    },
+    {
+      "name": "Features",
+      "pragmas": [
+        "shader_feature A",
+        "shader_feature_local _ B C",
+        "multi_compile _ M"
+      ],
+      "materials": [
+        [
+          "A"
+        ],
+        [
+          "A"
+        ],
+        [
+          "A",
+          "C"
+        ]
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "A",
+          "A C",
+          "A C M",
+          "A M",
+          "M"
+        ],
+        "vertex": [
+          "",
+          "A",
+          "A C",
+          "A C M",
+          "A M",
+          "M"
+        ]
+      }
+    },
+    {
+      "name": "FeatureStages",
+      "pragmas": [
+        "shader_feature_fragment A",
+        "shader_feature_vertex B",
+        "multi_compile_fragment _ M"
+      ],
+      "materials": [
+        [],
+        [
+          "A"
+        ],
+        [
+          "B"
+        ],
+        [
+          "A",
+          "B"
+        ]
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "A",
+          "A M",
+          "M"
+        ],
+        "vertex": [
+          "",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "FeatureUnused",
+      "pragmas": [
+        "shader_feature A",
+        "multi_compile _ M"
+      ],
+      "materials": [],
+      "built": {
+        "fragment": [
+          "",
+          "M"
+        ],
+        "vertex": [
+          "",
+          "M"
+        ]
+      }
+    },
+    {
+      "name": "Dynamic",
+      "pragmas": [
+        "dynamic_branch _ A",
+        "multi_compile _ M"
+      ],
+      "materials": [
+        [
+          "A"
+        ],
+        []
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "M"
+        ],
+        "vertex": [
+          "",
+          "M"
+        ]
+      }
+    },
+    {
+      "name": "Instancing",
+      "pragmas": [
+        "multi_compile_instancing",
+        "multi_compile _ M"
+      ],
+      "materials": [
+        []
+      ],
+      "built": {
+        "fragment": [
+          "",
+          "M"
+        ],
+        "vertex": [
+          "",
+          "M"
+        ]
+      }
+    },
+    {
+      "name": "Fog",
+      "pragmas": [
+        "multi_compile_fog"
+      ],
+      "materials": [
+        []
+      ],
+      "built": {
+        "fragment": [
+          ""
+        ],
+        "vertex": [
+          ""
+        ]
+      }
+    },
+    {
+      "name": "ForwardBase",
+      "pragmas": [
+        "multi_compile_fwdbase"
+      ],
+      "materials": [
+        []
+      ],
+      "built": {
+        "fragment": [
+          "DIRECTIONAL",
+          "DIRECTIONAL LIGHTPROBE_SH",
+          "DIRECTIONAL LIGHTPROBE_SH SHADOWS_SCREEN",
+          "DIRECTIONAL SHADOWS_SCREEN"
+        ],
+        "vertex": [
+          "DIRECTIONAL",
+          "DIRECTIONAL LIGHTPROBE_SH",
+          "DIRECTIONAL LIGHTPROBE_SH SHADOWS_SCREEN",
+          "DIRECTIONAL LIGHTPROBE_SH SHADOWS_SCREEN VERTEXLIGHT_ON",
+          "DIRECTIONAL LIGHTPROBE_SH VERTEXLIGHT_ON",
+          "DIRECTIONAL SHADOWS_SCREEN",
+          "DIRECTIONAL SHADOWS_SCREEN VERTEXLIGHT_ON",
+          "DIRECTIONAL VERTEXLIGHT_ON"
+        ]
+      }
+    }
+  ]
+}

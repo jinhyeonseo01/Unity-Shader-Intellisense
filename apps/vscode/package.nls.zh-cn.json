@@ -33,6 +33,7 @@
   "unityShader.showChangedKeywords.title": "仅显示预览的关键字",
   "unityShader.showAllKeywords.title": "显示所有关键字",
   "unityShader.openDeclaration.title": "转到声明",
+  "unityShader.showVariantReport.title": "显示变体报告",
   "unityShader.retryIndex.title": "重试索引",
   "unityShader.views.context": "上下文",
   "unityShader.views.keywords": "关键字",

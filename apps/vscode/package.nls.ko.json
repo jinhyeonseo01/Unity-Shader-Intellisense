@@ -33,6 +33,7 @@
   "unityShader.showChangedKeywords.title": "바꾼 키워드만 보기",
   "unityShader.showAllKeywords.title": "모든 키워드 보기",
   "unityShader.openDeclaration.title": "선언으로 이동",
+  "unityShader.showVariantReport.title": "변형 보고서 보기",
   "unityShader.retryIndex.title": "색인 다시 시도",
   "unityShader.views.context": "문맥",
   "unityShader.views.keywords": "키워드",

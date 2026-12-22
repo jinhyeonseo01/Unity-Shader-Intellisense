@@ -4,9 +4,10 @@
 import { l10n } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import { RESOURCE_USAGE_REQUEST, type IndexUsage, type MemoryUse, type ProjectUsage, type ResourceUsage } from "@clerin/shader-language-server/protocol";
-import { escapeHtml, FormView } from "./form-view";
+import { FormView } from "./form-view";
 import { indexLabel } from "./index-status";
 import { projectName } from "./labels";
+import { escapeHtml } from "./page";
 import type { ContextModel } from "./shader-context";
 
 const INTERVAL_MS = 2_000;

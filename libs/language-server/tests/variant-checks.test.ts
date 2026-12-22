@@ -233,14 +233,50 @@ test("a check out of budget says what it left out, and goes on from there", { ti
   };
   const first = await check({ budget: { analyses: 2 } });
   assert.deepEqual([first.checked, first.total, first.limit], [2, 5, "analyses"]);
-  assert.deepEqual(first.combinations.map(({ source, material, keywords }) => [source, material, keywords]),
-    [["shown", "Assets/Plain.mat", []], ["material", "Assets/Both.mat", ["_A", "_B"]]]);
+  const [pass] = first.checkedPasses;
+  assert.deepEqual(pass.combinations.map(({ source, materials, keywords, problems }) => [source, materials, keywords, problems]),
+    [["shown", ["Assets/Plain.mat"], [], []], ["material", ["Assets/Both.mat"], ["_A", "_B"], [0]]]);
+  assert.deepEqual([pass.skipped, pass.observed, first.problems.length], [3, 2, 1]);
   assert.equal(first.findings.length, 1);
   const second = await check({ budget: { analyses: 2 } });
   assert.deepEqual([second.checked, second.total], [4, 5]);
   assert.deepEqual([(await check({ budget: { ms: 0 } })).limit, (await check({})).limit], ["time", null]);
   // Another text is analyzed again.
   assert.equal((await check({ budget: { analyses: 1 }, openDocuments: new Map([[SHADER, shader("")]]) })).checked, 1);
+});
+
+test("a report tells the numbers of each pass and which combination has a problem, until a change", { timeout: 60_000 }, async (t) => {
+  const text = shader(BOTH).replace("HLSLPROGRAM", "HLSLPROGRAM\n#pragma vertex v\n#pragma fragment f\n#pragma multi_compile_fragment _ _M _N\n#pragma multi_compile_fwdbase");
+  // Two materials with the same keywords, and one whose parent is not there.
+  const lost = Object.fromEntries(Object.entries(material("Lost", "f".repeat(32), GUID, ["_C"]))
+    .map(([file, content]) => [file, content.replace("m_Parent: {fileID: 0}", `m_Parent: {fileID: 2100000, guid: ${"9".repeat(32)}, type: 2}`)]));
+  const project = testProject(t, { ...projectFiles(), ...material("Copy", "d".repeat(32), GUID, ["_B", "_A"]), ...lost });
+  const ide = await editor(t, project, "off");
+  ide.write(SHADER, text);
+  await ide.settled();
+  assert.equal(ide.checks.report(ide.uriOf(SHADER), "warning"), null);
+  // Asking for it checks the file even when the setting does not.
+  ide.checks.request(ide.uriOf(SHADER));
+  const { report: id } = await ide.until("done");
+  const report = ide.checks.report(ide.uriOf(SHADER), "warning")!;
+  assert.deepEqual([report.id, report.done, report.fileId, report.count.materials], [id, true, SHADER, { known: 3, unknown: 1, complete: true }]);
+  const [pass] = report.passes;
+  assert.deepEqual(pass.stages, [{ stage: "vertex", declared: "8", estimate: "2" }, { stage: "fragment", declared: "24", estimate: "6" }]);
+  assert.deepEqual([pass.observed, pass.uncounted, pass.line], [2, ["multi_compile_fwdbase"], 1]);
+  const both = pass.combinations.find(({ keywords }) => keywords.join() === "_A,_B")!;
+  assert.deepEqual([both.source, both.materialCount, [...both.materials].sort()], ["material", 2, ["Assets/Both.mat", "Assets/Copy.mat"]]);
+  assert.deepEqual(both.problems.map((at) => report.problems[at]).map(({ fileId, code, line }) => [fileId, code, text.split("\n")[line].includes("Missing(1)")]),
+    [[SHADER, "HLSL_UNRESOLVED", true]]);
+  assert.deepEqual(pass.combinations.filter(({ problems }) => problems.length).length, 1);
+  assert.deepEqual(ide.diagnostics(SHADER).map(({ data }) => data), [{ variantOf: ide.uriOf(SHADER), shader: SHADER, pass: pass.pass, keywords: ["_A", "_B"] }]);
+  // The setting for unresolved names holds for the report too.
+  assert.deepEqual(ide.checks.report(ide.uriOf(SHADER), "off")!.passes[0].combinations.flatMap(({ problems }) => problems), []);
+
+  ide.write(SHADER, shader(""));
+  await ide.until("cleared");
+  assert.equal(ide.checks.report(ide.uriOf(SHADER), "warning"), null);
+  ide.checks.request(ide.uriOf(SHADER));
+  assert.notEqual((await ide.until("done")).report, id);
 });
 
 test("changes that come before a check has chosen its document break nothing", { timeout: 60_000 }, async (t) => {

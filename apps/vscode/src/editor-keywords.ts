@@ -1,6 +1,6 @@
 // The keywords of a shader file inside the editor: hints at the end of a
 // group's `#pragma` line and of a branch that is off, code actions, hovers and
-// the passes' names above them. They read the last view of the file and change
+// the passes' names above them, with their variant reports. They read the last view of the file and change
 // only the preview, through the commands the sidebar uses.
 import {
   CodeAction, CodeActionKind, CodeLens, EventEmitter, Hover, InlayHint, InlayHintLabelPart, l10n, languages, MarkdownString, Position, Range, workspace,
@@ -15,6 +15,7 @@ import type { FileViews } from "./file-views";
 import { keywordState } from "./keyword-names";
 import { canBeOff, valueChange, type KeywordTarget } from "./keywords-view";
 import { keywordText, keywordValueText } from "./labels";
+import { SHOW_VARIANT_REPORT } from "./variant-report";
 
 const CHANGE_PREVIEW = "unityShader.changePreview";
 const PICK_KEYWORD = "unityShader.pickKeyword";
@@ -50,7 +51,11 @@ export class EditorKeywords implements Disposable {
       languages.registerCodeLensProvider(selector, {
         onDidChangeCodeLenses: this.lensesChanged.event,
         provideCodeLenses: async (document, token) => (await this.views.wait(document, token))?.passes
-          .map(({ line, label }) => new CodeLens(new Range(line, 0, line, 0), { title: label, command: "" })),
+          .flatMap(({ line, label }) => {
+            const at = new Range(line, 0, line, 0);
+            const report = { title: l10n.t("Variant report"), command: SHOW_VARIANT_REPORT, arguments: [document.uri.toString(), { line }] };
+            return [new CodeLens(at, { title: label, command: "" }), new CodeLens(at, report)];
+          }),
       }),
     ];
   }

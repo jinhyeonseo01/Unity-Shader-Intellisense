@@ -5,12 +5,12 @@
 // index, which knows the materials and the passes that include a header.
 import { fileURLToPath } from "node:url";
 import type { Diagnostic } from "vscode-languageserver/node";
-import { variantDiagnostic, type UnresolvedSeverity } from "./features/file-view";
+import { variantDiagnostic, variantProblem, type UnresolvedSeverity } from "./features/file-view";
 import { fileUri } from "./features/positions";
-import { diagnosticKey, type VariantFinding, type VariantReport } from "./indexing/variant-check";
+import { diagnosticKey, type VariantFinding, type VariantResult } from "./indexing/variant-check";
 import { pathKey } from "./project/path-key";
 import type { DocumentContext, ProjectAnalyses } from "./project/project-analyses";
-import type { VariantCheck, VariantCombination } from "./protocol";
+import type { VariantCheck, VariantDiagnosticData, VariantReport } from "./protocol";
 
 /** The setting `unityShader.diagnostics.variants`. */
 export type VariantSetting = "off" | "onSave" | "background";
@@ -31,7 +31,10 @@ type Options = {
 };
 
 type Found = VariantFinding & { uri: string; context: DocumentContext };
-type Result = { uri: string; complete: boolean; files: ReadonlySet<string>; findings: Found[] };
+type Result = {
+  uri: string; id: number; checkedAt: number; done: boolean; platform: string; context: DocumentContext; result: VariantResult;
+  files: ReadonlySet<string>; findings: Found[];
+};
 /** `uri` is null until the document to check is chosen. `changed`: files that changed since, and whether that was on disk. */
 type Running = { uri: string | null; cancel: AbortController; changed: Map<string, boolean>; done: Promise<void> };
 
@@ -41,9 +44,13 @@ const fileKey = (uri: string): string => uri.startsWith("file:") ? pathKey(fileU
 export class VariantChecks {
   // Both by the saved document's URI. The last one asked for goes first.
   private readonly waiting = new Set<string>();
+  /** Those of them that are checked whatever the setting says. */
+  private readonly requested = new Set<string>();
   private readonly results = new Map<string, Result>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private running: Running | null = null;
+  // Starts at the time, so that another server's reports have other ids.
+  private lastId = Date.now();
   // Something was asked for while one ran.
   private woken = false;
   private readonly analyses: () => Promise<ProjectAnalyses>;
@@ -58,8 +65,35 @@ export class VariantChecks {
 
   saved(uri: string): void {
     this.stopTimer(uri);
-    if (this.results.get(uri)?.complete || (this.running?.uri === uri && !this.running.cancel.signal.aborted)) return;
+    if (this.checked(uri) || (this.running?.uri === uri && !this.running.cancel.signal.aborted)) return;
     this.ask(uri);
+  }
+
+  /** The user asks for the check. */
+  request(uri: string): void {
+    if (this.checked(uri) || (this.running?.uri === uri && !this.running.cancel.signal.aborted)) return;
+    this.requested.add(uri);
+    this.ask(uri);
+  }
+
+  /** What the last check of the document found, as long as it holds. */
+  report(uri: string, unresolved: UnresolvedSeverity): VariantReport | null {
+    const kept = this.results.get(uri);
+    if (!kept) return null;
+    const { id, checkedAt, done, platform, context, result: { checked, total, passes, totalPasses, limit, materials, ...found } } = kept;
+    const uriOf = (fileId: string) => fileUri(context.files, fileId) ?? null;
+    const problems = found.problems.map((item) => variantProblem(context, item.fileId, item.found, unresolved));
+    // The setting can drop some of them.
+    const shown = problems.filter((item) => item !== null);
+    return {
+      uri, id, checkedAt, done, platform, projectRoot: context.project.root, fileId: context.fileId,
+      count: { checked, total, passes, totalPasses, limit, materials }, problems: shown,
+      passes: found.checkedPasses.map((pass) => ({
+        ...pass, uri: uriOf(pass.shader), line: pass.line === null ? null : pass.line - 1,
+        groups: pass.groups.map((group) => ({ ...group, uri: uriOf(group.fileId), line: group.line - 1 })),
+        combinations: pass.combinations.map((item) => ({ ...item, problems: item.problems.map((at) => shown.indexOf(problems[at]!)).filter((at) => at >= 0) })),
+      })),
+    };
   }
 
   /** The text of an open document changed. */
@@ -81,6 +115,7 @@ export class VariantChecks {
   closed(uri: string, changed: boolean): void {
     this.stopTimer(uri);
     this.waiting.delete(uri);
+    this.requested.delete(uri);
     this.forget(uri);
     if (changed) this.diskChanged(uri);
   }
@@ -102,13 +137,15 @@ export class VariantChecks {
   diagnostics(uri: string, shown: ReadonlySet<string>, unresolved: UnresolvedSeverity, open: boolean): Diagnostic[] {
     const key = fileKey(uri);
     const seen = new Set(shown);
-    return [...this.results.values()].flatMap(({ findings }) => findings).flatMap((finding) => {
+    return [...this.results.values()].flatMap((result) => result.findings.map((finding) => ({ finding, variantOf: result.uri }))).flatMap(({ finding, variantOf }) => {
       const same = diagnosticKey(finding.found);
       // A note about a file that is not open would only fill the list.
       if (seen.has(same) || fileKey(finding.uri) !== key || (!open && finding.found.severity === "info")) return [];
       const diagnostic = variantDiagnostic(finding.context, finding, unresolved);
-      if (diagnostic) seen.add(same);
-      return diagnostic ?? [];
+      if (!diagnostic) return [];
+      seen.add(same);
+      const { shader, pass, keywords } = finding;
+      return { ...diagnostic, data: { variantOf, shader, pass, keywords } satisfies VariantDiagnosticData };
     });
   }
 
@@ -121,6 +158,12 @@ export class VariantChecks {
     for (const uri of this.timers.keys()) this.stopTimer(uri);
     this.waiting.clear();
     this.running?.cancel.abort();
+  }
+
+  /** Whether nothing is left to check of the document. */
+  private checked(uri: string): boolean {
+    const kept = this.results.get(uri);
+    return kept !== undefined && kept.done && kept.result.limit === null;
   }
 
   private ask(uri: string): void {
@@ -153,7 +196,7 @@ export class VariantChecks {
     if (this.running?.uri === uri) this.running.cancel.abort();
     if (!this.results.has(uri)) return;
     this.keep(uri, null);
-    this.sink.status({ uri, state: "cleared", platform: null, count: null, problems: 0 });
+    this.sink.status({ uri, state: "cleared", platform: null, count: null, problems: 0, report: null });
   }
 
   private keep(uri: string, result: Result | null): void {
@@ -185,8 +228,8 @@ export class VariantChecks {
     for (const uri of [...this.waiting].reverse()) {
       if (!this.waiting.has(uri)) continue;
       running.uri = uri;
-      const idle = (state: VariantCheck["state"]) => this.sink.status({ uri, state, platform: null, count: null, problems: 0 });
-      if (await this.options.setting(uri) === "off") {
+      const idle = (state: VariantCheck["state"]) => this.sink.status({ uri, state, platform: null, count: null, problems: 0, report: null });
+      if (!this.requested.has(uri) && await this.options.setting(uri) === "off") {
         this.waiting.delete(uri);
         continue;
       }
@@ -198,6 +241,7 @@ export class VariantChecks {
       }
       // A change meanwhile put it back, or asks for it again.
       if (!this.waiting.delete(uri) || running.cancel.signal.aborted) return true;
+      this.requested.delete(uri);
       if (!context || context.files.readOnly(context.fileId)) return true;
       if (!scope?.signal) idle("noIndex");
       else await this.check(analyses, context, uri, running);
@@ -209,15 +253,16 @@ export class VariantChecks {
   private async check(analyses: ProjectAnalyses, context: DocumentContext, uri: string, { cancel: { signal }, changed }: Running): Promise<void> {
     const platform = context.profiles.environment(context.profile.host?.shader ?? context.fileId).platform.id;
     const from = performance.now();
-    let last: VariantReport | null = null;
-    this.sink.status({ uri, state: "checking", platform, count: null, problems: 0 });
+    let last: VariantResult | null = null;
+    const id = ++this.lastId;
+    this.sink.status({ uri, state: "checking", platform, count: null, problems: 0, report: null });
     // What the materials turn on is told before the rest is looked for.
     for (const samples of [false, true]) {
       const report = await analyses.checkVariants(context, samples, signal);
       const files = new Set((report?.files ?? []).flatMap((id) => context.files.pathOf(id) ?? []).map((file) => pathKey(file)));
       if (!report || signal.aborted || [...files].some((file) => changed.has(file))) {
         this.keep(uri, null);
-        this.sink.status({ uri, state: "stopped", platform, count: last, problems: 0 });
+        this.sink.status({ uri, state: "stopped", platform, count: last, problems: 0, report: null });
         this.sink.log(`${context.fileId}: the check under other keywords stopped, because a file or its context changed.`);
         if (!signal.aborted && [...files].some((file) => changed.get(file))) this.waiting.add(uri);
         return;
@@ -227,14 +272,14 @@ export class VariantChecks {
         return file ? [{ ...finding, uri: file, context }] : [];
       });
       last = report;
-      this.keep(uri, { uri, complete: samples && report.limit === null, files, findings });
+      this.keep(uri, { uri, id, checkedAt: Date.now(), done: samples, platform, context, result: report, files, findings });
       const { checked, total, passes, totalPasses, limit, materials } = report;
       // The document's own view has the problems of its passes, and a header's those of the first one.
-      const [own] = report.combinations;
+      const own = report.checkedPasses.find(({ combinations }) => combinations.length);
       const inView = (item: Found) => !item.changes.length && item.fileId === context.fileId &&
-        (item.shader === context.fileId || (item.shader === own.shader && item.pass === own.pass));
+        (item.shader === context.fileId || (item.shader === own?.shader && item.pass === own.pass));
       this.sink.status({ uri, state: samples ? "done" : "checking", platform, count: { checked, total, passes, totalPasses, limit, materials },
-        problems: findings.filter((item) => item.found.severity !== "info" && !inView(item)).length });
+        problems: findings.filter((item) => item.found.severity !== "info" && !inView(item)).length, report: id });
     }
     for (const line of reportLines(context.fileId, platform, last!, performance.now() - from)) this.sink.log(line);
   }
@@ -243,19 +288,15 @@ export class VariantChecks {
 const LIMITS = { time: "the time limit", analyses: "the limit of analyses", memory: "the memory limit" };
 
 /** What was checked and what was not, for the output channel. */
-function reportLines(fileId: string, platform: string, report: VariantReport, ms: number): string[] {
-  const { checked, total, passes, totalPasses, limit, materials, findings, combinations } = report;
+function reportLines(fileId: string, platform: string, report: VariantResult, ms: number): string[] {
+  const { checked, total, passes, totalPasses, limit, materials, findings } = report;
   const left = [total > checked && `${total - checked} left out`, totalPasses > passes && `${totalPasses - passes} passes not reached`].filter(Boolean).join(", ");
   const unknown = [materials.unknown && `${materials.unknown} with unknown keywords`, !materials.complete && "some assets could not be read"].filter(Boolean).join(", ");
-  const byPass = new Map<string, VariantCombination[]>();
-  for (const item of combinations) {
-    const pass = [item.shader === fileId ? null : item.shader, item.pass].filter(Boolean).join(" ") || fileId;
-    byPass.set(pass, [...byPass.get(pass) ?? [], item]);
-  }
   return [
     `${fileId} on ${platform}: ${checked} keyword combinations checked, passes: ${passes}, in ${Math.round(ms)} ms, ${findings.length} diagnostics` +
       `${limit ? `; stopped at ${LIMITS[limit]}` : ""}${left ? ` (${left})` : ""}. Materials: ${materials.known}${unknown ? ` (${unknown})` : ""}. Other combinations are not checked.`,
-    ...[...byPass].map(([pass, items]) => `  ${pass}: ${items.map(({ source, material, keywords }) =>
-      `${material ?? source} [${keywords.join(" ")}]`).join(", ")}`),
+    ...report.checkedPasses.filter(({ combinations }) => combinations.length).map(({ shader, pass, combinations }) =>
+      `  ${[shader === fileId ? null : shader, pass].filter(Boolean).join(" ") || fileId}: ${combinations.map(({ source, materials: [material], keywords }) =>
+        `${material ?? source} [${keywords.join(" ")}]`).join(", ")}`),
   ];
 }

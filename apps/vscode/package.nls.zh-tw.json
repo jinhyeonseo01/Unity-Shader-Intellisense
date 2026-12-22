@@ -33,6 +33,7 @@
   "unityShader.showChangedKeywords.title": "僅顯示預覽的關鍵字",
   "unityShader.showAllKeywords.title": "顯示所有關鍵字",
   "unityShader.openDeclaration.title": "移至宣告",
+  "unityShader.showVariantReport.title": "顯示變體報告",
   "unityShader.retryIndex.title": "重試索引",
   "unityShader.views.context": "內容",
   "unityShader.views.keywords": "關鍵字",

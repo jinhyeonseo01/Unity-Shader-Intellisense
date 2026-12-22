@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 import { activateExtension, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import { nodeOf, waitForSidebar } from "./sidebar";
+import type { VariantReport } from "@clerin/shader-language-server/protocol";
 
 const GUID = "7a".repeat(16);
 const file = (name: string) => projectFile("Assets", "Variants", name);
@@ -17,6 +18,7 @@ const SHADER = `Shader "Test/Variants"
         {
             Name "Main"
             HLSLPROGRAM
+            #pragma fragment frag
             #pragma shader_feature_local _A
             #pragma shader_feature_local _B
             #if defined(_A) && defined(_B)
@@ -40,7 +42,9 @@ Material:
   m_InvalidKeywords: []
 `;
 
-test("a save finds an error of a material's keywords, and the fix takes it away", async () => {
+type ReportTab = { title: string; active: boolean; html: string; report: VariantReport | null; old: boolean; combination: string | null };
+
+test("a save finds an error of a material's keywords, its report leads there and back, and the fix takes it away", async () => {
   await activateExtension();
   await writeText(file("Variants.shader.meta"), `fileFormatVersion: 2\nguid: ${GUID}\n`);
   await writeText(file("Both.mat.meta"), `fileFormatVersion: 2\nguid: ${"8b".repeat(16)}\n`);
@@ -67,14 +71,49 @@ test("a save finds an error of a material's keywords, and the fix takes it away"
     // It is not a problem of the keywords shown.
     assert.equal(nodeOf(shown.context, "shader:problems")?.label, "No problems found");
 
+    // The summary opens the report, and does not check anything again.
+    const summary = nodeOf(shown.context, "shader:variants")!;
+    await vscode.commands.executeCommand(summary.command!, ...summary.arguments ?? []);
+    const reports = () => vscode.commands.executeCommand<ReportTab[]>("unityShader.variantReports");
+    const report = async (wanted: (tab: ReportTab) => boolean, text: string) =>
+      (await waitFor(reports, (tabs) => tabs.length === 1 && wanted(tabs[0]), text))[0];
+    const first = await report(({ report: found }) => found?.done === true, "the report shows the check");
+    assert.deepEqual([first.title, first.active, first.old, first.combination], ["Variants: Variants.shader", true, false, null]);
+    const [pass] = first.report!.passes;
+    // Two keywords of their own allow four variants; a build has the one of the material and the one without.
+    assert.deepEqual([pass.stages, pass.observed, pass.combinations.length], [[{ stage: "fragment", declared: "4", estimate: "2" }], 1, 4]);
+    // The problem leads back to its combination in the same tab.
+    await vscode.window.showTextDocument(document);
+    const [diagnostic] = vscode.languages.getDiagnostics(document.uri);
+    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", document.uri, diagnostic.range);
+    const back = actions.find(({ title }) => title === "Show these keywords in the variant report")?.command;
+    assert.ok(back);
+    await vscode.commands.executeCommand(back.command, ...back.arguments ?? []);
+    const again = await report(({ active, combination }) => active && combination === "_A _B", "the combination of the problem is chosen");
+    assert.equal(again.report!.id, first.report!.id);
+    assert.match(again.html, /aria-current="true"[^>]*><code>\+_A \+_B<[^]*Assets\/Variants\/Both\.mat[^]*MissingInBoth/);
+    // The tab took the place of the editor.
+    const source = await vscode.window.showTextDocument(document);
+
     const call = document.positionAt(document.getText().indexOf("MissingInBoth"));
-    await editor.edit((edit) => edit.replace(new vscode.Range(call, call.translate(0, "MissingInBoth".length)), "abs"));
+    await source.edit((edit) => edit.replace(new vscode.Range(call, call.translate(0, "MissingInBoth".length)), "abs"));
     await waitFor(messages, (found) => found.length === 0, "the edit takes the result away");
+    const old = await report((tab) => tab.old, "the report says that it is an earlier one");
+    assert.equal(old.report!.id, first.report!.id);
     assert.ok(await document.save());
     await node("shader:variants", "No further problems found");
     assert.deepEqual(await messages(), []);
+    // The tab keeps what it showed until it is opened for the file again.
+    assert.equal((await reports())[0].report!.id, first.report!.id);
+    const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", document.uri);
+    const lens = lenses.map(({ command }) => command).find((command) => command?.title === "Variant report");
+    assert.ok(lens);
+    await vscode.commands.executeCommand(lens.command, ...lens.arguments ?? []);
+    const latest = await report((tab) => !tab.old, "the pass opens the last result");
+    assert.notEqual(latest.report!.id, first.report!.id);
+    assert.ok(latest.report!.passes[0].combinations.every(({ problems }) => !problems.length));
   } finally {
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
     await vscode.workspace.fs.delete(projectFile("Assets", "Variants"), { recursive: true });
   }
 });

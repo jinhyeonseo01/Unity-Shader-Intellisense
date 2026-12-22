@@ -24,6 +24,7 @@ import {
 } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import {
+  CHECK_VARIANTS_NOTIFICATION,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
@@ -44,6 +45,7 @@ import {
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
   VARIANT_CHECK_NOTIFICATION,
+  VARIANT_REPORT_REQUEST,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -69,6 +71,8 @@ import {
   type SkippedBranchesParams,
   type SkippedBranchParams,
   type UnityProject,
+  type VariantReport,
+  type VariantReportParams,
 } from "./protocol";
 import { projectCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
 import { includeActions } from "./features/include-actions";
@@ -565,6 +569,13 @@ connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, t
   answerSearch(token, (built, signal, current) => projectMaterial(built, params, signal, current)));
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
   answerSearch(token, (built, signal, current) => projectShaderMaterials(built, params, signal, current)));
+
+connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
+  variantChecks.report(uri, await unresolvedSetting(uri)));
+
+connection.onNotification(CHECK_VARIANTS_NOTIFICATION, ({ uri }: VariantReportParams) => {
+  if (documents.get(uri)) variantChecks.request(uri);
+});
 
 connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> =>
   whileCurrent(token, (built, current) => built.projectIndex(projectRoot, current)));

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
-import type { VariantReport, VariantTokens } from "../indexing/variant-check";
+import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
 import type { DocumentAnalysis, EnvironmentForm, HostChoices, HostPass, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
 import { environmentForm } from "./environment-form";
@@ -326,7 +326,7 @@ export class ProjectAnalyses<T = unknown> {
    * keywords than those shown, on the text that is open now. Null: the
    * project's index is not current, or the check was stopped.
    */
-  async checkVariants({ project, files, fileId, service, profiles, profile }: DocumentContext, samples: boolean, signal: AbortSignal): Promise<VariantReport | null> {
+  async checkVariants({ project, files, fileId, service, profiles, profile }: DocumentContext, samples: boolean, signal: AbortSignal): Promise<VariantResult | null> {
     const runner = this.indexing?.runner;
     const index = this.indices.get(files);
     if (!runner?.search || !index?.ready || !index.completed || this.disposed) return null;

@@ -33,6 +33,7 @@
   "unityShader.showChangedKeywords.title": "Показать только ключевые слова предпросмотра",
   "unityShader.showAllKeywords.title": "Показать все ключевые слова",
   "unityShader.openDeclaration.title": "Перейти к объявлению",
+  "unityShader.showVariantReport.title": "Показать отчёт о вариантах",
   "unityShader.retryIndex.title": "Повторить индексацию",
   "unityShader.views.context": "Контекст",
   "unityShader.views.keywords": "Ключевые слова",

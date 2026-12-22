@@ -218,6 +218,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.showVariantReport",
+        "title": "%unityShader.showVariantReport.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.pickPass",
         "title": "%unityShader.pickPass.title%",
         "category": "%unityShader.category%",
@@ -354,6 +359,10 @@
       "commandPalette": [
         {
           "command": "unityShader.showAnalysisState",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.showVariantReport",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
         },
         {

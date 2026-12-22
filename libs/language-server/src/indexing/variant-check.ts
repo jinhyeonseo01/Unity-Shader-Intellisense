@@ -6,10 +6,11 @@ import { getHeapStatistics } from "node:v8";
 import { conditionDependencies, lineConditions } from "@clerin/shader-engine/index/line-conditions";
 import { addUnitDiagnostics, type Diagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
+import { variantStages } from "@clerin/shader-engine/profile/variant-count";
 import { layeredKeywords } from "@clerin/shader-engine/profile/keyword-layers";
 import { shaderViewPass } from "@clerin/shader-engine/unit/package-units";
-import { effectiveKeywords, splitProfileKeywords, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
-import type { UnityProject, VariantCombination, VariantCount, VariantLimit } from "../protocol";
+import { effectiveKeywords, splitProfileKeywords, UNITY_SHORTCUT_PRAGMA_KEYWORDS, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
+import type { UnityProject, VariantCombination, VariantCount, VariantGroup, VariantLimit, VariantPass } from "../protocol";
 import type { IndexedHost } from "./index-search";
 import type { ProjectIndex } from "./project-index";
 import { materialChain, shaderMaterials } from "./project-materials";
@@ -49,28 +50,43 @@ export type VariantFinding = {
   line: number | null;
   /** What the combination it was found with changes from the pass's shown one; the pragma that declares each keyword. */
   changes: { keyword: string; on: boolean; pragma: { fileId: string; line: number } | null }[];
+  /** The pass's keywords in that combination. */
+  keywords: string[];
   /** A material with that combination. */
   material: string | null;
 };
 
-export type VariantReport = VariantCount & {
+type FileDiagnostic = { fileId: string; found: Diagnostic };
+/** `line`s are one-based here, as in the engine. */
+export type CheckedPass = Omit<VariantPass, "uri" | "groups"> & { groups: Omit<VariantGroup, "uri">[] };
+
+export type VariantResult = VariantCount & {
   findings: VariantFinding[];
-  combinations: VariantCombination[];
+  checkedPasses: CheckedPass[];
+  /** What the combinations of the passes have, each once. */
+  problems: FileDiagnostic[];
   /** Every file an analysis read. */
   files: string[];
 };
 
 export const VARIANT_BUDGET: VariantBudget = { ms: 10_000, analyses: 256, heap: 0.7 };
 const MAX_CACHED = 512;
+/** The materials told of one combination. */
+const MAX_MATERIALS = 20;
+const STAGE_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry"]);
 
 type Analysis = {
   files: ReadonlySet<string>;
   groups: KeywordGroup[];
+  stages: string[];
+  uncounted: string[];
   /** The names that can decide what the project's own files compile. */
   conditions: ReadonlySet<string>;
-  diagnostics: { fileId: string; found: Diagnostic }[];
+  diagnostics: FileDiagnostic[];
 };
-type Combination = { on: ReadonlySet<string>; tokens: string[]; analysis: Analysis; source: VariantCombination["source"]; material: string | null };
+type Combination = { on: ReadonlySet<string>; tokens: string[]; analysis: Analysis; source: VariantCombination["source"] };
+/** One set of keywords that materials have. */
+type MaterialSet = { tokens: string[]; paths: string[] };
 
 /** One project's trial analyses under other keywords, each kept until a file it read changes. */
 class VariantAnalyses {
@@ -105,7 +121,9 @@ class VariantAnalyses {
     }
     const conditions = [...result.files.values()].map(lineConditions);
     const written = own.flatMap((id) => [...lineConditions(result.files.get(id)!).all]);
-    const analysis = { files, diagnostics, groups: parseKeywordGroups(result.pragmas).filter(({ kind }) => kind !== "dynamic_branch"),
+    const directives = result.pragmas.filter(({ honored }) => honored).map(({ text }) => text.trim().split(/\s+/)[0]);
+    const analysis = { files, diagnostics, stages: directives.filter((name) => STAGE_PRAGMAS.has(name)),
+      uncounted: directives.filter((name) => UNITY_SHORTCUT_PRAGMA_KEYWORDS[name] || name === "surface"), groups: parseKeywordGroups(result.pragmas).filter(({ kind }) => kind !== "dynamic_branch"),
       conditions: conditionDependencies(written, conditions) };
     if (this.kept.size >= MAX_CACHED) this.kept.delete(this.kept.keys().next().value!);
     this.kept.set(this.key(unit, tokens), analysis);
@@ -136,6 +154,7 @@ class UnitCombinations {
   /** Null until the first analysis. */
   groups: Map<string, KeywordGroup> | null = null;
   shown: Combination | null = null;
+  materials: readonly MaterialSet[] = [];
 
   constructor(unit: VariantUnit, tokens: VariantTokens) {
     this.unit = unit;
@@ -171,6 +190,16 @@ class UnitCombinations {
     return added;
   }
 
+  /** The materials of each combination, by its key. Empty for a pass that was not reached. */
+  readonly materialPaths = (): Map<string, string[]> => {
+    const paths = new Map<string, string[]>();
+    if (this.groups) for (const { tokens, paths: of } of this.materials) {
+      const key = this.key(tokens);
+      paths.set(key, [...paths.get(key) ?? [], ...of]);
+    }
+    return paths;
+  };
+
   /** A new material's keywords with one group changed: first the groups that decide what the project's own files compile. */
   *samples(): Generator<string[]> {
     const base = this.tokens.initial;
@@ -203,7 +232,7 @@ export function variantSourceChanged(root: string, fileId: string): void {
 /** Checks share their sources, so they run one after another. `yieldCheck` lets everything else go first. */
 export function checkVariants(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: VariantQuery,
   current: () => boolean, yieldCheck: () => Promise<void>,
-): Promise<VariantReport | null> {
+): Promise<VariantResult | null> {
   const run = last.then(() => check(index, project, platform, query, current, yieldCheck));
   last = run.catch(() => undefined);
   return run;
@@ -211,7 +240,7 @@ export function checkVariants(index: ProjectIndex, project: UnityProject, platfo
 
 async function check(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: VariantQuery,
   current: () => boolean, yieldCheck: () => Promise<void>,
-): Promise<VariantReport | null> {
+): Promise<VariantResult | null> {
   if (!current()) return null;
   if (analyses?.sources.project.root !== project.root) analyses = new VariantAnalyses(project, platform);
   const trials = analyses;
@@ -232,13 +261,9 @@ async function check(index: ProjectIndex, project: UnityProject, platform: NodeJ
   };
 
   const units = await variantUnits(trials, query);
-  const attempt = async (unit: UnitCombinations, tokens: string[], source: Combination["source"], material: string | null = null) => {
+  const attempt = async (unit: UnitCombinations, tokens: string[], source: Combination["source"]) => {
     const key = unit.groups && unit.key(tokens);
-    const same = key === null ? undefined : unit.checked.get(key);
-    if (same) {
-      same.material ??= material;
-      return;
-    }
+    if (key !== null && unit.checked.has(key)) return;
     let analysis = trials.known(unit.unit, tokens);
     if (!analysis) {
       limit ??= overBudget();
@@ -252,18 +277,19 @@ async function check(index: ProjectIndex, project: UnityProject, platform: NodeJ
       spent.analyses++;
       if (!analysis) return;
     }
-    const added = unit.add({ tokens, analysis, source, material });
+    const added = unit.add({ tokens, analysis, source });
     if (source === "shown") unit.shown = added;
   };
 
   for (const unit of units) if (current()) await attempt(unit, unit.tokens.shown, "shown");
   const materials = { known: 0, unknown: 0, complete: true };
-  const ofShader = new Map<string, { tokens: string[]; path: string }[]>();
+  const ofShader = new Map<string, MaterialSet[]>();
   for (const unit of units) {
     const { shader } = unit.unit;
     let found = ofShader.get(shader);
     if (!found) ofShader.set(shader, found = materialTokens(index, shader, unit.tokens.environment, materials));
-    for (const { tokens, path } of found) if (current()) await attempt(unit, tokens, "material", path);
+    unit.materials = found;
+    for (const { tokens } of found) if (current()) await attempt(unit, tokens, "material");
   }
   for (const unit of units) if (current()) await attempt(unit, unit.tokens.initial, "initial");
   if (query.samples) {
@@ -285,9 +311,7 @@ async function check(index: ProjectIndex, project: UnityProject, platform: NodeJ
   return {
     checked, total: checked + count((unit) => [...unit.skipped].filter((key) => !unit.checked.has(key)).length),
     passes: reached.length, totalPasses: units.length, limit, materials,
-    findings: findings(reached, query.fileId),
-    combinations: reached.flatMap((unit) => [...unit.checked.values()].map(({ on, source, material }) =>
-      ({ shader: unit.unit.shader, pass: unit.unit.label, source, material, keywords: [...on] }))),
+    findings: findings(reached, query.fileId), ...passReports(units, query.fileId),
     files: [...new Set(reached.flatMap((unit) => [...unit.checked.values()].flatMap(({ analysis }) => [...analysis.files])))],
   };
 }
@@ -314,7 +338,7 @@ async function variantUnits(trials: VariantAnalyses, { fileId, hosts, tokens }: 
 
 /** The keywords of each material of the shader, each set once. Counts the materials, with those whose keywords are not known. */
 function materialTokens(index: ProjectIndex, shader: string, environment: string[], counts: VariantCount["materials"]) {
-  const sets = new Map<string, { tokens: string[]; path: string }>();
+  const sets = new Map<string, MaterialSet>();
   if (!/\.shader$/i.test(shader)) return [];
   const { materials, complete } = shaderMaterials(index.materials, shader);
   counts.complete &&= complete;
@@ -327,23 +351,57 @@ function materialTokens(index: ProjectIndex, shader: string, environment: string
     counts.known++;
     const tokens = layeredKeywords({ environment, material: found.keywords, selections: [] });
     const key = tokens.join(" ");
-    if (!sets.has(key)) sets.set(key, { tokens, path });
+    const known = sets.get(key);
+    if (known) known.paths.push(path);
+    else sets.set(key, { tokens, paths: [path] });
   }
   return [...sets.values()];
+}
+
+/** What was checked of each pass, with the problems each combination has. */
+function passReports(units: readonly UnitCombinations[], saved: string): Pick<VariantResult, "checkedPasses" | "problems"> {
+  const problems = new Map<string, { at: number; item: FileDiagnostic }>();
+  const checkedPasses = units.map((unit): CheckedPass => {
+    const { unit: { shader, label, line }, checked, skipped } = unit;
+    const groups = [...unit.groups?.values() ?? []];
+    const analyses = [...checked.values()].map(({ analysis }) => analysis);
+    const paths = unit.materialPaths();
+    const combinations = [...checked].map(([key, { on, source, analysis }]): VariantCombination => {
+      const found = analysis.files.has(saved) ? analysis.diagnostics : [];
+      const at = found.map((item) => {
+        const same = JSON.stringify([item.fileId, diagnosticKey(item.found)]);
+        const known = problems.get(same) ?? { at: problems.size, item };
+        problems.set(same, known);
+        return known.at;
+      });
+      const materials = paths.get(key) ?? [];
+      return { source, keywords: [...on], materials: materials.slice(0, MAX_MATERIALS), materialCount: materials.length, problems: [...new Set(at)] };
+    });
+    return {
+      shader, pass: label, line, combinations, observed: paths.size, skipped: [...skipped].filter((key) => !checked.has(key)).length,
+      groups: groups.map(({ directive, options, fileId, line: declared }) => ({ directive, options, fileId, line: declared })),
+      uncounted: [...new Set(analyses.flatMap(({ uncounted }) => uncounted))].filter((name) => !groups.some(({ directive }) => directive === name)),
+      stages: !checked.size ? [] : variantStages(groups, [...new Set(analyses.flatMap(({ stages }) => stages))], [unit.on([]), ...unit.materials.map(({ tokens }) => unit.on(tokens))])
+        .map(({ stage, declared, estimate }) => ({ stage, declared: String(declared), estimate: String(estimate) })),
+    };
+  });
+  return { checkedPasses, problems: [...problems.values()].map(({ item }) => item) };
 }
 
 /** Every diagnostic once, with the combination nearest to what its pass is shown under. */
 function findings(units: readonly UnitCombinations[], saved: string): VariantFinding[] {
   const nearest = new Map<string, VariantFinding>();
-  for (const { unit, checked, shown, groups } of units) {
-    for (const { on, material, analysis } of checked.values()) {
+  for (const { unit, checked, shown, groups, materialPaths } of units) {
+    const paths = materialPaths();
+    for (const [combination, { on, analysis }] of checked) {
+      const material = paths.get(combination)?.[0] ?? null;
       if (!analysis.files.has(saved) || !analysis.diagnostics.length) continue;
       const changes = keywordChanges(shown?.on ?? new Set(), on, [...groups?.values() ?? []]);
       for (const { fileId, found } of analysis.diagnostics) {
         const key = JSON.stringify([fileId, diagnosticKey(found)]);
         const known = nearest.get(key);
         if (known && (known.changes.length < changes.length || (known.changes.length === changes.length && (known.material !== null || material === null)))) continue;
-        nearest.set(key, { fileId, found, shader: unit.shader, pass: unit.label, line: unit.line, changes, material });
+        nearest.set(key, { fileId, found, shader: unit.shader, pass: unit.label, line: unit.line, changes, keywords: [...on], material });
       }
     }
   }

@@ -33,6 +33,7 @@
   "unityShader.showChangedKeywords.title": "Show Previewed Keywords Only",
   "unityShader.showAllKeywords.title": "Show All Keywords",
   "unityShader.openDeclaration.title": "Go to Declaration",
+  "unityShader.showVariantReport.title": "Show Variant Report",
   "unityShader.retryIndex.title": "Retry Indexing",
   "unityShader.views.context": "Context",
   "unityShader.views.keywords": "Keywords",

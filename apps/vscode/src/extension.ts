@@ -43,6 +43,7 @@ import { PreviewCommands } from "./preview-commands";
 import { ResourcesView } from "./resources-view";
 import { ContextModel } from "./shader-context";
 import { StatusItems } from "./status-items";
+import { VariantReports } from "./variant-report";
 
 // Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
 // .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
@@ -97,6 +98,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const keywordsView = new KeywordsView(model, preview);
   const environmentView = new EnvironmentView(languageClient, model, preview);
   const resourcesView = new ResourcesView(languageClient, model);
+  const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
   context.subscriptions.push(
     fileViews,
     inactiveCode,
@@ -109,11 +111,13 @@ export async function activate(context: ExtensionContext): Promise<void> {
     keywordsView,
     environmentView,
     resourcesView,
+    variantReports,
     new PreviewCommands(languageClient, model, preview, keywordsView),
     languageClient.onDidChangeState(({ newState }) => {
       if (newState === State.Stopped) {
         model.clear();
         resourcesView.clear();
+        variantReports.clear();
       } else if (newState === State.Running) {
         preview.restarted();
         model.readProjects();
@@ -126,7 +130,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
       model.viewed(view.uri, view.version);
     }),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
-    languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => model.variantChecked(check)),
+    languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
+      model.variantChecked(check);
+      variantReports.checked(check);
+    }),
     languageClient.onNotification(PREVIEW_NOTIFICATION, (change: PreviewNotification) => {
       preview.notified(change);
       model.refresh();
@@ -156,6 +163,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     ),
     commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
     commands.registerCommand("unityShader.statusItems", () => statusItems.shown()),
+    commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
     commands.registerCommand("unityShader.sidebar", () => ({
       context: contextView.shown(), keywords: keywordsView.shown(), environment: environmentView.shown(),
       resources: { ...resourcesView.shown(), requests: resourcesView.requests },

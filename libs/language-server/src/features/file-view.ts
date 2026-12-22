@@ -11,7 +11,7 @@ import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
 import { formatMessage, message, type Message } from "@clerin/shader-engine/text/message";
 import type { VariantFinding } from "../indexing/variant-check";
-import type { FileViewParams } from "../protocol";
+import type { FileViewParams, VariantProblem } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
 import type { IncludeSuggestion } from "../indexing/auto-include";
 import { fileUri, lspRange, lspSpan } from "./positions";
@@ -98,6 +98,17 @@ export function variantDiagnostic(context: DocumentContext, { found, shader, pas
     range: lspSpan(found), severity, code: found.code, source: VARIANT_SOURCE,
     message: `${formatMessage(found.message).replace(/[^.!?]$/, "$&.")} ${formatMessage(seen)}`,
     ...(related.length ? { relatedInformation: related } : {}),
+  };
+}
+
+/** A diagnostic as a variant report tells it; null when the setting drops it. */
+export function variantProblem({ files }: DocumentContext, fileId: string, found: EngineDiagnostic, unresolved: UnresolvedSeverity): VariantProblem | null {
+  const severity = severityOf(found, unresolved);
+  if (severity === null) return null;
+  const { start } = lspSpan(found);
+  return {
+    fileId, uri: fileUri(files, fileId) ?? null, line: start.line, character: start.character, code: found.code, message: formatMessage(found.message),
+    severity: severity === DiagnosticSeverity.Error ? "error" : severity === DiagnosticSeverity.Warning ? "warning" : "info",
   };
 }
 

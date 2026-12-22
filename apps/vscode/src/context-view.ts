@@ -13,13 +13,13 @@ import {
 import { NodeTree, type Node } from "./node-tree";
 import { previewedShader } from "./preview";
 import type { ContextModel } from "./shader-context";
+import { SHOW_VARIANT_REPORT, variantLimit } from "./variant-report";
 
 /** What a command run from the sidebar is about. */
 export type ContextTarget = { projectRoot: string; shader?: string | null; uri?: string; environment?: { key: string; scope: "shader" | "project" } };
 type ContextNode = Node<ContextTarget>;
 
 const SOURCE = "unity-shader";
-const variantLimits = () => ({ time: l10n.t("stopped at the time limit"), analyses: l10n.t("stopped at the analysis limit"), memory: l10n.t("stopped at the memory limit") });
 
 export class ContextView implements Disposable {
   private readonly tree: NodeTree<ContextTarget>;
@@ -164,7 +164,7 @@ export class ContextView implements Disposable {
   private variantNode(uri: string): ContextNode[] {
     if (workspace.getConfiguration("unityShader", Uri.parse(uri)).get("diagnostics.variants") === "off") return [];
     const { state = "cleared", platform = null, count = null, problems = 0 } = this.model.variantChecks.get(uri) ?? {};
-    const node = { id: "shader:variants", command: "unityShader.showLog", arguments: [], tooltip: variantTooltip(count, platform) };
+    const node = { id: "shader:variants", command: SHOW_VARIANT_REPORT, arguments: [uri], tooltip: variantTooltip(count, platform) };
     if (state === "index") return [{ ...node, label: l10n.t("Waiting for the index to check keyword combinations"), icon: "sync~spin" }];
     if (state === "checking") {
       return [{ ...node, label: l10n.t("Checking keyword combinations"), icon: "sync~spin", description: count ? l10n.t("{0} checked", count.checked) : undefined }];
@@ -174,10 +174,9 @@ export class ContextView implements Disposable {
       return [{ ...node, label: l10n.t("Keyword combinations not checked"), icon: "circle-outline", description: l10n.t("checked when the file is saved") }];
     }
     const { checked, total, limit } = count;
-    const description = limit ? [l10n.t("{0} of {1} checked", checked, total), variantLimits()[limit]].join(", ") : l10n.t("in {0} keyword combinations", checked);
+    const description = limit ? [l10n.t("{0} of {1} checked", checked, total), variantLimit(limit)].join(", ") : l10n.t("in {0} keyword combinations", checked);
     if (problems) {
-      return [{ ...node, label: l10n.t("Further problems: {0}", problems), icon: "warning", color: "list.warningForeground",
-        description, command: "workbench.actions.view.problems" }];
+      return [{ ...node, label: l10n.t("Further problems: {0}", problems), icon: "warning", color: "list.warningForeground", description }];
     }
     return [{ ...node, label: l10n.t("No further problems found"), icon: "pass", description }];
   }
@@ -203,13 +202,13 @@ function variantTooltip(count: VariantCount | null, platform: string | null): st
   if (!count) return undefined;
   const { checked, total, passes, totalPasses, limit, materials } = count;
   return [
-    [l10n.t("{0} of {1} checked", checked, total), limit && variantLimits()[limit]].filter(Boolean).join(", "),
+    [l10n.t("{0} of {1} checked", checked, total), limit && variantLimit(limit)].filter(Boolean).join(", "),
     l10n.t("Passes: {0} of {1}", passes, totalPasses),
     platform && l10n.t("Platform: {0}", platform),
     l10n.t("Materials: {0}", materials.known),
     materials.unknown && l10n.t("Materials whose keywords are not known: {0}", materials.unknown),
     !materials.complete && l10n.t("Some assets could not be read, so materials can be missing"),
     l10n.t("Checked: what is shown, the materials, a new material and that with one keyword changed. Other combinations can have problems."),
-    l10n.t("The output channel lists the checked combinations"),
+    l10n.t("The report lists the checked combinations"),
   ].filter(Boolean).join("\n");
 }

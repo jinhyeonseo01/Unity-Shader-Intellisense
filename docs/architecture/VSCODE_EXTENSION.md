@@ -30,8 +30,10 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/skippedBranches` | 문서(`uri`)의 줄 범위(`first`~`last`)에서 시작하는 건너뛴 갈래마다 조건, 켜는 키워드, 켜는 미리보기 변경(§4.8). 건너뛴 갈래 안의 갈래는 뺀다 |
 | `unityShader/skippedBranch` | 한 줄이 시작하거나 든 건너뛴 갈래 하나. 건너뛰지 않는 줄이면 `null`이다 |
 | `unityShader/variantCheck` | 초기화 옵션 `variantChecks: true`를 보낸 클라이언트에 보내는 알림(§4.9). 저장한 파일 하나의 검사 상태, 플랫폼, 검사한 조합·Pass·머티리얼 수, 멈춘 한도, 찾은 문제 수를 담는다. 진단 자체는 표준 진단으로 보낸다 |
+| `unityShader/variantReport` | 파일(`uri`)의 마지막 검사 결과(§4.10). Pass마다 스테이지별 변형 수, 키워드 그룹, 검사한 조합과 머티리얼, 문제를 담는다. 결과가 없으면 `null`이다. 검사를 시작하지 않는다 |
+| `unityShader/checkVariants` | 클라이언트가 보내는 알림. 열린 파일(`uri`)을 설정과 관계없이 지금 검사한다 |
 
-- e2e 시험은 명령 팔레트에 없는 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.projectIndex`, `unityShader.documentAnalysis`를 쓴다. `unityShader.inactiveCode`는 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 상태 항목의 표시 내용을, `unityShader.sidebar`는 사이드바 네 뷰의 내용을 준다. `unityShader.changePreview`는 미리보기를 바꾼다.
+- e2e 시험은 명령 팔레트에 없는 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.projectIndex`, `unityShader.documentAnalysis`를 쓴다. `unityShader.inactiveCode`는 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 상태 항목의 표시 내용을, `unityShader.sidebar`는 사이드바 네 뷰의 내용을, `unityShader.variantReports`는 열린 변형 보고서 탭을 준다. `unityShader.changePreview`는 미리보기를 바꾼다.
 - 확장이 실행 중에 보이는 글(상태 항목, 사이드바, 목록)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지 검사한다.
 - 명령 팔레트에는 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3)와 미리보기를 바꾸는 명령(§4.7)이 있다. 한 줄에만 쓰는 명령(이 값 되돌리기, 선언으로 이동, 보기 거르기)은 사이드바에만 둔다. 제목과 범주는 `package.nls*.json`에 있다.
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
@@ -432,7 +434,21 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **양보**: 색인, 검색, 자동 include 요청이 있으면 끝날 때까지 기다린다. 기다린 시간은 한도에 넣지 않는다. 색인이 준비되지 않았으면 준비된 뒤 시작한다.
 - **취소**: 저장한 파일을 고치거나 문맥이 바뀌면 멈춘다. 검사가 읽은 다른 파일이 그 사이 바뀌었으면 결과를 버리고, 디스크에서 바뀐 것이면 다시 검사한다. 끝난 결과도 읽은 파일이 바뀌면 지운다. 머티리얼·미리보기·설정·디스크의 소스가 바뀌면 다시 검사한다.
 - **진단**: 위치·코드·인자가 같은 진단은 한 번만 보인다. 열린 문서가 이미 보이는 진단은 뺀다. 나머지는 출처를 `unity-shader variant`로 하고, 글 뒤에 화면의 조합에 가장 가까운 조건을 붙인다(`Seen with _A, !_B, as in Assets/M.mat.`). 관련 위치로 키워드를 선언한 `#pragma`와 Pass를 준다. 열지 않은 프로젝트 파일의 오류와 경고도 Problems에 보인다.
-- **요약**: 문맥 뷰의 "다른 문제" 줄이 상태와 검사한 조합 수, 멈춘 한도를 보인다. 툴팁에는 Pass·플랫폼·머티리얼 수와 검사하지 않은 조합이 있다는 안내가 있다. 출력 채널에는 Pass마다 검사한 조합을 모두 적는다.
+- **요약**: 문맥 뷰의 "다른 문제" 줄이 상태와 검사한 조합 수, 멈춘 한도를 보인다. 툴팁에는 Pass·플랫폼·머티리얼 수와 검사하지 않은 조합이 있다는 안내가 있다. 누르면 보고서가 열린다. 출력 채널에는 Pass마다 검사한 조합을 모두 적는다.
+
+### 4.10 변형 보고서
+
+파일 하나의 마지막 검사 결과를 편집기 탭에서 보인다. 확장의 `variant-report.ts`가 그리고, 웹뷰의 공통 동작(초점·스크롤·펼침 유지, 메시지)은 사이드바의 폼 뷰와 함께 `page.ts`를 쓴다.
+
+- **여는 곳**: Pass 위의 "변형 보고서" 버튼, 문맥 뷰의 "다른 문제" 줄, 변형 진단의 빠른 수정, 명령 팔레트. 파일마다 탭이 하나다. Pass 버튼과 명령은 결과가 없을 때만 검사를 시작한다. 나머지는 있는 결과를 보일 뿐이다.
+- **변형 수**(엔진 `profile/variant-count.ts`): 스테이지마다 둘을 구분한다.
+  - pragma가 허용하는 수: 그 스테이지의 그룹에서 나올 수 있는 서로 다른 키워드 집합의 수. 그룹끼리 키워드가 겹치면 같은 집합은 한 번 센다. `dynamic_branch`는 변형을 만들지 않으므로 뺀다.
+  - 빌드 추정치: `multi_compile` 집합의 수 × 머티리얼이 쓰는 서로 다른 `shader_feature` 집합의 수. Unity는 쓰는 머티리얼이 없어도 키워드를 켜지 않은 집합을 만들므로 그것도 센다.
+  - Unity·URP·프로젝트 스크립트가 빌드에서 제거하는 변형은 아직 들어 있다고 적는다. 변형을 Unity가 정하는 pragma(`multi_compile_fwdbase` 등)와 키워드를 모르는 머티리얼이 있으면 "최소"를 붙인다.
+- **검사한 수**: 머티리얼에서 나온 조합, 검사한 조합, 한도 때문에 생략한 조합을 따로 적는다. 같은 조합을 쓰는 머티리얼은 한 줄로 묶고 개수를 보인다.
+- **목록과 상세**: 목록은 화면에 적용한 조합과 다른 키워드만 `+`와 `−`로 적는다. 상세에는 전체 키워드, 머티리얼, 문제가 있고 문제마다 원문을 열거나 옆에서 연다. 탭 안의 선택은 미리보기를 바꾸지 않는다. 폭이 좁으면 목록과 상세를 번갈아 보인다.
+- **이전 결과**: 파일이나 문맥이 바뀌면 탭은 보이던 결과를 두고 이전 결과라고 알린다. 사용자가 최신 결과를 고르거나 다시 검사할 때 바꾼다.
+- 확인: `pnpm oracle:variant-counts --unity <Unity.exe>`가 작은 셰이더를 머티리얼과 함께 빌드해 스테이지마다 Unity가 만든 키워드 집합을 적는다. `libs/engine/tests/variant-count.test.ts`가 그 수와 비교한다. 프로젝트 설정이 제거하는 안개·인스턴싱·`multi_compile_fwdbase` 사례는 수가 달라 비교하지 않는다.
 
 ## 5. 묶기와 시험
 

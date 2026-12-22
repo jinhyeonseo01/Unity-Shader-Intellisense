@@ -7,9 +7,10 @@ import type { LanguageClient } from "vscode-languageclient/node";
 import {
   ENVIRONMENT_REQUEST, type EnvironmentForm, type EnvironmentFormField, type EnvironmentParams, type EnvironmentValue,
 } from "@clerin/shader-language-server/protocol";
-import { escapeHtml, FormView, type FormMessage } from "./form-view";
+import { FormView } from "./form-view";
 import { environmentValueText, fileName, projectName, sceneLabel } from "./labels";
 import { environmentChange, environmentScope, previewedShader, type Preview } from "./preview";
+import { escapeHtml, type PageMessage } from "./page";
 import type { ContextModel } from "./shader-context";
 
 export class EnvironmentView extends FormView {
@@ -37,7 +38,7 @@ export class EnvironmentView extends FormView {
     this.refresh();
   }
 
-  protected received(message: FormMessage): void {
+  protected received(message: PageMessage): void {
     if (!this.drawn) return;
     const { params: { projectRoot, shader }, form } = this.drawn;
     const fields: EnvironmentValue[] = [form.platform, form.quality, ...form.sections.flatMap((section) => section.fields)];

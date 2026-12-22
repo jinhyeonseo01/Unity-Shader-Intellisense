@@ -33,6 +33,7 @@
   "unityShader.showChangedKeywords.title": "プレビュー中のキーワードのみ表示",
   "unityShader.showAllKeywords.title": "すべてのキーワードを表示",
   "unityShader.openDeclaration.title": "宣言へ移動",
+  "unityShader.showVariantReport.title": "バリアントレポートを表示",
   "unityShader.retryIndex.title": "インデックスを再試行",
   "unityShader.views.context": "コンテキスト",
   "unityShader.views.keywords": "キーワード",
