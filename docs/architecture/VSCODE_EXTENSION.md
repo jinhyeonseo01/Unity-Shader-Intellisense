@@ -37,7 +37,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 - e2e 시험은 명령 팔레트에 없는 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.projectIndex`, `unityShader.documentAnalysis`를 쓴다. `unityShader.inactiveCode`는 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 상태 항목의 표시 내용을, `unityShader.sidebar`는 사이드바 두 뷰의 내용을(셰이더 뷰의 페이지가 보내는 메시지를 넘기면 그대로 처리한다), `unityShader.variantReports`는 열린 변형 보고서 탭을 준다. `unityShader.changePreview`는 미리보기를 바꾼다.
 - 확장이 실행 중에 보이는 글(상태 항목, 사이드바, 목록)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지 검사한다.
-- 명령 팔레트에는 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3)와 미리보기를 바꾸는 명령(§4.7)이 있다. 한 줄에만 쓰는 동작(이 값 되돌리기, 선언으로 이동, 보기 거르기)은 명령이 아니라 사이드바의 단추다. 제목과 범주는 `package.nls*.json`에 있다.
+- 명령 팔레트에는 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3), 비활성 코드 흐리게 표시 켜기/끄기(§4.4)와 미리보기를 바꾸는 명령(§4.7)이 있다. 한 줄에만 쓰는 동작(이 값 되돌리기, 선언으로 이동, 보기 거르기)은 명령이 아니라 사이드바의 단추다. 제목과 범주는 `package.nls*.json`에 있다.
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
 - 설정 설명은 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
   - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는다.
@@ -52,6 +52,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.preview.scope`: 미리보기한 플랫폼·품질 레벨·환경 값을 적용할 범위. `shader`(기본) 또는 `project`다. 범위는 `resource`다. 확장이 읽는다(§4.7).
   - `unityShader.inlayHints.keywords`: `#pragma` 줄 끝의 키워드 값 힌트. 기본값은 `true`다. 확장이 읽는다(§4.8).
   - `unityShader.inlayHints.inactiveBranches`: 건너뛴 갈래를 켜는 키워드 힌트. `project`(기본, Unity가 관리하는 파일은 뺌), `all`, `off`다. 확장이 읽는다(§4.8).
+  - `unityShader.inactiveCode.enabled`: 비활성 코드를 흐리게 그릴지. 기본값은 `true`다. 사이드바의 스위치와 명령이 이 값을 바꾼다(§4.4).
   - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
 - 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
 
@@ -373,6 +374,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 확장의 그리기(`InactiveCode`)
   - 알림의 버전이 문서 버전과 같을 때만 그린다. 다르면 다음 알림을 기다리고, 그동안 편집기가 편집에 맞춰 옮겨 둔 데코레이션이 남는다.
   - 다시 보이는 편집기에는 마지막 알림으로 다시 그린다.
+  - `unityShader.inactiveCode.enabled`를 끄면 그리지 않는다. 사이드바 머리의 스위치(§4.7)와 명령 "비활성 코드 흐리게 표시 켜기/끄기"(`unityShader.toggleInactiveCode`)가 바꾸며, 작업 공간에 값이 있으면 작업 공간, 없으면 사용자 설정에 쓴다. 분석, 키워드 힌트(§4.8)와 호버는 그대로다.
   - 모양은 `unityShader.inactiveCode.opacity`(0~1, 기본 0.5)의 투명도다. `unityShader.inactiveCode.background`를 켜면 투명도 대신 테마 색 `unityShader.inactiveCodeBackground`의 배경이다. 갈래는 줄 전체, 버려진 인자와 꺼진 매크로 이름은 그 글자만 칠한다. 설정이 바뀌면 다시 그린다.
   - 진단이 아니라 데코레이션이라서 Problems 패널에 나오지 않고, 모양을 따로 정할 수 있다. 꺼진 매크로 이름도 토큰 색 대신 같은 데코레이션이라서 테마와 관계없이 같은 설정을 따른다(사이트는 매크로 색을 흐린 색으로 칠한다, HIGHLIGHTING.md).
 - 저장소의 URP·Core 패키지를 편집할 수 있는 local 패키지로 두고 `Lit.shader`와 `Lighting.hlsl`을 열면 error 진단이 없다(단위 시험).
@@ -415,7 +417,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 활동 표시줄의 "Unity Shader"에 웹뷰가 둘 있다. "셰이더"(`shader-panel.ts`)와 접힌 채 시작하는 "색인과 리소스"(`resources-view.ts`)다. 셰이더 뷰의 HTML과 스타일, 페이지 스크립트는 `shader-panel-html.ts`에 있다. 색은 모두 테마 변수다.
 
 - 문맥 모델(`shader-context.ts`)이 활성 셰이더의 `unityShader/context`, 프로젝트 목록, 색인 상태를 한 번씩만 받아 들고 상태 항목과 뷰가 그것을 그린다. 셰이더가 아닌 파일로 옮기면 마지막 셰이더를 남기되 값을 바꾸는 컨트롤을 끈다(잠금). 서버가 멈추면 모두 비운다.
-- **머리**: 파일, 지금 Pass의 문제 수, "다른 문제" 줄(§4.9), Pass 고르기 단추, 탭 셋이 있고 스크롤해도 남는다. 문제 수는 편집한 버전의 분석이 끝난 뒤에만 말하고 그 전에는 "확인 중"이다. 단추는 헤더면 Pass 앞에 셰이더 파일 이름을 붙이고, 도움말에 어떻게 정했는지(커서, 고름, 직전에 보던 셰이더, 자동) 적는다. 탭 이름 아래에 켜진 키워드 수, 품질 레벨, 머티리얼이 보인다.
+- **머리**: 파일, 지금 Pass의 문제 수, "다른 문제" 줄(§4.9), Pass 고르기 단추, 비활성 코드를 흐리게 표시하는 스위치(§4.4), 탭 셋이 있고 스크롤해도 남는다. 문제 수는 편집한 버전의 분석이 끝난 뒤에만 말하고 그 전에는 "확인 중"이다. 단추는 헤더면 Pass 앞에 셰이더 파일 이름을 붙이고, 도움말에 어떻게 정했는지(커서, 고름, 직전에 보던 셰이더, 자동) 적는다. 탭 이름 아래에 켜진 키워드 수, 품질 레벨, 머티리얼이 보인다.
 - **키워드 탭**: 값을 주로 정하는 쪽(렌더링 환경, 머티리얼, 오브젝트와 장면)으로 묶는다. 키워드가 하나인 그룹은 스위치, 여럿이면 목록이다. 목록의 값은 공통 앞부분을 뺀 이름이다. "꺼짐"은 `_`가 있는 그룹에만 있다. 바꾼 줄에는 원래 값과 되돌리기가 있다. 이름을 누르면 선언으로 가고, 도움말에 `#pragma`와 값의 출처가 있다. 이 Pass가 선언하지 않는 미리보기 키워드는 따로 모은다.
 - **고급**: 모든 키워드를 이름으로 보인다. 홀로 선언된 키워드는 자동·켜짐·꺼짐을 고르고, 한 그룹의 키워드는 한 묶음에서 자동·꺼짐·키워드 가운데 하나만 고른다. 묶음은 Pass가 선언한 그룹이다. 선언하지 않은 키워드는 Unity 셰이더가 함께 선언하는 것끼리 묶고(`KEYWORD_CHOICES`, `pnpm check:keywords`가 패키지와 비교), Pass가 그 가운데 일부만 선언했으면 나머지도 같은 묶음에 둔다. 셰이더 고유 키워드 다음에 Unity의 키워드(`unityShader/keywordCatalog`)를 사이트의 고급 설정과 같은 구역으로 보이고, Pass가 선언하지 않은 것은 그렇다고 적는다. 고급 여부는 작업 공간 저장소에 남는다.
 - **렌더링 환경 탭**: 품질 레벨을 머티리얼 탭과 같은 세로 목록에서 고른다. 줄마다 그 레벨의 렌더링 경로, 그림자, SSAO가 있고, 프로젝트가 쓰는 레벨에는 "프로젝트 값", 설정을 바꾸면 고른 레벨에 "수정됨"이 붙는다. 그 아래 플랫폼과 항목은 서버가 준 값이다(`unityShader/environment`, 서버의 `project/environment-form.ts`). 항목 표는 사이트와 같은 `profile/environment-fields.ts`다. 엔진 내부 값과 지금 의미가 없는 항목은 뺀다. 바꾼 값은 `unityShader.preview.scope`가 정한 범위에 적용한다. 원래 값을 고르면 미리보기에서 빠진다.
@@ -497,7 +499,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
     - 정의(호출이 고른 오버로드, 패키지 파일, 헤더에서 호스트 Pass의 `#define`)와 선언(오버로드 둘, 갈래마다의 `#define`)
     - 호버(코드 블록, 주석, 위치 링크, 다른 오버로드, 패키지 이름), 완성(멤버와 보이는 이름), 시그니처 도움말, Pass 아래로 중첩한 아웃라인
     - 시맨틱 토큰(헤더에서 호스트 Pass가 정한 매크로 포함), 분석 상태 보기
-    - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정을 따르기, 꺼진 키워드 이름이 갈래와 함께 흐려지기
+    - 꺼진 `#if` 갈래가 흐려지고 `unityShader.inactiveCode` 설정과 사이드바의 스위치를 따르기, 꺼진 키워드 이름이 갈래와 함께 흐려지기
     - 프로젝트에 URP 설정(품질 설정과 URP Asset)을 쓰고 고치면 키워드와 흐리게가 따라가기
     - 문맥 항목이 활성 편집기와 커서의 Pass를 따라가고, 프로젝트 항목이 읽지 못한 설정을 경고하기
     - 플랫폼이 `unityShader.platform`을 따르고, 설정 목록이 엔진이 잰 플랫폼과 같기

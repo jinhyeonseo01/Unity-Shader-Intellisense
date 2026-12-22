@@ -7,6 +7,8 @@
   "No host shader": "無宿主著色器",
   "No pass": "沒有 Pass",
   "Pass at the cursor": "游標處的 Pass",
+  "Dim inactive code": "非作用中程式碼調暗顯示",
+  "Show the code that is not compiled with these keywords dimmed. This does not change the analysis.": "將在這些關鍵字下不編譯的程式碼調暗顯示。分析不會改變。",
   "Pass, chosen": "已選擇的 Pass",
   "Pass, of the shader you came from": "Pass：來自先前檢視的著色器",
   "Pass, picked automatically": "自動選擇的 Pass",

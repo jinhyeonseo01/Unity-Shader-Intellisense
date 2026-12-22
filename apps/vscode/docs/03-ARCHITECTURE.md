@@ -130,6 +130,7 @@ interface LanguageService {
 | `unityShader.preview.scope` | `shader` | 플랫폼·품질·장면 가정을 셰이더별 또는 프로젝트 전체에 적용한다. 머티리얼과 로컬 키워드는 셰이더별이다 |
 | `unityShader.index.enabled` | `true` | 프로젝트 색인 |
 | `unityShader.completion.autoInclude` | `true` | include하지 않은 심볼을 완성에 보이고(두 글자 입력 뒤) include를 넣는다(08 §3.1) |
+| `unityShader.inactiveCode.enabled` | `true` | 비활성 코드를 흐리게 표시. 사이드바 머리의 스위치가 바꾼다 |
 | `unityShader.inactiveCode.opacity` | `0.5` | 비활성 코드 흐림 정도(사이트의 약하게·보통·강하게에 대응) |
 | `unityShader.inactiveCode.background` | `false` | 흐리게 대신 배경색. 색은 테마 색 `unityShader.inactiveCodeBackground`(08 §10) |
 | `unityShader.inlayHints.keywords` | `true` | `#pragma` 줄 끝에 그 그룹의 지금 키워드 값(08 §9) |

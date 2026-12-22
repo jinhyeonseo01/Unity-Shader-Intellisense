@@ -236,6 +236,7 @@ Versions older than 6000.7 are not supported. Their projects open, but are analy
 |---|---|---|
 | `unityShader.editorPath` | found automatically | The Unity editor installation |
 | `unityShader.platform` | `auto` | The graphics API and build target shaders are read for; `auto` is the one the Unity editor draws with |
+| `unityShader.inactiveCode.enabled` | `true` | Dim inactive code. The sidebar has a switch for it |
 | `unityShader.inactiveCode.opacity` | `0.5` | How much inactive code is dimmed |
 | `unityShader.inactiveCode.background` | `false` | Mark inactive code with a background color instead of dimming it |
 | `unityShader.diagnostics.variants` | `onSave` | Checking other variants: `off`, `onSave` or `background` |

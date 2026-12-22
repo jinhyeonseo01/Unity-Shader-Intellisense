@@ -24,6 +24,8 @@ export type Panel = {
   indexes: ReadonlyMap<string, IndexStatus>;
   /** `live`: the shader is the one being edited, so its values can be changed. */
   shader: { context: ShaderContext; live: boolean; status: StatusLine[] } | null;
+  /** Whether the editor dims inactive code. */
+  dims: boolean;
   catalog: KeywordCatalog | null;
   /** Lists every keyword by its name, with Unity's that the pass does not declare. */
   advanced: boolean;
@@ -61,6 +63,7 @@ button:disabled, select:disabled, input:disabled { opacity: 0.55; cursor: defaul
 @keyframes turn { to { transform: rotate(1turn); } }
 .pick { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 3px 7px; text-align: left; overflow-wrap: anywhere; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--edge); border-radius: 2px; }
 .pick:not(:disabled)::after { content: ""; flex: none; width: 5px; height: 5px; margin: 5px 2px 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.dims { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
 .tabs { display: flex; }
 .tabs button { flex: 1 1 0; min-width: 0; padding: 5px 4px 6px; color: var(--vscode-panelTitle-inactiveForeground, var(--dim)); background: none; border: 0; border-bottom: 2px solid transparent; }
 .tabs button:hover { color: var(--vscode-foreground); background: none; }
@@ -223,7 +226,7 @@ export function panelHtml(panel: Panel): string {
   const on = context.keywords.filter(({ applied }) => applied.value !== null).length;
   const { material } = context;
   return [
-    `<header class="head">${aboutHtml(shader)}<div class="tabs" role="tablist">`,
+    `<header class="head">${aboutHtml(shader, panel.dims)}<div class="tabs" role="tablist">`,
     tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0),
     tab("environment", l10n.t("Environment"), context.environment.length ? l10n.t("{0}, changed", qualityText(context)) : qualityText(context), context.environment.length > 0),
     tab("material", l10n.t("Material"), material ? materialName(material) : l10n.t("None")),
@@ -235,7 +238,7 @@ export function panelHtml(panel: Panel): string {
   ].join("");
 }
 
-function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>): string {
+function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims: boolean): string {
   const { file, shader, pass, host, project } = context;
   // Only a pass is chosen: a program without passes hosts a header as a whole.
   const choosable = live && (shader === null || previewedShader(context) !== null) && (host !== null || shader === null || /\.shader$/i.test(file));
@@ -250,7 +253,9 @@ ${status.map(({ kind, label, description, tooltip, action }) => `<button class="
     description ? ` <small>· ${h(description)}</small>` : ""}</span></button>`).join("")}
 <button class="pick" data-action="pickPass" title="${h(shader === null ? about : `${about}\n${shader}`)}"${attribute("disabled", !choosable)}><span>${
   shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(pass ?? l10n.t("No pass"))}`}</span></button>
-${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""}</div>`;
+${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""}
+<label class="dims" title="${h(l10n.t("Show the code that is not compiled with these keywords dimmed. This does not change the analysis."))}">${h(l10n.t("Dim inactive code"))} ${
+  switchHtml("dims", l10n.t("Dim inactive code"), dims, false)}</label></div>`;
 }
 
 const switchHtml = (key: string, label: string, on: boolean, disabled: boolean, id = "") =>

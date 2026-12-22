@@ -5,6 +5,7 @@
 // its look has settings of its own (unityShader.inactiveCode.*), whatever the
 // theme, and it stays out of the Problems panel.
 import {
+  ConfigurationTarget,
   Range,
   ThemeColor,
   window,
@@ -18,10 +19,19 @@ import type { LanguageClient, StaticFeature } from "vscode-languageclient/node";
 import { FILE_VIEW_CAPABILITY } from "@clerin/shader-language-server/protocol";
 import type { FileViews } from "./file-views";
 
+const ENABLED = "unityShader.inactiveCode.enabled";
 const BACKGROUND_COLOR = "unityShader.inactiveCodeBackground";
 
 /** What the extension drew over a document: ranges as [line, character, end line, end character], and the look. */
 export type DrawnInactiveCode = { ranges: [number, number, number, number][]; style: { opacity?: string; backgroundColor?: string } };
+
+export const dimsInactiveCode = () => workspace.getConfiguration().get<boolean>(ENABLED, true);
+
+/** Set where it already has a value, or else for every window. */
+export async function dimInactiveCode(on: boolean): Promise<void> {
+  const settings = workspace.getConfiguration();
+  await settings.update(ENABLED, on, settings.inspect(ENABLED)?.workspaceValue === undefined ? ConfigurationTarget.Global : ConfigurationTarget.Workspace);
+}
 
 // Tells the server, at initialization, that this client draws inactive code.
 const fileViewCapability: StaticFeature = {
@@ -95,6 +105,7 @@ export class InactiveCode implements Disposable {
     const view = this.views.of(document);
     // Until the view of this text comes, the editor keeps the decorations it moved with the edits.
     if (!view) return;
+    if (!dimsInactiveCode()) return void this.drawn.delete(uri);
     const last = document.lineCount - 1;
     const lines = view.inactiveLines
       .filter(([first]) => first <= last)

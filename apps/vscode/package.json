@@ -118,6 +118,11 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.csharp.enabled.description%"
         },
+        "unityShader.inactiveCode.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%unityShader.inactiveCode.enabled.description%"
+        },
         "unityShader.inactiveCode.opacity": {
           "type": "number",
           "default": 0.5,
@@ -224,6 +229,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.toggleInactiveCode",
+        "title": "%unityShader.toggleInactiveCode.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.pickUnityVersion",
         "title": "%unityShader.pickUnityVersion.title%",
         "category": "%unityShader.category%"
@@ -321,6 +331,10 @@
       "commandPalette": [
         {
           "command": "unityShader.showAnalysisState",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.toggleInactiveCode",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
         },
         {
