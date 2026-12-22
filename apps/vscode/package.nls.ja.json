@@ -30,16 +30,9 @@
   "unityShader.pickKeyword.title": "キーワードをプレビュー...",
   "unityShader.savePreset.title": "キーワードをプリセットとして保存...",
   "unityShader.resetPreview.title": "プレビューを元に戻す...",
-  "unityShader.revertValue.title": "この値を元に戻す",
-  "unityShader.showChangedKeywords.title": "プレビュー中のキーワードのみ表示",
-  "unityShader.showAllKeywords.title": "すべてのキーワードを表示",
-  "unityShader.openDeclaration.title": "宣言へ移動",
   "unityShader.showVariantReport.title": "バリアントレポートを表示",
   "unityShader.pickUnityVersion.title": "シェーダーフォルダーの Unity バージョンを選択",
   "unityShader.retryIndex.title": "インデックスを再試行",
-  "unityShader.views.context": "コンテキスト",
-  "unityShader.views.keywords": "キーワード",
-  "unityShader.views.environment": "レンダリング環境",
-  "unityShader.views.resources": "インデックスとリソース",
-  "unityShader.welcome.empty": "Unity プロジェクトのフォルダー、またはシェーダーファイルのあるフォルダーを開くと、シェーダーを解析します。\n[フォルダーを開く](command:workbench.action.files.openFolder)"
+  "unityShader.views.shader": "シェーダー",
+  "unityShader.views.resources": "インデックスとリソース"
 }

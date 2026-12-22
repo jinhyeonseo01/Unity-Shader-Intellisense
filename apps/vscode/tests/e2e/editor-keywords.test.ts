@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import { workspaceFolder } from "./extension";
 import { test, waitFor } from "./harness";
-import { changePreview, groupOf, openShader, SHADER_ID, sidebar, sidebarFile, valuesOf, waitForSidebar } from "./sidebar";
+import { changePreview, openShader, rowOf, SHADER_ID, sidebar, sidebarFile, waitForSidebar } from "./sidebar";
 
 const RIM_PRAGMA = 11;
 const DETAIL_PRAGMA = 12;
@@ -45,8 +45,7 @@ test("keyword groups say their value at their #pragma, and a hint, an action and
   assert.deepEqual(choices.map(({ title, edit }) => [title, edit]), [["Preview: turn on _DETAIL_A", undefined], ["Preview: turn on _DETAIL_B", undefined]]);
   await run(choices[1].command!);
   await waitForHints(uri, [[RIM_PRAGMA, "◂ On"], [DETAIL_PRAGMA, "◂ _DETAIL_B · Preview"]]);
-  assert.deepEqual(valuesOf(groupOf(await waitForSidebar((now) => groupOf(now, "_DETAIL_B")?.label === "_DETAIL_B", "the sidebar shows it"), "_DETAIL_B")),
-    ["Preview, one of 2", "Default: Off"]);
+  await waitForSidebar((now) => rowOf(now, "_DETAIL_B")?.value === "B" && rowOf(now, "_DETAIL_B")!.changed, "the sidebar shows it");
   assert.deepEqual((await actions(uri, DETAIL_PRAGMA, pragma.length + "_DETAIL_A ".length + 1)).map(({ title }) => title),
     ["Preview: turn on _DETAIL_A", "Preview: go back to Default: Off"]);
 
@@ -95,7 +94,7 @@ test("a skipped branch is turned on from its hint, its action and its hover, and
   // _RIM is on without the preview, so this takes its change back.
   await run(shown[0].command!);
   await waitForHints(uri, []);
-  assert.equal(groupOf(await sidebar(), "_RIM")!.description, "New material: On");
+  assert.equal(rowOf(await sidebar(), "_RIM")!.value, "On");
   await reset();
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 });

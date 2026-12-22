@@ -13,7 +13,7 @@ import {
 } from "@clerin/shader-language-server/protocol";
 import type { FileViews } from "./file-views";
 import { keywordState } from "./keyword-names";
-import { canBeOff, valueChange, type KeywordTarget } from "./keywords-view";
+import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
 import { keywordText, keywordValueText } from "./labels";
 import { SHOW_VARIANT_REPORT } from "./variant-report";
 
@@ -87,7 +87,7 @@ export class EditorKeywords implements Disposable {
       return [hint(line, applied.value === base.value ? value : `${value} · ${l10n.t("Preview")}`,
         [keywordValueText(applied, keywords.material, single), group.previewed && l10n.t("Without the preview: {0}", keywordValueText(base, keywords.material, single))]
           .filter(Boolean).join("\n"),
-        target && changeable(target) ? { title: l10n.t("Choose…"), command: PICK_KEYWORD, arguments: [{ value: target }] } : undefined)];
+        target && changeable(group) ? { title: l10n.t("Choose…"), command: PICK_KEYWORD, arguments: [target] } : undefined)];
     });
     const branches = settings.get<string>("inactiveBranches", "project");
     const wanted = branches === "all" || (branches === "project" && !keywords.readOnly);
@@ -139,7 +139,7 @@ export class EditorKeywords implements Disposable {
         // The server's own hover says where the group is declared, but not what else is in it.
         !single && `\`#pragma ${group.directive} ${group.options.join(" ")}\``,
         [own && link(applied.value === name.name ? l10n.t("Turn off in the preview") : l10n.t("Turn on in the preview"), CHANGE_PREVIEW, changeArguments(own.change, view)),
-          target && !single && link(l10n.t("Choose…"), PICK_KEYWORD, [{ value: target }])].filter(Boolean).join(" · "),
+          target && !single && link(l10n.t("Choose…"), PICK_KEYWORD, [target])].filter(Boolean).join(" · "),
       ].filter(Boolean).join("\n\n"));
     }
     if (isSkipped(view, at.line)) {
@@ -182,13 +182,10 @@ function targetOf(document: TextDocument, { keywords, version }: FileViewParams,
   return { projectRoot, shader, material, options: keywordsOf(groups[at]), group: groups[at], document: { uri: document.uri.toString(), version } };
 }
 
-/** Whether a group has a value to choose: one keyword without an option for none is always on. */
-const changeable = ({ group }: KeywordTarget) => group !== null && (canBeOff(group) || group.options.length > 1);
-
 /** The other values the group can have, as changes; that of the asked keyword first. */
 function valueChoices(target: KeywordTarget, name: string): (Choice & { value: string | null })[] {
   const { material, group, options } = target;
-  if (!group || !changeable(target)) return [];
+  if (!changeable(group)) return [];
   const { applied, base, previewed } = group;
   const values = [name, ...options.filter((option) => option !== name), ...(canBeOff(group) ? [null] : [])].filter((value) => value !== applied.value);
   return values.map((value) => ({
@@ -197,7 +194,7 @@ function valueChoices(target: KeywordTarget, name: string): (Choice & { value: s
       : value === null ? l10n.t("Preview: turn off {0}", applied.value ?? name)
         : applied.displaced.includes(value) ? l10n.t("Preview: turn on {0} and turn off {1}, which conflicts with it", value, applied.value ?? "")
           : l10n.t("Preview: turn on {0}", value),
-    change: valueChange(target, group, value),
+    change: valueChange(target, value),
   }));
 }
 

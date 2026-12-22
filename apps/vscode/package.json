@@ -257,8 +257,7 @@
       {
         "command": "unityShader.pickKeyword",
         "title": "%unityShader.pickKeyword.title%",
-        "category": "%unityShader.category%",
-        "icon": "$(search)"
+        "category": "%unityShader.category%"
       },
       {
         "command": "unityShader.savePreset",
@@ -273,34 +272,9 @@
         "icon": "$(discard)"
       },
       {
-        "command": "unityShader.revertValue",
-        "title": "%unityShader.revertValue.title%",
-        "category": "%unityShader.category%",
-        "icon": "$(discard)"
-      },
-      {
-        "command": "unityShader.showChangedKeywords",
-        "title": "%unityShader.showChangedKeywords.title%",
-        "category": "%unityShader.category%",
-        "icon": "$(filter)"
-      },
-      {
-        "command": "unityShader.showAllKeywords",
-        "title": "%unityShader.showAllKeywords.title%",
-        "category": "%unityShader.category%",
-        "icon": "$(filter-filled)"
-      },
-      {
-        "command": "unityShader.openDeclaration",
-        "title": "%unityShader.openDeclaration.title%",
-        "category": "%unityShader.category%",
-        "icon": "$(go-to-file)"
-      },
-      {
         "command": "unityShader.retryIndex",
         "title": "%unityShader.retryIndex.title%",
-        "category": "%unityShader.category%",
-        "icon": "$(refresh)"
+        "category": "%unityShader.category%"
       }
     ],
     "keybindings": [
@@ -329,21 +303,10 @@
     "views": {
       "unityShader": [
         {
-          "id": "unityShader.context",
-          "name": "%unityShader.views.context%",
-          "contextualTitle": "Unity Shader"
-        },
-        {
-          "id": "unityShader.keywords",
-          "name": "%unityShader.views.keywords%",
-          "contextualTitle": "Unity Shader"
-        },
-        {
-          "id": "unityShader.environment",
-          "name": "%unityShader.views.environment%",
+          "id": "unityShader.shader",
+          "name": "%unityShader.views.shader%",
           "contextualTitle": "Unity Shader",
-          "type": "webview",
-          "visibility": "collapsed"
+          "type": "webview"
         },
         {
           "id": "unityShader.resources",
@@ -354,13 +317,6 @@
         }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "unityShader.context",
-        "contents": "%unityShader.welcome.empty%",
-        "when": "workbenchState == empty"
-      }
-    ],
     "menus": {
       "commandPalette": [
         {
@@ -394,86 +350,18 @@
         {
           "command": "unityShader.savePreset",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
-        },
-        {
-          "command": "unityShader.revertValue",
-          "when": "false"
-        },
-        {
-          "command": "unityShader.openDeclaration",
-          "when": "false"
-        },
-        {
-          "command": "unityShader.showChangedKeywords",
-          "when": "false"
-        },
-        {
-          "command": "unityShader.showAllKeywords",
-          "when": "false"
         }
       ],
       "view/title": [
         {
           "command": "unityShader.savePreset",
-          "when": "view == unityShader.context",
+          "when": "view == unityShader.shader",
           "group": "navigation@1"
         },
         {
           "command": "unityShader.resetPreview",
-          "when": "view == unityShader.context",
+          "when": "view == unityShader.shader",
           "group": "navigation@2"
-        },
-        {
-          "command": "unityShader.pickKeyword",
-          "when": "view == unityShader.keywords",
-          "group": "navigation@1"
-        },
-        {
-          "command": "unityShader.showChangedKeywords",
-          "when": "view == unityShader.keywords && !unityShader.changedOnly",
-          "group": "navigation@2"
-        },
-        {
-          "command": "unityShader.showAllKeywords",
-          "when": "view == unityShader.keywords && unityShader.changedOnly",
-          "group": "navigation@2"
-        },
-        {
-          "command": "unityShader.resetPreview",
-          "when": "view == unityShader.keywords",
-          "group": "navigation@3"
-        },
-        {
-          "command": "unityShader.savePreset",
-          "when": "view == unityShader.keywords",
-          "group": "1_presets"
-        }
-      ],
-      "view/item/context": [
-        {
-          "command": "unityShader.revertValue",
-          "when": "view == unityShader.context && viewItem == previewed",
-          "group": "inline"
-        },
-        {
-          "command": "unityShader.resetPreview",
-          "when": "view == unityShader.context && viewItem == preview",
-          "group": "inline"
-        },
-        {
-          "command": "unityShader.retryIndex",
-          "when": "view == unityShader.context && viewItem == indexFailed",
-          "group": "inline"
-        },
-        {
-          "command": "unityShader.revertValue",
-          "when": "view == unityShader.keywords && viewItem =~ /previewed/",
-          "group": "inline@1"
-        },
-        {
-          "command": "unityShader.openDeclaration",
-          "when": "view == unityShader.keywords && viewItem =~ /declared/",
-          "group": "inline@2"
         }
       ]
     }

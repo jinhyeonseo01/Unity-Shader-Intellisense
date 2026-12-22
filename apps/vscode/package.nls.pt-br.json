@@ -30,16 +30,9 @@
   "unityShader.pickKeyword.title": "Prévia de keyword...",
   "unityShader.savePreset.title": "Salvar keywords como predefinição...",
   "unityShader.resetPreview.title": "Redefinir prévia...",
-  "unityShader.revertValue.title": "Reverter este valor",
-  "unityShader.showChangedKeywords.title": "Mostrar só keywords da prévia",
-  "unityShader.showAllKeywords.title": "Mostrar todas as keywords",
-  "unityShader.openDeclaration.title": "Ir para a declaração",
   "unityShader.showVariantReport.title": "Mostrar o relatório de variantes",
   "unityShader.pickUnityVersion.title": "Escolher a versão do Unity para a pasta de shaders",
   "unityShader.retryIndex.title": "Tentar indexar de novo",
-  "unityShader.views.context": "Contexto",
-  "unityShader.views.keywords": "Keywords",
-  "unityShader.views.environment": "Ambiente de renderização",
-  "unityShader.views.resources": "Índice e recursos",
-  "unityShader.welcome.empty": "Abra a pasta de um projeto Unity, ou qualquer pasta com arquivos de shader, para analisar seus shaders.\n[Abrir pasta](command:workbench.action.files.openFolder)"
+  "unityShader.views.shader": "Shader",
+  "unityShader.views.resources": "Índice e recursos"
 }

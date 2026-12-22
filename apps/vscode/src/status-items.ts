@@ -1,6 +1,6 @@
 // Items about the active shader file. The context item, in the status bar,
 // says which pass it is analyzed in and how much is previewed, and in its
-// tooltip under what; a click opens the sidebar's context view. The project
+// tooltip under what; a click opens the sidebar. The project
 // item, among the language status items (`{}` beside the language name, where
 // the user can pin it), gives the project's Unity and URP versions and turns
 // into a warning when the server could not read its settings or find its editor.
@@ -34,7 +34,7 @@ export class StatusItems implements Disposable {
     this.model = model;
     this.project = languages.createLanguageStatusItem("unityShader.project", selector);
     this.context.name = l10n.t("Unity Shader Context");
-    this.context.command = "unityShader.context.focus";
+    this.context.command = "unityShader.shader.focus";
     this.index.name = l10n.t("Unity Shader Index");
     this.index.command = "unityShader.resources.focus";
     this.project.name = l10n.t("Unity Project");
@@ -91,7 +91,7 @@ export class StatusItems implements Disposable {
     const warnings = projectWarnings(editorVersion, editorFound, answer.rendering.notice, standalone);
     this.project.text = versionsText(answer.project);
     this.project.command = standalone
-      ? { title: l10n.t("Choose Unity version"), command: "unityShader.pickUnityVersion", arguments: [{ value: { projectRoot: root } }] } : undefined;
+      ? { title: l10n.t("Choose Unity version"), command: "unityShader.pickUnityVersion", arguments: [root] } : undefined;
     this.project.detail = warnings.length > 0 ? warnings.join("; ") : projectName(root);
     this.project.severity = warnings.length > 0 ? LanguageStatusSeverity.Warning : LanguageStatusSeverity.Information;
   }

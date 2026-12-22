@@ -31,17 +31,16 @@ import {
   type UnityProject,
   type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
-import { ContextView } from "./context-view";
-import { EnvironmentView } from "./environment-view";
 import { EditorKeywords } from "./editor-keywords";
 import { FileViews } from "./file-views";
 import { InactiveCode } from "./inactive-code";
 import { KeywordNames } from "./keyword-names";
-import { KeywordsView } from "./keywords-view";
+import type { PageMessage } from "./page";
 import { Preview } from "./preview";
 import { PreviewCommands } from "./preview-commands";
 import { ResourcesView } from "./resources-view";
 import { ContextModel } from "./shader-context";
+import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
 import { VariantReports } from "./variant-report";
 
@@ -94,9 +93,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const inactiveCode = new InactiveCode(languageClient, fileViews);
   const model = new ContextModel(languageClient, SHADER_DOCUMENTS);
   const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
-  const contextView = new ContextView(languageClient, model);
-  const keywordsView = new KeywordsView(model, preview);
-  const environmentView = new EnvironmentView(languageClient, model, preview);
+  const shaderPanel = new ShaderPanel(languageClient, model, preview, context.workspaceState);
   const resourcesView = new ResourcesView(languageClient, model);
   const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
   context.subscriptions.push(
@@ -107,12 +104,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
     preview,
     model,
     statusItems,
-    contextView,
-    keywordsView,
-    environmentView,
+    shaderPanel,
     resourcesView,
     variantReports,
-    new PreviewCommands(languageClient, model, preview, keywordsView),
+    new PreviewCommands(languageClient, model, preview),
     languageClient.onDidChangeState(({ newState }) => {
       if (newState === State.Stopped) {
         model.clear();
@@ -148,8 +143,8 @@ export async function activate(context: ExtensionContext): Promise<void> {
     }),
   );
   // Not in the command palette. The hints, actions and hovers in the editor run
-  // the first and the sidebar the second; the e2e tests ask through the others
-  // what the server holds.
+  // the first; the e2e tests ask through the others what the server holds and
+  // what is shown, and use the sidebar as its page does.
   context.subscriptions.push(
     commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
     commands.registerCommand("unityShader.showLog", () => languageClient.outputChannel.show(true)),
@@ -164,10 +159,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
     commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
     commands.registerCommand("unityShader.statusItems", () => statusItems.shown()),
     commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
-    commands.registerCommand("unityShader.sidebar", () => ({
-      context: contextView.shown(), keywords: keywordsView.shown(), environment: environmentView.shown(),
-      resources: { ...resourcesView.shown(), requests: resourcesView.requests },
-    })),
+    commands.registerCommand("unityShader.sidebar", (message?: PageMessage) => {
+      if (message) shaderPanel.received(message);
+      return { shader: shaderPanel.shown(), resources: { ...resourcesView.shown(), requests: resourcesView.requests } };
+    }),
   );
   await languageClient.start();
 }

@@ -75,7 +75,7 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 11. 다음 항목을 새 버전 기준으로 고친다.
     - `tools/oracle/unity-project/Packages/manifest.json`의 `com.unity.render-pipelines.universal` 버전을 새 패키지 버전으로 바꾼다. Unity 실측(3.6)보다 먼저 한다. 에디터 내장 패키지와 버전이 다르면 Unity가 프로젝트를 열 때 패키지를 못 찾는다
     - `README.md`의 버전 배지와 패키지 표. 저장소에서 손으로 고치는 버전 표기는 이것뿐이다
-    - 키워드 목록·프리셋(`highlight-macro-controls.ts`): 새로 생긴 키워드나 없어진 키워드를 반영한다. `pnpm check:keywords`가 어긋난 곳을 알려 준다. 없어진 키워드는 지운다(옛 이름을 남기지 않는다)
+    - 키워드 목록(`libs/engine/src/profile/keyword-catalog.ts`)과 프리셋(`highlight-macro-controls.ts`): 새로 생긴 키워드나 없어진 키워드를 반영한다. `pnpm check:keywords`가 어긋난 곳을 알려 준다. 없어진 키워드는 지운다(옛 이름을 남기지 않는다)
     - 심볼 설명(`libs/engine/data/symbol-descriptions.json`): 새 버전에서 페이지가 없어진 이름은 지운다. `pnpm check:site`(`check:seo-indexability`)가 "symbol description has no symbol page"로 알려 준다. 함수가 지워졌거나, 정의가 기본 프로파일에서 비활성인 분기로 옮겨진 경우다(17.7.0의 `_MIXED_LIGHTING_SUBTRACTIVE`)
     - 렌더링 환경(`rendering-environment.ts`): 새 전역 키워드가 URP 설정이나 Renderer Feature에서 켜지면 규칙과 근거(C# 파일)를 더하고 `RENDERING_ENVIRONMENT_KEYWORDS`, 설정 컨트롤(`rendering-environment-controls.ts`), 환경 실측 사례(`environment-cases.mjs`)에 넣는다. 켜는 곳은 에디터의 `BuiltInPackages/com.unity.render-pipelines.universal/Runtime`에서 `ShaderGlobalKeywords.<이름>`과 `SetKeyword`로 찾는다
 12. 다음은 버전마다 고치지 않는다. 고칠 일이 생기면 그 코드를 버전에서 떼어 낸다.

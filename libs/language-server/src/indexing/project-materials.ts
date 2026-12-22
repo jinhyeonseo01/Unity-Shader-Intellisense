@@ -25,6 +25,8 @@ export function indexMaterials(inputs: ReadonlyMap<string, string | null>): Mate
   const materials = new Map<string, IndexedMaterial[] | null>();
   let complete = true;
   for (const [file, text] of inputs) {
+    // Unity imports nothing below such a folder: its files have no GUID to be missing.
+    if (file.includes("~/")) continue;
     if (!/\.meta$/i.test(file) && !inputs.has(file + ".meta")) complete = false;
     if (/\.meta$/i.test(file)) {
       const asset = file.slice(0, -".meta".length);

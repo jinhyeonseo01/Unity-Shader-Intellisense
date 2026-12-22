@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import { workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
-import { changePreview, groupOf, nodeOf, openShader, ROCK, SHADER_ID, sidebar, sidebarFile, statusItems, valuesOf, waitForSidebar } from "./sidebar";
+import {
+  changePreview, fieldOf, fileOf, lockedOf, openShader, openSidebar, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
+} from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -16,77 +18,100 @@ async function choose(downFromCurrent: number): Promise<void> {
   await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
 }
 
-test("the sidebar shows a keyword's value, its source and what a preview makes of it", async () => {
+test("the sidebar shows a keyword's value, its declaration and what a preview makes of it", async () => {
   await openShader();
   let shown = await sidebar();
-  const rim = groupOf(shown, "_RIM")!;
-  assert.deepEqual([rim.label, rim.checked, rim.description], ["_RIM", true, "New material: On"]);
-  const detail = groupOf(shown, "_DETAIL_A")!;
-  assert.deepEqual([detail.label, detail.checked, detail.command], ["Off: _DETAIL_A / _DETAIL_B", undefined, "unityShader.pickKeyword"]);
-  assert.equal(nodeOf(shown.context, "shader:pass")?.label, "ForwardLit");
-  assert.equal(nodeOf(shown.context, "shader:material")?.description, "Material, from the drawers in Properties");
-  assert.equal(nodeOf(shown.context, "shader:preview"), undefined);
-  shown = await waitForSidebar(({ context }) => nodeOf(context, "shader:problems")?.icon === "pass", "the pass is checked");
+  assert.deepEqual(rowOf(shown, "_RIM"), { label: "_RIM", value: "On", about: "", changed: false, locked: false });
+  assert.deepEqual(rowOf(shown, "_DETAIL_A"), { label: "_DETAIL", value: "Off", about: "", changed: false, locked: false });
+  assert.match(shown.shader.html, /<option value="_DETAIL_B">B<\/option>/);
+  assert.match(shown.shader.html, /title="#pragma shader_feature_local _ _RIM\nAssets\/Sidebar\/Sidebar\.shader:12\nNew material: On"/);
+  assert.deepEqual([passOf(shown), tabOf(shown, "keywords"), tabOf(shown, "material")], ["ForwardLit", "1 on", "New material"]);
+  await waitForSidebar((now) => statusOf(now, "problems")?.kind === "ok", "the pass is checked");
 
-  assert.ok(await changePreview({ kind: "keywords", projectRoot: root(), shader: SHADER_ID, selections: [{ options: ["_RIM"], value: null }], follow: [] }));
-  shown = await waitForSidebar((now) => groupOf(now, "_RIM")?.checked === false, "the check box follows the preview");
-  assert.deepEqual(valuesOf(groupOf(shown, "_RIM")), ["Preview: Off", "New material: On"]);
-  assert.deepEqual([shown.keywords.description, nodeOf(shown.context, "shader:preview")?.label], ["Preview 1", "Preview 1"]);
+  await setValue("group:_ _RIM", false);
+  shown = await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "Off", "the switch follows the preview");
+  assert.deepEqual(rowOf(shown, "_RIM"), { label: "_RIM", value: "Off", about: "Originally On Revert", changed: true, locked: false });
   await waitFor(statusItems, (status) => status.context?.text === "ForwardLit · Preview 1", "the status bar counts it");
+  await setValue("group:_ _DETAIL_A _DETAIL_B", "_DETAIL_B");
+  await waitForSidebar((now) => rowOf(now, "_DETAIL_A")?.value === "B" && now.shader.html.includes("Undo changes (2)"), "the group has the keyword");
 
-  // The filter keeps what is previewed, and one line goes back alone.
-  await vscode.commands.executeCommand("unityShader.showChangedKeywords");
-  shown = await sidebar();
-  assert.ok(groupOf(shown, "_RIM") && !groupOf(shown, "_DETAIL_A"));
-  await vscode.commands.executeCommand("unityShader.revertValue", groupOf(shown, "_RIM"));
-  shown = await waitForSidebar(({ keywords }) => keywords.nodes.length === 0, "nothing is previewed");
-  assert.equal(shown.keywords.message, "No keyword is previewed.");
-  await vscode.commands.executeCommand("unityShader.showAllKeywords");
-  assert.ok(groupOf(await sidebar(), "_RIM")?.checked);
+  // One line goes back alone, then all of them.
+  await press("revertKeywords", "_RIM");
+  await waitForSidebar((now) => rowOf(now, "_RIM")?.changed === false && rowOf(now, "_DETAIL_A")!.changed, "the first is back");
+  await press("resetKeywords");
+  await waitForSidebar((now) => !rowOf(now, "_DETAIL_A")!.changed, "nothing is previewed");
+});
+
+test("the advanced list has every keyword, and those of one group as one choice", async () => {
+  await openShader();
+  await setValue("advanced", true);
+  let shown = await waitForSidebar((now) => rowOf(now, "_SHADOWS_SOFT") !== undefined, "Unity's keywords are listed");
+  const details = "one:_DETAIL_A _DETAIL_B";
+  const shadows = "one:_SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH";
+  assert.deepEqual([rowOf(shown, "_DETAIL_B"), rowOf(shown, "_RIM")!.value, rowOf(shown, "_SHADOWS_SOFT_HIGH")!.about],
+    [{ label: "_DETAIL", value: "Auto", about: "one at a time", changed: false, locked: false }, "Auto", "not declared"]);
+  // One radio button of a choice is on at a time: they share a name.
+  assert.equal(shown.shader.html.split(`name="${details}"`).length - 1, 4);
+  await setValue(details, "_DETAIL_B");
+  await waitForSidebar((now) => rowOf(now, "_DETAIL_A")!.value === "_DETAIL_B", "one is on");
+  await setValue(details, "_DETAIL_A");
+  await waitForSidebar((now) => rowOf(now, "_DETAIL_A")!.value === "_DETAIL_A", "the other one takes its place");
+  await setValue(details, "@off");
+  await waitForSidebar((now) => rowOf(now, "_DETAIL_A")!.value === "Off" && rowOf(now, "_DETAIL_A")!.changed, "neither is on");
+  await setValue(details, "@auto");
+  await waitForSidebar((now) => rowOf(now, "_DETAIL_A")!.value === "Auto" && !rowOf(now, "_DETAIL_A")!.changed, "the material decides again");
+  await setValue("one:_RIM", "@off");
+  await setValue(shadows, "_SHADOWS_SOFT_HIGH");
+  shown = await waitForSidebar((now) => rowOf(now, "_SHADOWS_SOFT")!.value === "_SHADOWS_SOFT_HIGH", "a keyword of other passes is kept");
+  assert.equal(rowOf(shown, "_RIM")!.value, "Off");
+  await setValue("advanced", false);
+  shown = await waitForSidebar((now) => rowOf(now, "_RIM")!.label === "_RIM" && rowOf(now, "_DETAIL_A")!.value === "Off", "the groups of the pass are listed again");
+  assert.ok(rowOf(shown, "_SHADOWS_SOFT_HIGH")!.changed);
+  await press("resetKeywords");
+  await waitForSidebar((now) => !rowOf(now, "_SHADOWS_SOFT_HIGH") && rowOf(now, "_RIM")!.value === "On", "all are back");
 });
 
 test("a keyword group and a preview are chosen and taken back with the keyboard, and a dismissed list changes nothing", async () => {
   const editor = await openShader();
   const before = editor.selection;
-  // From "Off" to the group's second keyword.
-  const picking = vscode.commands.executeCommand("unityShader.pickKeyword", groupOf(await sidebar(), "_DETAIL_A"));
+  // The list of keywords, then from "Off" to the group's second keyword.
+  const picking = vscode.commands.executeCommand("unityShader.pickKeyword");
+  await choose(1);
   await choose(2);
   await picking;
-  let shown = await waitForSidebar((now) => groupOf(now, "_DETAIL_A")?.label === "_DETAIL_B", "the group has the keyword");
-  assert.deepEqual(valuesOf(groupOf(shown, "_DETAIL_A")), ["Preview, one of 2", "Default: Off"]);
+  const shown = await waitForSidebar((now) => rowOf(now, "_DETAIL_A")?.value === "B", "the group has the keyword");
+  assert.equal(rowOf(shown, "_DETAIL_A")!.about, "Originally Off Revert");
 
   const dismissed = vscode.commands.executeCommand("unityShader.resetPreview");
   await pause(400);
   await vscode.commands.executeCommand("workbench.action.closeQuickOpen");
   await dismissed;
-  assert.equal(groupOf(await sidebar(), "_DETAIL_A")?.label, "_DETAIL_B");
+  assert.equal(rowOf(await sidebar(), "_DETAIL_A")?.value, "B");
   assert.ok(vscode.window.activeTextEditor === editor && editor.selection.isEqual(before));
 
   const resetting = vscode.commands.executeCommand("unityShader.resetPreview");
   await choose(0);
   await resetting;
-  shown = await waitForSidebar((now) => groupOf(now, "_DETAIL_A")?.label === "Off: _DETAIL_A / _DETAIL_B", "the shader is back to the project's values");
-  assert.equal(nodeOf(shown.context, "shader:preview"), undefined);
+  await waitForSidebar((now) => rowOf(now, "_DETAIL_A")?.value === "Off", "the shader is back to the project's values");
+  assert.equal((await statusItems()).context?.text, "ForwardLit");
 });
 
 test("a material of the project and saved keywords are the base a preview changes", async () => {
   await openShader();
-  await waitForSidebar(({ context }) => nodeOf(context, "shader:materials")?.label === "1 materials use this shader", "the index counts the shader's materials");
+  await waitForSidebar(({ shader }) => shader.html.includes("Assets/Sidebar/Rock.mat"), "the index lists the shader's materials");
   const projectRoot = root();
-  assert.ok(await changePreview({ kind: "material", projectRoot, shader: SHADER_ID, material: ROCK }));
-  let shown = await waitForSidebar(({ context }) => nodeOf(context, "shader:material")?.label === "Rock.mat", "the material is the shader's");
-  assert.equal(groupOf(shown, "_RIM")!.description, "Default: Off");
-  assert.equal(groupOf(shown, "_DETAIL_A")!.label, "_DETAIL_B");
+  await setValue("material", `project:${ROCK.kind === "project" && ROCK.guid}:2100000`);
+  let shown = await waitForSidebar((now) => tabOf(now, "material") === "Rock.mat", "the material is the shader's");
+  assert.deepEqual([rowOf(shown, "_RIM")!.value, rowOf(shown, "_DETAIL_A")!.value], ["Off", "B"]);
 
   await changePreview({ kind: "keywords", projectRoot, shader: SHADER_ID, selections: [{ options: ["_RIM"], value: "_RIM" }], follow: [] });
-  await waitForSidebar((now) => groupOf(now, "_RIM")?.checked === true, "the rim is previewed over the material");
-  await vscode.commands.executeCommand("unityShader.savePreset", { value: { name: "Rock with rim" } });
-  shown = await waitForSidebar((now) => nodeOf(now.context, "shader:material")?.label === "Rock with rim" && !nodeOf(now.context, "shader:preview"),
+  await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "On", "the rim is previewed over the material");
+  await vscode.commands.executeCommand("unityShader.savePreset", "Rock with rim");
+  shown = await waitForSidebar((now) => tabOf(now, "material") === "Rock with rim" && rowOf(now, "_RIM")?.changed === false,
     "the saved keywords are the base, with nothing previewed");
-  assert.equal(groupOf(shown, "_RIM")!.description, "Rock with rim: On");
-  assert.equal(groupOf(shown, "_DETAIL_A")!.label, "_DETAIL_B");
+  assert.deepEqual([rowOf(shown, "_RIM")!.value, rowOf(shown, "_DETAIL_A")!.value], ["On", "B"]);
   await changePreview({ kind: "material", projectRoot, shader: SHADER_ID, material: { kind: "new" } });
-  await waitForSidebar(({ context }) => nodeOf(context, "shader:material")?.label === "New material", "the material is a new one again");
+  await waitForSidebar((now) => tabOf(now, "material") === "New material", "the material is a new one again");
 });
 
 test("while a script is edited the sidebar keeps the last shader, locked", async () => {
@@ -94,19 +119,23 @@ test("while a script is edited the sidebar keeps the last shader, locked", async
   const script = sidebarFile("Script.cs");
   await writeText(script, "class Script {}\n");
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(script));
-  const shown = await waitForSidebar(({ context }) => nodeOf(context, "shader")?.icon === "lock", "the shader is locked");
-  const shader = nodeOf(shown.context, "shader")!;
-  assert.ok(shader.label === "Sidebar.shader" && shader.children!.filter(({ id }) => id !== "shader:problems" && id !== "shader:variants").every(({ command }) => command === undefined));
-  assert.ok(groupOf(shown, "_RIM") && groupOf(shown, "_RIM")!.checked === undefined);
+  const shown = await waitForSidebar(lockedOf, "the shader is locked");
+  assert.equal(fileOf(shown), "Sidebar.shader");
+  assert.match(shown.shader.html, /data-action="pickPass"[^>]* disabled>/);
+  assert.ok(rowOf(shown, "_RIM")?.locked && !shown.shader.html.includes('data-action="savePreset"'));
+  // What a control sends then changes nothing.
+  await setValue("group:_ _RIM", false);
+  await pause(200);
+  assert.equal(rowOf(await sidebar(), "_RIM")?.value, "On");
   // The project and its index stay in reach.
-  assert.equal(nodeOf(shown.context, `project:${root()}:index`)?.command, "unityShader.resources.focus");
+  assert.match(shown.shader.html, /data-action="resources"/);
+  await waitForSidebar((now) => /Shader index ready/.test(projectOf(now, root())), "the project's index is shown");
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 });
 
-test("the forms are drawn while they are open, and usage is asked for only then", async () => {
+test("the environment is shown with the keywords, and usage is asked for only then", async () => {
   await openShader();
-  await vscode.commands.executeCommand("unityShader.environment.focus");
-  await waitForSidebar(({ environment }) => environment.visible && environment.html.includes('data-key="platform"'), "the environment form shows the platform");
+  await waitForSidebar((shown) => fieldOf(shown, "platform") !== undefined, "the environment shows the platform");
   await vscode.commands.executeCommand("unityShader.resources.focus");
   const { resources } = await waitForSidebar((shown) => shown.resources.visible && shown.resources.html.includes("Shader sources") && shown.resources.requests > 1,
     "the usage is read again while it is shown");
@@ -116,4 +145,5 @@ test("the forms are drawn while they are open, and usage is asked for only then"
   const { requests } = (await sidebar()).resources;
   await pause(2_600);
   assert.equal((await sidebar()).resources.requests, requests);
+  await openSidebar();
 });

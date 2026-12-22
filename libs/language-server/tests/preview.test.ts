@@ -114,6 +114,21 @@ test("a shader's previewed keywords reach its headers, and going back discards t
   assert.equal(builds, 1);
 });
 
+test("a keyword that the pass does not declare turns off the ones it shares a choice with, and one for every pass applies", async (t) => {
+  const project = testProject(t, FILES);
+  const { preview, open, context } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  const change = (selections: ReturnType<typeof detail>[], follow: string[] = []) => assert.ok(preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections, follow }));
+  const choice = { options: ["_DETAIL", "_DETAIL_HIGH", "_DETAIL_ULTRA"], value: "_DETAIL_ULTRA" };
+  change([choice, { options: ["SHADERGRAPH_PREVIEW"], value: "SHADERGRAPH_PREVIEW" }]);
+  const { keywords, selections, changes } = await context(uri);
+  assert.deepEqual([keywords[0].owner, keywords[0].applied, keywords[0].previewed], ["material", { value: null, source: "preview", displaced: [] }, true]);
+  assert.deepEqual([selections.map(({ value }) => value), changes], [["_DETAIL_ULTRA", "SHADERGRAPH_PREVIEW"], 2]);
+  // A pick of the group takes the place of the whole choice.
+  change([detail("_DETAIL")], ["SHADERGRAPH_PREVIEW"]);
+  assert.deepEqual((await context(uri)).selections, [detail("_DETAIL")]);
+});
+
 test("a document lists its keyword groups and names, and what turns on the branches they skip", async (t) => {
   const project = testProject(t, FILES);
   const { preview, analyses, open } = server(t, [project]);
@@ -402,10 +417,14 @@ test("the previewed environment replaces single values of the project's, for one
   const field = (key: string) => form.sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key);
   assert.deepEqual([form.platform, form.quality.scope], [{ key: "platform", base: "d3d12", applied: "metal-ios", scope: "shader" }, null]);
   assert.deepEqual(field("settings.ssao"), { key: "settings.ssao", base: true, applied: false, scope: "project", label: "Screen Space Ambient Occlusion", options: null });
+  // A level is summed up by its own values, whatever is previewed.
+  assert.deepEqual(form.qualityLevels.find(({ name }) => name === project.rendering.qualityLevels[project.rendering.quality!])?.summary,
+    { renderingPath: "Forward+", shadowCascades: 4, softShadows: true, ssao: true });
+  assert.equal(form.qualityLevels.find(({ name }) => name === "Built-in")?.summary, null);
   // It would say nothing while the occlusion is off.
   assert.equal(field("settings.ssaoAfterOpaque"), undefined);
   assert.deepEqual(field("settings.cascadeCount")?.options?.[1], [2, "2"]);
-  assert.ok(field("scene.fog") && form.qualityLevels.includes("Deferred") && form.platforms.includes("metal-ios"));
+  assert.ok(field("scene.fog") && form.qualityLevels.some(({ name }) => name === "Deferred") && form.platforms.includes("metal-ios"));
   // Another level brings its own settings; those previewed stay over them.
   assert.ok(set(null, { quality: "Deferred" }));
   assert.equal((await context(uri)).rendering.quality, "Deferred");

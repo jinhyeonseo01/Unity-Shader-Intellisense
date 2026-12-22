@@ -1,9 +1,11 @@
 // Messages of this server beyond LSP. Only names and types: the VS Code client
 // imports this module too, and must not bundle the server's code with it.
 import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profile";
+import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
 import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
+export type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
 export type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
 
@@ -147,8 +149,8 @@ export type ShaderContext = {
   material: MaterialContext | null;
   /** The keyword groups the pass declares, in source order. */
   keywords: KeywordGroupContext[];
-  /** The shader's previewed groups the pass does not declare. */
-  otherSelections: KeywordSelection[];
+  /** Everything previewed of the shader's keywords, also what the pass does not declare. */
+  selections: KeywordSelection[];
   /** The previewed platform, quality and environment values that apply here. */
   environment: EnvironmentItem[];
   /** How many values the user previews here: keyword groups and environment items, each once. */
@@ -168,12 +170,24 @@ export type ShaderContext = {
 export type KeywordGroupContext = KeywordGroupValue & {
   directive: string;
   kind: KeywordGroupKind;
+  /** What decides the group in Unity. */
+  owner: KeywordOwner;
   /** In source order; "_" is the option with no keyword. */
   options: string[];
   /** Where the group is declared (0-based line); `uri` is null for a line Unity generates. */
   declared: { uri: string | null; fileId: string; line: number };
   /** Whether the user previews a value here. */
   previewed: boolean;
+};
+
+/** Request: Unity's own keywords in sections, for a list that sets any of them. They are the same for every project. */
+export const KEYWORD_CATALOG_REQUEST = "unityShader/keywordCatalog";
+export type KeywordCatalog = {
+  sections: { id: KeywordSectionId; names: readonly string[] }[];
+  /** The names that apply in a pass that does not declare them. */
+  undeclared: readonly string[];
+  /** The names of which a pass uses one at a time. */
+  choices: readonly (readonly string[])[];
 };
 
 /** The material a shader is analyzed with. A new one, unless the user picks another. */
@@ -290,13 +304,17 @@ export type EnvironmentParams = { projectRoot: string; shader: string | null };
 export type EnvironmentForm = {
   revision: number;
   platforms: readonly string[];
-  /** By name; empty for a project without quality settings. */
-  qualityLevels: string[];
+  /** Empty for a project without quality settings. */
+  qualityLevels: QualityLevel[];
   platform: EnvironmentValue;
   quality: EnvironmentValue;
   /** Empty for a project without URP. A field that means nothing under the applied values is left out. */
   sections: EnvironmentFormSection[];
 };
+/** `summary`: what tells the level from the others, without the preview; null when it has no URP asset that can be read. */
+export type QualityLevel = { name: string; summary: QualitySummary | null };
+/** `renderingPath`: Unity's label. `shadowCascades`: 0 when the main light casts no shadows. */
+export type QualitySummary = { renderingPath: string; shadowCascades: number; softShadows: boolean; ssao: boolean };
 /** The value without the preview and with it; `scope` is where it is previewed, null where it is not. */
 export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null };
 /** Titles and labels are Unity's. Those of the scene assumptions, which Unity has no name for, are null: the client names them by `id` and `key`. */

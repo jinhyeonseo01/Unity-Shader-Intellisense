@@ -4,7 +4,7 @@
 import { EventEmitter, l10n, window, workspace, Uri, type Disposable, type Memento } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  SET_PREVIEW_REQUEST, type EnvironmentChange, type KeywordSelection, type PreviewChange, type PreviewNotification, type PreviewState,
+  SET_PREVIEW_REQUEST, type EnvironmentChange, type EnvironmentValue, type KeywordSelection, type PreviewChange, type PreviewNotification, type PreviewState,
   type SetPreviewParams, type SetPreviewResult, type ShaderContext, type ShaderPreview,
 } from "@clerin/shader-language-server/protocol";
 
@@ -23,8 +23,13 @@ export function environmentScope(projectRoot: string, shader: string | null): st
   return scope === "project" ? null : shader;
 }
 
+/** What gives an environment field the value. Its own value again is no preview. */
+export const environmentChange = (projectRoot: string, shader: string | null, { key, base, scope }: EnvironmentValue, value: string | number | boolean): PreviewChange =>
+  (value === base ? { kind: "revert", projectRoot, shader: scope === "project" ? null : shader, environment: [key] }
+    : { kind: "environment", projectRoot, shader: environmentScope(projectRoot, shader), set: environmentSet(key, value) });
+
 /** One value by its `EnvironmentItem.key`. */
-export function environmentChange(key: string, value: string | number | boolean): EnvironmentChange {
+function environmentSet(key: string, value: string | number | boolean): EnvironmentChange {
   const [group, name] = key.split(".");
   return name === undefined ? { [group]: value } : { [group]: { [name]: value } };
 }
