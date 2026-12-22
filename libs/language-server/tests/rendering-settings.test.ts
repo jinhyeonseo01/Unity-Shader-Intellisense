@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ProjectAnalyses } from "../src/project/project-analyses";
-import { environmentKeywords, readProjectRendering, readQualityLevel } from "../src/project/rendering-settings";
+import { environmentKeywords, environmentTokens, readProjectRendering, readQualityLevel } from "../src/project/rendering-settings";
 import { parseUnityYaml } from "../src/project/unity-yaml";
 import { fixtureTree, testProject, unityProject } from "./fixture-tree";
 
@@ -41,7 +41,7 @@ test("the editor's quality level gives the keywords shaders are analyzed under",
   assert.equal(rendering.pipelineAsset, "Assets/Settings/PC_RPAsset.asset");
   assert.equal(rendering.source, "project");
   assert.deepEqual(rendering.platform, { id: "d3d12", source: "editor-default" });
-  assert.deepEqual(rendering.keywords, ["@platform:d3d12", ...environmentKeywords(readQualityLevel(FIXTURE, 1).environment!, "d3d12")]);
+  assert.deepEqual(rendering.keywords, ["@platform:d3d12", "@setting:lightmapEncoding=high", ...environmentKeywords(readQualityLevel(FIXTURE, 1).environment!, "d3d12")]);
   assert.ok(rendering.keywords.includes("_CLUSTER_LIGHT_LOOP") && rendering.keywords.includes("_SCREEN_SPACE_OCCLUSION@forward"));
   // Every file the environment came from, to read it again when one changes.
   const files = rendering.files.map((file) => path.relative(FIXTURE, file).split(path.sep).join("/"));
@@ -68,7 +68,27 @@ test("a file Unity did not write as text, or an asset that is not there, gives U
   assert.deepEqual([missing.notice, missing.source, missing.qualityLevels], [{ reason: "missing", file: "ProjectSettings/QualitySettings.asset" }, "preset", ["Only"]]);
   // Without the URP package the project renders some other way: no URP keywords.
   const withoutUrp = readProjectRendering(path.join(root, "Binary"), [], AUTO);
-  assert.deepEqual([withoutUrp.source, withoutUrp.keywords], ["none", ["@platform:d3d12"]]);
+  assert.deepEqual([withoutUrp.source, withoutUrp.keywords], ["none", ["@platform:d3d12", "@setting:lightmapEncoding=high"]]);
+});
+
+test("lightmaps are encoded as the Player settings say for the platform's build target, else as Unity does", (t) => {
+  // The entries as Unity 6000.7 writes them; a target set to Unity's own quality can have none.
+  const player = (...entries: [target: string, quality: number][]) => ["%YAML 1.1", "--- !u!129 &1", "PlayerSettings:",
+    `  m_BuildTargetGroupLightmapEncodingQuality:${entries.length ? "" : " []"}`,
+    ...entries.flatMap(([target, quality]) => ["  - serializedVersion: 2", `    m_BuildTarget: ${target}`, `    m_EncodingQuality: ${quality}`]), ""].join("\n");
+  const root = fixtureTree(t, {
+    ...unityProject("Unset"), "Unset/ProjectSettings/ProjectSettings.asset": player(["Android", 1]),
+    ...unityProject("Set"), "Set/ProjectSettings/ProjectSettings.asset": player(["Standalone", 1], ["Android", 0], ["iOS", 2]),
+  });
+  const encoding = (project: string, platform: string) => {
+    const { lightmapEncodings } = readProjectRendering(path.join(root, project), [], { setting: platform, os: "win32" });
+    return environmentTokens(null, platform, lightmapEncodings).slice(1);
+  };
+  // What GetLightmapEncodingQualityForPlatform of Unity 6000.7 answers; normal, the engine's own, needs no token.
+  assert.deepEqual(["d3d12", "metal-macos", "vulkan-linux", "vulkan-android", "metal-ios"].map((platform) => encoding("Unset", platform)),
+    [["@setting:lightmapEncoding=high"], ["@setting:lightmapEncoding=high"], ["@setting:lightmapEncoding=high"], [], ["@setting:lightmapEncoding=low"]]);
+  assert.deepEqual(["d3d12", "vulkan-quest", "metal-ios"].map((platform) => encoding("Set", platform)),
+    [[], ["@setting:lightmapEncoding=low"], ["@setting:lightmapEncoding=high"]]);
 });
 
 test("Unity's YAML: wrapped flow maps, lists at their key's indentation, quoted text and lines it wraps", () => {

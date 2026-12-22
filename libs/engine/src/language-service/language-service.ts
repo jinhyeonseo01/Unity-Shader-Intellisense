@@ -24,7 +24,7 @@ import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { message } from "../text/message";
 import { SourceFile } from "../text/source-file";
-import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
+import { PackageUnits, autoHostAmong, isWholeFileProgram, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
 import { passKey, shaderLineOwners, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
@@ -42,7 +42,7 @@ import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
 import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
 import { shaderLabCompletions } from "./shaderlab-completion";
 import { callHierarchy } from "./call-hierarchy";
-import { projectRenameSelection, propertyRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
+import { entryFunctionAt, projectRenameSelection, propertyRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
 import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
 import { hlslFolds } from "./source-structure";
 
@@ -171,13 +171,19 @@ export class LanguageService {
 
   // ---- position queries ----
 
-  /** From the declaration of a material property, the variables it sets, and back. */
-  async definition(fileId: string, at: Position, profile: QueryProfile, current?: () => boolean): Promise<FileLocation[]> {
+  /**
+   * The definition the name uses; in a branch the profile skips, under the
+   * keywords that compile it (`cursorUnit`). From the declaration of a
+   * material property, the variables it sets, and back.
+   */
+  async definition(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<FileLocation[]> {
     const property = await this.propertyAt(fileId, at);
     if (property) return property.site.declaration ? this.propertyVariables(property, profile, current) : this.propertyEntry(property.file, property.site.name);
-    const unit = await this.unitAt(fileId, at.line, profile, current);
+    const { unit } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return [];
+    const entered = this.enteredFunction(unit, fileId, offset);
+    if (entered.length) return entered;
     const found = unit.definition(fileId, offset);
     if (found.length === 1 && found[0].fileId === fileId && found[0].start <= offset && offset <= found[0].end) {
       const entry = this.entryOf(unit, fileId, offset);
@@ -187,13 +193,21 @@ export class LanguageService {
   }
 
   /** Every declaration of the name, also in branches the profile skips (`UnitServices.declarations`). */
-  async declarations(fileId: string, at: Position, profile: QueryProfile, current?: () => boolean): Promise<FileLocation[]> {
+  async declarations(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<FileLocation[]> {
     const property = await this.propertyAt(fileId, at);
     if (property) return [...this.propertyEntry(property.file, property.site.name), ...await this.propertyVariables(property, profile, current)];
-    const unit = await this.unitAt(fileId, at.line, profile, current);
+    const { unit } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null) return [];
+    const entered = this.enteredFunction(unit, fileId, offset);
+    if (entered.length) return entered;
     return [...this.positions(unit, unit.declarations(fileId, offset)), ...this.entryOf(unit, fileId, offset)];
+  }
+
+  /** The function an entry pragma names at the position. */
+  private enteredFunction(unit: UnitServices, fileId: string, offset: number): FileLocation[] {
+    const symbol = entryFunctionAt(unit, unit.unit.result.files.get(fileId)!, offset);
+    return symbol ? this.positions(unit, [unit.nameLocation(symbol.declToken)]) : [];
   }
 
   /** The name of a material property ShaderLab writes at the position. */
@@ -695,8 +709,8 @@ export class LanguageService {
   /**
    * The host pass of a header among the passes of `shaders` that include it,
    * each under its own shader's keywords, by the index's rule (`autoHostPass`);
-   * null when none does. An editor without an index picks among the shaders it
-   * has open.
+   * else the first program without passes that does; null when none does. An
+   * editor without an index picks among the shaders it has open.
    */
   async autoHost(fileId: string, shaders: readonly string[], keywordsOf: KeywordsOf, current = () => true): Promise<AnalysisHost | null> {
     const candidates = [];
@@ -705,11 +719,13 @@ export class LanguageService {
       candidates.push({ shader, choices: await this.hostPasses(fileId, shader, await keywordsOf(shader), current) });
     }
     const picked = autoHostAmong(candidates);
-    return picked ? { shader: picked.shader, pass: { subShader: picked.choice.subShader, pass: picked.choice.pass } } : null;
+    if (picked) return { shader: picked.shader, pass: { subShader: picked.choice.subShader, pass: picked.choice.pass } };
+    const programs = shaders.filter((shader) => shader !== fileId && isWholeFileProgram(shader));
+    return this.confirmHost(fileId, programs.map((shader) => ({ shader, pass: null })), keywordsOf, current);
   }
 
   /** The first candidate that includes the header under its own shader's keywords. */
-  async confirmHost(fileId: string, candidates: readonly { shader: string; pass: PassId }[],
+  async confirmHost(fileId: string, candidates: readonly AnalysisHost[],
     keywordsOf: KeywordsOf, current: () => boolean,
   ): Promise<AnalysisHost | null> {
     await this.host.ready();
@@ -785,8 +801,8 @@ export class LanguageService {
    */
   private async hostedUnit(fileId: string, host: AnalysisHost | null, keywords: string[], current: () => boolean): Promise<UnitServices | null> {
     if (!host || fileId.endsWith(".shader")) return null;
-    const pass = host.pass ?? (await this.packageUnits.hostPass(fileId, host, current)).active;
-    if (!pass) return null;
+    const pass = host.pass ?? (isWholeFileProgram(host.shader) ? undefined : (await this.packageUnits.hostPass(fileId, host, current)).active);
+    if (pass === null) return null;
     const unit = await this.packageUnits.analyze(host.shader, keywords, pass, current);
     return unit?.unit.result.files.has(fileId) ? unit : null;
   }

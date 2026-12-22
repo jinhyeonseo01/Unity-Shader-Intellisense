@@ -5,6 +5,8 @@
 // - a sample .shader gets the scopes the grammars are for: property
 //   declarations and attributes, render state and Stencil values, Unity
 //   pragmas, HLSL types and semantics inside the program block
+// - declarations as a hover shows them have their types and names colored:
+//   VS Code asks for no semantic tokens there
 // - every shader and header of Packages/ and of the e2e fixtures tokenizes
 //   and ends in the root state, with no rule left open
 //
@@ -58,6 +60,12 @@ const SAMPLE = [
   "    Properties",
   "    {",
   '        [HDR] _Color ("Color", Color) = (1, 1, 1, 1)',
+  "        [Header(Surface Options)] [Space(10)]",
+  '        [Toggle(_RIM_LIGHT)] _RimLight ("Rim", Float) = 0',
+  '        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2',
+  '        [Enum(Both, 0, Front, 2)] _Side ("Side", Float) = 0',
+  '        [KeywordEnum(None, Additive)] _Mode ("Mode", Float) = 0',
+  '        [MyDrawer(3)] _Mine ("Mine", Float) = 0',
   "    }",
   "    SubShader",
   "    {",
@@ -80,6 +88,20 @@ const EXPECTED = [
   ["HDR", "entity.other.attribute-name.shaderlab"],
   ["_Color", "variable.other.property.shaderlab"],
   ["Color)", "support.type.shaderlab"],
+  ["Header", "entity.other.attribute-name.shaderlab"],
+  ["Surface Options", "string.unquoted.attribute.shaderlab"],
+  ["10)", "constant.numeric.integer.shaderlab"],
+  ["_RIM_LIGHT", "entity.name.function.preprocessor.shaderlab"],
+  ["_RimLight", "variable.other.property.shaderlab"],
+  ["UnityEngine", "entity.name.namespace.shaderlab"],
+  ["Rendering.", "entity.name.namespace.shaderlab"],
+  ["CullMode", "entity.name.type.enum.shaderlab"],
+  ["_Cull ", "variable.other.property.shaderlab"],
+  ["Both", "variable.other.enummember.shaderlab"],
+  ["Front", "variable.other.enummember.shaderlab"],
+  ["2)] _Side", "constant.numeric.integer.shaderlab"],
+  ["Additive", "variable.other.enummember.shaderlab"],
+  ["MyDrawer", "entity.other.attribute-name.shaderlab"],
   ["/* Render state */", "comment.block.shaderlab"],
   ["ZWrite", "keyword.other.shaderlab"],
   ["_ZWrite", "variable.other.property.shaderlab"],
@@ -94,14 +116,51 @@ const EXPECTED = [
   ["SV_POSITION", "support.variable.semantic.hlsl"],
 ];
 
-const sample = tokenize(shaderlab, SAMPLE);
-for (const [text, scope] of EXPECTED) {
-  const line = sample.lines.find((candidate) => candidate.text.includes(text));
-  const start = line?.text.indexOf(text) ?? -1;
-  const token = line?.tokens.findLast((candidate) => candidate.start <= start);
-  if (!token?.scopes.includes(scope)) failures.push(`sample: "${text}" has ${token?.scopes.join(" ") ?? "no token"}, not ${scope}`);
+const HLSL_SAMPLE = [
+  "struct Attributes",
+  "Varyings ToonVertex(Interpolators input, inout float3 normalWS)",
+  "SurfaceData surfaceData",
+  "StructuredBuffer<LightData> _Lights",
+  "#pragma multi_compile _ _FIRST _SECOND",
+  "#if defined _THIRD",
+  "return color;",
+].join("\n");
+
+const HLSL_EXPECTED = [
+  ["struct", "storage.type.hlsl"],
+  ["Attributes", "entity.name.type.hlsl"],
+  ["Varyings", "entity.name.type.hlsl"],
+  ["ToonVertex", "entity.name.function.hlsl"],
+  ["Interpolators", "entity.name.type.hlsl"],
+  ["input", "variable.other.hlsl"],
+  ["inout", "storage.modifier.hlsl"],
+  ["float3", "support.type.hlsl"],
+  ["normalWS", "variable.other.hlsl"],
+  ["SurfaceData", "entity.name.type.hlsl"],
+  ["surfaceData", "variable.other.hlsl"],
+  ["StructuredBuffer", "support.type.hlsl"],
+  ["LightData", "entity.name.type.hlsl"],
+  ["_Lights", "variable.other.hlsl"],
+  // Two names in a row that are no declaration.
+  ["_FIRST", null],
+  ["defined", null],
+  ["return", "keyword.control.hlsl"],
+  ["color", null],
+];
+
+function checkSample(name, grammar, text, expected) {
+  const { lines, state } = tokenize(grammar, text);
+  for (const [word, scope] of expected) {
+    const line = lines.find((candidate) => candidate.text.includes(word));
+    const start = line?.text.indexOf(word) ?? -1;
+    const token = line?.tokens.findLast((candidate) => candidate.start <= start);
+    const found = scope === null ? token?.scopes.length === 1 : token?.scopes.includes(scope);
+    if (!found) failures.push(`${name}: "${word}" has ${token?.scopes.join(" ") ?? "no token"}, not ${scope ?? "its grammar's scope alone"}`);
+  }
+  if (state.depth !== 1) failures.push(`${name}: ends ${state.depth - 1} rules deep`);
 }
-if (sample.state.depth !== 1) failures.push(`sample: ends ${sample.state.depth - 1} rules deep`);
+checkSample("sample", shaderlab, SAMPLE, EXPECTED);
+checkSample("HLSL sample", hlsl, HLSL_SAMPLE, HLSL_EXPECTED);
 
 const SOURCE = /\.(shader|hlsl|hlsli|cginc|compute)$/i;
 function listSources(folder, out = []) {
@@ -125,4 +184,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`[check-grammars] ${failure}`);
   process.exit(1);
 }
-console.log(`[check-grammars] ok: the sample's ${EXPECTED.length} scopes; ${sources.length} files, ${lineCount} lines, each ending in the root state`);
+console.log(`[check-grammars] ok: the samples' ${EXPECTED.length + HLSL_EXPECTED.length} scopes; ${sources.length} files, ${lineCount} lines, each ending in the root state`);

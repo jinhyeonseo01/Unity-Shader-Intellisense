@@ -3,11 +3,18 @@
 // pass's keyword groups with the layer that decides each. It reads the state
 // and changes nothing.
 import { passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
 import type { ShaderContext } from "../protocol";
 import { groupContext, previewOwner } from "./keywords";
+
+/** What Unity calls a program without passes. */
+function programLabel(fileId: string, keywords: readonly string[]): string {
+  if (/\.urtshader$/i.test(fileId)) return unifiedRayTracingBackend(keywords) === "hardware" ? "RayTracingShader" : "ComputeShader";
+  return /\.raytrace$/i.test(fileId) ? "RayTracingShader" : "ComputeShader";
+}
 
 export async function shaderContext(context: DocumentContext, line: number, current = () => true): Promise<ShaderContext> {
   const { project, service, profiles, fileId, profile, chosen, revision } = context;
@@ -20,12 +27,12 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     pass = at?.label ?? null;
     const lines = at && (await service.programPasses(fileId)).find((candidate) => passKey(candidate) === passKey(at))?.lines;
     passLines = lines ? [lines[0] - 1, lines[1] - 1] : null;
-  } else if (fileId.toLowerCase().endsWith(".urtshader")) {
+  } else if (/\.(?:raytrace|urtshader)$/i.test(fileId)) {
     shader = fileId;
-    pass = unifiedRayTracingBackend(profile.keywords) === "hardware" ? "RayTracingShader" : "ComputeShader";
-  } else if (fileId.toLowerCase().endsWith(".raytrace")) {
-    shader = fileId;
-    pass = "RayTracingShader";
+    pass = programLabel(fileId, profile.keywords);
+  } else if (profile.host && isWholeFileProgram(profile.host.shader)) {
+    shader = profile.host.shader;
+    pass = programLabel(shader, profile.keywords);
   } else if (profile.host) {
     // The host shader's own pass list supplies the display label.
     const { shader: hostShader, pass: hostPass } = profile.host;

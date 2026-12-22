@@ -326,7 +326,7 @@ test("signature help shows the overloads of the call around the cursor", async (
   assert.equal(help.activeParameter, 0);
 });
 
-test("editing inactive code offers hover, completion and signatures in a cursor profile", async () => {
+test("inactive code offers hover, completion, signatures and definitions in a cursor profile", async () => {
   await activateExtension();
   const uri = projectFile("Assets", "Shaders", "CursorProfile.shader");
   await writeText(uri, [
@@ -350,7 +350,7 @@ test("editing inactive code offers hover, completion and signatures in a cursor 
     "vscode.executeSignatureHelpProvider", uri, at(shader, "DotNormal(1)", 0, "DotNormal(".length), "(",
   );
   assert.equal(signature.signatures[0].label, "float DotNormal(float value)");
-  assert.deepEqual(await definitions(shader, position), []);
+  assert.deepEqual(await definitions(shader, position), [`${uri.fsPath}:4`]);
   const editor = await vscode.window.showTextDocument(shader);
   const status = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
   editor.selection = new vscode.Selection(position, position);

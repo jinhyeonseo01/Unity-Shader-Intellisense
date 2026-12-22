@@ -108,6 +108,44 @@ test("a declaration in a header hosted by a closed shader still finds its altern
     [[pathToFileURL(path.join(project.root, backup)).href, 6]]);
 });
 
+test("a header only a whole-file program includes is analyzed in that program", async (t) => {
+  const text = "float Read() { return MAKE(x); }\nfloat Trace() { return HOST_VALUE; }\n";
+  const program = '#define HOST_VALUE 1\n#define MAKE(name) 1.0\n#include "Header.hlsl"\n';
+  for (const [name, label] of [["Trace.urtshader", "ComputeShader"], ["Trace.raytrace", "RayTracingShader"], ["Trace.compute", "ComputeShader"]]) {
+    const id = `Assets/${name}`;
+    const project = testProject(t, { [`Project/${header}`]: text, [`Project/${id}`]: program });
+    const analyses = new ProjectAnalyses([project], process.platform, undefined, { runner: new IndexWorker(filename) });
+    t.after(() => analyses.dispose());
+    const uri = (file: string) => pathToFileURL(path.join(project.root, file)).href;
+    const answer = async () => {
+      const { context, view } = (await analyses.documentView(uri(header)))!;
+      const { shader, pass, host, material } = await shaderContext(context, 0);
+      return { shader, pass, host, material, codes: view?.diagnostics?.map(({ code }) => code) };
+    };
+    const hosted = { shader: id, pass: label, host: "auto", material: null, codes: [] };
+    analyses.setDocument(uri(header), text, 1);
+    const alone = await answer();
+    assert.ok(alone.shader === null && alone.codes?.length, name);
+
+    // An open program answers before there is an index, a closed one from it.
+    analyses.setDocument(uri(id), program, 1);
+    assert.ok(analyses.reachedBy(uri(id), true).includes(uri(header)), name);
+    assert.deepEqual(await answer(), hosted, name);
+    analyses.closeDocument(uri(id));
+    assert.equal((await answer()).shader, null, name);
+    assert.ok(await analyses.projectIndex(project.root));
+    assert.deepEqual(await answer(), hosted, name);
+    assert.deepEqual((await analyses.hostChoices(uri(header)))?.choices, [], name);
+
+    // A pass of a .shader comes first: only that has a material and keywords.
+    const shader = `Shader "Test/Host" { SubShader { Pass { Name "ForwardLit"\nHLSLPROGRAM\n${program}ENDHLSL\n} } }`;
+    fs.writeFileSync(path.join(project.root, backup), shader);
+    analyses.fileChanged(uri(backup));
+    assert.ok(await analyses.projectIndex(project.root));
+    assert.deepEqual([(await answer()).shader, (await answer()).pass], [backup, "ForwardLit"], name);
+  }
+});
+
 test("a header keeps its closed host while a change is being indexed, as long as that host still includes it", async (t) => {
   const pass = (body: string) => `Shader "Test/Host" { SubShader { Pass { Name "ForwardLit"\nHLSLPROGRAM\n${body}\nENDHLSL\n} } }`;
   const including = pass('#define HOST_VALUE 1\n#include "Header.hlsl"');

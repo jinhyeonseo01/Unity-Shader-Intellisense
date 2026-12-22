@@ -124,12 +124,13 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - Decal의 Automatic은 DBuffer 표면 데이터가 늘 Albedo+Normal+MAOS다(URP `GetDBufferSettings`).
   - MSAA(`_WRITE_RENDERING_LAYERS`를 쓰는 Pass를 가른다)는 URP Asset의 `m_MSAA`에서 읽는다.
 - 플랫폼(`editor-platform.ts`)은 에디터가 그리는 그래픽 API다. Scene·Game 뷰가 그 API로 셰이더를 컴파일하기 때문이다.
-  - 설정 `unityShader.platform`이 플랫폼 ID면 그것이다(출처 `setting`). 이때 Player 설정은 읽지 않는다.
+  - 설정 `unityShader.platform`이 플랫폼 ID면 그것이다(출처 `setting`). 이때 Player 설정의 그래픽 API 목록은 보지 않는다.
   - `auto`면 `ProjectSettings/ProjectSettings.asset`의 `m_BuildTargetGraphicsAPIs`에서 에디터 OS의 목록(`WindowsStandaloneSupport`, `MacStandaloneSupport`, `LinuxStandaloneSupport`)을 본다. Auto Graphics API가 꺼져 있으면(`m_Automatic: 0`) 목록에서 엔진에 플랫폼이 있는 첫 API다(출처 `player-settings`). `m_APIs`는 `GraphicsDeviceType` 값을 32비트 리틀 엔디언 16진수로 이어 쓴 것이고, 새 에디터는 끝에 형식 글자(`i`)를 붙인다.
   - 켜져 있거나 목록이 없으면 에디터가 스스로 고르는 API다(출처 `editor-default`): Windows는 d3d12(Unity 6.1부터의 기본이라 확장이 지원하는 6000.7 이상은 모두 그렇다), macOS는 metal-macos, Linux는 glcore-linux.
   - 근거: Unity 매뉴얼("Configure graphics APIs")은 에디터가 자기 OS 설정의 목록 첫 API를 쓰고, 다른 플랫폼의 목록은 빌드에만 쓴다고 한다. 에디터 로그로 잰 것도 같다: Windows 목록을 `[D3D11, D3D12]`로 정한 6000.6 프로젝트는 Direct3D 11로, Windows 목록이 없는 6000.6 프로젝트는 Direct3D 12로 그렸다. "What's new in Unity 6.1"은 새 Windows 프로젝트의 기본이 DirectX 12라고 한다. Linux는 오라클 프로젝트(6000.7)의 자동 목록이 OpenGL Core가 먼저이고, 매뉴얼은 Vulkan이 기본인 곳을 Android로만 적는다.
   - 활성 빌드 타깃은 쓰지 않는다. 에디터의 API를 바꾸지 않고, Unity는 그것을 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, `BuildProfileContext.asset`)에 둔다. 그래픽 하드웨어가 첫 API를 못 쓰면 Unity는 다음 API로 넘어가지만 서버는 알 수 없다. 명령줄 `-force-d3d11` 같은 강제도 모른다.
   - Player 설정 파일이 텍스트가 아니면 에디터가 고르는 API다. 그때는 다른 설정 파일도 텍스트가 아니라 알림이 나온다.
+- 라이트맵 인코딩(`lightmapEncodings`)은 `ProjectSettings/ProjectSettings.asset`의 `m_BuildTargetGroupLightmapEncodingQuality`에서 빌드 타깃 그룹마다 읽는다. 목록에 없으면 그 타깃의 Unity 기본값이다. Low와 High만 `@setting` 토큰으로 엔진에 준다. Normal은 엔진의 기본값이다.
 - 읽지 않는 것: 장면(포그, 혼합 조명, 쿠키 광원, 추가광)은 엔진의 기본 가정이고 XR 모바일은 끔이다.
 - 필요한 파일이 텍스트 직렬화가 아니면(Asset Serialization이 Force Text가 아님) `binary`, 참조한 에셋이 없으면 `missing`을 `rendering.notice`에 담는다. 그때 URP 패키지가 있는 프로젝트는 URP 템플릿의 PC 설정으로, 없는 프로젝트는 환경 없이 분석한다. 파일 하나만 빠져도 환경 전체를 템플릿으로 바꾼다. 섞으면 어느 값이 프로젝트 것인지 알 수 없다. 알림은 서버 출력과 분석 상태 보기(§4.3)에 나온다.
 - 결과는 `UnityProject.rendering`이다: 품질 레벨 이름, 쓰는 레벨, 파이프라인 에셋 경로, 출처(`project`, `preset`, `none`), 알림, 플랫폼(ID와 출처), 키워드, 읽은 파일.
@@ -209,7 +210,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 - 확인: `pnpm oracle:material-keywords --unity <Unity.exe>`가 Unity로 사례를 만들고, 새 에디터 프로세스에서 다시 읽은 API 값과 시험 Pass가 그린 픽셀을 `libs/language-server/tests/fixtures/material-keywords.unity.json`에 쓴다. 서버 시험(`tests/materials.test.ts`)이 같은 파일을 읽어 활성 갈래를 픽셀과 대조한다. 2026-12-22, 6000.7.1f1에서 머티리얼 50개가 모두 일치했다.
 
-파일 원문과 후보 경로의 존재 여부가 같으면 직전에 승인한 스냅숏이나 디스크 캐시의 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 버퍼·감시 파일·설정이 바뀌면 이전 작업을 취소한다. 원문이 그대로인 열기·닫기는 변경으로 보지 않는다. 현재 리비전에 해당하는 작업만 스냅숏 교체를 승인한다. 재색인 중에도 닫힌 헤더 호스트는 마지막으로 완성한 스냅숏의 후보에서 찾고, 언어 서비스가 최신 원문으로 확인한다. 입력이 같으면 스냅숏과 캐시 파일을 그대로 둔다. 저장하지 않은 버퍼의 스냅숏은 메모리에서 쓴다. 디스크 캐시는 별도 파일에 완전히 쓴 뒤 최신 리비전을 확인한 서버가 이름을 바꿔 공개한다. 잘렸거나 손상된 캐시는 원본에서 재생성한다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
+파일 원문과 후보 경로의 존재 여부가 같으면 직전에 승인한 스냅숏이나 디스크 캐시의 단위를 재사용한다. 실제로 읽은 include의 역색인(`includedBy`)과 확인만 한 경로의 역색인(`triedBy`)은 별도로 유지한다. 버퍼·감시 파일·설정이 바뀌면 이전 작업을 취소한다. 완성한 스냅숏이 아직 없으면 버퍼나 감시 파일이 바뀌어도 첫 색인을 취소하지 않는다. 취소하면 편집할 때마다 처음부터 다시 시작해 끝나지 않는다. 바뀌기 전 입력으로 완성한 첫 스냅숏은 준비 상태로 알리지 않고, 이어서 도는 색인이 바뀐 단위만 다시 분석한다. 원문이 그대로인 열기·닫기는 변경으로 보지 않는다. 그 밖에는 현재 리비전에 해당하는 작업만 스냅숏 교체를 승인한다. 재색인 중에도 닫힌 헤더 호스트는 마지막으로 완성한 스냅숏의 후보에서 찾고, 언어 서비스가 최신 원문으로 확인한다. 입력이 같으면 스냅숏과 캐시 파일을 그대로 둔다. 저장하지 않은 버퍼의 스냅숏은 메모리에서 쓴다. 디스크 캐시는 별도 파일에 완전히 쓴 뒤 최신 리비전을 확인한 서버가 이름을 바꿔 공개한다. 잘렸거나 손상된 캐시는 원본에서 재생성한다. [프로젝트 색인 계획](../../apps/vscode/docs/09-PROJECT-INDEX.md)
 
 색인 입력은 한 번에 최대 16개씩 읽고 논리 경로 순서로 묶는다. 디스크 원문과 열린 버퍼의 줄바꿈은 `project-files.ts`에서 같은 규칙으로 정규화한다. 정상 캐시를 열었을 때부터 손상된 캐시를 다시 만들 때까지 복구 상태를 사용한다. 재사용한 소스도 한 번씩 센다. 파일 수가 모두 찬 뒤에도 스냅숏 승인이 남을 수 있다.
 
@@ -236,7 +237,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 같은 Pass와 프로필의 동시 요청은 분석을 공유한다. 문서를 닫거나 편집 뒤 파일 뷰를 만들면 열린 문서와 캐시에서 더 이상 쓰지 않는 원문을 정리한다(`ANALYSIS_AND_INDEX.md` §2).
 - LSP 취소는 해당 요청의 응답 대기를 끝낸다. 공유 분석은 유효한 요청이 기다리는 동안 계속한다. 편집·파일 감시·프로젝트 설정이 바뀌면 이전 상태에서 시작한 위치 질의 결과는 버린다.
 - 서버는 이미 읽은 헤더에 들어가기 직전과 전처리·파싱·바인딩·서비스 구축 사이에 메시지를 처리한다. 무효화된 입력이나 기다리는 요청이 없는 분석은 경계에서 멈춘다. 진단과 의존 경로를 같은 분석에서 얻고, 파일 뷰를 기다리던 중 프로젝트 상태가 달라지면 다음 차례에 갱신한다.
-- 비활성 줄의 완성·호버·시그니처는 엔진이 확인한 커서 프로필로 답한다. 추가 키워드와 줄의 조건은 확장의 호버가 보인다(§4.8). 그런 호버가 없는 클라이언트(`unityShaderFileView`를 알리지 않음)에는 서버의 호버가 적는다. 상태 표시줄은 현재 커서 줄에 추가된 키워드를 표시한다. 진단, 시맨틱 토큰, 흐리게와 정의 이동은 프로젝트 프로필을 쓴다.
+- 비활성 줄의 완성·호버·시그니처와 정의·선언 이동은 엔진이 확인한 커서 프로필로 답한다. 추가 키워드와 줄의 조건은 확장의 호버가 보인다(§4.8). 그런 호버가 없는 클라이언트(`unityShaderFileView`를 알리지 않음)에는 서버의 호버가 적는다. 상태 표시줄은 현재 커서 줄에 추가된 키워드를 표시한다. 진단, 시맨틱 토큰과 흐리게는 프로젝트 프로필을 쓴다.
 
 ### 3.4 읽기 전용 파일
 
@@ -290,15 +291,16 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 헤더(`.hlsl`·`.hlsli`·`.cginc`)는 프로젝트의 호스트 Pass에서 분석한다.
   - 작업 스레드는 승인된 색인의 `includedBy`에서 현재 렌더링 프로필로 헤더를 실제로 읽은 Pass 목록을 가져온다. 서버의 현장 언어 서비스가 후보의 Pass 위치와 실제 include를 확인한다.
   - 순위는 웹 색인과 같은 엔진 함수(`rankHosts`, ANALYSIS_AND_INDEX.md §2)를 쓴다. 내장 헤더의 분석 호스트, Lit의 ForwardLit, 이름에 Forward가 든 Pass, 단위 파일이 적은 Pass, 셰이더 경로와 Pass 번호 순이다.
+  - 헤더를 읽는 `.shader` Pass가 없으면 그 헤더를 읽는 `.compute`·`.raytrace`·`.urtshader`를 파일 전체 단위의 호스트로 쓴다(엔진 `isWholeFileProgram`). 이런 호스트에는 머티리얼, 미리볼 키워드와 고를 Pass가 없다.
   - Pass 안에서 분석하면 셰이더가 include 앞에 둔 `#define`과 그 Pass의 주입 define이 헤더에도 보인다.
-  - 색인이 준비되기 전에는 열린 셰이더의 후보 Pass에서 같은 현재 프로필과 순위를 사용한다. 유효한 호스트가 없으면 헤더를 단독 분석한다.
+  - 색인이 준비되기 전에는 열린 셰이더(없으면 열린 파일 전체 단위 프로그램)에서 같은 현재 프로필과 순위를 사용한다. 유효한 호스트가 없으면 헤더를 단독 분석한다.
   - 후보 목록은 승인된 스냅숏 동안 공유한다. 실제 include 확인은 현장 언어 서비스의 Pass와 프로필별 전처리 캐시를 쓰며, 입력이 바뀌면 해당 경로의 캐시를 무효화한다.
 
 ### 4.2 기능
 
 | LSP | 답 |
 |---|---|
-| `textDocument/definition` | 지금 프로필에서 그 자리가 쓰는 정의 하나: 호출이 고른 오버로드, 효과 있는 `#define`, include 대상 파일 |
+| `textDocument/definition` | 지금 프로필에서 그 자리가 쓰는 정의 하나: 호출이 고른 오버로드, 효과 있는 `#define`, include 대상 파일, `#pragma vertex` 같은 진입 pragma가 적은 함수. 꺼진 줄에서는 커서 프로필(§3.3)로 찾는다 |
 | `textDocument/declaration` | 그 이름의 선언 전부(엔진 `declarations`): 단위가 읽은 파일의 `#define` 줄(꺼진 갈래 포함), 같은 이름의 함수(오버로드와 프로토타입). 꺼진 갈래 안의 함수는 파싱하지 않아 빠진다 |
 | `textDocument/references` | 커서의 선언으로 바인딩된 참조. 작업 스레드가 최신 색인의 include 경로와 키워드 조합을 확인한다. 색인이 준비되지 않으면 현재 단위에서 확인한 위치를 반환한다 |
 | `workspace/symbol` | 준비된 프로젝트의 기본 프로필에서 최상위 선언과 매크로 이름을 검색한다. 이름과 원문 위치를 반환한다 |
@@ -306,7 +308,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 | `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2) |
 | `textDocument/codeAction` | 엔진 진단이 가진 수정(`fixes`)을 지금 문서의 분석에서 다시 찾아 준다(`quick-fixes.ts`). `HLSL_NOT_INCLUDED`는 진입 헤더를 다시 검증한다. 편집에는 문서 버전을 붙인다. 다른 키워드로 찾은 진단에는 수정이 없다 |
 | `textDocument/foldingRange` | ShaderLab CST의 닫힌 블록, 원본 HLSL의 조건부 분기, 파싱한 함수 범위. |
-| `textDocument/prepareRename`, `textDocument/rename` | 지역 이름은 현장 분석에서 확인하고 최상위 HLSL 이름은 최신 프로젝트 색인으로 파일과 키워드 조합을 확인한다. 가상 편집으로 기존 바인딩을 대조하고, 범위가 불완전하거나 읽기 전용 파일·이름 충돌·입력 변경이 있으면 편집을 보류한다. 열린 파일은 문서 버전을 붙이고 닫힌 파일은 반환 직전 원문을 확인한다. 머티리얼 속성은 아래 |
+| `textDocument/prepareRename`, `textDocument/rename` | 지역 이름은 현장 분석에서 확인하고 최상위 HLSL 이름은 최신 프로젝트 색인으로 파일과 키워드 조합을 확인한다. 가상 편집으로 기존 바인딩을 대조하고, 범위가 불완전하거나 읽기 전용 파일·이름 충돌·입력 변경이 있으면 편집하지 않고 이유를 오류로 알린다. 확인할 조합은 아래. 열린 파일은 문서 버전을 붙이고 닫힌 파일은 반환 직전 원문을 확인한다. 머티리얼 속성은 아래 |
 | `callHierarchy/*` | 같은 분석 단위의 바인더가 해석한 호출에서 들어오는 방향과 나가는 방향을 계산한다. 두 방향을 탐색할 때 최초 요청의 문서·Pass를 유지한다. |
 | ShaderLab 호버와 진단 | 명령 설명과 Unity 매뉴얼 링크, 알 수 없는 명령·열거 값·기본값 모양. 컴파일할 Pass가 없는 문서에도 적용한다. |
 | `textDocument/signatureHelp` | 둘러싼 호출의 오버로드, 고른 오버로드와 지금 인자. 오버로드마다 선언 위 주석과 위치. 트리거 문자는 `(`, `,` |
@@ -319,6 +321,11 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 다른 셰이더가 `UsePass`로 이 셰이더의 Pass를 쓰면서 같은 속성을 가졌다.
   - 속성 이름에서 키워드 이름이 나온다(`[Toggle] _Rim` → `_RIM_ON`). 새 이름의 속성이 이미 있다.
   - HLSL 변수가 없는 속성은 확인할 사용처가 없어 이름을 바꿀 수 없다.
+- 최상위 HLSL 이름의 이름 변경(`indexing/project-rename.ts`, `reference-profiles.ts`)은 결과를 바꿀 수 있는 조합만 확인한다.
+  - 그 이름이나 `##`로 그 이름을 만들 수 있는 매크로를 쓰는 줄의 조건에 든 키워드만 조합한다.
+  - 오버로드가 둘 이상이면 호출이 고르는 오버로드를 바꿀 수 있는 조건도 더한다. 오버로드의 매개변수와 호출 인자의 타입을 정하는 이름들이다(엔진 `overloadDependencies`).
+  - 그 조건에 `SHADER_STAGE_*`가 있으면 편집하지 않는다. 한 단계만 분석하기 때문이다. 이와 관계없는 패키지 코드의 단계 조건은 막지 않는다.
+  - 조합이 분석 한도(`MAX_SEARCH_ANALYSES`)를 넘거나, 한 파일이 셰이더나 키워드에 따라 다른 선언을 쓰면 그 파일 이름을 이유에 적는다.
 - 미포함 심볼 완성과 `HLSL_NOT_INCLUDED`는 같은 작업 스레드 검증을 쓴다. 색인에서 선언·진입 헤더를 찾고 최신 버퍼에 include를 가상 적용한다. 대상 바인딩, 기존 전처리 토큰·바인딩과 새 진단을 확인한 경우에만 edit를 반환한다. 현재 단위에 이미 포함된 헤더의 비활성 선언은 자동 include 대상에서 제외한다. [진입 헤더와 편집 범위](../../apps/vscode/docs/08-LANGUAGE-FEATURES.md#3-아직-include하지-않은-심볼과-include-자동-추가)
 
 ### 4.3 분석 상태 보기
@@ -343,7 +350,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 열린 문서를 저장해 생긴 디스크 변경은 무시한다. 그 문서는 버퍼로 분석한다.
 - 닿는 문서(`ProjectAnalyses.reachedBy`). 문서마다 마지막 분석이 읽은 파일을 기억해 고른다.
   - 바뀐 문서 자신과, 마지막 분석이 그 파일을 읽은 열린 문서
-  - `.shader`면 열리거나 닫히거나 디스크에서 생기거나 지워질 때는 해당 프로젝트의 열린 헤더, 편집할 때는 그 파일을 읽은 헤더와 호스트 없는 헤더. 새 색인이 승인되면 해당 프로젝트의 열린 헤더를 다시 분석한다(§4.1).
+  - `.shader`·`.compute`·`.raytrace`·`.urtshader`면 열리거나 닫히거나 디스크에서 생기거나 지워질 때는 해당 프로젝트의 열린 헤더, 편집할 때는 그 파일을 읽은 헤더와 호스트 없는 헤더. 새 색인이 승인되면 해당 프로젝트의 열린 헤더를 다시 분석한다(§4.1).
   - 새 분석이 전에 읽지 않던 열린 문서를 읽으면 그 문서. 다른 셰이더에서 분석되던 헤더를 이 셰이더가 새로 include하면 그 Pass가 호스트가 될 수 있다. 같은 차례에 분석한다(`ProjectAnalyses.documentView`의 `reaches`)
   - 마지막 분석이 include를 찾으며 확인한 후보 경로가 바뀌면 그 문서. 찾지 못한 헤더가 생긴 경우와 내장 헤더보다 먼저 찾는 상대 경로에 파일이 생긴 경우를 모두 포함한다. 후보 경로는 실제로 읽은 파일과 구별해 호스트 선정과 분석 상태 표시에서 제외한다.
   - 프로젝트를 다시 읽으면 모든 열린 문서
@@ -374,8 +381,9 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 엔진의 언어 카탈로그(`data/unity-language-catalog.json`): HLSL 키워드·한정자·타입·attribute, `#pragma` 이름, semantic, ShaderLab 명령·속성 attribute
   - `text/highlight-lexicon.ts`: 렌더 상태 명령, Stencil 명령, 선언 키워드, 타입 패턴, Unity 매크로 이름
   - intrinsic 이름(`types/builtins.ts`), ShaderLab 속성 타입(`shaderlab-parser.ts` `PROPERTY_TYPES`)
+- 호버의 코드 블록에는 시맨틱 토큰이 없다. 그래서 HLSL 문법은 선언 모양으로 구조체 같은 사용자 타입과 선언한 이름도 칠한다.
 - HLSL: `#pragma vertex`처럼 Unity pragma 이름까지 지시문으로 칠한다. semantic은 `:` 뒤에서 대소문자와 끝 번호(`TEXCOORD3`)를 가리지 않는다. attribute는 `[`로 시작하는 자리에서만 칠한다.
-- ShaderLab: 렌더 상태 명령 뒤의 값은 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지, `Stencil { ... }` 안은 스텐실 명령과 값으로 칠한다. 속성 선언(`_BaseMap ("Albedo", 2D)`)의 이름과 타입, `[HDR]` 같은 속성 attribute, 값 자리의 `[_Cull]`도 칠한다. `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`과 두 `INCLUDE` 블록 안은 `meta.embedded.block.hlsl`이고 `hlsl` 언어(`embeddedLanguages`)라서, 그 안에서는 HLSL의 주석 토글과 괄호 규칙을 쓴다.
+- ShaderLab: 렌더 상태 명령 뒤의 값은 그 줄 끝(또는 `{`, `}`, `Stencil` 앞)까지, `Stencil { ... }` 안은 스텐실 명령과 값으로 칠한다. 속성 선언(`_BaseMap ("Albedo", 2D)`)의 이름과 타입, `[HDR]` 같은 속성 attribute와 그 괄호 안의 인자(머리글, 키워드, `[Enum(...)]`의 네임스페이스·타입·항목), 값 자리의 `[_Cull]`도 칠한다. `HLSLPROGRAM`…`ENDHLSL`, `CGPROGRAM`…`ENDCG`과 두 `INCLUDE` 블록 안은 `meta.embedded.block.hlsl`이고 `hlsl` 언어(`embeddedLanguages`)라서, 그 안에서는 HLSL의 주석 토글과 괄호 규칙을 쓴다.
 - 스코프는 테마가 이미 아는 이름이다(`keyword.control.directive`, `support.type`, `entity.other.attribute-name`, `support.variable`, `constant.language` 등).
 - 언어 설정은 내장 것을 쓴다. 괄호 자동 닫기, `{}` 사이 Enter 들여쓰기, `//`·`/* */` 주석 토글이 이미 있다. 그래서 확장은 `language-configuration.json`을 더하지 않는다.
 - 시맨틱 토큰 수정자 `inactive`, `disabled`는 `semanticTokenModifiers`에 설명과 함께 등록한다. `editor.semanticTokenColorCustomizations`에서 `*.disabled` 같은 규칙으로 고를 수 있다. 둘 다 흐림 데코레이션(§4.4)이 그리므로 TextMate 스코프에 잇지 않는다(`semanticTokenScopes` 없음).
@@ -444,7 +452,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **순서**: 화면에 적용한 조합 → 그 셰이더를 쓰는 머티리얼의 조합 → 새 머티리얼의 조합 → 새 머티리얼에서 그룹 하나를 바꾼 표본. 표본은 Pass마다 하나씩 돌아가며 고르고, 프로젝트 파일의 조건문에 영향을 주는 그룹을 먼저 바꾼다. 미리보기로 바꾼 키워드는 첫 조합에만 들어간다. 환경 미리보기는 모든 조합에 들어간다.
 - **같은 조합**: Pass가 선언한 그룹에서 실제로 켜지는 키워드가 같으면 한 번만 분석한다.
 - **한도**(`VARIANT_BUDGET`): 분석 시간 10초, 분석 256번, 작업 스레드 힙의 70%. 머티리얼까지의 검사와 표본까지의 검사에 각각 적용한다. 한도에 걸린 조합은 수를 세어 알린다. 분석 결과는 읽은 파일이 바뀔 때까지 작업 스레드에 남으므로, 같은 파일을 다시 저장하면 남은 조합부터 이어서 본다.
-- **양보**: 색인, 검색, 자동 include 요청이 있으면 끝날 때까지 기다린다. 기다린 시간은 한도에 넣지 않는다. 색인이 준비되지 않았으면 준비된 뒤 시작한다.
+- **양보**: 색인, 검색, 자동 include 요청이 있으면 끝날 때까지 기다린다. 기다린 시간은 한도에 넣지 않는다. 색인이 준비되지 않았으면 준비된 뒤 시작한다. 시작을 준비하는 동안 파일이나 문맥이 바뀌면 문서는 대기 목록에 남아 다시 시작한다.
 - **취소**: 저장한 파일을 고치거나 문맥이 바뀌면 멈춘다. 검사가 읽은 다른 파일이 그 사이 바뀌었으면 결과를 버리고, 디스크에서 바뀐 것이면 다시 검사한다. 끝난 결과도 읽은 파일이 바뀌면 지운다. 머티리얼·미리보기·설정·디스크의 소스가 바뀌면 다시 검사한다.
 - **진단**: 위치·코드·인자가 같은 진단은 한 번만 보인다. 열린 문서가 이미 보이는 진단은 뺀다. 나머지는 출처를 `unity-shader variant`로 하고, 글 뒤에 화면의 조합에 가장 가까운 조건을 붙인다(`Seen with _A, !_B, as in Assets/M.mat.`). 관련 위치로 키워드를 선언한 `#pragma`와 Pass를 준다. 열지 않은 프로젝트 파일의 오류와 경고도 Problems에 보인다.
 - **요약**: 문맥 뷰의 "다른 문제" 줄이 상태와 검사한 조합 수, 멈춘 한도를 보인다. 툴팁에는 Pass·플랫폼·머티리얼 수와 검사하지 않은 조합이 있다는 안내가 있다. 누르면 보고서가 열린다. 출력 채널에는 Pass마다 검사한 조합을 모두 적는다.

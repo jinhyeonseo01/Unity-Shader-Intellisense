@@ -9,7 +9,7 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 
 A Unity shader compiles differently for each combination of keywords. Whether a keyword declared like `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE` is on decides which `#if` blocks go in and which drop out. The IDE evaluates `#if` with the keywords you picked and **dims the blocks that do not compile**. Go to definition and hover follow the branch that is on, too.
 
-In Workspaces, hover, completion and signature help can use a temporary keyword combination for the inactive line under the cursor. The hover lists any added keywords with a `+`. The selected analyzer profile still controls dimming and go to definition.
+In Workspaces, hover, completion, signature help and go to definition can use a temporary keyword combination for the inactive line under the cursor. The hover lists any added keywords with a `+`. The selected analyzer profile still controls dimming.
 
 While writing in a workspace, completion after `#` and `#pragma` lists directive names. In `#if` conditions it offers the pass’s declared keywords and injected defines.
 

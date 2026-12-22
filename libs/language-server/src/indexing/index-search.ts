@@ -2,6 +2,7 @@ import { setImmediate } from "node:timers/promises";
 import type { FileLocation, ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
 import { renameLocationKey } from "@clerin/shader-engine/language-service/rename";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
+import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
@@ -29,7 +30,8 @@ export type IndexQuery =
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };
 
 type IndexedSymbol = FileLocation & { name: string; kind: string };
-export type IndexedHost = { shader: string; pass: PassId };
+/** `pass`: null for a program without passes. */
+export type IndexedHost = { shader: string; pass: PassId | null };
 /** `possible`: other shaders with an include, in any branch, that leads to the header. */
 export type IndexedHosts = { candidates: IndexedHost[]; possible: string[] };
 
@@ -48,17 +50,24 @@ export type IndexQueryResult =
 function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolean): IndexQueryResult {
   const units = index.includedBy.get(fileId);
   const hosts: HostPass[] = [];
+  const programs: string[] = [];
   if (units?.size) {
     for (const unit of index.units) {
       if (!current()) break;
-      if (!unit.pass || !units.has(unitKey(unit.fileId, unit.pass)) || !unit.files.has(fileId)) continue;
+      if (!units.has(unitKey(unit.fileId, unit.pass)) || !unit.files.has(fileId)) continue;
+      if (!unit.pass) {
+        if (isWholeFileProgram(unit.fileId)) programs.push(unit.fileId);
+        continue;
+      }
       hosts.push({ shaderFileId: unit.fileId, subShaderIndex: unit.pass.subShader, passIndex: unit.pass.pass,
         passName: unit.passName, fileCount: unit.files.size - 1 });
     }
   }
-  const candidates = rankHosts(hosts).map((host) => ({
-    shader: host.shaderFileId, pass: { subShader: host.subShaderIndex, pass: host.passIndex },
-  }));
+  // The passes first: only a .shader has a material and keywords to preview.
+  const candidates: IndexedHost[] = [
+    ...rankHosts(hosts).map((host) => ({ shader: host.shaderFileId, pass: { subShader: host.subShaderIndex, pass: host.passIndex } })),
+    ...programs.sort().map((shader) => ({ shader, pass: null })),
+  ];
   const found = new Set(candidates.map(({ shader }) => shader));
   const possible = [...reaching(index, fileId)].filter((id) => /\.shader$/i.test(id) && !found.has(id)).sort();
   return { kind: "hosts", candidates, possible };

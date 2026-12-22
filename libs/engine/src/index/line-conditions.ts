@@ -18,10 +18,16 @@ export type LineConditions = {
   definitions: ReadonlyMap<string, Names>;
   /** Per macro, the names its replacement lists here write. */
   bodies: ReadonlyMap<string, Names>;
+  /** Per name, the 1-based lines that look like a declaration of a function of that name. */
+  functions: ReadonlyMap<string, readonly number[]>;
+  /** Per macro that pastes tokens (`##`), the names it can make. */
+  pasted: ReadonlyMap<string, readonly RegExp[]>;
 };
 
 const CONDITION_RE = /^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$/;
 const DEFINITION_RE = /^\s*#\s*(?:define|undef)\s+([A-Za-z_]\w*)(.*)$/;
+const FUNCTION_RE = /\b(?!return\b|else\b)\w+\s+([A-Za-z_]\w*)\s*\(/g;
+const PASTE_RE = /\w+(?:\s*##\s*\w+)+/g;
 const NAME_RE = /[A-Za-z_]\w*/g;
 const NONE: Names = new Set();
 const cache = new WeakMap<SourceFile, LineConditions>();
@@ -32,6 +38,8 @@ export function lineConditions(file: SourceFile): LineConditions {
   const all = new Set<string>();
   const definitions = new Map<string, Set<string>>();
   const bodies = new Map<string, Set<string>>();
+  const functions = new Map<string, number[]>();
+  const pasted = new Map<string, RegExp[]>();
   const lines: Names[] = [];
   const around: Names[] = [];
   let names = NONE;
@@ -43,7 +51,10 @@ export function lineConditions(file: SourceFile): LineConditions {
   const code = codeLines(file.text);
   for (let i = 0; i < code.length; i++) {
     lines[i] = names;
-    if (!/^\s*#/.test(code[i])) continue;
+    if (!/^\s*#/.test(code[i])) {
+      for (const [, name] of code[i].matchAll(FUNCTION_RE)) functions.set(name, [...functions.get(name) ?? [], i + 1]);
+      continue;
+    }
     const first = i;
     let text = code[i];
     while (/\\\s*$/.test(text) && i + 1 < code.length) {
@@ -68,13 +79,30 @@ export function lineConditions(file: SourceFile): LineConditions {
       const body = definition[2].match(NAME_RE) ?? [];
       add(bodies, definition[1], body);
       add(definitions, definition[1], [...names, ...body]);
+      const made = pastedNames(definition[2]);
+      if (made.length) pasted.set(definition[1], [...pasted.get(definition[1]) ?? [], ...made]);
     } else {
       for (const { name } of keywordSitesOfPragmaLine(file.fileId, first + 1, text)) add(definitions, name, names);
     }
   }
-  const result: LineConditions = { all, at: (line) => lines[line - 1] ?? NONE, definitions, bodies };
+  const result: LineConditions = { all, at: (line) => lines[line - 1] ?? NONE, definitions, bodies, functions, pasted };
   cache.set(file, result);
   return result;
+}
+
+// `(n)  sampler##n`: any name that starts with "sampler".
+function pastedNames(definition: string): RegExp[] {
+  const [parameters] = /^\([^)]*\)/.exec(definition) ?? [""];
+  const any = new Set(parameters.match(NAME_RE));
+  return (definition.slice(parameters.length).match(PASTE_RE) ?? [])
+    .map((chain) => new RegExp(`^${chain.split("##").map((part) => (any.has(part.trim()) ? "\\w*" : part.trim())).join("")}$`));
+}
+
+/** The 1-based lines of a file that write one of the names. */
+export function linesWriting(file: SourceFile, names: ReadonlySet<string>): Set<number> {
+  const found = new Set<number>();
+  if (names.size) for (const [i, line] of codeLines(file.text).entries()) if (line.match(NAME_RE)?.some((name) => names.has(name))) found.add(i + 1);
+  return found;
 }
 
 /** `names` and every name that can change one of them through a definition in `files`. */

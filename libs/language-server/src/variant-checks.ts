@@ -239,8 +239,8 @@ export class VariantChecks {
         idle("index");
         continue;
       }
-      // A change meanwhile put it back, or asks for it again.
-      if (!this.waiting.delete(uri) || running.cancel.signal.aborted) return true;
+      // A change meanwhile stopped this round. The document goes on waiting for the next one.
+      if (running.cancel.signal.aborted || !this.waiting.delete(uri)) return true;
       this.requested.delete(uri);
       if (!context || context.files.readOnly(context.fileId)) return true;
       if (!scope?.signal) idle("noIndex");

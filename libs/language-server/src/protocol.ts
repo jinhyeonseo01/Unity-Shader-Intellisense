@@ -128,9 +128,9 @@ export type ShaderContext = {
     standalone: boolean;
   };
   /**
-   * The .shader the document is analyzed in, as a file id: the document
-   * itself, the shader picked to host a header, or null for a header
-   * analyzed alone.
+   * The program the document is analyzed in, as a file id: the document
+   * itself, the .shader or the compute or ray tracing source picked to host a
+   * header, or null for a header analyzed alone.
    */
   shader: string | null;
   /** The pass of that shader, as the pass list labels it; null when it has no program pass. */
@@ -602,15 +602,20 @@ export type ProjectRendering = {
   platform: ProjectPlatform;
   /** The settings and the scene the keywords come from; null for a project without URP. */
   environment: RenderingEnvironment | null;
+  /** The lightmap encoding the Player settings give a build target, by the name they have for it; Unity's own for the others. */
+  lightmapEncodings: Readonly<Record<string, LightmapEncoding>>;
   /**
    * The analysis profile tokens of the environment: the platform
-   * (`@platform:<id>`), then the keywords it turns on, `NAME`, or
-   * `NAME@<pass kind>` in one kind of pass.
+   * (`@platform:<id>`), the lightmap encoding (`@setting:<name>=<value>`)
+   * where it is not the engine's own, then the keywords it turns on, `NAME`,
+   * or `NAME@<pass kind>` in one kind of pass.
    */
   keywords: string[];
   /** The files read, as absolute paths: a change to one of them can change the environment. */
   files: string[];
 };
+
+export type LightmapEncoding = "low" | "normal" | "high";
 
 /** The platform a project's shaders are analyzed for, and what chose it. */
 export type ProjectPlatform = {

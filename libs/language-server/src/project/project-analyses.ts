@@ -6,6 +6,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { VariantResult, VariantTokens } from "../indexing/variant-check";
@@ -21,7 +22,7 @@ type Project = {
   files: ProjectFiles;
   service: LanguageService;
   profiles: ShaderProfiles;
-  // Open shaders can host a header while the project index is unavailable.
+  // Open shaders and whole-file programs can host a header while the project index is unavailable.
   shaders: Set<string>;
   assets: Map<string, string>;
 };
@@ -48,13 +49,15 @@ type IndexState<T> = {
   // the language service confirms each of them against the current files.
   completed?: { index: T; cancel: AbortController; hosts: Map<string, Promise<IndexedHosts | null>> };
   timer?: ReturnType<typeof setTimeout>;
-  active?: { cancel: AbortController; result: Promise<T | null> };
+  active?: { cancel: AbortController; revision: number; result: Promise<T | null> };
 };
 const isShader = (fileId: string) => fileId.toLowerCase().endsWith(".shader");
+/** Whether Unity compiles the file itself, so that a header can be analyzed in it. */
+const isProgram = (fileId: string) => isShader(fileId) || isWholeFileProgram(fileId);
 /** The text of the file's open document, null when it is not open. */
 const openText = ({ service, assets, fileId }: Located) =>
   assets.get(fileId) ?? service.snapshotOpenDocuments().get(fileId) ?? null;
-/** Whether a file can be analyzed in a pass of a .shader that includes it. */
+/** Whether a file can be analyzed in a program that includes it. */
 const canUseHost = (fileId: string) => !/\.(?:shader|urtshader|raytrace)$/i.test(fileId);
 export type IndexScope = {
   root: string;
@@ -121,7 +124,7 @@ export class ProjectAnalyses<T = unknown> {
         normalizedSource(openText(located) ?? files.readSourceSync(fileId)) === normalizedSource(text);
       if (isSourceFile(fileId)) {
         service.setDocument(fileId, text, version);
-        if (isShader(fileId)) shaders.add(fileId);
+        if (isProgram(fileId)) shaders.add(fileId);
       } else {
         assets.set(fileId, normalizedSource(text)!);
       }
@@ -170,7 +173,9 @@ export class ProjectAnalyses<T = unknown> {
     state.revision += 1;
     state.input.abort();
     state.input = new AbortController();
-    state.active?.cancel.abort();
+    // The first index takes long and goes on, or edits would keep it from ever
+    // finishing: the next build starts from its snapshot.
+    if (state.completed) state.active?.cancel.abort();
     state.ready?.cancel.abort();
     state.ready = undefined;
     if (this.background) this.scheduleIndex(project, state);
@@ -206,7 +211,8 @@ export class ProjectAnalyses<T = unknown> {
       this.indexStatus(state, { projectRoot: project.root, state: "off", done: 0, total: null });
       return;
     }
-    this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
+    // A first index that goes on keeps reporting its own progress.
+    if (!state.active || state.active.cancel.signal.aborted) this.indexStatus(state, { projectRoot: project.root, state: "indexing", done: 0, total: null });
     state.timer = setTimeout(() => {
       state.timer = undefined;
       void this.projectIndex(project.root).catch((error: unknown) => this.reportIndexError(project, error));
@@ -334,8 +340,8 @@ export class ProjectAnalyses<T = unknown> {
       const { host } = profile;
       const found = await this.hostCandidates(project, files, fileId, index.completed);
       if (signal.aborted) return null;
-      if (host?.pass) hosts.push({ shader: host.shader, pass: host.pass });
-      hosts.push(...(found?.candidates ?? []).filter(({ shader, pass }) => shader !== host?.shader || pass.subShader !== host.pass?.subShader || pass.pass !== host.pass?.pass));
+      if (host) hosts.push(host);
+      hosts.push(...(found?.candidates ?? []).filter(({ shader, pass }) => shader !== host?.shader || pass?.subShader !== host.pass?.subShader || pass?.pass !== host.pass?.pass));
     }
     const tokens = new Map([...new Set(hosts.length ? hosts.map(({ shader }) => shader) : [fileId])].map((id): [string, VariantTokens] =>
       [id, { shown: profiles.keywords(id), ...profiles.otherKeywords(id) }]));
@@ -387,7 +393,7 @@ export class ProjectAnalyses<T = unknown> {
    * .shader has its own profile, and a header that of the shader that hosts
    * it: the pass the user chose, while it includes the header, else one the
    * last snapshot found (also while a change is being indexed), else one of
-   * the shaders that are open, previewed, or under a previewed environment.
+   * the programs that are open, previewed, or under a previewed environment.
    */
   async documentContext(uri: string, current = () => true): Promise<DocumentContext | null> {
     const [located] = this.locate(uri);
@@ -525,6 +531,11 @@ export class ProjectAnalyses<T = unknown> {
     clearTimeout(state.timer);
     state.timer = undefined;
     const revision = state.revision;
+    // The first index, still running for the files before a change.
+    while (state.active && !state.active.cancel.signal.aborted && state.active.revision !== revision) {
+      await state.active.result.catch(() => undefined);
+      if (this.disposed || state.revision !== revision) return null;
+    }
     if (!state.active || state.active.cancel.signal.aborted) {
       state.ready?.cancel.abort();
       state.ready = undefined;
@@ -545,7 +556,8 @@ export class ProjectAnalyses<T = unknown> {
     if (!indexing) return Promise.resolve(null);
     const revision = state.revision;
     const cancel = new AbortController();
-    const valid = () => !this.disposed && !cancel.signal.aborted && state.revision === revision;
+    // A run that is not cancelled is of use to the next one, though a change made it out of date.
+    const valid = () => !this.disposed && !cancel.signal.aborted;
     const result = Promise.resolve().then(() => valid() ? indexing.runner.run({
       project, platform: this.platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets),
     }, cancel.signal, valid, (progress) => {
@@ -565,6 +577,7 @@ export class ProjectAnalyses<T = unknown> {
           this.indexStatus(state, { ...state.status, state: "indexing" });
         }
       }
+      if (state.revision !== revision) return null;
       state.ready ??= { cancel };
       this.indexStatus(state, { ...state.status, state: "ready" });
       void this.refreshMaterials(selected);
@@ -576,7 +589,7 @@ export class ProjectAnalyses<T = unknown> {
     }).finally(() => {
       if (state.active?.cancel === cancel) state.active = undefined;
     });
-    state.active = { cancel, result };
+    state.active = { cancel, revision, result };
     return result;
   }
 
@@ -605,8 +618,8 @@ export class ProjectAnalyses<T = unknown> {
 
   /**
    * The open documents whose analysis a change to the file at `uri` can
-   * change, as their last views read: those that read it. For a .shader
-   * (headers pick their host among the open shaders): every header when it
+   * change, as their last views read: those that read it. For a program
+   * (headers pick their host among the open ones): every header when it
    * comes or goes, else the headers analyzed alone, which it may now host.
    * A path tried before a match can now shadow it, and a missing include
    * can now resolve. An edit that makes a shader include an open header
@@ -619,8 +632,8 @@ export class ProjectAnalyses<T = unknown> {
       for (const [document, read] of this.reads) {
         if (read.service !== service) continue;
         const canHost = canUseHost(read.fileId);
-        const hostless = canHost && ![...read.files].some(isShader);
-        const host = isShader(fileId) && (presence ? canHost : hostless);
+        const hostless = canHost && ![...read.files].some((id) => id !== read.fileId && isProgram(id));
+        const host = isProgram(fileId) && (presence ? canHost : hostless);
         if (read.files.has(fileId) || host || read.candidates.has(fileId)) reached.add(document);
       }
     }

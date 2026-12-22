@@ -420,7 +420,9 @@ test("cursor queries confirm the smallest declared keyword combination without c
   assert.deepEqual(hovered?.activationKeywords, ["DETAIL", "NORMAL"]);
   assert.ok((await ls.completion(SHADER_ID, { ...branch, col: branch.col + 4 }, noProfile)).some((item) => item.label === "branchValue"));
   assert.ok((await ls.signatureHelp(SHADER_ID, { line: 7, col: at(shader, 7, "sin(").col + 4 }, noProfile))?.signatures.length);
-  assert.deepEqual(await ls.definition(SHADER_ID, branch, noProfile), []);
+  for (const found of [await ls.definition(SHADER_ID, at(shader, 8, "branchValue"), noProfile), await ls.declarations(SHADER_ID, at(shader, 8, "branchValue"), noProfile)]) {
+    assert.deepEqual(found, [{ fileId: SHADER_ID, ...at(shader, 7, "branchValue"), length: "branchValue".length }]);
+  }
   assert.deepEqual(await ls.fileView(SHADER_ID, noProfile), view);
   // What the group has on makes way, whichever kind of pass it was chosen for.
   for (const keywords of [["OTHER"], ["OTHER@forward"], ["OTHER@gbuffer"]]) {
@@ -907,6 +909,32 @@ test("language service: a header document is analyzed in the host pass the profi
   // A shader that does not include the header is no host: the header is analyzed alone.
   assert.equal(await ls.autoHost(LIB_ID, [OTHER_ID], () => []), null);
   assert.deepEqual(await ls.definition(LIB_ID, { line: 2, col: scale.col }, { keywords: [], host: { shader: OTHER_ID, pass: null } }), []);
+});
+
+test("the name an entry pragma gives leads to its function", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Entry" { SubShader { Pass { HLSLPROGRAM',
+    "#pragma vertex Vert",
+    "#pragma fragment Frag",
+    "#pragma hull Missing",
+    "#pragma multi_compile _ Frag2",
+    '#include "Lib.hlsl"',
+    "float4 Vert(float4 p : POSITION) : SV_POSITION;",
+    "float4 Vert(float4 p : POSITION) : SV_POSITION { return p; }",
+    "float4 Frag2() { return 0; }",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  ls.setDocument(LIB_ID, "float4 Frag() : SV_Target { return 0; }", 1);
+  const vertex = [{ fileId: SHADER_ID, ...at(shader, 8, "Vert"), length: 4 }];
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 2, "Vert"), noProfile), vertex);
+  assert.deepEqual(await ls.declarations(SHADER_ID, at(shader, 2, "Vert"), noProfile), vertex);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 3, "Frag"), noProfile), [{ fileId: LIB_ID, line: 1, col: 8, length: 4 }]);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 2, "vertex"), noProfile), []);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 4, "Missing"), noProfile), []);
+  // A keyword is no entry point, whatever function has its name.
+  assert.notDeepEqual((await ls.definition(SHADER_ID, at(shader, 5, "Frag2"), noProfile)).map(({ line }) => line), [9]);
 });
 
 test("language service: declarations include the branches the profile skips and every overload", async () => {

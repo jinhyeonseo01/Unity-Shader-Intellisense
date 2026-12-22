@@ -177,7 +177,7 @@ export class ShaderProfiles {
       const applies = key === "platform" || (key === "quality" ? level !== null : environment !== null);
       return applies ? [{ key, base: baseValue(key), applied, scope: ownItems.has(key) ? "shader" : "project" }] : [];
     });
-    return { platform, quality, pipelineAsset: base.pipelineAsset, environment, items, tokens: environmentTokens(environment, platform.id) };
+    return { platform, quality, pipelineAsset: base.pipelineAsset, environment, items, tokens: environmentTokens(environment, platform.id, rendering.lightmapEncodings) };
   }
 
   private level(name: string): QualityLevelEnvironment | null {

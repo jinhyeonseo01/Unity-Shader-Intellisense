@@ -9,7 +9,7 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 
 Un shader Unity se compile différemment pour chaque combinaison de mots-clés. Qu'un mot-clé déclaré comme `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE` soit actif ou non décide quels blocs `#if` sont compilés et lesquels disparaissent. L'IDE évalue les `#if` avec les mots-clés que vous avez choisis et **estompe les blocs qui ne se compilent pas**. L'accès à la définition et le survol suivent eux aussi la branche active.
 
-Dans les espaces de travail, le survol, la complétion et l’aide à la signature peuvent utiliser une combinaison temporaire de mots-clés pour la ligne inactive sous le curseur. Le survol affiche un `+` devant chaque mot-clé ajouté. Le profil de l’analyseur continue de contrôler l’atténuation et l’accès à la définition.
+Dans les espaces de travail, le survol, la complétion, l’aide à la signature et l’accès à la définition peuvent utiliser une combinaison temporaire de mots-clés pour la ligne inactive sous le curseur. Le survol affiche un `+` devant chaque mot-clé ajouté. Le profil de l’analyseur continue de contrôler l’atténuation.
 
 Dans les espaces de travail, la complétion après `#` et `#pragma` liste les directives. Dans une condition `#if`, elle propose les mots-clés déclarés et les macros prédéfinies de la passe.
 
