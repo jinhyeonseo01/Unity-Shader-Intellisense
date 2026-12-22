@@ -4,6 +4,8 @@
 // program block (HLSLPROGRAM ... ENDHLSL) is one opaque token; the HLSL
 // analysis reads it through the pass units.
 
+import { message, type Message } from "../text/message";
+
 export type ShaderLabTokenKind = "word" | "number" | "string" | "punct" | "program" | "eof";
 
 export type ShaderLabToken = {
@@ -15,7 +17,7 @@ export type ShaderLabToken = {
 };
 
 export type ShaderLabError = {
-  start: number; end: number; message: string;
+  start: number; end: number; message: Message;
   code?: "SL_UNKNOWN_COMMAND" | "SL_BAD_VALUE" | "SL_PROPERTY_DEFAULT";
 };
 
@@ -63,7 +65,7 @@ export function lexShaderLab(text: string): { tokens: ShaderLabToken[]; errors: 
     if (c === 47 && text[i + 1] === "*") {
       const close = text.indexOf("*/", i + 2);
       const end = close < 0 ? n : close + 2;
-      if (close < 0) errors.push({ start: i, end: i + 2, message: "Unterminated comment." });
+      if (close < 0) errors.push({ start: i, end: i + 2, message: message("sl.unterminatedComment") });
       if (text.slice(i, end).includes("\n")) newline = true;
       i = end;
       continue;
@@ -73,7 +75,7 @@ export function lexShaderLab(text: string): { tokens: ShaderLabToken[]; errors: 
       i += 1;
       while (i < n && text[i] !== '"' && text[i] !== "\n") i += text[i] === "\\" ? 2 : 1;
       if (text[i] === '"') i += 1;
-      else errors.push({ start, end: i, message: "Unterminated string." });
+      else errors.push({ start, end: i, message: message("sl.unterminatedString") });
       push("string", start, i);
       continue;
     }
@@ -115,7 +117,7 @@ export function lexShaderLab(text: string): { tokens: ShaderLabToken[]; errors: 
       lineStart = end + 1;
     }
     const opener = tokens[tokens.length - 1];
-    errors.push({ start: opener.start, end: opener.end, message: `'${opener.text}' has no closing ${opener.text.startsWith("CG") ? "ENDCG" : "ENDHLSL"}.` });
+    errors.push({ start: opener.start, end: opener.end, message: message("sl.unclosedProgram", { opener: opener.text, closer: opener.text.startsWith("CG") ? "ENDCG" : "ENDHLSL" }) });
     push("program", from, n);
     return n;
   }

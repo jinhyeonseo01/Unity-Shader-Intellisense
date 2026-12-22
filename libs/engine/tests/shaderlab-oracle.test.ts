@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { SourceFile } from "../src/text/source-file";
 import { parseShaderLab, type PropertyDecl } from "../src/shaderlab/shaderlab-parser";
+import { formatMessage } from "../src/text/message";
 
 type OracleProperty = {
   name: string;
@@ -89,7 +90,7 @@ function subShadersWithFallbacks(entry: OracleShader, seen = new Set<string>()):
 
 function shaderMismatches(entry: OracleShader): string[] {
   const { file, doc } = parse(entry);
-  const out = doc.errors.map((e) => `parse error at line ${file.lineOf(e.start)}: ${e.message}`);
+  const out = doc.errors.map((e) => `parse error at line ${file.lineOf(e.start)}: ${formatMessage(e.message)}`);
   if (doc.name !== entry.name) out.push(`name: ${doc.name} vs Unity ${entry.name}`);
   if (doc.properties.length !== entry.properties.length) out.push(`${doc.properties.length} properties vs Unity ${entry.properties.length}`);
   else doc.properties.forEach((decl, i) => out.push(...propertyMismatches(decl, entry.properties[i])));

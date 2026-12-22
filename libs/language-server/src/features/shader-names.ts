@@ -1,4 +1,5 @@
 import { CompletionItemKind, DiagnosticSeverity, type Position } from "vscode-languageserver/node";
+import { formatMessage, message } from "@clerin/shader-engine/text/message";
 import { isDeclaration } from "../indexing/shader-links";
 import type { IndexScope, ProjectAnalyses } from "../project/project-analyses";
 import { captureEditBuffers, versionedProjectEdit, type RenameDocuments } from "./editing";
@@ -31,7 +32,7 @@ export async function shaderNameDiagnostics(analyses: ProjectAnalyses, context: 
   if (!current() || scope.signal.aborted || answer?.kind !== "shaderName") return [];
   return (answer.diagnostics ?? []).map(({ at, code, value }) => ({
     range: lspRange(at), code, severity: DiagnosticSeverity.Information, source: "unity-shader",
-    message: '"' + value + '" was not found in this project’s indexed ShaderLab sources.',
+    message: formatMessage(message("shaderName.notFound", { name: value })),
   }));
 }
 

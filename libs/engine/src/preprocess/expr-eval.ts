@@ -2,9 +2,11 @@
 // Input tokens are already macro-expanded with `defined` resolved to 0/1.
 // Identifiers that remain evaluate to 0, except `true` (1) and `false` (0).
 
+import { message, type Message } from "../text/message";
+
 export type ExprToken = { kind: string; text: string };
 
-export type EvalResult = { ok: true; value: number } | { ok: false; error: string };
+export type EvalResult = { ok: true; value: number } | { ok: false; error: Message };
 
 const BINARY_PRECEDENCE: Record<string, number> = {
   "*": 10, "/": 10, "%": 10,
@@ -42,27 +44,27 @@ function charValue(text: string): number {
 
 export function evaluateExpression(tokens: ExprToken[]): EvalResult {
   let pos = 0;
-  let error: string | null = null;
+  let error: Message | null = null;
 
   const peek = () => tokens[pos];
-  const fail = (message: string): number => {
-    if (!error) error = message;
+  const fail = (reason: Message): number => {
+    error ??= reason;
     return 0;
   };
 
   const parsePrimary = (): number => {
     const t = tokens[pos];
-    if (!t) return fail("unexpected end of expression");
+    if (!t) return fail(message("expr.unexpectedEnd"));
     pos += 1;
     if (t.kind === "number") {
       const value = parseIntegerLiteral(t.text);
-      return value === null ? fail(`invalid number '${t.text}'`) : value;
+      return value === null ? fail(message("expr.invalidNumber", { text: t.text })) : value;
     }
     if (t.kind === "char") return charValue(t.text);
     if (t.kind === "identifier") return t.text === "true" ? 1 : 0;
     if (t.text === "(") {
       const value = parseTernary();
-      if (peek()?.text !== ")") return fail("missing ')'");
+      if (peek()?.text !== ")") return fail(message("expr.missingParen"));
       pos += 1;
       return value;
     }
@@ -70,7 +72,7 @@ export function evaluateExpression(tokens: ExprToken[]): EvalResult {
     if (t.text === "~") return ~parseUnaryValue();
     if (t.text === "-") return -parseUnaryValue();
     if (t.text === "+") return parseUnaryValue();
-    return fail(`unexpected token '${t.text}'`);
+    return fail(message("expr.unexpectedToken", { text: t.text }));
   };
 
   const parseUnaryValue = (): number => parsePrimary();
@@ -95,8 +97,8 @@ export function evaluateExpression(tokens: ExprToken[]): EvalResult {
       const right = parseBinary(prec + 1);
       switch (op.text) {
         case "*": left = left * right; break;
-        case "/": left = right === 0 ? fail("division by zero") : Math.trunc(left / right); break;
-        case "%": left = right === 0 ? fail("division by zero") : left % right; break;
+        case "/": left = right === 0 ? fail(message("expr.divisionByZero")) : Math.trunc(left / right); break;
+        case "%": left = right === 0 ? fail(message("expr.divisionByZero")) : left % right; break;
         case "+": left = left + right; break;
         case "-": left = left - right; break;
         case "<<": left = left << right; break;
@@ -120,7 +122,7 @@ export function evaluateExpression(tokens: ExprToken[]): EvalResult {
     if (peek()?.text === "?") {
       pos += 1;
       const whenTrue = parseTernary();
-      if (peek()?.text !== ":") return fail("missing ':' in conditional expression");
+      if (peek()?.text !== ":") return fail(message("expr.missingColon"));
       pos += 1;
       const whenFalse = parseTernary();
       return condition !== 0 ? whenTrue : whenFalse;
@@ -137,8 +139,8 @@ export function evaluateExpression(tokens: ExprToken[]): EvalResult {
     return value;
   };
 
-  if (tokens.length === 0) return { ok: false, error: "empty expression" };
+  if (tokens.length === 0) return { ok: false, error: message("expr.empty") };
   const value = parseComma();
-  if (!error && pos < tokens.length) error = `unexpected token '${tokens[pos].text}'`;
+  if (!error && pos < tokens.length) error = message("expr.unexpectedToken", { text: tokens[pos].text });
   return error ? { ok: false, error } : { ok: true, value };
 }

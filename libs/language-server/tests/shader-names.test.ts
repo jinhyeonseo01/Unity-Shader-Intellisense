@@ -193,7 +193,7 @@ test("material GUID chains track project roots, open edits, cycles, and duplicat
   assert.equal((await get(second)).chain[1].name, "Second");
   const index = await runIndexJob({ project: first, platform: process.platform, openDocuments: new Map() }, null, always);
   assert.ok(index);
-  const byShader = await searchIndex(index, first, process.platform, { kind: "shaderMaterials", shaderGuid }, always);
+  const byShader = await searchIndex(index, first, process.platform, { kind: "shaderMaterials", shader }, always);
   assert.equal(byShader.kind, "shaderMaterials");
   assert.deepEqual(byShader.found.materials.map((row) => row.guid).sort(), [childGuid, parentGuid]);
   assert.equal(byShader.found.complete, true);
@@ -218,7 +218,7 @@ test("unindexed materials limit enumeration without erasing resolvable GUID chai
   const check = async () => {
     const index = await runIndexJob({ project, platform: process.platform, openDocuments: new Map() }, null, always);
     assert.ok(index);
-    const byShader = await searchIndex(index, project, process.platform, { kind: "shaderMaterials", shaderGuid }, always);
+    const byShader = await searchIndex(index, project, process.platform, { kind: "shaderMaterials", shader }, always);
     assert.equal(byShader.kind, "shaderMaterials");
     assert.deepEqual(byShader.found.materials.map(({ name }) => name), ["Child"]);
     assert.equal(byShader.found.complete, false);

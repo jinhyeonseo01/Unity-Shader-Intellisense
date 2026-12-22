@@ -4,6 +4,7 @@
 // (host pass, keywords, the macros the pass starts with), the files it read and where they are on
 // disk, the includes that found no file, its outline and its diagnostics.
 // Plain English lines, like a log.
+import { formatMessage } from "@clerin/shader-engine/text/message";
 import type { ProjectPlatform, ProjectRendering, UnityProject } from "../protocol";
 import type { ProjectAnalyses } from "../project/project-analyses";
 
@@ -34,7 +35,7 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
     ...listed("Files read", read?.files ?? [], (id) => `${id}: ${files.pathOf(id) ?? "no file on disk"}`),
     ...listed("Includes not found", read?.unresolved ?? [], (literal) => literal),
     ...listed("Outline", await service.documentSymbols(fileId, profile), (row) => `${row.line}:${row.col} ${row.kind} ${row.name}`),
-    ...listed("Diagnostics", (await service.fileView(fileId, profile))?.diagnostics ?? [], (d) => `${d.line}:${d.col} ${d.severity} ${d.code} ${d.message}`),
+    ...listed("Diagnostics", (await service.fileView(fileId, profile))?.diagnostics ?? [], (d) => `${d.line}:${d.col} ${d.severity} ${d.code} ${formatMessage(d.message)}`),
   );
   return lines.join("\n");
 }
@@ -43,6 +44,7 @@ const PLATFORM_SOURCES: Record<ProjectPlatform["source"], string> = {
   "setting": "unityShader.platform",
   "player-settings": "the editor's graphics API in Player settings",
   "editor-default": "the graphics API the editor picks itself",
+  "preview": "previewed",
 };
 
 function renderingLines(rendering: ProjectRendering): string[] {

@@ -20,6 +20,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { formatMessage } from "../../libs/engine/src/text/message.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const server = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "language-server", "src", rel)).href);
@@ -195,7 +196,7 @@ const sweepTime = await timed(async () => {
     for (const file of shadersIn(unityPackage.path)) {
       sweep.setDocument(uriOf(file), textOf(file), 1);
       const errors = ((await sweep.documentView(uriOf(file)))?.view?.diagnostics ?? []).filter((d) => d.severity === "error");
-      if (errors.length > 0) withErrors.push(`\`${unityPackage.name}/${path.relative(unityPackage.path, file).replaceAll("\\", "/")}\`: ${errors.length}개, 첫째 ${errors[0].line}:${errors[0].col} ${errors[0].code} ${cell(errors[0].message)}`);
+      if (errors.length > 0) withErrors.push(`\`${unityPackage.name}/${path.relative(unityPackage.path, file).replaceAll("\\", "/")}\`: ${errors.length}개, 첫째 ${errors[0].line}:${errors[0].col} ${errors[0].code} ${cell(formatMessage(errors[0].message))}`);
       sweep.closeDocument(uriOf(file));
       swept += 1;
     }

@@ -35,7 +35,7 @@ test("material requests require a current project snapshot and keep signed Unity
   assert.equal(await read(), null);
   assert.ok(await analyses.projectIndex(project.root));
   assert.equal((await read())?.chain[0]?.fileId, fileId);
-  assert.equal((await projectShaderMaterials(analyses, { projectRoot: project.root, shaderGuid: shaderGuid.toUpperCase() },
+  assert.equal((await projectShaderMaterials(analyses, { projectRoot: project.root, shader: "Assets/A.shader" },
     signal, live))?.materials[0]?.guid, guid);
   for (const invalid of [{ projectRoot: "." }, { projectRoot: path.dirname(project.root) }, { guid: "invalid" }, { fileId: "2.5" }]) {
     assert.equal(await projectMaterial(analyses, { ...params, ...invalid }, signal, live), null);

@@ -43,6 +43,7 @@ import crypto from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { collectStaticIncludes } from "../libs/engine/src/index/static-includes.ts";
 import { collectUnitFileIndex } from "../libs/engine/src/index/unit-index.ts";
+import { formatMessage } from "../libs/engine/src/text/message.ts";
 import { isTaskWorker, runTasksInWorkers, serveTasks } from "./_lib/parallel-tasks.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -121,7 +122,7 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
   if (errors.length > 0) {
     const t = result.tokens[errors[0].token];
     const p = t ? result.files.get(t.fileId)?.positionOf(t.start) : null;
-    parseError = `${errors[0].message} at ${t?.fileId ?? "?"}:${p?.line ?? "?"}`;
+    parseError = `${formatMessage(errors[0].message)} at ${t?.fileId ?? "?"}:${p?.line ?? "?"}`;
   }
   let diagnosticError = null;
   for (const fileId of pass ? result.files.keys() : []) {
@@ -129,7 +130,7 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
     addUnitDiagnostics(services, fileId, out, new Set());
     const error = out.find((d) => d.severity === "error" && d.code.startsWith("HLSL_"));
     if (error) {
-      diagnosticError = `${error.code} ${error.message} at ${fileId}:${error.line}`;
+      diagnosticError = `${error.code} ${formatMessage(error.message)} at ${fileId}:${error.line}`;
       break;
     }
   }

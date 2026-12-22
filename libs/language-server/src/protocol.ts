@@ -1,5 +1,9 @@
 // Messages of this server beyond LSP. Only names and types: the VS Code client
 // imports this module too, and must not bundle the server's code with it.
+import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profile";
+import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
+import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
+export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
 
 /** Request: the open documents the server holds, each with the version it last received. */
 export const SERVER_STATUS_REQUEST = "unityShader/serverStatus";
@@ -53,9 +57,10 @@ export type FileViewParams = {
 };
 
 /**
- * Request: where a document is analyzed, for the extension's status bar: its
- * project, the shader and pass, the platform and the settings its keywords
- * come from. Null for a document in no Unity project.
+ * Request: where a document is analyzed and under what: its project, the
+ * shader and pass, the platform, the material and the pass's keyword groups,
+ * each with the project's value, the applied one and where it comes from.
+ * Null for a document in no Unity project. Asking changes nothing.
  */
 export const CONTEXT_REQUEST = "unityShader/context";
 
@@ -66,6 +71,10 @@ export type ContextParams = {
 };
 
 export type ShaderContext = {
+  /** The document's file id. */
+  file: string;
+  /** The preview's revision this answer is for; a change sent from what it shows names it (`SetPreviewParams`). */
+  revision: number;
   project: {
     root: string;
     editorVersion: string | null;
@@ -82,16 +91,129 @@ export type ShaderContext = {
   shader: string | null;
   /** The pass of that shader, as the pass list labels it; null when it has no program pass. */
   pass: string | null;
+  /**
+   * How a header's host was picked: by the server, by the user, or by the
+   * server because the pass the user chose no longer includes the header.
+   * Null for a file that is not hosted.
+   */
+  host: "auto" | "chosen" | "chosen-unavailable" | null;
+  /** The material whose keywords the shader is analyzed with; null without a shader. */
+  material: MaterialContext | null;
+  /** The keyword groups the pass declares, in source order. */
+  keywords: KeywordGroupContext[];
+  /** The shader's previewed groups the pass does not declare. */
+  otherSelections: KeywordSelection[];
+  /** The previewed platform, quality and environment values that apply here. */
+  environment: EnvironmentItem[];
+  /** How many values the user previews here: keyword groups and environment items, each once. */
+  changes: number;
   /** Keywords added only for cursor queries on this line. */
   cursorKeywords?: string[];
   platform: ProjectPlatform;
   rendering: {
     source: ProjectRendering["source"];
-    /** The name of the quality level the editor uses, or null when the project has none. */
+    /** The name of the applied quality level, the editor's unless previewed; null when the project has none. */
     quality: string | null;
     pipelineAsset: string | null;
     notice: RenderingNotice | null;
   };
+};
+
+export type KeywordGroupContext = KeywordGroupValue & {
+  directive: string;
+  kind: KeywordGroupKind;
+  /** In source order; "_" is the option with no keyword. */
+  options: string[];
+  /** Where the group is declared (0-based line); `uri` is null for a line Unity generates. */
+  declared: { uri: string | null; fileId: string; line: number };
+  /** Whether the user previews a value here. */
+  previewed: boolean;
+};
+
+/** The material a shader is analyzed with. A new one, unless the user picks another. */
+export type MaterialSlot =
+  | { kind: "new" }
+  /** A material of the project. `name` tells the user which one is gone. */
+  | { kind: "project"; guid: string; fileId: string; name: string };
+export type MaterialContext = {
+  slot: MaterialSlot;
+  /** `pending`: the index that knows the material is not ready. Only `resolved` has a known keyword set. */
+  status: ProjectMaterialResult["status"] | "pending";
+  /** The material's file, once found. */
+  path: string | null;
+  keywords: string[];
+};
+
+/** Values to preview over a project's environment; an absent one follows the project. */
+export type EnvironmentChange = {
+  platform?: string;
+  /** A quality level, by name. */
+  quality?: string;
+  settings?: Partial<RenderingEnvironmentSettings>;
+  scene?: Partial<SceneAssumptions>;
+};
+/** `key`: `platform`, `quality`, `settings.<name>` or `scene.<name>`. `scope`: whether the shader or the whole project previews it. */
+export type EnvironmentItem = {
+  key: string;
+  base: string | number | boolean | null;
+  applied: string | number | boolean | null;
+  scope: "shader" | "project";
+};
+
+/** A pass of a shader. The name finds it again after an edit moved it. */
+export type HostPass = { shader: string; subShader: number; pass: number; name: string | null };
+
+/**
+ * What the user previews, by file id in each project. It never changes a
+ * project's index. The client keeps the state of `PREVIEW_NOTIFICATION` and
+ * hands it back at initialization.
+ */
+export type PreviewState = { projects: ProjectPreview[] };
+export type ProjectPreview = {
+  root: string;
+  environment?: EnvironmentChange;
+  shaders: Record<string, ShaderPreview>;
+  /** The host pass chosen for a header; for a .shader, the pass its shared code shows as. */
+  hosts: Record<string, HostPass>;
+};
+export type ShaderPreview = { material?: MaterialSlot; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
+
+export const SET_PREVIEW_REQUEST = "unityShader/setPreview";
+
+/** `shader`: null for the values the whole project previews. */
+export type PreviewChange =
+  | { kind: "keywords"; projectRoot: string; shader: string; selections: KeywordSelection[] }
+  | { kind: "material"; projectRoot: string; shader: string; material: MaterialSlot }
+  | { kind: "environment"; projectRoot: string; shader: string | null; set: EnvironmentChange }
+  | { kind: "host"; projectRoot: string; file: string; host: HostPass | null }
+  /** Back to the base: the groups with these options, or the `EnvironmentItem.key`s. */
+  | { kind: "revert"; projectRoot: string; shader: string | null; keywords?: string[]; environment?: string[] }
+  /** The shader's keywords and its own environment; its material and the project's environment stay. */
+  | { kind: "resetShader"; projectRoot: string; shader: string }
+  /** Every keyword and environment value of the workspace; materials stay. */
+  | { kind: "resetAll" };
+
+/** A change that no longer fits what the user saw (another revision or document version) is refused. */
+export type SetPreviewParams = { change: PreviewChange; revision: number; document?: { uri: string; version: number } };
+export type SetPreviewResult = { revision: number; applied: true } | { revision: number; applied: false; reason: "stale" | "invalid" };
+
+/** Notification, server to client: the preview after each change of it, whoever made it. */
+export const PREVIEW_NOTIFICATION = "unityShader/previewChanged";
+export type PreviewNotification = { revision: number; state: PreviewState; dropped: DroppedMaterial[] };
+/** A chosen material that went away or now uses another shader; the shader is back to a new material. */
+export type DroppedMaterial = { projectRoot: string; shader: string; name: string; reason: "missing" | "otherShader" };
+
+/** Request: the passes that include a header, for the user to pick its host. Empty for a file that is not hosted. */
+export const HOST_CHOICES_REQUEST = "unityShader/hostChoices";
+export type HostChoicesParams = { uri: string };
+export type HostChoices = {
+  revision: number;
+  /** In a .shader: its own passes. `label`: the pass as the pass list shows it; `line`: the first include that leads to the header, in the shader (0-based). */
+  choices: (HostPass & { label: string; line: number | null })[];
+  /** The pass in use, as an index of `choices`; null when the header is analyzed alone. */
+  active: number | null;
+  /** Whether the server picked it. */
+  auto: boolean;
 };
 
 /** Request: the Unity projects in the workspace folders, each once. */
@@ -135,7 +257,7 @@ export type ProjectMaterialResult = { chain: ProjectMaterial[] } & (
   | { status: "missing" | "ambiguous" | "cycle" | "unsupported" | "incomplete" | "shaderMismatch" }
 );
 export const PROJECT_SHADER_MATERIALS_REQUEST = "unityShader/projectShaderMaterials";
-export type ProjectShaderMaterialsParams = ProjectIndexParams & { shaderGuid: string };
+export type ProjectShaderMaterialsParams = ProjectIndexParams & { shader: string };
 export type ProjectShaderMaterials = { materials: ProjectMaterial[]; complete: boolean };
 
 export const INDEX_STATUS_NOTIFICATION = "unityShader/indexStatus";
@@ -159,7 +281,52 @@ export type SearchScope = {
   checked: number;
 } & ({ kind: "references"; total: number | null } | { kind: "symbols"; total: number });
 
-export type ServerInitialization = { indexStoragePath?: string; indexStatus?: boolean; searchScope?: boolean };
+export type ServerInitialization = {
+  indexStoragePath?: string;
+  indexStatus?: boolean;
+  searchScope?: boolean;
+  /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
+  preview?: PreviewState;
+};
+
+/**
+ * Request: what the server and its indexes use now. Answering starts no
+ * analysis and waits for none, so a value can be older than the others
+ * (`sampledAt`), and one that is not known is null.
+ */
+export const RESOURCE_USAGE_REQUEST = "unityShader/resourceUsage";
+/** Bytes, with the limit where one applies to the same thing. */
+export type MemoryUse = { bytes: number; limit: number | null };
+export type ResourceUsage = {
+  sampledAt: number;
+  /** The resident memory of the whole server process, its worker thread included. */
+  process: MemoryUse;
+  serverHeap: MemoryUse;
+  /** The heap of the index worker, as it last reported it; null while it does not run. */
+  indexHeap: (MemoryUse & { sampledAt: number }) | null;
+  projects: ProjectUsage[];
+};
+export type ProjectUsage = {
+  projectRoot: string;
+  /** The analyses kept for the editor, by the engine's own estimate. */
+  analysisCache: MemoryUse;
+  /** The last completed index; null before the first one. */
+  index: IndexUsage | null;
+};
+export type IndexUsage = {
+  sourceFiles: number;
+  /** C#, materials and other assets the index reads. */
+  assetFiles: number;
+  unreadableFiles: number;
+  /** The analyzed units (a pass, or a file analyzed alone), and how many of them the last build took over. */
+  units: number;
+  reusedUnits: number;
+  completedAt: number;
+  /** Where the index came from at the last start: its file, or the sources. */
+  origin: "restored" | "rebuilt";
+  /** The cache file as last written or read; null when the index is only in memory. */
+  file: { bytes: number; savedAt: number } | null;
+};
 
 export type UnityProject = {
   /** The folder that holds Assets/, Packages/ and ProjectSettings/. */
@@ -211,6 +378,8 @@ export type ProjectRendering = {
   source: "project" | "preset" | "none";
   notice: RenderingNotice | null;
   platform: ProjectPlatform;
+  /** The settings and the scene the keywords come from; null for a project without URP. */
+  environment: RenderingEnvironment | null;
   /**
    * The analysis profile tokens of the environment: the platform
    * (`@platform:<id>`), then the keywords it turns on, `NAME`, or
@@ -229,9 +398,9 @@ export type ProjectPlatform = {
    * setting: `unityShader.platform` names it. player-settings: the first
    * graphics API of the editor's OS in the project's Player settings, with
    * Auto Graphics API off. editor-default: the API the editor picks itself,
-   * by its version and OS.
+   * by its version and OS. preview: the user previews it.
    */
-  source: "setting" | "player-settings" | "editor-default";
+  source: "setting" | "player-settings" | "editor-default" | "preview";
 };
 
 /** Why a project's URP settings could not be read. */

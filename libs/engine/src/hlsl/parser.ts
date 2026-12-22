@@ -4,6 +4,7 @@
 // expressions. Recovery is panic mode: skip to `;` / `}` and continue.
 
 import type { PPToken } from "../preprocess/preprocessor";
+import { message, type Message } from "../text/message";
 import { DXR_TYPES } from "../types/type";
 import type {
   Block, CBufferDecl, Decl, Declarator, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
@@ -79,16 +80,16 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   const at = (text: string, offset = 0) => read(pos + offset)?.text === text;
   const eof = () => read(pos) === undefined;
   const span = (first: number): Span => ({ first, last: Math.max(first, pos - 1) });
-  const error = (message: string) => {
+  const error = (text: Message) => {
     read(pos);
-    errors.push({ token: Math.min(pos, tokens.length - 1), message });
+    errors.push({ token: Math.min(pos, tokens.length - 1), message: text });
   };
   const expect = (text: string): boolean => {
     if (at(text)) {
       pos += 1;
       return true;
     }
-    error(`expected '${text}'`);
+    error(message("hlsl.expected", { text }));
     return false;
   };
   const isTypeName = (name: string | undefined) => !!name && (typeNames.has(name) || isBuiltinTypeName(name));
@@ -210,7 +211,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
           pos += 1;
         }
         if (pos > start) type.templateArgs.push({ kind: "IntArg", value: tokens.slice(start, pos).map((token) => token.text).join("") });
-        else error("expected ray query flags");
+        else error(message("hlsl.expectedRayFlags"));
       } else while (!eof() && !at(">")) {
         if (peek()?.kind === "number") {
           type.templateArgs.push({ kind: "IntArg", value: peek()!.text });
@@ -298,7 +299,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const first = pos;
     const nameTok = peek();
     if (!nameTok || nameTok.kind !== "identifier" || atDeclarationLine()) {
-      error("expected a name");
+      error(message("hlsl.expectedName"));
       return null;
     }
     pos += 1;
@@ -401,7 +402,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       const modifiers = parseModifiers();
       const type = parseType();
       if (!type) {
-        error("expected parameter type");
+        error(message("hlsl.expectedParameterType"));
         while (!eof() && !at(",") && !at(")")) pos += 1;
       } else {
         const p: Param = { modifiers, type, name: null, nameToken: null, semantic: null, init: null, arrayDims: [], first, last: first };
@@ -431,7 +432,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     pos += 1;
     const nameTok = peek();
     if (!nameTok || nameTok.kind !== "identifier" || atDeclarationLine()) {
-      error("expected a name");
+      error(message("hlsl.expectedName"));
       return null;
     }
     pos += 1;
@@ -478,7 +479,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       const type = parseType();
       const nameTok = peek();
       if (!type || !nameTok || nameTok.kind !== "identifier") {
-        error("malformed typedef");
+        error(message("hlsl.malformedTypedef"));
         recover();
         return null;
       }
@@ -491,13 +492,13 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const typeStart = pos;
     const type = parseType();
     if (!type) {
-      error(`unexpected token '${peek()?.text}'`);
+      error(message("hlsl.unexpectedToken", { text: String(peek()?.text) }));
       recover(false);
       return null;
     }
     if (atDeclarationLine()) {
       // `float3` typed above `float4 frag(...)`: the type has no name yet.
-      error("expected a name");
+      error(message("hlsl.expectedName"));
       return null;
     }
     const nameTok = peek();
@@ -518,7 +519,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         pos = close + 1;
         parseSemanticTail(holder, "return", qualifiedName);
         if (!at("{") && !at(";")) {
-          error("expected '{' or ';' after a function's parameters");
+          error(message("hlsl.expectedBody"));
           pos = close + 1;
           return null;
         }
@@ -553,7 +554,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       const s = parseStatement();
       if (s) statements.push(s);
       if (pos === before) {
-        error(`unexpected token '${peek()?.text}'`);
+        error(message("hlsl.unexpectedToken", { text: String(peek()?.text) }));
         recover();
       }
     }
@@ -774,13 +775,13 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const first = pos;
     const t = peek();
     if (!t || atDeclarationLine()) {
-      error(t ? "expected an expression" : "unexpected end of input");
+      error(message(t ? "hlsl.expectedExpression" : "hlsl.unexpectedEnd"));
       return { kind: "Error", ...span(first) };
     }
     if (t.text === "new" && peek(1)?.kind === "identifier" && at("(", 2)) {
       // C# `new float3(...)`: HLSL constructs without `new`. The rest is
       // read as written without it, so its names still resolve.
-      errors.push({ token: pos, message: "HLSL has no 'new'", code: "csharpNew" });
+      errors.push({ token: pos, message: message("hlsl.new"), code: "csharpNew" });
       pos += 1;
       return parsePrimary();
     }
@@ -811,7 +812,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       const name = readQualifiedName();
       return { kind: "Ident", name, token: pos - 1, ...span(first) };
     }
-    error(`unexpected token '${t.text}' in expression`);
+    error(message("hlsl.unexpectedInExpression", { text: t.text }));
     // never swallow statement/list terminators: the caller resynchronizes on them
     if (![";", "}", ")", "]", ","].includes(t.text)) pos += 1;
     return { kind: "Error", ...span(first) };
@@ -842,7 +843,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         if (!nameTok || nameTok.kind !== "identifier" || NOT_MEMBER_NAMES.has(nameTok.text) || SCALAR_RE.test(nameTok.text)) {
           // Kept as a member with no name, so the binder still types the
           // object: completion after `a.` asks for that type.
-          error("expected member name");
+          error(message("hlsl.expectedMember"));
           return { kind: "Member", object: expr, name: "", token: dotToken, dotToken, ...span(first) };
         }
         pos += 1;
@@ -893,7 +894,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         const decl = parseTopLevel();
         if (decl) decls.push(decl);
         if (pos === before) {
-          error(`unexpected token '${peek()?.text}'`);
+          error(message("hlsl.unexpectedToken", { text: String(peek()?.text) }));
           recover(false);
         }
       }

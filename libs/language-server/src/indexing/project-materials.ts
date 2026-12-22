@@ -69,8 +69,9 @@ export function indexMaterials(inputs: ReadonlyMap<string, string | null>): Mate
   return { guids, materials, byShader, complete };
 }
 
-export function shaderMaterials(index: MaterialIndex, shaderGuid: string): ProjectShaderMaterials {
-  const materials = (index.byShader.get(shaderGuid) ?? []).flatMap(({ guid, fileId }) =>
+export function shaderMaterials(index: MaterialIndex, shader: string): ProjectShaderMaterials {
+  const guids = [...index.guids].flatMap(([guid, paths]) => (paths.length === 1 && paths[0] === shader ? [guid] : []));
+  const materials = guids.flatMap((guid) => index.byShader.get(guid) ?? []).flatMap(({ guid, fileId }) =>
     materialChain(index, guid, fileId).chain.slice(0, 1));
   return { materials, complete: index.complete };
 }

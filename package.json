@@ -48,6 +48,7 @@
     "check:file-view": "node --max-old-space-size=8192 --import ./tools/_lib/ts-register.mjs tools/checks/check-file-view.mjs",
     "check:keywords": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-keyword-presets.mjs",
     "check:unity-defines": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-unity-defines.mjs",
+    "check:server-latency": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-server-latency.mjs",
     "check:perf-core": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-perf-core.mjs",
     "verify": "node tools/verify.mjs",
     "verify:vscode": "node tools/verify-vscode.mjs",

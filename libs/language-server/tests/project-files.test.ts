@@ -22,7 +22,7 @@ function projectAt(root: string): UnityProject {
     ],
     rendering: {
       qualityLevels: [], quality: null, pipelineAsset: null, source: "none", notice: null,
-      platform: { id: "d3d12", source: "editor-default" }, keywords: ["@platform:d3d12"], files: [],
+      platform: { id: "d3d12", source: "editor-default" }, environment: null, keywords: ["@platform:d3d12"], files: [],
     },
   };
 }

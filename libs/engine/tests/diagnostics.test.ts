@@ -4,6 +4,7 @@ import { SourceFile } from "../src/text/source-file";
 import { preprocess } from "../src/preprocess/preprocessor";
 import { UnitServices } from "../src/services/services";
 import { addUnitDiagnostics, type Diagnostic, type TextEdit } from "../src/language-service/diagnostics";
+import { formatMessage } from "../src/text/message";
 
 const FILE = "d.hlsl";
 
@@ -41,21 +42,21 @@ function fixedBy(text: string, code: string, expected: string) {
 test("Vector3 p = 0: one C# habit with the float3 fix, and p stays declared", () => {
   const text = inFunction("Vector3 p = 0;\n    p.x = 1;");
   const list = diagnosticsOf(text);
-  assert.deepEqual(list.map((d) => [d.code, d.severity, d.message]), [["HLSL_CSHARP_HABIT", "error", "'Vector3' is a C# type. HLSL writes 'float3'."]]);
+  assert.deepEqual(list.map((d) => [d.code, d.severity, formatMessage(d.message)]), [["HLSL_CSHARP_HABIT", "error", "'Vector3' is a C# type. HLSL writes 'float3'."]]);
   fixedBy(text, "HLSL_CSHARP_HABIT", "float3 p = 0;");
 });
 
 test("float3(1, 2): constructor arity, fixed by filling with 0", () => {
   const text = inFunction("float3 a = float3(1, 2);");
-  assert.deepEqual(diagnosticsOf(text).map((d) => d.message), ["'float3' takes 3 components; 2 given."]);
+  assert.deepEqual(diagnosticsOf(text).map((d) => formatMessage(d.message)), ["'float3' takes 3 components; 2 given."]);
   fixedBy(text, "HLSL_CONSTRUCTOR_ARITY", "float3(1, 2, 0)");
 });
 
 test("f(1, 2) with only f(float3): no overload, the candidate as a related location", () => {
   const list = diagnosticsOf(inFunction("f(1, 2);", "float f(float3 v) { return v.x; }"));
   assert.deepEqual(codes(list), ["HLSL_NO_OVERLOAD"]);
-  assert.equal(list[0].message, "No overload of 'f' takes (int, int).");
-  assert.deepEqual(list[0].related?.map((r) => [r.line, r.message]), [[1, "Candidate: float f(float3 v)"]]);
+  assert.equal(formatMessage(list[0].message), "No overload of 'f' takes (int, int).");
+  assert.deepEqual(list[0].related?.map((r) => [r.line, formatMessage(r.message)]), [[1, "Candidate: float f(float3 v)"]]);
 });
 
 test("float3 d = c (float4): truncation warning, fixed by a swizzle", () => {
@@ -68,14 +69,14 @@ test("float3 d = c (float4): truncation warning, fixed by a swizzle", () => {
 
 test("d.xyw (float3): swizzle range", () => {
   const list = diagnosticsOf(inFunction("float3 d = c.xyz;\n    float3 e = d.xyw;"));
-  assert.deepEqual(list.map((d) => [d.code, d.message]), [["HLSL_SWIZZLE_RANGE", "'xyw' is not a swizzle of float3."]]);
+  assert.deepEqual(list.map((d) => [d.code, formatMessage(d.message)]), [["HLSL_SWIZZLE_RANGE", "'xyw' is not a swizzle of float3."]]);
   assert.deepEqual(codes(diagnosticsOf(inFunction("float2 e = c.xg;"))), ["HLSL_SWIZZLE_RANGE"]);
 });
 
 test("Light l = GetMainLight() without its include: the statement still declares l", () => {
   const list = diagnosticsOf(inFunction("Light l = GetMainLight();\n    float3 k = l.color;"));
   // Which file declares Light needs the project's symbol index; here the type is unknown and the function unresolved.
-  assert.deepEqual(list.map((d) => [d.code, d.message]), [
+  assert.deepEqual(list.map((d) => [d.code, formatMessage(d.message)]), [
     ["HLSL_UNKNOWN_TYPE", "Unknown type 'Light'."],
     ["HLSL_UNRESOLVED", "'GetMainLight' is not declared in this unit."],
   ]);
@@ -84,9 +85,9 @@ test("Light l = GetMainLight() without its include: the statement still declares
 test("an unknown type offers similar names", () => {
   const list = diagnosticsOf(inFunction("flaot3 v = 0;", "struct Surface { float3 n; };"));
   assert.deepEqual(codes(list), ["HLSL_UNKNOWN_TYPE"]);
-  assert.deepEqual(list[0].fixes?.map((f) => f.title), ["Write 'float3'"]);
+  assert.deepEqual(list[0].fixes?.map(({ title }) => formatMessage(title)), ["Write 'float3'"]);
   assert.deepEqual(codes(diagnosticsOf(inFunction("Surfase s;", "struct Surface { float3 n; };")).slice(0, 1)), ["HLSL_UNKNOWN_TYPE"]);
-  assert.deepEqual(diagnosticsOf(inFunction("Surfase s;", "struct Surface { float3 n; };"))[0].fixes?.map((f) => f.title), ["Write 'Surface'"]);
+  assert.deepEqual(diagnosticsOf(inFunction("Surfase s;", "struct Surface { float3 n; };"))[0].fixes?.map(({ title }) => formatMessage(title)), ["Write 'Surface'"]);
 });
 
 test("C# habits: Mathf and Vector3 members, Time, new", () => {

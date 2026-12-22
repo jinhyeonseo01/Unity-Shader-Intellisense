@@ -80,7 +80,7 @@ test("the worker publishes a whole current cache, keeps dirty buffers in memory 
   const rebuilt = await afterCrash.run(job, signal, () => true, report);
   assert.deepEqual(rebuilt, summary);
   checkRecovery();
-  assert.deepEqual(await readSaved(), saved);
+  assert.deepEqual((await readSaved()).index, saved.index);
 });
 
 test("the cache rejects the old headerless format before decoding its snapshot", async (t) => {
@@ -101,7 +101,7 @@ test("a shared worker exit withdraws every ready snapshot until its project rebu
       if (type === "search") process.exit(1);
       if (type !== "build") return;
       const summary = { projectRoot: job.project.root, fileIds: [], unitCount: 0, unreadableFiles: [] };
-      parentPort.postMessage({ type: "prepared", id, snapshot: id, summary, staged: false });
+      parentPort.postMessage({ type: "prepared", id, snapshot: id, built: { summary, usage: {} }, staged: null, restored: null });
     });
   `);
   const failures: string[] = [];

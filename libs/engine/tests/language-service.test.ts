@@ -605,7 +605,7 @@ test("requests share a pass and edits keep unrelated units and host choices", as
   const other = "Assets/Other.shader";
   ls.setDocument(SHADER_ID, SHADER, 1);
   ls.setDocument(other, SHADER.replace("Lib.hlsl", "Other.hlsl"), 1);
-  const host = () => ls.autoHost(LIB_ID, [SHADER_ID, other]);
+  const host = () => ls.autoHost(LIB_ID, [SHADER_ID, other], () => []);
   assert.equal(await host(), null);
   await Promise.all([ls.fileView(SHADER_ID, noProfile), ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile)]);
   assert.equal(analyses.mock.callCount(), 1);
@@ -633,10 +633,15 @@ test("a ranked host candidate must still have its named pass and include the hea
     { shader: SHADER_ID, pass: validPass },
   ];
   const current = () => true;
-  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:d3d12"], current), candidates[2]);
-  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:vulkan-android"], current), candidates[1]);
-  assert.equal(await ls.autoHost(LIB_ID, [gated], current, ["@platform:d3d12"]), null);
-  assert.deepEqual(await ls.autoHost(LIB_ID, [gated], current, ["@platform:vulkan-android"]), candidates[1]);
+  const on = (platform: string) => () => [`@platform:${platform}`];
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, on("d3d12"), current), candidates[2]);
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, on("vulkan-android"), current), candidates[1]);
+  assert.equal(await ls.autoHost(LIB_ID, [gated], on("d3d12"), current), null);
+  assert.deepEqual(await ls.autoHost(LIB_ID, [gated], on("vulkan-android"), current), candidates[1]);
+  // Each shader's own keywords decide, not those of another candidate.
+  const vulkanElsewhere = (shader: string) => [`@platform:${shader === gated ? "d3d12" : "vulkan-android"}`];
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, vulkanElsewhere, current), candidates[2]);
+  assert.deepEqual(await ls.autoHost(LIB_ID, [gated, SHADER_ID], vulkanElsewhere, current), candidates[2]);
 });
 
 test("a failed source read can be retried", async () => {
@@ -744,7 +749,7 @@ test("language service: a .shader document is its own analysis host", async () =
   ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
   ls.setDocument(SHADER_ID, SHADER, 1);
   assert.deepEqual(await ls.analysisHost(SHADER_ID, noProfile), {
-    indexShader: SHADER_ID, shader: SHADER_ID, choices: [{ subShader: 0, pass: 0, label: "Forward" }],
+    indexShader: SHADER_ID, shader: SHADER_ID, choices: [{ subShader: 0, pass: 0, passName: "Forward", label: "Forward" }],
     auto: { subShader: 0, pass: 0 }, active: { subShader: 0, pass: 0 },
   });
   // A workspace header is analyzed alone, in no host pass.
@@ -762,8 +767,8 @@ test("language service: a line of a .shader answers in the pass whose program ho
   const { service: ls } = service();
   ls.setDocument(SHADER_ID, TWO_PASSES, 1);
   ls.setDocument(LIB_ID, "float x;", 1);
-  const shadow = { subShader: 0, pass: 0, label: "ShadowCaster" };
-  const lit = { subShader: 0, pass: 1, label: "Lit (UniversalForward)" };
+  const shadow = { subShader: 0, pass: 0, passName: "ShadowCaster", label: "ShadowCaster" };
+  const lit = { subShader: 0, pass: 1, passName: "Lit", label: "Lit (UniversalForward)" };
   assert.deepEqual(await ls.passAt(SHADER_ID, 12, noProfile), shadow);
   assert.deepEqual(await ls.passAt(SHADER_ID, 20, noProfile), lit);
   // Shared code and lines outside any program show as the Forward pass unless the profile picks another.
@@ -794,7 +799,7 @@ test("language service: a header document is analyzed in the host pass the profi
   assert.deepEqual(await ls.definition(LIB_ID, scale, noProfile), []);
 
   // Of the passes that include the header, the index's rule picks a Forward one; the shader path breaks the tie.
-  const host = await ls.autoHost(LIB_ID, [SHADER_ID, OTHER_ID, HOSTS_ID]);
+  const host = await ls.autoHost(LIB_ID, [SHADER_ID, OTHER_ID, HOSTS_ID], () => []);
   assert.deepEqual(host, { shader: HOSTS_ID, pass: { subShader: 0, pass: 1 } });
   assert.deepEqual(await ls.definition(LIB_ID, scale, { keywords: [], host }), defined);
   assert.deepEqual(await ls.definition(LIB_ID, scale, { keywords: [], host: { shader: HOSTS_ID, pass: null } }), defined);
@@ -813,7 +818,7 @@ test("language service: a header document is analyzed in the host pass the profi
   ]);
 
   // A shader that does not include the header is no host: the header is analyzed alone.
-  assert.equal(await ls.autoHost(LIB_ID, [OTHER_ID]), null);
+  assert.equal(await ls.autoHost(LIB_ID, [OTHER_ID], () => []), null);
   assert.deepEqual(await ls.definition(LIB_ID, { line: 2, col: scale.col }, { keywords: [], host: { shader: OTHER_ID, pass: null } }), []);
 });
 

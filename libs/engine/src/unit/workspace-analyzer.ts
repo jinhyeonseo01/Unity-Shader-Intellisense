@@ -17,6 +17,7 @@ import { finishCooperatively, finishSteps } from "./analysis-steps";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
 import { unifiedRayTracingBackend, unifiedRayTracingSegments } from "./unified-ray-tracing";
+import type { CacheUsage } from "./analysis-cache";
 
 export type WorkspaceAnalyzerOptions = {
   fetchSource: (fileId: string) => Promise<string | null>; // package and workspace sources
@@ -38,6 +39,9 @@ export type WorkspaceAnalyzerOptions = {
 
 type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; dependencies?: Set<string>; cancelled?: () => boolean };
 
+/** The files of a unit, each with the line of the unit's own file whose include first leads to it; null for that file and what Unity includes. */
+export type UnitFileLines = Map<string, number | null>;
+
 export class WorkspaceAnalyzer {
   private readonly options: WorkspaceAnalyzerOptions;
   private readonly files = new Map<string, SourceFile | null>();
@@ -48,6 +52,10 @@ export class WorkspaceAnalyzer {
   constructor(options: WorkspaceAnalyzerOptions) {
     this.options = options;
     this.prefixes = new PreprocessPrefixCache(options.prefixBytes);
+  }
+
+  prefixUsage(): CacheUsage {
+    return this.prefixes.usage();
   }
 
   setDocument(fileId: string, text: string): void {
@@ -128,9 +136,16 @@ export class WorkspaceAnalyzer {
   }
 
   /** Files of a unit, preprocessed only (no parse or binding): which headers a pass includes. */
-  async unitFiles(fileId: string, options: AnalysisOptions = {}): Promise<string[] | null> {
+  async unitFiles(fileId: string, options: AnalysisOptions = {}): Promise<UnitFileLines | null> {
     const run = await this.preprocessUnit(fileId, 1, options);
-    return run ? [...run.result.files.keys()] : null;
+    if (!run) return null;
+    const files: UnitFileLines = new Map([...run.result.files.keys()].map((id) => [id, null]));
+    // An include comes before those of the file it reads.
+    for (const { fromFileId, line, targetFileId } of run.result.includes) {
+      if (targetFileId === null || targetFileId === fileId || files.get(targetFileId) !== null) continue;
+      files.set(targetFileId, fromFileId === fileId ? line : files.get(fromFileId) ?? null);
+    }
+    return files;
   }
 
   private async preprocessUnit(

@@ -15,10 +15,14 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
 | `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
 | `unityShader/projectMaterial` | 프로젝트 절대 루트·GUID와 선택적 객체 ID로 찾은 저장값과 부모 체인, 해석 상태. 체인을 모두 확인하면 머티리얼이 켜는 키워드 집합(빈 집합 포함)을 함께 준다 |
-| `unityShader/projectShaderMaterials` | 프로젝트 절대 루트·셰이더 GUID에 대응하는 머티리얼 목록과 색인 범위의 완전성 |
+| `unityShader/projectShaderMaterials` | 프로젝트 절대 루트·셰이더 파일 ID에 대응하는 머티리얼 목록과 색인 범위의 완전성 |
 | `unityShader/indexStatus` | 초기화 옵션 `indexStatus: true`를 보낸 클라이언트에 프로젝트별 상태와 처리한 소스 수·전체 수를 보낸다. 읽을 수 있는 소스를 집계하기 전의 전체 수는 `null`이다. 꺼지거나 사라진 프로젝트는 `off`로 철회한다 |
 | `unityShader/searchScope` | 프로젝트 참조 또는 작업공간 심볼 검색이 확인한 범위. 현재 단위에서만 검색했으면 전체 수가 `null`이다 |
-| `unityShader/context` | 문서 하나(`uri`)를 어디서 분석하나(§4.6): 프로젝트(루트, 에디터 버전과 찾았는지, URP 버전), 셰이더와 Pass, 플랫폼과 그 출처, 렌더링 환경의 출처·품질 레벨·파이프라인 에셋·알림. `.shader`에서는 커서 줄(`line`)의 Pass다. 프로젝트 밖 파일이면 `null`이다 |
+| `unityShader/context` | 문서 하나(`uri`)를 어디서 무엇으로 분석하나(§3.5, §4.6): 파일 ID, 프로젝트, 셰이더와 Pass, 호스트를 고른 쪽, 머티리얼, Pass의 키워드 그룹마다 기준값·적용값·출처·밀려난 값, 미리보기한 환경 값과 전체 개수, 플랫폼, 렌더링 환경, 미리보기 리비전. `.shader`에서는 커서 줄(`line`)의 Pass다. 프로젝트 밖 파일이면 `null`이다. 물어도 아무것도 바뀌지 않는다 |
+| `unityShader/setPreview` | 미리보기 하나를 바꾸거나 되돌린다(§3.5). 화면이 본 리비전을 함께 보내고, 그 뒤에 다른 변경이 있었으면 적용하지 않고 `stale`을 준다 |
+| `unityShader/previewChanged` | 초기화 옵션 `preview`를 보낸 클라이언트에 보내는 알림. 미리보기가 바뀔 때마다 전체 상태와 리비전, 빠진 머티리얼을 담는다. 클라이언트가 저장했다가 다음 초기화 때 돌려준다 |
+| `unityShader/hostChoices` | 헤더를 include하는 Pass 목록과 지금 쓰는 Pass. 목록마다 헤더로 이어지는 첫 include의 줄이 있다 |
+| `unityShader/resourceUsage` | 서버와 색인이 지금 쓰는 자원(§3.6). 대답하려고 분석을 시작하거나 기다리지 않는다 |
 | `unityShader/documentAnalysis` | 열린 문서 하나(`uri`)의 분석이 읽은 것(§3): 파일 ID, 읽은 파일 ID들(문서가 처음), 찾지 못한 include 문자열. 프로젝트 밖 파일이면 파일 ID가 `null`이다 |
 | `unityShader/debugDump` | 문서 하나(`uri`)의 분석 상태를 적은 글(§4.3) |
 | `unityShader/fileView` | 서버가 보내는 알림. 열린 문서 한 버전(`uri`, `version`)의 비활성 코드: 건너뛴 `#if` 갈래의 첫 줄과 끝 줄, 매크로 전개가 버린 인자의 범위, 꺼진 매크로 이름의 범위(§4.4) |
@@ -160,7 +164,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 파일 앞의 BOM은 뗀다. 편집기는 BOM 없이 보이므로 위치가 맞아야 한다.
   - 실시간 언어 서비스는 최신 프로젝트 색인의 역 include 후보로 닫힌 셰이더의 호스트 Pass도 확인한다(§4.1).
 - 두 프로젝트가 함께 쓰는 파일(프로젝트 밖 local 패키지)은 두 서비스 모두에 문서와 변경으로 넘긴다. 질문은 앞 프로젝트가 답한다.
-- 분석은 프로젝트 렌더링 환경의 키워드로 한다(§2.4). 미리보기가 생기면 그 위에 더한다. 헤더는 현재 환경에서 선택한 호스트 Pass 안에서 분석한다(§4.1).
+- 분석은 프로젝트 렌더링 환경의 키워드(§2.4) 위에 머티리얼과 미리보기를 얹은 프로필로 한다(§3.5). 헤더는 현재 환경에서 선택한 호스트 Pass 안에서 분석한다(§4.1).
 - 서버는 초기화가 끝나면 프로젝트를 읽으면서 열린 문서를 모은다. 함께 들어오는 문서 이벤트와 질의는 같은 프로젝트 준비 작업을 기다린다.
 
 ### 프로젝트 전체 색인
@@ -182,6 +186,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 작업 스레드는 처리 중인 상태만 보고한다. `ProjectAnalyses`가 프로젝트별 준비·실패·꺼짐과 검색 취소를 관리한다. 공유 스레드가 종료되면 준비된 모든 스냅숏을 철회하고 해당 문서의 뷰를 갱신한다. 재색인에 성공한 프로젝트부터 다시 검색한다. `features/materials.ts`는 요청의 GUID와 문자열 객체 ID를 검증하고 승인된 범위에서 조회한다. 요청 취소와 스냅숏 교체 이후의 응답은 버린다.
 
 자동 include를 켜면 작업 스레드가 스냅숏을 승인받기 전에 후보 표를 준비한다. 여러 Pass에 나타난 같은 헤더의 같은 이름·종류를 한 번만 보관한다. 이 표는 스냅숏에 연결된 메모리에서만 유지한다. 새 스냅숏으로 교체할 때 첫 완성 요청이 프로젝트 선언을 전부 순회할 필요가 없다.
+
+자동 include 후보는 최신 버퍼에 include를 넣어 분석해 확인한다. 글자마다 거의 같은 원문을 다시 분석하므로 작업 스레드는 마지막으로 입력하던 프로젝트의 원문과 전처리 결과를 남겨 둔다(`auto-include.ts` `TrialSources`). 디스크에서 바뀐 파일은 서버가 `fileChanged`로 알려 다시 읽는다. 완성은 보이는 이름과 이 후보를 동시에 구한다. 후보를 확인하는 동안 색인은 다음 작업을 시작하지 않는다. 확인한 후보는 현재 원문에서 검증한 것이므로, 그 사이에 새 스냅숏이 승인돼도 버리지 않는다.
 
 ### 3.3 열린 문서와 디스크 변경
 
@@ -213,6 +219,28 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 `**/`로 시작하는 glob은 작업 폴더 밖의 에디터 폴더에도 맞는다. VS Code 1.91(Windows)에서 e2e 시험으로 확인했다. embedded와 local 패키지는 편집할 수 있다.
 
 서버는 Unity가 관리하는 파일의 진단을 보내지 않는다. 사용자가 고칠 수 없어서다. 그런 파일은 §2.3에서 읽기 전용인 패키지의 파일과 에디터의 CGIncludes(`<BUILTIN>/...`)다(`ProjectFiles.readOnly`). 비활성 코드는 보낸다.
+
+### 3.5 키워드 문맥과 미리보기
+
+셰이더를 분석하는 키워드는 네 층으로 정한다. 뒤의 층이 앞의 층을 이긴다. 규칙은 엔진 `profile/keyword-layers.ts`에 있다.
+
+1. 기본값: 그룹의 첫 항목
+2. 렌더링 환경(§2.4). 미리보기한 플랫폼·품질 레벨·환경 값을 넣어 다시 푼다
+3. 머티리얼. 고르지 않으면 새 머티리얼이고 켜는 키워드가 없다
+4. 사용자가 미리보기로 고른 그룹의 값
+
+- 그룹은 선언한 항목으로 구별한다. 그룹마다 기준값(미리보기를 뺀 값)과 적용값, 출처(`default`, `environment`, `material`, `preview`), 같은 그룹에서 밀려난 키워드를 구한다. 기준값과 같은 값을 고르면 미리보기가 남지 않는다.
+- 플랫폼·품질·환경 값은 셰이더 하나 또는 프로젝트 전체에 적용할 수 있다. 셰이더의 값이 프로젝트의 값을 이긴다. 허용하는 값은 엔진의 항목 표(`profile/environment-fields.ts`)로 검사한다. 사이트의 설정 화면도 이 표로 만든다.
+- 상태는 `PreviewStore`(`project/preview-store.ts`)가 든다. 프로젝트를 다시 읽어 분석을 새로 만들어도 남는다. 프로젝트 루트로 나누므로 다른 프로젝트의 같은 파일 ID와 섞이지 않는다. 색인은 이 상태를 읽지 않는다. 키워드를 바꿔도 색인을 다시 만들지 않는다.
+- `ShaderProfiles`(`project/shader-profiles.ts`)가 파일마다 프로필을 만든다. `documentContext`는 그 프로필과 만든 때의 리비전을 함께 준다. 도중에 미리보기가 바뀐 답은 버린다.
+- 변경은 닿는 문서만 다시 분석해 보낸다. 셰이더의 값은 그 셰이더와 그 안에서 분석되는 헤더, 프로젝트의 값은 그 프로젝트의 열린 문서다.
+- 고른 머티리얼은 새 색인이 승인될 때마다 다시 확인한다. 없어졌거나 다른 셰이더를 쓰면 새 머티리얼로 돌아가고 알림의 `dropped`에 이유를 담는다. 색인이 준비되기 전에는 `pending`이다.
+- 헤더의 호스트 Pass를 고르면 셰이더와 Pass 이름으로 다시 찾는다. 그 Pass가 헤더를 더는 include하지 않으면 자동으로 고른 호스트를 쓰고 `chosen-unavailable`로 알린다. 고른 값은 남아 있어서 include가 돌아오면 다시 쓴다.
+- 커서 프로필과 조회 요청은 미리보기를 바꾸지 않는다.
+
+### 3.6 자원 사용량
+
+`ProjectAnalyses.resourceUsage`가 이미 집계한 값만 모은다. 서버 프로세스의 메모리와 힙, 프로젝트별 분석 캐시의 추정 크기와 한도, 마지막 색인의 파일·단위·재사용 수와 캐시 파일 크기다. 작업 스레드의 힙은 스레드가 색인 메시지와 함께 보낸 마지막 값이라 측정 시각이 따로 있다. 모르는 값은 `null`이다.
 
 ## 4. 언어 기능
 
@@ -283,7 +311,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 엔진 파일 뷰의 진단이다. 토큰, 비활성 코드와 같은 분석·버전·프로필에서 나온다.
   - 심각도 error·warning·info는 Error·Warning·Information, `code`는 엔진의 코드(`HLSL_UNKNOWN_TYPE` 등), `source`는 `unity-shader`다. 관련 위치는 `file://` URI로 바꾸고, 디스크에 없는 파일은 뺀다.
   - `HLSL_UNRESOLVED`의 심각도는 문서의 `unityShader.diagnostics.unresolved` 설정을 따르고, `off`면 보내지 않는다. 서버는 뷰를 만들 때마다 문서 URI로 설정을 묻는다(`workspace/configuration`). 바뀌면 프로젝트를 다시 읽으므로(§2.5) 모든 뷰를 다시 보낸다.
-  - 메시지는 사이트처럼 엔진의 영어다.
+  - 엔진은 진단과 빠른 수정의 글을 키와 인자로 준다(`text/message.ts`의 `Message`). 보이는 쪽이 `formatMessage`로 글을 만든다. 지금은 사이트와 서버 모두 엔진의 영어 표를 쓴다. 새 문구는 `MESSAGES`에 넣고, 인자의 이름은 타입 검사가 맞춘다.
   - Unity가 관리하는 파일은 진단이 없다(§3.4). 닫힌 문서에는 빈 진단을 보낸다.
 - 비활성 코드
   - 클라이언트가 초기화 때 `capabilities.experimental.unityShaderFileView`를 알리면 `unityShader/fileView`로 보낸다. VS Code 확장은 알린다.
@@ -362,6 +390,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `Packages/`와 fixture의 셰이더·헤더 602개(약 12만 줄)가 모두 바깥 상태로 끝나는지(열린 규칙이 남지 않는지). 1.5초쯤 걸린다.
   - e2e는 VS Code가 이 문법을 쓰는지만 본다. 내부 명령이라 VS Code를 올릴 때 깨질 수 있는 부분을 줄였다.
 - `pnpm verify:vscode`는 test:server → build → 문법 검사 → package → e2e 순서로 돌고, `pnpm verify`의 마지막 단계다.
+- 완성 지연(`tools/checks/check-server-latency.mjs`, `pnpm check:server-latency`): 오라클 프로젝트에서 셰이더의 주석을 고치고 재색인하는 동안 완성을 요청한다. 편집 직후(`typed`), 재색인 중(`indexing`), 준비된 뒤(`ready`)의 p50과 p95를 셰이더의 이름과 자동 include로 나눠 적는다. 원문 확인 시간, 분석 시간과 작업 스레드의 대기 시간도 따로 적는다. p95가 50ms를 넘거나 찾는 이름이 빠지면 실패한다. `pnpm verify`에는 들지 않는다. 첫 실행은 색인을 만들어 20초쯤 더 걸리고, 다음부터는 임시 폴더에 남긴 색인을 쓴다.
 - 표본과 측정(`tools/checks/build-server-review-sample.mjs`, `pnpm review:server-sample`): 서버의 `ProjectAnalyses`와 기능 함수를 LSP 전송 없이 불러 디스크의 Unity 프로젝트에서 잰다. `pnpm verify`에는 들지 않는다. 오라클 프로젝트의 `Library/PackageCache`에 URP가 있어야 한다. 해당 버전 에디터의 `CGIncludes/UnityCG.cginc`를 찾지 못하면 내장 타입을 잘못 진단하므로 측정을 시작하지 않는다.
   - 정의 이동 표본: 오라클 프로젝트에서 연 URP 셰이더 다섯(Lit, SimpleLit, Unlit, ComplexLit, TerrainLit)과 fixture의 셰이더를 각자 새 서버 상태에서 열고, 그 분석이 읽는 파일도 모두 문서로 연다. 시맨틱 토큰이 붙은 이름과 선언을 못 찾은 이름에서 seed로 200곳을 골라 정의 이동, 호버, 완성을 부르고 판정 열이 빈 검토 표(`docs/reviews/server-definition-sample-<날짜>.md`)를 쓴다.
   - 시간: Lit.shader의 첫 뷰, 첫 정의 이동, 편집 뒤 뷰, 표본 위치의 정의 이동·호버·완성

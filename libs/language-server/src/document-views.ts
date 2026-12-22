@@ -35,7 +35,7 @@ export class DocumentViews {
   // Files changed since the views were last made, each with whether it came
   // or went (`ProjectAnalyses.reachedBy`).
   private readonly changes = new Map<string, boolean>();
-  private readonly indexChanges = new Set<string>();
+  private readonly contextChanges = new Set<string>();
   // Every open document is to be made again: the projects were read again.
   private everyDocument = false;
   private generation = 0;
@@ -77,11 +77,11 @@ export class DocumentViews {
     this.schedule();
   }
 
-  /** A current index can update hosts and missing-include diagnostics. */
-  indexChanged(uris: readonly string[]): void {
+  /** What these documents are analyzed with changed: a preview, or an index that knows their hosts and includes. */
+  contextChanged(uris: readonly string[]): void {
     if (!uris.length) return;
     this.generation++;
-    for (const uri of uris) this.indexChanges.add(uri);
+    for (const uri of uris) this.contextChanges.add(uri);
     this.schedule();
   }
 
@@ -104,17 +104,17 @@ export class DocumentViews {
 
   private async makeViews(): Promise<void> {
     const pending = new Set<string>();
-    while (this.changes.size > 0 || this.indexChanges.size > 0 || this.everyDocument || pending.size > 0) {
+    while (this.changes.size > 0 || this.contextChanges.size > 0 || this.everyDocument || pending.size > 0) {
       const generation = this.generation;
       const changes = [...this.changes];
-      const indexed = [...this.indexChanges];
+      const recontexted = [...this.contextChanges];
       const every = this.everyDocument;
       this.changes.clear();
-      this.indexChanges.clear();
+      this.contextChanges.clear();
       this.everyDocument = false;
       try {
         const analyses = await this.analyses();
-        const targets = new Set([...pending, ...indexed]);
+        const targets = new Set([...pending, ...recontexted]);
         pending.clear();
         if (every) for (const { uri } of this.documents.all()) targets.add(uri);
         for (const [uri, presence] of changes) {

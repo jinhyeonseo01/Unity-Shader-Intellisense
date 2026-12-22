@@ -123,7 +123,7 @@ export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, 
       const location = key(at) ?? `${at.fileId}:${site.start}`;
       facts.add(`${location}:${kind}`);
     };
-    for (const error of ast.errors) issue(error.token, error.message);
+    for (const error of ast.errors) issue(error.token, JSON.stringify(error.message));
     for (const token of bound.unresolved) issue(token, `unresolved ${result.tokens[token].text}`);
     for (const row of bound.issues) {
       if (row.kind === "truncation") continue;
@@ -131,7 +131,7 @@ export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, 
     }
     for (const error of result.diagnostics) {
       const location = key(error);
-      if (location) facts.add(`${location}:${error.message}`);
+      if (location) facts.add(`${location}:${JSON.stringify(error.message)}`);
     }
     return { tokens, bindings, facts };
   };

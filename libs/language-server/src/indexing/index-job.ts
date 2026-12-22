@@ -1,8 +1,9 @@
-import type { IndexProgress, ProjectIndexSummary, UnityProject } from "../protocol";
+import type { IndexProgress, IndexUsage, ProjectIndexSummary, ResourceUsage, UnityProject } from "../protocol";
 import { diskProjectHost, isProjectIndexFile, isSourceFile, isUnityAssetInput, ProjectFiles } from "../project/project-files";
 import { projectKeywords } from "../project/project-keywords";
 import { buildProjectIndex, type ProjectIndex } from "./project-index";
 import type { IndexQuery, IndexQueryResult } from "./index-search";
+import type { BuildUsage } from "./index-worker-messages";
 
 export type IndexJob = {
   project: UnityProject;
@@ -17,12 +18,18 @@ export interface IndexRunner<T> {
   /** A worker exit also invalidates completed projects with no outstanding requests. */
   onSnapshotsLost?: (error: Error) => void;
   run(job: IndexJob, signal: AbortSignal, isCurrent: () => boolean, progress: ReportProgress): Promise<T | null>;
+  /** A file changed on disk, which searches that keep sources have to read again. */
+  fileChanged?(root: string, fileId: string): void;
   search?(root: string, query: IndexQuery, signal: AbortSignal): Promise<IndexQueryResult | null>;
+  /** What the last completed build of a project tells of itself; null before the first one. */
+  usage?(root: string): IndexUsage | null;
+  heap?(): ResourceUsage["indexHeap"];
   dispose(): void;
 }
 
 export async function runIndexJob(
   job: IndexJob, previous: ProjectIndex | null, current: () => boolean, progress?: (done: number, total: number) => void,
+  yieldAnalysis?: () => Promise<void>,
 ): Promise<ProjectIndex | null> {
   const { project, platform, openDocuments, openAssets } = job;
   const files = new ProjectFiles(project, platform);
@@ -30,11 +37,21 @@ export async function runIndexJob(
   if (!current()) return null;
   return buildProjectIndex({
     projectRoot: project.root, fileIds: ids.filter(isSourceFile), assetIds: ids.filter(isUnityAssetInput),
-    openDocuments, openAssets, host: diskProjectHost(files),
+    openDocuments, openAssets, host: { ...diskProjectHost(files), ...(yieldAnalysis ? { yieldAnalysis } : {}) },
     editorVersion: project.editorVersion ?? undefined,
     keywordsFor: (fileId) => projectKeywords(project, fileId),
     current, previous, progress,
   });
+}
+
+/** What a build took and reused. `restored`: the index it started from came from the cache file. */
+export function buildUsage(index: ProjectIndex, previous: ProjectIndex | null, restored: boolean): BuildUsage {
+  const before = new Set(previous?.units);
+  return {
+    sourceFiles: index.observations.inventory.size, assetFiles: index.observations.assets.size, unreadableFiles: index.unreadableFiles.length,
+    units: index.units.length, reusedUnits: index.units.filter((unit) => before.has(unit)).length,
+    origin: restored ? "restored" : "rebuilt",
+  };
 }
 
 export function indexSummary(index: ProjectIndex): ProjectIndexSummary {

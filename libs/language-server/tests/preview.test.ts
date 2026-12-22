@@ -1,0 +1,281 @@
+// What the user previews: how it reaches the analyses, and what it leaves alone.
+import assert from "node:assert/strict";
+import { cpSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { test, type TestContext } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import { DocumentViews } from "../src/document-views";
+import { shaderContext } from "../src/features/shader-context";
+import type { IndexRunner } from "../src/indexing/index-job";
+import { IndexWorker } from "../src/indexing/index-worker-client";
+import { PreviewStore, type PreviewReach } from "../src/project/preview-store";
+import { ProjectAnalyses } from "../src/project/project-analyses";
+import { readProjectRendering } from "../src/project/rendering-settings";
+import type { DroppedMaterial, FileViewParams, PreviewChange, UnityProject } from "../src/protocol";
+import { fixtureTree, testProject, unityProject } from "./fixture-tree";
+
+const shader = "Assets/Main.shader";
+const header = "Assets/Lib.hlsl";
+const MAIN = [
+  'Shader "Test/Main" { SubShader { Pass { Name "ForwardLit"',
+  "HLSLPROGRAM",
+  "#pragma shader_feature_local _ _DETAIL _DETAIL_HIGH",
+  "#pragma shader_feature_local _NORMAL",
+  '#include "Lib.hlsl"',
+  "#if defined(_NORMAL)",
+  '#include "Extra.hlsl"',
+  "#endif",
+  "ENDHLSL",
+  '} Pass { Name "ShadowCaster"',
+  "HLSLPROGRAM",
+  '#include "Lib.hlsl"',
+  "ENDHLSL",
+  "} } }",
+].join("\n");
+const LIB = ["#if defined(_DETAIL)", "float on;", "#else", "float off;", "#endif"].join("\n");
+const FILES = { [`Project/${shader}`]: MAIN, [`Project/${header}`]: LIB, "Project/Assets/Extra.hlsl": "float extra;\n" };
+const detail = (value: string | null) => ({ options: ["_DETAIL", "_DETAIL_HIGH"], value });
+const uriOf = (project: UnityProject, fileId: string) => pathToFileURL(path.join(project.root, ...fileId.split("/"))).href;
+
+/** A server without the protocol: the store, the analyses and the views over it. */
+function server(t: TestContext, projects: UnityProject[], runner?: IndexRunner<unknown>) {
+  const dropped: DroppedMaterial[] = [];
+  const during: { view?: () => void } = {};
+  const documents = new Map<string, TextDocument>();
+  const sent: FileViewParams[] = [];
+  const preview = new PreviewStore(process.platform, (reach, gone) => {
+    dropped.push(...gone);
+    views.contextChanged([...documents.keys()].filter((uri) => analyses.previewReaches(uri, reach)));
+  });
+  const analyses = new ProjectAnalyses<unknown>(projects, process.platform, undefined, runner && { runner }, preview);
+  t.after(() => analyses.dispose());
+  const views = new DocumentViews(async () => analyses, { get: (uri) => documents.get(uri), all: () => [...documents.values()] }, {
+    diagnostics: () => undefined, fileView: (view) => sent.push(view), refreshSemanticTokens: () => undefined, error: (message) => assert.fail(message),
+  }, { fileView: true, delayMs: 0, unresolved: async () => {
+    const act = during.view;
+    during.view = undefined;
+    act?.();
+    return "off";
+  } });
+  const open = (project: UnityProject, fileId: string, text: string) => {
+    const uri = uriOf(project, fileId);
+    const version = (documents.get(uri)?.version ?? 0) + 1;
+    documents.set(uri, TextDocument.create(uri, "hlsl", version, text));
+    analyses.setDocument(uri, text, version);
+    views.changed(uri, true);
+    return uri;
+  };
+  const context = async (uri: string, line = 0) => shaderContext((await analyses.documentContext(uri))!, line);
+  /** The lines of a header the views drew as inactive, one item for each view sent since the last call. */
+  const inactive = async (uri: string) => {
+    await views.settled();
+    return sent.splice(0).filter((view) => view.uri === uri).map((view) => view.inactiveLines.map(([first]) => first));
+  };
+  return { preview, analyses, views, open, context, inactive, dropped, during };
+}
+
+test("a shader's previewed keywords reach its headers, and going back discards the view in between", async (t) => {
+  const project = testProject(t, FILES);
+  let builds = 0;
+  const runner: IndexRunner<unknown> = { run: async () => { builds++; return {}; }, dispose: () => undefined };
+  const { preview, analyses, open, context, inactive, during } = server(t, [project], runner);
+  await analyses.projectIndex(project.root);
+  open(project, shader, MAIN);
+  const lib = open(project, header, LIB);
+  const [[off]] = [await inactive(lib)];
+  const set = (value: string | null) => assert.ok(preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail(value)] }));
+
+  set("_DETAIL");
+  const [on] = await inactive(lib);
+  assert.notDeepEqual(on, off);
+  const shown = await context(lib);
+  assert.deepEqual([shown.host, shown.changes, shown.revision], ["auto", 1, 1]);
+  assert.deepEqual(shown.keywords.map(({ options, applied, base, previewed, declared }) => [options.join(" "), applied, base.value, previewed, declared.line]), [
+    ["_ _DETAIL _DETAIL_HIGH", { value: "_DETAIL", source: "preview", displaced: [] }, null, true, 2],
+    ["_ _NORMAL", { value: null, source: "default", displaced: [] }, null, false, 3],
+  ]);
+
+  // A -> B, and back to A while B's view is made: only A's is sent.
+  during.view = () => set("_DETAIL");
+  set("_DETAIL_HIGH");
+  assert.deepEqual(await inactive(lib), [on]);
+  preview.apply({ kind: "revert", projectRoot: project.root, shader, keywords: ["_DETAIL"] });
+  assert.deepEqual((await inactive(lib)).at(-1), off);
+  assert.equal((await context(lib)).changes, 0);
+  // The index is of the project's own values.
+  assert.equal(builds, 1);
+});
+
+test("a question under other keywords leaves the document's context alone", async (t) => {
+  const project = testProject(t, FILES);
+  const { preview, analyses, open, context } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  open(project, header, LIB);
+  const before = await context(uri, 2);
+  const { service, profile } = (await analyses.documentContext(uri))!;
+  await service.fileView(header, { keywords: [...profile.keywords, "_DETAIL"], host: { shader, pass: { subShader: 0, pass: 0 } } });
+  assert.ok(await analyses.hostChoices(uriOf(project, header)));
+  assert.deepEqual(await context(uri, 2), before);
+  assert.equal(preview.revision, 0);
+});
+
+test("a shader of the same path in another project has its own preview", async (t) => {
+  const [a, b] = [testProject(t, FILES), testProject(t, FILES)];
+  const { preview, open, context } = server(t, [a, b]);
+  const [inA, inB] = [open(a, shader, MAIN), open(b, shader, MAIN)];
+  preview.apply({ kind: "keywords", projectRoot: a.root, shader, selections: [detail("_DETAIL")] });
+  const value = async (uri: string) => (await context(uri, 2)).keywords[0].applied.value;
+  assert.deepEqual([await value(inA), await value(inB)], ["_DETAIL", null]);
+});
+
+test("a header can be hosted by a pass that only the preview makes include it, or by the pass the user picks", async (t) => {
+  const project = testProject(t, FILES);
+  const { preview, analyses, open, context } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  await analyses.projectIndex(project.root);
+  const extra = open(project, "Assets/Extra.hlsl", "float extra;\n");
+  const lib = open(project, header, LIB);
+  assert.equal((await context(extra)).shader, null);
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [{ options: ["_NORMAL"], value: "_NORMAL" }] });
+  assert.equal((await context(extra)).shader, shader);
+
+  const choices = (await analyses.hostChoices(lib))!;
+  assert.deepEqual([choices.choices.map(({ name, line }) => [name, line]), choices.active, choices.auto], [[["ForwardLit", 4], ["ShadowCaster", 11]], 0, true]);
+  const { shader: host, subShader, pass, name } = choices.choices[1];
+  const picked = { shader: host, subShader, pass, name };
+  preview.apply({ kind: "host", projectRoot: project.root, file: header, host: picked });
+  assert.deepEqual([(await context(lib)).pass, (await context(lib)).host], ["ShadowCaster", "chosen"]);
+  // The pass moved: its name finds it. It is gone: the server picks again, and says so.
+  open(project, shader, MAIN.replace("SubShader {", 'SubShader { Pass { Name "First"\nHLSLPROGRAM\nfloat a;\nENDHLSL\n}'));
+  assert.deepEqual([(await context(lib)).pass, (await context(lib)).host], ["ShadowCaster", "chosen"]);
+  open(project, shader, MAIN.replace("ShadowCaster", "Other"));
+  assert.deepEqual([(await context(lib)).pass, (await context(lib)).host], ["ForwardLit", "chosen-unavailable"]);
+  preview.apply({ kind: "host", projectRoot: project.root, file: header, host: null });
+  assert.equal((await context(lib)).host, "auto");
+});
+
+test("a chosen material gives its keywords, follows its file and is dropped with it", async (t) => {
+  const guid = "a".repeat(32);
+  const material = (keyword: string) => ["%YAML 1.1", "--- !u!21 &2100000", "Material:", "  m_Name: Sample",
+    `  m_Shader: {fileID: 4800000, guid: ${"b".repeat(32)}, type: 3}`, "  m_ValidKeywords:", `  - ${keyword}`, "  m_InvalidKeywords: []"].join("\n");
+  const project = testProject(t, { ...FILES, [`Project/${shader}.meta`]: `guid: ${"b".repeat(32)}`,
+    "Project/Assets/M.mat": material("_DETAIL"), "Project/Assets/M.mat.meta": `guid: ${guid}` });
+  const { preview, analyses, open, context, dropped } = server(t, [project],
+    new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  await analyses.projectIndex(project.root);
+  const uri = open(project, shader, MAIN);
+  const slot = { kind: "project" as const, guid, fileId: "2100000", name: "Sample" };
+  assert.equal(await analyses.findMaterial(project.root, shader, { ...slot, guid: "c".repeat(32) }), null);
+  assert.equal(await analyses.findMaterial(project.root, "Assets/Another.shader", slot), null);
+  (await analyses.findMaterial(project.root, shader, slot))!();
+  assert.ok(preview.apply({ kind: "material", projectRoot: project.root, shader, material: slot }));
+  const shown = async () => {
+    const { material: found, keywords: [group] } = await context(uri, 2);
+    return [found?.status, group.applied.value, group.applied.source];
+  };
+  assert.deepEqual(await shown(), ["resolved", "_DETAIL", "material"]);
+
+  const file = path.join(project.root, "Assets/M.mat");
+  writeFileSync(file, material("_DETAIL_HIGH"));
+  analyses.fileChanged(pathToFileURL(file).href);
+  // Its last keywords stay until the new index answers.
+  assert.deepEqual(await shown(), ["resolved", "_DETAIL", "material"]);
+  const reindexed = async () => {
+    const { revision } = preview;
+    await analyses.projectIndex(project.root);
+    while (preview.revision === revision) await new Promise((resolve) => setTimeout(resolve, 5));
+  };
+  await reindexed();
+  assert.deepEqual(await shown(), ["resolved", "_DETAIL_HIGH", "material"]);
+  rmSync(file);
+  analyses.fileChanged(pathToFileURL(file).href);
+  await reindexed();
+  assert.deepEqual(await shown(), ["resolved", null, "default"]);
+  assert.deepEqual(dropped, [{ projectRoot: project.root, shader, name: "Sample", reason: "missing" }]);
+});
+
+test("the previewed environment replaces single values of the project's, for one shader or all of them", async (t) => {
+  const root = path.join(fixtureTree(t, { ...unityProject("Project"), ...FILES }), "Project");
+  cpSync(fileURLToPath(new URL("./fixtures/urp-settings", import.meta.url)), root, { recursive: true });
+  const urp = [{ name: "com.unity.render-pipelines.universal", version: "17.7.0", source: "builtin", path: null, readOnly: true }];
+  const project: UnityProject = { root, editorVersion: null, editorPath: null, packages: urp, rendering: readProjectRendering(root, urp, { setting: "auto", os: "win32" }) };
+  const { preview, analyses, open, context } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  const keywords = async () => new Set((await analyses.documentContext(uri))!.profile.keywords);
+  const set = (target: string | null, value: Extract<PreviewChange, { kind: "environment" }>["set"]) =>
+    preview.apply({ kind: "environment", projectRoot: root, shader: target, set: value });
+  assert.ok((await keywords()).has("_SCREEN_SPACE_OCCLUSION@forward"));
+  assert.ok(set(null, { settings: { ssao: false }, platform: "vulkan-android" }));
+  assert.ok(set(shader, { platform: "metal-ios" }));
+  const applied = await keywords();
+  assert.ok(!applied.has("_SCREEN_SPACE_OCCLUSION@forward") && applied.has("@platform:metal-ios"));
+  const shown = await context(uri);
+  assert.deepEqual(shown.environment, [
+    { key: "platform", base: "d3d12", applied: "metal-ios", scope: "shader" },
+    { key: "settings.ssao", base: true, applied: false, scope: "project" },
+  ]);
+  assert.deepEqual([shown.changes, shown.platform], [2, { id: "metal-ios", source: "preview" }]);
+  // Another level brings its own settings; those previewed stay over them.
+  assert.ok(set(null, { quality: "Deferred" }));
+  assert.equal((await context(uri)).rendering.quality, "Deferred");
+  assert.notEqual((await context(uri)).rendering.pipelineAsset, project.rendering.pipelineAsset);
+  // The shader goes back to what the project previews.
+  assert.ok(preview.apply({ kind: "resetShader", projectRoot: root, shader }));
+  assert.equal((await context(uri)).platform.id, "vulkan-android");
+  assert.ok(preview.apply({ kind: "resetAll" }));
+  assert.deepEqual((await context(uri)).environment, []);
+});
+
+test("a change or a stored state with values a preview cannot have is refused or cleaned", () => {
+  const reached: PreviewReach[] = [];
+  const store = new PreviewStore("win32", (reach) => reached.push(reach));
+  const projectRoot = "C:\\Game";
+  const refused: PreviewChange[] = [
+    { kind: "keywords", projectRoot, shader: header, selections: [detail("_DETAIL")] },
+    { kind: "keywords", projectRoot, shader, selections: [{ options: ["_A"], value: "_B" }] },
+    { kind: "keywords", projectRoot, shader, selections: [{ options: ["@platform:d3d12"], value: null }] },
+    { kind: "environment", projectRoot, shader, set: { platform: "gamecube" } },
+    { kind: "environment", projectRoot, shader: null, set: { settings: { cascadeCount: 9 } as never } },
+    { kind: "material", projectRoot, shader, material: { kind: "project", guid: "x", fileId: "1", name: "M" } },
+    { kind: "host", projectRoot, file: header, host: { shader: header, subShader: 0, pass: 0, name: null } },
+  ];
+  for (const change of refused) assert.equal(store.apply(change), false, JSON.stringify(change));
+  assert.deepEqual([store.revision, reached.length], [0, 0]);
+
+  assert.ok(store.apply({ kind: "keywords", projectRoot, shader, selections: [detail("_DETAIL")] }));
+  const saved = store.state();
+  const restored = new PreviewStore("win32");
+  restored.restore({ projects: [...saved.projects, { root: "C:\\Other", shaders: { [shader]: { keywords: [{ options: [], value: null }] } }, hosts: { [header]: 1 } }, 3] });
+  assert.deepEqual(restored.state(), saved);
+  // Windows folders do not differ by case.
+  assert.equal(restored.project("c:\\game").shaders[shader].keywords?.length, 1);
+  for (const damaged of [undefined, null, 1, { projects: {} }]) assert.doesNotThrow(() => new PreviewStore("win32").restore(damaged));
+  // What says nothing is not kept.
+  assert.ok(store.apply({ kind: "resetShader", projectRoot, shader }));
+  assert.deepEqual(store.state(), { projects: [] });
+});
+
+test("resource usage tells the caches and the index apart and starts no build", async (t) => {
+  const project = testProject(t, FILES);
+  const directory = path.join(project.root, ".index-tests");
+  const { analyses, views, open } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url)), directory));
+  assert.deepEqual([analyses.resourceUsage().indexHeap, analyses.resourceUsage().projects[0].index], [null, null]);
+  await analyses.projectIndex(project.root);
+  const uri = open(project, shader, MAIN);
+  await views.settled();
+  const { indexHeap, projects: [usage] } = analyses.resourceUsage();
+  assert.ok(indexHeap && indexHeap.bytes > 0 && indexHeap.limit! > indexHeap.bytes);
+  assert.ok(usage.analysisCache.bytes > 0 && usage.analysisCache.limit! > usage.analysisCache.bytes);
+  const { completedAt, file, ...index } = usage.index!;
+  assert.deepEqual(index, { sourceFiles: 3, assetFiles: 0, unreadableFiles: 0, units: 3, reusedUnits: 0, origin: "rebuilt" });
+  assert.ok(file && file.bytes > 100 && completedAt > 0);
+  analyses.setDocument(uri, MAIN.replace("ENDHLSL", "float more;\nENDHLSL"), 2);
+  await analyses.projectIndex(project.root);
+  const later = analyses.resourceUsage().projects[0].index!;
+  // The edited shader's two passes are analyzed again; an unsaved text is not written.
+  assert.deepEqual([later.reusedUnits, later.file], [1, file]);
+  const { analyses: next } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url)), directory));
+  await next.projectIndex(project.root);
+  const restored = next.resourceUsage().projects[0].index!;
+  assert.deepEqual([restored.origin, restored.reusedUnits, restored.file?.bytes], ["restored", 3, file.bytes]);
+});

@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { setImmediate } from "node:timers/promises";
+import { getHeapStatistics } from "node:v8";
 import { parentPort, workerData } from "node:worker_threads";
 import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
-import { includeCatalog } from "./auto-include";
+import { includeCatalog, trialSourceChanged } from "./auto-include";
 import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
-import { indexSummary, runIndexJob } from "./index-job";
+import { buildUsage, indexSummary, runIndexJob } from "./index-job";
 import { searchIndex } from "./index-search";
-import type { FromIndexWorker, IndexBuild, IndexSearch, ToIndexWorker } from "./index-worker-messages";
+import { outlivesSnapshot, type BuildUsage, type CacheFile, type FromIndexWorker, type IndexBuild, type IndexSearch, type ToIndexWorker } from "./index-worker-messages";
 import type { ProjectIndex } from "./project-index";
 import type { UnityProject } from "../protocol";
 
@@ -16,10 +18,20 @@ const send = (message: FromIndexWorker) => port.postMessage(message);
 // The packaged worker is one bundle, so a change to any analysis code changes the identity.
 const engine = readFile((workerData as { filename: string }).filename)
   .then((bytes) => createHash("sha256").update(bytes).digest("hex"));
-const completed = new Map<string, { id: string; identity: string; index: ProjectIndex; project: UnityProject; platform: NodeJS.Platform }>();
+const completed = new Map<string, { id: string; identity: string; index: ProjectIndex; usage: BuildUsage; project: UnityProject; platform: NodeJS.Platform }>();
 // Snapshots whose content is already the project's cache file.
 const stored = new WeakSet<ProjectIndex>();
+const sendHeap = () => {
+  const { used_heap_size, heap_size_limit } = getHeapStatistics();
+  send({ type: "heap", heap: { bytes: used_heap_size, limit: heap_size_limit } });
+};
 let queue = Promise.resolve();
+// Completion waits for the searches of what is being typed; a build goes on after them.
+const typing = new Set<Promise<void>>();
+async function yieldBuild(): Promise<void> {
+  await setImmediate();
+  while (typing.size) await Promise.all(typing);
+}
 let pending: { id: string; settle: (reply: { accepted: boolean; stored: boolean }) => void } | undefined;
 
 async function canStore(build: IndexBuild, current: () => boolean): Promise<boolean> {
@@ -35,7 +47,8 @@ async function prepare(build: IndexBuild): Promise<void> {
   const { id, job, cache } = build;
   const { root } = job.project;
   const current = () => Atomics.load(build.cancelled, 0) === 0;
-  let staged = false;
+  let staged: CacheFile | null = null;
+  let restored: CacheFile | null = null;
   try {
     const identity = indexCacheIdentity(job, await engine);
     const retained = completed.get(root);
@@ -48,6 +61,7 @@ async function prepare(build: IndexBuild): Promise<void> {
       });
       previous = saved.index;
       if (previous) stored.add(previous);
+      restored = saved.file ?? null;
       recovering ||= saved.damaged;
     }
     let last = 0;
@@ -56,25 +70,27 @@ async function prepare(build: IndexBuild): Promise<void> {
       if (done !== 0 && done !== total && now - last < 80) return;
       last = now;
       send({ type: "progress", id, progress: { state: recovering ? "recovering" : "indexing", done, total } });
-    }) : null;
-    if (index && job.project.autoInclude !== false && current()) await includeCatalog(index, current);
+      sendHeap();
+    }, yieldBuild) : null;
+    if (index && job.project.autoInclude !== false && current()) await includeCatalog(index, current, yieldBuild);
     if (cache && index && !stored.has(index) && await canStore(build, current)) {
       try {
-        await stageIndexCache(cache.temporary, identity, index);
-        staged = true;
+        staged = await stageIndexCache(cache.temporary, identity, index);
       } catch {
         // A cache write failure does not invalidate the in-memory index.
         await discardIndexCache(cache.temporary);
       }
     }
     const unchanged = !!index && retained?.identity === identity && retained.index === index;
+    const usage = index && (unchanged ? retained.usage : buildUsage(index, previous, restored !== null || retained?.usage.origin === "restored"));
+    sendHeap();
     const reply = await new Promise<{ accepted: boolean; stored: boolean }>((settle) => {
       pending = { id, settle };
-      send({ type: "prepared", id, snapshot: unchanged ? retained.id : id, summary: index && current() ? indexSummary(index) : null, staged });
+      send({ type: "prepared", id, snapshot: unchanged ? retained.id : id, built: index && usage && current() ? { summary: indexSummary(index), usage } : null, staged, restored });
     });
     if (index && reply.stored) stored.add(index);
     // Searches of an unchanged snapshot go on.
-    if (index && reply.accepted && !unchanged) completed.set(root, { id, identity, index, project: job.project, platform: job.platform });
+    if (index && usage && reply.accepted && !unchanged) completed.set(root, { id, identity, index, usage, project: job.project, platform: job.platform });
   } catch (error) {
     send({ type: "error", id, message: error instanceof Error ? error.message : String(error) });
   } finally {
@@ -85,7 +101,7 @@ async function prepare(build: IndexBuild): Promise<void> {
 async function search(message: IndexSearch): Promise<void> {
   const { id, root, snapshot, query, cancelled } = message;
   const saved = completed.get(root);
-  const current = () => saved === completed.get(root) && Atomics.load(cancelled, 0) === 0;
+  const current = () => (outlivesSnapshot(query) || saved === completed.get(root)) && Atomics.load(cancelled, 0) === 0;
   try {
     const result = saved?.id === snapshot && current()
       ? await searchIndex(saved.index, saved.project, saved.platform, query, current) : null;
@@ -99,7 +115,12 @@ port.on("message", (message: ToIndexWorker) => {
   if (message.type === "build") {
     queue = queue.then(() => prepare(message));
   } else if (message.type === "search") {
-    void search(message);
+    const found = search(message);
+    if (message.query.kind !== "autoInclude") return;
+    typing.add(found);
+    void found.finally(() => typing.delete(found));
+  } else if (message.type === "fileChanged") {
+    trialSourceChanged(message.root, message.fileId);
   } else if (pending?.id === message.id) {
     const { settle } = pending;
     pending = undefined;

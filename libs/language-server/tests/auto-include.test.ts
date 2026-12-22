@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { LanguageService } from "@clerin/shader-engine/language-service/language-service";
-import { autoInclude, includeCatalog } from "../src/indexing/auto-include";
+import { autoInclude, includeCatalog, trialSourceChanged } from "../src/indexing/auto-include";
 import { buildProjectIndex } from "../src/indexing/project-index";
 import { diskProjectHost, ProjectFiles } from "../src/project/project-files";
 import { projectKeywords } from "../src/project/project-keywords";
@@ -106,4 +107,22 @@ test("an included but inactive name and a header that changes existing bindings 
   assert.deepEqual(await request("ClashLight", false, text.replace("GatedLight", "ClashLight")), []);
   assert.deepEqual(await request("NewLight", false,
     shader("float Existing(int x) { return x; }\nfloat frag() : SV_Target { return NewLight() + Existing(1.0); }")), []);
+});
+
+test("include trials keep their sources and read a changed file again", async (t) => {
+  const header = "Assets/Shared.hlsl";
+  const other = "Assets/Uses.shader";
+  const project = testProject(t, {
+    ["Project/" + header]: "float SharedValue;",
+    ["Project/" + other]: shader('#include "Assets/Shared.hlsl"\nfloat4 frag() : SV_Target { return SharedValue; }'),
+  });
+  const text = (body: string) => shader(`float4 frag() : SV_Target { return ${body}; }`);
+  const { request } = await prepare(project, [header, other], text("SharedVal"));
+  const found = async (word: string, body = word) => (await request(word, true, text(body))).map(({ name, headers }) => [name, ...headers]);
+  assert.deepEqual(await found("SharedVal"), [["SharedValue", header]]);
+  // Two at once try their own texts.
+  assert.deepEqual(await Promise.all([found("SharedVal"), found("SharedV")]), [[["SharedValue", header]], [["SharedValue", header]]]);
+  fs.writeFileSync(path.join(project.root, ...header.split("/")), "float OtherValue;");
+  trialSourceChanged(project.root, header);
+  assert.deepEqual(await found("SharedVal"), []);
 });

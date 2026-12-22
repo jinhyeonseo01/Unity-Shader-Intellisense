@@ -18,12 +18,13 @@ import { fileViewFromUnits, type FileView } from "../services/file-view";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
+import { message } from "../text/message";
 import { SourceFile } from "../text/source-file";
-import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type PackageContext } from "../unit/package-units";
+import { PackageUnits, autoHostAmong, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
 import { passKey, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
-import { workspaceCacheBudget } from "../unit/analysis-cache";
+import { addUsage, workspaceCacheBudget, type CacheUsage } from "../unit/analysis-cache";
 import { completionsAt, type CompletionItem } from "./completion";
 import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
@@ -46,6 +47,9 @@ export type FileLocation = { fileId: string; line: number; col: number; length: 
 export type FileSpan = { fileId: string; line: number; col: number; endLine: number; endCol: number };
 /** The profile a query is answered under: selected keywords, and the host pass of a header (for a .shader: the pass its shared code shows as). */
 export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | null };
+
+/** The keywords a shader is analyzed under. */
+export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonly string[]>;
 
 export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
@@ -393,7 +397,7 @@ export class LanguageService {
         if (units.some(({ unit }) => unit.result.includes.some((include) => include.fromFileId === epilogue
           && (!include.targetFileId || !unit.result.files.has(include.targetFileId))))) {
           diagnostics.push({ code: "URT_RAYGEN_HEADER", severity: "warning",
-            message: "The Unity Core " + backend + " ray generation header could not be loaded.",
+            message: message("urt.raygenHeader", { backend }),
             line: 1, col: 1, endLine: 1, endCol: 1 });
         }
       }
@@ -449,6 +453,19 @@ export class LanguageService {
     return { keywords: [...names].sort(), sourceFileIds: [...sources].sort(), groups: [...groups.values()] };
   }
 
+  /** The keyword groups the unit that answers for `line` declares, each declaration once, and the unit's pass. */
+  async passKeywords(fileId: string, line: number, profile: QueryProfile, current?: () => boolean):
+    Promise<{ pass: PassId | null; groups: KeywordGroup[] } | null> {
+    const unit = await this.unitAt(fileId, line, profile, current);
+    if (!unit) return null;
+    const groups = new Map<string, KeywordGroup>();
+    for (const group of parseKeywordGroups(unit.unit.result.pragmas)) {
+      const key = group.options.join(" ");
+      if (group.options.some((option) => option !== "_") && !groups.has(key)) groups.set(key, group);
+    }
+    return { pass: unit.unit.pass ?? null, groups: [...groups.values()] };
+  }
+
   /**
    * The host choice of a file. A package header analyzed in a host pass: its
    * index host shader unless the profile names another, that shader's passes
@@ -495,27 +512,50 @@ export class LanguageService {
   }
 
   /**
-   * The host pass of a header among the passes of `shaders` that include it
-   * under the requested profile, by the index's rule (`autoHostPass`); null when
-   * none does. An editor without an index picks among the shaders it has open.
+   * The host pass of a header among the passes of `shaders` that include it,
+   * each under its own shader's keywords, by the index's rule (`autoHostPass`);
+   * null when none does. An editor without an index picks among the shaders it
+   * has open.
    */
-  async autoHost(fileId: string, shaders: readonly string[], current = () => true, keywords: readonly string[] = []): Promise<AnalysisHost | null> {
-    await this.host.ready();
+  async autoHost(fileId: string, shaders: readonly string[], keywordsOf: KeywordsOf, current = () => true): Promise<AnalysisHost | null> {
     const candidates = [];
-    const profile = normalized(keywords);
     for (const shader of shaders) {
       if (!current()) return null;
-      candidates.push({ shader, choices: await this.packageUnits.hostPasses(fileId, shader, current, profile) });
+      candidates.push({ shader, choices: await this.hostPasses(fileId, shader, await keywordsOf(shader), current) });
     }
     const picked = autoHostAmong(candidates);
     return picked ? { shader: picked.shader, pass: { subShader: picked.choice.subShader, pass: picked.choice.pass } } : null;
   }
 
+  /** The first candidate that includes the header under its own shader's keywords. */
   async confirmHost(fileId: string, candidates: readonly { shader: string; pass: PassId }[],
-    keywords: readonly string[], current: () => boolean,
+    keywordsOf: KeywordsOf, current: () => boolean,
   ): Promise<AnalysisHost | null> {
     await this.host.ready();
-    return this.packageUnits.firstIncludingHost(fileId, candidates, normalized(keywords), current);
+    for (const { shader, pass } of candidates) {
+      if (!current()) return null;
+      const keywords = normalized(await keywordsOf(shader));
+      if (await this.packageUnits.passIncludes(fileId, { shader, pass }, keywords, current) && current()) return { shader, pass };
+    }
+    return null;
+  }
+
+  /** The passes of a shader that include the header under the keywords, in source order. */
+  async hostPasses(fileId: string, shader: string, keywords: readonly string[], current = () => true): Promise<HostPassChoice[]> {
+    await this.host.ready();
+    return this.packageUnits.hostPasses(fileId, shader, current, normalized(keywords));
+  }
+
+  /** The passes of a .shader that have a program. */
+  async programPasses(shader: string): Promise<ViewPassChoice[]> {
+    await this.host.ready();
+    const file = await this.analyzer.sourceFile(shader);
+    return file ? shaderViewPass(file, null).choices : [];
+  }
+
+  /** The estimated size of the analyses kept, and of what may be kept. */
+  cacheUsage(): CacheUsage {
+    return addUsage(this.packageUnits.usage(), this.analyzer.prefixUsage());
   }
 
   // ---- units ----

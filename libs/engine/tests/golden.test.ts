@@ -13,6 +13,7 @@ import { parseHlsl } from "../src/hlsl/parser";
 import { bindMacros, bindUnit, tokenLocation } from "../src/bind/binder";
 import { parseKeywordGroups } from "../src/profile/build-profile";
 import { packageLineWith as lineWith } from "../../../tools/_lib/package-lines";
+import { formatMessage } from "../src/text/message";
 
 const LIT_INPUT = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
 const LIT_FORWARD = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
@@ -193,7 +194,7 @@ test("golden: inactive branch and overload by variant (DistanceAttenuation, UNIT
 test("golden: every platform (measured and inferred) preprocesses and parses Lit ForwardLit cleanly", () => {
   for (const platform of UNITY_PLATFORM_IDS) {
     const unit = analyzeLitForward(platform);
-    assert.deepEqual(unit.result.diagnostics.map((d) => d.message), [], `${platform} (${unityPlatformSource(platform)}) preprocess`);
+    assert.deepEqual(unit.result.diagnostics.map((d) => formatMessage(d.message)), [], `${platform} (${unityPlatformSource(platform)}) preprocess`);
     assert.equal(parseHlsl(unit.result.tokens).errors.length, 0, `${platform} parse`);
   }
   // Consoles: Core's Common.hlsl includes a licensed API header; Core's D3D11.hlsl stands in.

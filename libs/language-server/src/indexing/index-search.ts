@@ -17,7 +17,7 @@ export type IndexQuery =
   | ProjectRenameQuery
   | ShaderNameQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
-  | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shaderGuid">)
+  | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shader">)
   | { kind: "symbols"; name: string }
   | { kind: "hosts"; fileId: string }
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };
@@ -149,6 +149,6 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
   if (query.kind === "rename") return { kind: "rename", files: await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);
   if (query.kind === "material") return { kind: "material", material: materialChain(index.materials, query.guid, query.fileId) };
-  if (query.kind === "shaderMaterials") return { kind: "shaderMaterials", found: shaderMaterials(index.materials, query.shaderGuid) };
+  if (query.kind === "shaderMaterials") return { kind: "shaderMaterials", found: shaderMaterials(index.materials, query.shader) };
   return projectReferences(index, project, platform, query, current);
 }

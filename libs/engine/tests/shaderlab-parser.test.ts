@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { SourceFile } from "../src/text/source-file";
 import { parseShaderLab } from "../src/shaderlab/shaderlab-parser";
 import { passListLabel, shaderStructureOutline } from "../src/shaderlab/shaderlab-outline";
+import { formatMessage } from "../src/text/message";
 
 test("ShaderLab preserves the exact name token for shader objects, named Passes, and links", () => {
   const text = [
@@ -110,7 +111,7 @@ test("ShaderLab: render state on one line splits into commands; [_Property] argu
   assert.deepEqual(commands[3].args.map((a) => a.text), ["One", "Zero", ",", "One", "OneMinusSrcAlpha"]);
   assert.deepEqual(commands[4].args.map((a) => a.text), ["-1", ",", "-1"]);
   assert.deepEqual(commands[5].block?.map((c) => [c.name, c.args.map((a) => a.text).join(" ")]), [["Ref", "[_Ref]"], ["Comp", "Equal"], ["Pass", "Keep"]]);
-  assert.deepEqual(doc.errors.map((e) => e.message), ["Unknown ShaderLab command 'Frobnicate'."]);
+  assert.deepEqual(doc.errors.map((e) => formatMessage(e.message)), ["Unknown ShaderLab command 'Frobnicate'."]);
 });
 
 test("ShaderLab: Properties with attributes, types and defaults", () => {
@@ -183,7 +184,7 @@ test("ShaderLab: a commented-out pass is no pass", () => {
 test("ShaderLab: errors point at the mistake and keep what came before", () => {
   const errors = (text: string) => {
     const file = new SourceFile("Check.shader", text);
-    return parseShaderLab(file).errors.map((e) => `${file.positionOf(e.start).line}:${file.positionOf(e.start).col} ${e.message}`);
+    return parseShaderLab(file).errors.map((e) => `${file.positionOf(e.start).line}:${file.positionOf(e.start).col} ${formatMessage(e.message)}`);
   };
   assert.deepEqual(errors(`Shader "A" { Properties { _X ("X", Float) = 1e2 } }`), ["1:45 Expected a number, found '1e2'."]);
   assert.deepEqual(errors(`Shader "A" { SubShader { Pass {\nHLSLPROGRAM\nfloat4 f;\n} } }`), [

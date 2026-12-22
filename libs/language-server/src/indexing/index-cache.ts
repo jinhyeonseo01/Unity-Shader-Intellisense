@@ -3,6 +3,7 @@ import { mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import { deserialize, serialize } from "node:v8";
 import type { IndexJob } from "./index-job";
+import type { CacheFile } from "./index-worker-messages";
 import type { ProjectIndex } from "./project-index";
 
 const SCHEMA = 6;
@@ -23,12 +24,13 @@ export function indexCacheIdentity({ project, platform }: IndexJob, engine: stri
     rendering.keywords, unifiedRayTracingBackend ?? "compute"]);
 }
 
-export type IndexCacheRead = { index: ProjectIndex | null; damaged: boolean };
+export type IndexCacheRead = { index: ProjectIndex | null; damaged: boolean; file?: CacheFile };
 
 export async function readIndexCache(file: string, identity: string, root: string, onOpen?: () => void): Promise<IndexCacheRead> {
   try {
     const handle = await open(file, "r");
     let stored: Buffer;
+    let read: CacheFile;
     try {
       onOpen?.();
       // Reject older formats before allocating their potentially much larger snapshots.
@@ -36,6 +38,8 @@ export async function readIndexCache(file: string, identity: string, root: strin
       const { bytesRead } = await handle.read(header, 0, header.length, null);
       if (bytesRead !== header.length || !header.equals(CACHE_HEADER)) return { index: null, damaged: true };
       stored = await handle.readFile();
+      const { size, mtimeMs } = await handle.stat();
+      read = { bytes: size, savedAt: Math.round(mtimeMs) };
     } finally {
       await handle.close();
     }
@@ -52,14 +56,14 @@ export async function readIndexCache(file: string, identity: string, root: strin
       index.names.references instanceof Map && index.names.sites instanceof Map && index.names.renameBlockedShaders instanceof Set &&
       index.materials?.guids instanceof Map && index.materials.materials instanceof Map && index.materials.byShader instanceof Map &&
       Array.isArray(index.unreadableFiles);
-    return valid ? { index, damaged: false } : { index: null, damaged: true };
+    return valid ? { index, damaged: false, file: read } : { index: null, damaged: true };
   } catch (error) {
     return { index: null, damaged: (error as NodeJS.ErrnoException).code !== "ENOENT" };
   }
 }
 
 /** Write and close a sibling file. Only the server can publish it as current. */
-export async function stageIndexCache(temporary: string, identity: string, index: ProjectIndex): Promise<void> {
+export async function stageIndexCache(temporary: string, identity: string, index: ProjectIndex): Promise<CacheFile> {
   const data = serialize({ identity, index });
   await mkdir(path.dirname(temporary), { recursive: true });
   const handle = await open(temporary, "wx", 0o600);
@@ -68,6 +72,7 @@ export async function stageIndexCache(temporary: string, identity: string, index
     await handle.writeFile(digest(data));
     await handle.writeFile(data);
     await handle.sync();
+    return { bytes: CACHE_HEADER.length + DIGEST_BYTES + data.length, savedAt: Date.now() };
   } finally {
     await handle.close();
   }

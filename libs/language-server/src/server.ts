@@ -3,6 +3,7 @@
 // the command line (--stdio, --node-ipc or --socket).
 import os from "node:os";
 import path from "node:path";
+import { getHeapStatistics } from "node:v8";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   createConnection,
@@ -27,25 +28,35 @@ import {
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
+  HOST_CHOICES_REQUEST,
   INDEX_STATUS_NOTIFICATION,
+  PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECT_MATERIAL_REQUEST,
   PROJECT_SHADER_MATERIALS_REQUEST,
   PROJECTS_REQUEST,
+  RESOURCE_USAGE_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
+  SET_PREVIEW_REQUEST,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
+  type HostChoices,
+  type HostChoicesParams,
   type IndexStatus,
+  type PreviewNotification,
   type ProjectIndexParams,
   type ProjectIndexSummary,
   type ProjectMaterialParams,
   type ProjectShaderMaterialsParams,
+  type ResourceUsage,
   type SearchScope,
   type ServerInitialization,
   type ServerStatus,
+  type SetPreviewParams,
+  type SetPreviewResult,
   type ShaderContext,
   type UnityProject,
 } from "./protocol";
@@ -65,6 +76,7 @@ import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isProjectIndexFile, isSourceFile, SOURCE_EXTENSIONS } from "./project/project-files";
+import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
@@ -97,6 +109,16 @@ let reportsIndexStatus = false;
 const reportedRoots = new Set<string>();
 let reportsSearchScope = false;
 let analysisGeneration = 0;
+let reportsPreview = false;
+// It outlives the analyses: reading the projects again keeps what the user previews.
+const preview = new PreviewStore(process.platform, (reach, dropped) => {
+  analysisGeneration++;
+  void analyses?.then((built) => views?.contextChanged(documents.all().flatMap(({ uri }) => built.previewReaches(uri, reach) ? [uri] : [])),
+    () => undefined);
+  if (reportsPreview) {
+    void connection.sendNotification(PREVIEW_NOTIFICATION, { revision: preview.revision, state: preview.state(), dropped } satisfies PreviewNotification);
+  }
+});
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
 // Views are made once the changes pause this long, as typing does between words.
@@ -175,11 +197,11 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (analyses !== building) return;
           reportIndexStatus(status);
           if (status.state === "ready" || previous === "ready" || status.state === "failed") {
-            views?.indexChanged(documents.all().flatMap(({ uri }) => built.indexAffects(uri, status) ? [uri] : []));
+            views?.contextChanged(documents.all().flatMap(({ uri }) => built.indexAffects(uri, status) ? [uri] : []));
           }
         },
         error: (message) => connection.console.error(message),
-      });
+      }, preview);
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
       if (analyses === building) built.startIndexing();
       else built.dispose();
@@ -279,6 +301,8 @@ connection.onInitialize((params) => {
   indexStoragePath = typeof storage === "string" && path.isAbsolute(storage) ? storage : undefined;
   reportsSearchScope = initialization?.searchScope === true;
   reportsIndexStatus = initialization?.indexStatus === true;
+  reportsPreview = initialization?.preview !== undefined;
+  preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
   const experimental = capabilities.experimental as Record<string, unknown> | undefined;
@@ -476,6 +500,39 @@ connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Pro
     const context = await (await currentAnalyses()).documentContext(uri, current);
     return context && current() ? shaderContext(context, line, current) : null;
   });
+});
+
+connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => {
+  const generation = analysisGeneration;
+  return answerDocumentRequest(token, () => generation === analysisGeneration, async (current) => {
+    const choices = await (await currentAnalyses()).hostChoices(uri, current);
+    return choices && { revision: preview.revision, ...choices };
+  });
+});
+
+connection.onRequest(SET_PREVIEW_REQUEST, async ({ change, revision, document }: SetPreviewParams): Promise<SetPreviewResult> => {
+  const refused = (reason: "stale" | "invalid") => ({ applied: false as const, reason, revision: preview.revision });
+  const stale = () => revision !== preview.revision || (document && documents.get(document.uri)?.version !== document.version);
+  if (stale()) return refused("stale");
+  let remember: (() => void) | null = null;
+  if (change.kind === "material") {
+    remember = await (await currentAnalyses()).findMaterial(change.projectRoot, change.shader, change.material);
+    if (!remember) return refused("invalid");
+    // Another change can arrive while the index looks the material up.
+    if (stale()) return refused("stale");
+  }
+  remember?.();
+  return preview.apply(change) ? { applied: true, revision: preview.revision } : refused("invalid");
+});
+
+connection.onRequest(RESOURCE_USAGE_REQUEST, async (): Promise<ResourceUsage> => {
+  const { used_heap_size, heap_size_limit } = getHeapStatistics();
+  return {
+    sampledAt: Date.now(),
+    process: { bytes: process.memoryUsage.rss(), limit: null },
+    serverHeap: { bytes: used_heap_size, limit: heap_size_limit },
+    ...(await currentAnalyses()).resourceUsage(),
+  };
 });
 
 connection.onRequest(
