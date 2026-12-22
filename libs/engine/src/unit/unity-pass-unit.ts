@@ -212,6 +212,11 @@ const IMPLICIT_KEYWORD_SET = new Set(UNITY_IMPLICIT_KEYWORDS);
 /** Keywords Unity's shortcut pragmas declare (multi_compile_fog ...). */
 export const UNITY_SHORTCUT_PRAGMA_KEYWORDS: Readonly<Record<string, readonly string[]>> = MEASURED.shortcuts;
 
+/** Keywords whose variants compile for a higher shader target, and the defines that follow the target. */
+export const SHADER_TARGET_KEYWORDS: readonly string[] = Object.keys(MEASURED.keywordTargetMinimum);
+export const SHADER_TARGET_DEFINES: ReadonlySet<string> = new Set(["SHADER_TARGET",
+  ...Object.values(MEASURED.platforms).flatMap(({ targets }) => Object.values(targets).flatMap((defines) => Object.keys(defines ?? {})))]);
+
 const KEYWORD_DECLARED_VALUE = MEASURED.keywordDeclaredValue ?? "1";
 
 function targetDefines(platform: MeasuredPlatform, shaderTarget: number): DefineMap {

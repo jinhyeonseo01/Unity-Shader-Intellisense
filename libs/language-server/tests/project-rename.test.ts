@@ -109,6 +109,35 @@ test("rename refuses incomplete scope, an unsafe shared spelling, and macro-gene
   }
 });
 
+test("package code that cannot change where the name is used does not prevent a rename", async (t) => {
+  const single = "float ProjectScale(float x) { return x; }\n";
+  const keywords = Array.from({ length: 8 }, (_, i) => `#pragma multi_compile _ K${i}`);
+  const project = testProject(t, {
+    [`Project/${lib}`]: single,
+    [`Project/${consumer}`]: shader([
+      ...keywords, "#pragma shader_feature_local _ OWN", '#include "Packages/com.example.core/Common.hlsl"', '#include "Library.hlsl"',
+      "float Call() { return ProjectScale(1.0); }",
+      "#if defined(OWN)", "float Variant() { return ProjectScale(2.0); }", "#endif",
+    ].join("\n")),
+    "Package/Common.hlsl": [
+      "#if defined(SHADER_API_PSSL)", '#include "Console.hlsl"', "#endif",
+      "#if defined(SHADER_STAGE_COMPUTE)", "#define STAGE 1", "#endif",
+      ...keywords.map((_, i) => `#if defined(K${i})\nfloat Common${i};\n#endif`),
+    ].join("\n"),
+    "Package/Closed.shader": shader([...keywords, '#include "Common.hlsl"', "float Unrelated() { return 1; }"].join("\n")),
+  });
+  project.packages = [{ name: "com.example.core", path: path.resolve(project.root, "../Package"),
+    version: "1.0.0", source: "registry", readOnly: true }];
+  const at = editor(t, project);
+  at.set(lib, single, 2);
+  assert.ok(await at.analyses.projectIndex(project.root));
+  const edit = await at.rename("Scaled");
+  assert.deepEqual(edit?.documentChanges?.map((change) => "textDocument" in change
+    ? [change.textDocument.uri, change.edits.map((entry) => entry.range.start.line)] : null).sort(),
+  [[at.uri(lib), [0]], [at.uri(consumer), [13, 15]]].sort());
+  assert.equal(await at.rename("Common3"), null, "a name only an unchecked variant declares is a conflict");
+});
+
 test("one read-only reference prevents all edits", async (t) => {
   const project = testProject(t, {
     [`Project/${lib}`]: declaration,

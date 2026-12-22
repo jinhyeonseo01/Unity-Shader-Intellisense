@@ -69,15 +69,21 @@ export function renameSpellings(file: SourceFile, name: string): Location[] {
 
 export const renameLocationKey = ({ fileId, start }: Location): string => JSON.stringify([fileId, start]);
 
+/**
+ * Whether code of a pass tests its shader stage. The editor analyzes a pass in
+ * its fragment context, and a stage macro could change bindings while leaving
+ * the same spellings in place.
+ */
+export function dependsOnShaderStage({ unit }: UnitServices): boolean {
+  return !!unit.pass && [...unit.result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
+    sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")));
+}
+
 /** Keep editing positions distinct from navigation's projected macro locations. */
 export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarget):
   { changes: Location[]; other: Location[]; unresolved: Location[] } | null {
   const { bound, result, bodyNames, ast } = unit.unit;
   if (ast.errors.length || [...bound.symbols.values()].some((symbol) => symbol.prototype && functionKey(symbol) === target.signature)) return null;
-  // The editor analyzes a ShaderLab pass in its fragment context. A stage
-  // macro could change bindings while leaving the same spellings in place.
-  if (unit.unit.pass && [...result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
-    sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")))) return null;
   const owners = new Set([...bound.symbols.values()].filter((symbol) => symbol.name === target.name &&
     unit.boundReferenceTarget(symbol).key === target.key).map(({ id }) => id));
   if (bodyNames.some(({ symbolId }) => owners.has(symbolId))) return null;

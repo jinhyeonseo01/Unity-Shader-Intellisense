@@ -1,15 +1,15 @@
 import { realpath } from "node:fs/promises";
 import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
 import {
-  classifyRenameUnit, keepsRenameBindings, renameLocationKey, renameSpellings, validRenameName, type ProjectRenameTarget,
+  classifyRenameUnit, dependsOnShaderStage, keepsRenameBindings, renameLocationKey, renameSpellings, validRenameName, type ProjectRenameTarget,
 } from "@clerin/shader-engine/language-service/rename";
 import type { Location } from "@clerin/shader-engine/preprocess/preprocessor";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
 import type { UnityProject } from "../protocol";
-import type { ProjectIndex } from "./project-index";
-import { referenceUnits, visitReferenceProfiles, type ReferenceProfile } from "./reference-profiles";
+import type { ProjectIndex, ProjectIndexUnit } from "./project-index";
+import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 
 export type ProjectRenameQuery = {
   kind: "rename";
@@ -50,35 +50,56 @@ export async function projectRename(index: ProjectIndex, project: UnityProject, 
     maxRounds: Infinity,
   });
   const analyzer = analyzerFor(new Map());
-  const spellings = new Map<string, Location[]>();
-  const inspect = (id: string, text: string) => {
-    if (!spellings.has(id)) spellings.set(id, renameSpellings(new SourceFile(id, text), target.name));
-  };
-  for (const [id, text] of observed) {
-    if (!current()) return null;
-    if (text?.includes(target.name)) inspect(id, text);
-  }
-  // A shared call site can bind to another declaration in a unit that does
-  // not include the target's definition. Search those consumers too.
-  const roots = new Set([target.fileId]);
-  for (const [id, sites] of spellings) if (sites.length) roots.add(id);
-  const units = referenceUnits(index, roots);
-  const profiles: ReferenceProfile[] = [];
+  const scope = new ReferenceScope(index, target.name, (id) => !files.readOnly(id));
+  const { spellings } = scope;
+  // Only units that can read the declaration can bind to it. A line they
+  // share with other units can bind to another declaration there, so those
+  // units are checked too.
+  const owners = scope.units.filter((unit) => unit.open || unit.files.has(target.fileId));
+  const reached = new Set(owners.flatMap((unit) => [...unit.files]));
+  const shared = new Set([...spellings.keys()].filter((id) => reached.has(id)));
+  const units = scope.units.filter((unit) => unit.open || unit.files.has(target.fileId) || [...unit.files].some((id) => shared.has(id)));
+  const profiles: { unit: ProjectIndexUnit; keywords: string[] }[] = [];
   const changes = new Map<string, Location>();
   const other = new Set<string>();
   const unresolved = new Set<string>();
-  const checked = await visitReferenceProfiles(project, analyzer, units, true, current, ({ services }, profile) => {
-    const classified = classifyRenameUnit(services, target);
-    if (!classified) return false;
-    profiles.push(profile);
-    for (const file of services.unit.result.files.values()) inspect(file.fileId, file.text);
-    for (const location of classified.changes) changes.set(renameLocationKey(location), location);
-    for (const location of classified.other) other.add(renameLocationKey(location));
-    for (const location of classified.unresolved) unresolved.add(renameLocationKey(location));
-  });
-  if (!current() || checked !== units.length || !changes.has(renameLocationKey(target.declaration))) return null;
+  let analyses = 0;
+  for (const candidate of units) {
+    const conditions = scope.conditions(candidate);
+    // Left-out keywords cannot reveal another use. They can still change a
+    // type, which matters once the name has more than one declaration.
+    const newNames = conditions ? [...candidate.files].some((id) => observed.get(id)?.includes(newName) &&
+      renameSpellings(new SourceFile(id, observed.get(id)!), newName).length) : false;
+    let partial = conditions !== null;
+    if (newNames || (conditions && [...conditions].some((name) => name.startsWith("SHADER_STAGE_")))) return null;
+    const walk = new UnitProfiles(project, analyzer, candidate.unit, conditions);
+    let last: Awaited<ReturnType<UnitProfiles["next"]>> = null;
+    for (;;) {
+      while (!walk.exhausted && analyses < MAX_SEARCH_ANALYSES) {
+        analyses++;
+        const run = last = await walk.next(current);
+        if (!run?.legal || run.missing || !walk.enumerable || (!partial && dependsOnShaderStage(run.services))) return null;
+        const classified = classifyRenameUnit(run.services, target);
+        if (!classified) return null;
+        profiles.push({ unit: candidate.unit, keywords: run.keywords });
+        for (const file of run.services.unit.result.files.values()) {
+          scope.inspect(file, target.name);
+          if (owners.includes(candidate)) reached.add(file.fileId);
+        }
+        for (const location of classified.changes) changes.set(renameLocationKey(location), location);
+        for (const location of classified.other) other.add(renameLocationKey(location));
+        for (const location of classified.unresolved) unresolved.add(renameLocationKey(location));
+      }
+      if (!walk.finished) return null;
+      if (!partial || ![...candidate.sites].some((site) => other.has(site) || unresolved.has(site))) break;
+      partial = false;
+      walk.includeAll();
+      if (!walk.enumerable || (last && dependsOnShaderStage(last.services))) return null;
+    }
+  }
+  if (!current() || !changes.has(renameLocationKey(target.declaration))) return null;
   if ([...changes.keys()].some((key) => other.has(key) || unresolved.has(key))) return null;
-  for (const sites of spellings.values()) for (const site of sites) {
+  for (const [id, sites] of spellings) for (const site of reached.has(id) ? sites : []) {
     const key = renameLocationKey(site);
     if (!changes.has(key) && !other.has(key)) return null;
   }
