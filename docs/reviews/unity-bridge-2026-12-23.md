@@ -37,6 +37,19 @@ Renderer의 Feature는 `AssetDatabase.TryGetGUIDAndLocalFileIdentifier`가 주�
 - 헤더를 고치고 다시 가져오면 그 헤더를 include하는 셰이더의 메시지가 사라진다.
 - `ShaderUtil.GetShaderMessageCount`는 0.0002ms다. 오류가 있던 셰이더를 주기적으로 물어도 된다.
 - 메시지의 상세 글 첫 줄에 SubShader, Pass, 스테이지, 키워드가 있다.
+- 패키지 안의 파일은 에셋 경로가 아니라 디스크 경로로 온다. 경로에 빈칸이 있으면 마지막 빈칸 뒤만 남고, ASCII가 아닌 글자는 깨지거나 빠진다.
+- 메시지는 메모리에 있는 셰이더에만 있다. 컴퓨트 셰이더는 가져온 직후 새 장면을 열면 컴파일되기 전에 내려간다.
+
+## 시험을 쓸 때 알아 둘 것
+
+- `Undo.PerformUndo`는 앞서 바꾼 선택까지 되돌린다. 먼저 `Undo.IncrementCurrentGroup()`을 부른다.
+- URP는 머티리얼을 저장할 때 `_EMISSION`을 끈다. 저장해도 남는 키워드로 시험한다.
+- 품질 레벨을 바꾸고 저장해도 `QualitySettings`는 저장하지 않은 상태로 남을 수 있다. 값은 파일과 같다.
+
+## 부담
+
+- 바뀐 것이 없을 때 한 번 확인하는 데 2µs가 든다. 1초에 열 번 확인한다.
+- 측정하지 않은 URP에서 설정 이름을 C#과 대조하는 데 0.15초가 든다(URP 17.7.0과 Core의 `Runtime`, 748개 파일). 거짓 경고는 없었다.
 
 ## 재지 않은 것
 
