@@ -97,31 +97,22 @@ import { VariantChecks, variantSetting } from "./variant-checks";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
-import { isProjectIndexFile, isSourceFile, normalizedSource, SOURCE_EXTENSIONS, withoutByteOrderMark } from "./project/project-files";
+import { isProjectIndexFile, isSourceFile, normalizedSource, withoutByteOrderMark } from "./project/project-files";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
+import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
 const connection = createConnection(ProposedFeatures.all);
 // The open documents, kept equal to the editor's buffers by incremental edits.
 const documents = new TextDocuments(TextDocument);
 
-// The files whose change can change a project: its version, what it asks for,
-// what Unity resolved, the packages Unity unpacks after a fresh clone, and the
-// assets its rendering environment is read from. Unity writes many other
-// assets, so a change to an asset counts only if a project read it.
-const PROJECT_FILES = [
-  "**/ProjectSettings/ProjectVersion.txt",
-  "**/Packages/manifest.json",
-  "**/Packages/packages-lock.json",
-  "**/Library/PackageCache/*/package.json",
-  "**/*.asset",
-];
-
 let capabilities: ClientCapabilities = {};
+const watchesFiles = () => capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true;
+const watchedFolders = new WatchedFolders();
 let workspaceFolders: string[] = [];
 // Read when first asked for, and again after a change; Unity rewrites many
 // files at once when it resolves packages, and this reads them once after.
@@ -209,6 +200,7 @@ async function readProjects(): Promise<UnityProject[]> {
     findUnityProjects(workspaceFolders).map(async (root) => readUnityProject(root, await projectOptions(root), host)),
   );
   for (const { root, rendering } of read) {
+    if (watchesFiles()) watchedFolders.add(root);
     if (!rendering.notice) continue;
     const why = rendering.notice.reason === "binary" ? "is not text-serialized (Asset Serialization is not Force Text)" : "names an asset that is not there";
     const instead = rendering.source === "preset" ? "URP's PC template settings" : "no URP keywords";
@@ -401,12 +393,7 @@ connection.onInitialize((params) => {
 });
 
 connection.onInitialized(() => {
-  if (capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration) {
-    void connection.client.register(DidChangeWatchedFilesNotification.type, {
-      watchers: [...PROJECT_FILES, `**/*.{${SOURCE_EXTENSIONS.join(",")},cs,mat,shadergraph}`,
-        "**/*.{shader,shadergraph,mat}.meta"].map((globPattern) => ({ globPattern })),
-    });
-  }
+  if (watchesFiles()) void connection.client.register(DidChangeWatchedFilesNotification.type, { watchers: WATCHERS });
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
@@ -429,7 +416,8 @@ connection.onShutdown(() => {
 // A change on disk to a shader source reaches the analyses that read it; a
 // change to any other watched file is a project change, but for assets no
 // project read.
-connection.onDidChangeWatchedFiles(async ({ changes }) => {
+async function filesChanged(changes: FileEvent[]): Promise<void> {
+  if (!changes.length) return;
   const others = changes.filter((change) => !isProjectIndexFile(change.uri));
   const assets = others.filter((change) => change.uri.endsWith(".asset"));
   if (assets.length < others.length || (assets.length > 0 && (await readByProjects(assets)))) {
@@ -447,6 +435,11 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
   for (const change of sources) {
     if (isSourceFile(change.uri)) views?.changed(change.uri, change.type !== FileChangeType.Changed);
   }
+}
+connection.onDidChangeWatchedFiles(async ({ changes }) => {
+  // Two watchers can tell of the same file.
+  const files = new Map(changes.filter(({ uri }) => isWatchedFile(uri)).map((change) => [`${change.type} ${change.uri}`, change]));
+  await Promise.all([filesChanged([...files.values()]), watchedFolders.filesOf(changes).then(filesChanged)]);
 });
 // Whichever setting changed: the projects are read again, and every view is sent again.
 connection.onDidChangeConfiguration(projectsChanged);

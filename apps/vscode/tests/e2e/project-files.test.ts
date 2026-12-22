@@ -79,6 +79,33 @@ test("a header created, changed, renamed and deleted on disk reaches the shader 
   await waitFor(analysisOf(shader), ({ unresolved }) => unresolved.includes("Later.hlsl"), "the shader loses the deleted header");
 });
 
+test("a folder renamed and deleted on disk reaches the shader that includes from it, and the index", async () => {
+  await activateExtension();
+  const header = "Assets/Moving/Deep/Part.hlsl";
+  const moved = "Assets/Moved/Deep/Part.hlsl";
+  await writeText(projectFile(...header.split("/")), "float Part;\n");
+  const shaderUri = projectFile("Assets", "Shaders", "Mover.shader");
+  await writeText(shaderUri, shaderIncluding("../Moving/Deep/Part.hlsl"));
+  const shader = await vscode.workspace.openTextDocument(shaderUri);
+  const reaches = (found: string | null, what: string) => Promise.all([
+    waitFor(analysisOf(shader), ({ files, unresolved }) => files.includes(header) === (found === header) && unresolved.length === (found === header ? 0 : 1), `the shader ${what}`),
+    waitFor(() => vscode.commands.executeCommand<ProjectIndexSummary | null>("unityShader.projectIndex", workspaceFolder().uri.fsPath),
+      (index) => index !== null && [header, moved].every((id) => index.fileIds.includes(id) === (id === found)), `the index ${what}`),
+  ]);
+  // VS Code drops a change that is undone before it told of it.
+  const told = () => new Promise((resolve) => setTimeout(resolve, 1000));
+  await reaches(header, "has the header");
+  await told();
+  await vscode.workspace.fs.rename(projectFile("Assets", "Moving"), projectFile("Assets", "Moved"));
+  await reaches(moved, "follows the renamed folder");
+  await told();
+  await vscode.workspace.fs.rename(projectFile("Assets", "Moved"), projectFile("Assets", "Moving"));
+  await reaches(header, "finds the folder renamed back");
+  await told();
+  await vscode.workspace.fs.delete(projectFile("Assets", "Moving"), { recursive: true });
+  await reaches(null, "loses the deleted folder");
+});
+
 test("includes by name find the built-in CGIncludes of the project's editor", async () => {
   await activateExtension();
   const editor = await fakeUnityEditor();
