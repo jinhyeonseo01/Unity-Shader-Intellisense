@@ -45,7 +45,7 @@ Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：�
 | | 🌐 Unity Shader Web IDE | 🧩 Shader IntelliSense for Unity |
 |---|---|---|
 | **用途** | 阅读和学习 Unity 的着色器源码 | 在自己的 Unity 项目中编写着色器 |
-| **在哪里** | 浏览器，无需安装 | VS Code（Marketplace、Open VSX）及其他 LSP 编辑器 |
+| **在哪里** | 浏览器，无需安装 | VS Code（Marketplace、Open VSX） |
 | **Unity 版本** | 最新：Unity 6000.7，URP 与 Core 17.7.0 | 项目使用的版本（6000.7 起） |
 | **关键字** | 自己选择：材质预设、渲染环境 | 从项目中读取，并可在其上预览 |
 | **获取** | [uslearn.clerindev.com](https://uslearn.clerindev.com/zh-cn/) | [安装](#安装) 🚧 *尚未发布* |
@@ -165,7 +165,7 @@ Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：�
 > [!NOTE]
 > 扩展尚未发布。本节按照 [`apps/vscode/docs/`](../../apps/vscode/docs/README.md)（韩语）中的计划介绍它的首个版本。🚧 标记的是发布时再填写的内容：链接、ID、版本和截图。
 
-着色器是否正确，取决于你项目的 Unity 版本、包和设置。**Shader IntelliSense for Unity** 从你打开的项目中读取这三者，并在你编写时提供帮助：自动添加 include 的补全、覆盖所有变体的诊断，以及 ShaderLab、HLSL 与材质之间的关联。
+着色器是否正确，取决于你项目的 Unity 版本、包和设置。**Shader IntelliSense for Unity** 从你打开的项目中读取这三者，并在你编写时提供帮助：自动添加 include 的补全、也会检查其他变体的诊断，以及跟随材质的关键字。
 
 🚧 *截图：带有悬停、变淡代码和状态栏上下文的着色器。*
 
@@ -175,7 +175,7 @@ Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：�
 2. 打开你的 Unity 项目文件夹。
 3. 打开任意 `.shader`、`.hlsl`、`.cginc` 或 `.compute` 文件。
 
-扩展会找到项目的 Unity 版本和为它安装的编辑器，并读取 `Packages/packages-lock.json` 来找到项目使用的包文件。它不复制也不打包任何东西，只读取你电脑上已有的文件。如果找不到编辑器，请设置 `unityShader.editorPath`。不是 Unity 项目的文件夹（例如只有 `.hlsl` 文件的文件夹）会以独立模式打开：你选择一个 Unity 版本，关键字像 Web IDE 一样从预设中选择。
+扩展会找到项目的 Unity 版本和为它安装的编辑器，并读取 `Packages/packages-lock.json` 来找到项目使用的包文件。它不复制也不打包任何东西，只读取你电脑上已有的文件。如果找不到编辑器，请设置 `unityShader.editorPath`。
 
 环境要求：VS Code 🚧 *最低版本*，以及受支持的 Unity 版本（见下方*支持的 Unity 版本*）。
 
@@ -184,8 +184,7 @@ Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：�
 状态栏显示项目（Unity 与 URP 版本）和上下文（宿主着色器 › Pass · 平台 · 质量等级）。在该上下文中不会被编译的代码会变淡，悬停时会告诉你哪些关键字能打开它。即使在变淡的块中，补全和悬停也会以能编译该块的设置继续工作。
 
 - **关键字视图**：从项目设置开始；勾选关键字即可预览，不会改动项目。
-- **保存时检查所有变体**：只在其他变体中出现的错误会连同条件一起报告："仅在 `_NORMALMAP` 时"。
-- **变体报告**：每个 Pass 会编译多少个变体，以及产生它们的关键字组。
+- **保存时也检查其他变体**：检查材质使用的关键字组合，以及逐个关键字的抽样；只在其中出现的错误会连同条件一起报告："仅在 `_NORMALMAP` 时"。
 
 ### 边输入边补全
 
@@ -200,32 +199,22 @@ Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：�
 
 - **HLSL**：未知类型、分量数不对的构造函数、没有匹配重载的调用、类型不支持的分量重组（swizzle）、被悄悄截断的向量。
 - **Unity 开发者的习惯**：`Vector3` → `float3`、`Mathf.Lerp` → `lerp`、`Time.time` → `_Time.y`，都附带快速修复。
-- **ShaderLab 与 HLSL 一起检查**：没有对应 `UnityPerMaterial` 变量的属性、没有 `shader_feature` 的 `[Toggle(_KW)]`、破坏 SRP Batcher 兼容性的 Pass。
-- **Unity 的真实错误**：有了 [Unity 桥接](#unity-桥接-可选)，Unity 的编译错误会出现在同一个问题列表中。
 
 ### 导航、阅读与查看
 
-- **导航**：跨包跳转到定义、查找引用、重命名、调用层次结构、大纲、`Ctrl+T` 查找任意符号，以及连说明也能搜索的 **查找符号**。
+- **导航**：跨包跳转到定义、查找引用、重命名、调用层次结构、大纲，以及用 `Ctrl+T` 查找任意符号。
 - **更丰富的悬停**：签名、注释、重要符号的说明，以及宏在当前设置下的展开结果。内嵌提示会显示 `real3` 背后的实际类型，以及每个 `#endif` 结束的条件。
-- **ShaderLab 与材质**：悬停属性即可看到它对应的 HLSL 变量，从 `UsePass` 和 `Fallback` 跳转到它们指向的着色器，查看使用某个着色器的材质。
-- **Unity Shader 侧边栏**：上下文、关键字、渲染环境、include 层次结构和着色器库（项目中的包，只读）。
-- **编辑器标签页**：include 图谱（与 Web IDE 相同的图谱）、符号详情、变体报告，以及显示编译器实际收到的代码的只读文档"预处理结果"。
+- **ShaderLab 与材质**：从 `UsePass` 和 `Fallback` 跳转到它们指向的着色器，查看使用某个着色器的材质。
+- **Unity Shader 侧边栏**：上下文、关键字和渲染环境。
 
-🚧 *截图：侧边栏和 include 图谱标签页。*
+🚧 *截图：侧边栏。*
 
-### Unity 桥接 (可选)
+### 首个版本之后
 
-有些信息只有 Unity 编辑器知道：运行时设置的全局关键字、所选材质的关键字，以及真实的编译错误。一个小型编辑器包会把它们发送给扩展。在 Unity 中打开 **Package Manager → + → Add package from git URL** 并输入：
+计划按以下顺序发布：
 
-```
-https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-vX.Y.Z
-```
-
-🚧 *`vscode-vX.Y.Z` 替换为已发布的标签；之后可能也会上架 OpenUPM。*
-
-### 其他编辑器
-
-语言服务器是一个独立的程序，也会发布到 npm，因此 Neovim、Zed、Helix 等 LSP 编辑器也能使用。🚧 *包名和配置示例在发布时提供。*
+- **第二个版本**：变体报告（每个 Pass 会编译多少个变体，以及产生它们的关键字组）、ShaderLab 属性与 HLSL 变量的对照检查、C# 字符串中的关键字名和属性名、用于非 Unity 项目文件夹的独立模式、include 图谱和着色器库、连说明也能搜索的符号浏览器，以及 Pass 的预处理结果。
+- **第三个版本**：Unity 桥接（一个可选的编辑器包，发送只有 Unity 编辑器知道的信息：运行时设置的全局关键字、所选的材质、真实的编译错误）、与团队共享的预设，以及发布到 npm、供 Neovim、Zed、Helix 等 LSP 编辑器使用的语言服务器。
 
 <details>
 <summary><b>支持的 Unity 版本</b></summary>
@@ -235,8 +224,6 @@ https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridg
 Unity 6000.7 及更高版本。新的 Unity 版本发布后，会实测并加入：Unity 注入的 define，以及渲染环境读取的 URP 设置。
 
 不支持早于 6000.7 的版本。这些项目可以打开，但会按 Unity 6000.7 分析。
-
-有了 Unity 桥接，扩展会直接从你的编辑器获取 define。
 
 </details>
 
@@ -250,7 +237,7 @@ Unity 6000.7 及更高版本。新的 Unity 版本发布后，会实测并加入
 | `unityShader.editorPath` | 自动查找 | Unity 编辑器的安装位置 |
 | `unityShader.platform` | `auto` | 分析着色器所用的图形 API 与构建目标；`auto` 为 Unity 编辑器绘制所用的 API |
 | `unityShader.inactiveCode.opacity` | `0.5` | 非活动代码的弱化程度 |
-| `unityShader.diagnostics.variants` | `onSave` | 检查所有变体：`off`、`onSave` 或 `background` |
+| `unityShader.diagnostics.variants` | `onSave` | 检查其他变体：`off`、`onSave` 或 `background` |
 | `unityShader.diagnostics.unresolved` | `warning` | 找不到声明的名称的严重级别 |
 | `unityShader.completion.autoInclude` | `true` | 在候选中显示尚未 include 的符号，并添加 include |
 | `unityShader.preview.scope` | `shader` | 关键字预览按着色器文件生效，或对整个项目生效 |
@@ -265,10 +252,6 @@ Unity 6000.7 及更高版本。新的 Unity 版本发布后，会实测并加入
 
 | 命令 | 作用 |
 |---|---|
-| Unity Shader: Find Symbol | 搜索所有符号，包括说明 |
-| Unity Shader: Show Include Graph | 打开当前文件的 include 图谱 |
-| Unity Shader: Open Preprocessed Output | 显示当前上下文中编译器收到的代码 |
-| Unity Shader: Show Variant Report | 当前着色器的变体和关键字组 |
 | Unity Shader: Select Pass | 选择分析头文件时所用的宿主着色器和 Pass |
 
 </details>
@@ -281,6 +264,7 @@ Unity 6000.7 及更高版本。新的 Unity 版本发布后，会实测并加入
 - Shader Graph：只分析用 **View Generated Shader** 打开的生成着色器（Unity 会把它写到 `Temp/`）。
 - HDRP 文件支持定义、悬停和补全，但没有渲染环境模型。
 - 没有 HLSL 格式化工具。
+- 诊断消息提供英语、韩语和简体中文；其他显示语言下以英语显示。
 
 </details>
 
@@ -295,8 +279,6 @@ flowchart LR
   E --> S["语言服务器<br/>(libs/language-server)"]
   U["你的 Unity 项目<br/>Assets/ + 包缓存"] --> S
   S --> V["🧩 VS Code"]
-  S --> O["Neovim · Zed · Helix"]
-  B["Unity 桥接<br/>(可选)"] -.-> S
 ```
 
 引擎是不使用浏览器或 Node API 的纯 TypeScript：词法分析 → 预处理（宏展开、Unity Pass 规则、注入的 define）→ HLSL 与 ShaderLab 语法分析 → 绑定与类型 → 语言服务。Web IDE 用预先生成的索引回答大部分问题，其余由 Web Worker 中的引擎回答；扩展在语言服务器中运行同一个引擎，处理你项目中的文件。
@@ -308,7 +290,7 @@ flowchart LR
 
 <br />
 
-不是。它是对 Unity 预处理器和编译器前端的建模，只读代码，不会编译或渲染着色器。预处理结果会与 Unity 的实际输出对照检查；在扩展中，Unity 桥接还会加入 Unity 的真实编译错误。
+不是。它是对 Unity 预处理器和编译器前端的建模，只读代码，不会编译或渲染着色器。预处理结果会与 Unity 的实际输出对照检查。
 
 </details>
 
@@ -368,11 +350,9 @@ pnpm verify     # 全部检查，约 3 分钟
 | 路径 | 内容 |
 |---|---|
 | `libs/engine/` | 分析引擎（`@clerin/shader-engine`） |
-| `libs/language-server/` | 语言服务器：LSP 适配层、调度器和项目上下文。也发布到 npm |
-| `libs/include-graph/` | Web IDE 与扩展共用的 include 图谱 |
+| `libs/language-server/` | 语言服务器：LSP 适配层、调度器和项目上下文 |
 | `apps/site/` | Web IDE（`@clerin/shader-site`），Astro + Monaco Editor |
 | `apps/vscode/` | VS Code 扩展：客户端、Webview、TextMate 语法、测试用项目，以及 `docs/` 中的开发计划（韩语） |
-| `unity-bridge/` | Unity 编辑器桥接（C#，UPM 包） |
 | `tools/` | 着色器索引生成器、检查和 Unity 预言机（oracle）工具 |
 | `Packages/` | Web IDE 展示的 Unity 着色器源码 |
 | `release/index-v6/` | 网站部署使用的着色器索引（用 `pnpm release:index` 生成） |

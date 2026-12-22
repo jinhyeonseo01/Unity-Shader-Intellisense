@@ -45,7 +45,7 @@ Unity Shader IntelliSense는 셰이더를 Unity가 컴파일하는 방식 그대
 | | 🌐 Unity Shader Web IDE | 🧩 Shader IntelliSense for Unity |
 |---|---|---|
 | **쓰임** | Unity 셰이더 소스를 읽고 배운다 | 내 Unity 프로젝트에서 셰이더를 쓴다 |
-| **어디서** | 브라우저, 설치 없음 | VS Code(Marketplace, Open VSX)와 그 밖의 LSP 에디터 |
+| **어디서** | 브라우저, 설치 없음 | VS Code(Marketplace, Open VSX) |
 | **Unity 버전** | 최신: Unity 6000.7, URP·Core 17.7.0 | 프로젝트가 쓰는 버전(6000.7부터) |
 | **키워드** | 직접 고른다: 머티리얼 프리셋, 렌더링 환경 | 프로젝트에서 읽고, 그 위에서 미리보기 |
 | **받기** | [uslearn.clerindev.com](https://uslearn.clerindev.com/ko/) | [설치](#설치) 🚧 *아직 출시 전* |
@@ -165,7 +165,7 @@ Unity 셰이더 소스는 눌러 가며 읽을 수 있을 때 배우기 쉽습�
 > [!NOTE]
 > 확장은 아직 출시 전입니다. 이 절은 [`apps/vscode/docs/`](../../apps/vscode/docs/README.md)의 계획대로 첫 출시판을 설명합니다. 🚧 표시는 출시 때 채울 곳입니다: 링크, ID, 버전, 스크린샷.
 
-셰이더가 맞는지는 내 프로젝트의 Unity 버전, 패키지, 설정에 달려 있습니다. **Shader IntelliSense for Unity**는 연 프로젝트에서 이 셋을 읽고, 쓰는 동안 돕습니다. include를 대신 넣어 주는 자동 완성, 모든 변형에 대한 진단, ShaderLab·HLSL·머티리얼 사이의 연결.
+셰이더가 맞는지는 내 프로젝트의 Unity 버전, 패키지, 설정에 달려 있습니다. **Shader IntelliSense for Unity**는 연 프로젝트에서 이 셋을 읽고, 쓰는 동안 돕습니다. include를 대신 넣어 주는 자동 완성, 다른 변형까지 확인하는 진단, 머티리얼을 따라가는 키워드.
 
 🚧 *스크린샷: hover, 흐린 코드, 상태 표시줄의 문맥이 보이는 셰이더.*
 
@@ -175,7 +175,7 @@ Unity 셰이더 소스는 눌러 가며 읽을 수 있을 때 배우기 쉽습�
 2. Unity 프로젝트 폴더를 엽니다.
 3. `.shader`, `.hlsl`, `.cginc`, `.compute` 파일을 엽니다.
 
-확장은 프로젝트의 Unity 버전과 그 버전의 설치된 에디터를 찾고, `Packages/packages-lock.json`을 읽어 프로젝트가 쓰는 패키지 파일을 찾습니다. 아무것도 복사하거나 함께 묶지 않고 이미 PC에 있는 파일을 읽습니다. 에디터를 못 찾으면 `unityShader.editorPath`를 설정합니다. `.hlsl`만 모은 폴더처럼 Unity 프로젝트가 아닌 폴더는 단독 모드로 열립니다. Unity 버전을 고르고, 키워드는 Web IDE처럼 프리셋에서 고릅니다.
+확장은 프로젝트의 Unity 버전과 그 버전의 설치된 에디터를 찾고, `Packages/packages-lock.json`을 읽어 프로젝트가 쓰는 패키지 파일을 찾습니다. 아무것도 복사하거나 함께 묶지 않고 이미 PC에 있는 파일을 읽습니다. 에디터를 못 찾으면 `unityShader.editorPath`를 설정합니다.
 
 필요한 것: VS Code 🚧 *최소 버전*, 지원하는 Unity 버전(아래 *지원하는 Unity 버전*).
 
@@ -184,8 +184,7 @@ Unity 셰이더 소스는 눌러 가며 읽을 수 있을 때 배우기 쉽습�
 상태 표시줄에 프로젝트(Unity·URP 버전)와 문맥(호스트 셰이더 › Pass · 플랫폼 · 품질 레벨)이 보입니다. 그 문맥에서 컴파일되지 않는 코드는 흐려지고, 그 hover는 어떤 키워드가 켜는지 알려 줍니다. 흐린 블록 안에서도 그 블록이 컴파일되는 설정으로 자동 완성과 hover가 계속 동작합니다.
 
 - **키워드 뷰**: 프로젝트 설정에서 시작합니다. 키워드를 체크하면 프로젝트를 건드리지 않고 미리 봅니다.
-- **저장할 때 모든 변형 검사**: 다른 변형에서만 나는 오류를 조건과 함께 알립니다. "`_NORMALMAP`일 때만".
-- **변형 보고서**: Pass마다 컴파일되는 변형 수와 그것을 만드는 키워드 그룹.
+- **저장할 때 다른 변형도 검사**: 머티리얼이 쓰는 키워드 조합과 키워드 하나씩의 표본을 검사해, 거기서만 나는 오류를 조건과 함께 알립니다. "`_NORMALMAP`일 때만".
 
 ### 입력하면서 완성
 
@@ -200,32 +199,22 @@ Unity 셰이더 소스는 눌러 가며 읽을 수 있을 때 배우기 쉽습�
 
 - **HLSL**: 모르는 타입, 성분 수가 틀린 생성자, 맞는 오버로드가 없는 호출, 타입에 없는 스위즐, 말없이 잘리는 벡터.
 - **Unity 개발자 습관**: `Vector3` → `float3`, `Mathf.Lerp` → `lerp`, `Time.time` → `_Time.y`, 모두 빠른 수정과 함께.
-- **ShaderLab과 HLSL 함께**: `UnityPerMaterial` 변수가 없는 속성, `shader_feature`가 없는 `[Toggle(_KW)]`, SRP Batcher 호환을 깨는 Pass.
-- **Unity의 실제 오류**: [Unity 브리지](#unity-브리지-선택)가 있으면 Unity의 컴파일 오류가 같은 문제 목록에 들어옵니다.
 
 ### 탐색, 읽기, 보기
 
-- **탐색**: 패키지를 넘나드는 정의로 이동, 참조 찾기, 이름 바꾸기, 호출 계층, 아웃라인, `Ctrl+T` 심볼 찾기, 설명까지 찾는 **심볼 찾기**.
+- **탐색**: 패키지를 넘나드는 정의로 이동, 참조 찾기, 이름 바꾸기, 호출 계층, 아웃라인, `Ctrl+T` 심볼 찾기.
 - **풍부한 hover**: 시그니처, 주석, 주요 심볼의 설명, 지금 설정에서 매크로를 펼친 결과. 인레이 힌트는 `real3` 뒤의 실제 타입과 `#endif`가 닫는 조건을 보여 줍니다.
-- **ShaderLab과 머티리얼**: 속성 hover로 그 속성이 채우는 HLSL 변수를 보고, `UsePass`·`Fallback`에서 그 셰이더로 이동하고, 셰이더를 쓰는 머티리얼을 봅니다.
-- **Unity Shader 사이드바**: 문맥, 키워드, 렌더링 환경, include 계층, 셰이더 라이브러리(프로젝트의 패키지, 읽기 전용).
-- **편집기 탭**: include 그래프(Web IDE의 그래프), 심볼 상세, 변형 보고서, 그리고 컴파일러가 받는 코드를 보여 주는 읽기 전용 문서인 전처리 결과.
+- **ShaderLab과 머티리얼**: `UsePass`·`Fallback`에서 그 셰이더로 이동하고, 셰이더를 쓰는 머티리얼을 봅니다.
+- **Unity Shader 사이드바**: 문맥, 키워드, 렌더링 환경.
 
-🚧 *스크린샷: 사이드바와 include 그래프 탭.*
+🚧 *스크린샷: 사이드바.*
 
-### Unity 브리지 (선택)
+### 첫 출시 뒤
 
-Unity 에디터만 아는 것이 있습니다. 실행 중에 설정한 전역 키워드, 고른 머티리얼의 키워드, 실제 컴파일 오류. 작은 에디터 패키지가 이것을 확장에 보냅니다. Unity에서 **Package Manager → + → Add package from git URL**을 열고 입력합니다.
+다음 순서로 낼 계획입니다.
 
-```
-https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-vX.Y.Z
-```
-
-🚧 *`vscode-vX.Y.Z`는 출시한 태그로 바꾼다. 나중에 OpenUPM에도 올릴 수 있다.*
-
-### 다른 에디터
-
-언어 서버는 독립된 프로그램이고 npm에도 올라가므로 Neovim, Zed, Helix 같은 LSP 에디터에서도 쓸 수 있습니다. 🚧 *패키지 이름과 설정 예는 출시 때.*
+- **두 번째 출시**: 변형 보고서(Pass마다 컴파일되는 변형 수와 그것을 만드는 키워드 그룹), ShaderLab 속성과 HLSL 변수를 맞춰 보는 검사, C# 문자열 속 키워드·속성 이름, Unity 프로젝트가 아닌 폴더를 여는 단독 모드, include 그래프와 셰이더 라이브러리, 설명까지 찾는 심볼 탐색기, Pass의 전처리 결과.
+- **세 번째 출시**: Unity 브리지(실행 중에 설정한 전역 키워드, 고른 머티리얼, 실제 컴파일 오류처럼 Unity 에디터만 아는 것을 보내는 선택 설치 패키지), 팀과 나누는 프리셋, Neovim·Zed·Helix 같은 LSP 에디터에서 쓸 npm 언어 서버.
 
 <details>
 <summary><b>지원하는 Unity 버전</b></summary>
@@ -235,8 +224,6 @@ https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridg
 Unity 6000.7과 그 뒤 버전. 새 Unity 버전이 나오면 재서 더합니다: Unity가 넣는 define과 렌더링 환경이 읽는 URP 설정.
 
 6000.7보다 오래된 버전은 지원하지 않습니다. 프로젝트는 열리지만 Unity 6000.7로 보고 분석합니다.
-
-Unity 브리지가 있으면 내 에디터에서 define을 직접 받습니다.
 
 </details>
 
@@ -250,7 +237,7 @@ Unity 브리지가 있으면 내 에디터에서 define을 직접 받습니다.
 | `unityShader.editorPath` | 자동으로 찾음 | Unity 에디터 설치 위치 |
 | `unityShader.platform` | `auto` | 셰이더를 읽을 그래픽 API와 빌드 타깃. `auto`는 Unity 에디터가 그리는 API |
 | `unityShader.inactiveCode.opacity` | `0.5` | 비활성 코드를 흐리게 하는 정도 |
-| `unityShader.diagnostics.variants` | `onSave` | 모든 변형 검사: `off`, `onSave`, `background` |
+| `unityShader.diagnostics.variants` | `onSave` | 다른 변형 검사: `off`, `onSave`, `background` |
 | `unityShader.diagnostics.unresolved` | `warning` | 선언을 찾지 못한 이름의 심각도 |
 | `unityShader.completion.autoInclude` | `true` | 아직 include하지 않은 심볼을 보여 주고 include를 넣는다 |
 | `unityShader.preview.scope` | `shader` | 키워드 미리보기를 셰이더 파일마다, 또는 프로젝트 전체에 |
@@ -265,10 +252,6 @@ Unity 브리지가 있으면 내 에디터에서 define을 직접 받습니다.
 
 | 명령 | 하는 일 |
 |---|---|
-| Unity Shader: Find Symbol | 모든 심볼을 설명까지 찾는다 |
-| Unity Shader: Show Include Graph | 지금 파일의 include 그래프를 연다 |
-| Unity Shader: Open Preprocessed Output | 지금 문맥에서 컴파일러가 받는 코드를 보여 준다 |
-| Unity Shader: Show Variant Report | 지금 셰이더의 변형과 키워드 그룹 |
 | Unity Shader: Select Pass | 헤더를 분석할 호스트 셰이더와 Pass를 고른다 |
 
 </details>
@@ -281,6 +264,7 @@ Unity 브리지가 있으면 내 에디터에서 define을 직접 받습니다.
 - Shader Graph: **View Generated Shader**로 연 생성 셰이더(Unity가 `Temp/`에 쓴다)만 분석합니다.
 - HDRP 파일은 정의, hover, 자동 완성이 되지만 렌더링 환경 모델은 없습니다.
 - HLSL 포매터는 없습니다.
+- 진단 문구는 한국어, 영어, 중국어(간체)로 나옵니다. 다른 표시 언어에서는 영어로 나옵니다.
 
 </details>
 
@@ -295,8 +279,6 @@ flowchart LR
   E --> S["언어 서버<br/>(libs/language-server)"]
   U["내 Unity 프로젝트<br/>Assets/ + 패키지 캐시"] --> S
   S --> V["🧩 VS Code"]
-  S --> O["Neovim · Zed · Helix"]
-  B["Unity 브리지<br/>(선택)"] -.-> S
 ```
 
 엔진은 브라우저나 Node API를 쓰지 않는 순수 TypeScript입니다. 렉서 → 전처리기(매크로 전개, Unity Pass 규칙, 주입 define) → HLSL·ShaderLab 파서 → 바인더·타입 → 언어 서비스. Web IDE는 대부분의 질문에 미리 만든 색인으로 답하고 나머지는 Web Worker의 엔진이 답합니다. 확장은 같은 엔진을 언어 서버 안에서 내 프로젝트 파일로 돌립니다.
@@ -308,7 +290,7 @@ flowchart LR
 
 <br />
 
-아닙니다. Unity 전처리기와 컴파일러 앞단을 본뜬 모델이라 코드를 읽을 뿐, 셰이더를 컴파일하거나 렌더링하지 않습니다. 전처리 결과는 Unity의 실제 출력과 대조해 검사하고, 확장에서는 Unity 브리지가 Unity의 실제 컴파일 오류를 더합니다.
+아닙니다. Unity 전처리기와 컴파일러 앞단을 본뜬 모델이라 코드를 읽을 뿐, 셰이더를 컴파일하거나 렌더링하지 않습니다. 전처리 결과는 Unity의 실제 출력과 대조해 검사합니다.
 
 </details>
 
@@ -368,11 +350,9 @@ pnpm verify     # 전체 검사, 약 3분
 | 경로 | 내용 |
 |---|---|
 | `libs/engine/` | 분석 엔진(`@clerin/shader-engine`) |
-| `libs/language-server/` | 언어 서버: LSP 어댑터, 스케줄러, 프로젝트 문맥. npm에도 낸다 |
-| `libs/include-graph/` | Web IDE와 확장이 함께 쓰는 include 그래프 |
+| `libs/language-server/` | 언어 서버: LSP 어댑터, 스케줄러, 프로젝트 문맥 |
 | `apps/site/` | Web IDE(`@clerin/shader-site`), Astro + Monaco Editor |
 | `apps/vscode/` | VS Code 확장: 클라이언트, Webview, TextMate 문법, 시험용 프로젝트, 그리고 `docs/`의 개발 계획 |
-| `unity-bridge/` | Unity 에디터 브리지(C#, UPM 패키지) |
 | `tools/` | 셰이더 색인 생성기, 검사, Unity 오라클 도구 |
 | `Packages/` | Web IDE가 보여 주는 Unity 셰이더 소스 |
 | `release/index-v6/` | 사이트 배포가 쓰는 셰이더 색인(`pnpm release:index`로 만든다) |
