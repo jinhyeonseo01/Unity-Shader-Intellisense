@@ -395,7 +395,7 @@ test("choices saved under a name are the shader's base, over which a preview sta
   restored.restore(JSON.parse(JSON.stringify(preview.state())));
   assert.deepEqual(restored.state(), preview.state());
   // A project without URP has a platform to choose and no settings.
-  const form = analyses.environmentForm(project.root, shader)!;
+  const form = (await analyses.environmentForm(project.root, shader))!;
   assert.deepEqual([form.sections, form.platform.applied], [[], shown.platform.id]);
 });
 
@@ -460,7 +460,7 @@ test("the previewed environment replaces single values of the project's, for one
     { key: "settings.ssao", base: true, applied: false, scope: "project" },
   ]);
   assert.deepEqual([shown.changes, shown.platform], [2, { id: "metal-ios", source: "preview" }]);
-  const form = analyses.environmentForm(root, shader)!;
+  const form = (await analyses.environmentForm(root, shader))!;
   const field = (key: string) => form.sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key);
   assert.deepEqual([form.platform, form.quality.scope], [{ key: "platform", base: "d3d12", applied: "metal-ios", scope: "shader" }, null]);
   assert.deepEqual(field("settings.ssao"), { key: "settings.ssao", base: true, applied: false, scope: "project", label: "Screen Space Ambient Occlusion", options: null });

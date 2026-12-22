@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Clerin.ShaderIntelliSense
 {
@@ -36,6 +38,9 @@ namespace Clerin.ShaderIntelliSense
         /// <summary>Differs when the content can differ. Asked at every update, so it must cost nothing.</summary>
         protected abstract int Stamp();
         protected abstract Content Read();
+
+        /// <summary>Differs after each change of the object, by the user or a script, and when it is saved.</summary>
+        protected static int ChangesOf(Object item) => item ? EditorUtility.GetDirtyCount(item) * 2 + (EditorUtility.IsDirty(item) ? 1 : 0) : 0;
 
         /// <summary>Returns whether the file was written. `now`: also while the values may still change.</summary>
         public bool Update(string session, bool now)

@@ -316,5 +316,10 @@
   "{0}, selected in Unity": "{0}, sélectionné dans Unity",
   "Follow the selection in Unity": "Suivre la sélection dans Unity",
   "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "Afficher le shader avec le matériau sélectionné dans Unity, même avant son enregistrement. Choisir un matériau ici y met fin.",
-  "{0}. The material chosen below is used.": "{0}. Le matériau choisi ci-dessous est utilisé."
+  "{0}. The material chosen below is used.": "{0}. Le matériau choisi ci-dessous est utilisé.",
+  "the graphics API Unity draws with now": "l'API graphique avec laquelle Unity dessine actuellement",
+  "Not saved in Unity, the file has {0}": "Non enregistré dans Unity, le fichier contient {0}",
+  "The project's URP has no setting of a name that is known": "L'URP du projet n'a aucun paramètre portant un nom connu",
+  "The values are those Unity has now, saved or not.": "Les valeurs sont celles que Unity a actuellement, enregistrées ou non.",
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} n'est pas encore mesuré : les règles de {0} {2} sont utilisées."
 }

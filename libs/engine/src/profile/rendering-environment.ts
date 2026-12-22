@@ -158,6 +158,9 @@ export function resolveDecalTechnique(
   return automaticDbuffer ? "dbuffer" : nonDbuffer;
 }
 
+/** The minor versions of URP these rules were measured with. */
+export const URP_RULE_VERSIONS: readonly string[] = ["17.7"];
+
 /** URP global keywords for one pass of a frame in this environment. */
 export function resolveRenderingKeywords(
   environment: RenderingEnvironment,

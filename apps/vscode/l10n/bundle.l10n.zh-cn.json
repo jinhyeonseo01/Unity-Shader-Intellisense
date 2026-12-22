@@ -316,5 +316,10 @@
   "{0}, selected in Unity": "{0}，在 Unity 中选择",
   "Follow the selection in Unity": "跟随 Unity 中的选择",
   "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "使用在 Unity 中选择的材质显示着色器，保存前的更改也会反映。在此处选择材质会结束跟随。",
-  "{0}. The material chosen below is used.": "{0}。将使用下方选择的材质。"
+  "{0}. The material chosen below is used.": "{0}。将使用下方选择的材质。",
+  "the graphics API Unity draws with now": "Unity 当前绘制所用的图形 API",
+  "Not saved in Unity, the file has {0}": "在 Unity 中未保存，文件中的值为 {0}",
+  "The project's URP has no setting of a name that is known": "项目的 URP 中没有已知名称的设置",
+  "The values are those Unity has now, saved or not.": "这些是 Unity 当前的值，无论是否已保存。",
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} 尚未测量：使用 {0} {2} 的规则。"
 }

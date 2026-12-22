@@ -6,6 +6,7 @@
 // Plain English lines, like a log.
 import { formatMessage } from "@clerin/shader-engine/text/message";
 import type { ProjectPlatform, ProjectRendering, UnityProject } from "../protocol";
+import { unmeasuredVersions } from "../project/urp-source";
 import type { ProjectAnalyses } from "../project/project-analyses";
 
 export async function debugDump(analyses: ProjectAnalyses, projects: UnityProject[], uri: string): Promise<string> {
@@ -15,14 +16,16 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
     lines.push("No Unity project holds this document.", `Projects (${projects.length}):`, ...projects.map((project) => `  ${project.root}`));
     return lines.join("\n");
   }
-  const { project, files, service, fileId, profile } = context;
+  const { project, profiles, files, service, fileId, profile } = context;
   lines.push(
     `${project.standalone ? "Folder outside a Unity project" : "Project"}: ${project.root}`,
     `  Editor: ${project.editorVersion ?? "no version"} at ${project.editorPath ?? "no install found"}`,
     `  Packages: ${project.packages === null ? "no readable packages-lock.json" : project.packages.length}`,
     ...(project.packages ?? []).map((unityPackage) =>
       `    ${unityPackage.name} ${unityPackage.version} (${unityPackage.source}${unityPackage.readOnly ? ", read-only" : ""}): ${unityPackage.path ?? "not on disk"}`),
-    ...renderingLines(project.rendering),
+    ...unmeasuredVersions(project).map(({ product, version, used }) => `  Not measured: ${product} ${version}; the rules of ${used} are used`),
+    `  Unity package: ${profiles.connection}`,
+    ...renderingLines(profiles.rendering),
     "",
     `File id: ${fileId}`,
     `Host: ${profile.host ? `${profile.host.shader}, SubShader ${profile.host.pass?.subShader ?? "auto"} pass ${profile.host.pass?.pass ?? "auto"}` : "none"}`,
@@ -42,6 +45,7 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
 
 const PLATFORM_SOURCES: Record<ProjectPlatform["source"], string> = {
   "setting": "unityShader.platform",
+  "unity": "the graphics API the open editor draws with",
   "player-settings": "the editor's graphics API in Player settings",
   "editor-default": "the graphics API the editor picks itself",
   "preview": "previewed",

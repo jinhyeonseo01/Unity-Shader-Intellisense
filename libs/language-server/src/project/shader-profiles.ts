@@ -5,12 +5,13 @@ import { layeredKeywords, type KeywordLayers } from "@clerin/shader-engine/profi
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { RenderingEnvironment } from "@clerin/shader-engine/profile/rendering-environment";
 import type {
-  DroppedMaterial, EnvironmentChange, EnvironmentItem, MaterialContext, MaterialSlot, ProjectMaterialResult, ProjectPlatform, UnityProject,
+  DroppedMaterial, EnvironmentChange, EnvironmentItem, MaterialContext, MaterialSlot, ProjectMaterialResult, ProjectPlatform, ProjectRendering, UnityConnection,
+  UnityProject,
 } from "../protocol";
 import { materialPresets, newMaterial, presetMaterial, type MaterialDefaults } from "./material-defaults";
 import { environmentItems, type FoundMaterial, type PreviewStore } from "./preview-store";
 import { projectKeywords } from "./project-keywords";
-import { environmentTokens, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
+import { environmentTokens, readProjectRendering, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
 import { presetLevel } from "./standalone-folder";
 import type { SelectedMaterial, UnityBridge } from "./unity-bridge";
 
@@ -24,7 +25,7 @@ export type AppliedEnvironment = {
 };
 
 /** What the project's Unity editor tells. */
-export type UnityState = Pick<UnityBridge, "selectedMaterials">;
+export type UnityState = Pick<UnityBridge, "state" | "environment" | "selectedMaterials">;
 
 /** Finds a material in the project's current index; null while no index can answer. */
 export type FindMaterial = (guid: string, fileId: string) => Promise<ProjectMaterialResult | null>;
@@ -44,12 +45,16 @@ export class ShaderProfiles {
   private readonly read: (shader: string) => string | null;
   // By shader, until its file changes.
   private readonly newMaterials = new Map<string, MaterialDefaults>();
+  private readonly platform: NodeJS.Platform;
   private readonly unity: UnityState | undefined;
+  // Made when first asked for, and again when Unity tells of other settings.
+  private inUnity: { rendering: ProjectRendering; saved: RenderingEnvironment | null } | undefined;
   // By shader that follows Unity's selection, what it last was given.
   private followed = new Map<string, string>();
 
   /** `read`: the text of a shader now. */
-  constructor(project: UnityProject, preview: PreviewStore, read: (shader: string) => string | null, unity?: UnityState) {
+  constructor(project: UnityProject, preview: PreviewStore, read: (shader: string) => string | null, platform: NodeJS.Platform, unity?: UnityState) {
+    this.platform = platform;
     this.unity = unity;
     this.project = project;
     this.preview = preview;
@@ -59,6 +64,68 @@ export class ShaderProfiles {
   /** The text of a file changed. */
   fileChanged(fileId: string): void {
     this.newMaterials.delete(fileId);
+  }
+
+  /**
+   * The project's rendering as its Unity editor has it now, or as the files
+   * say while none is connected. The index keeps to the files.
+   */
+  get rendering(): ProjectRendering {
+    return this.now().rendering;
+  }
+
+  /** Whether an editor tells the values, which can differ from the files. */
+  get connected(): boolean {
+    return this.rendering !== this.project.rendering;
+  }
+
+  get connection(): UnityConnection["state"] {
+    return this.unity?.state(this.project.root) ?? "absent";
+  }
+
+  /** The value of a setting in the files, where the editor has another that is not saved; else undefined. By `EnvironmentItem.key`. */
+  savedValue(key: string): string | number | boolean | undefined {
+    const { rendering, saved } = this.now();
+    const [now, before] = [environmentValue(rendering.environment, key), environmentValue(saved, key)];
+    return now === null || before === null || now === before ? undefined : before;
+  }
+
+  /** Unity's editor told again of itself. Returns whether its settings are others than before. */
+  editorChanged(): boolean {
+    const told = () => {
+      const { rendering: { files, ...rendering }, saved } = this.now();
+      return JSON.stringify([this.connected, rendering, saved ?? rendering.environment]);
+    };
+    const before = told();
+    this.inUnity = undefined;
+    this.levels.clear();
+    this.environments.clear();
+    return told() !== before;
+  }
+
+  private now(): NonNullable<ShaderProfiles["inUnity"]> {
+    return this.inUnity ??= this.readNow();
+  }
+
+  private readNow(): NonNullable<ShaderProfiles["inUnity"]> {
+    const { root, packages, rendering: inFiles } = this.project;
+    const told = this.unity?.environment(root);
+    if (!told) return { rendering: inFiles, saved: null };
+    const setting = inFiles.platform.source === "setting" ? inFiles.platform.id : "auto";
+    const rendering = readProjectRendering(root, packages, { setting, os: this.platform }, told);
+    this.follow(rendering.files);
+    if (!told.assets.length || rendering.source !== "project") return { rendering, saved: null };
+    try {
+      return { rendering, saved: readQualityLevel(root, rendering.quality).environment };
+    } catch {
+      return { rendering, saved: null };
+    }
+  }
+
+  /** A change to these files changes the project too. */
+  private follow(files: readonly string[]): void {
+    const { rendering } = this.project;
+    rendering.files.push(...files.filter((file) => !rendering.files.includes(file)));
   }
 
   /** The environment of a shader, or with null the one the whole project has. */
@@ -183,7 +250,7 @@ export class ShaderProfiles {
   }
 
   private apply(shader: string | null): AppliedEnvironment {
-    const { rendering } = this.project;
+    const { rendering } = this;
     const previewed = this.preview.project(this.project.root);
     const own = (shader !== null && previewed.shaders[shader]?.environment) || undefined;
     const change: EnvironmentChange = fromBoth(previewed.environment, own);
@@ -199,8 +266,7 @@ export class ShaderProfiles {
     const baseValue = (key: string) => {
       if (key === "platform") return rendering.platform.id;
       if (key === "quality") return editorLevel;
-      const [group, name] = key.split(".") as ["settings" | "scene", string];
-      return (base.environment?.[group] as Record<string, string | number | boolean> | undefined)?.[name] ?? null;
+      return environmentValue(base.environment, key);
     };
     const ownItems = environmentItems(own);
     const items = [...environmentItems(change)].flatMap(([key, applied]): EnvironmentItem[] => {
@@ -213,16 +279,16 @@ export class ShaderProfiles {
 
   /** The environment of a quality level; null when its files cannot be read. */
   level(name: string): QualityLevelEnvironment | null {
-    const { root, rendering } = this.project;
+    const { root } = this.project;
+    const { rendering } = this;
     const index = rendering.qualityLevels.indexOf(name);
     if (index < 0) return null;
     if (index === rendering.quality && rendering.source !== "preset") return rendering;
     if (this.project.standalone) return presetLevel(name);
     if (!this.levels.has(index)) {
       try {
-        const { files, ...level } = readQualityLevel(root, index);
-        // A change to these files changes the project too.
-        rendering.files.push(...files.filter((file) => !rendering.files.includes(file)));
+        const { files, ...level } = readQualityLevel(root, index, this.unity?.environment(root));
+        this.follow(files);
         this.levels.set(index, level);
       } catch {
         this.levels.set(index, null);
@@ -233,6 +299,12 @@ export class ShaderProfiles {
 }
 
 const NEW_MATERIAL: MaterialSlot = { kind: "new" };
+
+/** `key`: `settings.<name>` or `scene.<name>`. */
+function environmentValue(environment: RenderingEnvironment | null, key: string): string | number | boolean | null {
+  const [group, name] = key.split(".") as ["settings" | "scene", string];
+  return (environment?.[group] as Record<string, string | number | boolean> | undefined)?.[name] ?? null;
+}
 
 function fromBoth(project: EnvironmentChange | undefined, shader: EnvironmentChange | undefined): EnvironmentChange {
   return { ...project, ...shader, settings: { ...project?.settings, ...shader?.settings }, scene: { ...project?.scene, ...shader?.scene } };

@@ -155,7 +155,7 @@ const unity = new UnityBridge(process.platform, {
     void currentAnalyses().then((built) => {
       if (files.includes("compile-messages")) placeUnityMessages(built, projectRoot);
       const following = built.selectionChanged(projectRoot);
-      if (files.includes("editor")) preview.unityChanged(projectRoot, null);
+      if (files.includes("editor") && built.editorChanged(projectRoot)) preview.unityChanged(projectRoot, null);
       else for (const shader of following) preview.unityChanged(projectRoot, shader);
     }, () => undefined);
   },

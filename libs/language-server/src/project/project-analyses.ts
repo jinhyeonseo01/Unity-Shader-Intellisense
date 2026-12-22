@@ -112,7 +112,7 @@ export class ProjectAnalyses<T = unknown> {
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
       const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, projectCacheBytes);
-      const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader), unity);
+      const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader), platform, unity);
       return { project, files, service, profiles, shaders: new Set<string>(), assets: new Map<string, string>() };
     });
   }
@@ -538,6 +538,11 @@ export class ProjectAnalyses<T = unknown> {
     return reach.file === null || located.fileId === reach.file || (isShader(reach.file) && canUseHost(located.fileId));
   }
 
+  /** Whether the settings Unity's editor tells are others than before. */
+  editorChanged(root: string): boolean {
+    return this.projectAtRoot(root)?.profiles.editorChanged() ?? false;
+  }
+
   /** The shaders whose material is another since the selection in the project's Unity editor changed. */
   selectionChanged(root: string): string[] {
     return this.projectAtRoot(root)?.profiles.selectionChanged() ?? [];
@@ -557,7 +562,7 @@ export class ProjectAnalyses<T = unknown> {
     return project ? await project.profiles.findMaterial(shader, slot, this.finder(project)) || null : null;
   }
 
-  environmentForm(root: string, shader: string | null): EnvironmentForm | null {
+  async environmentForm(root: string, shader: string | null): Promise<EnvironmentForm | null> {
     const project = this.projectAtRoot(root);
     return project ? environmentForm(project.project, project.profiles, shader, this.preview.revision) : null;
   }

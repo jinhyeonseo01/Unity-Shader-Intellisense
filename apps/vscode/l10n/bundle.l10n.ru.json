@@ -316,5 +316,10 @@
   "{0}, selected in Unity": "{0}, выбран в Unity",
   "Follow the selection in Unity": "Следовать выбору в Unity",
   "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "Показывать шейдер с материалом, выбранным в Unity, даже до его сохранения. Выбор материала здесь отключает это.",
-  "{0}. The material chosen below is used.": "{0}. Используется материал, выбранный ниже."
+  "{0}. The material chosen below is used.": "{0}. Используется материал, выбранный ниже.",
+  "the graphics API Unity draws with now": "графический API, которым Unity рисует сейчас",
+  "Not saved in Unity, the file has {0}": "Не сохранено в Unity, в файле: {0}",
+  "The project's URP has no setting of a name that is known": "В URP проекта нет настройки с известным именем",
+  "The values are those Unity has now, saved or not.": "Это текущие значения Unity, сохранённые или нет.",
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} ещё не измерен: используются правила {0} {2}."
 }

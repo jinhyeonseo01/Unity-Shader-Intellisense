@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BRIDGE_PACKAGE, UnityBridge } from "../../libs/language-server/src/project/unity-bridge.ts";
+import { readProjectRendering, readQualityLevel } from "../../libs/language-server/src/project/rendering-settings.ts";
 import { createProject, unityExecutable, UnitySession, until } from "./unity-session.mjs";
 
 const unity = unityExecutable();
@@ -47,6 +48,7 @@ try {
   await checkOpening();
   await checkCompileMessages();
   await checkSelection();
+  await checkEnvironment();
   await checkSession();
 } finally {
   await session.quit();
@@ -185,6 +187,48 @@ async function checkSelection() {
   await arrives("several selected materials are told", () => selected()?.map(([asset]) => asset), ["Assets/Lit.mat", "Assets/Other.mat"]);
   await session.step("Select", "Assets/Settings");
   await arrives("no material is told", selected, []);
+}
+
+async function checkEnvironment() {
+  const urp = [{ name: "com.unity.render-pipelines.universal" }];
+  const read = (unity) => readProjectRendering(project, urp, { setting: "auto", os: process.platform }, unity);
+  const now = () => read(bridge.environment(project));
+  const pc = "Assets/Settings/PC_RPAsset.asset";
+  const { qualityLevels, quality } = read(null);
+  await session.step("SetQuality", `${quality}`);
+  await session.step("Save");
+  await arrives("saved settings are left to the files", () => bridge.environment(project)?.assets.map(({ path: file }) => file), []);
+  check("the editor tells its graphics API", now().platform.source, "unity");
+
+  // What Unity has in memory must read as its files do.
+  for (const [level, name] of qualityLevels.entries()) {
+    await session.step("SetQuality", `${level}|touch`);
+    await until(() => bridge.environment(project)?.quality === level && bridge.environment(project).assets.length > 1);
+    const { settings, pipelineAsset, assets } = { settings: now().environment, pipelineAsset: now().pipelineAsset, assets: bridge.environment(project).assets };
+    const files = readQualityLevel(project, level);
+    check(`the level ${name} reads the same from memory (${assets.length} files)`, [settings, pipelineAsset, now().notice], [files.environment, files.pipelineAsset, null]);
+  }
+  await session.step("SetQuality", `${quality}`);
+  await session.step("Save");
+  // Unity can keep its quality settings marked as changed after a new level, with the values of the file.
+  await arrives("saving ends it", () => bridge.environment(project)?.assets.map(({ path: file }) => file).filter((file) => file !== "ProjectSettings/QualitySettings.asset"), []);
+
+  const text = fs.readFileSync(path.join(project, pc), "utf8");
+  const setting = (name) => () => now().environment?.settings[name];
+  const before = setting("softShadows")();
+  await session.step("SetSetting", `${pc}|m_SoftShadowsSupported|${before ? 0 : 1}`);
+  await arrives("a setting that is not saved is told", setting("softShadows"), !before);
+  check("the asset's file is as it was", fs.readFileSync(path.join(project, pc), "utf8"), text);
+  await session.step("UndoLast");
+  await arrives("undoing it is told", setting("softShadows"), before);
+  await session.step("SetSetting", "Assets/Settings/PC_Renderer.asset|m_RenderingMode|1");
+  await arrives("a setting of the renderer is told", setting("renderingPath"), "deferred");
+  await session.step("SetSetting", "Assets/Settings/PC_Renderer.asset|m_Active|0");
+  await arrives("a renderer feature that is turned off is told", setting("ssao"), false);
+  await session.step("Save");
+  await arrives("saved values stay", () => [bridge.environment(project)?.assets.some(({ path: file }) => file.startsWith("Assets/")), setting("renderingPath")(), setting("ssao")()], [false, "deferred", false]);
+  await session.step("SetQuality", "0");
+  await arrives("another quality level is told", () => qualityLevels[now().quality], qualityLevels[0]);
 }
 
 async function checkSession() {

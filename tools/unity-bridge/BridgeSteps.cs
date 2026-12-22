@@ -92,6 +92,35 @@ public static class BridgeSteps
         return "";
     }
 
+    /// <summary>"path|property|value": what the inspector of a settings asset does. The object is the one of the file that has the property.</summary>
+    public static string SetSetting(string argument)
+    {
+        var parts = argument.Split('|');
+        foreach (var item in AssetDatabase.LoadAllAssetsAtPath(parts[0]))
+        {
+            using var serialized = new SerializedObject(item);
+            var property = serialized.FindProperty(parts[1]);
+            if (property == null) continue;
+            Undo.IncrementCurrentGroup();
+            if (property.propertyType == SerializedPropertyType.Boolean) property.boolValue = parts[2] == "1";
+            else property.intValue = int.Parse(parts[2]);
+            serialized.ApplyModifiedProperties();
+            return "";
+        }
+        throw new System.Exception($"{parts[0]} has no {parts[1]}");
+    }
+
+    /// <summary>The level by its index. "|touch" marks every settings file as changed, which has Unity's word for all of them told.</summary>
+    public static string SetQuality(string argument)
+    {
+        var parts = argument.Split('|');
+        QualitySettings.SetQualityLevel(int.Parse(parts[0]), true);
+        if (parts.Length > 1)
+            foreach (var path in AssetDatabase.FindAssets("", new[] { "Assets/Settings" }).Select(AssetDatabase.GUIDToAssetPath).Append("ProjectSettings/QualitySettings.asset").Append("ProjectSettings/GraphicsSettings.asset"))
+                foreach (var item in AssetDatabase.LoadAllAssetsAtPath(path)) if (item) EditorUtility.SetDirty(item);
+        return "";
+    }
+
     public static string UndoLast() { Undo.PerformUndo(); return ""; }
     public static string Save() { AssetDatabase.SaveAssets(); return ""; }
 

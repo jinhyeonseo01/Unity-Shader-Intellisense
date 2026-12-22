@@ -4,6 +4,8 @@
 // block maps, block lists (Unity writes a list at its key's indentation),
 // flow maps and lists that Unity may wrap onto more lines, and scalars, kept
 // as strings for the reader to convert.
+import { isRecord } from "./files";
+
 export type YamlValue = string | YamlValue[] | YamlMap;
 export type YamlMap = { [key: string]: YamlValue };
 
@@ -37,6 +39,35 @@ export function parseUnityYaml(text: string): UnityObject[] | null {
   }
   close();
   return objects;
+}
+
+/** An object of a Unity file from the JSON of EditorJsonUtility, with the values as the file would have them; null for other text. */
+export function parseUnityJson(fileId: string, script: string, json: string): UnityObject | null {
+  let read: unknown;
+  try {
+    // A file ID can exceed JavaScript's safe integer range.
+    read = JSON.parse(json.replace(/"fileID":(-?\d+)/g, '"fileID":"$1"'));
+  } catch {
+    return null;
+  }
+  const [entry] = isRecord(read) ? Object.entries(read) : [];
+  const fields = entry && yamlValue(entry[1]);
+  if (!isMap(fields)) return null;
+  // The JSON leaves the class number out, which nothing here needs.
+  return { classId: 0, fileId, className: entry[0], fields: script ? { ...fields, m_Script: { fileID: "11500000", guid: script, type: "3" } } : fields };
+}
+
+function yamlValue(value: unknown): YamlValue {
+  if (typeof value === "boolean") return value ? "1" : "0";
+  if (Array.isArray(value)) {
+    const pairs = value.filter((item) => isRecord(item) && "first" in item && "second" in item) as { first: unknown; second: unknown }[];
+    return pairs.length && pairs.length === value.length
+      ? Object.fromEntries(pairs.map(({ first, second }) => [String(first), yamlValue(second)])) : value.map(yamlValue);
+  }
+  if (!isRecord(value)) return String(value ?? "");
+  // A reference to nothing.
+  if (value.instanceID === 0) return { fileID: "0" };
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, yamlValue(item)]));
 }
 
 export const isMap = (value: YamlValue | undefined): value is YamlMap => typeof value === "object" && !Array.isArray(value);

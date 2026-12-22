@@ -8,7 +8,7 @@ import type { UnityConnection, UnityPackage } from "../src/protocol";
 import { testProject, writeFile } from "./fixture-tree";
 
 const PACKAGE: UnityPackage = { name: BRIDGE_PACKAGE, version: "0.0.1", source: "git", path: null, readOnly: true };
-const EDITOR = { format: 1, session: "one", bridge: "0.0.1", unity: "6000.7.1f1", process: 42 };
+const EDITOR = { format: 1, session: "one", bridge: "0.0.1", unity: "6000.7.1f1", process: 42, graphicsApi: 18, quality: 0, assets: [] };
 
 function bridged(t: TestContext, packages = [PACKAGE]) {
   const project = testProject(t, {}, packages);

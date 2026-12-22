@@ -10,7 +10,7 @@ import { openShader, projectOf, rowOf, SHADER_ID, setValue, sidebar, tabOf, wait
 const root = () => workspaceFolder().uri.fsPath;
 const stateFile = (name: string) => projectFile("Library", "ShaderIntelliSense", `${name}.json`);
 const SESSION = { format: 1, session: "e2e" };
-const EDITOR = { ...SESSION, bridge: "0.0.1", unity: "6000.7.1f1", process: process.pid };
+const EDITOR = { ...SESSION, bridge: "0.0.1", unity: "6000.7.1f1", process: process.pid, graphicsApi: 21, quality: 0, assets: [] };
 const tell = (name: string, content: object) => writeText(stateFile(name), JSON.stringify(content));
 
 async function setInstalled(installed: boolean): Promise<void> {
@@ -70,6 +70,23 @@ test("a shader that follows Unity's selection is shown with the selected materia
   await waitForSidebar(notice(/Not connected to Unity\. The material chosen below is used/), "the earlier choice is back");
   await setValue("follow", false);
   await waitForSidebar((shown) => !notice(/Follow the selection in Unity/)(shown), "a project without the package has no selection to follow");
+});
+
+test("the environment is the one Unity has, also before it is saved", async () => {
+  await withUnity(async () => {
+    const values = /The values are those Unity has now/;
+    const shown = await waitForSidebar((now) => values.test(now.shader.html), "the values come from Unity");
+    // The number is Vulkan's, which each desktop editor but the one of macOS can draw with.
+    if (process.platform !== "darwin") assert.match(shown.shader.html, /<option value="vulkan-(?:windows|linux)" selected/);
+    const quality = { m_CurrentQuality: 0, m_QualitySettings: [{ name: "Only in memory", customRenderPipeline: { instanceID: 0 } }] };
+    const before = Date.now();
+    await tell("editor", { ...EDITOR, assets: [{
+      path: "ProjectSettings/QualitySettings.asset", guid: "", objects: [{ fileId: "1", script: "", data: JSON.stringify({ QualitySettings: quality }) }],
+    }] });
+    await waitForSidebar((now) => /Only in memory/.test(now.shader.html), "a level that is not saved is listed");
+    assert.ok(Date.now() - before < 1_000, `it took ${Date.now() - before} ms`);
+  });
+  await waitForSidebar((now) => !/Only in memory|The values are those Unity has now/.test(now.shader.html), "the values of the files are back");
 });
 
 test("errors of Unity's compiler are shown in their file, open or not, until it changes", async () => {

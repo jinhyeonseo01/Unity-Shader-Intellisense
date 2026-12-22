@@ -15,7 +15,7 @@ function following(t: TestContext) {
   const project = testProject(t, {});
   const preview = new PreviewStore(process.platform);
   const unity: { selected: SelectedMaterial[] | null } = { selected: [] };
-  const profiles = new ShaderProfiles(project, preview, () => "", { selectedMaterials: () => unity.selected });
+  const profiles = new ShaderProfiles(project, preview, () => "", process.platform, { state: () => "connected", environment: () => null, selectedMaterials: () => unity.selected });
   type Shader = Extract<PreviewChange, { shader: string }>;
   const change = (given: Shader extends infer C ? C extends Shader ? Omit<C, "projectRoot" | "shader"> : never : never) =>
     preview.apply({ ...given, projectRoot: project.root, shader: SHADER } as PreviewChange);

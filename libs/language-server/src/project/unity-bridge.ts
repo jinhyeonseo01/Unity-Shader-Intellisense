@@ -7,7 +7,7 @@ import path from "node:path";
 import type { UnityConnection, UnityProject } from "../protocol";
 import { isRecord } from "./files";
 import { pathKey } from "./path-key";
-import { isUnityFileId, unityGuid } from "./unity-yaml";
+import { isUnityFileId, parseUnityJson, unityGuid, type UnityObject } from "./unity-yaml";
 
 export const BRIDGE_PACKAGE = "com.clerin.shader-intellisense";
 /** As in the package's StateFile.cs. */
@@ -17,6 +17,14 @@ const FILES = ["editor", "selection", "compile-messages"] as const;
 export type BridgeFile = (typeof FILES)[number];
 
 export type UnityEditor = { session: string; bridge: string; unity: string; process: number };
+
+/**
+ * What the editor renders with. `graphicsApi`: the number of its
+ * GraphicsDeviceType. `quality`: the level it uses, by index. `assets`: the
+ * settings files with changes that are not saved, with all their objects as
+ * the editor has them.
+ */
+export type UnityEnvironment = { graphicsApi: number; quality: number; assets: { path: string; guid: string; objects: UnityObject[] }[] };
 
 /** `shader`, `file`: assets, but for a file outside the project's, which has only its name. `line`: from 1, or 0 for none. */
 export type CompileMessage = { shader: string; file: string; line: number; severity: "Error" | "Warning"; message: string; details: string; platforms: string[] };
@@ -85,6 +93,18 @@ function selectionOf(content: Record<string, unknown>): SelectedMaterial[] {
   });
 }
 
+function environmentOf({ graphicsApi, quality, assets }: Record<string, unknown>): UnityEnvironment | null {
+  if (typeof graphicsApi !== "number" || typeof quality !== "number") return null;
+  return {
+    graphicsApi, quality,
+    assets: recordsIn(assets).flatMap(({ path: file, guid, objects }) => (typeof file !== "string" || typeof guid !== "string" ? [] : [{
+      path: file, guid,
+      objects: recordsIn(objects).flatMap(({ fileId, script, data }) =>
+        (isUnityFileId(fileId) && typeof script === "string" && typeof data === "string" ? parseUnityJson(fileId, script, data) ?? [] : [])),
+    }])),
+  };
+}
+
 export class UnityBridge {
   private readonly platform: NodeJS.Platform;
   private readonly host: BridgeHost;
@@ -130,6 +150,12 @@ export class UnityBridge {
   /** Null unless the editor is connected. */
   editor(root: string): UnityEditor | null {
     return this.projects.get(pathKey(root, this.platform))?.editor ?? null;
+  }
+
+  /** Null while no editor is connected. */
+  environment(root: string): UnityEnvironment | null {
+    const content = this.content(root, "editor");
+    return content && environmentOf(content);
   }
 
   /** The materials of what is selected in Unity; null while no editor is connected or it has not told. */

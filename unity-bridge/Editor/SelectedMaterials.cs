@@ -49,7 +49,7 @@ namespace Clerin.ShaderIntelliSense
         protected override int Stamp()
         {
             var stamp = changes;
-            foreach (var item in followed) stamp = stamp * 31 + (item ? EditorUtility.GetDirtyCount(item) * 2 + (EditorUtility.IsDirty(item) ? 1 : 0) : 0);
+            foreach (var item in followed) stamp = stamp * 31 + ChangesOf(item);
             return stamp;
         }
 

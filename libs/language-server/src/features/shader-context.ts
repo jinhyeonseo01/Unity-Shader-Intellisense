@@ -7,6 +7,7 @@ import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
+import { unmeasuredVersions } from "../project/urp-source";
 import type { ShaderContext } from "../protocol";
 import { groupContext, previewOwner } from "./keywords";
 
@@ -56,6 +57,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
       editorFound: project.editorPath !== null,
       urpVersion: project.packages?.find((unityPackage) => unityPackage.name === URP_PACKAGE)?.version ?? null,
       standalone: project.standalone !== undefined,
+      unmeasured: unmeasuredVersions(project),
     },
     shader,
     pass,
@@ -69,10 +71,11 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     ...(cursorKeywords?.length ? { cursorKeywords } : {}),
     platform: environment.platform,
     rendering: {
-      source: project.rendering.source,
+      source: profiles.rendering.source,
       quality: environment.quality,
       pipelineAsset: environment.pipelineAsset,
-      notice: project.rendering.notice,
+      notice: profiles.rendering.notice,
+      connected: profiles.connected,
     },
   };
 }

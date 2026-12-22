@@ -10,7 +10,7 @@ export const projectName = (root: string) => path.basename(root);
 export const urpVersion = (packages: UnityProject["packages"]) => packages?.find(({ name }) => name === "com.unity.render-pipelines.universal")?.version ?? null;
 
 /** `Unity 6000.7.1f1 · URP 17.7.0`: what a project, or a folder outside one, is analyzed with. */
-export function versionsText({ editorVersion, urpVersion, standalone }: ShaderContext["project"]): string {
+export function versionsText({ editorVersion, urpVersion, standalone }: Omit<ShaderContext["project"], "unmeasured">): string {
   const versions = [editorVersion && `Unity ${editorVersion}`, urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
   return versions || (standalone ? l10n.t("without Unity's packages") : "Unity");
 }
@@ -86,6 +86,7 @@ export function materialOrigin({ slot, status, origin, path: file, follow, unsav
 export function platformSource({ platform }: ShaderContext): string {
   switch (platform.source) {
     case "setting": return l10n.t("set in unityShader.platform");
+    case "unity": return l10n.t("the graphics API Unity draws with now");
     case "player-settings": return l10n.t("the editor's graphics API in the project's Player settings");
     case "editor-default": return l10n.t("the graphics API the editor picks itself (Auto Graphics API)");
     case "preview": return l10n.t("previewed");

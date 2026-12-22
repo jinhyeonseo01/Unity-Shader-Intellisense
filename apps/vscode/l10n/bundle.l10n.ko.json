@@ -316,5 +316,10 @@
   "{0}, selected in Unity": "{0}, Unity에서 선택",
   "Follow the selection in Unity": "Unity 선택 따라가기",
   "Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it.": "Unity에서 선택한 머티리얼로 셰이더를 봅니다. 저장하기 전의 변경도 반영합니다. 여기서 머티리얼을 고르면 따라가기가 꺼집니다.",
-  "{0}. The material chosen below is used.": "{0}. 아래에서 고른 머티리얼을 씁니다."
+  "{0}. The material chosen below is used.": "{0}. 아래에서 고른 머티리얼을 씁니다.",
+  "the graphics API Unity draws with now": "Unity가 지금 그리는 그래픽 API",
+  "Not saved in Unity, the file has {0}": "Unity에서 저장하지 않음, 파일의 값은 {0}",
+  "The project's URP has no setting of a name that is known": "프로젝트의 URP에 알려진 이름의 설정이 없음",
+  "The values are those Unity has now, saved or not.": "저장 여부와 관계없이 Unity가 지금 쓰는 값입니다.",
+  "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1}은(는) 아직 측정하지 않아 {0} {2}의 규칙으로 계산합니다."
 }

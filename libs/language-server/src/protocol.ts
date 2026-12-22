@@ -128,6 +128,8 @@ export type ShaderContext = {
     urpVersion: string | null;
     /** Whether it is a folder outside a Unity project (`StandaloneFolder`). */
     standalone: boolean;
+    /** The versions whose rules from settings to keywords were not measured. */
+    unmeasured: UnmeasuredVersion[];
   };
   /**
    * The program the document is analyzed in, as a file id: the document
@@ -165,8 +167,13 @@ export type ShaderContext = {
     quality: string | null;
     pipelineAsset: string | null;
     notice: RenderingNotice | null;
+    /** Whether the project's Unity editor tells the values, also those that are not saved. */
+    connected: boolean;
   };
 };
+
+/** `version`: the project's, `used`: the measured one whose rules it gets, both as a minor version. */
+export type UnmeasuredVersion = { product: "Unity" | "URP"; version: string; used: string };
 
 export type KeywordGroupContext = KeywordGroupValue & {
   directive: string;
@@ -337,12 +344,16 @@ export type EnvironmentForm = {
 export type QualityLevel = { name: string; summary: QualitySummary | null };
 /** `renderingPath`: Unity's label. `shadowCascades`: 0 when the main light casts no shadows. */
 export type QualitySummary = { renderingPath: string; shadowCascades: number; softShadows: boolean; ssao: boolean };
-/** The value without the preview and with it; `scope` is where it is previewed, null where it is not. */
-export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null };
+/**
+ * The value without the preview and with it; `scope` is where it is previewed,
+ * null where it is not. `saved`: the one in the project's files, where Unity
+ * has another that is not saved.
+ */
+export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null; saved?: string | number | boolean };
 /** Titles and labels are Unity's. Those of the scene assumptions, which Unity has no name for, are null: the client names them by `id` and `key`. */
 export type EnvironmentFormSection = { id: string; title: string | null; fields: EnvironmentFormField[] };
-/** `options`: value and label of each choice; null for a switch. */
-export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null };
+/** `options`: value and label of each choice; null for a switch. `unknown`: the project's URP does not have the setting or its keywords under the names that are read. */
+export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: true };
 
 /** Request: the passes that include a header, for the user to pick its host. Empty for a file that is not hosted. */
 export const HOST_CHOICES_REQUEST = "unityShader/hostChoices";
@@ -702,12 +713,13 @@ export type ProjectPlatform = {
   /** The engine's platform id: a graphics API and a build target, such as d3d12 or metal-macos. */
   id: string;
   /**
-   * setting: `unityShader.platform` names it. player-settings: the first
+   * setting: `unityShader.platform` names it. unity: the project's running
+   * editor draws with it. player-settings: the first
    * graphics API of the editor's OS in the project's Player settings, with
    * Auto Graphics API off. editor-default: the API the editor picks itself,
    * by its version and OS. preview: the user previews it.
    */
-  source: "setting" | "player-settings" | "editor-default" | "preview";
+  source: "setting" | "unity" | "player-settings" | "editor-default" | "preview";
 };
 
 /** Why a project's URP settings could not be read. */

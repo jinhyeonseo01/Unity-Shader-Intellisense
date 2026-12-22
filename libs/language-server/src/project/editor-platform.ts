@@ -20,13 +20,17 @@ const EDITOR_APIS: Partial<Record<NodeJS.Platform, { list: string; platforms: Re
  * The platform shaders are analyzed for. `setting`: `unityShader.platform`,
  * a platform id or `auto`. `playerSettings`: the fields of
  * ProjectSettings/ProjectSettings.asset, which only `auto` looks at.
+ * `graphicsApi`: the API the editor draws with now, by its number.
  */
 export function projectPlatform(
   setting: string,
   os: NodeJS.Platform,
   playerSettings: YamlMap | undefined,
+  graphicsApi?: number,
 ): ProjectPlatform {
   if (UNITY_PLATFORM_IDS.includes(setting)) return { id: setting, source: "setting" };
+  const drawnWith = graphicsApi === undefined ? undefined : EDITOR_APIS[os]?.platforms[graphicsApi];
+  if (drawnWith) return { id: drawnWith, source: "unity" };
   const listed = playerSettingsPlatform(playerSettings, os);
   return listed ? { id: listed, source: "player-settings" } : { id: editorDefault(os), source: "editor-default" };
 }
