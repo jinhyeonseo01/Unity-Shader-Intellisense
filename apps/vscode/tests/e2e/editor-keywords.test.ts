@@ -89,8 +89,10 @@ test("a skipped branch is turned on from its hint, its action and its hover, and
   await run((await waitFor(() => actions(uri, 2, 14), ({ length }) => length === 1, "the condition's keyword has an action"))[0].command!);
   let shown = await waitForHints(uri, [[2, "◂ +_RIM"], [4, "◂ +_DETAIL_B"]]);
   assert.match(await hover(uri, 5, 6), /\[Turn on in the preview\]\(command:unityShader\.changePreview\?[^)]*\) \(`\+_DETAIL_B`\)/);
-  // The directive that starts the branch has the link too, but not beside a keyword's own.
-  await waitFor(() => hover(uri, 4, 1), (text) => /\[Turn on this section in the preview\]\(command:unityShader\.changePreview\?[^)]*\) \(`\+_DETAIL_B`\)/.test(text), "the directive has the link");
+  // The directive that starts a branch has the link too, but not beside a keyword's own. Only the view of the change has it.
+  await waitFor(() => hover(uri, 2, 1), (text) => /^\[Turn on this section in the preview\]\(command:unityShader\.changePreview\?[^)]*\) \(`\+_RIM`\)/.test(text), "the directive has the link");
+  // Between two skipped branches it is skipped with them.
+  assert.match(await hover(uri, 4, 1), /^This line is skipped\.[^]*\[Turn on in the preview\]\(command:unityShader\.changePreview\?[^)]*\) \(`\+_DETAIL_B`\)/);
   assert.deepEqual((await actions(uri, 5, 6)).map(({ title }) => title), ["Preview: turn on this section (+_DETAIL_B)"]);
   await run(shown[1].command!);
   await waitForHints(uri, [[2, "◂ +_RIM"]]);

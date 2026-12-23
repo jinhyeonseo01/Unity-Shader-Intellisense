@@ -749,14 +749,16 @@ export type IndexStatus = ProjectIndexParams & Omit<IndexProgress, "state"> & {
   error?: string;
 };
 
-/** Notification: whether the server hears from the Unity editor of a project, each time the projects are read and after a change. */
+/** Notification: whether the server hears from the Unity editor of a project, each time the projects are read and after a change of what it says. */
 export const UNITY_CONNECTION_NOTIFICATION = "unityShader/unityConnection";
 /**
  * absent: the project does not have the package (unity-bridge/) that tells of
  * the editor. closed: it has, and no editor runs or it sends nothing. update:
  * the package writes files this server does not read.
+ * `opened`: the asset of the shader file that was last opened in VS Code from
+ * the editor that runs; null for none.
  */
-export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update" };
+export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update"; opened: string | null };
 
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
 

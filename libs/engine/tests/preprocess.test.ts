@@ -450,6 +450,18 @@ test("with no platform given, Unity's defines are Direct3D 12's, as the Windows 
   assert.ok("SHADER_API_DX11" in unityPredefines({ platform: "d3d11" }));
 });
 
+test("a pass's LightMode defines UNITY_PASS_<name> for the modes Unity names", async () => {
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
+  const passMacro = (tags: string) => outText(preprocessUnityPass({
+    file: new SourceFile("Pass.shader", `Shader "X" { SubShader { Pass { ${tags}\nHLSLPROGRAM\nmeta UNITY_PASS_META shadow UNITY_PASS_SHADOWCASTER forward UNITY_PASS_UNIVERSALFORWARD\nENDHLSL\n} } }`),
+    subShaderIndex: 0, passIndex: 0, platform: "d3d11", stage: "vertex", keywords: [], resolveInclude: () => null, loadFile: () => null,
+  })!.result);
+  assert.match(passMacro('Tags { "LightMode" = "Meta" }'), /meta 1 shadow UNITY_PASS_SHADOWCASTER/);
+  assert.match(passMacro('Tags { "LightMode" = "shadowcaster" }'), /meta UNITY_PASS_META shadow 1/);
+  assert.match(passMacro('Tags { "LightMode" = "UniversalForward" }'), /meta UNITY_PASS_META shadow UNITY_PASS_SHADOWCASTER forward UNITY_PASS_UNIVERSALFORWARD/);
+  assert.match(passMacro(""), /meta UNITY_PASS_META/);
+});
+
 test("pragmas in branches another platform takes count on every platform (DotsTargetProbe)", async () => {
   const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
   const sources: Record<string, string> = {

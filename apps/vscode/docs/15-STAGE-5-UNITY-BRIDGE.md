@@ -92,6 +92,7 @@ Unity는 External Script Editor를 하나만 고를 수 있다. C#을 Rider나 V
 | `selection.json` | 선택한 머티리얼마다 GUID·객체 ID·이름·경로, 셰이더, 켜진 키워드, 저장 여부 | 5d |
 | `compile-messages.json` | 메시지마다 셰이더, 파일, 줄, 심각도, 글, 나온 변형(Pass·스테이지·키워드)과 플랫폼. 나온 파일마다 가져온 원문의 SHA-256 | 5e |
 | `shaders.json` | `.shader` 파일에 이름이 없는 셰이더(내장, Shader Graph)의 이름 | 6a-3 |
+| `opened.json` | Unity에서 마지막으로 VS Code에 연 셰이더 파일의 에셋 경로 | 출시 뒤 |
 
 원문의 해시는 저장한 뒤 달라진 파일에 옛 오류를 붙이지 않기 위해 둔다. 파일에는 절대 경로를 쓰지 않는다. Unity의 메시지는 한글이나 빈칸이 있는 경로를 깨뜨리므로, 브리지가 에셋의 경로로 바로잡아 적는다.
 

@@ -77,7 +77,7 @@ Finds the errors you do not see on screen. On save, the keyword combinations of 
 
 ### Linting
 
-Highlights errors and potential bugs: unknown names, calls that no overload takes, silently cut vectors, properties that do not match their HLSL variable. C# habits such as `Vector3` and `Mathf.Lerp` come with a quick fix.
+Highlights errors and potential bugs: unknown names, calls that no overload takes, silently cut vectors, properties that do not match their HLSL variable. Misspelled names, unused variables and C# habits such as `Vector3` and `Mathf.Lerp` come with a quick fix.
 
 <img src="apps/vscode/images/diagnostics.webp" alt="Mathf.Lerp is C#, HLSL writes lerp: a problem with its quick fix" width="100%" />
 
@@ -376,7 +376,7 @@ pnpm verify         # all checks
 pnpm shots:vscode   # take the images of this README again (needs a packed extension and pnpm preview --port 4323)
 ```
 
-Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.1.vsix`.
+Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix`.
 
 | Path | What it is |
 |---|---|

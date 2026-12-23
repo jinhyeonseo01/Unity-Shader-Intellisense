@@ -29,9 +29,11 @@ namespace Clerin.ShaderIntelliSense
         [OnOpenAsset(-1)]
         static bool OnOpenAsset(EntityId entityId, int line, int column)
         {
-            if (!BridgeSettings.OpenShaders || UnityOpensVsCode) return false;
             var asset = AssetDatabase.GetAssetPath(entityId);
-            return IsShaderSource(asset) && Open(asset, line, column);
+            if (!IsShaderSource(asset)) return false;
+            if (!UnityOpensVsCode) return BridgeSettings.OpenShaders && Open(asset, line, column);
+            OpenedShader.Set(asset);
+            return false;
         }
 
         [MenuItem(MenuPath, true)]
@@ -68,6 +70,7 @@ namespace Clerin.ShaderIntelliSense
                 return Fail(asset, $"{executable} did not start: {error.Message}");
             }
             SessionState.SetString(LastOpenKey, $"{asset}:{line}:{column}");
+            OpenedShader.Set(asset);
             return true;
         }
 

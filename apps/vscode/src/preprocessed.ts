@@ -4,6 +4,7 @@
 import { commands, l10n, languages, Location, Position, Range, Uri, ViewColumn, window, workspace, type Disposable, type DocumentSelector } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import { PREPROCESSED_REQUEST, type PreprocessedOutput, type PreprocessedParams } from "@clerin/shader-language-server/protocol";
+import { askAgain } from "./ask-again";
 import { fileName } from "./labels";
 
 const SCHEME = "unity-shader-preprocessed";
@@ -46,7 +47,7 @@ export class PreprocessedDocuments implements Disposable {
     const params = asked ?? (editor && languages.match(this.selector, editor.document)
       ? { uri: editor.document.uri.toString(), line: editor.selection.active.line } : null);
     if (!params) return;
-    const output = await this.client.sendRequest<PreprocessedOutput | null>(PREPROCESSED_REQUEST, params);
+    const output = await askAgain<PreprocessedOutput | null>(this.client, PREPROCESSED_REQUEST, params);
     if (!output) {
       void window.showInformationMessage(l10n.t("No pass of a Unity project compiles this line."));
       return;

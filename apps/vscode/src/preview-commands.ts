@@ -10,6 +10,7 @@ import {
   type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type HostPass, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
   type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type ShaderPass, type ShaderPassesParams,
 } from "@clerin/shader-language-server/protocol";
+import { askAgain } from "./ask-again";
 import { pickCondition, type ConditionTarget } from "./conditions";
 import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
 import { fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
@@ -111,7 +112,7 @@ export class PreviewCommands implements Disposable {
     const uri = window.activeTextEditor?.document.uri.toString();
     const context = await this.active();
     if (!context || !uri) return;
-    const answer = await this.client.sendRequest<HostChoices | null>(HOST_CHOICES_REQUEST, { uri } satisfies HostChoicesParams);
+    const answer = await askAgain<HostChoices | null>(this.client, HOST_CHOICES_REQUEST, { uri } satisfies HostChoicesParams);
     // A folder outside a project has no list of its shaders.
     const assumable = answer?.assumable === true && !context.project.standalone;
     if (!answer || (!answer.choices.length && !assumable)) {
@@ -142,7 +143,7 @@ export class PreviewCommands implements Disposable {
   private async pickAssumedPass({ project: { root: projectRoot }, file, shader: current }: ShaderContext): Promise<HostPass | undefined> {
     const shader = await pickShader(this.client, projectRoot, l10n.t("Choose the shader to analyze {0} in", fileName(file)), current !== null && /\.shader$/i.test(current) ? current : null);
     if (shader === undefined) return undefined;
-    const passes = await this.client.sendRequest<ShaderPass[] | null>(SHADER_PASSES_REQUEST, { projectRoot, shader } satisfies ShaderPassesParams);
+    const passes = await askAgain<ShaderPass[] | null>(this.client, SHADER_PASSES_REQUEST, { projectRoot, shader } satisfies ShaderPassesParams);
     if (!passes?.length) {
       void window.showInformationMessage(l10n.t("{0} has no pass with a program.", fileName(shader)));
       return undefined;
@@ -201,7 +202,7 @@ export class PreviewCommands implements Disposable {
     const { slot: current, follow } = context.material!;
     const applied = follow === null ? materialKey(current) : FOLLOW;
     const connected = (this.model.connections.get(projectRoot) ?? "absent") !== "absent";
-    const answer = await this.client.sendRequest<ProjectShaderMaterials | null>(PROJECT_SHADER_MATERIALS_REQUEST,
+    const answer = await askAgain<ProjectShaderMaterials | null>(this.client, PROJECT_SHADER_MATERIALS_REQUEST,
       { projectRoot, shader } satisfies ProjectShaderMaterialsParams).catch(() => null);
     const trash: QuickInputButton = { iconPath: new ThemeIcon("trash"), tooltip: l10n.t("Delete this preset") };
     const items = (): Choice<MaterialSlot | typeof FOLLOW>[] => [

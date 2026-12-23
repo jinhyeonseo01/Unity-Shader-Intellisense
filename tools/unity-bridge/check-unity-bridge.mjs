@@ -42,7 +42,11 @@ console.log(`[check:unity-bridge] running Unity on ${project} (a few minutes the
 let session = new UnitySession(unity, project);
 // The server's own reader of the files, which tells how long a change takes to arrive.
 const states = [];
-const bridge = new UnityBridge(process.platform, { changed: () => undefined, connected: ({ state }) => states.push(state) });
+let lastOpened = null;
+const bridge = new UnityBridge(process.platform, { changed: () => undefined, connected: ({ state, opened }) => {
+  states.push(state);
+  lastOpened = opened;
+} });
 const asRead = { root: project, packages: [{ name: BRIDGE_PACKAGE }] };
 try {
   console.log(`     Unity ${await session.step("Ready")}`);
@@ -72,6 +76,7 @@ async function checkOpening() {
   };
   const own = path.join(shaders, "Own shader.shader");
   check("a shader of the project opens at the line", await opened("OpenAsset", "Assets/셰이더 폴더/Own shader.shader|3"), [project, "-g", `${own}:3:1`]);
+  check("the extension is told of it", await until(() => lastOpened === "Assets/셰이더 폴더/Own shader.shader"), true);
   const cache = path.join(project, "Library", "PackageCache");
   const inCache = (name, file) => path.join(cache, fs.readdirSync(cache).find((folder) => folder.startsWith(`${name}@`)), file);
   const lit = inCache("com.unity.render-pipelines.universal", "Shaders/Lit.shader");

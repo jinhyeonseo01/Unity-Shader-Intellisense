@@ -3,7 +3,7 @@
 // have none (build-index checks every pass). Quick fixes are text edits in
 // the same file, ready for an editor's code action.
 
-import { tokenLocation, type BindIssue } from "../bind/binder";
+import { tokenLocation, visibleSymbols, type BindIssue, type BoundSymbol } from "../bind/binder";
 import type { ParseError } from "../hlsl/ast";
 import type { PragmaRecord } from "../preprocess/preprocessor";
 import { unitLineFilter } from "../services/file-view";
@@ -12,11 +12,13 @@ import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
+import { intrinsicNames } from "../types/builtins";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
 import { isWholeFileProgram } from "../unit/package-units";
 import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
-import { ENTRY_PRAGMAS, sourceTokens } from "./source-structure";
+import { similarNames } from "./similar-names";
+import { bodyMentions, directLocation, ENTRY_PRAGMAS, sourceTokens } from "./source-structure";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
@@ -36,6 +38,10 @@ export type Diagnostic = {
 
 type Range = { start: number; end: number };
 
+// Looking for the name that was meant goes through every name in sight. More
+// unknown names than this are a missing include, not misspellings.
+const MISSPELLED_LIMIT = 20;
+
 /**
  * Adds the diagnostics of `fileId` in one unit to `out`. `seen` is shared
  * between the units of a file (every pass of a .shader), so a problem in code
@@ -48,6 +54,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   const bound = services.unit.bound;
   // Tokens a more specific diagnostic already explains.
   const explained = new Set<number>();
+  let misspelled = 0;
 
   // Where tokens `first`..`last` are written in this file (a macro's tokens at its invocation).
   const rangeOf = (first: number, last = first): Range | null => {
@@ -66,6 +73,8 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     out.push({ code, severity, message: text, ...diagnosticSpan(file, range), ...extra });
   };
   const replace = (title: Message, range: Range, text: string): Pick<Diagnostic, "fixes"> => ({ fixes: [{ title, edits: [edit(range, text)] }] });
+
+  const rewrite = (range: Range, names: readonly string[]): Pick<Diagnostic, "fixes"> => (file ? rewriteFixes(file, range, names) : {});
 
   for (const e of services.unit.ast.errors) parseDiagnostic(e);
   for (const issue of bound.issues) issueDiagnostic(issue);
@@ -107,7 +116,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
           return;
         }
         const similar = editable(issue.token) ? similarNames(issue.name, typeNamesOf(services)) : [];
-        add("HLSL_UNKNOWN_TYPE", "error", range, message("hlsl.unknownType", { name: issue.name }), similar.length ? { fixes: similar.map((name) => ({ title: message("fix.write", { text: name }), edits: [edit(range, name)] })) } : {});
+        add("HLSL_UNKNOWN_TYPE", "error", range, message("hlsl.unknownType", { name: issue.name }), rewrite(range, similar));
         return;
       }
       case "constructorArity": {
@@ -140,6 +149,20 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         if (range) add("HLSL_SWIZZLE_RANGE", "error", range, message("hlsl.swizzle", { name: issue.name, type: typeToString(issue.object) }));
         return;
       }
+      case "unknownMember": {
+        const range = rangeOf(issue.token);
+        const skipped = range && skippedMember(issue.struct, issue.name);
+        if (!range || !skipped) return;
+        const names = { name: issue.name, type: issue.struct.name };
+        if (skipped.inactive) {
+          add("HLSL_UNKNOWN_MEMBER", "error", range, message("hlsl.inactiveMember", names), skipped.related ? { related: [skipped.related] } : {});
+          return;
+        }
+        const fields = [...bound.symbols.values()].filter(({ kind, container }) => kind === "field" && container === issue.struct.id);
+        add("HLSL_UNKNOWN_MEMBER", "error", range, message("hlsl.unknownMember", names),
+          editable(issue.token) ? rewrite(range, similarNames(issue.name, fields.map((field) => field.name))) : {});
+        return;
+      }
       case "truncation": {
         const range = rangeOf(issue.first, issue.last);
         if (!range) return;
@@ -152,6 +175,27 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         return;
       }
     }
+  }
+
+  /**
+   * Whether the struct declares the member in code this unit skips, and where.
+   * Null: an include that was not found, or an error in the struct, can hide it.
+   */
+  function skippedMember({ declToken }: BoundSymbol, name: string): { inactive: boolean; related?: RelatedLocation } | null {
+    const { ast, result } = services.unit;
+    const struct = ast.decls.find((decl) => decl.kind === "StructDecl" && decl.nameToken === declToken);
+    if (!struct || result.includes.some(({ targetFileId }) => targetFileId === null)
+      || ast.errors.some(({ token }) => struct.first <= token && token <= struct.last)) return null;
+    const first = directLocation(services, struct.first);
+    const last = directLocation(services, struct.last);
+    const source = first && first.fileId === last?.fileId ? result.files.get(first.fileId) : undefined;
+    if (!first || !last || !source) return null;
+    const inside = (at: { fileId: string; start: number }) => at.fileId === source.fileId && first.start <= at.start && at.start < last.end;
+    const compiled = new Set(tokens.slice(struct.first, struct.last + 1).flatMap((token) => (token.fileId === source.fileId ? [token.start] : [])));
+    const token = sourceTokens(source).find(({ kind, text, start }) => kind === "identifier" && text === name && inside({ fileId: source.fileId, start }) && !compiled.has(start));
+    if (token) return { inactive: true, related: { fileId: source.fileId, ...diagnosticSpan(source, token), message: message("inactive.branch") } };
+    const macros = result.macroUses.filter((use) => !use.inDirective && inside(use.expansion ?? use.location)).map((use) => use.name);
+    return { inactive: bodyMentions([...result.files.values()], new Set(macros), name) };
   }
 
   // `#pragma vertex Vert` where nothing declares Vert. A header on its own does
@@ -168,8 +212,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     const range = { start, end: start + name.length };
     const functions = [...new Set([...bound.globals.values()].flat().filter(({ kind, location }) => kind === "function" && location.fileId === fileId).map((s) => s.name))];
     const similar = similarNames(name, functions);
-    add("HLSL_ENTRY_NOT_FOUND", "error", range, message("hlsl.entryNotFound", { stage, name }),
-      similar.length ? { fixes: similar.map((other) => ({ title: message("fix.write", { text: other }), edits: [edit(range, other)] })) } : {});
+    add("HLSL_ENTRY_NOT_FOUND", "error", range, message("hlsl.entryNotFound", { stage, name }), rewrite(range, similar));
   }
 
   /** Whether the unit's files write the name anywhere but in the pragmas that name an entry function. */
@@ -201,7 +244,21 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
       return;
     }
     if (missingScaleOffset(t.text, range)) return;
-    add("HLSL_UNRESOLVED", "warning", range, message("hlsl.unresolved", { name: t.text }));
+    add("HLSL_UNRESOLVED", "warning", range, message("hlsl.unresolved", { name: t.text }), namesMeant(i));
+  }
+
+  function namesMeant(i: number): Pick<Diagnostic, "fixes"> {
+    const { text: name, expansion, start, end, fileId: at } = tokens[i];
+    // A macro's argument is written after the macro's name; what its body names is written before.
+    if (at !== fileId || (expansion && start < expansion.end) || misspelled >= MISSPELLED_LIMIT) return {};
+    misspelled += 1;
+    const called = tokens[i + 1]?.text === "(";
+    const visible = visibleSymbols(bound, i - 1).filter(({ kind }) => (called ? kind === "function" : kind === "variable" || kind === "parameter" || kind === "field"));
+    const own = (at: { fileId: string }) => at.fileId === fileId;
+    const near = visible.filter(({ container, location }) => container !== null || own(location));
+    const macros = [...services.unit.macros.symbols.values()].filter(({ functionLike }) => functionLike === called);
+    const names = [...near, ...visible, ...macros].map((symbol) => symbol.name).concat(called ? intrinsicNames(services.unit.rayTracing) : []);
+    return rewrite({ start, end }, similarNames(name, names, name.length <= 2 ? 0 : name.length <= 5 ? 1 : 2));
   }
 
   // `_Map_ST`, which `TRANSFORM_TEX(uv, _Map)` writes, for the texture property `_Map`.
@@ -224,6 +281,11 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   }
 }
 
+/** One fix for each of `names`, written over the range. */
+export function rewriteFixes(file: SourceFile, range: Range, names: readonly string[]): Pick<Diagnostic, "fixes"> {
+  return names.length ? { fixes: names.map((text) => ({ title: message("fix.write", { text }), edits: [{ ...diagnosticSpan(file, range), text }] })) } : {};
+}
+
 export function diagnosticSpan(file: SourceFile, range: Range): { line: number; col: number; endLine: number; endCol: number } {
   const a = file.positionOf(range.start);
   const b = file.positionOf(range.end);
@@ -237,27 +299,4 @@ const BUILTIN_TYPES = ["bool", "int", "uint", "half", "float", "double"].flatMap
 function typeNamesOf(services: UnitServices): string[] {
   const user = [...services.unit.bound.symbols.values()].filter((s) => s.kind === "struct" || s.kind === "typedef").map((s) => s.name);
   return [...new Set([...BUILTIN_TYPES, ...user])];
-}
-
-// Up to three names within two edits of `name`, nearest first; a different case alone counts as half an edit.
-function similarNames(name: string, names: readonly string[]): string[] {
-  const lower = name.toLowerCase();
-  return names
-    .filter((n) => n !== name)
-    .map((n) => ({ n, d: n.toLowerCase() === lower ? 0.5 : distance(lower, n.toLowerCase()) }))
-    .filter((x) => x.d <= 2)
-    .sort((a, b) => a.d - b.d || a.n.localeCompare(b.n))
-    .slice(0, 3)
-    .map((x) => x.n);
-}
-
-function distance(a: string, b: string): number {
-  if (Math.abs(a.length - b.length) > 2) return 3;
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i += 1) {
-    const row = [i];
-    for (let j = 1; j <= b.length; j += 1) row.push(Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
-    prev = row;
-  }
-  return prev[b.length];
 }

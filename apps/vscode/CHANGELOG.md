@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.2
+
+- Quick fixes for misspelled names, struct members, ShaderLab commands and values, and for removing an unused local variable.
+- A member that a struct does not have is a problem now.
+- With the Unity package, the first shader you open from Unity in a project also shows the sidebar, and the dashboard in a tab behind the shader.
+- `UNITY_PASS_FORWARDBASE`, `UNITY_PASS_SHADOWCASTER` and the like are defined by the pass's LightMode, as in Unity.
+- Fixed: completion was missing names after a comment that ends in a period.
+- Fixed: `return f(x);` and `else if (x)` at the start of a line were read as a function declaration.
+- Fixed: commands ended in an error when a file or the preview changed before the answer came.
+- Fixed: the sidebar and the graph missed a shader that was left before its analysis was done.
+
 ## 1.0.1
 
 - The dashboard links to the extension's page in the Marketplace.

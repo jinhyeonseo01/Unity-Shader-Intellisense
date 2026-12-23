@@ -150,13 +150,15 @@ export class ContextModel implements Disposable {
   /** Asks the server for the active file's context. */
   refresh(): void {
     const editor = window.activeTextEditor;
-    this.stopRequest();
-    const ask = ++this.asked;
     if (!editor || !languages.match(this.selector, editor.document)) {
+      // A shader left before its answer came is still the last one: the graph
+      // and the sidebar can be opened right after it, and follow it.
       this.askedUri = undefined;
       this.set("none", null);
       return;
     }
+    this.stopRequest();
+    const ask = ++this.asked;
     this.askedLine = editor.selection.active.line;
     const params: ContextParams = { uri: editor.document.uri.toString(), line: this.askedLine };
     // Before the question below, which it changes the answer of.
@@ -179,7 +181,8 @@ export class ContextModel implements Disposable {
         finish();
         if (ask !== this.asked) return;
         if (answer) this.last = { context: answer, uri: params.uri, place: params };
-        this.set(answer ? "known" : "outside", answer);
+        if (this.askedUri === undefined) this.changed.fire();
+        else this.set(answer ? "known" : "outside", answer);
       },
       // The server stopped or is restarting; the next view it sends asks again.
       finish,

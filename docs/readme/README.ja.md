@@ -77,7 +77,7 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 
 ### エラーの検出
 
-エラーやバグになりそうなコードを示します。未知の名前、受け取るオーバーロードのない呼び出し、黙って切り捨てられるベクトル、HLSL の変数と合わないプロパティを見つけます。`Vector3` や `Mathf.Lerp` のような C# の癖はクイックフィックスで直せます。
+エラーやバグになりそうなコードを示します。未知の名前、受け取るオーバーロードのない呼び出し、黙って切り捨てられるベクトル、HLSL の変数と合わないプロパティを見つけます。名前のつづり間違い、使っていない変数、`Vector3` や `Mathf.Lerp` のような C# の癖はクイックフィックスで直せます。
 
 <img src="../../apps/vscode/images/diagnostics.webp" alt="Mathf.Lerp は C# で、HLSL では lerp と書くことを知らせる診断とクイックフィックス" width="100%" />
 
@@ -376,7 +376,7 @@ pnpm verify         # すべてのチェック
 pnpm shots:vscode   # この README の画像を撮り直す
 ```
 
-ビルドした拡張機能は `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.1.vsix` でインストールします。
+ビルドした拡張機能は `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix` でインストールします。
 
 | パス | 内容 |
 |---|---|

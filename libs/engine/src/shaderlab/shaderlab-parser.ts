@@ -9,7 +9,7 @@
 import type { SourceFile } from "../text/source-file";
 import { lexShaderLab, type ShaderLabError, type ShaderLabToken } from "./shaderlab-lexer";
 import { message, type Message } from "../text/message";
-import { shaderLabCommand, shaderLabValues, type ShaderLabContext } from "./shaderlab-tables";
+import { SHADERLAB_COMMANDS, shaderLabCommand, shaderLabValues, type ShaderLabContext } from "./shaderlab-tables";
 
 export type ProgramBlock = {
   kind: "program" | "include";
@@ -429,7 +429,7 @@ class Parser {
     if (type.kind !== "word") return this.fail(type, message("sl.expected", { expected: message("sl.propertyType"), found: describe(type) }));
     this.next();
     const known = PROPERTY_TYPE_BY_NAME.get(type.text.toLowerCase());
-    if (!known) this.error(type, message("sl.unknownPropertyType", { name: type.text }));
+    if (!known) this.error(type, message("sl.unknownPropertyType", { name: type.text }), undefined, PROPERTY_TYPES);
     decl.type = known ?? type.text;
     if (known === "Range") {
       const min = this.expect("(") ? this.signedNumber() : null;
@@ -512,7 +512,7 @@ class Parser {
     if (spec) {
       this.doc.keywords.set(keyword.start, spec.name);
       this.doc.commandsByStart.set(keyword.start, node);
-    } else this.error(keyword, message("sl.unknownCommand", { name: keyword.text }), "SL_UNKNOWN_COMMAND");
+    } else this.error(keyword, message("sl.unknownCommand", { name: keyword.text }), "SL_UNKNOWN_COMMAND", SHADERLAB_COMMANDS[context].map(({ name }) => name));
     while (true) {
       const t = this.peek();
       if (t.kind === "eof" || this.isPunct(t, "{") || this.isPunct(t, "}") || this.isProgramOpener(t)) break;
@@ -530,7 +530,7 @@ class Parser {
         const mask = name === "colormask" && /^[RGBA]+$/i.test(arg.text);
         if (allowed.length && !arg.property && !target && !mask && arg.text !== ","
           && !allowed.some((value) => value.toLowerCase() === arg.text.toLowerCase())) {
-          this.doc.errors.push({ code: "SL_BAD_VALUE", start: arg.start, end: arg.end,
+          this.doc.errors.push({ code: "SL_BAD_VALUE", start: arg.start, end: arg.end, allowed,
             message: message("sl.badValue", { value: arg.text, command: spec.name }) });
         }
         prefix.push(arg.text);
@@ -732,8 +732,8 @@ class Parser {
     return this.file.lineOf(t.start);
   }
 
-  private error(t: ShaderLabToken, text: Message, code?: ShaderLabError["code"]): void {
-    this.doc.errors.push({ start: t.start, end: Math.max(t.end, t.start + 1), message: text, code });
+  private error(t: ShaderLabToken, text: Message, code?: ShaderLabError["code"], allowed?: readonly string[]): void {
+    this.doc.errors.push({ start: t.start, end: Math.max(t.end, t.start + 1), message: text, code, allowed });
   }
 }
 

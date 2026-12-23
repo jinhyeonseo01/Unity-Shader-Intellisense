@@ -70,6 +70,7 @@ export type BindIssue =
   | { kind: "constructorArity"; first: number; last: number; type: Type; given: number; expected: number }
   | { kind: "noOverload"; token: number; name: string; candidates: string[]; args: Type[] }
   | { kind: "swizzle"; token: number; name: string; object: Type }
+  | { kind: "unknownMember"; token: number; name: string; struct: BoundSymbol }
   // `parenthesize`: a swizzle written after the value needs parentheses around it (`a + b`).
   | { kind: "truncation"; first: number; last: number; from: Type; to: Type; parenthesize: boolean };
 
@@ -318,12 +319,16 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     let t = objectType;
     while (t.k === "array") t = t.elem;
     if (t.k === "struct") {
-      const field = structFields.get(t.symbolId)?.get(name);
+      const fields = structFields.get(t.symbolId);
+      const field = fields?.get(name);
       if (field) {
         occurrences.push({ token, symbolId: field.id, role });
         tokenTypes.set(token, field.type);
         return field.type;
       }
+      // Without any field the struct's body was not read.
+      const struct = fields && symbols.get(t.symbolId);
+      if (struct) issues.push({ kind: "unknownMember", token, name, struct });
       return T.unknown;
     }
     const field = t.k === "object" ? dxrRecordFields.get(t.name)?.get(name) : undefined;
