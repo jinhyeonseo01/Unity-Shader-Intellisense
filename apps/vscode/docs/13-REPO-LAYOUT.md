@@ -100,7 +100,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 - `main`에 태그 `vscode-vX.Y.Z`를 붙이면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고 VS Code Marketplace(`@vscode/vsce`)에 게시한다. Open VSX(`ovsx`, VSCodium·Cursor 등)에는 그 VSIX를 받아 직접 올린다(12 §1 D10, D11). 버전 기준과 순서는 [`docs/guides/DEPLOYMENT.md`](../../../docs/guides/DEPLOYMENT.md) §8. `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
 - 확장은 esbuild로 번들한 뒤 `vsce package --no-dependencies`로 묶는다. pnpm workspace의 `node_modules`를 VSIX에 넣지 않기 위해서다. 하위 폴더의 README 상대 링크가 Marketplace에서 맞는 주소로 바뀌는지는 **확인 필요**(`vsce`의 `--baseContentUrl`).
 - 언어 서버는 VSIX에 묶는다. 독립 실행 패키지는 확장을 공개한 뒤 npm에 낸다(12 §1 D46). Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 그 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
-- **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 이 저장소가 커서 첫 설치가 느릴 수 있다. 7a의 후보 확인에서 시간을 재고, 너무 느리면 브리지만 담은 저장소나 OpenUPM을 처음부터 쓴다. 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
+- **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다. README의 주소(`...?path=/unity-bridge`)는 `main`의 최신 커밋을, 확장이 안내하는 주소(`#vscode-vX.Y.Z`)는 그 확장과 함께 나온 것을 가리킨다. 이 저장소가 커서 첫 설치가 느릴 수 있다. 7a의 후보 확인에서 시간을 재고, 너무 느리면 브리지만 담은 저장소나 OpenUPM을 처음부터 쓴다. 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
 - **README의 설치 안내**: 저장소 README(영어와 번역 3개)는 Marketplace를 가리키고, VSCodium 같은 다른 빌드에는 최신 GitHub Release의 VSIX를 안내한다(2026-12-23). Open VSX에 올라가면 그쪽 링크로 바꾼다.

@@ -26,14 +26,12 @@ jobs:
     steps:
       # Without Packages/, release/ and the site, which the extension does not
       # use. esbuild warns that the site's tsconfig.json is missing; the bundles
-      # are the same without it. Packing reads the address of the Unity package in
-      # every README.
+      # are the same without it.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: |
             apps/vscode
-            docs/readme
             libs
             unity-bridge
 

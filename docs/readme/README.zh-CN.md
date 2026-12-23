@@ -32,7 +32,7 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 2. 粘贴下面的 URL 并安装：
 
    ```text
-   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-v1.0.0
+   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge
    ```
 
 ## 系统要求
@@ -376,7 +376,7 @@ pnpm verify         # 全部检查
 pnpm shots:vscode   # 重新截取本 README 的图片
 ```
 
-用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.0.vsix` 安装构建好的扩展。
+用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.1.vsix` 安装构建好的扩展。
 
 | 路径 | 内容 |
 |---|---|
