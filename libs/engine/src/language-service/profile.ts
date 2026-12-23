@@ -4,6 +4,7 @@
 // query's profile is exactly that one. Every other profile, and every
 // document, is analyzed.
 
+import { isShaderFile } from "../shaderlab/shaderlab-parser";
 import type { PassId } from "../unit/unity-pass-unit";
 import type { AnalysisHost, PackageContext } from "../unit/package-units";
 
@@ -26,7 +27,7 @@ const ANALYZED_CONTEXTS = new Set(["host", "own-passes", "standalone"]);
 export function resolveProfile(fileId: string, input: ProfileInput, index: { context: PackageContext | null } | null): ResolvedProfile {
   const keywords = [...new Set(input.keywords)].sort();
   // The index is built for a .shader's auto view pass, so only a chosen pass is a host.
-  const viewHost = fileId.endsWith(".shader") && input.hostShader === fileId && input.hostPass ? { shader: fileId, pass: input.hostPass } : null;
+  const viewHost = isShaderFile(fileId) && input.hostShader === fileId && input.hostPass ? { shader: fileId, pass: input.hostPass } : null;
   if (index === null) return { keywords, host: viewHost, source: "analysis" };
   const context = index.context;
   if (!context || !ANALYZED_CONTEXTS.has(context.kind)) return { keywords, host: null, source: "index" };

@@ -13,7 +13,6 @@ import { propertySites, TEXTURE_HELPERS } from "../shaderlab/material-properties
 import { propertyKeywords } from "../shaderlab/property-keywords";
 import { parseShaderLab, type PassNode, type PropertyDecl, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 import { message, type Message } from "../text/message";
-import type { SourceFile } from "../text/source-file";
 import { typeToString, type Type } from "../types/type";
 import { unitShader } from "./cursor-profile";
 import { diagnosticSpan, type Diagnostic, type DiagnosticFix, type DiagnosticSeverity, type RelatedLocation } from "./diagnostics";

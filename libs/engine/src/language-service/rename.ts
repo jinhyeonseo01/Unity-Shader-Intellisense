@@ -6,7 +6,7 @@ import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
 import type { ReferenceTarget, UnitServices } from "../services/services";
 import type { PropertySite } from "../shaderlab/material-properties";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
 import { uniformNamed } from "./shader-properties";
@@ -19,7 +19,7 @@ const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...int
     "true false struct typedef cbuffer tbuffer register packoffset vector matrix technique technique10 technique11").split(" ")]);
 
 function sourceTokens(file: SourceFile): readonly Token[] {
-  return file.fileId.toLowerCase().endsWith(".shader") ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => fileTokens(file, start, end))
+  return isShaderFile(file.fileId) ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => fileTokens(file, start, end))
     : fileTokens(file);
 }
 
@@ -276,7 +276,7 @@ export function renameLocations(file: SourceFile, offset: number, primary: UnitS
   const decl = directLocation(primary, symbol.declToken);
   if (decl?.fileId !== file.fileId) return null;
   const local = symbol.kind === "parameter" || (symbol.kind === "variable" && !!symbol.container);
-  const privateGlobal = (symbol.kind === "function" || symbol.kind === "struct") && !symbol.container && file.fileId.endsWith(".shader");
+  const privateGlobal = (symbol.kind === "function" || symbol.kind === "struct") && !symbol.container && isShaderFile(file.fileId);
   if (!local && !privateGlobal) return null;
   if (newName !== undefined && !validRenameName(newName)) return null;
 
