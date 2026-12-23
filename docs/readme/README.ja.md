@@ -12,14 +12,13 @@
 
 ## クイックスタート
 
-> [!NOTE]
-> 🚧 最初のバージョンを準備中です。Marketplace と Open VSX のリンクはリリースと同時に公開し、Unity パッケージの URL もそのときから使えます。それまでは[このリポジトリからビルド](#開発)できます。
-
 ### 1. 拡張機能をインストール
 
-**Visual Studio Code Marketplace からインストール →** 🚧 *リンク*
+**[拡張機能(VSIX)をダウンロード →](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
 
-VSCodium、Cursor などのビルドでは Open VSX 🚧 *リンク* を使います。ターミナルからは `code --install-extension clerin.shader-intellisense-for-unity`。
+VS Code のコマンドパレット(`Ctrl+Shift+P`)で **拡張機能: VSIX からのインストール...** を実行し、ダウンロードしたファイルを選びます。VSCodium、Cursor などのビルドでも同じようにインストールできます。ターミナルからは `code --install-extension shader-intellisense-for-unity-1.0.0.vsix`。
+
+Marketplace と Open VSX にはまだありません。
 
 ### 2. Unity プロジェクトを開く
 

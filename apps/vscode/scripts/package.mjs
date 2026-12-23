@@ -76,12 +76,16 @@ for (const locale of LOCALES) {
   }
 }
 
-// The READMEs give the address of the Unity package that goes with this version (src/unity-package.ts).
+// The READMEs give the address of the Unity package that goes with this version
+// (src/unity-package.ts), and name no other version's release.
 const packageUrl = `${manifest.repository.url}?path=/unity-bridge#vscode-v${manifest.version}`;
 const readmes = ["README.md", "../../README.md", ...["ko", "ja", "zh-CN"].map((locale) => `../../docs/readme/README.${locale}.md`)];
-const outdated = readmes.filter((file) => !readFileSync(path.join(appDir, file), "utf8").split(/\s+/).includes(packageUrl));
+const outdated = readmes.filter((file) => {
+  const text = readFileSync(path.join(appDir, file), "utf8");
+  return !text.split(/\s+/).includes(packageUrl) || [...text.matchAll(/vscode-v(\d+\.\d+\.\d+)/g)].some(([, version]) => version !== manifest.version);
+});
 if (outdated.length > 0) {
-  console.error(`[package] ${outdated.join(", ")}: the address of the Unity package is not ${packageUrl}`);
+  console.error(`[package] ${outdated.join(", ")}: no address of the Unity package ${packageUrl}, or a link to another version's release`);
   process.exit(1);
 }
 

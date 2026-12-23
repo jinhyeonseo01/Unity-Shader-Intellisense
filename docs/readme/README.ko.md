@@ -12,14 +12,13 @@
 
 ## 퀵 스타트
 
-> [!NOTE]
-> 🚧 첫 버전을 준비하고 있습니다. Marketplace와 Open VSX 링크는 출시와 함께 나오고, Unity 패키지의 URL도 그때부터 됩니다. 그전에는 [이 저장소에서 빌드](#개발)할 수 있습니다.
-
 ### 1. 확장 설치
 
-**Visual Studio Code Marketplace에서 설치 →** 🚧 *링크*
+**[확장(VSIX) 다운로드 →](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
 
-VSCodium, Cursor 같은 다른 빌드는 Open VSX 🚧 *링크*에서 받습니다. 터미널에서는 `code --install-extension clerin.shader-intellisense-for-unity`.
+VS Code의 명령 팔레트(`Ctrl+Shift+P`)에서 **확장: VSIX에서 설치...** 명령을 실행하고 받은 파일을 고릅니다. VSCodium, Cursor 같은 다른 빌드에서도 똑같이 설치합니다. 터미널에서는 `code --install-extension shader-intellisense-for-unity-1.0.0.vsix`.
+
+Marketplace와 Open VSX에는 아직 없습니다.
 
 ### 2. Unity 프로젝트 열기
 

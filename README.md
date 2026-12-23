@@ -12,14 +12,13 @@ It knows your project's Unity version, packages, URP assets and materials, so th
 
 ## Quick Start
 
-> [!NOTE]
-> 🚧 The first release is being prepared. The Marketplace and Open VSX links come with it, and the URL of the Unity package works from then on; until then the extension can be [built from this repository](#development).
-
 ### 1. Install the extension
 
-**Install via the Visual Studio Code Marketplace →** 🚧 *link*
+**[Download the extension (VSIX) →](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
 
-For VSCodium, Cursor and other builds, it is on Open VSX 🚧 *link*. From a terminal: `code --install-extension clerin.shader-intellisense-for-unity`.
+In VS Code, run **Extensions: Install from VSIX...** from the Command Palette (`Ctrl+Shift+P`) and pick the file. VSCodium, Cursor and other builds install it the same way. From a terminal: `code --install-extension shader-intellisense-for-unity-1.0.0.vsix`.
+
+The Marketplace and Open VSX do not have it yet.
 
 ### 2. Open your Unity project
 
