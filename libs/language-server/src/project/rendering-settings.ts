@@ -51,13 +51,12 @@ class ProjectReader {
   readonly root: string;
   /** The files read, as absolute paths. */
   readonly files: string[] = [];
+  /** What the editor has in memory, which goes before the files. */
+  readonly unity: UnityEnvironment | null;
   // Each file is read once: levels can share assets.
   private readonly read = new Map<string, UnityObject[] | null | "binary">();
   private guids: Map<string, string> | undefined;
 
-  private readonly unity: UnityEnvironment | null;
-
-  /** `unity`: what the editor has in memory, which goes before the files. */
   constructor(root: string, unity: UnityEnvironment | null = null) {
     this.root = root;
     this.unity = unity;
@@ -133,10 +132,10 @@ const bool = (value: YamlValue | undefined, fallback: boolean) => (value === "1"
 const scriptOf = (object: UnityObject) => (isMap(object.fields.m_Script) ? object.fields.m_Script.guid : undefined);
 
 /** The quality levels' names and the level the editor uses: the one it tells of, else the one it last saved. */
-function readQualityLevels(reader: ProjectReader, unity: UnityEnvironment | null = null): { levels: YamlMap[]; current: number | null } {
+function readQualityLevels(reader: ProjectReader): { levels: YamlMap[]; current: number | null } {
   const fields = reader.objects("ProjectSettings/QualitySettings.asset")?.[0]?.fields;
   const levels = Array.isArray(fields?.m_QualitySettings) ? fields.m_QualitySettings.filter(isMap) : [];
-  const current = unity?.quality ?? int(fields?.m_CurrentQuality, 0);
+  const current = reader.unity?.quality ?? int(fields?.m_CurrentQuality, 0);
   return { levels, current: levels.length === 0 ? null : Math.min(Math.max(current, 0), levels.length - 1) };
 }
 
@@ -241,7 +240,7 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
  */
 export function readQualityLevel(root: string, level: number | null, unity: UnityEnvironment | null = null): QualityLevelEnvironment & { files: string[] } {
   const reader = new ProjectReader(root, unity);
-  const { levels, current } = readQualityLevels(reader, unity);
+  const { levels, current } = readQualityLevels(reader);
   return { ...readLevel(reader, levels, level ?? current), files: reader.files };
 }
 
@@ -291,7 +290,7 @@ export function readProjectRendering(
   let qualityLevels: string[] = [];
   let quality: number | null = null;
   try {
-    const { levels, current } = readQualityLevels(reader, unity);
+    const { levels, current } = readQualityLevels(reader);
     qualityLevels = levels.map((level) => (typeof level.name === "string" ? level.name : ""));
     quality = current;
     const { pipelineAsset, environment } = readLevel(reader, levels, current);

@@ -8,6 +8,7 @@ import { addUnitDiagnostics, type Diagnostic } from "@clerin/shader-engine/langu
 import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
 import { variantStages } from "@clerin/shader-engine/profile/variant-count";
 import { layeredKeywords } from "@clerin/shader-engine/profile/keyword-layers";
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { shaderViewPass } from "@clerin/shader-engine/unit/package-units";
 import { effectiveKeywords, splitProfileKeywords, UNITY_SHORTCUT_PRAGMA_KEYWORDS, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { UnityProject, VariantCombination, VariantCount, VariantGroup, VariantLimit, VariantPass } from "../protocol";
@@ -325,7 +326,7 @@ async function variantUnits(trials: VariantAnalyses, { fileId, hosts, tokens }: 
   const add = async (shader: string, wanted: PassId | null) => {
     const own = tokens.get(shader);
     if (!own) return;
-    if (!/\.shader$/i.test(shader)) {
+    if (!isShaderFile(shader)) {
       units.push(new UnitCombinations({ shader, pass: null, passName: null, label: null, line: null }, own));
       return;
     }
@@ -343,7 +344,7 @@ async function variantUnits(trials: VariantAnalyses, { fileId, hosts, tokens }: 
 /** The keywords of each material of the shader, each set once. Counts the materials, with those whose keywords are not known. */
 function materialTokens(index: ProjectIndex, shader: string, environment: string[], counts: VariantCount["materials"]) {
   const sets = new Map<string, MaterialSet>();
-  if (!/\.shader$/i.test(shader)) return [];
+  if (!isShaderFile(shader)) return [];
   const { materials, complete } = shaderMaterials(index.materials, shader);
   counts.complete &&= complete;
   for (const { guid, fileId, path } of materials) {

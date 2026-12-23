@@ -3,16 +3,17 @@
 import { layeredKeywords } from "@clerin/shader-engine/profile/keyword-layers";
 import { urpPresets, type UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
 import { newMaterialKeywords } from "@clerin/shader-engine/shaderlab/property-keywords";
-import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { MaterialOrigin, UnityProject } from "../protocol";
 import { projectKeywords } from "./project-keywords";
 import { URP_PACKAGE } from "./rendering-settings";
+import { packageOf } from "./unity-packages";
 
 export type MaterialDefaults = { keywords: string[]; origin: MaterialOrigin };
 
 const presetsOf = (project: UnityProject, shader: string) => {
-  const version = project.packages?.find(({ name }) => name === URP_PACKAGE)?.version;
+  const version = packageOf(project, URP_PACKAGE)?.version;
   const found = version === undefined ? null : urpPresets(shader, version);
   return found && { ...found, exact: found.version === version };
 };
@@ -44,6 +45,6 @@ export function newMaterial(project: UnityProject, file: SourceFile): MaterialDe
 /** The profile tokens a file is indexed under: the project's, and a new material's for a .shader. */
 export function indexKeywords(project: UnityProject, file: SourceFile): string[] {
   const environment = projectKeywords(project, file.fileId);
-  const material = /\.shader$/i.test(file.fileId) ? newMaterial(project, file).keywords : [];
+  const material = isShaderFile(file.fileId) ? newMaterial(project, file).keywords : [];
   return material.length ? layeredKeywords({ environment, material, selections: [] }) : environment;
 }

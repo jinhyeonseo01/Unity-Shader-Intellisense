@@ -1,9 +1,9 @@
 // The analysis state of one document as text, to attach to a bug report: the
 // project, how its packages resolved and the rendering environment its
 // keywords come from (with the platform), where the document is analyzed
-// (host pass, keywords, the macros the pass starts with), the files it read and where they are on
-// disk, the includes that found no file, its outline and its diagnostics.
-// Plain English lines, like a log.
+// (host pass, keywords, the macros the pass starts with), the files it read
+// and where they are on disk, the includes that found no file, its outline and
+// its diagnostics. Plain English lines, like a log.
 import { formatMessage } from "@clerin/shader-engine/text/message";
 import type { ProjectPlatform, ProjectRendering, UnityProject } from "../protocol";
 import { unmeasuredVersions } from "../project/urp-source";

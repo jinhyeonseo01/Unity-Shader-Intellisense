@@ -8,6 +8,7 @@ import { URP_RULE_VERSIONS, type RenderingEnvironmentSettings } from "@clerin/sh
 import { UNITY_SOURCE_EDITOR_VERSION } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { UnityPackage, UnityProject, UnmeasuredVersion } from "../protocol";
 import { URP_PACKAGE } from "./rendering-settings";
+import { packageOf } from "./unity-packages";
 
 const CORE_PACKAGE = "com.unity.render-pipelines.core";
 
@@ -45,7 +46,6 @@ const NAMES: Record<Exclude<keyof RenderingEnvironmentSettings, "xrMobile">, rea
   lightFalloff: ["URPLightFalloffSettings", "m_LightFalloffMode", "_LIGHT_FALLOFF_QUADRATIC"],
 };
 
-const packageOf = ({ packages }: UnityProject, name: string) => packages?.find((unityPackage) => unityPackage.name === name);
 const minorOf = (version: string) => /^\d+\.\d+/.exec(version)?.[0] ?? version;
 
 /** The versions of the project whose rules were not measured, with the nearest ones, whose rules it gets. A patch counts as its minor version. */

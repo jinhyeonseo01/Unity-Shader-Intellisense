@@ -176,7 +176,14 @@ Unity 프로젝트가 없는 워크스페이스 폴더는 폴더 하나를 프�
 
 ## 3. 파일과 분석
 
-코드는 `libs/language-server/src/project/project-files.ts`와 `project-analyses.ts`에 있다.
+코드는 `libs/language-server/src/project/`에 있다. 프로젝트마다 다음을 하나씩 만든다.
+
+- `project-files.ts` `ProjectFiles`: 파일 ID와 디스크 위치.
+- `project-indexing.ts` `ProjectIndexing`: 색인을 언제 다시 만드는지, 그 상태, 지금 답할 수 있는 스냅숏.
+- `shader-hosts.ts` `ShaderHosts`: 파일을 어느 셰이더의 어느 Pass에서 분석하는지(§4.1).
+- `shader-profiles.ts` `ShaderProfiles`와 `shader-materials.ts` `ShaderMaterials`: 어떤 환경, 머티리얼, 키워드로 분석하는지(§3.5).
+
+`project-analyses.ts`의 `ProjectAnalyses`가 이들을 묶는다. 문서가 어느 프로젝트의 것인지 정하고, 문서와 파일의 변경을 전하고, 질문의 문맥(`documentContext`)을 만든다.
 
 ### 3.1 파일 ID와 디스크 위치
 
@@ -225,7 +232,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 색인 입력은 한 번에 최대 16개씩 읽고 논리 경로 순서로 묶는다. 디스크 원문과 열린 버퍼의 줄바꿈은 `project-files.ts`에서 같은 규칙으로 정규화한다. 정상 캐시를 열었을 때부터 손상된 캐시를 다시 만들 때까지 복구 상태를 사용한다. 재사용한 소스도 한 번씩 센다. 파일 수가 모두 찬 뒤에도 스냅숏 승인이 남을 수 있다.
 
-작업 스레드는 처리 중인 상태만 보고한다. `ProjectAnalyses`가 프로젝트별 준비·실패·꺼짐과 검색 취소를 관리한다. 공유 스레드가 종료되면 준비된 모든 스냅숏을 철회하고 해당 문서의 뷰를 갱신한다. 재색인에 성공한 프로젝트부터 다시 검색한다. `features/materials.ts`는 요청의 GUID와 문자열 객체 ID를 검증하고 승인된 범위에서 조회한다. 요청 취소와 스냅숏 교체 이후의 응답은 버린다.
+작업 스레드는 처리 중인 상태만 보고한다. `ProjectIndexing`이 프로젝트별 준비·실패·꺼짐과 검색 취소를 관리한다. 공유 스레드가 종료되면 준비된 모든 스냅숏을 철회하고 해당 문서의 뷰를 갱신한다. 재색인에 성공한 프로젝트부터 다시 검색한다. `features/materials.ts`는 요청의 GUID와 문자열 객체 ID를 검증하고 승인된 범위에서 조회한다. 요청 취소와 스냅숏 교체 이후의 응답은 버린다.
 
 자동 include를 켜면 작업 스레드가 스냅숏을 승인받기 전에 후보 표를 준비한다. 여러 Pass에 나타난 같은 헤더의 같은 이름·종류를 한 번만 보관한다. 이 표는 스냅숏에 연결된 메모리에서만 유지한다. 새 스냅숏으로 교체할 때 첫 완성 요청이 프로젝트 선언을 전부 순회할 필요가 없다.
 
@@ -278,7 +285,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 두 규칙은 `pnpm oracle:material-defaults --unity <Unity.exe>`로 잰다. `new Material`, 저장한 에셋, `Material.shader` 대입, 인스펙터의 셰이더 바꾸기, `ApplyMaterialPropertyDrawers`의 결과가 모두 같았다(2026-12-22, 6000.7.1f1). 엔진 시험 `tests/material-defaults.test.ts`가 그 값과 대조한다.
 - 플랫폼·품질·환경 값은 셰이더 하나 또는 프로젝트 전체에 적용할 수 있다. 셰이더의 값이 프로젝트의 값을 이긴다. 허용하는 값은 엔진의 항목 표(`profile/environment-fields.ts`)로 검사한다. 사이트의 설정 화면도 이 표로 만든다.
 - 상태는 `PreviewStore`(`project/preview-store.ts`)가 든다. 프로젝트를 다시 읽어 분석을 새로 만들어도 남는다. 프로젝트 루트로 나누므로 다른 프로젝트의 같은 파일 ID와 섞이지 않는다. 색인은 이 상태를 읽지 않는다. 키워드를 바꿔도 색인을 다시 만들지 않는다.
-- `ShaderProfiles`(`project/shader-profiles.ts`)가 파일마다 프로필을 만든다. `documentContext`는 그 프로필과 만든 때의 리비전을 함께 준다. 도중에 미리보기가 바뀐 답은 버린다.
+- `ShaderProfiles`(`project/shader-profiles.ts`)가 파일마다 프로필을 만들고, 셰이더의 머티리얼은 `ShaderMaterials`(`project/shader-materials.ts`)가 정한다. `documentContext`는 그 프로필과 만든 때의 리비전을 함께 준다. 도중에 미리보기가 바뀐 답은 버린다.
 - 변경은 닿는 문서만 다시 분석해 보낸다. 셰이더의 값은 그 셰이더와 그 안에서 분석되는 헤더, 프로젝트의 값은 그 프로젝트의 열린 문서다.
 - 고른 머티리얼은 새 색인이 승인될 때마다 다시 확인한다. 없어졌거나 다른 셰이더를 쓰면 새 머티리얼로 돌아가고 알림의 `dropped`에 이유를 담는다. 색인이 준비되기 전에는 `pending`이다.
 - 헤더의 호스트 Pass를 고르면 셰이더와 Pass 이름으로 다시 찾는다. 그 Pass가 헤더를 더는 include하지 않으면 고르지 않은 때의 호스트(§4.1)를 쓰고 `chosen-unavailable`로 알린다. 고른 값은 남아 있어서 include가 돌아오면 다시 쓴다.

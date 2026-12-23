@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
 import { documentKeywords } from "./features/keywords";
 import { diagnosticKey } from "./indexing/variant-check";
@@ -216,7 +217,7 @@ export class DocumentViews {
     if (!isUnityAssetInput(uri)) {
       if (this.options.fileView) {
         const keywords = found && await documentKeywords(found.context, current);
-        const passes = found && /\.shader$/i.test(uri) ? await found.context.service.programPasses(found.context.fileId) : [];
+        const passes = found && isShaderFile(uri) ? await found.context.service.programPasses(found.context.fileId) : [];
         if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
         this.sink.fileView({ uri, version, ...inactiveCode(view), keywords, passes: passes.map(({ label, lines }) => ({ label, line: lines[0] - 1 })) });
       }

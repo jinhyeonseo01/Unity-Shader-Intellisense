@@ -20,7 +20,7 @@ function following(t: TestContext) {
   const change = (given: Shader extends infer C ? C extends Shader ? Omit<C, "projectRoot" | "shader"> : never : never) =>
     preview.apply({ ...given, projectRoot: project.root, shader: SHADER } as PreviewChange);
   const shown = () => {
-    const { slot, keywords, follow, unsaved } = profiles.material(SHADER)!;
+    const { slot, keywords, follow, unsaved } = profiles.materials.material(SHADER);
     return [slot.kind === "project" ? slot.name : slot.kind, keywords, follow, unsaved];
   };
   return { project, preview, unity, profiles, change, shown };
@@ -67,13 +67,13 @@ test("following is kept with the preview's state", (t) => {
 test("a selection that changes nothing for a following shader tells of none", (t) => {
   const { unity, profiles, change } = following(t);
   unity.selected = [material("a", ["_A"])];
-  assert.deepEqual(profiles.selectionChanged(), []);
+  assert.deepEqual(profiles.materials.selectionChanged(), []);
   change({ kind: "follow", on: true });
-  assert.deepEqual(profiles.selectionChanged(), [SHADER]);
+  assert.deepEqual(profiles.materials.selectionChanged(), [SHADER]);
   unity.selected = [material("a", ["_A"]), material("b", ["_B"], "Assets/Other.shader")];
-  assert.deepEqual(profiles.selectionChanged(), []);
+  assert.deepEqual(profiles.materials.selectionChanged(), []);
   unity.selected = [material("a", ["_A", "_MORE"])];
-  assert.deepEqual(profiles.selectionChanged(), [SHADER]);
+  assert.deepEqual(profiles.materials.selectionChanged(), [SHADER]);
   unity.selected = null;
-  assert.deepEqual(profiles.selectionChanged(), [SHADER]);
+  assert.deepEqual(profiles.materials.selectionChanged(), [SHADER]);
 });

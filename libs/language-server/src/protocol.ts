@@ -114,6 +114,13 @@ export type ContextParams = {
   line: number;
 };
 
+/**
+ * How the pass a file is analyzed in was picked: by the server, as the place
+ * the user came to the header from, by the user, or by the server because the
+ * pass the user chose no longer includes the header.
+ */
+export type HostSource = "auto" | "entered" | "chosen" | "chosen-unavailable";
+
 export type ShaderContext = {
   /** The document's file id. */
   file: string;
@@ -141,13 +148,8 @@ export type ShaderContext = {
   pass: string | null;
   /** The first and last line (0-based) of that pass when the document is the shader itself. */
   passLines: [number, number] | null;
-  /**
-   * How a header's host was picked: by the server, as the place the user came
-   * to the header from, by the user, or by the server because the pass the
-   * user chose no longer includes the header.
-   * Null for a file that is not hosted.
-   */
-  host: "auto" | "entered" | "chosen" | "chosen-unavailable" | null;
+  /** Null for a file that is not hosted. */
+  host: HostSource | null;
   /** The material whose keywords the shader is analyzed with; null without a shader. */
   material: MaterialContext | null;
   /** The keyword groups the pass declares, in source order. */

@@ -2,11 +2,13 @@
 // it is read in, the platform and the project settings, the material, and the
 // pass's keyword groups with the layer that decides each. It reads the state
 // and changes nothing.
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
+import { packageOf } from "../project/unity-packages";
 import { unmeasuredVersions } from "../project/urp-source";
 import type { ShaderContext } from "../protocol";
 import { groupContext, previewOwner } from "./keywords";
@@ -18,11 +20,11 @@ function programLabel(fileId: string, keywords: readonly string[]): string {
 }
 
 export async function shaderContext(context: DocumentContext, line: number, current = () => true): Promise<ShaderContext> {
-  const { project, service, profiles, fileId, profile, chosen, revision } = context;
+  const { project, service, profiles, fileId, profile, hostSource, revision } = context;
   let shader: string | null = null;
   let pass: string | null = null;
   let passLines: ShaderContext["passLines"] = null;
-  if (fileId.toLowerCase().endsWith(".shader")) {
+  if (isShaderFile(fileId)) {
     shader = fileId;
     const at = await service.passAt(fileId, line + 1, profile);
     pass = at?.label ?? null;
@@ -55,15 +57,15 @@ export async function shaderContext(context: DocumentContext, line: number, curr
       root: project.root,
       editorVersion: project.editorVersion,
       editorFound: project.editorPath !== null,
-      urpVersion: project.packages?.find((unityPackage) => unityPackage.name === URP_PACKAGE)?.version ?? null,
+      urpVersion: packageOf(project, URP_PACKAGE)?.version ?? null,
       standalone: project.standalone !== undefined,
       unmeasured: unmeasuredVersions(project),
     },
     shader,
     pass,
     passLines,
-    host: !isHeader ? null : chosen === "unavailable" ? "chosen-unavailable" : chosen === "entered" ? "entered" : chosen ? "chosen" : profile.host ? "auto" : null,
-    material: profiles.material(owner),
+    host: !isHeader || (hostSource === "auto" && !profile.host) ? null : hostSource,
+    material: owner === null ? null : profiles.materials.material(owner),
     keywords,
     selections: [...layers.selections],
     environment: environment.items,
