@@ -63,6 +63,23 @@ test("VS Code colors ShaderLab and the HLSL of its program blocks with the exten
   }
 });
 
+test("shader files keep VS Code's languages when another extension claims them", async () => {
+  await activateExtension();
+  assert.ok((await vscode.languages.getLanguages()).includes("UnityShader"), "the other extension is there");
+  for (const [name, language] of [
+    ["Claimed.shader", "shaderlab"], ["Claimed.hlsl", "hlsl"], ["Claimed.hlsli", "hlsl"], ["Claimed.cginc", "hlsl"],
+    ["Claimed.compute", "hlsl"], ["Claimed.raytrace", "hlsl"], ["Claimed.urtshader", "hlsl"],
+  ]) {
+    const file = projectFile("Assets", "Shaders", name);
+    await writeText(file, "");
+    try {
+      assert.equal((await vscode.workspace.openTextDocument(file)).languageId, language, name);
+    } finally {
+      await vscode.workspace.fs.delete(file);
+    }
+  }
+});
+
 test("ray tracing shaders open as HLSL and take its colors", async () => {
   await activateExtension();
   for (const name of ["Trace.raytrace", "Unified.urtshader"]) {

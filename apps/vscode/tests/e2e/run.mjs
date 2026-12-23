@@ -115,13 +115,28 @@ function writeFoldersWorkspace(folder) {
   return workspace;
 }
 
+// Microsoft's Unity extension, which most users have, gives shader files a
+// language of its own. This one declares the same, in every window.
+function writeUnityExtension(extensionsDir) {
+  const folder = path.join(extensionsDir, "test.unity-language");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(path.join(folder, "package.json"), JSON.stringify({
+    name: "unity-language", publisher: "test", version: "0.0.1", engines: manifest.engines,
+    contributes: {
+      languages: [{ id: "UnityShader", extensions: [".shader", ".cginc", ".compute", ".hlsl", ".raytrace"] }],
+      grammars: [{ language: "UnityShader", scopeName: "source.shader.unity", path: "./grammar.json" }],
+    },
+  }));
+  writeFileSync(path.join(folder, "grammar.json"), JSON.stringify({ scopeName: "source.shader.unity", patterns: [] }));
+}
+
 const profile = mkdtempSync(path.join(os.tmpdir(), "unity-shader-e2e-"));
 const installDir = path.join(profile, "installed");
-const emptyExtensionsDir = path.join(profile, "extensions");
+const extensionsDir = path.join(profile, "extensions");
 const userDataDir = path.join(profile, "user-data");
 const project = path.join(profile, "basic");
 try {
-  mkdirSync(emptyExtensionsDir);
+  writeUnityExtension(extensionsDir);
   cpSync(path.join(appDir, "fixtures", "basic"), project, { recursive: true });
   const vscodeExecutablePath = await downloadAndUnzipVSCode({ version, cachePath });
   await runVSCodeCommand(
@@ -135,7 +150,7 @@ try {
   const extensionDevelopmentPath = path.join(installDir, installed);
   const argsOf = (opened, userData) => [
     opened,
-    `--extensions-dir=${emptyExtensionsDir}`,
+    `--extensions-dir=${extensionsDir}`,
     `--user-data-dir=${userData}`,
     // A fresh profile would otherwise open the folder in restricted mode, where
     // extensions that do not declare support for it stay off.

@@ -52,6 +52,8 @@ import { VariantReports } from "./variant-report";
 // Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
 // .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
 // and the ray tracing shaders this extension adds) and `shaderlab` (.shader).
+// Other Unity extensions, Microsoft's too, give the files a language of their
+// own: the manifest's `files.associations` go before those.
 // Plain filters, which both the client library and VS Code's API take.
 const SHADER_DOCUMENTS: { scheme: string; language: string }[] = [
   { scheme: "file", language: "hlsl" },

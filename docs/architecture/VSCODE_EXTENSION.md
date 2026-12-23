@@ -6,6 +6,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 - 확장(`apps/vscode/src/extension.ts`)은 작업 공간에 `ProjectSettings/ProjectVersion.txt`가 있거나 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
 - 확장은 VS Code 내장 언어 ID를 사용한다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.urtshader`와 `.raytrace`는 HLSL, `.shader`는 ShaderLab과 HLSL을 분석한다(§3.3).
+- Microsoft의 Unity 확장 등은 같은 확장자를 `UnityShader`라는 자기 언어로 등록하고, VS Code는 그 등록을 내장 언어보다 앞에 둔다. 그래서 확장은 매니페스트의 `configurationDefaults`로 `files.associations`의 기본값을 내어 위 언어로 열리게 한다. 사용자가 이 설정에 적은 값이 기본값보다 앞선다.
 - 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의·선언 이동, 호버, 완성, 시그니처 도움말, 아웃라인, 시맨틱 토큰을 답하고, 열린 문서의 진단과 비활성 코드를 보낸다(§4).
 - LSP 밖 메시지는 `src/protocol.ts`에 있다. 이름과 타입만 있고, 확장도 이 모듈을 가져다 쓴다.
 
@@ -514,7 +515,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 패키지에는 LICENSE, README, package.json, package.nls 10개, l10n 번역 9개, dist 번들 셋과 문법 둘, 사이드바 아이콘이 들어간다.
 - 단위 시험은 `libs/language-server/tests/`에 있고 `pnpm test:server`로 돌린다. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다. 진단 시험 하나는 저장소의 `Packages/`에 있는 URP를 읽는다. 렌더링 환경 시험은 `tests/fixtures/urp-settings`와 Unity가 읽은 값을 쓴다(§2.4).
 - e2e 시험은 `apps/vscode/tests/e2e/`에 있다.
-  - VSIX를 VS Code 1.91의 새 프로필에 설치한다.
+  - VSIX를 VS Code 1.91의 새 프로필에 설치한다. 모든 창에 셰이더 확장자를 `UnityShader`로 등록하는 확장을 함께 둔다. Microsoft의 Unity 확장과 같은 등록이다.
   - `fixtures/basic`의 복사본을 연다. 시험이 파일을 고칠 수 있기 때문이다. 언어 기능 시험은 Pass 둘이 include하는 `Features.shader`와 `Features.hlsl`을 쓴다.
   - 확인하는 것:
     - 문서 동기화, 프로젝트 찾기, lock이 바뀌면 다시 읽기, `unityShader.editorPath`를 바꾸면 그 에디터 폴더 쓰기
