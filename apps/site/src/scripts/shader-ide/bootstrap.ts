@@ -254,6 +254,9 @@ function applyEditorModeState(state: RuntimeState, announce = false): void {
   state.editor.updateOptions({
     readOnly: !editable,
     domReadOnly: !editable,
+    // Monaco sets up quick fixes when a file is shown or this option changes, not
+    // when readOnly does, so a file that becomes editable needs the change here.
+    lightbulb: { enabled: editable ? state.monaco.editor.ShowLightbulbIconMode.OnCode : state.monaco.editor.ShowLightbulbIconMode.Off },
     tabSize,
     // Keep diagnostics visible in Workspaces edit mode even when current file is read-only (non-virtual source).
     renderValidationDecorations: diagnosticsEnabled ? "on" : "off",
