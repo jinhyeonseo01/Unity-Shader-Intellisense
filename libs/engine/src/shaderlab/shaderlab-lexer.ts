@@ -19,6 +19,7 @@ export type ShaderLabToken = {
 export type ShaderLabError = {
   start: number; end: number; message: Message;
   code?: "SL_UNKNOWN_COMMAND" | "SL_BAD_VALUE" | "SL_PROPERTY_DEFAULT";
+  allowed?: readonly string[]; // what can be written there
 };
 
 const PROGRAM_OPENERS = new Set(["HLSLPROGRAM", "HLSLINCLUDE", "CGPROGRAM", "CGINCLUDE"]);

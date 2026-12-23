@@ -27,10 +27,11 @@ const BINARY_PRECEDENCE: Record<string, number> = {
 const ASSIGN_OPS = new Set(["=", "+=", "-=", "*=", "/=", "%=", "<<=", ">>=", "&=", "|=", "^="]);
 // What may follow `Type name` in a variable declaration.
 const DECLARATOR_FOLLOW = new Set(["=", ";", ",", "[", ":"]);
-// Words that cannot name a member: after `a.` they start the next statement
-// (the member name is still being typed). Numeric type names (`float3`) cannot
-// either; object type names can (`tex.Texture`).
-const NOT_MEMBER_NAMES = new Set([
+// Words that cannot name a type, a function or a member: after `a.` they start
+// the next statement (the member name is still being typed). Numeric type
+// names (`float3`) cannot name a member either; object type names can
+// (`tex.Texture`).
+const RESERVED_WORDS = new Set([
   "return", "if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "discard",
   "struct", "typedef", "cbuffer", "tbuffer", "static", "const", "uniform", "in", "out", "inout", "true", "false",
 ]);
@@ -104,7 +105,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     let j = i;
     while (MODIFIERS.has(read(j)?.text ?? "")) j += 1;
     if (["struct", "cbuffer", "tbuffer"].includes(read(j)?.text ?? "")) return read(j + 1)?.kind === "identifier" && read(j + 2)?.text === "{";
-    return read(j)?.kind === "identifier" && read(j + 1)?.kind === "identifier" && read(j + 2)?.text === "(";
+    // Not a statement: `return saturate(c);`, `else if (c)`.
+    const names = (token: PPToken | undefined) => token?.kind === "identifier" && !RESERVED_WORDS.has(token.text);
+    return names(read(j)) && names(read(j + 1)) && read(j + 2)?.text === "(";
   };
 
   // Consumes `A::B::C` (HLSL 2021 qualified names) starting at an identifier;
@@ -840,7 +843,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         const dotToken = pos;
         pos += 1;
         const nameTok = peek();
-        if (!nameTok || nameTok.kind !== "identifier" || NOT_MEMBER_NAMES.has(nameTok.text) || SCALAR_RE.test(nameTok.text)) {
+        if (!nameTok || nameTok.kind !== "identifier" || RESERVED_WORDS.has(nameTok.text) || SCALAR_RE.test(nameTok.text)) {
           // Kept as a member with no name, so the binder still types the
           // object: completion after `a.` asks for that type.
           error(message("hlsl.expectedMember"));

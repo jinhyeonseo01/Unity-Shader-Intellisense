@@ -143,3 +143,12 @@ test("recovery stops before the closing brace of the enclosing block", () => {
   assert.deepEqual((ast.decls[0] as any).members.map((m: any) => m.declarators[0].name), ["a", "b"]); // `b` after the broken initializer survives
   assert.deepEqual(ast.decls.map((d) => d.kind), ["CBufferDecl", "FunctionDecl", "StructDecl"]); // F's `}` still closes F
 });
+
+test("statements written at column 0 stay in their function", () => {
+  const ast = parse([
+    "float4 f(float4 c) {", "if (c.x > 1)", "return saturate(c);", "else if (c.x > 0)", "return (c);", "else", "discard;", "do", "c.x++;", "while (c.x < 1);", "return float4(1, 1, 1, 1);", "}",
+    "float4 g() { return 1; }",
+  ].join("\n"));
+  assert.deepEqual(ast.errors, []);
+  assert.equal(ast.decls.length, 2);
+});

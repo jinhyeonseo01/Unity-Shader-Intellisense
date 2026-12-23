@@ -607,6 +607,15 @@ export function effectiveKeywords(facts: Pick<PragmaFacts, "keywordGroups">, req
   return new Set([...requested.filter((keyword) => used.has(keyword) || !displaced.has(keyword)), ...used]);
 }
 
+// The LightModes Unity names in a macro, `UNITY_PASS_META` for "Meta", in any
+// case and in every stage (measured with Unity 6000.7.1); URP's own, such as
+// UniversalForward, give none.
+const PASS_MACRO_LIGHT_MODE = /^(?:ForwardBase|ForwardAdd|Deferred|ShadowCaster|Meta|MotionVectors)$/i;
+
+function lightModeDefines(lightMode: string | null): Record<string, string> {
+  return lightMode && PASS_MACRO_LIGHT_MODE.test(lightMode) ? { [`UNITY_PASS_${lightMode.toUpperCase()}`]: "1" } : {};
+}
+
 export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessResult; facts: PragmaFacts } | null {
   return finishSteps(preprocessUnityPassSteps(input, false));
 }
@@ -616,7 +625,8 @@ export function* preprocessUnityPassSteps(input: PassUnitInput, interruptible = 
   const structure = input.structure ?? parseShaderLab(input.file);
   const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex, input.assumedInclude);
   if (!segments) return null;
-  return yield* preprocessUnityProgramSteps({ ...input, segments }, interruptible);
+  const { lightMode } = structure.subShaders[input.subShaderIndex].passes[input.passIndex];
+  return yield* preprocessUnityProgramSteps({ ...input, segments, extraDefines: { ...lightModeDefines(lightMode), ...input.extraDefines } }, interruptible);
 }
 
 type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex" | "assumedInclude"> & {

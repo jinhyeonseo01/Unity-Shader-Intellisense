@@ -92,6 +92,7 @@
 | `HLSL_ARG_COUNT` | 인자 수 | error | 없음 |
 | `HLSL_CONSTRUCTOR_ARITY` | `float3(1, 2)` 성분 수 | error | 없음 |
 | `HLSL_SWIZZLE_RANGE` | `float3`에 `.w` | error | 없음 |
+| `HLSL_UNKNOWN_MEMBER` | 구조체에 없는 필드. 꺼진 코드에만 선언된 필드면 그렇게 말하고 그 자리를 관련 위치로 준다 | error | 있음 |
 | `HLSL_IMPLICIT_TRUNCATION` | `float3 = float4` | warning | 없음 |
 | `HLSL_MISSING_RETURN` | 값 반환 함수의 끝에 return 없음 | error(**확인 필요**: FXC/DXC 동작 차이) | 없음 |
 | `HLSL_ENTRY_NOT_FOUND` | `#pragma vertex X`의 X가 없음. X가 이 단위가 읽은 파일의 꺼진 분기나 매크로 본문에 적혀 있거나, 못 찾은 include가 있으면 알리지 않는다. 비슷한 이름의 함수가 있으면 고쳐 쓰기를 준다 | error | 6a-2 |
@@ -122,7 +123,9 @@
 |---|---|
 | `HLSL_NOT_INCLUDED` | `#include "…"` 추가(§3.2, §3.3) |
 | `HLSL_INACTIVE_SYMBOL` | 미리보기에서 그 키워드 켜기 / 코드를 그 키워드의 `#if`로 감싸기 |
-| `HLSL_UNKNOWN_TYPE`, `HLSL_UNRESOLVED` | 비슷한 이름(편집 거리)으로 바꾸기 |
+| `HLSL_UNKNOWN_TYPE`, `HLSL_UNRESOLVED`, `HLSL_UNKNOWN_MEMBER` | 비슷한 이름(편집 거리)으로 바꾸기 |
+| `SL_UNKNOWN_COMMAND`, `SL_BAD_VALUE`, 모르는 속성 타입 | 그 자리에 올 수 있는 비슷한 말로 바꾸기 |
+| `HLSL_UNUSED_LOCAL` | 선언 지우기. 초깃값이 읽기만 할 때 |
 | `HLSL_IMPLICIT_TRUNCATION` | 스위즐 명시(`.xyz`) |
 | `HLSL_CONSTRUCTOR_ARITY` | 모자란 성분 채우기 |
 | `SL_MISSING_ST` | `float4 _X_ST;`를 `UnityPerMaterial`에 추가 |

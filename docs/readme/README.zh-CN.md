@@ -77,7 +77,7 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 
 ### 错误检查
 
-标出错误和潜在缺陷：未知的名称、没有重载能接受的调用、被悄悄截断的向量、与 HLSL 变量不匹配的属性。`Vector3`、`Mathf.Lerp` 这类 C# 习惯可以用快速修复改正。
+标出错误和潜在缺陷：未知的名称、没有重载能接受的调用、被悄悄截断的向量、与 HLSL 变量不匹配的属性。拼错的名称、未使用的变量，以及 `Vector3`、`Mathf.Lerp` 这类 C# 习惯可以用快速修复改正。
 
 <img src="../../apps/vscode/images/diagnostics.webp" alt="提示 Mathf.Lerp 是 C# 写法、HLSL 写作 lerp 的诊断及其快速修复" width="100%" />
 

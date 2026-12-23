@@ -73,6 +73,30 @@ test("d.xyw (float3): swizzle range", () => {
   assert.deepEqual(codes(diagnosticsOf(inFunction("float2 e = c.xg;"))), ["HLSL_SWIZZLE_RANGE"]);
 });
 
+test("v.uvv: a member its struct does not declare, fixed by a similar one", () => {
+  const struct = "struct V { float4 pos; float2 uv; float2 size() { return uv; } };";
+  const text = inFunction("V v = (V)0;\n    float2 a = v.uvv.xy;", struct);
+  assert.deepEqual(diagnosticsOf(text).map((d) => [d.code, d.severity, formatMessage(d.message)]), [["HLSL_UNKNOWN_MEMBER", "error", "'V' has no member 'uvv'."]]);
+  fixedBy(text, "HLSL_UNKNOWN_MEMBER", "v.uv.xy");
+  assert.deepEqual(diagnosticsOf(inFunction("V v[2];\n    float2 a = v[1].uv + v[0].size();", struct)), []);
+});
+
+test("a member declared in a skipped branch or by a macro without it is said to be inactive", () => {
+  const branch = diagnosticsOf(inFunction("V v = (V)0;\n    float a = v.fog;", "struct V {\n    float4 pos;\n#ifdef _FOG\n    float fog;\n#endif\n};"));
+  assert.deepEqual(branch.map((d) => [d.code, formatMessage(d.message), d.related?.map(({ line }) => line)]), [
+    ["HLSL_UNKNOWN_MEMBER", "'V' declares 'fog' only in code that is inactive here.", [4]],
+  ]);
+  const macro = diagnosticsOf(inFunction("V v = (V)0;\n    uint a = v.id;", "#ifdef _INSTANCED\n#define ID uint id;\n#else\n#define ID\n#endif\nstruct V { float4 pos; ID };"));
+  assert.deepEqual(macro.map((d) => formatMessage(d.message)), ["'V' declares 'id' only in code that is inactive here."]);
+});
+
+test("a missing member is not reported when an include or an error can hide it", () => {
+  const use = "V v = (V)0;\n    float a = v.other;";
+  assert.ok(!codes(diagnosticsOf(inFunction(use, '#include "Missing.hlsl"\nstruct V { float4 pos; };'))).includes("HLSL_UNKNOWN_MEMBER"));
+  assert.ok(!codes(diagnosticsOf(inFunction(use, "struct V { float4 pos; FIELDS(1) };"))).includes("HLSL_UNKNOWN_MEMBER"));
+  assert.ok(!codes(diagnosticsOf(inFunction(use, "struct V : Base { float4 pos; };"))).includes("HLSL_UNKNOWN_MEMBER"));
+});
+
 test("Light l = GetMainLight() without its include: the statement still declares l", () => {
   const list = diagnosticsOf(inFunction("Light l = GetMainLight();\n    float3 k = l.color;"));
   // Which file declares Light needs the project's symbol index; here the type is unknown and the function unresolved.

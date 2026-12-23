@@ -9,7 +9,7 @@ import { BUILTIN_INCLUDE_ROOT } from "../preprocess/include-resolver";
 
 export const ANALYSIS_HOST_PREFIX = "<unity>/AnalysisHosts/";
 
-type HostPassSpec = { name: string; keywords: string[]; includes: string[] };
+type HostPassSpec = { name: string; lightMode?: string; keywords: string[]; includes: string[] };
 
 const multi = (...groups: string[]) => groups.map((group) => `multi_compile ${group}`);
 const feature = (...groups: string[]) => groups.map((group) => `shader_feature_local ${group}`);
@@ -30,11 +30,11 @@ const SURFACE = ["UnityCG.cginc", "Lighting.cginc", "UnityPBSLighting.cginc"];
 // In priority order: a header takes the first of these hosts that includes it.
 const HOSTS: ReadonlyArray<[string, HostPassSpec[]]> = [
   ["Standard", [
-    { name: "FORWARD", keywords: [...FORWARD_BASE, ...MATERIAL, ...COMMON], includes: ["UnityStandardCoreForward.cginc"] },
-    { name: "FORWARD_DELTA", keywords: [...FORWARD_ADD, ...MATERIAL, ...COMMON], includes: ["UnityStandardCoreForward.cginc"] },
-    { name: "ShadowCaster", keywords: [...multi("SHADOWS_DEPTH SHADOWS_CUBE"), ...MATERIAL], includes: ["UnityStandardShadow.cginc"] },
-    { name: "DEFERRED", keywords: [...multi("_ UNITY_HDR_ON"), ...FORWARD_BASE, ...MATERIAL], includes: ["UnityStandardCore.cginc"] },
-    { name: "META", keywords: [...multi("_ EDITOR_VISUALIZATION"), ...MATERIAL], includes: ["UnityStandardMeta.cginc"] },
+    { name: "FORWARD", lightMode: "ForwardBase", keywords: [...FORWARD_BASE, ...MATERIAL, ...COMMON], includes: ["UnityStandardCoreForward.cginc"] },
+    { name: "FORWARD_DELTA", lightMode: "ForwardAdd", keywords: [...FORWARD_ADD, ...MATERIAL, ...COMMON], includes: ["UnityStandardCoreForward.cginc"] },
+    { name: "ShadowCaster", lightMode: "ShadowCaster", keywords: [...multi("SHADOWS_DEPTH SHADOWS_CUBE"), ...MATERIAL], includes: ["UnityStandardShadow.cginc"] },
+    { name: "DEFERRED", lightMode: "Deferred", keywords: [...multi("_ UNITY_HDR_ON"), ...FORWARD_BASE, ...MATERIAL], includes: ["UnityStandardCore.cginc"] },
+    { name: "META", lightMode: "Meta", keywords: [...multi("_ EDITOR_VISUALIZATION"), ...MATERIAL], includes: ["UnityStandardMeta.cginc"] },
   ]],
   ["UI", [
     { name: "Default", keywords: [...multi("_ UNITY_UI_CLIP_RECT", "_ UNITY_UI_ALPHACLIP"), ...COMMON], includes: ["UnityCG.cginc", "UnityUI.cginc"] },
@@ -70,6 +70,7 @@ const shaderText = (name: string, passes: HostPassSpec[]) => [
     "        Pass",
     "        {",
     `            Name "${pass.name}"`,
+    ...(pass.lightMode ? [`            Tags { "LightMode" = "${pass.lightMode}" }`] : []),
     "            CGPROGRAM",
     ...pass.keywords.map((keyword) => `            #pragma ${keyword}`),
     ...pass.includes.map((include) => `            #include "${include}"`),
