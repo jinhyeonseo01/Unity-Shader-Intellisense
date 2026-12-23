@@ -76,7 +76,7 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
   }, { delayMs: 0, setting: async () => setting, unity: () => said });
   const views = new DocumentViews(async () => analyses, { get: (uri) => open.get(uri), all: () => [...open.values()] }, {
     diagnostics: ({ uri, diagnostics }) => published.set(uri, diagnostics), fileView: () => undefined,
-    refreshSemanticTokens: () => undefined, error: (message) => assert.fail(message),
+    refresh: () => undefined, error: (message) => assert.fail(message),
   }, { fileView: true, delayMs: 0, unresolved: async () => "error", variants: (...args) => checks.diagnostics(...args) });
   t.after(() => { checks.dispose(); analyses.dispose(); });
   const uriOf = (fileId: string) => pathToFileURL(path.join(project.root, fileId)).href;
@@ -248,7 +248,8 @@ test("a check out of budget says what it left out, and goes on from there", { ti
 });
 
 test("a report tells the numbers of each pass and which combination has a problem, until a change", { timeout: 60_000 }, async (t) => {
-  const text = shader(BOTH).replace("HLSLPROGRAM", "HLSLPROGRAM\n#pragma vertex v\n#pragma fragment f\n#pragma multi_compile_fragment _ _M _N\n#pragma multi_compile_fwdbase");
+  const text = shader(BOTH).replace("HLSLPROGRAM", "HLSLPROGRAM\n#pragma vertex v\n#pragma fragment f\n#pragma multi_compile_fragment _ _M _N\n#pragma multi_compile_fwdbase")
+    .replace("ENDHLSL", "void v() {}\nvoid f() {}\nENDHLSL");
   // Two materials with the same keywords, and one whose parent is not there.
   const lost = Object.fromEntries(Object.entries(material("Lost", "f".repeat(32), GUID, ["_C"]))
     .map(([file, content]) => [file, content.replace("m_Parent: {fileID: 0}", `m_Parent: {fileID: 2100000, guid: ${"9".repeat(32)}, type: 2}`)]));
@@ -287,6 +288,15 @@ test("a report tells the numbers of each pass and which combination has a proble
   assert.deepEqual(told.passes[0].unity.map(({ message, variants }) => [message, variants]),
     [["wrong", [{ stage: "Fragment", keywords: ["_A", "_B"], combination: pass.combinations.indexOf(both) }]]]);
   assert.deepEqual([told.count, told.problems], [report.count, report.problems]);
+
+  // So does what a build kept.
+  assert.deepEqual([report.build, pass.built], [null, []]);
+  const variantName = "Main (ScriptableRenderPipeline) (SubShader: 0) (ShaderType: Vertex)";
+  writeFile(path.join(project.root, "Temp", "shader-stripping.json"),
+    JSON.stringify({ shaders: [{ name: "Test/Two", pipelines: [{ variants: [{ variantName, inputVariants: 8, outputVariants: 2 }] }] }] }));
+  const built = ide.checks.report(ide.uriOf(SHADER), "warning")!;
+  assert.deepEqual([built.build?.readable, built.build?.changed, built.passes[0].built], [true, false, [{ stage: "vertex", before: 8, after: 2 }]]);
+  assert.deepEqual(built.passes[0].stages, pass.stages);
   ide.states.length = 0;
 
   ide.write(SHADER, shader(""));

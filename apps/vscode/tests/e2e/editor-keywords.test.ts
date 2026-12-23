@@ -43,7 +43,7 @@ test("keyword groups say their value at their #pragma, and a hint, an action and
   await reset();
   await waitForHints(uri, [[RIM_PRAGMA, "◂ On"], [DETAIL_PRAGMA, "◂ Off"]]);
   const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", uri);
-  assert.deepEqual(lenses.map(({ range, command }) => [range.start.line, command?.title]), [[5, "ForwardLit"], [5, "Variant report"]]);
+  assert.deepEqual(lenses.map(({ range, command }) => [range.start.line, command?.title]), [[5, "ForwardLit"], [5, "Variant report (up to 12 variants)"]]);
 
   const pragma = "            #pragma shader_feature_local _ ";
   const choices = await actions(uri, DETAIL_PRAGMA, pragma.length + 1);
@@ -90,7 +90,7 @@ test("a skipped branch is turned on from its hint, its action and its hover, and
   let shown = await waitForHints(uri, [[2, "◂ +_RIM"], [4, "◂ +_DETAIL_B"]]);
   assert.match(await hover(uri, 5, 6), /\[Turn on in the preview\]\(command:unityShader\.changePreview\?[^)]*\) \(`\+_DETAIL_B`\)/);
   // The directive that starts the branch has the link too, but not beside a keyword's own.
-  assert.match(await hover(uri, 4, 1), /\[Turn on this section in the preview\]\(command:unityShader\.changePreview\?[^)]*\) \(`\+_DETAIL_B`\)/);
+  await waitFor(() => hover(uri, 4, 1), (text) => /\[Turn on this section in the preview\]\(command:unityShader\.changePreview\?[^)]*\) \(`\+_DETAIL_B`\)/.test(text), "the directive has the link");
   assert.deepEqual((await actions(uri, 5, 6)).map(({ title }) => title), ["Preview: turn on this section (+_DETAIL_B)"]);
   await run(shown[1].command!);
   await waitForHints(uri, [[2, "◂ +_RIM"]]);

@@ -8,7 +8,7 @@ export function workspaceCacheBudget(bytes = PREFIX_CACHE_BYTES + UNIT_CACHE_BYT
   // have to share a smaller slice of the server's budget.
   const prefixBytes = Math.min(PREFIX_CACHE_BYTES, Math.floor(bytes / 2));
   const hostBytes = Math.min(HOST_CACHE_BYTES, Math.floor(bytes / 16));
-  const analysisBytes = Math.min(UNIT_CACHE_BYTES, bytes - prefixBytes - hostBytes);
+  const analysisBytes = bytes - prefixBytes - hostBytes;
   return { prefixBytes, hostBytes, analysisBytes };
 }
 

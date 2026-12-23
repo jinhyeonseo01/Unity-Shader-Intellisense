@@ -68,6 +68,8 @@ test("the editor is connected while its process runs", async (t) => {
 
 test("a file that is being replaced leaves what it said", async (t) => {
   const { project, bridge, changes, write, remove } = bridged(t);
+  // Only this test looks, and never twice while the file is gone.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   write("editor", EDITOR);
   await bridge.follow([project]);
   assert.equal(bridge.state(project.root), "connected");
@@ -80,6 +82,25 @@ test("a file that is being replaced leaves what it said", async (t) => {
   await bridge.update();
   assert.equal(bridge.editor(project.root)?.unity, "6000.7.2f1");
   assert.deepEqual(changes, [["editor"]]);
+});
+
+test("the names of shaders without a source file hold while the editor runs", async (t) => {
+  const { project, bridge, changes, write, remove } = bridged(t);
+  write("editor", EDITOR);
+  await bridge.follow([project]);
+  assert.equal(bridge.shaderNames(project.root), null);
+  write("shaders", { format: 1, session: "one", names: ["Standard", "Shader Graphs/Water"] });
+  await bridge.update();
+  assert.deepEqual(bridge.shaderNames(project.root), ["Standard", "Shader Graphs/Water"]);
+  assert.deepEqual(changes, [["shaders"]]);
+  write("shaders", { format: 1, session: "one", names: [1] });
+  await bridge.update();
+  assert.equal(bridge.shaderNames(project.root), null);
+  write("shaders", { format: 1, session: "one", names: ["Standard"] });
+  remove("editor");
+  await bridge.update();
+  await bridge.update();
+  assert.equal(bridge.shaderNames(project.root), null);
 });
 
 test("files of another format, or from before the computer started, are not used", async (t) => {

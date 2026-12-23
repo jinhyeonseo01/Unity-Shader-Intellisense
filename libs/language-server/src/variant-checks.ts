@@ -8,6 +8,7 @@ import type { Diagnostic } from "vscode-languageserver/node";
 import { variantDiagnostic, variantProblem, type UnresolvedSeverity } from "./features/file-view";
 import { fileUri } from "./features/positions";
 import { diagnosticKey, type VariantFinding, type VariantResult } from "./indexing/variant-check";
+import { changedSince, readBuildVariants, stagesOf } from "./project/build-variants";
 import { pathKey } from "./project/path-key";
 import type { DocumentContext, ProjectAnalyses } from "./project/project-analyses";
 import type { VariantCheck, VariantDiagnosticData, VariantReport } from "./protocol";
@@ -91,13 +92,16 @@ export class VariantChecks {
     // The setting can drop some of them.
     const shown = problems.filter((item) => item !== null);
     const told = this.options.unity?.(context.project.root) ?? [];
+    const build = readBuildVariants(context.project.root);
     return {
       uri, id, checkedAt, done, platform, projectRoot: context.project.root, fileId: context.fileId,
       count: { checked, total, passes, totalPasses, limit, materials }, problems: shown,
-      passes: found.checkedPasses.map(({ shader, pass, line, groups, combinations, stages, uncounted, observed, skipped, ...named }) => ({
+      build: build && { builtAt: build.builtAt, readable: build.passes !== null, changed: changedSince(build.builtAt, kept.files) },
+      passes: found.checkedPasses.map(({ shader, pass, line, groups, combinations, stages, uncounted, observed, skipped, buildName, ...named }) => ({
         shader, pass, uri: uriOf(shader), line: line === null ? null : line - 1, stages, uncounted, observed, skipped,
         groups: groups.map(({ directive, options, fileId, line: declared }) => ({ directive, options, fileId, uri: uriOf(fileId), line: declared - 1 })),
         combinations: combinations.map((item) => ({ ...item, problems: item.problems.map((at) => shown.indexOf(problems[at]!)).filter((at) => at >= 0) })),
+        built: build && buildName ? stagesOf(build, buildName) : [],
         unity: messagesOfPass({ shader, groups, combinations, ...named }, told),
       })),
     };
@@ -135,7 +139,7 @@ export class VariantChecks {
     this.again(reached);
   }
 
-  /** Unity's compiler said something else: the reports have another word of it. */
+  /** Unity's compiler said something else, or a build ended: the reports have another word of it. */
   unityChanged(): void {
     for (const { uri, status } of this.results.values()) if (this.running?.uri !== uri) this.sink.status(status);
   }

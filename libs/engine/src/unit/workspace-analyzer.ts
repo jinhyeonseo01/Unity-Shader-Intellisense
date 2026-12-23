@@ -11,8 +11,8 @@ import { SourceFile } from "../text/source-file";
 import { preprocessSteps, PreprocessPrefixCache, type LineRange, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
-import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
-  standaloneInput, type UnityPlatformId } from "./unity-pass-unit";
+import { DEFAULT_UNITY_PLATFORM, passStage, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
+  standaloneInput, type UnityPlatformId, type UnityStage } from "./unity-pass-unit";
 import { finishCooperatively, finishSteps } from "./analysis-steps";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
@@ -37,7 +37,7 @@ export type WorkspaceAnalyzerOptions = {
   declarations?: () => MacroDeclarationTable | null;
 };
 
-type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; dependencies?: Set<string>; cancelled?: () => boolean };
+type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; assumedInclude?: string; dependencies?: Set<string>; cancelled?: () => boolean };
 
 /** The files of a unit, each with the line of the unit's own file whose include first leads to it; null for that file and what Unity includes. */
 export type UnitFileLines = Map<string, number | null>;
@@ -56,6 +56,10 @@ export class WorkspaceAnalyzer {
 
   prefixUsage(): CacheUsage {
     return this.prefixes.usage();
+  }
+
+  clearPrefixes(): void {
+    this.prefixes.clear();
   }
 
   setDocument(fileId: string, text: string): void {
@@ -119,6 +123,7 @@ export class WorkspaceAnalyzer {
    * constructor's). In a .shader pass a keyword is defined only when the pass
    * declares it (Unity rules); a standalone .hlsl gets each as `#define K 1`.
    * `options.pass`: analyze this pass of a .shader instead of the cursor's.
+   * `options.assumedInclude`: a header to read as if that pass included it.
    */
   async analyze(
     fileId: string,
@@ -204,22 +209,23 @@ export class WorkspaceAnalyzer {
       const extension = fileId.slice(fileId.lastIndexOf(".") + 1).toLowerCase();
       if (extension === "shader") {
         const structure = parseShaderLab(file);
-        let target: { sub: number; pass: number; name: string | null } | null = null;
+        let target: { sub: number; pass: number; name: string | null; stage: UnityStage } | null = null;
         for (const sub of structure.subShaders) {
           for (const pass of sub.passes) {
             if (!pass.program) continue;
-            target ??= { sub: sub.index, pass: pass.index, name: pass.name };
+            const found = { sub: sub.index, pass: pass.index, name: pass.name, stage: passStage(file, pass.program) };
+            target ??= found;
             const wanted = options.pass
               ? options.pass.subShader === sub.index && options.pass.pass === pass.index
               : cursorLine >= pass.program.startLine && cursorLine <= pass.program.endLine;
-            if (wanted) target = { sub: sub.index, pass: pass.index, name: pass.name };
+            if (wanted) target = found;
           }
         }
         if (!target) return null;
         const { platform, settings, keywords, defines } = profileOf(target.name);
         const unit = await run(preprocessUnityPassSteps({
           editorVersion: this.options.editorVersion,
-          file, structure, subShaderIndex: target.sub, passIndex: target.pass, platform, stage: "fragment",
+          file, structure, subShaderIndex: target.sub, passIndex: target.pass, assumedInclude: options.assumedInclude, platform, stage: target.stage,
           keywords, settings, extraDefines: defines, resolveInclude, loadFile: this.load, incremental,
         }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;

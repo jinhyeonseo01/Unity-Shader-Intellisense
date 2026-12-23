@@ -9,6 +9,7 @@ import { DocumentViews } from "../src/document-views";
 import { completion, projectCompletion, signatureHelp } from "../src/features/completion";
 import { documentSymbols } from "../src/features/document-symbols";
 import { documentDiagnostics, inactiveCode } from "../src/features/file-view";
+import { prepareRename } from "../src/features/editing";
 import { hover } from "../src/features/hover";
 import { definition } from "../src/features/navigation";
 import { documentKeywords, skippedBranchAt, skippedBranches } from "../src/features/keywords";
@@ -58,7 +59,7 @@ function server(t: TestContext, projects: UnityProject[], runner?: IndexRunner<u
   const analyses = new ProjectAnalyses<unknown>(projects, process.platform, undefined, runner && { runner }, preview);
   t.after(() => analyses.dispose());
   const views = new DocumentViews(async () => analyses, { get: (uri) => documents.get(uri), all: () => [...documents.values()] }, {
-    diagnostics: () => undefined, fileView: (view) => sent.push(view), refreshSemanticTokens: () => undefined, error: (message) => assert.fail(message),
+    diagnostics: () => undefined, fileView: (view) => sent.push(view), refresh: () => undefined, error: (message) => assert.fail(message),
   }, { fileView: true, delayMs: 0, unresolved: async () => {
     const act = during.view;
     during.view = undefined;
@@ -252,6 +253,55 @@ test("a header can be hosted by a pass that only the preview makes include it, o
   assert.equal((await context(lib)).host, "auto");
 });
 
+test("a header can be analyzed as if a pass that does not include it did, until that pass includes it", async (t) => {
+  const project = testProject(t, FILES);
+  const { preview, analyses, open, context } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  await analyses.projectIndex(project.root);
+  const text = ["#if defined(_DETAIL)", "float Pick() { return on; }", "#else", "float Pick() { return off; }", "#endif"].join("\n");
+  const added = "Assets/New.hlsl";
+  const uri = open(project, added, text);
+  const main = open(project, shader, MAIN);
+  const state = async () => { const { shader: host, pass, host: picked } = await context(uri); return [host, pass, picked]; };
+  const none = (await analyses.hostChoices(uri))!;
+  assert.deepEqual([none.choices, none.auto, none.assumable], [[], true, true]);
+  assert.equal((await analyses.hostChoices(main))!.assumable, false);
+
+  const passes = await analyses.shaderPasses(project.root, shader);
+  assert.deepEqual(passes.map(({ name }) => name), ["ForwardLit", "ShadowCaster"]);
+  assert.deepEqual(await analyses.shaderPasses(project.root, added), []);
+  const { label: _, ...forward } = passes[0];
+  const choose = (host: PreviewChange & { kind: "host" }) => assert.ok(preview.apply(host));
+  // Without the assumption such a pass is not used.
+  choose({ kind: "host", projectRoot: project.root, file: added, host: forward });
+  assert.deepEqual(await state(), [null, null, "chosen-unavailable"]);
+  choose({ kind: "host", projectRoot: project.root, file: added, host: { ...forward, assumed: true } });
+  assert.deepEqual(await state(), [shader, "ForwardLit", "assumed"]);
+  assert.deepEqual((({ active, auto }) => [active, auto])((await analyses.hostChoices(uri))!), [null, false]);
+  const definitionOf = async (line: number) => (await definition((await analyses.documentContext(uri))!, { line, character: 22 }, () => true)).map(({ uri: target }) => target);
+  assert.deepEqual(await definitionOf(3), [uriOf(project, header)]);
+
+  // The shader's keywords and material are previewed, and the client hands the choice back.
+  assert.deepEqual((await context(uri)).keywords.map(({ options }) => options.join(" ")), ["_ _DETAIL _DETAIL_HIGH", "_ _NORMAL"]);
+  preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail("_DETAIL")], follow: [] });
+  assert.deepEqual(await definitionOf(1), [uriOf(project, header)]);
+  const restored = new PreviewStore(process.platform);
+  restored.restore(JSON.parse(JSON.stringify(preview.state())));
+  assert.deepEqual(restored.state(), preview.state());
+
+  // The check under other keywords and a rename keep to what Unity compiles.
+  assert.ok(await analyses.projectIndex(project.root));
+  const report = await analyses.checkVariants((await analyses.documentContext(uri))!, true, new AbortController().signal);
+  assert.ok(report && !JSON.stringify(report).includes("ForwardLit"));
+  assert.equal(await prepareRename(analyses, (await analyses.documentContext(uri))!, { line: 1, character: 22 }, true, () => true), null);
+
+  open(project, shader, MAIN.replace('#include "Lib.hlsl"', '#include "Lib.hlsl"\n#include "New.hlsl"'));
+  assert.deepEqual(await state(), [shader, "ForwardLit", "chosen"]);
+  open(project, shader, MAIN);
+  assert.deepEqual(await state(), [shader, "ForwardLit", "assumed"]);
+  open(project, shader, MAIN.replace("ForwardLit", "Other"));
+  assert.deepEqual(await state(), [null, null, "chosen-unavailable"]);
+});
+
 test("a header entered from another file is analyzed in the shader and pass shown there", async (t) => {
   const other = "Assets/Other.shader";
   const deep = "Assets/Deep.hlsl";
@@ -329,7 +379,7 @@ test("every feature answers in a shared header as if its host were written with 
     };
     const cursor = await hover(at, { line: 10, character: 7 });
     // A client that says itself what turns the line on gets only the declaration.
-    assert.doesNotMatch(JSON.stringify(await hover(at, { line: 10, character: 7 }, true)), /_DETAIL_HIGH/);
+    assert.doesNotMatch(JSON.stringify(await hover(at, { line: 10, character: 7 }, { skippedShown: true })), /_DETAIL_HIGH/);
     return { text: JSON.stringify(all).replaceAll(pathToFileURL(project.root).href, "file:///project"), cursor, revision: preview.revision, keywords: (await context(uri)).keywords };
   };
   const expected = await answers(written);
@@ -581,4 +631,17 @@ test("resource usage tells the caches and the index apart and starts no build", 
   await next.projectIndex(project.root);
   const restored = next.resourceUsage().projects[0].index!;
   assert.deepEqual([restored.origin, restored.reusedUnits, restored.file?.bytes], ["restored", 3, file.bytes]);
+});
+
+test("clearing the analyses frees them in every project, and the next question analyzes again", async (t) => {
+  const project = testProject(t, FILES);
+  const { analyses, views, open } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  await views.settled();
+  const { analysisCache } = analyses.resourceUsage().projects[0];
+  const before = (await analyses.documentView(uri))?.view;
+  assert.equal(analyses.clearAnalyses(), analysisCache.bytes);
+  assert.equal(analyses.resourceUsage().projects[0].analysisCache.bytes, 0);
+  assert.deepEqual((await analyses.documentView(uri))?.view, before);
+  assert.equal(analyses.resourceUsage().projects[0].analysisCache.bytes, analysisCache.bytes);
 });

@@ -12,7 +12,7 @@ import { withDefines } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
-import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostSource, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
+import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostSource, IncludeProgram, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, ShaderPass, UnityProject } from "../protocol";
 import { environmentForm } from "./environment-form";
 import { PreviewStore, type EnteredPass, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
@@ -50,31 +50,35 @@ type Reads = { service: LanguageService; fileId: string; files: Set<string>; can
 const openText = ({ service, assets, fileId }: Located<unknown>) =>
   assets.get(fileId) ?? service.snapshotOpenDocuments().get(fileId) ?? null;
 
-const DEFAULT_SERVER_CACHE_BYTES = 4 * 1024 ** 3;
+/** The most memory the analyses of one project take by default, and those of all projects together. */
+export const PROJECT_CACHE_BYTES = 384 * 1024 ** 2;
+const SERVER_CACHE_BYTES = 4 * 1024 ** 3;
 
 export class ProjectAnalyses<T = unknown> {
   private readonly projects: Project<T>[];
   private readonly indexing?: IndexingOptions<T>;
   private readonly preview: PreviewStore;
+  private readonly unity: UnityState | undefined;
   private disposed = false;
   // By document URI.
   private readonly reads = new Map<string, Reads>();
   private readonly entering = new Map<string, Promise<void>>();
 
-  constructor(projects: UnityProject[], platform: NodeJS.Platform, cacheBudgetBytes = DEFAULT_SERVER_CACHE_BYTES, indexing?: IndexingOptions<T>,
+  constructor(projects: UnityProject[], platform: NodeJS.Platform, projectCacheBytes = PROJECT_CACHE_BYTES, indexing?: IndexingOptions<T>,
     preview = new PreviewStore(platform), unity?: UnityState,
   ) {
     this.preview = preview;
+    this.unity = unity;
     this.indexing = indexing;
     if (indexing) indexing.runner.onSnapshotsLost = (error) => {
       if (this.disposed) return;
       for (const { index } of this.projects) index.snapshotsLost(error);
       indexing.error?.(error.message);
     };
-    const projectCacheBytes = Math.floor(cacheBudgetBytes / Math.max(1, projects.length));
+    const cacheBytes = Math.min(projectCacheBytes, Math.floor(SERVER_CACHE_BYTES / Math.max(1, projects.length)));
     this.projects = projects.map((project) => {
       const files = new ProjectFiles(project, platform);
-      const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, projectCacheBytes);
+      const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, cacheBytes);
       const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader), platform, unity);
       const programs = new Set<string>();
       const assets = new Map<string, string>();
@@ -152,13 +156,33 @@ export class ProjectAnalyses<T = unknown> {
     return await this.projectAtRoot(projectRoot)?.index.build(current) ?? null;
   }
 
+  /** Index a project again without its cache file; the bytes that had, null for one that is not indexed. */
+  rebuildIndex(projectRoot: string): number | null {
+    return this.projectAtRoot(projectRoot)?.index.rebuild() ?? null;
+  }
+
+  /** Drop the analyses kept for the editor; their estimated size. */
+  clearAnalyses(): number {
+    const bytes = () => this.projects.reduce((sum, { service }) => sum + service.cacheUsage().bytes, 0);
+    const before = bytes();
+    for (const { service } of this.projects) service.clearCache();
+    return before - bytes();
+  }
+
   private projectAtRoot(root: string): Project<T> | undefined {
     if (typeof root !== "string" || !path.isAbsolute(root)) return undefined;
     return this.projects.find(({ project }) => path.relative(project.root, root) === "");
   }
 
-  indexScope(root: string): IndexScope | undefined {
-    return this.projectAtRoot(root)?.index.scope();
+  /** `last`: while a change is indexed, the index from before it answers, so its places can be some lines off. */
+  indexScope(root: string, last = false): IndexScope | undefined {
+    const index = this.projectAtRoot(root)?.index;
+    const scope = index?.scope();
+    if (last && scope && scope.status !== "off") {
+      if (scope.status === "ready" && !scope.signal) scope.status = "indexing";
+      scope.signal = index!.inputSignal;
+    }
+    return scope;
   }
 
   indexScopes(): IndexScope[] {
@@ -169,7 +193,8 @@ export class ProjectAnalyses<T = unknown> {
     return await this.projectAtRoot(scope.root)?.index.search(scope.signal, query, signal) ?? null;
   }
 
-  nameContext(uri: string, purpose?: "completion"): { scope: IndexScope; fileId: string } | null {
+  /** `unityNames`: the shaders the project's Unity editor knows without a source file. */
+  nameContext(uri: string, purpose?: "completion"): { scope: IndexScope; fileId: string; unityNames: readonly string[] } | null {
     if (!/\.(?:shader|cs)$/i.test(uri)) return null;
     const [located] = this.locate(uri, isProjectIndexFile);
     if (!located) return null;
@@ -178,7 +203,7 @@ export class ProjectAnalyses<T = unknown> {
       // Only completion can use the last approved catalog with a live buffer.
       scope.signal = located.index.inputSignal;
     }
-    return { scope, fileId: located.fileId };
+    return { scope, fileId: located.fileId, unityNames: this.unity?.shaderNames(scope.root) ?? [] };
   }
 
   /** Name diagnostics need a current snapshot. A lost worker also drops indexed hosts and include suggestions. */
@@ -230,7 +255,8 @@ export class ProjectAnalyses<T = unknown> {
       const { host } = profile;
       const found = await index.hosts(fileId);
       if (signal.aborted) return null;
-      if (host) hosts.push(host);
+      // Unity compiles no pass that is only assumed to include it.
+      if (host && !host.assumed) hosts.push(host);
       hosts.push(...(found?.candidates ?? []).filter((candidate) => !sameHost(candidate, host)));
     }
     const tokens = new Map([...new Set(hosts.length ? hosts.map(({ shader }) => shader) : [fileId])].map((id): [string, VariantTokens] =>
@@ -283,11 +309,25 @@ export class ProjectAnalyses<T = unknown> {
     return { project, files, service, profiles, hosts, fileId, profile: { keywords, host }, hostSource, revision };
   }
 
+  /** A program of the project by itself, open or not, under its shader's keywords; null when it is gone. */
+  async programContext(root: string, { shader, pass }: IncludeProgram): Promise<DocumentContext | null> {
+    const found = this.projectAtRoot(root);
+    if (!found || !isProgram(shader) || (!found.service.snapshotOpenDocuments().has(shader) && found.files.readSourceSync(shader) === null)) return null;
+    const { project, files, service, profiles, hosts } = found;
+    const host = pass && await hosts.passNow(pass);
+    if (pass && !host) return null;
+    return { project, files, service, profiles, hosts, fileId: shader, profile: { keywords: profiles.keywords(shader), host }, hostSource: "chosen", revision: this.preview.revision };
+  }
+
   /** The passes a header can be analyzed in, or a .shader's own, and the one in use. */
   async hostChoices(uri: string, current = () => true): Promise<Omit<HostChoices, "revision"> | null> {
     const [located] = this.locate(uri);
     const context = located && await this.documentContext(uri, current);
     return context && current() ? located.hosts.choices(context.fileId, context.profile, context.hostSource, current) : null;
+  }
+
+  async shaderPasses(root: string, shader: string): Promise<ShaderPass[]> {
+    return isShaderFile(shader) ? await this.projectAtRoot(root)?.hosts.shaderPasses(shader) ?? [] : [];
   }
 
   /** The open documents a preview change can reach. A shader's profile is also that of the headers it hosts. */

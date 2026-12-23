@@ -7,7 +7,7 @@ import type { IndexJob } from "./index-job";
 import type { CacheFile } from "./index-worker-messages";
 import type { ProjectIndex } from "./project-index";
 
-const SCHEMA = 7;
+const SCHEMA = 9;
 const CACHE_HEADER = Buffer.from(`Unity Shader Index ${SCHEMA}\n`);
 const DIGEST_BYTES = 32;
 const digest = (bytes: Buffer) => createHash("sha256").update(bytes).digest();
@@ -49,7 +49,7 @@ export async function readIndexCache(file: string, identity: string, root: strin
     if (entry?.identity !== identity) return { index: null, damaged: false };
     const index = entry.index;
     const valid = index?.projectRoot === root && Array.isArray(index.units) && index.files instanceof Map && index.unmodeledIncludes instanceof Set &&
-      index.includedBy instanceof Map && index.triedBy instanceof Map && index.macroUsers instanceof Map &&
+      index.includedBy instanceof Map && index.triedBy instanceof Map &&
       index.observations?.inventory instanceof Map && index.observations.assets instanceof Map && index.observations.sources instanceof Map &&
       index.observations.candidates instanceof Map && index.observations.declarations instanceof Map &&
       index.names?.shaders instanceof Map && index.names.scripts instanceof Map && index.names.declarations instanceof Map &&

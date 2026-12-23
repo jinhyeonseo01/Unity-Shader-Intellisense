@@ -24,6 +24,7 @@ const SHADER = `Shader "Test/Variants"
             #if defined(_A) && defined(_B)
             float both() { return MissingInBoth(1); }
             #endif
+            float4 frag() : SV_Target { return 0; }
             ENDHLSL
         }
     }
@@ -106,7 +107,7 @@ test("a save finds an error of a material's keywords, its report leads there and
     // The tab keeps what it showed until it is opened for the file again.
     assert.equal((await reports())[0].report!.id, first.report!.id);
     const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", document.uri);
-    const lens = lenses.map(({ command }) => command).find((command) => command?.title === "Variant report");
+    const lens = lenses.map(({ command }) => command).find((command) => command?.title === "Variant report (up to 4 variants)");
     assert.ok(lens);
     await vscode.commands.executeCommand(lens.command, ...lens.arguments ?? []);
     const latest = await report((tab) => !tab.old, "the pass opens the last result");

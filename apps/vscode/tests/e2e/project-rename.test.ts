@@ -4,7 +4,7 @@ import { activateExtension, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 // This check needs a complete project. Other tests deliberately leave missing includes.
-test("the installed extension renames the matching overload across an open header and a closed shader", async () => {
+test("the installed extension finds and renames the matching overload across an open header and a closed shader", async () => {
   await activateExtension();
   const header = projectFile("Assets", "Shaders", "RenameAcross.hlsl");
   const closed = projectFile("Assets", "Shaders", "RenameAcross.shader");
@@ -31,6 +31,9 @@ test("the installed extension renames the matching overload across an open heade
       if (error instanceof Error && error.message === "The element can't be renamed.") return undefined;
       throw error;
     });
+    const references = async () => (await vscode.commands.executeCommand<vscode.Location[]>("vscode.executeReferenceProvider", header, position))
+      .filter(({ uri }) => uri.fsPath === closed.fsPath).map(({ range }) => range.start.line);
+    assert.deepEqual(await waitFor(references, (lines) => lines.length > 0, "the closed variant call is a reference"), [6]);
     const edit = await waitFor(rename, (result) => result?.has(closed) === true, "a current snapshot proves the closed variant call");
     assert.ok(edit);
     assert.deepEqual(edit.get(header).map(({ range, newText }) => [range.start.line, newText]), [[0, "RenamedAcross"]]);

@@ -9,7 +9,8 @@ import type { Diagnostic as EngineDiagnostic } from "@clerin/shader-engine/langu
 import type { FileViewAnswer } from "@clerin/shader-engine/language-service/language-service";
 import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
-import { formatMessage, message, type Message } from "@clerin/shader-engine/text/message";
+import { message, type Message } from "@clerin/shader-engine/text/message";
+import { messageText } from "../messages";
 import type { VariantFinding } from "../indexing/variant-check";
 import type { FileViewParams, VariantProblem } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
@@ -64,7 +65,7 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
       severity,
       code: include ? "HLSL_NOT_INCLUDED" : found.code,
       source: SOURCE,
-      message: formatMessage(include ? message("hlsl.availableThrough", { name: include.name, headers: include.headers.map((header) => `'${header}'`).join(", ") })
+      message: messageText(include ? message("hlsl.availableThrough", { name: include.name, headers: include.headers.map((header) => `'${header}'`).join(", ") })
         : found.message),
       ...(related.length > 0 ? { relatedInformation: related } : {}),
     }];
@@ -81,7 +82,7 @@ const severityOf = ({ code, severity }: EngineDiagnostic, unresolved: Unresolved
 function relatedInformation({ files }: DocumentContext, { related = [] }: EngineDiagnostic): DiagnosticRelatedInformation[] {
   return related.flatMap((at) => {
     const uri = fileUri(files, at.fileId);
-    return uri ? [{ location: { uri, range: lspSpan(at) }, message: formatMessage(at.message) }] : [];
+    return uri ? [{ location: { uri, range: lspSpan(at) }, message: messageText(at.message) }] : [];
   });
 }
 
@@ -91,7 +92,7 @@ export function variantDiagnostic(context: DocumentContext, { found, shader, pas
   if (severity === null) return null;
   const at = (fileId: string, line: number, text: Message): DiagnosticRelatedInformation[] => {
     const uri = fileUri(context.files, fileId);
-    return uri ? [{ location: { uri, range: lspRange({ line, col: 1, length: 0 }) }, message: formatMessage(text) }] : [];
+    return uri ? [{ location: { uri, range: lspRange({ line, col: 1, length: 0 }) }, message: messageText(text) }] : [];
   };
   const keywords = changes.map(({ keyword, on }) => (on ? keyword : `!${keyword}`)).join(", ");
   const passName = pass === null ? shader : `${pass} (${shader})`;
@@ -104,7 +105,7 @@ export function variantDiagnostic(context: DocumentContext, { found, shader, pas
   ];
   return {
     range: lspSpan(found), severity, code: found.code, source: VARIANT_SOURCE,
-    message: `${formatMessage(found.message).replace(/[^.!?]$/, "$&.")} ${formatMessage(seen)}`,
+    message: `${messageText(found.message).replace(/[^.!?。]$/, "$&.")} ${messageText(seen)}`,
     ...(related.length ? { relatedInformation: related } : {}),
   };
 }
@@ -115,7 +116,7 @@ export function variantProblem({ files }: DocumentContext, fileId: string, found
   if (severity === null) return null;
   const { start } = lspSpan(found);
   return {
-    fileId, uri: fileUri(files, fileId) ?? null, line: start.line, character: start.character, code: found.code, message: formatMessage(found.message),
+    fileId, uri: fileUri(files, fileId) ?? null, line: start.line, character: start.character, code: found.code, message: messageText(found.message),
     severity: severity === DiagnosticSeverity.Error ? "error" : severity === DiagnosticSeverity.Warning ? "warning" : "info",
   };
 }
@@ -140,7 +141,7 @@ export function inactiveDiagnostics(view: FileViewAnswer | null, document: TextD
     tags: [DiagnosticTag.Unnecessary],
     code: "INACTIVE_CODE",
     source: SOURCE,
-    message: formatMessage(text),
+    message: messageText(text),
   });
   const lineEnd = (line: number) => {
     const text = document.getText({ start: { line, character: 0 }, end: { line: line + 1, character: 0 } });

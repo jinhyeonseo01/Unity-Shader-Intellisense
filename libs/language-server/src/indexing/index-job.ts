@@ -10,6 +10,8 @@ export type IndexJob = {
   platform: NodeJS.Platform;
   openDocuments: ReadonlyMap<string, string>;
   openAssets?: ReadonlyMap<string, string>;
+  /** Take nothing over from an earlier index. */
+  fresh?: boolean;
 };
 
 export type ReportProgress = (progress: IndexProgress) => void;
@@ -24,6 +26,8 @@ export interface IndexRunner<T> {
   /** What the last completed build of a project tells of itself; null before the first one. */
   usage?(root: string): IndexUsage | null;
   heap?(): ResourceUsage["indexHeap"];
+  /** Delete the cache file of a project; the bytes it had. */
+  deleteCache?(root: string, platform: NodeJS.Platform): number;
   dispose(): void;
 }
 

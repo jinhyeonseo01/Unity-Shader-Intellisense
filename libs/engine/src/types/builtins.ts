@@ -8,6 +8,11 @@ type Rule = (args: Type[]) => Type;
 
 const first: Rule = (a) => a[0] ?? T.unknown;
 const common: Rule = (a) => a.reduce((acc, t) => commonType(acc, t), a[0] ?? T.unknown);
+// These work on floating-point values: a whole number becomes a float first.
+const floating = (rule: Rule): Rule => (a) => {
+  const type = rule(a);
+  return isNumeric(type) && /^(?:bool|int|uint)$/.test(type.base) ? withBase(type, "float") : type;
+};
 const boolShape: Rule = (a) => (a[0] && isNumeric(a[0]) ? withBase(a[0], "bool") : T.scalar("bool"));
 const uintShape: Rule = (a) => (a[0] && isNumeric(a[0]) ? withBase(a[0], "uint") : T.scalar("uint"));
 const scalarOfCommon: Rule = (a) => { const b = baseOf(common(a)); return b ? T.scalar(b) : T.scalar("float"); };
@@ -28,10 +33,13 @@ function mulRule(a: Type[]): Type {
 const RULES: Record<string, Rule> = {};
 const define = (names: string, rule: Rule) => { for (const n of names.split(/\s+/).filter(Boolean)) RULES[n] = rule; };
 
-define("modf frexp", first);
-define("abs saturate sin cos tan asin acos atan sinh cosh tanh exp exp2 log log2 log10 sqrt rsqrt rcp frac floor ceil round trunc normalize ddx ddy ddx_coarse ddy_coarse ddx_fine ddy_fine fwidth radians degrees reversebits", first);
-define("min max pow step atan2 fmod ldexp lerp clamp smoothstep mad fma reflect refract faceforward", (a) => floatOrCommon(a));
-define("dot length distance determinant", scalarOfCommon);
+define("modf frexp", floating(first));
+define("abs reversebits", first);
+define("saturate sin cos tan asin acos atan sinh cosh tanh exp exp2 log log2 log10 sqrt rsqrt rcp frac floor ceil round trunc normalize ddx ddy ddx_coarse ddy_coarse ddx_fine ddy_fine fwidth radians degrees", floating(first));
+define("min max clamp mad", common);
+define("pow step atan2 fmod ldexp lerp smoothstep fma reflect refract faceforward", floating(common));
+define("dot", scalarOfCommon);
+define("length distance determinant", floating(scalarOfCommon));
 define("cross", (a) => withBase(T.vector("float", 3), baseOf(common(a)) ?? "float"));
 define("mul", mulRule);
 define("any all", () => T.scalar("bool"));
@@ -58,11 +66,6 @@ define("ProcessTriTessFactorsAvg ProcessTriTessFactorsMax ProcessTriTessFactorsM
 define("noise", () => T.scalar("float"));
 define("msad4", () => T.vector("uint", 4));
 define("dst lit", () => T.vector("float", 4));
-
-function floatOrCommon(a: Type[]): Type {
-  const c = common(a);
-  return c;
-}
 
 export function intrinsicReturnType(name: string, args: Type[], rayTracing = false): Type | null {
   const rule = RULES[name];

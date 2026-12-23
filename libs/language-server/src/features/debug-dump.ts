@@ -22,7 +22,7 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
     `  Editor: ${project.editorVersion ?? "no version"} at ${project.editorPath ?? "no install found"}`,
     `  Packages: ${project.packages === null ? "no readable packages-lock.json" : project.packages.length}`,
     ...(project.packages ?? []).map((unityPackage) =>
-      `    ${unityPackage.name} ${unityPackage.version} (${unityPackage.source}${unityPackage.readOnly ? ", read-only" : ""}): ${unityPackage.path ?? "not on disk"}`),
+      `    ${unityPackage.name} ${unityPackage.version ?? "of an unknown version"} (${unityPackage.source}${unityPackage.readOnly ? ", read-only" : ""}): ${unityPackage.path ?? "not on disk"}`),
     ...unmeasuredVersions(project).map(({ product, version, used }) => `  Not measured: ${product} ${version}; the rules of ${used} are used`),
     `  Unity package: ${profiles.connection}`,
     ...renderingLines(profiles.rendering),

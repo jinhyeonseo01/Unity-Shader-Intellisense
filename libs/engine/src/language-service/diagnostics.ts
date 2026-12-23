@@ -5,13 +5,18 @@
 
 import { tokenLocation, type BindIssue } from "../bind/binder";
 import type { ParseError } from "../hlsl/ast";
+import type { PragmaRecord } from "../preprocess/preprocessor";
+import { unitLineFilter } from "../services/file-view";
 import type { UnitServices } from "../services/services";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
+import { isWholeFileProgram } from "../unit/package-units";
+import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
+import { ENTRY_PRAGMAS, sourceTokens } from "./source-structure";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
@@ -65,6 +70,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   for (const e of services.unit.ast.errors) parseDiagnostic(e);
   for (const issue of bound.issues) issueDiagnostic(issue);
   for (const i of bound.unresolved) unresolvedDiagnostic(i);
+  for (const pragma of services.unit.result.pragmas) entryDiagnostic(pragma);
   for (const d of services.unit.result.diagnostics) {
     if (d.fileId !== fileId) continue;
     add("PP_DIRECTIVE", d.severity === "error" ? "error" : "warning", { start: d.start, end: Math.max(d.start + 1, d.end) }, d.message);
@@ -146,6 +152,35 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         return;
       }
     }
+  }
+
+  // `#pragma vertex Vert` where nothing declares Vert. A header on its own does
+  // not say which program its pragmas are for.
+  function entryDiagnostic({ fileId: at, line, text, honored, otherPlatform }: PragmaRecord) {
+    if (!file || at !== fileId || !honored || otherPlatform || !(services.unit.pass || isWholeFileProgram(fileId))) return;
+    const [stage, name] = text.trim().split(/\s+/, 2);
+    if (!ENTRY_PRAGMAS.has(stage) || !/^[A-Za-z_]\w*$/.test(name ?? "") || bound.globals.get(name)?.some(({ kind }) => kind === "function")) return;
+    // An include that was not found, a skipped branch or a macro's body can have it.
+    if (services.unit.result.includes.some(({ targetFileId }) => targetFileId === null) || mentions(name)) return;
+    const col = new RegExp(String.raw`^(\s*#\s*pragma\s+${stage}\s+)${name}\b`).exec(file.lineText(line))?.[1].length;
+    if (col === undefined) return;
+    const start = file.offsetOf({ line, col: col + 1 });
+    const range = { start, end: start + name.length };
+    const functions = [...new Set([...bound.globals.values()].flat().filter(({ kind, location }) => kind === "function" && location.fileId === fileId).map((s) => s.name))];
+    const similar = similarNames(name, functions);
+    add("HLSL_ENTRY_NOT_FOUND", "error", range, message("hlsl.entryNotFound", { stage, name }),
+      similar.length ? { fixes: similar.map((other) => ({ title: message("fix.write", { text: other }), edits: [edit(range, other)] })) } : {});
+  }
+
+  /** Whether the unit's files write the name anywhere but in the pragmas that name an entry function. */
+  function mentions(name: string): boolean {
+    const { pass, result } = services.unit;
+    return [...result.files.values()].some((source) => {
+      if (!source.text.includes(name)) return false;
+      const owned = unitLineFilter(pass, pass && isShaderFile(source.fileId) ? shaderLineOwners(parseShaderLab(source), pass) : null);
+      return sourceTokens(source).some((token, i, all) => token.kind === "identifier" && token.text === name
+        && !(ENTRY_PRAGMAS.has(all[i - 1]?.text) && all[i - 2]?.text === "pragma") && owned(source.lineOf(token.start)));
+    });
   }
 
   function unresolvedDiagnostic(i: number) {

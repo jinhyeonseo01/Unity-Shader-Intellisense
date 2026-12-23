@@ -9,7 +9,7 @@
 // macros, no include guards, and only names that are used somewhere or have a
 // reviewed description.
 
-import { comparePackageOrder } from "./package-order.mjs";
+import { comparePackageOrder } from "@clerin/shader-engine/index/package-order";
 import fs from "node:fs";
 import path from "node:path";
 import { hasIdeFileRoute, toIdeFileRoutePath, toIdeSymbolRoutePath } from "./ide-file-routes.mjs";

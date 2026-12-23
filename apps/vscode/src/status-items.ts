@@ -36,7 +36,7 @@ export class StatusItems implements Disposable {
     this.context.name = l10n.t("Unity Shader Context");
     this.context.command = "unityShader.shader.focus";
     this.index.name = l10n.t("Unity Shader Index");
-    this.index.command = "unityShader.resources.focus";
+    this.index.command = { title: "", command: "unityShader.openDashboard", arguments: ["home", "index"] };
     this.project.name = l10n.t("Unity Project");
     this.subscription = model.onDidChange(() => this.show());
   }
@@ -102,18 +102,19 @@ export class StatusItems implements Disposable {
       this.context.hide();
       return;
     }
-    const { shader, pass, platform, material, changes, cursorKeywords, file } = answer;
+    const { shader, pass, platform, material, changes, cursorKeywords, file, host } = answer;
     const ownShader = shader === file;
     const cursor = cursorKeywords?.length ? l10n.t("Cursor profile {0}", cursorKeywords.map((keyword) => `+${keyword}`).join(" ")) : null;
     const previewed = changes > 0 ? l10n.t("Preview {0}", changes) : null;
     // A header's pass is in another file than the one that is edited.
     const where = shader === null ? l10n.t("No host shader") : !pass ? fileName(shader) : ownShader ? pass : `${fileName(shader)} › ${pass}`;
-    this.context.text = [where, previewed, cursor].filter(Boolean).join(" · ");
+    this.context.text = [host === "assumed" ? l10n.t("{0} (assumed)", where) : where, previewed, cursor].filter(Boolean).join(" · ");
     // Plain text: values are file names and pass names, which Markdown could misread.
     this.context.tooltip = [
       shader === null
         ? l10n.t("No shader pass includes this file in the current context. It is analyzed alone.")
-        : ownShader ? l10n.t("Shader: {0}", shader) : l10n.t("Shader: {0} (the shader that includes this file)", shader),
+        : ownShader ? l10n.t("Shader: {0}", shader)
+        : host === "assumed" ? l10n.t("Shader: {0} (assumed to include this file)", shader) : l10n.t("Shader: {0} (the shader that includes this file)", shader),
       pass && (ownShader ? l10n.t("Pass: {0} (at the cursor)", pass) : l10n.t("Pass: {0}", pass)),
       l10n.t("Platform: {0}, {1}", platform.id, platformSource(answer)),
       l10n.t("Quality level: {0}, {1}", qualityText(answer), qualitySource(answer)),

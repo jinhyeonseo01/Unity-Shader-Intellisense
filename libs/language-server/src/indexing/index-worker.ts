@@ -63,9 +63,9 @@ async function prepare(build: IndexBuild): Promise<void> {
   try {
     const identity = indexCacheIdentity(job, await engine);
     const retained = completed.get(root);
-    let previous = retained?.identity === identity ? retained.index : null;
+    let previous = retained?.identity === identity && !job.fresh ? retained.index : null;
     let recovering = false;
-    if (cache && !previous && current()) {
+    if (cache && !previous && !job.fresh && current()) {
       const saved = await readIndexCache(cache.file, identity, root, () => {
         recovering = true;
         if (current()) send({ type: "progress", id, progress: { state: "recovering", done: 0, total: null } });
@@ -93,7 +93,7 @@ async function prepare(build: IndexBuild): Promise<void> {
       }
     }
     const unchanged = !!index && retained?.identity === identity && retained.index === index;
-    const usage = index && (unchanged ? retained.usage : buildUsage(index, previous, restored !== null || retained?.usage.origin === "restored"));
+    const usage = index && (unchanged ? retained.usage : buildUsage(index, previous, !job.fresh && (restored !== null || retained?.usage.origin === "restored")));
     sendHeap();
     const reply = await new Promise<{ accepted: boolean; stored: boolean }>((settle) => {
       pending = { id, settle };

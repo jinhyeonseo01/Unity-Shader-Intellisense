@@ -54,6 +54,17 @@ public static class BridgeSteps
 
     public static string Refresh() { AssetDatabase.Refresh(); return ""; }
 
+    /// <summary>The names Unity has of shaders that no .shader file declares, one on each line. Loads every shader.</summary>
+    public static string ShadersWithoutSource() => string.Join("\n", ShaderUtil.GetAllShaderInfo().Select(info => info.name)
+        .Where(name => !AssetDatabase.GetAssetPath(Shader.Find(name)).EndsWith(".shader")).Distinct());
+
+    /// <summary>How many shaders of Shader Graph are in memory. "unload" takes away those that nothing uses first.</summary>
+    public static string LoadedGraphs(string argument)
+    {
+        if (argument == "unload") EditorUtility.UnloadUnusedAssetsImmediate();
+        return Resources.FindObjectsOfTypeAll<Shader>().Count(shader => AssetDatabase.GetAssetPath(shader).EndsWith(".shadergraph")).ToString();
+    }
+
     /// <summary>Draws a cube with the shader, which compiles the variant it needs.</summary>
     public static string Draw(string path)
     {

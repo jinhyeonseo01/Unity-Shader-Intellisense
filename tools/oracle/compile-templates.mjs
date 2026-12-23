@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Compiles the workspace templates with an installed Unity editor and its URP: every
-// .shader template, and every .hlsl / .hlsli template through a one-pass .shader that
-// includes it (the compiler checks a function even when nothing calls it).
+// Compiles the templates of the site's workspaces and of the editor's "New Shader"
+// with an installed Unity editor and its URP: every .shader, .compute, .raytrace and
+// .urtshader template, and every .hlsl / .hlsli template through a one-pass .shader
+// that includes it (the compiler checks a function even when nothing calls it).
 //
 //   pnpm oracle:templates --unity "<path to Unity.exe>"   (or UNITY_EXE)
 //
@@ -38,7 +39,13 @@ if (!unity || !fs.existsSync(unity)) {
 }
 
 const { buildWorkspaceTemplateFiles, listWorkspaceFileTemplates } = await import(
-  pathToFileURL(path.join(repoRoot, "apps", "site", "src", "scripts", "shader-ide", "workspace", "file-templates.ts")).href
+  pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "shaderlab", "file-templates.ts")).href
+);
+const { SHADER_TEMPLATES } = await import(
+  pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "shaderlab", "shader-template-list.ts")).href
+);
+const { buildShaderTemplateFiles } = await import(
+  pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "shaderlab", "shader-templates.ts")).href
 );
 const { PACKAGE_SOURCE_DIRS } = await import(
   pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "preprocess", "include-resolver.ts")).href
@@ -102,13 +109,19 @@ fs.mkdirSync(checkDir, { recursive: true });
 const guards = deprecatedGuards();
 fs.writeFileSync(path.join(projectDir, NO_DEPRECATED), `#pragma once\n${guards.map((g) => `#define ${g}\n`).join("")}`);
 let written = 0;
-for (const template of listWorkspaceFileTemplates()) {
+// The wrapper of the workspaces includes a file that its user writes.
+const workspaceTemplates = listWorkspaceFileTemplates().filter(({ id }) => id !== "urtshader-unified-rt")
+  .map(({ id, extension, defaultFileName }) => ({ id, extension, files: () => buildWorkspaceTemplateFiles(defaultFileName, id) }));
+const known = new Set(workspaceTemplates.map(({ id }) => id));
+const templates = [...workspaceTemplates, ...SHADER_TEMPLATES.filter(({ id }) => !known.has(id))
+  .map(({ id, extension }) => ({ id, extension, files: () => buildShaderTemplateFiles(`${id}.${extension}`, id) }))];
+for (const template of templates) {
   const included = template.extension === "hlsl" || template.extension === "hlsli";
-  if (template.extension !== "shader" && !included) continue;
+  if (!["shader", "compute", "raytrace", "urtshader"].includes(template.extension) && !included) continue;
   // One folder per template: the files of a split template include each other by name.
   const dir = path.join(checkDir, template.id);
   fs.mkdirSync(dir, { recursive: true });
-  const files = buildWorkspaceTemplateFiles(template.defaultFileName, template.id);
+  const files = template.files();
   if (included) files.push({ fileName: "Check.shader", source: checkShaderFor(template.id, files[0].fileName) });
   for (const file of files) {
     fs.writeFileSync(path.join(dir, file.fileName), file.fileName.endsWith(".shader") ? withoutDeprecated(file.source) : file.source);

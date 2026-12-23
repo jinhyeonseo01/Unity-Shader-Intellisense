@@ -22,7 +22,7 @@ type AppliedEnvironment = {
 };
 
 /** What the project's Unity editor tells. */
-export type UnityState = Pick<UnityBridge, "state" | "environment" | "selectedMaterials">;
+export type UnityState = Pick<UnityBridge, "state" | "environment" | "selectedMaterials" | "shaderNames">;
 
 /** `connected`: an editor tells it. `saved`: what the files say, where the editor has changes that are not saved. */
 type RenderingNow = { rendering: ProjectRendering; connected: boolean; saved: RenderingEnvironment | null };

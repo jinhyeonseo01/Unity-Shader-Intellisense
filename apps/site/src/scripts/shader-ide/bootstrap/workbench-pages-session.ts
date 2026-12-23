@@ -10,8 +10,8 @@ import { isVirtualFileId } from "../state/virtual-workspace-state";
 import {
   readReferenceGraphSettingsDataset,
   writeReferenceGraphSettingsDataset,
-  type ReferenceGraphSettings,
-} from "../../reference-graph/graph-settings";
+} from "../../reference-graph/settings-dataset";
+import type { ReferenceGraphSettings } from "@clerin/shader-include-graph/graph-settings";
 import {
   normalizeTabCursor,
   safeSessionStorageGet,

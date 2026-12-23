@@ -4,7 +4,7 @@ import { parseWorkbenchSessionSnapshotValue } from "./workbench-session";
 import {
   parseReferenceGraphSettingsValue,
   type ReferenceGraphSettings,
-} from "../../reference-graph/graph-settings";
+} from "@clerin/shader-include-graph/graph-settings";
 
 type EditorWorkbenchPageId = Extract<ViewerWorkbenchPageId, "code" | "edit">;
 

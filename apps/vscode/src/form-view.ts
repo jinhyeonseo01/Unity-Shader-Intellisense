@@ -18,7 +18,7 @@ export abstract class FormView implements WebviewViewProvider, Disposable {
 
   resolveWebviewView(view: WebviewView): void {
     this.view = view;
-    const page = this.webPage = new Page(view.webview, this.style, (message) => this.received(message), this.script);
+    const page = this.webPage = new Page(view.webview, this.style, (message) => this.received(message), { script: this.script });
     page.draw(this.html);
     view.onDidChangeVisibility(() => {
       if (!view.visible) page.hidden();

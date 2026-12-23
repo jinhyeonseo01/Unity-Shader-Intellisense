@@ -3,13 +3,13 @@
 // the passes' names above them, with their variant reports. They read the last view of the file and change
 // only the preview, through the commands the sidebar uses.
 import {
-  CodeAction, CodeActionKind, CodeLens, EventEmitter, Hover, InlayHint, InlayHintLabelPart, l10n, languages, MarkdownString, Position, Range, workspace,
+  CodeAction, CodeActionKind, CodeLens, env, EventEmitter, Hover, InlayHint, InlayHintLabelPart, l10n, languages, MarkdownString, Position, Range, workspace,
   type CancellationToken, type Command, type Disposable, type DocumentFilter, type TextDocument,
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
   CONTEXT_REQUEST, keywordsOf, SKIPPED_BRANCH_REQUEST, SKIPPED_BRANCHES_REQUEST,
-  type ConditionContext, type ContextParams, type DefiningPass, type DocumentKeywords, type FileViewParams, type PreviewChange, type ShaderContext, type SkippedBranch, type SkippedBranchesParams, type SkippedBranchParams,
+  type ConditionContext, type ContextParams, type ShaderPass, type DocumentKeywords, type FileViewParams, type PassSummary, type PreviewChange, type ShaderContext, type SkippedBranch, type SkippedBranchesParams, type SkippedBranchParams,
 } from "@clerin/shader-language-server/protocol";
 import { definesChange, definesText, offeredValues, passChange, passText, unsetText, valueText, type ConditionTarget } from "./conditions";
 import type { FileViews } from "./file-views";
@@ -56,9 +56,9 @@ export class EditorKeywords implements Disposable {
       languages.registerCodeLensProvider(selector, {
         onDidChangeCodeLenses: this.lensesChanged.event,
         provideCodeLenses: async (document, token) => (await this.views.wait(document, token))?.passes
-          .flatMap(({ line, label }) => {
+          .flatMap(({ line, label, variants }) => {
             const at = new Range(line, 0, line, 0);
-            const report = { title: l10n.t("Variant report"), command: SHOW_VARIANT_REPORT, arguments: [document.uri.toString(), { line }] };
+            const report = { ...reportLens(variants), command: SHOW_VARIANT_REPORT, arguments: [document.uri.toString(), { line }] };
             return [new CodeLens(at, { title: label, command: "" }), new CodeLens(at, report)];
           }),
       }),
@@ -192,7 +192,7 @@ export class EditorKeywords implements Disposable {
   }
 
   /** The other passes with the file that define the name. */
-  private async definingPasses({ uri }: FileViewParams, line: number, name: string, token: CancellationToken): Promise<DefiningPass[]> {
+  private async definingPasses({ uri }: FileViewParams, line: number, name: string, token: CancellationToken): Promise<ShaderPass[]> {
     const context = await this.ask<ShaderContext | null, ContextParams>(CONTEXT_REQUEST, { uri, line }, token);
     return context?.conditions.find((condition) => condition.name === name)?.passes ?? [];
   }
@@ -201,6 +201,17 @@ export class EditorKeywords implements Disposable {
   private ask<Answer, Params>(request: string, params: Params, token: CancellationToken): Promise<Answer | undefined> {
     return this.client.sendRequest<Answer>(request, params, token).catch(() => undefined);
   }
+}
+
+/** The link to the report, with how many variants the pragmas allow over all stages. */
+function reportLens(variants: PassSummary["variants"]): { title: string; tooltip?: string } {
+  if (!variants) return { title: l10n.t("Variant report") };
+  const total = variants.stages.reduce((sum, { count }) => sum + BigInt(count), 0n);
+  const shown = total.toLocaleString(env.language, total < 1_000_000n ? {} : { notation: "compact", maximumFractionDigits: 1 });
+  return {
+    title: variants.partial ? l10n.t("Variant report (at least {0} variants)", shown) : l10n.t("Variant report (up to {0} variants)", shown),
+    tooltip: [l10n.t("Allowed by the pragmas"), ...variants.stages.map(({ stage, count }) => `${stage}: ${BigInt(count).toLocaleString(env.language)}`)].join("\n"),
+  };
 }
 
 const isSkipped = ({ inactiveLines }: FileViewParams, line: number) => inactiveLines.some(([first, last]) => line >= first && line <= last);
@@ -213,7 +224,7 @@ const nameAt = ({ names }: DocumentKeywords, at: Position) => names.find(({ rang
 /** The name of a condition there that can have a value. */
 const conditionAt = ({ conditions }: DocumentKeywords, at: Position) => conditions.find(({ defined, ranges }) => !defined && ranges.some((range) => holds(range, at)));
 
-const conditionTarget = (document: TextDocument, { keywords, version }: FileViewParams, condition: ConditionContext, passes: DefiningPass[] = []): ConditionTarget =>
+const conditionTarget = (document: TextDocument, { keywords, version }: FileViewParams, condition: ConditionContext, passes: ShaderPass[] = []): ConditionTarget =>
   ({ projectRoot: keywords!.projectRoot, file: keywords!.file, condition, passes, document: { uri: document.uri.toString(), version } });
 
 /** The other values a name of a condition can have, as changes. */

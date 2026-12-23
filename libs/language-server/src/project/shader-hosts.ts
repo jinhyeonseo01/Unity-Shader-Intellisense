@@ -1,10 +1,11 @@
 // The shader and pass a project's file is analyzed in. Unity compiles no
 // header by itself: it is read as a part of a program that includes it.
 import type { LanguageService, QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { BUILTIN_INCLUDE_ROOT } from "@clerin/shader-engine/preprocess/include-resolver";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
-import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
+import { isWholeFileProgram, type AnalysisHost } from "@clerin/shader-engine/unit/package-units";
 import type { IndexedHost } from "../indexing/index-search";
-import type { DefiningPass, HostChoices, HostPass, HostSource } from "../protocol";
+import type { HostChoices, HostPass, HostSource, ShaderPass } from "../protocol";
 import type { EnteredPass, PreviewStore } from "./preview-store";
 import { isShaderHeader } from "./project-files";
 import type { ProjectIndexing } from "./project-indexing";
@@ -14,6 +15,8 @@ import type { ShaderProfiles } from "./shader-profiles";
 export const isProgram = (fileId: string) => isShaderFile(fileId) || isWholeFileProgram(fileId);
 /** Whether a file can be analyzed in a program that includes it. */
 export const canUseHost = (fileId: string) => !/\.(?:shader|urtshader|raytrace)$/i.test(fileId);
+/** Whether a file can be analyzed as if a pass that does not include it did. The preview holds no built-in file. */
+const canAssumeHost = (fileId: string) => isShaderHeader(fileId) && !fileId.startsWith(`${BUILTIN_INCLUDE_ROOT}/`);
 export const sameHost = (a: IndexedHost, b: IndexedHost | null | undefined) =>
   a.shader === b?.shader && a.pass?.subShader === b.pass?.subShader && a.pass?.pass === b.pass?.pass;
 
@@ -39,12 +42,12 @@ export class ShaderHosts {
 
   /**
    * A .shader's own pass when the user chose one. For a header the pass the
-   * user chose, while it includes the header, else the one the header was
+   * user chose, while it includes the header or is assumed to, else the one the header was
    * entered from, else one the last snapshot found (also while a change is
    * being indexed), else one of the programs that are open, previewed, or
    * under a previewed environment.
    */
-  async hostOf(fileId: string, current: () => boolean): Promise<{ host: IndexedHost | null; source: HostSource }> {
+  async hostOf(fileId: string, current: () => boolean): Promise<{ host: AnalysisHost | null; source: HostSource }> {
     const { service, index, open } = this.input;
     const wanted = this.chosenHost(fileId);
     const chosen = wanted ? await this.passNow(wanted) : null;
@@ -52,6 +55,7 @@ export class ShaderHosts {
     const confirm = (candidates: IndexedHost[]) => service.confirmHost(fileId, candidates, this.keywordsOf, current);
     const kept = chosen && await confirm([chosen]);
     if (kept) return { host: kept, source: "chosen" };
+    if (chosen && wanted?.assumed && canAssumeHost(fileId)) return { host: { ...chosen, assumed: true }, source: "assumed" };
     const source = wanted ? "chosen-unavailable" : "auto";
     const entered = current() ? await this.enteredHost(fileId, current) : null;
     if (entered) return { host: entered, source: wanted ? source : "entered" };
@@ -73,9 +77,9 @@ export class ShaderHosts {
       }
       const active = host?.pass ?? (await service.analysisHost(fileId, profile) || null)?.active;
       const at = choices.findIndex(({ subShader, pass }) => subShader === active?.subShader && pass === active?.pass);
-      return { choices, active: at < 0 ? null : at, auto: source !== "chosen" };
+      return { choices, active: at < 0 ? null : at, auto: source !== "chosen", assumable: false };
     }
-    if (!canUseHost(fileId)) return { choices, active: null, auto: true };
+    if (!canUseHost(fileId)) return { choices, active: null, auto: true, assumable: false };
     const indexed = isShaderHeader(fileId) ? await index.hosts(fileId) : null;
     // The index's order first: the shaders of its first candidates.
     const candidates = new Set([...(host ? [host.shader] : []), ...(indexed?.candidates ?? []).map(({ shader }) => shader),
@@ -87,16 +91,21 @@ export class ShaderHosts {
       if (!current()) return null;
     }
     const active = choices.findIndex(({ shader, subShader, pass }) => sameHost({ shader, pass: { subShader, pass } }, host));
-    return { choices, active: active < 0 ? null : active, auto: source !== "chosen" };
+    return { choices, active: active < 0 ? null : active, auto: source !== "chosen" && source !== "assumed", assumable: canAssumeHost(fileId) };
+  }
+
+  /** The passes of a .shader a header can be assumed to be in. */
+  async shaderPasses(shader: string): Promise<ShaderPass[]> {
+    return (await this.input.service.programPasses(shader)).map(({ subShader, pass, passName, label }) => ({ shader, subShader, pass, name: passName, label }));
   }
 
   /**
    * The passes with the file whose own lines define one of the names, by name.
    * Only the shaders whose text defines one are preprocessed.
    */
-  async definingPasses(fileId: string, names: readonly string[], current: () => boolean): Promise<Map<string, DefiningPass[]>> {
+  async definingPasses(fileId: string, names: readonly string[], current: () => boolean): Promise<Map<string, ShaderPass[]>> {
     const { service, profiles, index } = this.input;
-    const found = new Map<string, DefiningPass[]>();
+    const found = new Map<string, ShaderPass[]>();
     const indexed = isShaderHeader(fileId) && names.length ? await index.hosts(fileId) : null;
     const shaders = isShaderFile(fileId) ? [fileId]
       : !names.length || !canUseHost(fileId) ? [] : new Set([...(indexed?.candidates ?? []).map(({ shader }) => shader), ...this.input.open, ...await this.previewedShaders(fileId)]);
@@ -153,7 +162,7 @@ export class ShaderHosts {
   }
 
   /** A pass the user picked or came from, found by its name when an edit moved it. */
-  private async passNow({ shader, subShader, pass, name }: HostPass): Promise<IndexedHost | null> {
+  async passNow({ shader, subShader, pass, name }: HostPass): Promise<IndexedHost | null> {
     const named = (await this.input.service.programPasses(shader)).filter(({ passName }) => passName === name);
     const found = named.find((choice) => choice.subShader === subShader && choice.pass === pass)
       ?? (name !== null && named.length === 1 ? named[0] : undefined);

@@ -117,7 +117,7 @@ namespace Clerin.ShaderIntelliSense
             return string.Join("/", parts);
         }
 
-        static string OnDisk(string asset)
+        public static string OnDisk(string asset)
         {
             var package = asset.StartsWith("Packages/", StringComparison.Ordinal) ? PackageInfo.FindForAssetPath(asset) : null;
             return Slashes(package == null ? Path.GetFullPath(asset) : package.resolvedPath + asset.Substring(package.assetPath.Length));

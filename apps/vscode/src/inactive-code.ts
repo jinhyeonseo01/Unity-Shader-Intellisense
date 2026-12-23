@@ -5,7 +5,6 @@
 // its look has settings of its own (unityShader.inactiveCode.*), whatever the
 // theme, and it stays out of the Problems panel.
 import {
-  ConfigurationTarget,
   Range,
   ThemeColor,
   window,
@@ -18,6 +17,7 @@ import {
 import type { LanguageClient, StaticFeature } from "vscode-languageclient/node";
 import { FILE_VIEW_CAPABILITY } from "@clerin/shader-language-server/protocol";
 import type { FileViews } from "./file-views";
+import { writeSetting } from "./settings";
 
 const ENABLED = "unityShader.inactiveCode.enabled";
 const BACKGROUND_COLOR = "unityShader.inactiveCodeBackground";
@@ -28,10 +28,7 @@ export type DrawnInactiveCode = { ranges: [number, number, number, number][]; st
 export const dimsInactiveCode = () => workspace.getConfiguration().get<boolean>(ENABLED, true);
 
 /** Set where it already has a value, or else for every window. */
-export async function dimInactiveCode(on: boolean): Promise<void> {
-  const settings = workspace.getConfiguration();
-  await settings.update(ENABLED, on, settings.inspect(ENABLED)?.workspaceValue === undefined ? ConfigurationTarget.Global : ConfigurationTarget.Workspace);
-}
+export const dimInactiveCode = (on: boolean) => writeSetting("inactiveCode.enabled", on);
 
 // Tells the server, at initialization, that this client draws inactive code.
 const fileViewCapability: StaticFeature = {

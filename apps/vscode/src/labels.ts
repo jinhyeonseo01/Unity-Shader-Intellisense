@@ -6,6 +6,8 @@ import type {
 } from "@clerin/shader-language-server/protocol";
 
 export const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
+/** A file id as a path to read: the headers that come with the editor are in its CGIncludes folder. */
+export const pathText = (fileId: string) => fileId.replace(/^<BUILTIN>\//, "CGIncludes/");
 export const projectName = (root: string) => path.basename(root);
 export const urpVersion = (packages: UnityProject["packages"]) => packages?.find(({ name }) => name === "com.unity.render-pipelines.universal")?.version ?? null;
 

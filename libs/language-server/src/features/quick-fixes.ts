@@ -1,5 +1,5 @@
 import { CodeActionKind, type CodeAction, type Diagnostic } from "vscode-languageserver/node";
-import { formatMessage } from "@clerin/shader-engine/text/message";
+import { messageText } from "../messages";
 import type { DocumentContext } from "../project/project-analyses";
 import { SOURCE } from "./file-view";
 import { lspSpan } from "./positions";
@@ -12,10 +12,10 @@ export async function quickFixes(context: DocumentContext, uri: string, version:
   if (!view?.diagnostics || !current()) return [];
   return view.diagnostics.flatMap(({ fixes = [], ...found }) => {
     const { start } = lspSpan(found);
-    const diagnostics = fixes.length ? ours.filter(({ code, range, message }) => code === found.code && message === formatMessage(found.message)
+    const diagnostics = fixes.length ? ours.filter(({ code, range, message }) => code === found.code && message === messageText(found.message)
       && range.start.line === start.line && range.start.character === start.character) : [];
     return diagnostics.length ? fixes.map(({ title, edits }, i) => ({
-      title: formatMessage(title), kind: CodeActionKind.QuickFix, diagnostics, isPreferred: i === 0,
+      title: messageText(title), kind: CodeActionKind.QuickFix, diagnostics, isPreferred: i === 0,
       edit: { documentChanges: [{ textDocument: { uri, version }, edits: edits.map((edit) => ({ range: lspSpan(edit), newText: edit.text })) }] },
     })) : [];
   });

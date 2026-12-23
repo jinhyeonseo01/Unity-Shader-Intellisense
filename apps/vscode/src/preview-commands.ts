@@ -6,15 +6,15 @@ import {
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST,
-  type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
-  type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext,
+  keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST, SHADER_PASSES_REQUEST,
+  type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type HostPass, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
+  type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type ShaderPass, type ShaderPassesParams,
 } from "@clerin/shader-language-server/protocol";
 import { pickCondition, type ConditionTarget } from "./conditions";
 import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
 import { fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
 import { materialKey, materialSections } from "./material-choices";
-import { exportPresets, importPresets } from "./preset-files";
+import { exportPresets, importPresets, pickShader } from "./preset-files";
 import { environmentChange, environmentScope, previewedShader, type Preview, type SavedPreset } from "./preview";
 import type { ContextModel } from "./shader-context";
 
@@ -49,6 +49,12 @@ function pick<T>(items: Choice<T>[], placeholder: string, current: (value: T) =>
     list.show();
   });
 }
+
+/** In place of an index of the passes that include a header. */
+const AUTOMATIC = -1;
+const ASSUMED = -2;
+
+const hostPass = ({ shader, subShader, pass, name }: HostPass): HostPass => ({ shader, subShader, pass, name });
 
 /** In place of a material: the one selected in Unity. */
 const FOLLOW = "follow";
@@ -94,8 +100,8 @@ export class PreviewCommands implements Disposable {
   }
 
   /** The same for what only a .shader has: a material and keywords. */
-  private activeShader(): { context: ShaderContext; shader: string } | null {
-    const context = this.active();
+  private async activeShader(): Promise<{ context: ShaderContext; shader: string } | null> {
+    const context = await this.active();
     const shader = context && previewedShader(context);
     if (context && shader === null) void window.showInformationMessage(l10n.t("No .shader hosts this file, so it has no material or keywords to preview."));
     return context && shader !== null ? { context, shader } : null;
@@ -103,29 +109,50 @@ export class PreviewCommands implements Disposable {
 
   private async pickPass(): Promise<void> {
     const uri = window.activeTextEditor?.document.uri.toString();
-    const context = this.active();
+    const context = await this.active();
     if (!context || !uri) return;
     const answer = await this.client.sendRequest<HostChoices | null>(HOST_CHOICES_REQUEST, { uri } satisfies HostChoicesParams);
-    if (!answer?.choices.length) {
+    // A folder outside a project has no list of its shaders.
+    const assumable = answer?.assumable === true && !context.project.standalone;
+    if (!answer || (!answer.choices.length && !assumable)) {
       void window.showInformationMessage(l10n.t("No shader pass includes this file."));
       return;
     }
     const { choices, active, auto } = answer;
+    const assumed = context.host === "assumed" && context.shader !== null;
     const items: Choice<number>[] = [
-      { label: l10n.t("Automatic"), value: -1, description: auto && active !== null ? choices[active].label : "" },
+      { label: l10n.t("Automatic"), value: AUTOMATIC, description: auto && active !== null ? choices[active].label : "" },
       ...choices.map(({ shader, label, line }, at): Choice<number> => ({
         label: `${fileName(shader)} › ${label}`, value: at,
         description: line === null ? "" : l10n.t("line {0}", line + 1), detail: shader === context.file ? undefined : shader,
       })),
+      ...(assumable ? [{
+        label: l10n.t("Another pass, as if it included this file…"), value: ASSUMED,
+        description: assumed ? `${fileName(context.shader!)} › ${context.pass ?? l10n.t("No pass")}` : "",
+      }] : []),
     ];
-    const picked = await pick(items, l10n.t("The pass {0} is analyzed in", fileName(context.file)), (at) => at === (auto ? -1 : active));
+    const picked = await pick(items, l10n.t("The pass {0} is analyzed in", fileName(context.file)), (at) => at === (auto ? AUTOMATIC : assumed ? ASSUMED : active));
     if (picked === undefined) return;
-    const host = picked < 0 ? null : (({ shader, subShader, pass, name }) => ({ shader, subShader, pass, name }))(choices[picked]);
+    const host = picked === AUTOMATIC ? null : picked === ASSUMED ? await this.pickAssumedPass(context) : hostPass(choices[picked]);
+    if (host === undefined) return;
     await this.preview.change({ kind: "host", projectRoot: context.project.root, file: context.file, host });
   }
 
+  /** Any pass of the project's shaders, whether or not it includes the header; undefined when a list is dismissed. */
+  private async pickAssumedPass({ project: { root: projectRoot }, file, shader: current }: ShaderContext): Promise<HostPass | undefined> {
+    const shader = await pickShader(this.client, projectRoot, l10n.t("Choose the shader to analyze {0} in", fileName(file)), current !== null && /\.shader$/i.test(current) ? current : null);
+    if (shader === undefined) return undefined;
+    const passes = await this.client.sendRequest<ShaderPass[] | null>(SHADER_PASSES_REQUEST, { projectRoot, shader } satisfies ShaderPassesParams);
+    if (!passes?.length) {
+      void window.showInformationMessage(l10n.t("{0} has no pass with a program.", fileName(shader)));
+      return undefined;
+    }
+    const picked = await pick(passes.map(({ label }, value) => ({ label, value })), l10n.t("The pass {0} is analyzed in", fileName(file)));
+    return picked === undefined ? undefined : { ...hostPass(passes[picked]), assumed: true };
+  }
+
   private async pickEnvironment(key: "platform" | "quality"): Promise<void> {
-    const context = this.active();
+    const context = await this.active();
     if (!context) return;
     const projectRoot = context.project.root;
     const shader = previewedShader(context);
@@ -167,7 +194,7 @@ export class PreviewCommands implements Disposable {
   }
 
   private async pickMaterial(): Promise<void> {
-    const found = this.activeShader();
+    const found = await this.activeShader();
     if (!found) return;
     const { context, shader } = found;
     const projectRoot = context.project.root;
@@ -215,7 +242,7 @@ export class PreviewCommands implements Disposable {
 
   /** Any group of the pass, found by the name of one of its keywords. */
   private async pickGroup(): Promise<KeywordTarget | undefined> {
-    const found = this.activeShader();
+    const found = await this.activeShader();
     if (!found) return undefined;
     const { context: { keywords, material, project }, shader } = found;
     const groups = keywords.filter(changeable);
@@ -234,7 +261,7 @@ export class PreviewCommands implements Disposable {
   }
 
   private async savePreset(given?: string): Promise<void> {
-    const found = this.activeShader();
+    const found = await this.activeShader();
     if (!found) return;
     const { context, shader } = found;
     const projectRoot = context.project.root;
@@ -263,7 +290,7 @@ export class PreviewCommands implements Disposable {
   }
 
   private async exchangePresets(run: (projectRoot: string, shader: string | null) => Promise<void>): Promise<void> {
-    const context = this.active();
+    const context = await this.active();
     if (context) await run(context.project.root, previewedShader(context));
   }
 

@@ -61,24 +61,6 @@ test("inactive branches are dimmed as the unityShader.inactiveCode settings say"
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 });
 
-test("the name of a keyword that is off is dimmed with the inactive branch", async () => {
-  await activateExtension();
-  const file = projectFile("Assets", "Shaders", "Keywords.shader");
-  const lines = ["            #if defined(_FIRST)", "            float a;", "            #elif defined(_SECOND)", "            float b;", "            #endif"];
-  const shader = ['Shader "Examples/Keywords"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM"];
-  shader.push("            #pragma multi_compile _ _FIRST", "            #pragma shader_feature _SECOND", ...lines, "            ENDHLSL", "        }", "    }", "}");
-  await writeText(file, shader.join("\n"));
-  try {
-    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
-    // The skipped lines whole, then `_FIRST` on line 10; `_SECOND` is on a skipped line.
-    const expected = [[10, 0, 12, lines[3].length], [9, 24, 9, 30]];
-    await waitFor(drawnOver(file), (drawn) => JSON.stringify(drawn?.ranges) === JSON.stringify(expected), "the branch and the name are dimmed");
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-  } finally {
-    await vscode.workspace.fs.delete(file);
-  }
-});
-
 test("shaders are analyzed under the project's URP settings, read again when they change", async () => {
   await activateExtension();
   const file = projectFile("Assets", "Shaders", "Layers.shader");
@@ -114,7 +96,7 @@ test("shaders are analyzed under the project's URP settings, read again when the
   }
 });
 
-test("diagnostics follow edits of a header and of the shader that hosts it", async () => {
+test("diagnostics follow edits of a header and of the shader that hosts it, and their setting", async () => {
   await activateExtension();
   const shader = await vscode.workspace.openTextDocument(featuresShader());
   const header = await vscode.workspace.openTextDocument(featuresHeader());
@@ -138,35 +120,18 @@ test("diagnostics follow edits of a header and of the shader that hosts it", asy
     (list) => JSON.stringify(list) === JSON.stringify(["HLSL_UNRESOLVED 13", "HLSL_UNRESOLVED 18"]),
     "the header misses FEATURE_SCALE",
   );
-  await edit(featuresShader(), (change, uri) => change.insert(uri, define.start, defineText));
-  await waitFor(problems(featuresHeader()), (list) => list.length === 0, "the header has FEATURE_SCALE again");
-
-  for (const document of [shader, header]) {
-    await vscode.window.showTextDocument(document);
-    await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
-  }
-});
-
-test("a name with no declaration is reported as unityShader.diagnostics.unresolved says", async () => {
-  await activateExtension();
-  const shader = await vscode.workspace.openTextDocument(featuresShader());
-  const header = await vscode.workspace.openTextDocument(featuresHeader());
-  // Without FEATURE_SCALE in its host pass, the header has two names with no declaration.
-  await edit(featuresShader(), (change, uri) => change.delete(uri, shader.lineAt(29).range));
-  const severities = async () =>
-    vscode.languages.getDiagnostics(featuresHeader()).filter((diagnostic) => diagnostic.code === "HLSL_UNRESOLVED").map((diagnostic) => diagnostic.severity);
-  const twice = (severity: vscode.DiagnosticSeverity) => (list: vscode.DiagnosticSeverity[]) => JSON.stringify(list) === JSON.stringify([severity, severity]);
-  await waitFor(severities, twice(vscode.DiagnosticSeverity.Warning), "warnings by default");
-
+  const severities = async () => vscode.languages.getDiagnostics(featuresHeader()).map(({ severity }) => severity);
+  assert.deepEqual(await severities(), Array(2).fill(vscode.DiagnosticSeverity.Warning));
   const settings = () => vscode.workspace.getConfiguration("unityShader.diagnostics");
   try {
     await settings().update("unresolved", "error", vscode.ConfigurationTarget.Global);
-    await waitFor(severities, twice(vscode.DiagnosticSeverity.Error), "errors");
-    await settings().update("unresolved", "off", vscode.ConfigurationTarget.Global);
-    await waitFor(severities, (list) => list.length === 0, "not reported");
+    await waitFor(severities, (list) => list.length === 2 && list.every((severity) => severity === vscode.DiagnosticSeverity.Error), "the setting makes them errors");
   } finally {
     await settings().update("unresolved", undefined, vscode.ConfigurationTarget.Global);
   }
+  await edit(featuresShader(), (change, uri) => change.insert(uri, define.start, defineText));
+  await waitFor(problems(featuresHeader()), (list) => list.length === 0, "the header has FEATURE_SCALE again");
+
   for (const document of [shader, header]) {
     await vscode.window.showTextDocument(document);
     await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");

@@ -27,7 +27,11 @@ export const WATCHERS: FileSystemWatcher[] = [
   "**/*.asset",
   `**/*.{${SOURCE_EXTENSIONS.join(",")},cs,mat,shadergraph}`,
   "**/*.{shader,shadergraph,mat}.meta",
+  "**/Temp/shader-stripping.json",
 ].map((globPattern): FileSystemWatcher => ({ globPattern })).concat({
+  // Unity deletes the whole folder when it quits.
+  globPattern: "**/Temp", kind: WatchKind.Delete,
+}, {
   // No glob takes folders alone: this one also tells of files nobody reads.
   globPattern: `**/{${FOLDERS.join(",")}}/**`, kind: WatchKind.Create | WatchKind.Delete,
 });

@@ -28,7 +28,6 @@ export function indexMaterials(inputs: ReadonlyMap<string, string | null>): Mate
   for (const [file, text] of inputs) {
     // Unity imports nothing below such a folder: its files have no GUID to be missing.
     if (file.includes("~/")) continue;
-    if (!/\.meta$/i.test(file) && !inputs.has(file + ".meta")) complete = false;
     if (/\.meta$/i.test(file)) {
       const asset = file.slice(0, -".meta".length);
       if (!inputs.has(asset)) continue;
@@ -41,6 +40,9 @@ export function indexMaterials(inputs: ReadonlyMap<string, string | null>): Mate
       paths.push(asset);
       guids.set(guid, paths);
     } else if (/\.mat$/i.test(file)) {
+      // Without a GUID it cannot be told from its shader. Any other file that has
+      // none is new: no material can name it before Unity imported it.
+      if (!inputs.has(file + ".meta")) complete = false;
       const objects = text === null ? null : parseUnityYaml(text);
       const rows = objects?.filter(({ classId, className }) => classId === 21 && className === "Material").map(({ fileId, fields }) => {
         const parent = fields.m_Parent === undefined ? null : reference(fields.m_Parent);

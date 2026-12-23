@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { renameSync } from "node:fs";
+import { renameSync, rmSync, statSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 import type { IndexUsage, ProjectIndexSummary, ResourceUsage } from "../protocol";
 import { discardIndexCache, indexCacheFile } from "./index-cache";
@@ -104,6 +104,15 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
 
   heap(): ResourceUsage["indexHeap"] {
     return this.lastHeap;
+  }
+
+  deleteCache(root: string, platform: NodeJS.Platform): number {
+    this.cacheFiles.delete(root);
+    if (!this.cacheDirectory) return 0;
+    const file = indexCacheFile(this.cacheDirectory, root, platform);
+    const bytes = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+    rmSync(file, { force: true });
+    return bytes;
   }
 
   dispose(): void {

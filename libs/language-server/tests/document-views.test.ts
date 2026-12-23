@@ -32,7 +32,7 @@ function editor(project: UnityProject, fileView: boolean, unresolved: Unresolved
         fileViews.set(params.uri, params);
         sent.add(params.uri);
       },
-      refreshSemanticTokens: () => refreshes++,
+      refresh: () => refreshes++,
       error: (message) => assert.fail(message),
     },
     { fileView, delayMs: 0, unresolved: async () => unresolved },
@@ -84,7 +84,7 @@ test("a view in flight when the project changes is discarded and retried", async
   const views = new DocumentViews(
     async () => analyses,
     { get: () => document, all: () => [document] },
-    { diagnostics: () => {}, fileView: ({ version }) => published.push(version), refreshSemanticTokens: () => {}, error: assert.fail },
+    { diagnostics: () => {}, fileView: ({ version }) => published.push(version), refresh: () => {}, error: assert.fail },
     { fileView: true, delayMs: 0, unresolved: async () => "warning" },
   );
   const view = analyses.documentView.bind(analyses);
@@ -110,7 +110,7 @@ test("a discarded view still schedules the header it reached before another edit
   const views = new DocumentViews(
     async () => analyses,
     { get: (uri) => open.find((document) => document.uri === uri), all: () => open },
-    { diagnostics: () => {}, fileView: ({ uri }) => published.push(uri), refreshSemanticTokens: () => {}, error: assert.fail },
+    { diagnostics: () => {}, fileView: ({ uri }) => published.push(uri), refresh: () => {}, error: assert.fail },
     { fileView: true, delayMs: 0, unresolved: async () => "warning" },
   );
   const view = analyses.documentView.bind(analyses);
@@ -215,6 +215,18 @@ test("a shader that starts including an open header can become its host", async 
   assert.deepEqual(codes(at.diagnostics("Assets/Lib.hlsl")), ["HLSL_UNRESOLVED 1:36"]);
 });
 
+test("each pass has the number of variants its pragmas allow, by stage", async (t) => {
+  const pass = (...lines: string[]) => ["Pass {", "HLSLPROGRAM", "#pragma vertex v", "#pragma fragment f", ...lines, "void v() {}", "void f() {}", "ENDHLSL", "}"];
+  const shader = ['Shader "Test/Count" { SubShader {', ...pass("#pragma multi_compile _ _A _B", "#pragma shader_feature_fragment _ _C", "#pragma dynamic_branch _ _D"),
+    ...pass("#pragma multi_compile_fwdbase"), "} }"].join("\n");
+  const at = editor(testProject(t, { "Project/Assets/Count.shader": shader }), true);
+  at.open("Assets/Count.shader", shader);
+  await at.sent();
+  const stages = (vertex: string, fragment: string) => [{ stage: "vertex", count: vertex }, { stage: "fragment", count: fragment }];
+  assert.deepEqual(at.fileView("Assets/Count.shader")!.passes.map(({ line, variants }) => [line, variants]),
+    [[1, { stages: stages("3", "6"), partial: false }], [12, { stages: stages("1", "1"), partial: true }]]);
+});
+
 test("the name of a keyword that is off is dimmed where a directive tests it", async (t) => {
   const shader = [
     'Shader "Test/Keywords" { SubShader { Pass {',
@@ -234,7 +246,7 @@ test("the name of a keyword that is off is dimmed where a directive tests it", a
   await at.sent();
   const { inactiveLines, disabledNames, passes, keywords } = at.fileView("Assets/Keywords.shader")!;
   assert.deepEqual(inactiveLines, [[5, 7]]);
-  assert.deepEqual(passes, [{ line: 0, label: "Pass 0" }]);
+  assert.deepEqual(passes, [{ line: 0, label: "Pass 0", variants: null }]);
   assert.deepEqual(keywords?.names.map(({ name, range }) => [name, range.start.line]), [["_FIRST", 2], ["_SECOND", 3], ["_FIRST", 4], ["_SECOND", 6]]);
   // `_SECOND` is on a skipped line, which is dimmed whole.
   assert.deepEqual(disabledNames, [{ start: { line: 4, character: 12 }, end: { line: 4, character: 18 } }]);

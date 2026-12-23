@@ -33,7 +33,7 @@ test("the tree lists the shader files the index reads, by the folder Unity takes
     await writeText(lock, JSON.stringify(added));
     await openFiles();
     const shown = await waitForSidebar((now) => names(now, "PackageCache")?.includes("com.example.listed") === true, "the new package is listed");
-    assert.deepEqual(childrenOf(shown, "PackageCache"), [{ label: "com.example.listed", description: "2.0.0", children: [{ label: "Listed.hlsl" }] }]);
+    assert.deepEqual(childrenOf(shown, "PackageCache"), [{ label: "com.example.listed", description: "2.0.0", children: [{ label: "Listed.hlsl", icon: "file-hlsl.svg" }] }]);
     assert.deepEqual(shown.files.nodes.find(({ label }) => label === "PackageCache")?.description, "read-only");
     assert.deepEqual(names(shown, "Packages"), ["com.example.shaders"]);
     const index = await vscode.commands.executeCommand<ProjectIndexSummary>("unityShader.projectIndex", workspaceFolder().uri.fsPath);
@@ -41,7 +41,7 @@ test("the tree lists the shader files the index reads, by the folder Unity takes
       .map((id) => id.replace(/^Packages\/(?:Packages|PackageCache)\//, "Packages/")));
     // The index also has what other tests deleted and VS Code still holds open.
     const onDisk = (id: string) => existsSync(projectFile(...id.replace("Packages/com.example.listed", "Library/PackageCache/com.example.listed@5e6f").split("/")).fsPath);
-    const indexed = index.fileIds.filter((id) => /\.(?:shader|hlsl|raytrace)$/.test(id) && onDisk(id));
+    const indexed = index.fileIds.filter((id) => /\.(?:shader|hlsl|raytrace|urtshader)$/.test(id) && onDisk(id));
     assert.deepEqual(listed.sort(), indexed.sort());
   } finally {
     await writeText(lock, before);
@@ -49,11 +49,13 @@ test("the tree lists the shader files the index reads, by the folder Unity takes
   await waitForSidebar((now) => !childrenOf(now, "PackageCache"), "the package is gone with its last file");
 });
 
-test("files and folders made, renamed and deleted on disk change the tree", async () => {
+test("files and folders made, renamed and deleted on disk change the tree, where each kind of file has its icon", async () => {
   await activateExtension();
   await openFiles();
-  await writeText(projectFile("Assets", "Tree", "Deep", "New.hlsl"), "");
-  await waitForSidebar((now) => names(now, "Assets", "Tree", "Deep")?.join() === "New.hlsl", "the file is listed with its folders");
+  const kinds = { "A.shader": "shader", "B.hlsl": "hlsl", "C.HLSLI": "hlsl", "D.compute": "compute", "E.cginc": "cginc", "F.raytrace": "raytrace", "G.urtshader": "raytrace" };
+  await Promise.all(Object.keys(kinds).map((name) => writeText(projectFile("Assets", "Tree", "Deep", name), "")));
+  const shown = await waitForSidebar((now) => names(now, "Assets", "Tree", "Deep")?.length === 7, "the files are listed with their folders");
+  assert.deepEqual(childrenOf(shown, "Assets", "Tree", "Deep")?.map(({ label, icon }) => [label, icon]), Object.entries(kinds).map(([name, kind]) => [name, `file-${kind}.svg`]));
   await writeText(projectFile("Assets", "Tree", "Notes.txt"), "");
   await vscode.workspace.fs.rename(projectFile("Assets", "Tree", "Deep"), projectFile("Assets", "Tree", "Moved"));
   await waitForSidebar((now) => names(now, "Assets", "Tree")?.join() === "Moved", "the folder has its new name");

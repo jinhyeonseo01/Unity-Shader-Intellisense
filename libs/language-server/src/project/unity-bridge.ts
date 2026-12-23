@@ -13,7 +13,7 @@ export const BRIDGE_PACKAGE = "com.clerin.shader-intellisense";
 /** As in the package's StateFile.cs. */
 const FORMAT = 1;
 const FOLDER = path.join("Library", "ShaderIntelliSense");
-const FILES = ["editor", "selection", "compile-messages"] as const;
+const FILES = ["editor", "selection", "compile-messages", "shaders"] as const;
 export type BridgeFile = (typeof FILES)[number];
 
 export type UnityEditor = { session: string; bridge: string; unity: string; process: number };
@@ -172,6 +172,12 @@ export class UnityBridge {
   compileMessages(root: string): CompileMessages | null {
     const content = this.content(root, "compile-messages");
     return content && messagesOf(content);
+  }
+
+  /** The names of Unity's own shaders and of those of Shader Graph; null while no editor is connected or it has not told. */
+  shaderNames(root: string): string[] | null {
+    const names = this.content(root, "shaders")?.names;
+    return Array.isArray(names) && areStrings(names) ? names : null;
   }
 
   /** Look now, without waiting for the time. */

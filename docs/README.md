@@ -23,7 +23,7 @@
 | [reviews/](reviews/) | 코드가 근거로 가리키는 조사 기록(Unity 주입 define, URP 설정 → 키워드, 오라클, 심볼 설명 검수) |
 | [../apps/vscode/docs/](../apps/vscode/docs/README.md) | VS Code 확장 개발 계획(목표, 구조, 코어 변경, ShaderLab 파서, 언어 기능, UI, 로드맵, 저장소 구조). 확장은 이 저장소에 패키지로 들어온다 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md), [../AGENTS.md](../AGENTS.md) | 외부 기여 절차(이슈 먼저, PR은 `main`으로, AI 사용 공개)와 코드 규칙(영어). `CLAUDE.md`는 `AGENTS.md`를 불러온다. 컨벤션이 바뀌면 `AGENTS.md`를 고친다 |
-| [readme/](readme/) | 저장소 README의 번역(한국어, 일본어, 중국어 간체). 영어 README를 고치면 같이 고친다 |
+| [readme/](readme/) | 저장소 README의 번역(한국어, 일본어, 중국어 간체). 영어 README를 고치면 같이 고친다. 마켓플레이스 소개인 `apps/vscode/README.md`에도 같은 내용이 있다 |
 
 `apps/site/public/generated/**`, `dist/**`는 생성 결과물이라 직접 고치지 않는다.
 
@@ -60,7 +60,7 @@ pnpm verify     # 전체 검증 (약 3분)
 - `libs/engine/src/`: 분석 코어(순수 TypeScript). 렉서 → 전처리기(매크로 전개, Unity Pass 규칙, 주입 define) → 파서 → 바인더·타입 → 서비스(정의·참조·hover·시맨틱 토큰). 색인 생성기(Node)와 분석 워커(브라우저)가 같은 코드를 쓴다
 - `tools/build-index.mjs`: `Packages/`에서 Index v6(`apps/site/public/generated/v6/`)를 만든다. `pnpm dev`·`pnpm build`가 입력이 바뀌었을 때만 다시 만든다(`tools/ensure-index.mjs`)
 - `apps/site/src/scripts/shader-ide/`: IDE 화면(Monaco). 패키지 파일을 기본 프로파일로 볼 때는 Index v6, 그 밖(키워드 선택, 워크스페이스 파일)은 분석 워커가 답한다
-- `apps/site/src/scripts/reference-graph/`: include 그래프 화면
+- `libs/include-graph/`: include 그래프(사이트와 확장이 함께 쓴다), `apps/site/src/scripts/reference-graph/`: 사이트의 그래프 페이지
 
 배포 URL은 `SITE_URL` 환경 변수로 지정하고(기본 `https://uslearn.clerindev.com`), `sitemap`과 `robots.txt`는 빌드할 때 생성된다.
 

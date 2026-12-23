@@ -20,9 +20,9 @@ importers:
       '@clerin/shader-engine':
         specifier: workspace:*
         version: link:../../libs/engine
-      '@dagrejs/dagre':
-        specifier: 3.1.4
-        version: 3.1.4
+      '@clerin/shader-include-graph':
+        specifier: workspace:*
+        version: link:../../libs/include-graph
       '@fontsource-variable/noto-sans':
         specifier: 5.3.1
         version: 5.3.1
@@ -82,6 +82,9 @@ importers:
       '@clerin/shader-engine':
         specifier: workspace:*
         version: link:../../libs/engine
+      '@clerin/shader-include-graph':
+        specifier: workspace:*
+        version: link:../../libs/include-graph
       '@clerin/shader-language-server':
         specifier: workspace:*
         version: link:../../libs/language-server
@@ -100,6 +103,9 @@ importers:
       esbuild:
         specifier: ^0.27.3
         version: 0.27.3
+      lucide:
+        specifier: ^1.84.0
+        version: 1.84.0
       vscode-oniguruma:
         specifier: 1.7.0
         version: 1.7.0
@@ -108,6 +114,18 @@ importers:
         version: 9.0.0
 
   libs/engine: {}
+
+  libs/include-graph:
+    dependencies:
+      '@clerin/shader-engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@dagrejs/dagre':
+        specifier: 3.1.4
+        version: 3.1.4
+      lucide:
+        specifier: ^1.84.0
+        version: 1.84.0
 
   libs/language-server:
     dependencies:

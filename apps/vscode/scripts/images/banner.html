@@ -1,0 +1,70 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The image on top of the READMEs: the editor, drawn so that it is sharp and
+     readable at the width of a listing, fading into the name. What it shows is
+     what images/macro.webp shows: Crystal.shader with _RIM on. -->
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { position: relative; width: 1280px; height: 640px; overflow: hidden; color: #e2e8f0; font-family: "Segoe UI", system-ui, sans-serif; background: #0b1020; }
+  .glow { position: absolute; inset: 0; background:
+    radial-gradient(420px 260px at 20% 0%, rgba(34, 211, 238, .30), transparent 70%),
+    radial-gradient(520px 320px at 86% 0%, rgba(139, 92, 246, .55), transparent 70%); }
+  .grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(148, 163, 184, .09) 1px, transparent 1px), linear-gradient(90deg, rgba(148, 163, 184, .09) 1px, transparent 1px);
+    background-size: 40px 40px; mask-image: linear-gradient(#000, transparent 60%); }
+  .window { position: absolute; left: 60px; top: 44px; width: 1160px; height: 520px; border-radius: 14px; border: 1px solid rgba(148, 163, 184, .28); background: rgba(17, 24, 45, .88); overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0, 0, 0, .5); }
+  .bar { height: 38px; display: flex; align-items: center; gap: 9px; padding-left: 18px; border-bottom: 1px solid rgba(148, 163, 184, .16); }
+  .bar i { width: 11px; height: 11px; border-radius: 50%; background: #475569; }
+  .bar span { margin-left: 18px; font-size: 14.5px; color: #94a3b8; }
+  .side { position: absolute; left: 0; top: 38px; bottom: 0; width: 56px; padding-top: 20px; border-right: 1px solid rgba(148, 163, 184, .14); display: flex; flex-direction: column; align-items: center; gap: 24px; }
+  .side svg { width: 24px; height: 24px; fill: none; stroke: #64748b; stroke-width: 1.6; }
+  .side .on { stroke: #c4b5fd; }
+  .code { position: absolute; left: 72px; top: 50px; font: 17.5px/29px "Cascadia Code", Consolas, monospace; white-space: pre; color: #cbd5e1; }
+  .code div { height: 29px; }
+  .code b { display: inline-block; width: 34px; margin-right: 22px; text-align: right; font-weight: 400; color: #475569; }
+  .off { opacity: .42; }
+  .k { color: #c4b5fd; } .t { color: #67e8f9; } .f { color: #fcd34d; } .m { color: #f0abfc; } .n { color: #86efac; }
+  .hint { font-size: 14px; padding: 2px 8px; margin-left: 10px; border-radius: 5px; background: rgba(148, 163, 184, .16); color: #a5b4cf; }
+  .hint.on { background: rgba(139, 92, 246, .32); color: #ddd6fe; }
+  .mark { background: rgba(139, 92, 246, .35); border-radius: 3px; }
+  .hover { position: absolute; left: 268px; top: 200px; width: 606px; border-radius: 8px; border: 1px solid rgba(167, 139, 250, .5); background: #1b2340; box-shadow: 0 18px 44px rgba(0, 0, 0, .55); font-size: 16px; line-height: 24px; color: #cbd5e1; }
+  .hover > * { padding: 9px 16px; } .hover > * + * { border-top: 1px solid rgba(148, 163, 184, .18); }
+  .hover code { font: 15.5px/24px "Cascadia Code", Consolas, monospace; display: block; white-space: pre; }
+  .hover small { display: block; font-size: 13.5px; color: #8b9ab5; }
+  .panel { position: absolute; right: 0; top: 38px; bottom: 0; width: 266px; padding: 18px 20px; border-left: 1px solid rgba(148, 163, 184, .16); background: rgba(11, 16, 32, .45); font-size: 15px; }
+  .panel strong { font-size: 16.5px; font-weight: 600; } .panel .pass { margin: 12px 0 16px; padding: 6px 11px; border-radius: 6px; background: rgba(148, 163, 184, .14); color: #cbd5e1; }
+  .panel h4 { margin: 16px 0 6px; font-size: 13.5px; font-weight: 600; color: #8b9ab5; }
+  .row { display: flex; justify-content: space-between; align-items: center; height: 33px; font: 14.5px "Cascadia Code", Consolas, monospace; }
+  .row u { width: 34px; height: 19px; border-radius: 10px; background: #334155; position: relative; } .row u::after { content: ""; position: absolute; left: 3px; top: 3px; width: 13px; height: 13px; border-radius: 50%; background: #94a3b8; }
+  .row u.on { background: #8b5cf6; } .row u.on::after { left: 18px; background: #fff; }
+  .fade { position: absolute; inset: 0; background: linear-gradient(transparent 58%, rgba(11, 16, 32, .86) 73%, #0b1020 80%); }
+  .name { position: absolute; left: 0; right: 0; bottom: 36px; display: flex; justify-content: center; align-items: center; }
+  .name img { width: 74px; height: 74px; border-radius: 17px; margin-right: 22px; }
+  .name h1 { font-size: 42px; line-height: 44px; font-weight: 700; letter-spacing: -.015em; color: #fff; }
+  .name h2 { margin-top: 5px; font-size: 19px; line-height: 22px; font-weight: 600; letter-spacing: .34em; color: #b9a5ff; }
+  .name hr { width: 1px; height: 84px; margin: 0 46px; border: 0; background: rgba(148, 163, 184, .3); }
+  .name p { font-size: 25px; line-height: 34px; color: #cbd5e1; } .name p span { color: #8b9ab5; font-size: 20px; }
+</style>
+<div class="glow"></div><div class="grid"></div>
+<div class="window">
+  <div class="bar"><i></i><i></i><i></i><span>Crystal.shader</span></div>
+  <div class="side">
+    <svg viewBox="0 0 24 24"><path d="M8 3h8l4 4v10H8zM4 7v14h12"/></svg>
+    <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+    <svg class="on" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="#c4b5fd"/></svg>
+  </div>
+  <div class="code"><div><b>24</b><span class="k">#pragma</span> shader_feature_local_fragment <span class="m">_RIM</span><span class="hint on">On</span></div><div><b>26</b><span class="k">#pragma</span> multi_compile _ <span class="m">_ADDITIONAL_LIGHTS</span><span class="hint">Off</span></div><div><b>31</b><span class="t">half4</span> <span class="f">Fragment</span>(<span class="t">Varyings</span> input) : <span class="n">SV_Target</span></div><div><b>33</b>    <span class="t">half3</span> normal = <span class="f">normalize</span>(input.normalWS);</div><div><b>34</b>    <span class="t">half4</span> color = <span class="m mark">SAMPLE_TEXTURE2D</span>(_BaseMap, sampler_BaseMap, input.uv)</div><div><b>36</b>    <span class="t">float4</span> shadowCoord = <span class="f">TransformWorldToShadowCoord</span>(input.positionWS);</div><div><b>37</b>    <span class="t">Light</span> light = <span class="f">GetMainLight</span>(shadowCoord, <span class="k">true</span>, <span class="k">false</span>);</div><div><b>38</b>    <span class="t">half3</span> radiance = light.color * light.shadowAttenuation;</div><div><b>39</b>    <span class="t">half3</span> lit = <span class="f">LightingLambert</span>(radiance, light.direction, normal);</div><div class="off"><b>41</b><span class="k">#if</span> defined(_ADDITIONAL_LIGHTS)</div><div class="off"><b>42</b>    <span class="t">uint</span> count = <span class="f">GetAdditionalLightsCount</span>();</div><div><b>51</b><span class="k">#if</span> defined(<span class="m">_RIM</span>)</div><div><b>52</b>    <span class="t">half3</span> view = <span class="f">GetWorldSpaceNormalizeViewDir</span>(input.positionWS);</div></div>
+  <div class="hover">
+    <code><span class="k">#define</span> <span class="m">SAMPLE_TEXTURE2D</span>(textureName, samplerName, coord2)</code>
+    <div>Samples a 2D texture with the given sampler at a UV coordinate.<small>macro · Core.hlsl · com.unity.render-pipelines.universal</small></div>
+    <code>_BaseMap.<span class="f">SampleBias</span>(sampler_BaseMap, input.uv, _GlobalMipBias.x)</code>
+  </div>
+  <div class="panel"><strong>Crystal.shader</strong><div class="pass">ForwardLit</div>
+    <h4>Rendering environment</h4><div class="row">_MAIN_LIGHT_SHADOWS<u></u></div><div class="row">_ADDITIONAL_LIGHTS<u></u></div>
+    <h4>Material</h4><div class="row">_RIM<u class="on"></u></div></div>
+</div>
+<div class="fade"></div>
+<div class="name">
+  <img src="../../../site/public/favicon.svg" alt=""><div><h1>Shader IntelliSense</h1><h2>FOR UNITY</h2></div>
+  <hr><p><span>ShaderLab · HLSL · Cg in</span><br>Visual Studio Code</p>
+</div>

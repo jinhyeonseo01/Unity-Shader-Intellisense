@@ -10,7 +10,7 @@ import {
   buildWorkspaceTemplateFiles,
   listWorkspaceFileTemplates,
   type WorkspaceFileTemplateId,
-} from "../workspace/file-templates";
+} from "@clerin/shader-engine/shaderlab/file-templates";
 import { showContextMenu } from "../../shared/ui/context-menu";
 import type { IconNode } from "../../shared/ui/lucide-icon";
 import type { WorkspaceSharePayloadV1 } from "../workspace/share-link";

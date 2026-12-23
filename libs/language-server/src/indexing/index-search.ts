@@ -17,6 +17,7 @@ import { materialChain, shaderMaterials } from "./project-materials";
 import { checkVariants, type VariantQuery, type VariantResult } from "./variant-check";
 import { csharpNameQuery, type CSharpNameQuery, type CSharpNameResult } from "./csharp-name-query";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
+import { symbolQuery, type SymbolQuery, type SymbolQueryResult } from "./symbol-search";
 
 export type IndexQuery =
   | AutoIncludeQuery
@@ -24,13 +25,17 @@ export type IndexQuery =
   | ShaderNameQuery
   | CSharpNameQuery
   | VariantQuery
+  | SymbolQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
   | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shader">)
   | { kind: "symbols"; name: string }
+  | { kind: "includes" }
   | { kind: "hosts"; fileId: string }
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };
 
 type IndexedSymbol = FileLocation & { name: string; kind: string };
+/** The includes a file writes, whatever their conditions: the line (1-based), the path and the file it finds. */
+export type IndexedIncludes = { fileId: string; includes: [line: number, literal: string, target: string | null][] };
 /** `pass`: null for a program without passes. */
 export type IndexedHost = { shader: string; pass: PassId | null };
 /** `possible`: other shaders with an include, in any branch, that leads to the header. */
@@ -39,12 +44,14 @@ export type IndexedHosts = { candidates: IndexedHost[]; possible: string[] };
 export type IndexQueryResult =
   | ShaderNameResult
   | CSharpNameResult
+  | SymbolQueryResult
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
   | { kind: "variants"; report: VariantResult | null }
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
   | ({ kind: "rename" } & ProjectRename)
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
+  | { kind: "includes"; files: IndexedIncludes[] }
   | ({ kind: "hosts" } & IndexedHosts)
   | { kind: "references"; locations: FileLocation[]; checkedUnits: number; totalUnits: number; incomplete: boolean };
 
@@ -186,7 +193,10 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
 ): Promise<IndexQueryResult> {
   if (query.kind === "variants") return { kind: "variants", report: await checkVariants(index, project, platform, query, current, yieldCheck) };
   if (query.kind === "hosts") return indexedHosts(index, query.fileId, current);
+  if (query.kind === "includes") return { kind: "includes", files: [...index.files].map(([fileId, includes]) =>
+    ({ fileId, includes: includes.map(({ line, literal, targetFileId }) => [line, literal, targetFileId]) })) };
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
+  if (query.kind === "symbolSearch" || query.kind === "symbol") return symbolQuery(index, project, query);
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
   if (query.kind === "rename") return { kind: "rename", ...await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);

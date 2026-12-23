@@ -23,6 +23,7 @@ test("doc comment: a block comment ending on the line above", () => {
 
 test("doc comment: nothing across a blank line, code, a directive, or at the top", () => {
   assert.equal(docCommentAbove("// banner\n\nfloat F();", 3), null);
+  assert.equal(docCommentAbove("///////////////\n//  Lighting //\n///////////////\nfloat F();", 4), null);
   assert.equal(docCommentAbove("float x; // trailing\nfloat F();", 2), null);
   assert.equal(docCommentAbove("// about the branch\n#if defined(X)\nfloat F();", 3), null);
   assert.equal(docCommentAbove("float F();", 1), null);

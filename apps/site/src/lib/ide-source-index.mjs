@@ -1,4 +1,4 @@
-import { comparePackageOrder } from "./package-order.mjs";
+import { comparePackageOrder } from "@clerin/shader-engine/index/package-order";
 import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import fs from "node:fs";
 import { folderTrailOf, hasIdeFileRoute, toIdeFileRoutePath, toIdeFolderRoutePath } from "./ide-file-routes.mjs";

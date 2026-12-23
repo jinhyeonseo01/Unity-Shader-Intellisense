@@ -1,6 +1,6 @@
 // The shader files of the workspace's projects, and only those: what the index
 // reads in Assets/, in the project's packages and in the editor. A native tree,
-// so that its keyboard, search, icons and decorations are the Explorer's.
+// so that its keyboard, search and decorations are the Explorer's.
 import * as path from "node:path";
 import {
   commands, env, EventEmitter, l10n, ThemeColor, ThemeIcon, TreeItem, TreeItemCollapsibleState, Uri, ViewColumn, window, workspace,
@@ -8,6 +8,8 @@ import {
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import { SHADER_FILES_REQUEST, type ShaderFileList, type ShaderFileRoot } from "@clerin/shader-language-server/protocol";
+import { iconName, type FileIcon } from "./file-icons";
+import type { GraphTarget } from "./graph-page";
 import { projectName } from "./labels";
 
 // Unity and version control tools write many files at once.
@@ -24,13 +26,15 @@ type Node = {
   uri?: Uri;
   /** The path to include a file by. */
   include?: string;
+  /** The file in the include graph. */
+  target?: GraphTarget;
   description?: string;
   icon?: ThemeIcon;
   expanded?: boolean;
 };
 
 /** A node as the e2e tests read it. */
-export type ShownNode = { label: string; description?: string; children?: ShownNode[] };
+export type ShownNode = { label: string; description?: string; icon?: string; children?: ShownNode[] };
 
 const GROUPS: { kind: ShaderFileRoot["kind"]; label: string }[] = [
   { kind: "assets", label: "Assets" },
@@ -51,7 +55,7 @@ function branch(parent: Node | null, id: string, label: string, more: Partial<No
 }
 
 /** Puts the files of a root, and the folders they are in, below its node. */
-function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadable }: ShaderFileRoot, byFile: Map<string, Node>): void {
+function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadable }: ShaderFileRoot, projectRoot: string, byFile: Map<string, Node>): void {
   const folders = new Map([["", top]]);
   const folderOf = (relative: string): Node => {
     let node = folders.get(relative);
@@ -68,7 +72,8 @@ function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadab
     const name = file.slice(slash + 1);
     const uri = Uri.file(path.join(rootPath, file));
     // Unity finds the editor's headers by their name alone.
-    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, include: kind === "builtin" ? file : `${rootId}/${file}` });
+    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, include: kind === "builtin" ? file : `${rootId}/${file}`,
+      target: { projectRoot, file: `${rootId}/${file}`, program: null } });
     if (!byFile.has(fileKey(uri))) byFile.set(fileKey(uri), node);
   }
   for (const relative of unreadable) {
@@ -89,14 +94,14 @@ function projectNodes(roots: ShaderFileRoot[], projectRoot: string, project: Nod
       ...(readOnly ? { description: l10n.t("read-only") } : {}),
     });
     if (single) {
-      addFiles(group, held[0], byFile);
+      addFiles(group, held[0], projectRoot, byFile);
       return [group];
     }
     for (const root of held) {
       const place = root.elsewhere ? (root.readOnly ? l10n.t("the editor's copy") : l10n.t("outside the project")) : null;
       addFiles(branch(group, root.id, root.id.slice("Packages/".length), {
         uri: Uri.file(root.path), icon: new ThemeIcon("package"), description: [root.version, place].filter(Boolean).join(" · "),
-      }), root, byFile);
+      }), root, projectRoot, byFile);
     }
     group.children!.sort(byName);
     return [group];
@@ -105,6 +110,7 @@ function projectNodes(roots: ShaderFileRoot[], projectRoot: string, project: Nod
 
 export class FilesView implements TreeDataProvider<Node>, Disposable {
   private readonly client: LanguageClient;
+  private readonly fileIcon: FileIcon;
   private readonly changed = new EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   private readonly view: TreeView<Node>;
@@ -115,10 +121,13 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
   private answer: string | null = null;
   private asked = 0;
   private running = false;
+  /** While the tree is brought to a file; `again` when another was asked for since. */
+  private revealing: { again: boolean } | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(client: LanguageClient) {
+  constructor(client: LanguageClient, fileIcon: FileIcon) {
     this.client = client;
+    this.fileIcon = fileIcon;
     this.view = window.createTreeView(VIEW, { treeDataProvider: this });
     const onFile = (id: string, run: (node: Node & { uri: Uri }) => unknown) =>
       commands.registerCommand(id, (node?: Node) => node?.uri && run(node as Node & { uri: Uri }));
@@ -132,6 +141,7 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
       window.onDidChangeActiveTextEditor(() => this.follow()),
       onFile("unityShader.files.openToSide", ({ uri }) => commands.executeCommand("vscode.open", uri, ViewColumn.Beside)),
       onFile("unityShader.files.copyIncludePath", ({ include }) => include && env.clipboard.writeText(include)),
+      onFile("unityShader.files.showInGraph", ({ target }) => target && commands.executeCommand("unityShader.showInGraph", target)),
       onFile("unityShader.files.reveal", ({ uri }) => commands.executeCommand("revealFileInOS", uri)),
     ];
   }
@@ -174,7 +184,7 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     item.id = id;
     item.description = description;
     item.tooltip = uri?.fsPath;
-    item.iconPath = icon ?? (children ? ThemeIcon.Folder : uri && ThemeIcon.File);
+    item.iconPath = icon ?? (children ? ThemeIcon.Folder : this.fileIcon(label));
     item.resourceUri = uri;
     if (uri) item.contextValue = include ? "file" : "folder";
     if (include) item.command = { command: "vscode.open", title: "", arguments: [uri] };
@@ -184,7 +194,7 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
   /** What the view holds, for the e2e tests. */
   shown(): { visible: boolean; message: string | undefined; selected: string[]; nodes: ShownNode[] } {
     const outline = ({ label, description, children }: Node): ShownNode => ({
-      label, ...(description ? { description } : {}), ...(children ? { children: children.map(outline) } : {}),
+      label, ...(description ? { description } : {}), ...(children ? { children: children.map(outline) } : { icon: iconName(this.fileIcon(label)) }),
     });
     return { visible: this.view.visible, message: this.view.message, selected: this.view.selection.map(({ id }) => id), nodes: this.nodes.map(outline) };
   }
@@ -222,7 +232,17 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     if (!uri || !this.view.visible || workspace.getConfiguration("explorer").get("autoReveal") !== true) return;
     const node = this.byFile.get(fileKey(uri));
     if (!node || this.view.selection[0] === node) return;
-    // The list can be replaced before VS Code gets to it.
-    this.view.reveal(node, { select: true, focus: false }).then(undefined, () => undefined);
+    // One after the other: of two at once, the first can end last and select its file.
+    if (this.revealing) {
+      this.revealing.again = true;
+      return;
+    }
+    const revealing = this.revealing = { again: false };
+    const done = () => {
+      this.revealing = null;
+      if (revealing.again) this.follow();
+    };
+    // It fails when the list is replaced before VS Code gets to it.
+    this.view.reveal(node, { select: true, focus: false }).then(done, done);
   }
 }

@@ -10,18 +10,24 @@
 //   5. e2e          installs the VSIX in the oldest VS Code the extension supports
 //                   and runs the tests there (tests/e2e/run.mjs); the first run
 //                   downloads that VS Code into apps/vscode/.vscode-test/
+//
+// With names of e2e test files (`pnpm verify:vscode dashboard symbols`) it only
+// builds, packs and runs those: a quick check while a change is being made.
 
 import { nodeCheck, pnpmScript, runCommandSuite } from "./_lib/run-command-suite.mjs";
 import { resolveRepoRootFromTool } from "./_lib/tool-paths.mjs";
+
+const e2eFiles = process.argv.slice(2);
+const all = e2eFiles.length === 0;
 
 runCommandSuite({
   repoRoot: resolveRepoRootFromTool(import.meta.url),
   suiteName: "verify:vscode",
   commands: [
-    pnpmScript("test:server"),
+    ...(all ? [pnpmScript("test:server")] : []),
     nodeCheck("apps/vscode/scripts/build.mjs"),
-    nodeCheck("apps/vscode/scripts/check-grammars.mjs"),
+    ...(all ? [nodeCheck("apps/vscode/scripts/check-grammars.mjs")] : []),
     nodeCheck("apps/vscode/scripts/package.mjs"),
-    nodeCheck("apps/vscode/tests/e2e/run.mjs"),
+    nodeCheck("apps/vscode/tests/e2e/run.mjs", ...e2eFiles),
   ],
 });

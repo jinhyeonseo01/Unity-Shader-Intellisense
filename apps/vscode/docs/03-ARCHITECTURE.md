@@ -91,9 +91,11 @@ interface LanguageService {
 | `unityShader/setPreview` | 요청 | 미리보기 바꾸기(호스트 Pass, 플랫폼, 품질 레벨, 머티리얼, 키워드 켬·끔), 되돌리기(한 값, 이 셰이더, 작업 공간 전체) |
 | `unityShader/fileView` | 알림(서버 → 클라이언트) | 비활성 줄 범위, 버려진 매크로 인자 구간, 키워드 그룹과 값·출처, 키워드 이름 자리, Pass 머리 줄. 클라이언트가 데코레이션·힌트·호버·코드 액션·CodeLens로 보인다(08 §8~§10, D33). LSP에 "비활성 영역" 표준이 없다. 클라이언트가 받는다고 알릴 때만 보내고, 아니면 비활성 줄을 `Unnecessary` 진단으로 보낸다(08 §10) |
 | `unityShader/skippedBranches`, `unityShader/skippedBranch` | 요청 | 줄 범위 또는 한 줄의 건너뛴 갈래: 조건, 켜는 키워드, 켜는 미리보기 변경(05 §3.3) |
-| `unityShader/includeGraph` | 요청 | 초점 파일의 정적 include 관계와 요청한 호스트·Pass에서 실제로 읽은 경로, 비활성·미해결·미확정 근거(09, 10 §5) |
-| `unityShader/includeTree` | 요청 | include / include하는 곳 트리(사이드바 트리 뷰) |
-| `unityShader/symbolSearch` | 요청 | 6c QuickPick과 심볼 탐색기의 공통 검색. 프로젝트·검색어·패키지 또는 Assets·종류·묶기 조건을 받아 확인 범위와 선언 위치를 포함한 결과를 나눠 보낸다(09 §5) |
+| `unityShader/includeGraph` | 요청 | 프로젝트의 정적 include 관계. 색인이 답한다(09, 10 §5) |
+| `unityShader/includeTrace` | 요청 | Pass 하나가 읽는 include와 비활성 줄의 조건, 찾지 못한 경로. 그래프와 사이드바의 트리가 함께 쓴다 |
+| `unityShader/symbolSearch` | 요청 | 6d QuickPick과 심볼 탐색기의 공통 검색. 프로젝트·검색어·패키지 또는 Assets·종류·묶기 조건과 줄 수를 받아 확인 범위와 선언 위치를 포함한 결과를 보낸다(09 §5). 이름 하나의 모든 정의는 `unityShader/symbol`로 묻는다 |
+| `unityShader/templateFiles` | 요청 | 6e 새 셰이더의 파일 이름과 내용. 만드는 것은 클라이언트다 |
+| `unityShader/rebuildIndex`, `unityShader/clearAnalyses` | 요청 | 6b 대시보드의 색인 다시 만들기와 분석 캐시 비우기 |
 | `unityShader/symbolDetail` | 요청 | 동명 정의와 시그니처, 선택한 선언과 현재 Pass의 바인딩, 매크로 전개, 확인한 참조 수와 범위, 설명 |
 | `unityShader/preprocessed` | 요청 | 지금 문맥의 전처리 결과 텍스트(읽기 전용 가상 문서) |
 | `unityShader/variantReport` | 요청 | 검사 시점과 Pass·플랫폼별 그룹, 추정·관찰·검사 수와 생략 사유, 조합별 진단과 원문 위치 |
@@ -137,6 +139,8 @@ interface LanguageService {
 | `unityShader.inactiveCode.background` | `false` | 흐리게 대신 배경색. 색은 테마 색 `unityShader.inactiveCodeBackground`(08 §10) |
 | `unityShader.inlayHints.keywords` | `true` | `#pragma` 줄 끝에 그 그룹의 지금 키워드 값(08 §9) |
 | `unityShader.inlayHints.inactiveBranches` | `project` | 꺼진 갈래 줄 끝에 켜는 키워드: `project`(프로젝트 파일만), `all`, `off`(08 §9) |
+| `unityShader.inlayHints.endif` | `true` | `#endif` 뒤에 그것이 닫는 `#if` 조건(08 §6) |
+| `unityShader.inlayHints.macroTypes` | `false` | `real3` 같은 매크로 타입의 실제 타입(08 §6) |
 | `unityShader.csharp.enabled` | `true` | C# 문자열의 셰이더 이름·키워드·속성 이름 완성과 검사(08 §11) |
 | `unityShader.trace.server` | `off` | LSP 추적 |
 
@@ -148,10 +152,10 @@ interface LanguageService {
 libs/
   engine/              분석 코어(사이트와 함께 쓴다)
   language-server/     vscode-languageserver, 어댑터, 스케줄러, 프로젝트 문맥
-  include-graph/       그래프(사이트와 함께 쓴다, 6a에서 옮긴다)
+  include-graph/       그래프(사이트와 함께 쓴다)
 apps/vscode/
   src/                 vscode-languageclient, 뷰, 명령, 데코레이션, 상태 표시줄
-  webviews/            그래프, 심볼 탐색기, 변형 보고서, 렌더링 환경 폼
+  webview/             웹뷰에서 도는 그래프 스크립트. 다른 화면의 HTML은 src/가 만든다
   dist/                클라이언트·서버 번들과 생성된 TextMate 문법
   fixtures/            테스트용 작은 Unity 프로젝트들
 unity-bridge/          Unity 에디터 패키지(C#, UPM)

@@ -1,6 +1,8 @@
 // How many variants Unity makes of a pass, by stage (measured,
 // tests/variant-count.unity.json).
 
+import type { PragmaRecord } from "../preprocess/preprocessor";
+import { UNITY_SHORTCUT_PRAGMA_KEYWORDS } from "../unit/unity-pass-unit";
 import type { KeywordGroup } from "./build-profile";
 
 export type StageVariants = {
@@ -10,6 +12,15 @@ export type StageVariants = {
   /** With only the `shader_feature` combinations that are used. */
   estimate: bigint;
 };
+
+const STAGE_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry"]);
+
+/** The stages a program compiles, and its pragmas that make variants of their own, which `variantStages` cannot count. */
+export function programStages(pragmas: readonly PragmaRecord[]): { stages: string[]; uncounted: string[] } {
+  const directives = pragmas.filter(({ honored }) => honored).map(({ text }) => text.trim().split(/\s+/)[0]);
+  return { stages: directives.filter((name) => STAGE_PRAGMAS.has(name)),
+    uncounted: directives.filter((name) => UNITY_SHORTCUT_PRAGMA_KEYWORDS[name] || name === "surface") };
+}
 
 /** Groups that share keywords are counted one combination at a time up to this many. */
 const MAX_LISTED = 4096;

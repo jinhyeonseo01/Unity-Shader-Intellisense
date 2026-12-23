@@ -6,6 +6,7 @@ An optional, editor-only package for the VS Code extension [Shader IntelliSense 
 - **Assets > Open Shader in VS Code** opens the selected shader, or the shader of the selected material.
 - The extension follows the quality level, the graphics API and the URP settings as they are in Unity, also before you save them.
 - A shader can follow the material selected in Unity, with the keywords it has now. Turn it on in the extension's sidebar.
+- Unity's built-in shaders and those of Shader Graph are completed and known by name in `Shader.Find`, `Fallback` and `UsePass`.
 - Errors of Unity's shader compiler are listed in VS Code's Problems.
 - **Preferences > Shader IntelliSense** turns opening or sending off, chooses another VS Code and copies a diagnostics report.
 

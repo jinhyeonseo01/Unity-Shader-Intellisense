@@ -50,6 +50,7 @@ try {
   await checkOpening();
   await checkCompileMessages();
   await checkSelection();
+  await checkShaderNames();
   await checkEnvironment();
   await checkSession();
 } finally {
@@ -195,6 +196,30 @@ async function checkSelection() {
   await arrives("several selected materials are told", () => selected()?.map(([asset]) => asset), ["Assets/Lit.mat", "Assets/Other.mat"]);
   await session.step("Select", "Assets/Settings");
   await arrives("no material is told", selected, []);
+}
+
+async function checkShaderNames() {
+  const told = () => bridge.shaderNames(project) ?? [];
+  const loaded = await session.step("LoadedGraphs", "unload");
+  const cache = path.join(project, "Library", "PackageCache");
+  const urp = fs.readdirSync(cache).find((folder) => folder.startsWith("com.unity.render-pipelines.universal@"));
+  const graph = (name) => path.join(project, "Assets", `${name}.shadergraph`);
+  fs.copyFileSync(path.join(cache, urp, "Editor/ShaderGraph/GraphTemplates/2D/1_2D Sprite Unlit.shadergraph"), graph("물결 Water"));
+  await session.step("Refresh");
+  const own = () => told().filter((name) => /Water|Lake/.test(name));
+  await arrives("a new shader graph is told by its name", own, ["Shader Graphs/물결 Water"]);
+  fs.renameSync(graph("물결 Water"), graph("Lake"));
+  fs.renameSync(`${graph("물결 Water")}.meta`, `${graph("Lake")}.meta`);
+  await session.step("Refresh");
+  await arrives("its new name is told", own, ["Shader Graphs/Lake"]);
+  // An import can keep the graph itself in memory.
+  check("the names are read without loading the graphs", Number(await session.step("LoadedGraphs")) <= Number(loaded) + 1, true);
+  const known = new Set((await session.step("ShadersWithoutSource")).split("\n"));
+  check("they are those Unity has without a source file", [[...known].filter((name) => !told().includes(name)), told().filter((name) => !known.has(name))], [[], []]);
+  console.log(`     ${told().length} names, ${loaded} graphs in memory before`);
+  for (const file of [graph("Lake"), `${graph("Lake")}.meta`]) fs.rmSync(file);
+  await session.step("Refresh");
+  await arrives("a deleted graph is no longer told", own, []);
 }
 
 async function checkEnvironment() {

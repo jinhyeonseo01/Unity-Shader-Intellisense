@@ -7,7 +7,7 @@
 @import "tailwindcss";
 @import "./shader-viewer-shared.css";
 @import "./shader-ide.css";
-@import "./reference-graph.css";
+@import "@clerin/shader-include-graph/graph.css";
 
 @theme {
   --color-shell: #f4f7fd;

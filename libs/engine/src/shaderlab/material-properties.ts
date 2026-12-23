@@ -34,6 +34,18 @@ export function propertySiteAt(doc: ShaderDocument, offset: number): PropertySit
   return propertySites(doc).find(({ start, end }) => start <= offset && offset <= end) ?? null;
 }
 
+/** A `Color` default a color picker can show and change: its parentheses, `start` to `end`, and its values. */
+export type PropertyColor = { start: number; end: number; values: number[] };
+
+/** The `Color` defaults of the shader. A picker has no brightness above 1, so an `[HDR]` color or a value it cannot show is left out. */
+export function propertyColors(file: SourceFile, doc: ShaderDocument): PropertyColor[] {
+  return doc.properties.flatMap(({ type, default: value, attributes, end }) => {
+    if (type !== "Color" || value?.kind !== "vector" || attributes.some(({ name }) => name === "HDR")) return [];
+    if (![3, 4].includes(value.values.length) || value.values.some((part) => part < 0 || part > 1) || file.text[end - 1] !== ")") return [];
+    return [{ start: file.text.lastIndexOf("(", end), end, values: value.values }];
+  });
+}
+
 /** The declaration as written, on one line. */
 export function propertyTitle(file: SourceFile, { start, end }: PropertyDecl): string {
   return file.text.slice(start, end).replace(/\s+/g, " ").trim();

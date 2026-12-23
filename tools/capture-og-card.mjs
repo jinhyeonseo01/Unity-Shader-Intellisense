@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_FILE = path.join(ROOT, "apps/site/public/images/og-card.jpg");
 const CARD = { width: 1200, height: 630 };
 const FILE_ID = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
-const LINE = 160;
+const LINE = 179;
 // Near the left edge, so the whole hover box fits in the card.
 const HOVER_TOKEN = "LitPassVertex";
 
@@ -89,7 +89,7 @@ function cardHtml(editorPng) {
     <ul>${chips.map((chip) => `<li>${chip}</li>`).join("")}</ul>
   </div>
   <div class="window">
-    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><b>${FILE_ID.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</b></div>
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><b>${FILE_ID.split("/").slice(-2).join("/")}</b></div>
     <img src="${shot}" alt="">
   </div>
 </body></html>`;

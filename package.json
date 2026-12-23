@@ -25,7 +25,7 @@
     "check:ide-layout": "node tools/checks/check-ide-workbench-layout.mjs",
     "check:cf-pages-limits": "node tools/checks/check-cloudflare-pages-limits.mjs --dir dist --plan free",
     "check:cf-pages-limits:all": "node tools/checks/check-cloudflare-pages-limits.mjs --dir dist --plan free --all",
-    "typecheck": "tsc --noEmit -p libs/engine && tsc --noEmit -p libs/language-server && tsc --noEmit -p apps/vscode && tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p libs/engine && tsc --noEmit -p libs/language-server && tsc --noEmit -p apps/vscode && tsc --noEmit -p apps/vscode/webview && tsc --noEmit -p .",
     "test:core": "node --import ./tools/_lib/ts-register.mjs --test \"libs/engine/tests/*.test.ts\"",
     "test:site": "node --import ./tools/_lib/ts-register.mjs --test \"apps/site/tests/*.test.ts\"",
     "test:server": "node --import ./tools/_lib/ts-register.mjs --test \"libs/language-server/tests/*.test.ts\"",
@@ -58,6 +58,7 @@
     "verify": "node tools/verify.mjs",
     "verify:vscode": "node tools/verify-vscode.mjs",
     "shots:help": "node tools/capture-help-screenshots.mjs",
+    "shots:vscode": "node apps/vscode/scripts/capture-images.mjs",
     "shots:og": "node tools/capture-og-card.mjs"
   },
   "devDependencies": {

@@ -89,7 +89,7 @@ test("reading a project gives its version, editor, packages and rendering enviro
     packages: [
       {
         name: "com.example.tools",
-        version: "file:com.example.tools",
+        version: "1.0.0",
         source: "embedded",
         path: path.join(game, "Packages", "com.example.tools"),
         readOnly: false,

@@ -1,0 +1,22 @@
+{
+  "name": "@clerin/shader-include-graph",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./graph-settings": "./src/graph-settings.ts",
+    "./graph-state": "./src/graph-state.ts",
+    "./graph-view": "./src/graph-view.ts",
+    "./include-graph-model": "./src/include-graph-model.ts",
+    "./neighbor-layout": "./src/neighbor-layout.ts",
+    "./structure-layout": "./src/structure-layout.ts",
+    "./structure-layout.worker": "./src/structure-layout.worker.ts",
+    "./structure-worker": "./src/structure-worker.ts",
+    "./types": "./src/types.ts",
+    "./graph.css": "./src/graph.css"
+  },
+  "dependencies": {
+    "@clerin/shader-engine": "workspace:*",
+    "@dagrejs/dagre": "3.1.4",
+    "lucide": "^1.84.0"
+  }
+}

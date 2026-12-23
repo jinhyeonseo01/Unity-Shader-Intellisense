@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" font-family="Consolas, Menlo, monospace" font-size="13">
+<rect x="16" y="16" width="448" height="130" rx="6" fill="var(--vscode-editor-background, #1e1e1e)" stroke="var(--vscode-panel-border, #555)"/>
+<circle cx="38" cy="38" r="5" fill="none" stroke="var(--vscode-editorLineNumber-foreground, #777)" stroke-width="1.5"/><path d="M42 42l5 5" stroke="var(--vscode-editorLineNumber-foreground, #777)" stroke-width="1.5"/>
+<text x="56" y="43" fill="var(--vscode-editor-foreground, #ccc)">main light</text>
+<path d="M16 58h448" stroke="var(--vscode-panel-border, #555)"/>
+<text x="36" y="84" fill="var(--vscode-symbolIcon-functionForeground, #b180d7)">GetMainLight</text>
+<text x="230" y="84" fill="var(--vscode-editorLineNumber-foreground, #777)">RealtimeLights.hlsl</text>
+<text x="36" y="108" fill="var(--vscode-symbolIcon-functionForeground, #b180d7)">MainLightShadow</text>
+<text x="230" y="108" fill="var(--vscode-editorLineNumber-foreground, #777)">Shadows.hlsl</text>
+<text x="36" y="132" fill="var(--vscode-symbolIcon-keywordForeground, #569cd6)">_MAIN_LIGHT_SHADOWS</text>
+<text x="230" y="132" fill="var(--vscode-editorLineNumber-foreground, #777)">NewLit.shader</text>
+<path d="M150 232C190 232 170 192 210 192M150 232C190 232 170 272 210 272M330 192h24" fill="none" stroke="var(--vscode-panel-border, #555)" stroke-width="1.5"/>
+<rect x="22" y="217" width="128" height="30" rx="5" fill="var(--vscode-editor-background, #1e1e1e)" stroke="var(--vscode-textLink-foreground, #3794ff)"/><text x="34" y="237" fill="var(--vscode-editor-foreground, #ccc)">NewLit.shader</text>
+<rect x="210" y="177" width="120" height="30" rx="5" fill="var(--vscode-editor-background, #1e1e1e)" stroke="var(--vscode-panel-border, #555)"/><text x="222" y="197" fill="var(--vscode-editor-foreground, #ccc)">Lighting.hlsl</text>
+<rect x="210" y="257" width="120" height="30" rx="5" fill="var(--vscode-editor-background, #1e1e1e)" stroke="var(--vscode-panel-border, #555)"/><text x="222" y="277" fill="var(--vscode-editor-foreground, #ccc)">Core.hlsl</text>
+<rect x="354" y="177" width="110" height="30" rx="5" fill="var(--vscode-editor-background, #1e1e1e)" stroke="var(--vscode-panel-border, #555)"/><text x="366" y="197" fill="var(--vscode-editor-foreground, #ccc)">BRDF.hlsl</text>
+</svg>

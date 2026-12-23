@@ -4,8 +4,19 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import { activateExtension, workspaceFolder } from "./extension";
-import { test } from "./harness";
+import type { Dashboard } from "../../src/dashboard";
+import type { GraphTabs } from "../../src/graph-tabs";
+import type { SymbolTabs } from "../../src/symbols-page";
+import { test, waitFor } from "./harness";
 import { changePreview, fieldOf, openShader, openSidebar, ROCK, rowOf, setValue, SHADER_ID, sidebarFile, tabOf, waitForSidebar } from "./sidebar";
+
+const graphTabs = () => vscode.commands.executeCommand<ReturnType<GraphTabs["shown"]>>("unityShader.graphTabs");
+const symbolTabs = () => vscode.commands.executeCommand<ReturnType<SymbolTabs["shown"]>>("unityShader.symbolTabs");
+const graph = async () => (await vscode.commands.executeCommand<ReturnType<Dashboard["shown"]>>("unityShader.dashboard")).graph;
+
+// A page keeps what brings its tab back once it is told, and a hidden page is
+// gone: one that is hidden at once has kept nothing.
+const kept = () => new Promise((resolve) => setTimeout(resolve, 1_000));
 
 if (process.env.UNITY_SHADER_E2E_WINDOW === "first") {
   test("a preview is left for the window that opens next", async () => {
@@ -15,8 +26,46 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "first") {
     assert.ok(await changePreview({ kind: "environment", projectRoot, shader: SHADER_ID, set: { platform: "vulkan-android" } }));
     assert.ok(await changePreview({ kind: "material", projectRoot, shader: SHADER_ID, material: ROCK }));
     await waitForSidebar((shown) => rowOf(shown, "_DETAIL_A")?.changed === true && !!fieldOf(shown, "platform")?.change, "both are previewed");
+    await vscode.commands.executeCommand("unityShader.openDashboard", "settings");
+    await vscode.commands.executeCommand("unityShader.showInGraph", { projectRoot, file: SHADER_ID, program: null });
+    await waitFor(graph, ({ view }) => view?.focus === SHADER_ID, "the graph is shown");
+    await vscode.commands.executeCommand("unityShader.dashboard", { type: "action", action: "graph:detach", key: "" });
+    await waitFor(graphTabs, ([first]) => first?.ready && first.files.length > 0, "the tab is drawn");
+    await kept();
+    const press = (action: string, key: string) => vscode.commands.executeCommand("unityShader.dashboard", { type: "action", action, key });
+    await vscode.commands.executeCommand("unityShader.showSymbol", { projectRoot, name: "Scale", kind: "function" });
+    await press("symbols:kind", "function");
+    await press("symbols:detach", "");
+    await waitFor(symbolTabs, ([first]) => first?.ready && (first.detail?.definitions.length ?? 0) > 0, "the tab of the symbols is drawn");
+    await kept();
+    await vscode.commands.executeCommand("unityShader.openDashboard", "settings");
+    await kept();
   });
 } else if (process.env.UNITY_SHADER_E2E_WINDOW === "second") {
+  test("the dashboard comes back with its page", async () => {
+    const shown = await waitFor(() => vscode.commands.executeCommand<ReturnType<Dashboard["shown"]>>("unityShader.dashboard"), ({ visible, html }) => visible && html !== "", "the tab is back");
+    assert.equal(shown.page, "settings");
+    assert.equal(shown.graph.state.pinned?.file, SHADER_ID);
+    assert.equal(shown.symbols.state.query, "Scale");
+  });
+
+  test("a search in a tab of its own comes back, and asks again when it is seen", async () => {
+    const tab = vscode.window.tabGroups.all.flatMap((group) => group.tabs).find(({ label }) => label.startsWith("Symbols: "));
+    assert.ok(tab, "the tab is back");
+    await vscode.commands.executeCommand("workbench.action.openEditorAtIndex", tab.group.tabs.indexOf(tab));
+    const [{ state, detail }] = await waitFor(symbolTabs, ([first]) => (first?.detail?.definitions.length ?? 0) > 0, "the symbols are there");
+    assert.deepEqual([state.query, state.kinds, state.selected, detail?.name], ["Scale", ["function"], { name: "Scale", kind: "function" }, "Scale"]);
+  });
+
+  test("a graph in a tab of its own comes back, and reads its project again when it is seen", async () => {
+    const tab = vscode.window.tabGroups.all.flatMap((group) => group.tabs).find(({ label }) => label.startsWith("Graph: "));
+    assert.ok(tab, "the tab is back");
+    // VS Code makes the page once its tab is in front.
+    await vscode.commands.executeCommand("workbench.action.openEditorAtIndex", tab.group.tabs.indexOf(tab));
+    const [shown] = await waitFor(graphTabs, ([first]) => first?.files.length > 0, "the graph is drawn");
+    assert.deepEqual([shown.state.pinned?.file, shown.state.scope, shown.view?.focus], [SHADER_ID, "project", SHADER_ID]);
+  });
+
   test("a new window previews what the last one did, without what the project has lost", async () => {
     await activateExtension();
     await openSidebar();
