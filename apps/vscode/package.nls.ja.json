@@ -45,6 +45,7 @@
   "unityShader.files.openToSide.title": "横に並べて開く",
   "unityShader.files.copyIncludePath.title": "インクルードパスをコピー",
   "unityShader.files.reveal.title": "システムのファイルマネージャーで表示",
+  "unityShader.views.dashboard": "ダッシュボード",
   "unityShader.views.files": "ファイル",
   "unityShader.views.files.welcome": "Unity プロジェクトのフォルダーを開くと、シェーダーファイルの一覧が表示されます。\n[フォルダーを開く](command:vscode.openFolder)",
   "unityShader.views.shader": "シェーダー",

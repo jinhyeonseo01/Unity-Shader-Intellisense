@@ -11,7 +11,7 @@ Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine.
 | Path | What it is |
 |---|---|
 | `libs/engine/` | The analysis engine (`@clerin/shader-engine`), plain TypeScript with no DOM and no Node APIs, in `src/`: lexer → preprocessor (macro expansion, Unity pass rules, injected defines) → parser → binder and types → services (definition, hover, semantic tokens, file view) |
-| `libs/engine/tests/`, `libs/engine/data/` | Analyzer tests (`node --test`); reviewed symbol descriptions |
+| `libs/engine/tests/`, `libs/engine/data/` | Analyzer tests (`node --test`); reviewed symbol descriptions, the files of the start page |
 | `apps/site/` | The site (`@clerin/shader-site`): Astro config, `public/`, site state tests in `tests/` |
 | `apps/site/src/scripts/shader-ide/` | The IDE: `bootstrap/` controllers, `ui/` DOM, `state/` state and storage, `worker/` analysis worker, `language/` Monarch grammar, `docs/` in-app help (`content/<locale>/*.md`) |
 | `libs/include-graph/` | The include graph (`@clerin/shader-include-graph`): model, layouts and view, which the site and the VS Code extension draw with |

@@ -35,9 +35,7 @@ import { collectWorkspaceIncludeEdges } from "./state/workspace-include-edges";
 import { createRuntimeIncludeResolver } from "./bootstrap/runtime-include-resolver";
 import { traceRuntime, traceRuntimeError } from "./runtime-trace";
 import { clearLegacyStorage } from "./state/legacy-storage-cleanup";
-import {
-  buildQuickStartGroups,
-} from "./bootstrap/quick-start";
+import { startTopics } from "@clerin/shader-engine/data/start-files";
 import {
   CODE_VIEWER_TAB_SIZE,
   MAX_EDITOR_ZOOM_PERCENT,
@@ -469,7 +467,7 @@ async function mountSingle(root: HTMLElement): Promise<void> {
     loadVirtualWorkspaceState(versionDir),
   ]);
   const catalog = await loadUnityLanguageCatalog(manifest);
-  const quickStartGroups = buildQuickStartGroups(manifest.files);
+  const quickStartGroups = startTopics(new Set(manifest.files.map(({ fileId }) => fileId)));
   traceRuntime("bootstrap", "assets-loaded", {
     versionDir,
     manifestFileCount: manifest.files.length,

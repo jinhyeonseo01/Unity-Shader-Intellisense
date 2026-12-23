@@ -7,7 +7,7 @@ export const REPOSITORY_URL = "https://github.com/jinhyeonseo01/Unity-Shader-Int
 const SITE_URL = "https://uslearn.clerindev.com";
 // English has no folder of its own.
 const SITE_LANGUAGES = ["de", "es", "fr", "ja", "ko", "pt-br", "ru", "zh-cn", "zh-tw"];
-const SITE_PATHS: Record<DashboardPage, string> = { home: "/ide/", settings: "/ide/", graph: "/ide/graph/", symbols: "/ide/index/" };
+const SITE_PATHS: Record<DashboardPage, string> = { home: "/ide/", shaders: "/ide/", settings: "/ide/", graph: "/ide/graph/", symbols: "/ide/index/" };
 
 /**
  * Whether the web version has the file. A name from the user's project is never

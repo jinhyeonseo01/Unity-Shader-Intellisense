@@ -31,7 +31,7 @@ import type { ViewerHelpCatalog, ViewerHelpDoc } from "../docs/help-doc-types";
 import type { ViewerDocsTocEntry } from "../docs/toc";
 import type { WorkspaceClipboard } from "../workspace/context-menu";
 import type { WorkspaceInlineEdit } from "../ui/virtual-workspace-panel";
-import type { QuickStartGroup } from "./quick-start";
+import type { StartTopic } from "@clerin/shader-engine/data/start-files";
 
 export type MonacoLike = typeof import("monaco-editor");
 /** The IDE's one code editor. */
@@ -198,7 +198,7 @@ export type RuntimeState = {
   workspaceSelectedEntryKeys: Set<VirtualWorkspaceEntryKey>;
   workspaceSelectionAnchorKey: VirtualWorkspaceEntryKey | null;
   workspaceEditModeInitialized: boolean;
-  quickStartGroups: QuickStartGroup[];
+  quickStartGroups: StartTopic[];
   graphSelectedFileId: string | null;
   graphBootstrapped: boolean;
   graphBootstrapPromise: Promise<void> | null;
@@ -244,7 +244,7 @@ export type CreateRuntimeStateArgs = {
   inactiveDimmingEnabled: boolean;
   inactiveDimStrength: InactiveDimStrength;
   lineWrapEnabled: boolean;
-  quickStartGroups: QuickStartGroup[];
+  quickStartGroups: StartTopic[];
   initialZoomPercent: number;
 };
 

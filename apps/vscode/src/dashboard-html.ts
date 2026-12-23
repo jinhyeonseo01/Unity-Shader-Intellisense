@@ -11,7 +11,7 @@ import type { SettingPlace } from "./settings";
 import type { StatusLine } from "./shader-status";
 import { onWeb, REPOSITORY_URL, webUrl } from "./web-links";
 
-export const PAGES = ["home", "graph", "symbols", "settings"] as const;
+export const PAGES = ["home", "shaders", "graph", "symbols", "settings"] as const;
 export type DashboardPage = typeof PAGES[number];
 
 /** A setting as the page shows it: a switch, a list, or a folder to choose. */
@@ -19,7 +19,7 @@ export type SettingRow = { key: string; label: string; about: string; value: unk
 
 export type DashboardView = {
   page: DashboardPage;
-  /** The page of the graph (what is around it) or of the symbols. */
+  /** The page of the main shaders, of the graph (what is around it) or of the symbols. */
   content: string;
   /** Null until the server answered. */
   projects: UnityProject[] | null;
@@ -82,7 +82,10 @@ main .start button { display: flex; align-items: center; gap: 7px; padding: 0; c
 .start [aria-expanded="true"]::before { transform: rotate(45deg); }
 `;
 
-const ICONS: Record<DashboardPage, string> = {
+/** The pages with a tab. The home opens the main shaders and stays marked, as the way back. */
+const TABS = PAGES.filter((page) => page !== "shaders");
+
+const ICONS: Record<typeof TABS[number], string> = {
   home: '<path d="M2.5 7.5 8 2.8l5.5 4.7M4 6.6v6.6h3v-3.4h2v3.4h3V6.6"/>',
   graph: '<circle cx="4" cy="8" r="1.8"/><circle cx="12" cy="3.8" r="1.8"/><circle cx="12" cy="12.2" r="1.8"/><path d="M5.6 7.1l4.8-2.5M5.6 8.9l4.8 2.5"/>',
   symbols: '<circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2 14 14"/>',
@@ -106,6 +109,7 @@ function outHtml({ page, file }: DashboardView): string {
 export function pageTitle(page: DashboardPage): string {
   switch (page) {
     case "home": return l10n.t("Home");
+    case "shaders": return l10n.t("Main Shaders");
     case "graph": return l10n.t("Graph");
     case "symbols": return l10n.t("Symbols");
     case "settings": return l10n.t("Settings");
@@ -114,7 +118,8 @@ export function pageTitle(page: DashboardPage): string {
 
 export function dashboardHtml(view: DashboardView): string {
   const { page, projects, project, chosen } = view;
-  const tabs = PAGES.map((each) => `<button data-action="page" data-key="${each}"${each === page ? ' aria-current="page"' : ""}><svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[each]}</svg>${h(pageTitle(each))}</button>`).join("");
+  const current = page === "shaders" ? "home" : page;
+  const tabs = TABS.map((each) => `<button data-action="page" data-key="${each}"${each === current ? ' aria-current="page"' : ""}><svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[each]}</svg>${h(pageTitle(each))}</button>`).join("");
   const chooser = projects && projects.length > 1 ? `<select data-key="project" aria-label="${h(l10n.t("Project"))}">${
     options([["", l10n.t("Project of the last shader")], ...projects.map(({ root }) => [root, projectName(root)] as const)], chosen && project ? project.root : "")}</select>` : "";
   // The graph is of the file that is edited, or of the project it is pinned to.
@@ -207,6 +212,7 @@ function startHtml(open: boolean): string {
   return `<h2 class="start"><button data-action="start" aria-expanded="${open}">${h(l10n.t("Getting started"))}</button></h2>${!open ? "" : [
     step(l10n.t("Create a shader"), l10n.t("from a template that compiles as it is"), button("newShader", l10n.t("New Shader"))),
     step(l10n.t("Preview keywords"), l10n.t("turn keywords on in the sidebar or at their #pragma, and put them back"), button("sidebar", l10n.t("Open the sidebar"))),
+    step(l10n.t("Read Unity's shaders"), l10n.t("the files that are read most, by topic"), button("page", pageTitle("shaders"), { key: "shaders" })),
     step(l10n.t("Find a symbol"), l10n.t("functions, macros and keywords of the project and its packages"), button("page", pageTitle("symbols"), { key: "symbols" })),
     step(l10n.t("Follow the includes"), l10n.t("what a file includes, and what includes it"), button("page", pageTitle("graph"), { key: "graph" })),
   ].join("") + `<p>${link("walkthrough", l10n.t("Walkthrough"))}</p>`}`;

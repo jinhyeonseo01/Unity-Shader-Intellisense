@@ -36,6 +36,7 @@ import {
   type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
 import { Dashboard } from "./dashboard";
+import { DashboardView } from "./dashboard-view";
 import { EditorKeywords } from "./editor-keywords";
 import { FileViews } from "./file-views";
 import { fileIcons } from "./file-icons";
@@ -117,6 +118,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
   const shaderPanel = new ShaderPanel(languageClient, model, preview, context.workspaceState);
   const fileIcon = fileIcons(context.extensionUri);
+  const dashboardView = new DashboardView();
   const filesView = new FilesView(languageClient, fileIcon);
   const includeGraphs = new IncludeGraphs(languageClient, model);
   const includesView = new IncludesView(includeGraphs, model, fileIcon);
@@ -137,6 +139,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     preview,
     model,
     statusItems,
+    dashboardView,
     filesView,
     shaderPanel,
     includeGraphs,
@@ -167,7 +170,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
       fileViews.set(view);
       model.viewed(view.uri, view.version);
     }),
-    languageClient.onNotification(SHADER_FILES_NOTIFICATION, () => filesView.refresh()),
+    languageClient.onNotification(SHADER_FILES_NOTIFICATION, () => {
+      filesView.refresh();
+      dashboard.filesChanged();
+    }),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
     languageClient.onNotification(UNITY_CONNECTION_NOTIFICATION, (connection: UnityConnection) => model.unityConnected(connection)),
     languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
@@ -209,7 +215,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
     commands.registerCommand("unityShader.sidebar", (message?: PageMessage) => {
       if (message) shaderPanel.received(message);
-      return { files: filesView.shown(), shader: shaderPanel.shown(), includes: includesView.shown() };
+      return { dashboard: dashboardView.shown(), files: filesView.shown(), shader: shaderPanel.shown(), includes: includesView.shown() };
     }),
     commands.registerCommand("unityShader.dashboard", (message?: PageMessage) => {
       if (message) dashboard.received(message);

@@ -45,6 +45,7 @@
   "unityShader.files.openToSide.title": "在侧边打开",
   "unityShader.files.copyIncludePath.title": "复制 include 路径",
   "unityShader.files.reveal.title": "在系统的文件管理器中显示",
+  "unityShader.views.dashboard": "仪表板",
   "unityShader.views.files": "文件",
   "unityShader.views.files.welcome": "打开 Unity 项目的文件夹，即可列出其着色器文件。\n[打开文件夹](command:vscode.openFolder)",
   "unityShader.views.shader": "着色器",

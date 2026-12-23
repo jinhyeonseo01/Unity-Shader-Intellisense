@@ -31,8 +31,6 @@ type Node = {
   description?: string;
   icon?: ThemeIcon;
   expanded?: boolean;
-  /** What a click runs, of a node that is no file. */
-  command?: string;
 };
 
 /** A node as the e2e tests read it. */
@@ -44,10 +42,6 @@ const GROUPS: { kind: ShaderFileRoot["kind"]; label: string }[] = [
   { kind: "packageCache", label: "PackageCache" },
   { kind: "builtin", label: "CGIncludes" },
 ];
-
-// The way into the dashboard, above the files. It is a row because VS Code gives
-// a section of its own at least 120 pixels. Its buttons are in the manifest.
-const dashboardRow = (): Node => ({ id: "dashboard", label: l10n.t("Open Dashboard"), parent: null, children: null, icon: new ThemeIcon("home"), command: "unityShader.openDashboard" });
 
 const order = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 const byName = (a: Node, b: Node) => Number(!a.children) - Number(!b.children) || order.compare(a.label, b.label);
@@ -122,9 +116,6 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
   private readonly view: TreeView<Node>;
   private readonly subscriptions: Disposable[];
   private nodes: Node[] = [];
-  private readonly dashboard = dashboardRow();
-  /** Whether a folder is open; without one the welcome text of the empty view is shown. */
-  private hasFolder = false;
   private byFile = new Map<string, Node>();
   /** The answer that is shown; null before the first one. */
   private answer: string | null = null;
@@ -180,14 +171,14 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
   }
 
   getChildren(node?: Node): Node[] {
-    return node ? node.children ?? [] : this.hasFolder ? [this.dashboard, ...this.nodes] : [];
+    return node ? node.children ?? [] : this.nodes;
   }
 
   getParent(node: Node): Node | null {
     return node.parent;
   }
 
-  getTreeItem({ id, label, children, uri, include, description, icon, expanded, command }: Node): TreeItem {
+  getTreeItem({ id, label, children, uri, include, description, icon, expanded }: Node): TreeItem {
     const item = new TreeItem(label, !children?.length ? TreeItemCollapsibleState.None
       : expanded ? TreeItemCollapsibleState.Expanded : TreeItemCollapsibleState.Collapsed);
     item.id = id;
@@ -196,20 +187,16 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     item.iconPath = icon ?? (children ? ThemeIcon.Folder : this.fileIcon(label));
     item.resourceUri = uri;
     if (uri) item.contextValue = include ? "file" : "folder";
-    if (command) {
-      item.contextValue = id;
-      item.command = { command, title: "" };
-    }
     if (include) item.command = { command: "vscode.open", title: "", arguments: [uri] };
     return item;
   }
 
   /** What the view holds, for the e2e tests. */
-  shown(): { visible: boolean; message: string | undefined; selected: string[]; top: TreeItem | null; nodes: ShownNode[] } {
+  shown(): { visible: boolean; message: string | undefined; selected: string[]; nodes: ShownNode[] } {
     const outline = ({ label, description, children }: Node): ShownNode => ({
       label, ...(description ? { description } : {}), ...(children ? { children: children.map(outline) } : { icon: iconName(this.fileIcon(label)) }),
     });
-    return { visible: this.view.visible, message: this.view.message, selected: this.view.selection.map(({ id }) => id), top: this.hasFolder ? this.getTreeItem(this.getChildren()[0]) : null, nodes: this.nodes.map(outline) };
+    return { visible: this.view.visible, message: this.view.message, selected: this.view.selection.map(({ id }) => id), nodes: this.nodes.map(outline) };
   }
 
   private async read(): Promise<void> {
@@ -227,7 +214,6 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
 
   private show(lists: ShaderFileList[]): void {
     this.byFile = new Map();
-    this.hasFolder = lists.length > 0;
     const several = lists.length > 1;
     this.nodes = lists.flatMap(({ projectRoot, roots }) => {
       const project = several ? branch(null, projectRoot, projectName(projectRoot), { uri: Uri.file(projectRoot), expanded: true }) : null;

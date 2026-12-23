@@ -45,6 +45,7 @@
   "unityShader.files.openToSide.title": "在側邊開啟",
   "unityShader.files.copyIncludePath.title": "複製 include 路徑",
   "unityShader.files.reveal.title": "在系統的檔案管理員中顯示",
+  "unityShader.views.dashboard": "儀表板",
   "unityShader.views.files": "檔案",
   "unityShader.views.files.welcome": "開啟 Unity 專案的資料夾，即可列出其著色器檔案。\n[開啟資料夾](command:vscode.openFolder)",
   "unityShader.views.shader": "著色器",

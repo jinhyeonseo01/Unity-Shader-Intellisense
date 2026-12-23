@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import type { Dashboard } from "../../src/dashboard";
 import type { PageMessage } from "../../src/page";
 import { REPOSITORY_URL, webUrl } from "../../src/web-links";
-import { EXTENSION_ID, projectFile, workspaceFolder, writeText } from "./extension";
+import { fakeUnityEditor, projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import { openShader, press as pressSidebar, setValue, SHADER_ID, statusItems, waitForSidebar, rowOf } from "./sidebar";
 
@@ -127,17 +127,36 @@ test("the management actions keep files, previews and settings, and the search f
   for (const tab of tabs()) await vscode.window.tabGroups.close(tab);
 });
 
-test("the row above the files and its buttons open the dashboard at their page", async () => {
+test("the rows above the files open the dashboard at their page", async () => {
   await openShader();
-  const { files } = await waitForSidebar((now) => now.files.top !== null, "the row is there");
-  const { contributes } = vscode.extensions.getExtension(EXTENSION_ID)!.packageJSON as { contributes: { menus: Record<string, { command: string; when: string }[]> } };
-  const buttons = contributes.menus["view/item/context"].filter(({ when }) => when.endsWith(`viewItem == ${files.top!.contextValue}`)).map(({ command }) => command);
+  await vscode.commands.executeCommand("workbench.view.extension.unityShader");
+  const { dashboard: { rows } } = await waitForSidebar((now) => now.dashboard.visible, "the section is open");
   const pages: string[] = [];
-  for (const command of [files.top!.command!.command, ...buttons]) {
+  for (const { command } of rows.filter((row) => row.command !== "unityShader.newShader")) {
     await vscode.commands.executeCommand(command);
     pages.push((await waitForDashboard(({ visible }) => visible, "the dashboard is in front")).page);
   }
   assert.deepEqual(pages.slice(1), ["graph", "symbols", "settings"]);
+});
+
+test("the main shaders are those of the web version's list that the project has, and open from there", async () => {
+  const editor = await fakeUnityEditor();
+  const include = vscode.Uri.joinPath(editor.resources, "CGIncludes", "UnityCG.cginc");
+  const before = configuration().inspect("editorPath")?.workspaceValue;
+  await writeText(include, "float UnityCG;\n");
+  await openShader();
+  await open("home");
+  await press("page", "shaders");
+  try {
+    await configuration().update("editorPath", editor.folder.fsPath, vscode.ConfigurationTarget.Workspace);
+    const { html } = await waitForDashboard((now) => now.html.includes("UnityCG.cginc"), "the editor's include is listed");
+    assert.deepEqual([...html.matchAll(/<section><h2>([^<]*)/g)].map(([, title]) => title), ["Legacy Built-in (.cginc)"]);
+    await press("openShader", "<BUILTIN>/UnityCG.cginc");
+    await waitFor(async () => vscode.window.activeTextEditor?.document.uri.fsPath, (path) => path === include.fsPath, "the file is open");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+  } finally {
+    await configuration().update("editorPath", before, vscode.ConfigurationTarget.Workspace);
+  }
 });
 
 test("the dashboard links to the repository and the web version, which is told no name of the project's own files", async () => {

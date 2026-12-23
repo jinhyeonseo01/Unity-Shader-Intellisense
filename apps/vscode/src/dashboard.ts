@@ -1,5 +1,5 @@
 // The dashboard: one editor tab with a page for the state of the project, one
-// for the include graph, one for its symbols and one for the settings. It
+// for Unity's main shaders, one for the include graph, one for its symbols and one for the settings. It
 // opens only when it is asked for. Where it was comes back with the tab when
 // the window opens again.
 import { commands, l10n, languages, ViewColumn, window, workspace, type Disposable, type Memento, type Uri, type WebviewPanel } from "vscode";
@@ -10,6 +10,7 @@ import { GRAPH_STYLE } from "./graph-html";
 import { GraphPage, graphStart, type GraphStart, type GraphState, type GraphTarget } from "./graph-page";
 import { SHOW_SYMBOL, type SymbolTarget } from "./find-symbol";
 import type { IncludeGraphs } from "./include-graphs";
+import { MAIN_SHADERS_STYLE, MainShaders } from "./main-shaders";
 import { NEW_SHADER } from "./new-shader";
 import { Page, type PageMessage } from "./page";
 import { bytesText, UsageReader } from "./resource-usage";
@@ -43,6 +44,7 @@ export class Dashboard implements Disposable {
   private readonly model: ContextModel;
   private readonly usage: UsageReader;
   private readonly parts: DashboardParts;
+  private readonly shaders: MainShaders;
   private graph: GraphPage;
   private symbols: SymbolsPage;
   private readonly subscriptions: Disposable[];
@@ -56,6 +58,7 @@ export class Dashboard implements Disposable {
     this.model = model;
     this.usage = new UsageReader(client, () => this.draw());
     this.parts = parts;
+    this.shaders = new MainShaders(client, () => this.draw());
     this.graph = this.graphPage(graphStart(undefined));
     this.symbols = this.symbolsPage(symbolsStart());
     this.subscriptions = [
@@ -104,6 +107,11 @@ export class Dashboard implements Disposable {
     this.draw();
   }
 
+  /** The shader files or the projects changed. */
+  filesChanged(): void {
+    this.shaders.changed();
+  }
+
   shown() {
     return { visible: this.tab?.panel.visible === true, ...this.state, html: this.html, requests: this.usage.requests, graph: this.graph.shown(), symbols: this.symbols.shown() };
   }
@@ -118,6 +126,7 @@ export class Dashboard implements Disposable {
   received(message: PageMessage): void {
     const { key } = message;
     if (this.graph.received(message) || this.symbols.received(message)) return;
+    if (message.type === "action" && this.shaders.received(message.action, key, this.projectRoot)) return;
     if (message.type === "action") return void this.act(message.action, key);
     if (key === "project") return this.go({ project: message.value === "" ? null : String(message.value) });
     if (!key.startsWith("setting:")) return;
@@ -146,7 +155,7 @@ export class Dashboard implements Disposable {
     // A restored tab can come after one was opened: there is only one.
     this.tab?.panel.dispose();
     panel.title = l10n.t("Unity Shader Dashboard");
-    const page = new Page(panel.webview, `${DASHBOARD_STYLE}${GRAPH_STYLE}${SYMBOLS_STYLE}`, (message) => this.received(message), { bundle: this.parts.script, started: () => this.graph.started() });
+    const page = new Page(panel.webview, `${DASHBOARD_STYLE}${MAIN_SHADERS_STYLE}${GRAPH_STYLE}${SYMBOLS_STYLE}`, (message) => this.received(message), { bundle: this.parts.script, started: () => this.graph.started() });
     this.tab = { panel, page };
     panel.onDidDispose(() => {
       if (this.tab?.panel !== panel) return;
@@ -180,17 +189,18 @@ export class Dashboard implements Disposable {
     const visible = this.tab?.panel.visible === true;
     const { page } = this.state;
     this.usage.read(visible && page === "home");
+    this.shaders.show(visible && page === "shaders");
     this.graph.show(visible && page === "graph");
     this.symbols.show(visible && page === "symbols");
     if (!visible) return;
     const { model, project } = this;
     const { last } = model;
     this.html = dashboardHtml({
-      page, content: page === "graph" ? this.graph.html() : page === "symbols" ? this.symbols.html() : "", project, projects: model.projects, chosen: project !== null && project.root === this.state.project,
+      page, content: page === "graph" ? this.graph.html() : page === "symbols" ? this.symbols.html() : page === "shaders" ? this.shaders.html(project) : "", project, projects: model.projects, chosen: project !== null && project.root === this.state.project,
       index: project ? model.indexes.get(project.root) : undefined,
       connection: project ? model.connections.get(project.root) : undefined,
       shader: last && last.context.project.root === project?.root ? { context: last.context, status: shaderStatus(model, last) } : null,
-      file: page === "graph" ? this.graph.focus !== null ? { id: this.graph.focus } : null : last && { id: last.context.file, line: last.place.line + 1 },
+      file: page === "graph" ? this.graph.focus !== null ? { id: this.graph.focus } : null : page === "shaders" ? null : last && { id: last.context.file, line: last.place.line + 1 },
       usage: this.usage.usage, settings: page === "settings" ? this.settings() : [], freed: this.freed, startOpen: !this.parts.user.get(START_CLOSED, false),
     });
     this.tab!.page.draw(this.html, { ...this.state, graph: this.graph.state, symbols: this.symbols.state } satisfies Saved);

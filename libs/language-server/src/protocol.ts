@@ -341,6 +341,8 @@ export type SymbolDetail = {
 /** Request: the files of a new shader, named `fileName`: the shader or the program, and the headers it includes from beside it. */
 export const TEMPLATE_FILES_REQUEST = "unityShader/templateFiles";
 export { SHADER_TEMPLATES };
+/** Unity's shader files that are read most, for a list of those a project has. */
+export { startTopics, type StartTopicKind } from "@clerin/shader-engine/data/start-files";
 export type { ShaderTemplateId };
 export type TemplateFilesParams = { template: ShaderTemplateId; fileName: string };
 export type TemplateFile = { fileName: string; source: string };

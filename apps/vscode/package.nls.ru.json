@@ -45,6 +45,7 @@
   "unityShader.files.openToSide.title": "Открыть сбоку",
   "unityShader.files.copyIncludePath.title": "Копировать путь для include",
   "unityShader.files.reveal.title": "Показать в файловом менеджере системы",
+  "unityShader.views.dashboard": "Панель",
   "unityShader.views.files": "Файлы",
   "unityShader.views.files.welcome": "Откройте папку проекта Unity, чтобы увидеть список его файлов шейдеров.\n[Открыть папку](command:vscode.openFolder)",
   "unityShader.views.shader": "Шейдер",

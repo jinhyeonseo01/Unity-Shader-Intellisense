@@ -45,6 +45,7 @@
   "unityShader.files.openToSide.title": "Open to the Side",
   "unityShader.files.copyIncludePath.title": "Copy Include Path",
   "unityShader.files.reveal.title": "Show in the System's File Manager",
+  "unityShader.views.dashboard": "Dashboard",
   "unityShader.views.files": "Files",
   "unityShader.views.files.welcome": "Open the folder of a Unity project to list its shader files.\n[Open Folder](command:vscode.openFolder)",
   "unityShader.views.shader": "Shader",

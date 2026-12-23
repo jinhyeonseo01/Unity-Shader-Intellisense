@@ -2,7 +2,7 @@
   "name": "shader-intellisense-for-unity",
   "displayName": "Shader IntelliSense for Unity",
   "description": "The complete shader toolkit for Unity: ShaderLab, HLSL and Cg IntelliSense that follows your passes, keywords, materials and variants, with macro expansion, include graph and quick fixes.",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "publisher": "clerin",
   "private": true,
   "license": "Apache-2.0",
@@ -514,6 +514,12 @@
     "views": {
       "unityShader": [
         {
+          "id": "unityShader.dashboard",
+          "name": "%unityShader.views.dashboard%",
+          "contextualTitle": "Unity Shader",
+          "initialSize": 1
+        },
+        {
           "id": "unityShader.files",
           "name": "%unityShader.views.files%",
           "contextualTitle": "Unity Shader",
@@ -523,7 +529,7 @@
           "id": "unityShader.includes",
           "name": "%unityShader.views.includes%",
           "contextualTitle": "Unity Shader",
-          "initialSize": 15,
+          "initialSize": 3,
           "visibility": "collapsed"
         },
         {
@@ -531,7 +537,7 @@
           "name": "%unityShader.views.shader%",
           "contextualTitle": "Unity Shader",
           "type": "webview",
-          "initialSize": 40
+          "initialSize": 27
         }
       ]
     },
@@ -636,21 +642,6 @@
       ],
       "view/item/context": [
         {
-          "command": "unityShader.openGraph",
-          "when": "view == unityShader.files && viewItem == dashboard",
-          "group": "inline@1"
-        },
-        {
-          "command": "unityShader.openSymbols",
-          "when": "view == unityShader.files && viewItem == dashboard",
-          "group": "inline@2"
-        },
-        {
-          "command": "unityShader.openSettings",
-          "when": "view == unityShader.files && viewItem == dashboard",
-          "group": "inline@3"
-        },
-        {
           "command": "unityShader.files.openToSide",
           "when": "view == unityShader.files && viewItem == file",
           "group": "navigation@1"
@@ -687,11 +678,6 @@
         }
       ],
       "view/title": [
-        {
-          "command": "unityShader.openDashboard",
-          "when": "view == unityShader.files",
-          "group": "navigation@1"
-        },
         {
           "command": "unityShader.openGraph",
           "when": "view == unityShader.includes",
