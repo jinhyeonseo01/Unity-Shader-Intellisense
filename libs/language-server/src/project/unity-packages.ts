@@ -42,7 +42,7 @@ export function readPackages(projectRoot: string, editor: string | null, platfor
     const folder = editable
       ? lockFileFolder(packagesFolder, version)
       : unpackedFolder(name, version, source, packageCache.get(name) ?? [], builtIn);
-    packages.push({ name, version, source, path: folder, readOnly: !editable });
+    packages.push({ name, version: VERSIONED_SOURCES.has(source) ? version : versionIn(folder), source, path: folder, readOnly: !editable });
   }
   return packages;
 }
@@ -61,6 +61,12 @@ export function readBuiltInPackages(editor: string, platform: NodeJS.Platform): 
     return isRecord(manifest) && manifest.name === name && typeof manifest.version === "string"
       ? [{ name, version: manifest.version, source: "builtin", path: path.join(folder, name), readOnly: true }] : [];
   });
+}
+
+/** The version in the package.json of a package's folder. */
+function versionIn(folder: string | null): string | null {
+  const manifest = folder && readJson(path.join(folder, "package.json"));
+  return isRecord(manifest) && typeof manifest.version === "string" ? manifest.version : null;
 }
 
 function isPackageFolder(folder: string): boolean {

@@ -13,7 +13,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | 메시지 | 내용 |
 |---|---|
 | `unityShader/serverStatus` | 서버가 가진 열린 문서와 각 문서의 마지막 버전 |
-| `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, lock 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
+| `unityShader/projects` | 찾은 Unity 프로젝트(§2): 루트, 에디터 버전, 에디터 설치 폴더, 패키지(이름, 버전, source, 폴더, 읽기 전용 여부), 렌더링 환경(§2.4) |
 | `unityShader/shaderFiles` | 작업 공간의 프로젝트마다 셰이더 파일 목록(§4.7 파일 뷰). 파일이 있는 최상위 폴더(`Assets`, 패키지, 에디터의 CGIncludes)의 종류·경로·버전·읽기 전용 여부와 그 아래 파일, 읽지 못한 폴더를 담는다. 프로젝트 밖의 폴더는 `null`이다. 색인을 시작하거나 기다리지 않는다 |
 | `unityShader/shaderFilesChanged` | 초기화 옵션 `shaderFiles: true`를 보낸 클라이언트에 보내는 알림. 셰이더 파일이 생기거나 지워졌거나 프로젝트를 다시 읽어 위 목록이 낡았다 |
 | `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
@@ -107,6 +107,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `builtin`, `registry` | `Library/PackageCache/<이름>@<해시>`(엔진 모듈은 `<이름>`) 가운데 `package.json`의 버전이 lock과 같은 폴더 | 예 |
 | `git`, `local-tarball` | 같은 PackageCache 폴더. lock의 버전이 URL이나 파일 경로라서 이름으로만 고른다 | 예 |
 
+- 패키지의 버전은 `builtin`·`registry`면 lock의 것이다. 나머지는 lock의 버전 자리에 경로나 URL이 있어서, 찾은 폴더의 `package.json`에서 읽는다. 폴더가 없으면 모르는 버전(`null`)이다.
 - Unity는 PackageCache에 패키지마다 폴더를 하나만 두고, 버전이 바뀌면 옛 폴더를 지운다. 폴더가 여럿 남아 있으면 마지막에 풀린 것, 곧 폴더 수정 시각이 가장 늦은 것을 쓴다.
 - `Library/`가 없으면(클론 직후):
   - `builtin` 패키지는 찾은 에디터의 `Resources/PackageManager/BuiltInPackages/<이름>`을 쓴다. 그 폴더의 버전이 lock과 같을 때만 쓴다.
@@ -341,7 +342,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 | `textDocument/declaration` | 그 이름의 선언 전부(엔진 `declarations`): 단위가 읽은 파일의 `#define` 줄(꺼진 갈래 포함), 같은 이름의 함수(오버로드와 프로토타입). 꺼진 갈래 안의 함수는 파싱하지 않아 빠진다 |
 | `textDocument/references` | 커서의 선언으로 바인딩된 참조. 작업 스레드가 최신 색인의 include 경로와 키워드 조합을 확인한다. 색인이 준비되지 않으면 현재 단위에서 확인한 위치를 반환한다 |
 | `workspace/symbol` | 준비된 프로젝트의 기본 프로필에서 최상위 선언과 매크로 이름을 검색한다. 이름과 원문 위치를 반환한다 |
-| `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름(레지스트리와 builtin은 lock 버전도), 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
+| `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름과 버전, 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
 | `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2) |
 | `textDocument/codeAction` | 엔진 진단이 가진 수정(`fixes`)을 지금 문서의 분석에서 다시 찾아 준다(`quick-fixes.ts`). `HLSL_NOT_INCLUDED`는 진입 헤더를 다시 검증한다. 편집에는 문서 버전을 붙인다. 다른 키워드로 찾은 진단에는 수정이 없다 |
 | `textDocument/foldingRange` | ShaderLab CST의 닫힌 블록, 원본 HLSL의 조건부 분기, 파싱한 함수 범위. |
@@ -370,7 +371,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`)는 `hlsl`·`shaderlab` 편집기에서 명령 팔레트에 나온다. 활성 파일의 `unityShader/debugDump`를 받아 제목 없는 편집기에 연다. 버그 보고에 붙이는 용도다.
 - 내용은 로그처럼 영어로 쓴다(`debug-dump.ts`):
   - 문서 URI, Node 버전과 OS
-  - 프로젝트 루트, 에디터 버전과 폴더, 패키지(이름, lock 버전, source, 읽기 전용, 폴더), 렌더링 환경(출처, 품질 레벨, 파이프라인 에셋, 읽지 못한 파일, 플랫폼과 출처)
+  - 프로젝트 루트, 에디터 버전과 폴더, 패키지(이름, 버전, source, 읽기 전용, 폴더), 렌더링 환경(출처, 품질 레벨, 파이프라인 에셋, 읽지 못한 파일, 플랫폼과 출처)
   - 파일 ID, 호스트(셰이더, SubShader, Pass), 키워드(플랫폼 토큰 포함)
   - 주입 매크로와 값(엔진 `unitFiles`의 `injected`)
   - 읽은 파일과 디스크 경로, 찾지 못한 include

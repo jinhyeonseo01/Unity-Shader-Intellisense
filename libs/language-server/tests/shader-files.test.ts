@@ -21,7 +21,7 @@ test("the list has the index's files, by the folder Unity takes them from", asyn
     const at = path.join(path.dirname(project.root), folder);
     writeFile(path.join(at, "package.json"), packageJson(name, "1.2.3"));
     for (const file of files) writeFile(path.join(at, file), "");
-    return { name, version: readOnly ? "1.2.3" : `file:${folder}`, source, path: at, readOnly };
+    return { name, version: "1.2.3", source, path: at, readOnly };
   };
   project.packages = [
     add("com.example.embedded", "embedded", "Project/Packages/Embedded", ["A.hlsl"], false),

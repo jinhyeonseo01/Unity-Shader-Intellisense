@@ -4,7 +4,6 @@
 import path from "node:path";
 import { BUILTIN_INCLUDE_ROOT } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { ShaderFileList, ShaderFileRoot, UnityPackage, UnityProject } from "../protocol";
-import { isRecord, readJson } from "./files";
 import { isSourceFile, ProjectFiles } from "./project-files";
 
 /** Null for a folder outside a project: any repository can be one, so none is read as a whole. */
@@ -30,14 +29,12 @@ export async function shaderFiles(project: UnityProject, platform: NodeJS.Platfo
   };
 }
 
-function packagePlace(projectRoot: string, { readOnly }: UnityPackage, folder: string): Pick<ShaderFileRoot, "kind" | "version" | "elsewhere"> {
+function packagePlace(projectRoot: string, { version, readOnly }: UnityPackage, folder: string): Pick<ShaderFileRoot, "kind" | "version" | "elsewhere"> {
   const kind = readOnly ? "packageCache" : "packages";
   const usual = path.join(projectRoot, ...(readOnly ? ["Library", "PackageCache"] : ["Packages"]));
-  const manifest = readJson(path.join(folder, "package.json"));
   return {
     kind,
-    // The lock has a path or a URL in place of the version of some packages.
-    version: isRecord(manifest) && typeof manifest.version === "string" ? manifest.version : null,
+    version,
     elsewhere: path.relative(usual, path.dirname(folder)) !== "",
   };
 }

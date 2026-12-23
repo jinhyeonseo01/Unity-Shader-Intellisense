@@ -720,8 +720,12 @@ export type StandaloneFolder = {
 
 export type UnityPackage = {
   name: string;
-  /** As the lock records it: a version for registry and built-in packages, else a `file:` path or a URL. */
-  version: string;
+  /**
+   * The version the package has, or null when it is not known. The lock records
+   * it for registry and built-in packages; for the others, where the lock has a
+   * path or a URL, it is that of the package.json in `path`.
+   */
+  version: string | null;
   /** The lock's `source`: embedded, local, local-tarball, builtin, registry or git. */
   source: string;
   /**

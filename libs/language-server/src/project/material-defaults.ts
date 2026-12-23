@@ -14,7 +14,7 @@ export type MaterialDefaults = { keywords: string[]; origin: MaterialOrigin };
 
 const presetsOf = (project: UnityProject, shader: string) => {
   const version = packageOf(project, URP_PACKAGE)?.version;
-  const found = version === undefined ? null : urpPresets(shader, version);
+  const found = version ? urpPresets(shader, version) : null;
   return found && { ...found, exact: found.version === version };
 };
 

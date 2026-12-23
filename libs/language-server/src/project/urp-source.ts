@@ -78,7 +78,7 @@ export function unknownSettings(project: UnityProject): Promise<ReadonlySet<stri
 
 async function findUnknown(project: UnityProject): Promise<ReadonlySet<string>> {
   const urp = packageOf(project, URP_PACKAGE);
-  if (!urp?.path || (urp.readOnly && URP_RULE_VERSIONS.includes(minorOf(urp.version)))) return new Set();
+  if (!urp?.path || (urp.readOnly && urp.version && URP_RULE_VERSIONS.includes(minorOf(urp.version)))) return new Set();
   const words = new Set<string>();
   for (const { path: folder } of [urp, packageOf(project, CORE_PACKAGE)].filter((found): found is UnityPackage => !!found?.path)) {
     await addWords(path.join(folder!, "Runtime"), words);

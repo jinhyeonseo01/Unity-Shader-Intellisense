@@ -55,14 +55,15 @@ test("each package is where Unity compiles it from: the project, a local folder 
   const root = fixtureTree(t, { ...PROJECT_PACKAGES, ...PACKAGE_CACHE });
   const game = path.join(root, "Game");
   const cache = path.join(game, "Library", "PackageCache");
-  // Unity reported these resolved paths for the same lock.
+  // Unity reported these resolved paths for the same lock. Where the lock has a
+  // path for a version, the version is that of the package in the folder.
   assert.deepEqual(readPackages(game, null, "win32"), [
-    { name: "com.example.both", version: "file:com.example.both", source: "embedded", path: path.join(game, "Packages", "com.example.both"), readOnly: false },
-    { name: "com.example.local", version: "file:../../LocalPkg", source: "local", path: path.join(root, "LocalPkg"), readOnly: false },
-    { name: "com.example.renamed", version: "file:RenamedFolder", source: "embedded", path: path.join(game, "Packages", "RenamedFolder"), readOnly: false },
+    { name: "com.example.both", version: "2.0.0", source: "embedded", path: path.join(game, "Packages", "com.example.both"), readOnly: false },
+    { name: "com.example.local", version: "1.2.0", source: "local", path: path.join(root, "LocalPkg"), readOnly: false },
+    { name: "com.example.renamed", version: "1.0.0", source: "embedded", path: path.join(game, "Packages", "RenamedFolder"), readOnly: false },
     {
       name: "com.example.tarball",
-      version: "file:../../com.example.tarball-1.4.0.tgz",
+      version: "1.4.0",
       source: "local-tarball",
       path: path.join(cache, "com.example.tarball@d8aa80240d0c"),
       readOnly: true,
@@ -75,7 +76,7 @@ test("each package is where Unity compiles it from: the project, a local folder 
       path: path.join(cache, "com.unity.nuget.mono-cecil@ecb9724e46ff"),
       readOnly: true,
     },
-    { name: "com.unity.searcher", version: "file:com.unity.searcher", source: "embedded", path: path.join(game, "Packages", "com.unity.searcher"), readOnly: false },
+    { name: "com.unity.searcher", version: "4.9.5", source: "embedded", path: path.join(game, "Packages", "com.unity.searcher"), readOnly: false },
     { name: "com.unity.modules.imgui", version: "1.0.0", source: "builtin", path: path.join(cache, "com.unity.modules.imgui"), readOnly: true },
   ]);
 });
@@ -142,7 +143,7 @@ test("a missing embedded folder, a malformed entry and a missing lock", (t) => {
     "BadLock/Packages/packages-lock.json": "{ not json",
   });
   assert.deepEqual(readPackages(path.join(root, "Game"), null, "win32"), [
-    { name: "com.example.gone", version: "file:com.example.gone", source: "embedded", path: null, readOnly: false },
+    { name: "com.example.gone", version: null, source: "embedded", path: null, readOnly: false },
   ]);
   assert.equal(readPackages(path.join(root, "NoLock"), null, "win32"), null);
   assert.equal(readPackages(path.join(root, "BadLock"), null, "win32"), null);

@@ -17,7 +17,7 @@ test("the server finds the open Unity project, its version and its packages", as
   const embedded = project.packages?.find((unityPackage) => unityPackage.name === "com.example.shaders");
   assert.deepEqual(embedded, {
     name: "com.example.shaders",
-    version: "file:com.example.shaders",
+    version: "1.0.0",
     source: "embedded",
     path: projectFile("Packages", "com.example.shaders").fsPath,
     readOnly: false,

@@ -17,7 +17,7 @@ import { fixtureTree } from "./fixture-tree";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/urp-settings", import.meta.url));
 const PC = "Assets/Settings/PC_RPAsset.asset";
-const urp = (version = "17.7.0", folder: string | null = null, readOnly = true): UnityPackage =>
+const urp = (version: string | null = "17.7.0", folder: string | null = null, readOnly = true): UnityPackage =>
   ({ name: "com.unity.render-pipelines.universal", version, source: "builtin", path: folder, readOnly });
 
 function live(t: TestContext, platform = "auto") {
@@ -102,6 +102,8 @@ test("the editor's level and graphics API go before the files, and a preview and
 test("versions without measured rules are told with the nearest measured one", (t) => {
   const { project } = live(t);
   assert.deepEqual(unmeasuredVersions({ ...project, packages: [urp("17.7.3")] }), []);
+  // Nothing is told of a package that is not on disk, whose version is not known.
+  assert.deepEqual(unmeasuredVersions({ ...project, packages: [urp(null)] }), []);
   assert.deepEqual(unmeasuredVersions({ ...project, editorVersion: "6000.8.0b2", packages: [urp("17.8.0")] }), [
     { product: "Unity", version: "6000.8", used: "6000.7" }, { product: "URP", version: "17.8", used: "17.7" },
   ]);
