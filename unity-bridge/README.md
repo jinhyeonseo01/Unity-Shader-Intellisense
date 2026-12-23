@@ -8,7 +8,7 @@ An optional, editor-only package for the VS Code extension [Shader IntelliSense 
 - A shader can follow the material selected in Unity, with the keywords it has now. Turn it on in the extension's sidebar.
 - Unity's built-in shaders and those of Shader Graph are completed and known by name in `Shader.Find`, `Fallback` and `UsePass`.
 - Errors of Unity's shader compiler are listed in VS Code's Problems.
-- **Preferences > Shader IntelliSense** turns opening or sending off, chooses another VS Code and copies a diagnostics report.
+- **Preferences > Shader IntelliSense** turns opening or sending off, chooses another VS Code, copies a diagnostics report and opens this project on GitHub.
 
 What it sends are files in the project's `Library/ShaderIntelliSense` folder. They are deleted when Unity quits.
 

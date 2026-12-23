@@ -6,11 +6,13 @@ namespace Clerin.ShaderIntelliSense
     /// <summary>Preferences > Shader IntelliSense.</summary>
     internal static class BridgeSettingsPage
     {
+        const string Repository = "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense";
+
         [SettingsProvider]
         static SettingsProvider Create() => new SettingsProvider("Preferences/Shader IntelliSense", SettingsScope.User)
         {
             guiHandler = _ => Draw(),
-            keywords = new[] { "shader", "VS Code", "HLSL" },
+            keywords = new[] { "shader", "VS Code", "HLSL", "GitHub" },
         };
 
         static void Draw()
@@ -23,7 +25,11 @@ namespace Clerin.ShaderIntelliSense
             EditorGUILayout.Space();
             DrawState();
             EditorGUILayout.Space();
-            if (GUILayout.Button("Copy Diagnostics Report", GUILayout.ExpandWidth(false))) EditorGUIUtility.systemCopyBuffer = DiagnosticsReport.Create();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Copy Diagnostics Report", GUILayout.ExpandWidth(false))) EditorGUIUtility.systemCopyBuffer = DiagnosticsReport.Create();
+                if (GUILayout.Button(new GUIContent("Open on GitHub", Repository), GUILayout.ExpandWidth(false))) Application.OpenURL(Repository);
+            }
         }
 
         static void DrawState()

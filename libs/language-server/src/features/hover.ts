@@ -21,7 +21,9 @@ export async function hover(context: DocumentContext, position: Position, { skip
   const parts = [answer.kind === "shaderlab" || answer.kind === "property" ? shaderLab(answer.title) : codeBlock([answer.title])];
   if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLab(answer.linked));
   if (answer.activationKeywords?.length && !skippedShown) parts.unshift("`#if` " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
-  const text = answer.doc ?? (answer.name ? reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null) : null);
+  // A local variable may share the name of a global one that the descriptions are about.
+  const described = answer.kind === "variable" && !answer.global ? undefined : answer.name;
+  const text = answer.doc ?? (described ? reviewedDescription(answer.kind, described, answer.location?.fileId ?? null) : null);
   if (text) parts.push(commentMarkdown(text));
   if (answer.page) parts.push(`[Microsoft HLSL](<${answer.page}>)`);
   if (answer.manualPage) {
