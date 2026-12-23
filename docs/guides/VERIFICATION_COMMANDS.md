@@ -58,7 +58,7 @@ updated: 2026-12-17
 | `pnpm test:site` | 1초 미만 | 사이트 상태 테스트(`apps/site/tests/`): 렌더링 환경 상태, 워크스페이스 include 간선 |
 | `pnpm test:server` | 1초 미만 | 언어 서버 단위 테스트(`libs/language-server/tests/`): Unity 프로젝트·에디터·패키지 찾기. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다 |
 | `pnpm typecheck` | 5초 | 타입 검사 네 번: 엔진만 DOM·Node 타입 없이(`libs/engine/tsconfig.json`), 언어 서버와 VS Code 확장을 각자의 설정으로(Node·VS Code 타입), 그리고 나머지 저장소(`tsconfig.json`) |
-| `pnpm verify:vscode` | 20초(2026-12-17) | VS Code 확장: 언어 서버 단위 테스트(`test:server`), esbuild 번들, VSIX 파일 목록 확인과 묶기, VSIX를 설치한 VS Code(지원하는 가장 오래된 버전)에서 e2e 시험. 처음에는 그 VS Code를 `apps/vscode/.vscode-test/`에 받는다(131MB) |
+| `pnpm verify:vscode` | 20초(2026-12-17) | VS Code 확장: 언어 서버 단위 테스트(`test:server`), esbuild 번들, VSIX 파일 목록 확인과 묶기, VSIX를 설치한 VS Code(지원하는 가장 오래된 버전)에서 e2e 시험. 처음에는 그 VS Code를 `apps/vscode/.vscode-test/`에 받는다(131MB). e2e 시험 파일의 이름을 주면(`pnpm verify:vscode dashboard symbols`) 번들과 VSIX만 다시 만들고 그 시험만 돌린다. 고치는 중에는 이것으로 확인하고, 이름 없이 전체를 돌리는 것은 커밋이나 릴리스 전에 한다 |
 | `pnpm review:sample` | 1초 | 사람이 검수할 정의·hover 표본표를 만든다. `docs/reviews/`에 파일이 생긴다 |
 | `pnpm check:cf-pages-limits` | 1초 | `dist/` 파일 수·크기를 Cloudflare Pages 한도와 비교한다 |
 | `pnpm check:ide-layout` | 1초 미만 | IDE 화면 레이아웃 구조 |

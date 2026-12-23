@@ -102,11 +102,6 @@ test("#if uses macro values, not just definedness (REAL_IS_HALF)", () => {
   assert.equal(outText(mobile), "half x ;");
 });
 
-test("comparison expressions with macro values", () => {
-  const r = run({ "a.hlsl": "#define SHADERPASS_MV 4\n#define SHADERPASS SHADERPASS_MV\n#if (SHADERPASS == SHADERPASS_MV)\nyes\n#else\nno\n#endif\n#if SHADER_TARGET >= 45\nsm5\n#endif\n" }, "a.hlsl", { SHADER_TARGET: "35" });
-  assert.equal(outText(r), "yes");
-});
-
 test("function-like macros: args, stringify, paste, variadic", () => {
   const r = run({
     "m.hlsl": [

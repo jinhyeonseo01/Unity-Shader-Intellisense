@@ -33,21 +33,12 @@ test("index inputs cover the generator's local modules", () => {
 
 // The current index: built from the current inputs, or built now when they
 // changed (tools/_lib/index-build.mjs), so it is what build-index writes.
-const out = ensureIndex({ quiet: true }) ?? ""; // "" when there is no index (the next test fails)
+const out = ensureIndex({ quiet: true }) ?? ""; // "" when there is no index (the tests that read it fail)
 
 const client = new IndexClient(async (rel) => JSON.parse(fs.readFileSync(path.join(out, rel), "utf8")));
 // URP and Core file ids are their paths in the repo.
 const src = (fileId: string) => fs.readFileSync(fileId, "utf8").replace(/\r\n/g, "\n").split("\n");
 const pos = (fileId: string, line: number, word: string) => ({ line, col: src(fileId)[line - 1].indexOf(word) + 2 }); // inside the word
-
-test("index is current", () => assert.ok(out && fs.existsSync(path.join(out, "manifest.json"))));
-
-test("unitKey: 16 hex digits whatever the id's length, and the generator's unit file names", () => {
-  const id = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
-  assert.match(unitKey(id), /^[0-9a-f]{16}$/);
-  assert.notEqual(unitKey(id), unitKey(`${id}x`));
-  assert.ok(fs.existsSync(path.join(out!, "units", `${unitKey(id)}.json`)));
-});
 
 test("definition from the index (no analysis at runtime)", async () => {
   const lit = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";

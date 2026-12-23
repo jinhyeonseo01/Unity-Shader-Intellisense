@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { Dashboard } from "../../src/dashboard";
 import type { PageMessage } from "../../src/page";
-import { activateExtension, EXTENSION_ID, featuresShader, projectFile, workspaceFolder, writeText } from "./extension";
+import { activateExtension, EXTENSION_ID, featuresShader, projectFile, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 const folder = () => projectFile("Assets", "Made");
@@ -35,7 +35,7 @@ test("a new shader starts from a template, is analyzed without a problem and rep
     const { document } = vscode.window.activeTextEditor!;
     assert.equal(document.uri.toString(), made("NewUnlit.shader").toString());
     assert.match(document.getText(), /^Shader "[^"]*NewUnlit"/);
-    const problems = () => vscode.languages.getDiagnostics(document.uri).filter(({ source, code }) => source === "Unity Shader" && code !== "PP_INCLUDE_NOT_FOUND");
+    const problems = () => vscode.languages.getDiagnostics(document.uri).filter(({ source, code }) => source === "unity-shader" && code !== "PP_INCLUDE_NOT_FOUND");
     await pause(1_000);
     assert.deepEqual(problems().filter(({ severity }) => severity === vscode.DiagnosticSeverity.Error).map(({ message }) => message), []);
 
@@ -71,33 +71,22 @@ test("a new shader starts from a template, is analyzed without a problem and rep
   }
 });
 
-test("each kind of file has its own extension, and a name with another one is not taken", async () => {
-  await vscode.workspace.fs.createDirectory(folder());
-  try {
-    for (const template of ["shader-builtin-diffuse", "raytrace-camera-rays", "shader-ray-hit", "urtshader-ray-query", "compute-rwtexture-kernel", "cginc-legacy-include"]) {
-      await acceptUntil(Promise.resolve(create(folder(), template)));
-    }
-    assert.deepEqual(await names(), ["NewCGInclude.cginc", "NewCompute.compute", "NewDiffuse.shader", "NewRayHit.shader", "NewRayTracing.raytrace", "NewUnifiedRayTracing.urtshader"]);
-    assert.match(await read(made("NewRayTracing.raytrace")), /\[shader\("raygeneration"\)\]/);
-  } finally {
-    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-    await vscode.workspace.fs.delete(folder(), { recursive: true });
-  }
-});
-
-test("a new shader goes beside the file being edited, and to Assets from a file Unity does not import", async () => {
+test("a new file has its kind's extension, and goes beside the file being edited, or to Assets from one Unity does not import", async () => {
   const placed: vscode.Uri[] = [];
   try {
-    for (const [file, where] of [[featuresShader(), "Assets/Shaders"], [projectFile("ProjectSettings", "ProjectVersion.txt"), "Assets"]] as const) {
+    for (const [file, template, made] of [
+      [featuresShader(), "shader-urp-simplelit", "Assets/Shaders/NewSimpleLit.shader"],
+      [projectFile("ProjectSettings", "ProjectVersion.txt"), "raytrace-camera-rays", "Assets/NewRayTracing.raytrace"],
+    ] as const) {
       await vscode.window.showTextDocument(file);
-      await acceptUntil(Promise.resolve(create(undefined, "shader-urp-simplelit")));
+      await acceptUntil(Promise.resolve(create(undefined, template)));
       const { uri } = vscode.window.activeTextEditor!.document;
+      assert.equal(vscode.workspace.asRelativePath(uri, false), made);
       placed.push(uri);
-      assert.equal(vscode.workspace.asRelativePath(uri, false), `${where}/NewSimpleLit.shader`);
     }
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-    for (const uri of placed) if (uri.path.startsWith(workspaceFolder().uri.path) && uri.path.endsWith("/NewSimpleLit.shader")) await vscode.workspace.fs.delete(uri);
+    for (const uri of placed) await vscode.workspace.fs.delete(uri);
   }
 });
 

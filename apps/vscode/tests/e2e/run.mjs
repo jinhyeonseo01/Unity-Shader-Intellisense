@@ -4,7 +4,8 @@
 // with a copy of the fixture project open, which the tests may change. A file
 // the VSIX lacks fails the tests here. Two more windows then check what one
 // leaves for the next (reopened.test.ts), and a last one a folder outside a
-// project beside the project (folders.test.ts).
+// project beside the project (folders.test.ts). With names of test files
+// (`dashboard symbols`) only those run, in the windows they need.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,6 +22,17 @@ const version = manifest.engines.vscode.replace(/^\^/, "");
 // VS Code builds are downloaded once and kept here.
 const cachePath = path.join(appDir, ".vscode-test");
 const PLAIN_WINDOW_LIMIT_MS = 90_000;
+
+const testFiles = readdirSync(path.join(appDir, "tests", "e2e")).filter((name) => name.endsWith(".test.ts")).map((name) => name.slice(0, -".test.ts".length));
+const chosen = process.argv.slice(2);
+const unknown = chosen.filter((name) => !testFiles.includes(name));
+if (unknown.length > 0) {
+  console.error(`[e2e] no test file ${unknown.join(", ")}; there are ${testFiles.join(", ")}`);
+  process.exit(1);
+}
+const runs = (name) => chosen.length === 0 || chosen.includes(name);
+// Those of the window that VS Code runs as a test.
+const inTestWindow = chosen.filter((name) => name !== "reopened" && name !== "folders");
 
 // On Windows the VS Code CLI runs through a shell, which splits unquoted paths at spaces.
 const cliPath = (value) => (process.platform === "win32" && /\s/.test(value) ? `"${value}"` : value);
@@ -159,13 +171,20 @@ try {
   const plain = ["--skip-welcome", "--skip-release-notes", "--disable-updates", `--extensionDevelopmentPath=${extensionDevelopmentPath}`];
   // It shares no files with the others, so it runs beside them.
   const foldersArgs = [...argsOf(writeFoldersWorkspace(path.join(profile, "folders")), path.join(profile, "folders-user-data")), ...plain];
-  const folders = runPlainWindow(vscodeExecutablePath, foldersArgs, "folders").then(() => null, (error) => error);
+  const folders = !runs("folders") ? null : runPlainWindow(vscodeExecutablePath, foldersArgs, "folders").then(() => null, (error) => error);
   try {
     const launchArgs = argsOf(project, userDataDir);
-    await runTests({ vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"), launchArgs });
-    await runPlainWindow(vscodeExecutablePath, [...launchArgs, ...plain], "first");
-    changeWhileClosed();
-    await runPlainWindow(vscodeExecutablePath, [...launchArgs, ...plain], "second");
+    if (chosen.length === 0 || inTestWindow.length > 0) {
+      await runTests({
+        vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"), launchArgs,
+        extensionTestsEnv: chosen.length > 0 ? { UNITY_SHADER_E2E_FILES: inTestWindow.join(",") } : {},
+      });
+    }
+    if (runs("reopened")) {
+      await runPlainWindow(vscodeExecutablePath, [...launchArgs, ...plain], "first");
+      changeWhileClosed();
+      await runPlainWindow(vscodeExecutablePath, [...launchArgs, ...plain], "second");
+    }
   } finally {
     const failed = await folders;
     if (failed) throw failed;

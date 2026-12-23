@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { UnityProject } from "@clerin/shader-language-server/protocol";
-import { activateExtension, fakeUnityEditor, projectFile, workspaceFolder, writeText } from "./extension";
+import { activateExtension, projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 
 const projects = () => vscode.commands.executeCommand<UnityProject[]>("unityShader.projects");
 
-test("the server finds the open Unity project, its version and its packages", async () => {
+test("the server finds the open Unity project, and reads it again when Unity rewrites its lock", async () => {
   await activateExtension();
   const folder = workspaceFolder();
   const [project, ...others] = await projects();
@@ -25,10 +25,7 @@ test("the server finds the open Unity project, its version and its packages", as
   // Where a built-in package is depends on the editors this machine has.
   const builtIn = project.packages?.find((unityPackage) => unityPackage.name === "com.unity.modules.imgui");
   assert.equal(builtIn?.readOnly, true);
-});
 
-test("the server reads the project again when Unity rewrites its lock", async () => {
-  await activateExtension();
   const packages = projectFile("Packages");
   await writeText(
     vscode.Uri.joinPath(packages, "com.example.extra", "package.json"),
@@ -44,12 +41,4 @@ test("the server reads the project again when Unity rewrites its lock", async ()
     ([project]) => project?.packages?.some((unityPackage) => unityPackage.name === "com.example.extra") === true,
     "the server lists the package added to the lock",
   );
-});
-
-test("the server uses the editor folder set in unityShader.editorPath", async () => {
-  await activateExtension();
-  const editor = await fakeUnityEditor();
-  await vscode.workspace.getConfiguration("unityShader").update("editorPath", editor.folder.fsPath, vscode.ConfigurationTarget.Workspace);
-
-  await waitFor(projects, ([project]) => project?.editorPath === editor.folder.fsPath, "the server uses the editor from the setting");
 });

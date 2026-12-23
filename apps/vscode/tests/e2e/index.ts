@@ -1,29 +1,35 @@
 // The module VS Code loads in the instance run.mjs starts (extensionTestsPath)
 // and calls run() on. Each test file registers its tests when imported.
 import { runRegisteredTests } from "./harness";
-import "./index-status.test";
-import "./project-rename.test";
-import "./shader-names.test";
-import "./document-sync.test";
-import "./projects.test";
-import "./project-files.test";
-import "./language-features.test";
-import "./diagnostics.test";
-import "./status-items.test";
-import "./grammar.test";
-import "./sidebar.test";
-import "./dashboard.test";
-import "./include-graph.test";
-import "./symbols.test";
-import "./new-shader.test";
-import "./files-view.test";
-import "./editor-keywords.test";
-import "./conditions.test";
-import "./preprocessed.test";
-import "./editor-hints.test";
-import "./variant-checks.test";
-import "./unity.test";
 
-export function run(): Promise<void> {
-  return runRegisteredTests();
+/** In the order they run. */
+const FILES: Record<string, () => Promise<unknown>> = {
+  "index-status": () => import("./index-status.test"),
+  "project-rename": () => import("./project-rename.test"),
+  "shader-names": () => import("./shader-names.test"),
+  projects: () => import("./projects.test"),
+  "project-files": () => import("./project-files.test"),
+  "language-features": () => import("./language-features.test"),
+  diagnostics: () => import("./diagnostics.test"),
+  "status-items": () => import("./status-items.test"),
+  grammar: () => import("./grammar.test"),
+  sidebar: () => import("./sidebar.test"),
+  dashboard: () => import("./dashboard.test"),
+  "include-graph": () => import("./include-graph.test"),
+  symbols: () => import("./symbols.test"),
+  "new-shader": () => import("./new-shader.test"),
+  "files-view": () => import("./files-view.test"),
+  "editor-keywords": () => import("./editor-keywords.test"),
+  conditions: () => import("./conditions.test"),
+  preprocessed: () => import("./preprocessed.test"),
+  "editor-hints": () => import("./editor-hints.test"),
+  "variant-checks": () => import("./variant-checks.test"),
+  unity: () => import("./unity.test"),
+};
+
+/** All of them, or those that run.mjs was given. */
+export async function run(): Promise<void> {
+  const chosen = process.env.UNITY_SHADER_E2E_FILES?.split(",");
+  for (const [name, register] of Object.entries(FILES)) if (!chosen || chosen.includes(name)) await register();
+  await runRegisteredTests();
 }

@@ -39,6 +39,7 @@ pnpm test:server            # language server tests
 pnpm check:i18n             # translations complete
 pnpm build                  # static build
 pnpm verify:vscode          # VS Code extension: server tests, bundle, grammar check, VSIX, e2e tests in VS Code
+pnpm verify:vscode dashboard  # only build, pack and the named e2e test files (tests/e2e/dashboard.test.ts)
 pnpm check:unity-bridge     # the Unity package, in a temporary project (needs --unity <path to Unity.exe>)
 pnpm verify                 # everything, about 3 minutes
 ```
