@@ -9,7 +9,7 @@ import {
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
   CONTEXT_REQUEST, keywordsOf, SKIPPED_BRANCH_REQUEST, SKIPPED_BRANCHES_REQUEST,
-  type ConditionContext, type ContextParams, type DefiningPass, type DocumentKeywords, type FileViewParams, type PreviewChange, type ShaderContext, type SkippedBranch, type SkippedBranchesParams, type SkippedBranchParams,
+  type ConditionContext, type ContextParams, type ShaderPass, type DocumentKeywords, type FileViewParams, type PreviewChange, type ShaderContext, type SkippedBranch, type SkippedBranchesParams, type SkippedBranchParams,
 } from "@clerin/shader-language-server/protocol";
 import { definesChange, definesText, offeredValues, passChange, passText, unsetText, valueText, type ConditionTarget } from "./conditions";
 import type { FileViews } from "./file-views";
@@ -192,7 +192,7 @@ export class EditorKeywords implements Disposable {
   }
 
   /** The other passes with the file that define the name. */
-  private async definingPasses({ uri }: FileViewParams, line: number, name: string, token: CancellationToken): Promise<DefiningPass[]> {
+  private async definingPasses({ uri }: FileViewParams, line: number, name: string, token: CancellationToken): Promise<ShaderPass[]> {
     const context = await this.ask<ShaderContext | null, ContextParams>(CONTEXT_REQUEST, { uri, line }, token);
     return context?.conditions.find((condition) => condition.name === name)?.passes ?? [];
   }
@@ -213,7 +213,7 @@ const nameAt = ({ names }: DocumentKeywords, at: Position) => names.find(({ rang
 /** The name of a condition there that can have a value. */
 const conditionAt = ({ conditions }: DocumentKeywords, at: Position) => conditions.find(({ defined, ranges }) => !defined && ranges.some((range) => holds(range, at)));
 
-const conditionTarget = (document: TextDocument, { keywords, version }: FileViewParams, condition: ConditionContext, passes: DefiningPass[] = []): ConditionTarget =>
+const conditionTarget = (document: TextDocument, { keywords, version }: FileViewParams, condition: ConditionContext, passes: ShaderPass[] = []): ConditionTarget =>
   ({ projectRoot: keywords!.projectRoot, file: keywords!.file, condition, passes, document: { uri: document.uri.toString(), version } });
 
 /** The other values a name of a condition can have, as changes. */

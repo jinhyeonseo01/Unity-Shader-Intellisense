@@ -24,8 +24,10 @@ export type PackageContext = { kind: string; shader?: string; subShader?: number
  * index rule picks in that shader (`autoHostPass`). A program without passes
  * (`isWholeFileProgram`) hosts a header as a whole, with no pass. For a .shader itself
  * (`shader` is the file): the pass its shared code shows as (`shaderLineOwners`).
+ * `assumed`: the pass does not include the header, which is analyzed as if
+ * it did (`passSegments`).
  */
-export type AnalysisHost = { shader: string; pass: PassId | null };
+export type AnalysisHost = { shader: string; pass: PassId | null; assumed?: true };
 
 /** A source Unity compiles as one program, not as the passes of a .shader. */
 export const isWholeFileProgram = (fileId: string) => /\.(?:compute|raytrace|urtshader)$/i.test(fileId);
@@ -151,18 +153,18 @@ export class PackageUnits {
     return this.paths.get(unit) ?? [];
   }
 
-  analyze(fileId: string, keywords: readonly string[], pass?: PassId, current?: () => boolean): Promise<UnitServices | null> {
-    const key = `${fileId}|${pass ? `${pass.subShader}.${pass.pass}` : ""}|${keywords.join(",")}`;
+  analyze(fileId: string, keywords: readonly string[], pass?: PassId, current?: () => boolean, assumedInclude?: string): Promise<UnitServices | null> {
+    const key = `${fileId}|${pass ? `${pass.subShader}.${pass.pass}` : ""}|${keywords.join(",")}|${assumedInclude ?? ""}`;
     return this.cache.get(key, fileId, async (dependencies, cancelled) => {
-      const result = await this.analyzer.analyze(fileId, 1, { keywords: [...keywords], pass, dependencies, cancelled });
+      const result = await this.analyzer.analyze(fileId, 1, { keywords: [...keywords], pass, assumedInclude, dependencies, cancelled });
       if (result) this.paths.set(result.services, dependencies);
       return result?.services ?? null;
     }, current);
   }
 
   /** The lines of `target` that the unit of `fileId` skips under the keywords; null when it does not read that text of it. */
-  inactiveLines(fileId: string, target: SourceFile, keywords: readonly string[], pass: PassId | null, current: () => boolean): Promise<readonly LineRange[] | null> {
-    return this.analyzer.inactiveLines(fileId, target, { keywords: [...keywords], pass: pass ?? undefined, cancelled: () => !current() });
+  inactiveLines(fileId: string, target: SourceFile, keywords: readonly string[], pass: PassId | null, current: () => boolean, assumedInclude?: string): Promise<readonly LineRange[] | null> {
+    return this.analyzer.inactiveLines(fileId, target, { keywords: [...keywords], pass: pass ?? undefined, assumedInclude, cancelled: () => !current() });
   }
 
   /** Program passes of a .shader (each is its own translation unit). */

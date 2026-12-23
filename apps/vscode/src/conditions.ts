@@ -1,12 +1,12 @@
 // The names a file's conditions test that are no keywords, as the commands,
 // the editor and the sidebar give them a value.
 import { l10n, QuickPickItemKind, window } from "vscode";
-import type { ConditionContext, DefiningPass, PreviewChange, SetPreviewParams } from "@clerin/shader-language-server/protocol";
+import type { ConditionContext, ShaderPass, PreviewChange, SetPreviewParams } from "@clerin/shader-language-server/protocol";
 import { fileName } from "./labels";
 
 /** `document`: the text it was chosen on, if any. */
 export type ConditionTarget = {
-  projectRoot: string; file: string; condition: ConditionContext; passes: DefiningPass[]; document?: SetPreviewParams["document"];
+  projectRoot: string; file: string; condition: ConditionContext; passes: ShaderPass[]; document?: SetPreviewParams["document"];
 };
 
 /** What a name stands for; null where nothing defines it. */
@@ -25,9 +25,9 @@ export const definesChange = ({ projectRoot, file, condition: { name } }: Pick<C
 /** The values to offer besides none: those that change a test, and the one it has. */
 export const offeredValues = ({ values, given }: ConditionContext): string[] => (given === null || values.includes(given) ? values : [...values, given]);
 
-export const passText = ({ shader, label }: DefiningPass, file: string) => (shader === file ? label : `${fileName(shader)} › ${label}`);
+export const passText = ({ shader, label }: ShaderPass, file: string) => (shader === file ? label : `${fileName(shader)} › ${label}`);
 
-export const passChange = (projectRoot: string, file: string, { shader, subShader, pass, name }: DefiningPass): PreviewChange =>
+export const passChange = (projectRoot: string, file: string, { shader, subShader, pass, name }: ShaderPass): PreviewChange =>
   ({ kind: "host", projectRoot, file, host: { shader, subShader, pass, name } });
 
 /** Any text that can stand after `#define NAME`; undefined when it is dismissed. */

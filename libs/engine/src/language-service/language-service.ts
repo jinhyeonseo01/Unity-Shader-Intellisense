@@ -472,7 +472,8 @@ export class LanguageService {
     const { pass, result } = unit.unit;
     const root = pass ? [...result.files.keys()].find((id) => isShaderFile(id)) ?? file.fileId : file.fileId;
     const selected = normalized(profile.keywords);
-    const key = `${file.fileId}|${root}|${pass ? passKey(pass) : ""}`;
+    const assumed = profile.host?.assumed && file.fileId;
+    const key = `${file.fileId}|${root}|${pass ? passKey(pass) : ""}|${assumed ?? ""}`;
     const basis = `${selected.join(" ")}\n${directiveOutline(file)}`;
     let trials = this.trials.get(key);
     if (trials?.basis !== basis) this.trials.set(key, trials = { basis, compiled: new Map() });
@@ -481,7 +482,7 @@ export class LanguageService {
     return async (tried, keywords) => {
       let compiled = known.get(tried);
       if (!compiled) {
-        const inactive = await this.packageUnits.inactiveLines(root, file, normalized(keywords), pass ?? null, current);
+        const inactive = await this.packageUnits.inactiveLines(root, file, normalized(keywords), pass ?? null, current, assumed);
         // The unit does not read the file under these, or the text changed meanwhile.
         if (!current() || !inactive) return false;
         compiled = conditionalBranches(file).map(({ line }) => !inactive.some(({ startLine, endLine }) => line + 1 >= startLine && line + 1 <= endLine));
@@ -910,13 +911,13 @@ export class LanguageService {
   /**
    * A header document analyzed in a pass of the profile's host shader (its
    * auto pass when the profile names none). Null when that pass does not
-   * include the header: it is then analyzed alone.
+   * include the header, unless the host assumes it: it is then analyzed alone.
    */
   private async hostedUnit(fileId: string, host: AnalysisHost | null, keywords: string[], current: () => boolean): Promise<UnitServices | null> {
     if (!host || isShaderFile(fileId)) return null;
     const pass = host.pass ?? (isWholeFileProgram(host.shader) ? undefined : (await this.packageUnits.hostPass(fileId, host, current)).active);
     if (pass === null) return null;
-    const unit = await this.packageUnits.analyze(host.shader, keywords, pass, current);
+    const unit = await this.packageUnits.analyze(host.shader, keywords, pass, current, host.assumed && fileId);
     return unit?.unit.result.files.has(fileId) ? unit : null;
   }
 

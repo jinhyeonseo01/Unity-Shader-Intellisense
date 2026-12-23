@@ -104,7 +104,7 @@ export type ConditionContext = {
   defined: { value: string; uri: string | null; fileId: string; line: number } | null;
 };
 /** `label`: as the pass list has it. */
-export type DefiningPass = HostPass & { label: string };
+export type ShaderPass = HostPass & { label: string };
 
 /**
  * Requests: the branches of a document that its keywords skip, with what
@@ -146,9 +146,10 @@ export type ContextParams = {
 /**
  * How the pass a file is analyzed in was picked: by the server, as the place
  * the user came to the header from, by the user, or by the server because the
- * pass the user chose no longer includes the header.
+ * pass the user chose no longer includes the header. `assumed`: the user chose
+ * one that does not include the header, which is analyzed as if it did.
  */
-export type HostSource = "auto" | "entered" | "chosen" | "chosen-unavailable";
+export type HostSource = "auto" | "entered" | "chosen" | "assumed" | "chosen-unavailable";
 
 export type ShaderContext = {
   /** The document's file id. */
@@ -186,7 +187,7 @@ export type ShaderContext = {
   /** Everything previewed of the shader's keywords, also what the pass does not declare. */
   selections: KeywordSelection[];
   /** The names of `ConditionContext` in the lines of the pass, those without a #define first. `passes`: others the file is in that define the name. */
-  conditions: (ConditionContext & { passes: DefiningPass[] })[];
+  conditions: (ConditionContext & { passes: ShaderPass[] })[];
   /** The previewed platform, quality and environment values that apply here. */
   environment: EnvironmentItem[];
   /** How many values the user previews here: keyword groups, environment items and names of conditions, each once. */
@@ -287,8 +288,11 @@ export type EnvironmentItem = {
   scope: "shader" | "project";
 };
 
-/** A pass of a shader. The name finds it again after an edit moved it. */
-export type HostPass = { shader: string; subShader: number; pass: number; name: string | null };
+/**
+ * A pass of a shader. The name finds it again after an edit moved it.
+ * `assumed`: it hosts the header also while it does not include it.
+ */
+export type HostPass = { shader: string; subShader: number; pass: number; name: string | null; assumed?: true };
 
 /**
  * What the user previews, by file id in each project. It never changes a
@@ -407,7 +411,13 @@ export type HostChoices = {
   active: number | null;
   /** Whether the server picked it. */
   auto: boolean;
+  /** Whether the file can be analyzed as if another pass included it (`HostPass.assumed`). */
+  assumable: boolean;
 };
+
+/** Request: the passes of a .shader that have a program, as `ShaderPass[]`. Empty for a shader the project does not have. */
+export const SHADER_PASSES_REQUEST = "unityShader/shaderPasses";
+export type ShaderPassesParams = { projectRoot: string; shader: string };
 
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";

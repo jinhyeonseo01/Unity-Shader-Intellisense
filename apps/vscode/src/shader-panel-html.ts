@@ -249,8 +249,10 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims
   // Only a pass is chosen: a program without passes hosts a header as a whole.
   const choosable = live && (shader === null || previewedShader(context) !== null) && (host !== null || shader === null || /\.shader$/i.test(file));
   const about = host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen")
+    : host === "assumed" ? l10n.t("Pass, assumed to include this file")
     : host === "entered" ? l10n.t("Pass, of the shader you came from") : host === "auto" ? l10n.t("Pass, picked automatically")
     : l10n.t("Pass, picked automatically: the chosen one no longer includes this file");
+  const passText = pass ?? l10n.t("No pass");
   const icons: Record<StatusLine["kind"], string> = { ok: "✓", busy: "", none: "–", warning: "⚠", error: "✕" };
   const classes: Record<StatusLine["kind"], string> = { ok: "ok", busy: "busy", none: "", warning: "warn", error: "error" };
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
@@ -258,7 +260,7 @@ ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edit
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${classes[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${icons[kind]}</i><span>${h(label)}${
     description ? ` <small>· ${h(description)}</small>` : ""}</span></button>`).join("")}
 <button class="pick" data-action="pickPass" title="${h(shader === null ? about : `${about}\n${shader}`)}"${attribute("disabled", !choosable)}><span>${
-  shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(pass ?? l10n.t("No pass"))}`}</span></button>
+  shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(host === "assumed" ? l10n.t("{0} (assumed)", passText) : passText)}`}</span></button>
 ${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""}
 <label class="dims" title="${h(l10n.t("Show the code that is not compiled with these keywords dimmed. This does not change the analysis."))}">${h(l10n.t("Dim inactive code"))} ${
   switchHtml("dims", l10n.t("Dim inactive code"), dims, false)}</label></div>`;

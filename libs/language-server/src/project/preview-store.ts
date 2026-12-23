@@ -74,9 +74,9 @@ function environmentOf(value: unknown): EnvironmentChange {
 
 function hostOf(value: unknown): HostPass | null {
   if (!isRecord(value) || !isShaderId(value.shader)) return null;
-  const { shader, subShader, pass, name } = value;
+  const { shader, subShader, pass, name, assumed } = value;
   return Number.isInteger(subShader) && Number.isInteger(pass) && (name === null || typeof name === "string")
-    ? { shader, subShader: subShader as number, pass: pass as number, name } : null;
+    ? { shader, subShader: subShader as number, pass: pass as number, name, ...(assumed === true ? { assumed } : {}) } : null;
 }
 
 /** The items of an environment change, by `EnvironmentItem.key`. */

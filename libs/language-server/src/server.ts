@@ -48,6 +48,7 @@ import {
   SHADER_FILES_NOTIFICATION,
   SHADER_FILES_REQUEST,
   SHADER_KEYWORDS_REQUEST,
+  SHADER_PASSES_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
   UNITY_CONNECTION_NOTIFICATION,
@@ -78,6 +79,8 @@ import {
   type ShaderContext,
   type ShaderFileList,
   type ShaderKeywordsParams,
+  type ShaderPass,
+  type ShaderPassesParams,
   type SkippedBranch,
   type SkippedBranchesParams,
   type SkippedBranchParams,
@@ -665,6 +668,9 @@ connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): 
   const choices = await built.hostChoices(uri, current);
   return choices && { revision: preview.revision, ...choices };
 }));
+
+connection.onRequest(SHADER_PASSES_REQUEST, ({ projectRoot, shader }: ShaderPassesParams, token): Promise<ShaderPass[] | null> =>
+  whileCurrent(token, (built) => built.shaderPasses(projectRoot, shader)));
 
 connection.onRequest(SET_PREVIEW_REQUEST, async ({ change, revision, document }: SetPreviewParams): Promise<SetPreviewResult> => {
   const refused = (reason: "stale" | "invalid") => ({ applied: false as const, reason, revision: preview.revision });

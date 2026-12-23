@@ -12,7 +12,7 @@ import { withDefines } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
-import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostSource, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, UnityProject } from "../protocol";
+import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostSource, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, ShaderPass, UnityProject } from "../protocol";
 import { environmentForm } from "./environment-form";
 import { PreviewStore, type EnteredPass, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
@@ -230,7 +230,8 @@ export class ProjectAnalyses<T = unknown> {
       const { host } = profile;
       const found = await index.hosts(fileId);
       if (signal.aborted) return null;
-      if (host) hosts.push(host);
+      // Unity compiles no pass that is only assumed to include it.
+      if (host && !host.assumed) hosts.push(host);
       hosts.push(...(found?.candidates ?? []).filter((candidate) => !sameHost(candidate, host)));
     }
     const tokens = new Map([...new Set(hosts.length ? hosts.map(({ shader }) => shader) : [fileId])].map((id): [string, VariantTokens] =>
@@ -288,6 +289,10 @@ export class ProjectAnalyses<T = unknown> {
     const [located] = this.locate(uri);
     const context = located && await this.documentContext(uri, current);
     return context && current() ? located.hosts.choices(context.fileId, context.profile, context.hostSource, current) : null;
+  }
+
+  async shaderPasses(root: string, shader: string): Promise<ShaderPass[]> {
+    return isShaderFile(shader) ? await this.projectAtRoot(root)?.hosts.shaderPasses(shader) ?? [] : [];
   }
 
   /** The open documents a preview change can reach. A shader's profile is also that of the headers it hosts. */

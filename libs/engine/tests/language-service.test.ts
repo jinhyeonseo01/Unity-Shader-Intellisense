@@ -974,6 +974,41 @@ test("language service: a header document is analyzed in the host pass the profi
   assert.deepEqual(await ls.definition(LIB_ID, { line: 2, col: scale.col }, { keywords: [], host: { shader: OTHER_ID, pass: null } }), []);
 });
 
+test("a header is analyzed as if a pass that does not include it did, after what that pass includes", async () => {
+  const HOST_ID = "Assets/Assumed.shader";
+  const NEW_ID = "Assets/New.hlsl";
+  const HOST = [
+    'Shader "Test/Assumed" { SubShader { Pass {', "HLSLPROGRAM", "#pragma shader_feature_local _DETAIL", "#define SCALE 2",
+    '#include "Lib.hlsl" /* what the pass', "reads */",
+    "#if defined(_DETAIL)", '#include "Detail.hlsl"', "#endif",
+    "#define LATE 1", "ENDHLSL", "} } }",
+  ].join("\n");
+  const NEW = ["float Use() { return Base() * SCALE; }", "#if defined(_DETAIL)", "float detail;", "#endif", "float Late() { return LATE; }"].join("\n");
+  const { service: ls } = service();
+  ls.setDocument(LIB_ID, "float Base() { return 1; }", 1);
+  ls.setDocument(HOST_ID, HOST, 1);
+  ls.setDocument(NEW_ID, NEW, 1);
+  const pass = { subShader: 0, pass: 0 };
+  const assumed = { keywords: [], host: { shader: HOST_ID, pass, assumed: true as const } };
+  const base = at(NEW, 1, "Base");
+  assert.deepEqual(await ls.definition(NEW_ID, base, { keywords: [], host: { shader: HOST_ID, pass } }), []);
+  assert.deepEqual(await ls.definition(NEW_ID, base, assumed), [{ fileId: LIB_ID, line: 1, col: 7, length: 4 }]);
+  // The comment after the include is not cut, and the pass's own code comes after the header.
+  const codes = async () => (await ls.fileView(NEW_ID, assumed))?.diagnostics?.map(({ code, line }) => [code, line]);
+  assert.deepEqual(await codes(), [["HLSL_UNRESOLVED", 5]]);
+  assert.deepEqual(await ls.skippedBranchAt(NEW_ID, 3, assumed), { line: 2, condition: "#if defined(_DETAIL)", keywords: ["_DETAIL"] });
+
+  // The shader itself is analyzed without the header.
+  assert.ok(!(await ls.unitFiles(HOST_ID, noProfile))?.files.includes(NEW_ID));
+  assert.equal(await ls.confirmHost(NEW_ID, [{ shader: HOST_ID, pass }], () => [], () => true), null);
+  // An edit of either file reaches the analysis.
+  ls.setDocument(NEW_ID, `\n${NEW}`, 2);
+  const moved = { ...base, line: 2 };
+  assert.deepEqual(await ls.definition(NEW_ID, moved, assumed), [{ fileId: LIB_ID, line: 1, col: 7, length: 4 }]);
+  ls.setDocument(HOST_ID, HOST.replace('#include "Lib.hlsl"', ""), 2);
+  assert.deepEqual(await ls.definition(NEW_ID, moved, assumed), []);
+});
+
 test("the name an entry pragma gives leads to its function", async () => {
   const { service: ls } = service();
   const shader = [

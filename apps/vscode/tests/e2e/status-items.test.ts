@@ -7,9 +7,9 @@ import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import * as vscode from "vscode";
 import type { ShownStatus } from "../../src/status-items";
 import type { ServerStatus } from "@clerin/shader-language-server/protocol";
-import { activateExtension, EXTENSION_ID, featuresHeader, featuresShader, projectFile, writeText } from "./extension";
+import { activateExtension, EXTENSION_ID, featuresHeader, featuresShader, projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
-import { fileOf, openSidebar, passOf, waitForSidebar } from "./sidebar";
+import { changePreview, fileOf, openSidebar, passOf, waitForSidebar } from "./sidebar";
 
 const shown = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
 // The fixture has no Player settings: the platform is the one the editor of
@@ -121,6 +121,47 @@ test("a header is shown in the shader and pass it was entered from, and so is a 
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
     await vscode.workspace.fs.delete(projectFile("Assets", "Entered"), { recursive: true });
+  }
+});
+
+test("a header no pass includes is shown as if the pass picked for it did", async () => {
+  await activateExtension();
+  const file = (name: string) => projectFile("Assets", "Assumed", name);
+  const passes = ["ForwardLit", "ShadowCaster"].map((name) => `Pass { Name "${name}"\nHLSLPROGRAM\n#include "Used.hlsl"\nENDHLSL\n}`);
+  const press = (command: string) => vscode.commands.executeCommand(`workbench.action.${command}`);
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
+  try {
+    await writeText(file("Used.hlsl"), "#define USED 1\n");
+    await writeText(file("New.hlsl"), "float Read() { return USED; }\n");
+    await writeText(file("Host.shader"), `Shader "Test/Assumed" { SubShader { ${passes.join("\n")} } }`);
+    await openSidebar();
+    const { document: { uri } } = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file("New.hlsl")));
+    const problems = async () => vscode.languages.getDiagnostics(uri).length;
+    await waitFor(shown, (status) => status.context?.text === "No host shader", "the header is alone");
+    await waitFor(problems, (count) => count > 0, "a name of the pass is unknown");
+    const host = { shader: "Assets/Assumed/Host.shader", subShader: 0, pass: 0, name: "ForwardLit", assumed: true as const };
+    assert.ok(await changePreview({ kind: "host", projectRoot: workspaceFolder().uri.fsPath, file: "Assets/Assumed/New.hlsl", host }));
+    const status = await waitFor(shown, ({ context }) => context?.text === "Host.shader › ForwardLit (assumed)", "the status bar says what is assumed");
+    assert.match(status.context!.tooltip, /Shader: Assets\/Assumed\/Host\.shader \(assumed to include this file\)/);
+    await waitForSidebar((now) => passOf(now) === "Host.shader › ForwardLit (assumed)" && now.shader.html.includes("Pass, assumed to include this file"), "so does the sidebar");
+    await waitFor(problems, (count) => count === 0, "the pass's names are known");
+
+    // The lists: what is in use is selected in the first and comes first in the second.
+    const picking = vscode.commands.executeCommand("unityShader.pickPass");
+    await settle();
+    await press("acceptSelectedQuickOpenItem");
+    await settle();
+    await press("acceptSelectedQuickOpenItem");
+    await settle();
+    await press("quickOpenSelectNext");
+    await press("acceptSelectedQuickOpenItem");
+    await picking;
+    await waitForSidebar((now) => passOf(now) === "Host.shader › ShadowCaster (assumed)", "the other pass is picked");
+    await changePreview({ kind: "host", projectRoot: workspaceFolder().uri.fsPath, file: "Assets/Assumed/New.hlsl", host: null });
+    await waitFor(shown, ({ context }) => context?.text === "No host shader", "the header is alone again");
+  } finally {
+    await press("closeAllEditors");
+    await vscode.workspace.fs.delete(projectFile("Assets", "Assumed"), { recursive: true });
   }
 });
 

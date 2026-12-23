@@ -18,6 +18,7 @@
 //     value tells dynamic_branch from the others; `use_dxc`, `enable_cbuffer`,
 //     `require` and `instancing_options` add the defines Unity adds for them
 
+import { fileTokens } from "../lexer/lexer";
 import { SourceFile } from "../text/source-file";
 import { UNITY_MEASURED_DEFINES } from "./unity-defines.generated";
 
@@ -301,6 +302,7 @@ export type PassUnitInput = {
   structure?: ShaderDocument;
   subShaderIndex: number;
   passIndex: number;
+  assumedInclude?: string; // a header to analyze as if the pass included it (assumedIncludeOffset)
   platform: UnityPlatformId;
   stage: UnityStage;
   keywords: string[];
@@ -356,12 +358,43 @@ export function standaloneInput({
   };
 }
 
-export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number): Segment[] | null {
+export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number, assumedInclude?: string): Segment[] | null {
   const sub = structure.subShaders[subShaderIndex];
   const pass = sub?.passes[passIndex];
   if (!pass || !pass.program) return null;
   const segments: Segment[] = passBlocks(structure, sub, pass).map((block) => ({ file, start: block.start, end: block.end }));
+  if (assumedInclude !== undefined) {
+    const { start, end } = pass.program;
+    const at = assumedIncludeOffset(file, pass.program);
+    segments.splice(-1, 1, { file, start, end: at },
+      { file: new SourceFile(ASSUMED_INCLUDE_FILE_ID, `#include "${assumedInclude}"\n`) }, { file, start: at, end });
+  }
   return pass.program.language === "cg" ? [{ file: CG_PROLOGUE }, ...segments] : segments;
+}
+
+// Stands for the line a pass would include an assumed header with.
+const ASSUMED_INCLUDE_FILE_ID = "<unity>/AssumedInclude.hlsl";
+
+/**
+ * Where a program would include one more header: after its last include that
+ * no condition holds, so that the header sees what the pass reads before its
+ * own code; without one, at its start.
+ */
+function assumedIncludeOffset(file: SourceFile, { start, end }: ProgramBlock): number {
+  const tokens = fileTokens(file, start, end);
+  let offset = start;
+  let depth = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (tokens[i].kind !== "hash") continue;
+    const directive = tokens[i + 1]?.atLineStart ? "" : tokens[i + 1]?.text ?? "";
+    if (/^if(n?def)?$/.test(directive)) depth += 1;
+    else if (directive === "endif") depth -= 1;
+    else if (depth === 0 && /^include(_with_pragmas)?$/.test(directive)) {
+      // The next line's first token: a comment after the include can span lines.
+      offset = tokens.slice(i + 1).find(({ atLineStart }) => atLineStart)?.start ?? end;
+    }
+  }
+  return offset;
 }
 
 // The program blocks a pass compiles, in order: the Shader's and its
@@ -576,12 +609,12 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
 export function* preprocessUnityPassSteps(input: PassUnitInput, interruptible = true):
   Generator<void, { result: PreprocessResult; facts: PragmaFacts } | null> {
   const structure = input.structure ?? parseShaderLab(input.file);
-  const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex);
+  const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex, input.assumedInclude);
   if (!segments) return null;
   return yield* preprocessUnityProgramSteps({ ...input, segments }, interruptible);
 }
 
-type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex"> & {
+type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex" | "assumedInclude"> & {
   segments: Segment[];
   minimumTarget?: number;
 };

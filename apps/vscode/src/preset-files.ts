@@ -86,7 +86,7 @@ export async function importPresets(client: LanguageClient, preview: Preview, pr
     let target: string | undefined = id;
     let keywords = await keywordsOf(id);
     if (!keywords) {
-      target = await pickShader(client, projectRoot, id, shader);
+      target = await pickShader(client, projectRoot, l10n.t("{0} is not in {1}. Choose the shader its presets are for.", id, projectName(projectRoot)), shader);
       keywords = target === undefined ? null : await keywordsOf(target);
     }
     if (target === undefined || !keywords) return;
@@ -124,10 +124,11 @@ export async function importPresets(client: LanguageClient, preview: Preview, pr
   void window.showInformationMessage(l10n.t("Presets imported: {0}", picked.length));
 }
 
-async function pickShader(client: LanguageClient, projectRoot: string, missing: string, current: string | null): Promise<string | undefined> {
+/** A .shader of the project, `current` first; undefined when the list is dismissed. */
+export async function pickShader(client: LanguageClient, projectRoot: string, title: string, current: string | null): Promise<string | undefined> {
   const lists = await client.sendRequest<ShaderFileList[]>(SHADER_FILES_REQUEST);
   const shaders = (lists.find((list) => list.projectRoot === projectRoot)?.roots ?? [])
     .flatMap(({ id, files }) => files.filter((file) => /\.shader$/i.test(file)).map((file) => `${id}/${file}`));
   const items = [...(current ? [current] : []), ...shaders.filter((id) => id !== current)].map((id) => ({ label: fileName(id), description: id, id }));
-  return (await window.showQuickPick(items, { matchOnDescription: true, title: l10n.t("{0} is not in {1}. Choose the shader its presets are for.", missing, projectName(projectRoot)) }))?.id;
+  return (await window.showQuickPick(items, { matchOnDescription: true, title }))?.id;
 }
