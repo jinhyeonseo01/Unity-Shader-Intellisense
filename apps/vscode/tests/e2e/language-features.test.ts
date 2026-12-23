@@ -61,15 +61,20 @@ test("hover shows the declaration, its comment, where it is and the other overlo
   assert.ok((await hoverText(at(shader, "Grayscale"))).includes("· com.example.shaders"));
 });
 
+const nameOf = ({ label }: vscode.CompletionItem) => (typeof label === "string" ? label : label.label);
+
 test("completion offers the members of the expression's type and the names visible where the cursor is", async () => {
   const { shader } = await openFeatures();
   const completions = async (position: vscode.Position) =>
     (await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", shader.uri, position)).items;
-  const kindOf = (items: vscode.CompletionItem[], label: string) => items.find((item) => item.label === label)?.kind;
+  const kindOf = (items: vscode.CompletionItem[], label: string) => items.find((item) => nameOf(item) === label)?.kind;
 
   const members = await completions(at(shader, "surface.albedo =", 0, "surface.".length));
   assert.equal(kindOf(members, "albedo"), vscode.CompletionItemKind.Field);
   assert.equal(kindOf(members, "alpha"), vscode.CompletionItemKind.Field);
+  // Every row shows its type, not only the selected one.
+  const albedo = members.find((item) => nameOf(item) === "albedo");
+  assert.deepEqual([(albedo?.label as vscode.CompletionItemLabel).description, albedo?.detail], ["float3", undefined]);
 
   const names = await completions(at(shader, "Scale(0.5)"));
   assert.equal(kindOf(names, "Scale"), vscode.CompletionItemKind.Function);
@@ -102,7 +107,7 @@ test("editor requests answer while indexing and reference search reports its loc
     assert.deepEqual(locations, [`${featuresHeader().fsPath}:11`]);
     assert.ok(hovers.some(({ contents }) => contents.some((content) =>
       (typeof content === "string" ? content : content.value).includes("float Scale(float value)"))));
-    assert.ok(completions.items.some(({ label, kind }) => label === "albedo" && kind === vscode.CompletionItemKind.Field));
+    assert.ok(completions.items.some((item) => nameOf(item) === "albedo" && item.kind === vscode.CompletionItemKind.Field));
     const local = await vscode.commands.executeCommand<vscode.Location[]>("vscode.executeReferenceProvider", shader.uri, call);
     assert.ok(where(local).includes(`${shader.uri.fsPath}:${call.line + 1}`));
     await waitFor(shown, ({ search }) => search?.kind === "references" && search.state === "indexing" && search.total === null,
@@ -177,7 +182,7 @@ test("verified include completions and quick fixes use the correct program and c
     const getCompletion = async () => {
       const position = at(document, "ExactAutoIncludeD", 0, "ExactAutoIncludeD".length);
       const { items } = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
-      return items.find((item) => (typeof item.label === "string" ? item.label : item.label.label) === "ExactAutoIncludeDemo") ?? null;
+      return items.find((item) => nameOf(item) === "ExactAutoIncludeDemo") ?? null;
     };
     const completion = await waitFor(getCompletion, (item) => !!item?.additionalTextEdits?.length, "the project offers an include edit");
     assert.equal(completion?.additionalTextEdits?.[0].newText.trim(), include);
@@ -345,7 +350,7 @@ test("inactive code offers hover, completion, signatures and definitions in a cu
   assert.match(markdown, /float DotNormal\(float value\)/);
   assert.match(markdown, /`\+_NORMALMAP`/);
   const completion = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
-  assert.ok(completion.items.some((item) => item.label === "DotNormal"));
+  assert.ok(completion.items.some((item) => nameOf(item) === "DotNormal"));
   const signature = await vscode.commands.executeCommand<vscode.SignatureHelp>(
     "vscode.executeSignatureHelpProvider", uri, at(shader, "DotNormal(1)", 0, "DotNormal(".length), "(",
   );

@@ -570,7 +570,7 @@ connection.onCompletion(({ textDocument, position, context: request }, token) =>
   const context = await built.documentContext(textDocument.uri, current);
   const linePrefix = documents.get(textDocument.uri)?.getText({ start: { line: position.line, character: 0 }, end: position }) ?? "";
   return context && current() ? projectCompletion(built, context, position, linePrefix, current, signal, request?.triggerCharacter,
-    capabilities.textDocument?.completion?.completionItem?.snippetSupport) : { items: [], isIncomplete: false };
+    capabilities.textDocument?.completion?.completionItem) : { items: [], isIncomplete: false };
 }));
 connection.onCodeAction(({ textDocument, context: request }, token) => answerSearch(token, async (built, signal, current) => {
   if (!capabilities.workspace?.workspaceEdit?.documentChanges || (request.only && !request.only.includes(CodeActionKind.QuickFix))) return [];

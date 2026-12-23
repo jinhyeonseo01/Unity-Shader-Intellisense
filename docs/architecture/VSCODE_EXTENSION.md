@@ -343,7 +343,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 | `textDocument/references` | 커서의 선언으로 바인딩된 참조. 작업 스레드가 최신 색인의 include 경로와 키워드 조합을 확인한다. 색인이 준비되지 않으면 현재 단위에서 확인한 위치를 반환한다 |
 | `workspace/symbol` | 준비된 프로젝트의 기본 프로필에서 최상위 선언과 매크로 이름을 검색한다. 이름과 원문 위치를 반환한다 |
 | `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름과 버전, 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
-| `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2) |
+| `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. `labelDetails`를 지원하는 클라이언트에는 자료형을 줄 오른쪽에(`description`), 함수의 매개변수를 이름 옆에(`detail`) 두어 고르지 않은 줄에도 보이게 한다. 이때 항목의 `detail`은 줄에서 잘릴 수 있는 함수 시그니처와, 자료형이 없는 매크로에만 남긴다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2) |
 | `textDocument/codeAction` | 엔진 진단이 가진 수정(`fixes`)을 지금 문서의 분석에서 다시 찾아 준다(`quick-fixes.ts`). `HLSL_NOT_INCLUDED`는 진입 헤더를 다시 검증한다. 편집에는 문서 버전을 붙인다. 다른 키워드로 찾은 진단에는 수정이 없다 |
 | `textDocument/foldingRange` | ShaderLab CST의 닫힌 블록, 원본 HLSL의 조건부 분기, 파싱한 함수 범위. |
 | `textDocument/prepareRename`, `textDocument/rename` | 지역 이름은 현장 분석에서 확인하고 최상위 HLSL 이름은 최신 프로젝트 색인으로 파일과 키워드 조합을 확인한다. 가상 편집으로 기존 바인딩을 대조하고, 범위가 불완전하거나 읽기 전용 파일·이름 충돌·입력 변경이 있으면 편집하지 않고 이유를 오류로 알린다. 확인할 조합은 아래. 열린 파일은 문서 버전을 붙이고 닫힌 파일은 반환 직전 원문을 확인한다. 머티리얼 속성은 아래 |
