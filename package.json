@@ -58,6 +58,7 @@
     "verify": "node tools/verify.mjs",
     "verify:vscode": "node tools/verify-vscode.mjs",
     "shots:help": "node tools/capture-help-screenshots.mjs",
+    "shots:vscode": "node apps/vscode/scripts/capture-images.mjs",
     "shots:og": "node tools/capture-og-card.mjs"
   },
   "devDependencies": {

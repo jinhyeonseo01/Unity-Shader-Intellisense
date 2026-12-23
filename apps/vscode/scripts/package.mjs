@@ -76,6 +76,15 @@ for (const locale of LOCALES) {
   }
 }
 
+// The READMEs give the address of the Unity package that goes with this version (src/unity-package.ts).
+const packageUrl = `${manifest.repository.url}?path=/unity-bridge#vscode-v${manifest.version}`;
+const readmes = ["README.md", "../../README.md", ...["ko", "ja", "zh-CN"].map((locale) => `../../docs/readme/README.${locale}.md`)];
+const outdated = readmes.filter((file) => !readFileSync(path.join(appDir, file), "utf8").split(/\s+/).includes(packageUrl));
+if (outdated.length > 0) {
+  console.error(`[package] ${outdated.join(", ")}: the address of the Unity package is not ${packageUrl}`);
+  process.exit(1);
+}
+
 // The license is the repository's; vsce takes it only from the extension's folder.
 copyFileSync(path.join(appDir, "../../LICENSE"), path.join(appDir, "LICENSE"));
 

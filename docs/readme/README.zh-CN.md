@@ -1,123 +1,149 @@
-<div align="center">
+<img src="../../apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity：在 Visual Studio Code 中编写 ShaderLab、HLSL 和 Cg" width="100%" />
 
-<a href="https://uslearn.clerindev.com/zh-cn/">
-  <img src="../../apps/site/public/images/og-card.jpg" alt="Unity Shader Web IDE：在浏览器中按编译器的视角阅读 Unity 着色器源码" width="820" />
-</a>
+[English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文**
 
-<h1>Unity Shader IntelliSense</h1>
+把 [ShaderlabVSCode](https://assetstore.unity.com/packages/tools/utilities/shaderlabvscode-94653) 的便利带入下一代，把 [Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) 的着色器预处理再推进一步，全部装进一个扩展。而且免费、开源。
 
-<p><b>按编译器的视角阅读和编写 Unity 着色器。</b><br />
-跨 URP 与 Core 跳转到定义，显示当前关键字会编译哪些 <code>#if</code> 块，追踪每一条 <code>#include</code>。<br />
-在浏览器中用 <b>Unity Shader Web IDE</b>，在自己的项目中用 <b>VS Code 扩展</b>。</p>
+**着色器真正的代码，要到预处理之后才会显现。** Shader IntelliSense for Unity 会完全按照 Unity 的编译方式展开 `#include`、`#if` 和宏。打开一个关键字，它启用的代码立刻变亮；把鼠标放在宏上，就能看到它实际变成什么；整个 Pass 的预处理结果就在源码旁边，逐行对应。
 
-<p>
-  <a href="https://uslearn.clerindev.com/zh-cn/"><b>打开 Web IDE</b></a> ·
-  <a href="#vs-code-扩展"><b>安装到 VS Code</b></a> ·
-  <a href="https://uslearn.clerindev.com/zh-cn/ide/docs/">使用指南</a> ·
-  <a href="https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml">报告缺陷</a>
-</p>
+它了解你项目的 Unity 版本、包、URP 资产和材质，一个 Pass、一个关键字的差别都不会放过。
 
-<!-- 🚧 扩展发布时：把 "in development" 徽章换成 VS Code Marketplace 的版本、安装量徽章和 Open VSX 的下载量徽章。 -->
-<p>
-  <a href="https://uslearn.clerindev.com/zh-cn/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fuslearn.clerindev.com&label=uslearn.clerindev.com" /></a>
-  <img alt="VS Code extension: in development" src="https://img.shields.io/badge/VS%20Code%20extension-in%20development-lightgrey" />
-  <img alt="Unity 6000.7" src="https://img.shields.io/badge/Unity-6000.7.1f1-000000?logo=unity&logoColor=white" />
-  <img alt="URP and Core 17.7.0" src="https://img.shields.io/badge/URP%20%C2%B7%20Core-17.7.0-2f6fb0" />
-  <img alt="10 languages" src="https://img.shields.io/badge/UI-10%20languages-6f42c1" />
-  <a href="../../LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue" /></a>
-</p>
-
-<p>
-  <a href="../../README.md">English</a> ·
-  <a href="README.ko.md">한국어</a> ·
-  <a href="README.ja.md">日本語</a> ·
-  <b>简体中文</b>
-</p>
-
-</div>
-
----
-
-URP 的着色器代码分散在数百个头文件中。`Lit.shader` 的一个 Pass 就会引入几十个文件，大部分 API 被宏包裹，而 `#pragma multi_compile` 关键字决定了哪些 `#if` 块存在。在普通文本编辑器里，只能靠 grep 找定义，靠猜测判断哪个分支会被编译，错误要等 Unity 编译时才知道。
-
-Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：一次一个着色器 Pass，带上真实渲染设置的关键字和平台 define。同一个引擎驱动两个工具。
-
-| | 🌐 Unity Shader Web IDE | 🧩 Shader IntelliSense for Unity |
-|---|---|---|
-| **用途** | 阅读和学习 Unity 的着色器源码 | 在自己的 Unity 项目中编写着色器 |
-| **在哪里** | 浏览器，无需安装 | VS Code（Marketplace、Open VSX） |
-| **Unity 版本** | 最新：Unity 6000.7，URP 与 Core 17.7.0 | 项目使用的版本（6000.7 起） |
-| **关键字** | 自己选择：材质预设、渲染环境 | 从项目中读取，并可在其上预览 |
-| **获取** | [uslearn.clerindev.com](https://uslearn.clerindev.com/zh-cn/) | [安装](#安装) 🚧 *尚未发布* |
-
-## 亮点
-
-- 🎯 **像 Unity 一样编译**：每个着色器 Pass 是一个分析单元，平台、阶段和目标 define 是在 Unity 中实测的值。变淡的块就是不会被编译的块。
-- 🔑 **理解关键字**：打开一个材质预设、一项 URP 设置或一个关键字，被编译的代码也随之改变。
-- 🧭 **随处跳转到定义**：穿过宏和 `#include`，从你的 Pass 一直到 Core 内部。
-- 🕸️ **追踪每一条 include**：一张回答"这个头文件为什么会被引入？"的图谱。
-- 🩺 **输入时就发现错误**：Unity 编译器会报告的 HLSL 错误，以及 `Vector3` → `float3` 这类 C# 习惯的修正。
-- ✅ **与 Unity 对照**：预处理结果会与 Unity 预处理器的实际输出进行比对检查。
+[网页版](https://uslearn.clerindev.com/zh-cn/) · [讨论](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [报告缺陷](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
 ## 快速开始
 
-**在浏览器中**，无需安装：
+> [!NOTE]
+> 🚧 首个版本正在准备中。Marketplace 和 Open VSX 的链接会随发布提供，Unity 包的 URL 也从那时起可用；在此之前可以[从本仓库构建](#开发)。
 
-1. 打开 [uslearn.clerindev.com](https://uslearn.clerindev.com/zh-cn/)，在 **Files** 中选择一个着色器。
-2. 悬停在函数上阅读它，按 `F12` 跳转到定义。
-3. 打开 **Analyzer** 并打开关键字，`#if` 块会随之变化。
+### 1. 安装扩展
 
-**在 VS Code 中**：
+**从 Visual Studio Code Marketplace 安装 →** 🚧 *链接*
 
-1. 安装 **Shader IntelliSense for Unity** 🚧 *Marketplace 和 Open VSX 链接在发布时提供*。
-2. 打开你的 Unity 项目文件夹（包含 `Assets/` 和 `Packages/` 的文件夹）。
-3. 打开一个 `.shader` 或 `.hlsl` 文件。状态栏会显示 Unity 版本和正在分析的 Pass。
+VSCodium、Cursor 等其他版本请使用 Open VSX 🚧 *链接*。在终端中：`code --install-extension clerin.shader-intellisense-for-unity`。
 
-## Web IDE
+### 2. 打开 Unity 项目
 
-能点着读的 Unity 着色器源码更容易学。[Web IDE](https://uslearn.clerindev.com/zh-cn/) 预先索引了 URP、Core 和 Built-in 源码中的所有符号，其余部分在你的浏览器中分析。
+在 VS Code 中选择 **文件 > 打开文件夹**，打开包含 `Assets/` 和 `Packages/` 的文件夹。不需要任何设置。状态栏显示**着色器索引已就绪**后，打开着色器即可使用。
 
-### 像桌面 IDE 一样导航
+### 3. 安装 Unity 包（可选）
 
-将鼠标悬停在函数、结构体、宏或变量上，可以看到签名、声明上方的注释，以及定义所在的文件和行。`F12`（或 `Ctrl`+单击）可以跳转到定义，即使它在另一个包里；`Alt+←` 返回。大纲列出文件中所有的函数、结构体和宏。
+它会连接正在运行的 Unity 编辑器：在 Unity 中双击着色器会用 VS Code 打开，选中的材质和 Unity 编译器的错误也会显示在 VS Code 中。其他功能不装这个包也都能用。
 
-<img src="../../apps/site/public/images/ide-help/editor-hover.webp" alt="悬停在函数上会显示签名和定义位置" width="720" />
+1. 在 Unity 中打开 **Window > Package Manager**，选择 **+ > Install package from git URL**。
+2. 粘贴下面的 URL 并安装：
 
-### 只突出关键字会编译的代码
+   ```text
+   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-v1.0.0
+   ```
 
-着色器在每种关键字组合下的编译结果都不同。选择一个材质预设，或逐个打开关键字，不会被编译的 `#if` 块就会变淡。`.hlsl` 头文件在包含它的着色器 Pass 中分析（`LitForwardPass.hlsl` → `Lit.shader` 的 ForwardLit Pass），因此头文件的关键字也是正确的。
+## 系统要求
 
-**渲染环境**的用法与 URP Asset 检视面板相同：选择平台（D3D11、Vulkan、Metal…）、渲染路径（Forward、Forward+、Deferred）以及阴影级联、SSAO、贴花等设置，IDE 就会打开 Unity 会打开的关键字和 define。
+- VS Code 1.91 及以上
+- Unity 6000.7 及以上，Unity 包也一样。更早的项目也能打开，但会按 Unity 6000.7 分析
 
-<img src="../../apps/site/public/images/ide-help/inactive-code.webp" alt="当前关键字不会编译的 #if 块被弱化显示" width="720" />
+## 功能
 
-### 追踪每一条 include
+> [!TIP]
+> 下面的图片把**着色器**面板放在了右侧。把侧边栏中该面板的标题拖到辅助侧边栏（`Ctrl+Alt+B`），它就会一直在代码旁边。
 
-**图谱**把一个文件放在中间：右边是它包含的文件，左边是包含它的文件，每一步一列。切换到**整体结构**视图可以排布着色器能到达的所有文件，也可以只看某一个 Pass。还可以右键单击文件并选择**显示到此文件的路径**。
+### 自动补全
 
-<img src="../../apps/site/public/images/ide-help/graph.webp" alt="以 Lit.shader 为中心的 include 图谱" width="720" />
+为 URP、Core 和你自己头文件中的所有函数、宏和类型提供建议，尚未 include 的也包括在内：选中后会自动加入所需的 `#include`。成员和 swizzle、语义、`#pragma` 指令、ShaderLab 命令，以及 C# 字符串中的属性名和关键字名同样可以补全。
 
-### 搜索约 12,000 个符号
+<img src="../../apps/vscode/images/completion.webp" alt="补全 SampleSceneDepth 时提示会加入 DeclareDepthTexture.hlsl" width="100%" />
 
-**索引**可以搜索 URP、Core 和 Built-in 包中的函数、宏、变量、结构体、常量缓冲区和字段，并按种类、包和文件类型筛选。单击结果会打开对应的行，重要符号还有带说明的专属页面。
+### 悬停预览
 
-<img src="../../apps/site/public/images/ide-help/index.webp" alt="符号搜索结果" width="720" />
+把鼠标放在名称上，即可看到签名、说明和声明位置。对于宏，还能看到它在这个 Pass 中实际变成什么。
 
-### 在工作区中编写自己的着色器
+<img src="../../apps/vscode/images/macro.webp" alt="SAMPLE_TEXTURE2D 的悬停：说明以及它展开成的 SampleBias 调用" width="100%" />
 
-**工作区**是浏览器中的虚拟 `Assets/` 文件夹。包含 URP 头文件后，悬停、跳转到定义和关键字分析都照常工作，输入时还有补全和参数提示。Unity 编译器会拒绝的代码会被加上下划线，`Vector3`、`Mathf.Lerp` 这类 C# 习惯可以一键改成 HLSL 写法。可以同时保留多个工作区，从 URP Unlit 模板开始，或把包中的着色器复制进来，并以 ZIP 导入或导出全部内容。文件只保存在你的浏览器中（IndexedDB），不会上传到任何地方。
+### 关键字预览
 
-<img src="../../apps/site/public/images/ide-help/workspaces.webp" alt="在工作区中编辑着色器" width="720" />
+可以在面板中、`#pragma` 行尾，或在它启用的 `#if` 处打开关键字。变暗的代码、悬停、补全和错误都会随之改变。关键字从你的 URP 资产、质量级别和材质的状态开始，预览绝不会修改项目。
 
-### 其他
+<img src="../../apps/vscode/images/keywords.webp" alt="#pragma 行末显示的关键字状态，以及开启被跳过的 #if 分支的开关" width="100%" />
 
-- 🔗 **分享代码位置**：*复制链接*会复制包含文件和行的地址；*复制嵌入代码*会复制只显示所选行的 `<iframe>` 代码。
-- 🌍 **10 种语言**：English、한국어、日本語、简体中文、繁體中文、Русский、Français、Español、Português (Brasil)、Deutsch。
-- 📱 **手机也能用**：布局会适应窄屏。
-- ⚡ **无需登录或安装**：分析器运行在 Web Worker 中，编辑器不会卡顿。
+### 预处理结果
+
+把所有 `#include`、`#if` 和宏展开后，在源码旁边打开编译器读到的整个 Pass，并与源码逐行对应。可以比较两个 Pass 或两组关键字。
+
+<img src="../../apps/vscode/images/preprocessed.webp" alt="左边是 Crystal.shader，右边是预处理后的 ForwardLit Pass" width="100%" />
+
+### 变体检查
+
+找出屏幕上看不到的错误。保存时会检查你的材质所用的关键字组合，以及逐个切换关键字的抽样，只在某个组合中出现的错误会连同该组合一起报告。变体报告列出检查过的组合，以及每个 Pass 编译的变体数量。
+
+<img src="../../apps/vscode/images/variants.webp" alt="变体报告：开启 _ADDITIONAL_LIGHTS 后有一个函数没有声明" width="100%" />
+
+### 错误检查
+
+标出错误和潜在缺陷：未知的名称、没有重载能接受的调用、被悄悄截断的向量、与 HLSL 变量不匹配的属性。`Vector3`、`Mathf.Lerp` 这类 C# 习惯可以用快速修复改正。
+
+<img src="../../apps/vscode/images/diagnostics.webp" alt="提示 Mathf.Lerp 是 C# 写法、HLSL 写作 lerp 的诊断及其快速修复" width="100%" />
+
+### 代码导航
+
+转到定义、查找引用、重命名和调用层次结构可以穿过宏，一直进入 URP 和 Core。`UsePass`、`Fallback` 和 C# 的 `Shader.Find` 字符串也能跳转到对应的着色器。
+
+### Include 图
+
+查看某个头文件为什么会被引入，可以针对一个 Pass 或整个项目。
+
+<img src="../../apps/vscode/images/graph.webp" alt="以 RealtimeLights.hlsl 为中心的 include 图" width="100%" />
+
+### 符号浏览器
+
+在项目及其包中搜索名称和说明，查看所有定义、重载和引用。
+
+<img src="../../apps/vscode/images/symbols.webp" alt="符号浏览器显示 GetMainLight 的 13 个定义" width="100%" />
+
+### 着色器模板
+
+从 18 种可直接编译的文件开始：URP、用 Cg 编写的内置管线、光线追踪、计算着色器和 include 文件。
+
+<img src="../../apps/vscode/images/new-shader.webp" alt="新建着色器：内置管线、光线追踪和计算模板" width="100%" />
+
+### 仪表板
+
+项目状态、按主题整理的 Unity 主要着色器、图、符号和设置都在一个标签页中。在侧边栏顶部的**仪表板**中可以打开它，或直接打开其中某一页。
+
+<img src="../../apps/vscode/images/dashboard.webp" alt="项目的仪表板" width="100%" />
+
+### 连接 Unity
+
+以上功能都不需要运行 Unity。一个可选的、仅用于编辑器的包会补充只有运行中的编辑器才知道的内容：选中的材质、尚未保存的设置，以及 Unity 着色器编译器的错误。安装方法见[快速开始](#快速开始)。
+
+## 如果你用过 ShaderlabVSCode 或 Rider
+
+| 你熟悉的功能 | 在这里 |
+|---|---|
+| ShaderLab 和 HLSL 的补全与悬停 | 答案来自对 Pass 的分析：按参数类型选择重载，按真实类型列出成员，名称来自项目真正使用的包 |
+| 转到定义 | 可以穿过宏，也可以从 `UsePass`、`Fallback` 和 C# 的 `Shader.Find` 字符串跳转 |
+| 选择用哪个着色器来读头文件 | 任何着色器的任何 Pass 都可以作为 `.hlsl` 文件的上下文，即使它还没有 include 该文件 |
+| 开启关键字 | 从项目的 URP 设置和材质开始。预览不会改动项目，并且可以保存、分享和重置 |
+| 未激活代码变灰 | 每个被跳过的分支都会说明由哪些关键字开启，在其中仍然可以悬停、补全和转到定义 |
+| 预处理后的代码 | 宏的展开在悬停中显示，整个 Pass 的结果与源码逐行对应 |
+| （以前没有） | 只在其他关键字组合中出现的错误，会连同那个组合一起报告 |
+
+## 网页版
+
+**[uslearn.clerindev.com](https://uslearn.clerindev.com/zh-cn/)** 在浏览器中运行同一个引擎，对象是 Unity 6000.7 的着色器源码（URP 和 Core 17.7.0、内置 CGIncludes）。无需安装，也无需登录。适合阅读和学习 Unity 的着色器、在可编辑的工作区里做试验，或把某一行代码发给别人。
+
+<img src="../../apps/vscode/images/web.webp" alt="网页版：LitForwardPass.hlsl 中的悬停，旁边是 Pass 和渲染环境" width="100%" />
+
+| | 🧩 VS Code 扩展 | 🌐 网页版 |
+|---|---|---|
+| **用途** | 在自己的项目中编写着色器 | 阅读和学习 Unity 的着色器源码 |
+| **Unity 版本** | 项目所用的版本，6000.7 及以上 | 最新：Unity 6000.7.1f1 |
+| **关键字** | 从项目读取，并在其上预览 | 自己选择：材质预设、渲染环境 |
+| **你的文件** | 留在你的磁盘上 | 浏览器中的工作区，需要时可导出 ZIP |
+| **仅此处有** | 变体检查、预处理结果、材质、C# 字符串、连接 Unity | 代码位置的链接和嵌入、支持手机 |
+
+两者是相通的：点击扩展仪表板上的**网页版**，会在网站上打开你正在看的页面（图、符号，或你正在阅读的 Unity 文件）。你自己文件的名称绝不会出现在地址里。
 
 <details>
-<summary><b>Web IDE 中的着色器源码</b></summary>
+<summary><b>网页版中的着色器源码</b></summary>
 
 <br />
 
@@ -132,154 +158,154 @@ Unity Shader IntelliSense 按 Unity 编译着色器的方式来分析它们：�
 
 </details>
 
-<details>
-<summary><b>快捷键</b></summary>
+## 扩展命令
 
-<br />
+所有命令都在命令面板的 **Unity Shader** 下。在 macOS 上用 `Cmd` 代替 `Ctrl`。
 
-| 按键 | 操作 |
-|---|---|
-| `F12`、`Ctrl(Cmd)`+单击、`Ctrl(Cmd)+Enter` | 跳转到定义 |
-| `Alt+←` / `Alt+→` | 后退 / 前进 |
-| `/`、`Ctrl(Cmd)+P` | 搜索文件 |
-| `Ctrl(Cmd)+Space` | 补全 |
-| `F1`、`Ctrl(Cmd)+Shift+P` | 命令列表 |
+### `打开仪表板`
 
-全部快捷键和各页面的用法见[使用指南](https://uslearn.clerindev.com/zh-cn/ide/docs/)。
+项目状态、图、符号和设置。
 
-</details>
+### `新建着色器...`
 
-<details>
-<summary><b>Web IDE 的局限</b></summary>
+用模板新建文件。
 
-<br />
+### `选择宿主 Pass...`
 
-- 不显示也不分析 Shader Graph（`.shadergraph`）文件。ShaderLab 块（`Properties`、渲染状态）只做语法着色，不做类型检查。
-- 补全、参数提示和问题提示在工作区中可用；包中的文件是只读的。
-- 同时打开多个关键字时，当前文件*之外*的引用是近似结果。编辑器在当前文件中的着色是精确的。
+用来分析文件的着色器和 Pass。
 
-</details>
+### `预览关键字...` (`Ctrl+K K`)
 
-## VS Code 扩展
+开启或关闭关键字。
 
-> [!NOTE]
-> 扩展尚未发布。本节按照 [`apps/vscode/docs/`](../../apps/vscode/docs/README.md)（韩语）中的计划介绍它的首个版本。🚧 标记的是发布时再填写的内容：链接、ID、版本和截图。
+### `预览平台...`、`预览质量级别...`、`选择材质...`
 
-着色器是否正确，取决于你项目的 Unity 版本、包和设置。**Shader IntelliSense for Unity** 从你打开的项目中读取这三者，并在你编写时提供帮助：自动添加 include 的补全、也会检查其他变体的诊断，以及跟随材质的关键字。
+在该条件下查看着色器。
 
-🚧 *截图：带有悬停、变淡代码和状态栏上下文的着色器。*
+### `重置预览...` (`Ctrl+K Backspace`)
 
-### 安装
+回到项目本来的状态。
 
-1. 从 VS Code Marketplace 🚧 *链接* 安装 **Shader IntelliSense for Unity**；VSCodium、Cursor 等 VS Code 衍生版可从 Open VSX 🚧 *链接* 安装。也可以在终端中运行 `code --install-extension clerin.shader-intellisense-for-unity` 🚧 *ID 为暂定名*。
-2. 打开你的 Unity 项目文件夹。
-3. 打开任意 `.shader`、`.hlsl`、`.cginc` 或 `.compute` 文件。
+### `将关键字保存为预设...`、`导出保存的关键字...`、`导入保存的关键字...`
 
-扩展会找到项目的 Unity 版本和为它安装的编辑器，并读取 `Packages/packages-lock.json` 来找到项目使用的包文件。它不复制也不打包任何东西，只读取你电脑上已有的文件。如果找不到编辑器，请设置 `unityShader.editorPath`。
+保留预览，或交给别人。
 
-环境要求：VS Code 🚧 *最低版本*，以及受支持的 Unity 版本（见下方*支持的 Unity 版本*）。
+### `打开预处理结果`
 
-### 你的项目，你的变体
+预处理后的 Pass，显示在源码旁边。
 
-状态栏显示项目（Unity 与 URP 版本）和上下文（宿主着色器 › Pass · 平台 · 质量等级）。在该上下文中不会被编译的代码会变淡，悬停时会告诉你哪些关键字能打开它。即使在变淡的块中，补全和悬停也会以能编译该块的设置继续工作。
+### `显示变体报告`
 
-- **关键字视图**：从项目设置开始；勾选关键字即可预览，不会改动项目。
-- **保存时也检查其他变体**：检查材质使用的关键字组合，以及逐个关键字的抽样；只在其中出现的错误会连同条件一起报告："仅在 `_NORMALMAP` 时"。
+检查过的组合和变体数量。
 
-### 边输入边补全
+### `显示 include 图谱`、`打开符号浏览器`、`查找符号`
 
-成员（`light.`）、类型、语义、`#pragma`、include 路径、ShaderLab 块和代码片段。
+浏览项目及其包。
 
-- **include 之前就能补全**：URP 与 Core 的全部函数在 include 之前就会出现在候选中；选中后会在合适的位置添加通常应包含的头文件（是 `Lighting.hlsl`，而不是恰好声明它的文件）。
-- **被关键字关闭的符号**：已经 include 但被编译排除的符号，会标注"仅在 `_ADDITIONAL_LIGHTS` 时"，而不是再添加 include。
+### `切换未激活代码变暗显示`
 
-🚧 *动画：补全 `GetMainLight` 时添加 `#include "…/Lighting.hlsl"`。*
+是否让不编译的代码变暗。
 
-### 诊断与快速修复
+### `连接 Unity`
 
-- **HLSL**：未知类型、分量数不对的构造函数、没有匹配重载的调用、类型不支持的分量重组（swizzle）、被悄悄截断的向量。
-- **Unity 开发者的习惯**：`Vector3` → `float3`、`Mathf.Lerp` → `lerp`、`Time.time` → `_Time.y`，都附带快速修复。
+可选 Unity 包的 URL 和安装方法。
 
-### 导航、阅读与查看
+## 扩展设置
 
-- **导航**：跨包跳转到定义、查找引用、重命名、调用层次结构、大纲，以及用 `Ctrl+T` 查找任意符号。
-- **更丰富的悬停**：签名、注释、重要符号的说明，以及宏在当前设置下的展开结果。内嵌提示会显示 `real3` 背后的实际类型，以及每个 `#endif` 结束的条件。
-- **ShaderLab 与材质**：从 `UsePass` 和 `Fallback` 跳转到它们指向的着色器，查看使用某个着色器的材质。
-- **Unity Shader 侧边栏**：上下文、关键字和渲染环境。
+重要的设置都在仪表板的**设置**页面。
 
-🚧 *截图：侧边栏。*
+### `unityShader.editorPath`
 
-### 浏览与连接 Unity
+Unity 编辑器的安装文件夹。**默认值：自动查找**
 
-- **浏览**：变体报告（每个 Pass 会编译多少个变体，以及产生它们的关键字组）、ShaderLab 属性与 HLSL 变量的对照检查、C# 字符串中的关键字名和属性名、用于非 Unity 项目文件夹的独立模式、只列出项目和包中着色器文件的文件视图、include 图谱、连说明也能搜索的符号浏览器，以及 Pass 的预处理结果。
-- **连接**：Unity 桥接（一个可选的编辑器包，发送只有 Unity 编辑器知道的信息：运行时设置的全局关键字、所选的材质、真实的编译错误）、与团队共享的预设，以及发布到 npm、供 Neovim、Zed、Helix 等 LSP 编辑器使用的语言服务器。
+### `unityShader.platform`
 
-<details>
-<summary><b>支持的 Unity 版本</b></summary>
+读取着色器时使用的图形 API 和构建目标。**默认值：`auto`**
 
-<br />
+### `unityShader.preview.scope`
 
-Unity 6000.7 及更高版本。新的 Unity 版本发布后，会实测并加入：Unity 注入的 define，以及渲染环境读取的 URP 设置。
+环境预览只用于一个着色器，还是用于整个项目。**默认值：`shader`**
 
-不支持早于 6000.7 的版本。这些项目可以打开，但会按 Unity 6000.7 分析。
+### `unityShader.completion.autoInclude`
 
-</details>
+提供尚未 include 的名称，并加入 include。**默认值：`true`**
 
-<details>
-<summary><b>设置</b> 🚧 <i>暂定名称</i></summary>
+### `unityShader.diagnostics.variants`
 
-<br />
+何时检查其他关键字组合：`onSave`、`background` 或 `off`。**默认值：`onSave`**
 
-| 设置 | 默认值 | 作用 |
-|---|---|---|
-| `unityShader.editorPath` | 自动查找 | Unity 编辑器的安装位置 |
-| `unityShader.platform` | `auto` | 分析着色器所用的图形 API 与构建目标；`auto` 为 Unity 编辑器绘制所用的 API |
-| `unityShader.inactiveCode.opacity` | `0.5` | 非活动代码的弱化程度 |
-| `unityShader.diagnostics.variants` | `onSave` | 检查其他变体：`off`、`onSave` 或 `background` |
-| `unityShader.diagnostics.unresolved` | `warning` | 找不到声明的名称的严重级别 |
-| `unityShader.completion.autoInclude` | `true` | 在候选中显示尚未 include 的符号，并添加 include |
-| `unityShader.preview.scope` | `shader` | 关键字预览按着色器文件生效，或对整个项目生效 |
-| `unityShader.index.enabled` | `true` | 项目索引（包和 `Assets/`） |
+### `unityShader.diagnostics.unresolved`
 
-</details>
+如何报告没有声明的名称。**默认值：`warning`**
 
-<details>
-<summary><b>命令</b> 🚧 <i>暂定名称</i></summary>
+### `unityShader.inactiveCode.enabled`
 
-<br />
+让未激活代码变暗。**默认值：`true`**
 
-| 命令 | 作用 |
-|---|---|
-| Unity Shader: Select Pass | 选择分析头文件时所用的宿主着色器和 Pass |
+### `unityShader.inactiveCode.opacity`
 
-</details>
+未激活代码的可见程度。**默认值：`0.5`**
 
-<details>
-<summary><b>扩展的局限</b></summary>
+### `unityShader.inactiveCode.background`
 
-<br />
+改用背景色标记未激活代码。**默认值：`false`**
 
-- Shader Graph：只分析用 **View Generated Shader** 打开的生成着色器（Unity 会把它写到 `Temp/`）。
-- HDRP 文件支持定义、悬停和补全，但没有渲染环境模型。
+### `unityShader.inlayHints.keywords`
+
+在 `#pragma` 行末显示当前开启的关键字。**默认值：`true`**
+
+### `unityShader.inlayHints.inactiveBranches`
+
+开启被跳过分支的关键字。**默认值：`project`**
+
+### `unityShader.inlayHints.endif`
+
+较远的 `#endif` 所结束的条件。**默认值：`true`**
+
+### `unityShader.inlayHints.macroTypes`
+
+`real3` 之类的宏所代表的类型。**默认值：`false`**
+
+### `unityShader.csharp.enabled`
+
+C# 字符串中的着色器、关键字和属性名称。**默认值：`true`**
+
+### `unityShader.unifiedRayTracingBackend`
+
+`.urtshader` 文件的读取方式：`compute` 或 `hardware`。**默认值：`compute`**
+
+### `unityShader.standalone.unityVersion`
+
+不是 Unity 项目的文件夹所用的 Unity 版本。**默认值：`auto`**
+
+### `unityShader.index.enabled`
+
+在后台为项目建立索引。**默认值：`true`**
+
+### `unityShader.analysis.cacheLimit`
+
+保留分析结果的内存，每个项目的 MiB 数。**默认值：`384`**
+
+## 故障排查
+
+如果有什么不对，可以检查以下几点：
+
+- 打开仪表板。**主页**会列出项目中缺少的内容（编辑器、包、渲染管线、索引）以及修复方法。
+- 如果找不到 Unity 编辑器，请把 [`unityShader.editorPath`](#unityshadereditorpath) 设为其安装文件夹。
+- 如果提示 URP 或 Core 的名称未知，请用 Unity 打开一次项目，这样 `Library/PackageCache` 中才会有包。
+- 如果 `.hlsl` 文件中的名称未知，它可能不是在你预期的 Pass 中读取的。用 **Unity Shader: 选择宿主 Pass...** 选择。
+- 如果某段代码变暗，但在你的项目中会编译，请在**着色器**面板中检查 Pass 和关键字，并重置预览。
+- 如果悬停或建议出现两次，说明另一个着色器扩展也在响应。请在此工作区中禁用它。
+- 仍然不对？仪表板的**设置**页可以打开日志和分析状态。请附上文件、行号和关键字[提交 issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)。
+
+## 限制
+
+- Shader Graph：只分析用 **View Generated Shader** 打开的生成着色器。
+- HDRP 文件支持转到定义、悬停和补全，但没有渲染环境。
+- 不展开表面着色器。
 - 没有 HLSL 格式化工具。
-- 诊断消息提供英语、韩语和简体中文；其他显示语言下以英语显示。
-
-</details>
-
-## 工作原理
-
-```mermaid
-flowchart LR
-  P["Unity 包<br/>(Packages/)"] --> G["索引生成器<br/>(tools/)"]
-  G --> W["🌐 Web IDE"]
-  E["分析引擎<br/>(libs/engine)"] --> G
-  E --> K["分析 Worker<br/>(浏览器)"] --> W
-  E --> S["语言服务器<br/>(libs/language-server)"]
-  U["你的 Unity 项目<br/>Assets/ + 包缓存"] --> S
-  S --> V["🧩 VS Code"]
-```
-
-引擎是不使用浏览器或 Node API 的纯 TypeScript：词法分析 → 预处理（宏展开、Unity Pass 规则、注入的 define）→ HLSL 与 ShaderLab 语法分析 → 绑定与类型 → 语言服务。Web IDE 用预先生成的索引回答大部分问题，其余由 Web Worker 中的引擎回答；扩展在语言服务器中运行同一个引擎，处理你项目中的文件。
+- 问题消息有英语、韩语和简体中文，其他显示语言下为英语。扩展的其余部分支持 10 种语言。
+- 网页版中的包文件是只读的；开启多个关键字时，当前文件以外的引用是近似结果。
 
 ## 常见问题
 
@@ -288,7 +314,7 @@ flowchart LR
 
 <br />
 
-不是。它是对 Unity 预处理器和编译器前端的建模，只读代码，不会编译或渲染着色器。预处理结果会与 Unity 的实际输出对照检查。
+不是。它是 Unity 预处理器和编译器前端的模型：只读代码，不编译也不渲染着色器。连接 Unity 后，真正编译器的错误会一并列出。
 
 </details>
 
@@ -297,33 +323,39 @@ flowchart LR
 
 <br />
 
-不会。Web IDE 的工作区保存在你的浏览器中（IndexedDB），不会上传。扩展在本地读取你的项目，不向任何地方发送数据，也没有遥测。
+不会。扩展只在本地读取你的项目，不向任何地方发送内容，也没有遥测。网页版的工作区保存在你的浏览器中，不会上传。
 
 </details>
 
 <details>
-<summary><b>支持哪些渲染管线和 Unity 版本？</b></summary>
+<summary><b>只支持 URP 吗？</b></summary>
 
 <br />
 
-URP 以及内置渲染管线（Built-in）的 include。Web IDE 只展示最新的一个 Unity 版本。扩展跟随你项目的 Unity 版本（见 [VS Code 扩展](#vs-code-扩展)中的*支持的 Unity 版本*），HDRP 文件也支持定义、悬停和补全，但没有渲染环境模型。
+不是。内置管线的 Cg 着色器、计算着色器、光线追踪着色器和你自己的 HLSL 都以同样的方式分析。URP 多一项功能：读取 URP 资源设置的渲染环境。
 
 </details>
 
-<details>
-<summary><b>某个块变淡了，但它在我的项目里能编译。</b></summary>
+## 工作原理
 
-<br />
+```mermaid
+flowchart LR
+  E["分析引擎<br/>(libs/engine)"] --> S["语言服务器<br/>(libs/language-server)"]
+  U["你的 Unity 项目<br/>Assets/ + 包 + 设置"] --> S
+  B["Unity 编辑器<br/>（unity-bridge，可选）"] -.-> S
+  S --> V["🧩 VS Code 扩展"]
+  E --> K["Web Worker"] --> W["🌐 网页版"]
+  E --> G["索引生成器<br/>(tools/)"] --> W
+  P["Unity 着色器源码<br/>(Packages/)"] --> G
+```
 
-在 Web IDE 中，请检查 **Analyzer** 中的关键字和渲染环境，它们可能与你的项目不同。如果设置一致仍然不对，或者扩展在使用项目设置时也判断错误，请附上文件、行号和关键字[提交 Issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)。
-
-</details>
+同一个引擎驱动两者：词法分析 → 预处理器（宏展开、Unity 的 Pass 规则、注入的 define）→ HLSL 和 ShaderLab 解析器 → 绑定器和类型 → 语言服务。Unity 注入的 define 是在 Unity 中实测得到的，预处理结果会与 Unity 自己的预处理器输出进行比对。
 
 ## 参与贡献
 
 欢迎提交缺陷报告、想法、翻译和代码，请使用英语或韩语。
 
-- **先提交 Issue**：[缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)或[功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)，并注明是 Web IDE 还是扩展。功能建议需等到加上 `accepted` 标签后再提交拉取请求；错别字和翻译可以直接提交拉取请求。
+- **先提交 Issue**：[缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)或[功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)，并注明是扩展还是网页版。功能建议需等到加上 `accepted` 标签后再提交拉取请求；错别字和翻译可以直接提交拉取请求。
 - **拉取请求请提交到默认分支 `main`**。`production` 是已发布的网站，只在部署时更新。
 - **可以使用 AI 工具**：请在拉取请求中说明，只做 Issue 所需的最小修改，并遵循 [AGENTS.md](../../AGENTS.md) 中的约定。
 - 问题和想法请到 [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions)，安全问题见 [SECURITY.md](../../SECURITY.md)。
@@ -336,26 +368,29 @@ URP 以及内置渲染管线（Built-in）的 include。Web IDE 只展示最新�
 
 ```bash
 pnpm install
-pnpm dev        # 在 http://localhost:4321/ 运行 Web IDE (需要时会先生成着色器索引)
-pnpm build      # 在 dist/ 生成静态站点
-pnpm typecheck  # 先单独检查引擎，再检查全部类型
-pnpm test:core  # 分析器测试
-pnpm verify     # 全部检查，约 3 分钟
+pnpm verify:vscode  # 构建并测试扩展，打包到 apps/vscode/out/
+pnpm dev            # 在 http://localhost:4321/ 运行网页版 (需要时会先生成着色器索引)
+pnpm build          # 在 dist/ 生成静态站点
+pnpm typecheck      # 检查所有包的类型
+pnpm test:core      # 分析器测试
+pnpm verify         # 全部检查
+pnpm shots:vscode   # 重新截取本 README 的图片
 ```
 
-🚧 *扩展的构建、调试（`F5`）和打包命令。*
+用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.0.vsix` 安装构建好的扩展。
 
 | 路径 | 内容 |
 |---|---|
 | `libs/engine/` | 分析引擎（`@clerin/shader-engine`） |
-| `libs/language-server/` | 语言服务器：LSP 适配层、调度器和项目上下文 |
-| `apps/site/` | Web IDE（`@clerin/shader-site`），Astro + Monaco Editor |
-| `apps/vscode/` | VS Code 扩展：客户端、Webview、TextMate 语法、测试用项目，以及 `docs/` 中的开发计划（韩语） |
+| `libs/language-server/` | 语言服务器：LSP 适配层、项目模型和索引 |
+| `libs/include-graph/` | 两个产品共用的 include 图 |
+| `apps/vscode/` | VS Code 扩展：客户端、Webview、语法、e2e 测试 |
+| `apps/site/` | 网页版（`@clerin/shader-site`），Astro + Monaco Editor |
+| `unity-bridge/` | 可选的 Unity 包 |
 | `tools/` | 着色器索引生成器、检查和 Unity 预言机（oracle）工具 |
-| `Packages/` | Web IDE 展示的 Unity 着色器源码 |
-| `release/index-v6/` | 网站部署使用的着色器索引（用 `pnpm release:index` 生成） |
+| `Packages/` | 网页版展示的 Unity 着色器源码 |
 
-发布：Web IDE 从 `production` 分支部署，并打 `vX.Y.Z` 标签。扩展从 `main` 上的 `vscode-vX.Y.Z` 标签发布，同一个 VSIX 同时发布到 VS Code Marketplace 和 Open VSX。
+发布：扩展从 `main` 上的 `vscode-vX.Y.Z` 标签发布，同一个 VSIX 同时发布到 VS Code Marketplace 和 Open VSX。网页版从 `production` 分支部署，并打 `vX.Y.Z` 标签。
 
 开发文档使用韩语编写，请从 [docs/README.md](../README.md) 和 [docs/architecture/OVERVIEW.md](../architecture/OVERVIEW.md) 开始。
 
@@ -363,8 +398,8 @@ pnpm verify     # 全部检查，约 3 分钟
 
 - 本项目的代码和文档版权归 © 2026 Clerin 所有，遵循 [Apache License 2.0](../../LICENSE)。不适用的部分见 [NOTICE](../../NOTICE)。
 - [`Packages/`](../../Packages/) 中的着色器源码版权归 © Unity Technologies 所有，遵循各包附带的许可（URP 和 Core 为 [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license)）。收录它们是为了在网站上展示和分析，不适用 Apache License。由它们生成的索引（`release/index-v6/`、`apps/site/public/generated/`）也遵循原始源码的条款。扩展不包含这些源码，而是读取你自己项目中的副本。
-- Web IDE 使用 [Astro](https://astro.build/)、[Monaco Editor](https://microsoft.github.io/monaco-editor/) 和 [dagre](https://github.com/dagrejs/dagre) 构建，托管于 Cloudflare Pages。
-- Unity 和 Universal Render Pipeline 是 Unity Technologies 的商标，IntelliSense 是 Microsoft 的商标。本项目与这两家公司无关，也未获得其认可。
+- 网页版使用 [Astro](https://astro.build/)、[Monaco Editor](https://microsoft.github.io/monaco-editor/) 和 [dagre](https://github.com/dagrejs/dagre) 构建，托管于 Cloudflare Pages。
+- Unity 和 Universal Render Pipeline 是 Unity Technologies 的商标，IntelliSense 和 Visual Studio Code 是 Microsoft 的商标，JetBrains 和 Rider 是 JetBrains s.r.o. 的商标。本项目与这些公司以及 ShaderlabVSCode 的作者均无关联，也未获得其认可。
 
 <div align="center">
 

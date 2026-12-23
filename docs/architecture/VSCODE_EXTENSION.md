@@ -598,7 +598,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 ## 5. 묶기와 시험
 
 - `apps/vscode/scripts/build.mjs`는 esbuild로 확장, 서버, 색인 작업 스레드, e2e 시험을 각각 CJS 파일 하나로 묶고, 그래프 페이지의 스크립트(`webview/graph.ts`, §4.12)를 브라우저용 `dist/graph.js`로 묶는다. 앞의 것들의 대상은 node20이고 `vscode` 모듈만 밖에 둔다. 문법 생성기도 esbuild로 묶어 그 자리에서 돌린다(§4.5). 엔진의 TypeScript와 JSON을 읽기 때문이다.
-- `apps/vscode/scripts/package.mjs`는 VSIX 파일 목록이 예상과 다르면 실패하고, 같으면 `out/`에 VSIX를 만든다.
+- `apps/vscode/scripts/package.mjs`는 VSIX 파일 목록이 예상과 다르거나 README에 적은 Unity 패키지의 주소가 이 버전의 것이 아니면 실패하고, 같으면 `out/`에 VSIX를 만든다.
   - 패키지에는 LICENSE, README, CHANGELOG, package.json, package.nls 10개, l10n 번역 9개, dist 번들 넷과 문법 둘, 마켓플레이스 아이콘, 사이드바 아이콘과 파일 아이콘 다섯, 둘러보기 그림 넷이 들어간다.
   - 마켓플레이스 소개 페이지는 `apps/vscode/README.md`다. 그림(`images/*.webp`)은 VSIX에 넣지 않고, 상대 주소를 저장소의 `apps/vscode/` 주소로 바꿔 묶는다. 그래서 그림은 저장소의 기본 브랜치에 있어야 보인다. 제목, 설명, 태그, 배너 색은 `package.json`에 있다.
   - 소개 그림은 `pnpm shots:vscode`(`scripts/capture-images.mjs`)가 영어 화면으로 찍는다. 묶은 VSIX를 설치한 VS Code에서 오라클의 Unity 프로젝트와 `scripts/images/project`의 셰이더를 열고, 장면은 `scripts/images/scenes.ts`가 만든다. 아이콘과 배너는 `scripts/images/*.html`을 그린 것이다.
