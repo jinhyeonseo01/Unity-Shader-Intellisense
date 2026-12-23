@@ -32,7 +32,7 @@ git checkout production && git merge --no-ff main
 git tag -a vX.Y.Z -F <노트 파일>                       # §7.2
 git tag -a unity-<에디터 버전> -F <패키지 노트 파일>    # 셰이더 소스를 바꾼 배포만(§7.3)
 git push origin production main vX.Y.Z [unity-<에디터 버전>]
-gh release create vX.Y.Z --title "vX.Y.Z: <요약>" --notes-file <노트 파일>
+gh release create vX.Y.Z --latest=false --title "vX.Y.Z: <요약>" --notes-file <노트 파일>
 git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌린다
 ```
 
@@ -66,7 +66,7 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 | 태그 | 무엇 | 언제 | GitHub Release |
 |---|---|---|---|
 | `vX.Y.Z` | 사이트 버전 | production 배포마다 하나. 태그 없는 배포는 없다 | 만든다 |
-| `unity-<에디터 버전>` (예: `unity-6000.6.11f1`) | 사이트가 보여주는 셰이더 소스의 판(`Packages/UNITY_PACKAGE_SOURCE.json`의 `editorVersion`). URP·Core 버전과 Built-in CGIncludes가 모두 이 에디터 판에서 나온다 | 그 소스를 처음 배포할 때 | 만들지 않는다. Release 목록의 Latest가 사이트 버전만 가리키게 한다 |
+| `unity-<에디터 버전>` (예: `unity-6000.6.11f1`) | 사이트가 보여주는 셰이더 소스의 판(`Packages/UNITY_PACKAGE_SOURCE.json`의 `editorVersion`). URP·Core 버전과 Built-in CGIncludes가 모두 이 에디터 판에서 나온다 | 그 소스를 처음 배포할 때 | 만들지 않는다. Release 목록에는 사이트와 확장의 버전만 둔다 |
 
 지금 배포본의 소스는 `git describe --tags --match "unity-*" --abbrev=0 production`으로 알 수 있다. `v1.0.0`은 이 규칙 전에 단 가벼운 태그라 그대로 둔다.
 
@@ -105,7 +105,7 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 
 ## 8. VS Code 확장 릴리스
 
-확장과 Unity 브리지는 사이트와 따로, 같은 버전과 같은 태그 `vscode-vX.Y.Z`로 낸다. 태그를 push하면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올린다. Release 목록의 Latest는 사이트 버전으로 둔다.
+확장과 Unity 브리지는 사이트와 따로, 같은 버전과 같은 태그 `vscode-vX.Y.Z`로 낸다. 태그를 push하면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고, 같은 파일을 VS Code Marketplace에 게시한다. Release 목록의 Latest는 언제나 확장이다. 내려받을 파일이 있는 쪽이고, 사이트의 Release는 무엇이 바뀌었는지 알리는 글이다. 그래서 사이트의 Release는 `--latest=false`로 만든다.
 
 ### 8.1 버전을 올리는 기준
 
@@ -132,7 +132,8 @@ git push origin vscode-vX.Y.Z
 - 시험은 태그를 달기 전에 로컬에서 돌린다. 워크플로는 가볍게 두려고 시험을 돌리지 않고, 릴리스가 맞는지만 본다: 태그와 두 `package.json`의 버전이 같은지, 커밋이 `main`에 있는지, 태그에 메시지가 있는지, VSIX의 파일 목록과 번역이 맞는지(`apps/vscode/scripts/package.mjs`).
 - 태그 없이 VSIX만 만들어 보려면 Actions 화면에서 직접 실행한다. VSIX는 그 실행에 3일 동안 남는다.
 - Release가 생기기 전에 실패했으면 태그를 지우고 다시 단다. 생긴 뒤에는 태그를 옮기지 않고 PATCH를 올린다.
-- Marketplace와 Open VSX에는 Release의 VSIX를 받아 그대로 올린다.
+- Marketplace 게시만 실패했으면 Actions 화면에서 **Re-run failed jobs**로 그 작업만 다시 돌린다. 저장소에 토큰은 없다. [게시자 `clerin`](https://marketplace.visualstudio.com/manage/publishers/clerin)의 Trusted Publishing 정책이 이 저장소의 `release-vscode.yml`을 이름으로 허용하므로, 파일 이름을 바꾸면 정책도 고친다.
+- Open VSX에는 Release의 VSIX를 받아 그대로 올린다.
 
 ### 8.3 릴리스 노트
 

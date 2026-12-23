@@ -1,6 +1,7 @@
 # Releases the VS Code extension: a pushed tag vscode-vX.Y.Z builds the VSIX and
-# puts it in a GitHub Release with the tag's message as its notes. Run by hand it
-# only builds, and keeps the VSIX with the run for a few days.
+# puts it in a GitHub Release with the tag's message as its notes, then publishes
+# the same file to the VS Code Marketplace. Run by hand it only builds, and keeps
+# the VSIX with the run for a few days.
 #
 # It is kept light on purpose. The tests run on the maintainer's machine before
 # the tag (pnpm verify:vscode); here only what decides whether the release is
@@ -108,7 +109,8 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      # Not marked as latest: that is always the site's version.
+      # Marked as latest: it holds the file to download. The site's releases only
+      # tell what changed.
       - name: Create the release
         if: github.ref_type == 'tag'
         env:
@@ -117,6 +119,43 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             "apps/vscode/out/shader-intellisense-for-unity-$VERSION.vsix" \
-            --verify-tag --latest=false \
+            --verify-tag --latest \
             --title "Shader IntelliSense for Unity $VERSION: $(cat "$RUNNER_TEMP/summary.txt")" \
             --notes-file "$RUNNER_TEMP/notes.md"
+
+  # A job of its own, so that a failure here can be run again without the
+  # release, which already exists by then. No token is stored: the Marketplace
+  # trusts this workflow file by its name (Trusted Publishing of the publisher).
+  marketplace:
+    needs: release
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # For the version of vsce in the lockfile.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/vscode
+            libs
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Publish the VSIX of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern "*.vsix" --output "$RUNNER_TEMP/extension.vsix"
+          corepack enable
+          pnpm install --frozen-lockfile --filter shader-intellisense-for-unity...
+          pnpm --filter shader-intellisense-for-unity exec vsce publish --oidc --packagePath "$RUNNER_TEMP/extension.vsix"
