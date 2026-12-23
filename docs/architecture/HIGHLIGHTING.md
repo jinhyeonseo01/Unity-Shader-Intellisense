@@ -49,7 +49,7 @@ Pass들의 결과를 섞으면 안 된다. Pass마다 `#if` 사슬의 다른 가
 |---|---|---|
 | 비활성 `#if` 구간 | 줄 | 장식 `inlineClassName: shader-ide-inactive-branch-range`(`className`이 아니다. 브라우저에서 셀 때 주의) + 그 안 토큰의 `inactive` |
 | 버려진 매크로 인자 | 글자 범위 | 같은 장식. 매크로 전개에서 살아남지 않는 인자(예: 비어 있는 본문의 매크로에 넘긴 식). hover가 효과 있는 `#define` 위치를 알려 준다 |
-| 꺼진 매크로 이름 | 토큰 | 조건 지시문 속 지금 정의되지 않은 매크로 이름(역할 `off`) → `macro.disabled`. 정의로 가면 정적 선언 위치(`macro-declarations.json`)로 간다 |
+| 꺼진 매크로 이름 | 토큰 | 조건 지시문 속 지금 정의되지 않은 매크로 이름(역할 `off`) → `macro.disabled`. 정의로 가면 정적 선언 위치(`macro-declarations.json`)로 간다. 선언을 아무 데서도 찾지 못한 이름도 같은 모양이다(파일 뷰의 `unknownMacros`). 심볼이 없으므로 정의 이동과 참조는 없다 |
 
 - 설정은 `state.inactiveDimmingEnabled` 하나다(저장 키 `shader-ide.editor.dimInactive.v1`, 합치기 전의 키는 읽지 않는다). `preprocess-analysis-controller.ts` `applyInactiveDimmingSetting`이 바꾸고, 끄면 장식을 지우고 언어를 다시 등록해 테마에서 `inactive`·`disabled` 규칙을 뺀다.
 - 강도(`state.inactiveDimStrength`, `light`·`medium`·`strong`)는 루트의 `data-inactive-dim-strength`만 바꾼다. `shader-ide.css`가 그 값으로 줄 장식의 불투명도와 채도(`--ide-inactive-opacity`, `--ide-inactive-saturation`)를 고르므로 장식과 테마는 다시 만들지 않는다. 회색 토큰색(`inactive`)도 같은 장식 안에 있어 함께 옅어진다. 조건 줄의 꺼진 매크로 이름(`macro.disabled`)은 흐림이 아니라 표시라서 강도를 따르지 않는다.

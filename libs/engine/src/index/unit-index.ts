@@ -1,8 +1,8 @@
 import type { BoundSymbol, MacroSymbol } from "../bind/binder";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import {
-  appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, visitUnitFileOccurrences,
-  type InactiveRange, type InactiveSpan, type InactiveSpanRow,
+  appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, unknownMacroNames, visitUnitFileOccurrences,
+  type InactiveRange, type InactiveSpan, type InactiveSpanRow, type UnknownMacroName,
 } from "../services/file-view";
 import { titleParams, type UnitServices } from "../services/services";
 import type { TitleParam } from "../services/symbol-title";
@@ -32,6 +32,7 @@ export type UnitFileIndex = {
   symbols: Declaration[];
   occurrences: Occurrence[];
   macroOccurrences: MacroOccurrence[];
+  unknownMacros: UnknownMacroName[];
   inactive: Array<[startLine: number, endLine: number]>;
   inactiveSpans: InactiveSpanRow[];
 };
@@ -147,6 +148,7 @@ export function collectUnitFileIndex(
     symbols,
     occurrences,
     macroOccurrences,
+    unknownMacros: unknownMacroNames(services, file, owned),
     inactive: inactive.map((range) => [range.startLine, range.endLine]),
     inactiveSpans: spans.map(inactiveSpanRow),
   };

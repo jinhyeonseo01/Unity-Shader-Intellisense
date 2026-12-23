@@ -172,7 +172,8 @@ test("a change sends views to the open documents it reaches, and only to those",
   assert.deepEqual(await at.sent(), ["Assets/Other.hlsl"]);
   const { uri: _, keywords, ...view } = at.fileView("Assets/Other.hlsl")!;
   assert.deepEqual([keywords?.shader, keywords?.groups], [null, []]);
-  assert.deepEqual(view, { version: 1, inactiveLines: [[1, 1]], inactiveSpans: [], disabledNames: [], passes: [] });
+  const never = { start: { line: 0, character: 12 }, end: { line: 0, character: 17 } }; // defined nowhere
+  assert.deepEqual(view, { version: 1, inactiveLines: [[1, 1]], inactiveSpans: [], disabledNames: [never], passes: [] });
 
   // The shader reads the header; the other header reads neither.
   at.edit("Assets/Lib.hlsl", `${LIB}\n`);

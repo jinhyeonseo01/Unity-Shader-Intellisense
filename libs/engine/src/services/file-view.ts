@@ -76,6 +76,9 @@ export function inactiveSpanOf(file: SourceFile, d: DroppedArg, fileOf: (fileId:
   };
 }
 
+/** A macro name a directive tests that the profile does not define and no declaration is known of: it has no symbol. */
+export type UnknownMacroName = [line: number, col: number, length: number];
+
 export type FileView = {
   fileId: string;
   tokens: SemanticToken[]; // sorted by position, one per position
@@ -125,6 +128,17 @@ export function visitUnitFileOccurrences(
   }
 }
 
+/** The file's macro names without a symbol. */
+export function unknownMacroNames(services: UnitServices, file: SourceFile, owned: (line: number) => boolean): UnknownMacroName[] {
+  const names: UnknownMacroName[] = [];
+  for (const { location, symbolId, role } of services.unit.macros.occurrences) {
+    if (symbolId || role !== "condition" || location.fileId !== file.fileId) continue;
+    const { line, col } = file.positionOf(location.start);
+    if (owned(line)) names.push([line, col, location.end - location.start]);
+  }
+  return names;
+}
+
 export function appendUnitFileInactive(
   services: UnitServices, file: SourceFile, owned: (line: number) => boolean, ranges: InactiveRange[], spans: InactiveSpan[],
 ): void {
@@ -137,12 +151,13 @@ export function appendUnitFileInactive(
   }
 }
 
-function buildView(fileId: string, rows: Row[], inactive: InactiveRange[], spans: InactiveSpan[]): FileView {
+function buildView(fileId: string, rows: Row[], unknown: ReadonlyArray<[...UnknownMacroName, string?]>, inactive: InactiveRange[], spans: InactiveSpan[]): FileView {
   const tokens: SemanticToken[] = [];
   for (const [line, col, length, symbolId, role] of rows) {
     const projected = projectOccurrence(symbolId, role);
     if (projected) tokens.push({ line, col, length, ...projected });
   }
+  for (const [line, col, length] of unknown) tokens.push({ line, col, length, type: "macro", modifiers: DISABLED });
   // Stable sort: at one position the row that came first wins.
   tokens.sort((a, b) => a.line - b.line || a.col - b.col);
   const unique = tokens.filter((t, i) => i === 0 || t.line !== tokens[i - 1].line || t.col !== tokens[i - 1].col);
@@ -163,6 +178,7 @@ function buildView(fileId: string, rows: Row[], inactive: InactiveRange[], spans
 export function fileViewFromUnits(units: readonly UnitServices[], fileId: string, view: PassId | null = null): FileView {
   const identifiers: Row[] = [];
   const macros: Row[] = [];
+  const unknown: UnknownMacroName[] = [];
   const inactive: InactiveRange[] = [];
   const spans: InactiveSpan[] = [];
   let owners: Map<number, string> | null = null;
@@ -175,9 +191,10 @@ export function fileViewFromUnits(units: readonly UnitServices[], fileId: string
     visitUnitFileOccurrences(services, file, owned,
       (line, col, length, symbolId, role) => identifiers.push([line, col, length, symbolId, ROLE_CODE[role]]),
       (line, col, length, symbolId, role) => macros.push([line, col, length, symbolId, ROLE_CODE[role]]));
+    unknown.push(...unknownMacroNames(services, file, owned));
     appendUnitFileInactive(services, file, owned, inactive, spans);
   }
-  return buildView(fileId, [...identifiers, ...macros], inactive, spans);
+  return buildView(fileId, [...identifiers, ...macros], unknown, inactive, spans);
 }
 
 /** The runs of `range` whose lines `owned` keeps. */
@@ -199,6 +216,7 @@ export type IndexUnitRows = {
   refs: string[];
   occurrences: Array<[number, number, number, number, number, string?]>; // line, col, length, refIndex, role, profile mask
   macroOccurrences: Array<[number, number, number, number, number, string?]>;
+  unknownMacros?: Array<[...UnknownMacroName, string?]>; // the last: profile mask
   inactive?: Array<[number, number]>;
   inactiveSpans?: InactiveSpanRow[];
 };
@@ -208,7 +226,7 @@ export function fileViewFromIndexUnit(fileId: string, unit: IndexUnitRows): File
   const rows = (list: IndexUnitRows["occurrences"]): Row[] => list.map(([line, col, length, ref, role]) => [line, col, length, unit.refs[ref], role]);
   const inactive = (unit.inactive ?? []).map(([startLine, endLine]) => ({ startLine, endLine }));
   const spans = (unit.inactiveSpans ?? []).map(inactiveSpanOfRow);
-  return buildView(fileId, [...rows(unit.occurrences), ...rows(unit.macroOccurrences)], inactive, spans);
+  return buildView(fileId, [...rows(unit.occurrences), ...rows(unit.macroOccurrences)], unit.unknownMacros ?? [], inactive, spans);
 }
 
 const byPosition = (a: SemanticToken, b: SemanticToken) => a.line - b.line || a.col - b.col;

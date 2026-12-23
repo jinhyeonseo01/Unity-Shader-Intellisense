@@ -125,6 +125,7 @@ export class IndexClient {
         symbols: unit.symbols.filter((r) => rowInProfile(r[10], selection)),
         occurrences: unit.occurrences.filter((r) => rowInProfile(r[5], selection)),
         macroOccurrences: unit.macroOccurrences.filter((r) => rowInProfile(r[5], selection)),
+        unknownMacros: unit.unknownMacros?.filter((r) => rowInProfile(r[3], selection)),
       }));
     }
     return this.views.get(key)!;
