@@ -376,7 +376,7 @@ pnpm verify         # 전체 검사
 pnpm shots:vscode   # 이 README의 이미지를 다시 찍는다
 ```
 
-빌드한 확장은 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.1.vsix`로 설치합니다.
+빌드한 확장은 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix`로 설치합니다.
 
 | 경로 | 내용 |
 |---|---|
