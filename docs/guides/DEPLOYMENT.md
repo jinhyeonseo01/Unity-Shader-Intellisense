@@ -130,6 +130,7 @@ git push origin vscode-vX.Y.Z
 
 - `--cleanup=whitespace`가 없으면 git이 `#`로 시작하는 제목 줄을 주석으로 보고 지운다.
 - 시험은 태그를 달기 전에 로컬에서 돌린다. 워크플로는 가볍게 두려고 시험을 돌리지 않고, 릴리스가 맞는지만 본다: 태그와 두 `package.json`의 버전이 같은지, 커밋이 `main`에 있는지, 태그에 메시지가 있는지, VSIX의 파일 목록과 번역이 맞는지(`apps/vscode/scripts/package.mjs`).
+- README의 브리지 주소는 `main`의 최신 커밋을 받는다. 그래서 브리지와 확장이 주고받는 형식(`StateFile.cs`의 `Format`)을 바꾸는 변경은 그 확장을 릴리스할 때 `main`에 머지한다. 먼저 머지하면 새로 설치한 브리지가 나와 있는 확장과 맞지 않는다.
 - 태그 없이 VSIX만 만들어 보려면 Actions 화면에서 직접 실행한다. VSIX는 그 실행에 3일 동안 남는다.
 - Release가 생기기 전에 실패했으면 태그를 지우고 다시 단다. 생긴 뒤에는 태그를 옮기지 않고 PATCH를 올린다.
 - Marketplace 게시만 실패했으면 Actions 화면에서 **Re-run failed jobs**로 그 작업만 다시 돌린다. 저장소에 토큰은 없다. [게시자 `clerin`](https://marketplace.visualstudio.com/manage/publishers/clerin)의 Trusted Publishing 정책이 이 저장소의 `release-vscode.yml`을 이름으로 허용하므로, 파일 이름을 바꾸면 정책도 고친다.

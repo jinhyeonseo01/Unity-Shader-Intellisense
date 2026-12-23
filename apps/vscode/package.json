@@ -2,7 +2,7 @@
   "name": "shader-intellisense-for-unity",
   "displayName": "Shader IntelliSense for Unity",
   "description": "The complete shader toolkit for Unity: ShaderLab, HLSL and Cg IntelliSense that follows your passes, keywords, materials and variants, with macro expansion, include graph and quick fixes.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "clerin",
   "private": true,
   "license": "Apache-2.0",

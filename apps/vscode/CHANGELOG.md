@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- The dashboard links to the extension's page in the Marketplace.
+- The Unity package has a button for that page in **Preferences > Shader IntelliSense**.
+
 ## 1.0.0
 
 The first version.

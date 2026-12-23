@@ -26,7 +26,7 @@ It connects the running Unity editor: shaders open in VS Code with a double-clic
 2. Paste this URL and install:
 
    ```text
-   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-v1.0.0
+   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge
    ```
 
 ## Requirements

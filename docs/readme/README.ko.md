@@ -32,7 +32,7 @@ VS Code에서 **파일 > 폴더 열기**로 `Assets/`와 `Packages/`가 있는 �
 2. 아래 URL을 붙여 넣고 설치합니다.
 
    ```text
-   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-v1.0.0
+   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge
    ```
 
 ## 요구 사항
@@ -376,7 +376,7 @@ pnpm verify         # 전체 검사
 pnpm shots:vscode   # 이 README의 이미지를 다시 찍는다
 ```
 
-빌드한 확장은 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.0.vsix`로 설치합니다.
+빌드한 확장은 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.1.vsix`로 설치합니다.
 
 | 경로 | 내용 |
 |---|---|

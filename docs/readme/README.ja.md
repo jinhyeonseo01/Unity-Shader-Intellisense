@@ -32,7 +32,7 @@ VS Code の **ファイル > フォルダーを開く** で、`Assets/` と `Pac
 2. 次の URL を貼り付けてインストールします。
 
    ```text
-   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-v1.0.0
+   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge
    ```
 
 ## 必要な環境
@@ -376,7 +376,7 @@ pnpm verify         # すべてのチェック
 pnpm shots:vscode   # この README の画像を撮り直す
 ```
 
-ビルドした拡張機能は `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.0.vsix` でインストールします。
+ビルドした拡張機能は `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.1.vsix` でインストールします。
 
 | パス | 内容 |
 |---|---|
