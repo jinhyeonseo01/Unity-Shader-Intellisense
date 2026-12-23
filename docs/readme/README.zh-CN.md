@@ -12,14 +12,13 @@
 
 ## 快速开始
 
-> [!NOTE]
-> 🚧 首个版本正在准备中。Marketplace 和 Open VSX 的链接会随发布提供，Unity 包的 URL 也从那时起可用；在此之前可以[从本仓库构建](#开发)。
-
 ### 1. 安装扩展
 
-**从 Visual Studio Code Marketplace 安装 →** 🚧 *链接*
+**[下载扩展（VSIX）→](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
 
-VSCodium、Cursor 等其他版本请使用 Open VSX 🚧 *链接*。在终端中：`code --install-extension clerin.shader-intellisense-for-unity`。
+在 VS Code 的命令面板（`Ctrl+Shift+P`）中运行 **扩展: 从 VSIX 安装...**，然后选择下载的文件。VSCodium、Cursor 等其他版本的安装方法相同。在终端中：`code --install-extension shader-intellisense-for-unity-1.0.0.vsix`。
+
+Marketplace 和 Open VSX 上还没有。
 
 ### 2. 打开 Unity 项目
 
