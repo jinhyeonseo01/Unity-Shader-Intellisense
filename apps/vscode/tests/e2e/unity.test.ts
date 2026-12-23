@@ -51,6 +51,38 @@ test("the project tells whether Unity is connected", async () => {
   assert.ok((await vscode.commands.getCommands()).includes("unityShader.connectUnity"));
 });
 
+test("the first shader opened from Unity shows the sidebar and the dashboard behind it, once", async () => {
+  const dashboards = () => vscode.window.tabGroups.all.flatMap(({ tabs }) => tabs)
+    .filter(({ input }) => input instanceof vscode.TabInputWebview && input.viewType.endsWith("unityShader.dashboard"));
+  const inFront = () => vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  const other = projectFile("Assets", "Shaders", "Features.shader");
+  await vscode.window.tabGroups.close(dashboards());
+  await withUnity(async () => {
+    // VS Code gets the file after Unity told of it: until then another one is in front.
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(other));
+    await vscode.commands.executeCommand("workbench.view.explorer");
+    await waitFor(sidebar, ({ shader }) => !shader.visible, "the sidebar shows something else");
+    await tell("opened", { ...SESSION, asset: SHADER_ID });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(dashboards().length, 0);
+
+    const document = await vscode.workspace.openTextDocument(projectFile(...SHADER_ID.split("/")));
+    await vscode.window.showTextDocument(document, { selection: new vscode.Range(4, 0, 4, 0) });
+    await waitFor(async () => dashboards().length, (count) => count === 1, "the dashboard has a tab");
+    await waitFor(sidebar, ({ shader }) => shader.visible, "the sidebar shows the shader");
+    await waitFor(async () => inFront(), (input) => input instanceof vscode.TabInputText && input.uri.toString() === document.uri.toString(), "the shader is in front");
+    assert.equal(vscode.window.activeTextEditor?.selection.active.line, 4);
+    assert.equal(dashboards()[0].isActive, false);
+
+    await vscode.window.tabGroups.close(dashboards());
+    await tell("opened", { ...SESSION, asset: "Assets/Shaders/Features.shader" });
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(other));
+    await waitForSidebar(({ shader }) => shader.html.includes("Features.shader"), "the other shader is shown");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(dashboards().length, 0);
+  });
+});
+
 test("a shader that follows Unity's selection is shown with the selected material before it is saved", async () => {
   const select = (materials: object[]) => tell("selection", { ...SESSION, materials });
   const material = (keywords: string[], unsaved: boolean) => ({

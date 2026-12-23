@@ -1,8 +1,9 @@
 // The dashboard: one editor tab with a page for the state of the project, one
 // for Unity's main shaders, one for the include graph, one for its symbols and one for the settings. It
-// opens only when it is asked for. Where it was comes back with the tab when
+// opens only when it is asked for, but for the first shader from Unity
+// (unity-welcome.ts). Where it was comes back with the tab when
 // the window opens again.
-import { commands, l10n, languages, ViewColumn, window, workspace, type Disposable, type Memento, type Uri, type WebviewPanel } from "vscode";
+import { commands, l10n, languages, TabInputWebview, ViewColumn, window, workspace, type Disposable, type Memento, type TextEditor, type Uri, type WebviewPanel } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import { CLEAR_ANALYSES_REQUEST, REBUILD_INDEX_REQUEST, type ProjectIndexParams } from "@clerin/shader-language-server/protocol";
 import { DASHBOARD_STYLE, dashboardHtml, PAGES, type DashboardPage, type DashboardView, type SettingRow } from "./dashboard-html";
@@ -133,6 +134,14 @@ export class Dashboard implements Disposable {
     const setting = key.slice("setting:".length);
     const value = setting === "analysis.cacheLimit" ? Number(message.value) : message.value;
     void writeSetting(setting, value, this.projectRoot).catch(() => this.tab?.page.redraw());
+  }
+
+  /** Opens the tab next to that of the editor, which stays in front, unless there is one. */
+  async openBehind(editor: TextEditor): Promise<void> {
+    if (window.tabGroups.all.some(({ tabs }) => tabs.some(({ input }) => input instanceof TabInputWebview && input.viewType.endsWith(TYPE)))) return;
+    // VS Code can open a page only in front.
+    this.take(window.createWebviewPanel(TYPE, "", { viewColumn: editor.viewColumn ?? ViewColumn.Active, preserveFocus: true }));
+    await window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, selection: editor.selection });
   }
 
   private graphPage(start: GraphStart): GraphPage {

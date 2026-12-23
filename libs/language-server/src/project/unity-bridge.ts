@@ -13,7 +13,7 @@ export const BRIDGE_PACKAGE = "com.clerin.shader-intellisense";
 /** As in the package's StateFile.cs. */
 const FORMAT = 1;
 const FOLDER = path.join("Library", "ShaderIntelliSense");
-const FILES = ["editor", "selection", "compile-messages", "shaders"] as const;
+const FILES = ["editor", "selection", "compile-messages", "shaders", "opened"] as const;
 export type BridgeFile = (typeof FILES)[number];
 
 export type UnityEditor = { session: string; bridge: string; unity: string; process: number };
@@ -134,14 +134,14 @@ export class UnityBridge {
       this.projects.clear();
       for (const { root, packages, standalone } of projects) {
         if (standalone || !packages?.some(({ name }) => name === BRIDGE_PACKAGE)) {
-          this.connected({ projectRoot: root, state: "absent" });
+          this.connected({ projectRoot: root, state: "absent", opened: null });
           continue;
         }
         const key = pathKey(root, this.platform);
         const followed = before.get(key) ?? { root, state: "closed", files: new Map(), editor: null, seen: 0 };
         this.projects.set(key, followed);
         await this.look(followed);
-        this.connected({ projectRoot: root, state: followed.state });
+        this.tellConnection(followed);
       }
     });
     this.schedule();
@@ -187,7 +187,7 @@ export class UnityBridge {
         const { state } = project;
         const changed = await this.look(project);
         if (this.disposed) return;
-        if (project.state !== state) this.connected({ projectRoot: project.root, state: project.state });
+        if (project.state !== state || changed.includes("opened")) this.tellConnection(project);
         if (changed.length) this.changed(project.root, changed);
       }
     });
@@ -196,6 +196,11 @@ export class UnityBridge {
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.timer);
+  }
+
+  private tellConnection({ root, state }: Followed): void {
+    const asset = this.content(root, "opened")?.asset;
+    this.connected({ projectRoot: root, state, opened: typeof asset === "string" && asset !== "" ? asset : null });
   }
 
   /** A file of the session that goes on. */

@@ -3,6 +3,7 @@
 An optional, editor-only package for the VS Code extension [Shader IntelliSense for Unity](https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity). It needs Unity 6000.7 or later.
 
 - Double-click a shader in Unity to open it in VS Code. Scripts still open in Unity's External Script Editor.
+- The first shader you open this way also shows the extension's sidebar, and its dashboard in a tab behind the shader. That happens once per project.
 - **Assets > Open Shader in VS Code** opens the selected shader, or the shader of the selected material.
 - The extension follows the quality level, the graphics API and the URP settings as they are in Unity, also before you save them.
 - A shader can follow the material selected in Unity, with the keywords it has now. Turn it on in the extension's sidebar.

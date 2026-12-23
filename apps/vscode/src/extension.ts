@@ -57,6 +57,7 @@ import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
 import { symbolTabs } from "./symbols-page";
 import { connectUnity } from "./unity-package";
+import { UnityWelcome } from "./unity-welcome";
 import { VariantReports } from "./variant-report";
 
 // Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
@@ -128,6 +129,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const dashboard = new Dashboard(languageClient, model, {
     graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
   });
+  const unityWelcome = new UnityWelcome(model, dashboard, context.workspaceState);
   const symbolFinder = new SymbolFinder(languageClient, model);
   const newShader = new NewShader(languageClient, model);
   const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
@@ -147,6 +149,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     graphs,
     symbols,
     dashboard,
+    unityWelcome,
     symbolFinder,
     variantReports,
     new PreviewCommands(languageClient, model, preview),
@@ -175,7 +178,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
       dashboard.filesChanged();
     }),
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
-    languageClient.onNotification(UNITY_CONNECTION_NOTIFICATION, (connection: UnityConnection) => model.unityConnected(connection)),
+    languageClient.onNotification(UNITY_CONNECTION_NOTIFICATION, (connection: UnityConnection) => {
+      unityWelcome.connected(connection);
+      model.unityConnected(connection);
+    }),
     languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
       model.variantChecked(check);
       variantReports.checked(check);
