@@ -145,10 +145,12 @@ function writeUnityExtension(extensionsDir) {
 const profile = mkdtempSync(path.join(os.tmpdir(), "unity-shader-e2e-"));
 const installDir = path.join(profile, "installed");
 const extensionsDir = path.join(profile, "extensions");
+const foldersExtensionsDir = path.join(profile, "folders-extensions");
 const userDataDir = path.join(profile, "user-data");
 const project = path.join(profile, "basic");
 try {
   writeUnityExtension(extensionsDir);
+  writeUnityExtension(foldersExtensionsDir);
   cpSync(path.join(appDir, "fixtures", "basic"), project, { recursive: true });
   const vscodeExecutablePath = await downloadAndUnzipVSCode({ version, cachePath });
   await runVSCodeCommand(
@@ -160,20 +162,21 @@ try {
 
   // The installed copy, loaded as the extension under test.
   const extensionDevelopmentPath = path.join(installDir, installed);
-  const argsOf = (opened, userData) => [
+  const argsOf = (opened, userData, extensions) => [
     opened,
-    `--extensions-dir=${extensionsDir}`,
+    `--extensions-dir=${extensions}`,
     `--user-data-dir=${userData}`,
     // A fresh profile would otherwise open the folder in restricted mode, where
     // extensions that do not declare support for it stay off.
     "--disable-workspace-trust",
   ];
   const plain = ["--skip-welcome", "--skip-release-notes", "--disable-updates", `--extensionDevelopmentPath=${extensionDevelopmentPath}`];
-  // It shares no files with the others, so it runs beside them.
-  const foldersArgs = [...argsOf(writeFoldersWorkspace(path.join(profile, "folders")), path.join(profile, "folders-user-data")), ...plain];
+  // It shares no files with the others, so it runs beside them. Two windows that start
+  // with one extensions folder both write its list, and one of them can lose the extension in it.
+  const foldersArgs = [...argsOf(writeFoldersWorkspace(path.join(profile, "folders")), path.join(profile, "folders-user-data"), foldersExtensionsDir), ...plain];
   const folders = !runs("folders") ? null : runPlainWindow(vscodeExecutablePath, foldersArgs, "folders").then(() => null, (error) => error);
   try {
-    const launchArgs = argsOf(project, userDataDir);
+    const launchArgs = argsOf(project, userDataDir, extensionsDir);
     if (chosen.length === 0 || inTestWindow.length > 0) {
       await runTests({
         vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath: path.join(appDir, "dist", "tests", "e2e.js"), launchArgs,

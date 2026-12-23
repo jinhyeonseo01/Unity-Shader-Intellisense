@@ -77,6 +77,16 @@ float3 F(S s) {
   assert.deepEqual(list, ["pos"]);
 });
 
+test("a comment before the word is read as space, whatever it ends with", () => {
+  for (const comment of ["// Lights the surface.", "/* Lights the surface. */", "// One.\n  // Two."]) {
+    has(member(`a.color;\n  ${comment}\n  Make|`), "MakeOuter");
+    assert.deepEqual(member(`a.inner. ${comment}\n  |`).sort(), ["dir", "len"]);
+    assert.deepEqual(typed(`float4 ${comment}\n|`), []);
+  }
+  // Inside a comment a `.` still opens no list.
+  assert.deepEqual(member("a.color; // see a.|"), []);
+});
+
 const TYPES = `struct Light2 { float3 color; };
 typedef float3 Color3;
 #define real3 float3

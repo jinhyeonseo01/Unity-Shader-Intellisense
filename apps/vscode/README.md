@@ -70,7 +70,7 @@ Finds the errors you do not see on screen. On save, the keyword combinations of 
 
 ### Linting
 
-Highlights errors and potential bugs: unknown names, calls that no overload takes, silently cut vectors, properties that do not match their HLSL variable. C# habits such as `Vector3` and `Mathf.Lerp` come with a quick fix.
+Highlights errors and potential bugs: unknown names, calls that no overload takes, silently cut vectors, properties that do not match their HLSL variable. Misspelled names, unused variables and C# habits such as `Vector3` and `Mathf.Lerp` come with a quick fix.
 
 ![Mathf.Lerp is C#, HLSL writes lerp: a problem with its quick fix](images/diagnostics.webp)
 

@@ -1212,6 +1212,68 @@ test("a local variable nothing reads or writes is a warning", async () => {
   assert.deepEqual(await names("float a = 1;", "#if defined(_A)", "#define USE c.x = \\", "  a;", "#else", "#define USE", "#endif", "USE"), []);
 });
 
+test("an unused local variable is removed with its line, unless its value does something", async () => {
+  const PRELUDE = ["Texture2D _T; SamplerState s; float Count(float v) { return v; }"];
+  const after = async (...lines: string[]) => {
+    const text = programOf(...PRELUDE, "float4 frag(float4 c : COLOR) : SV_Target {", ...lines, "return c;", "}");
+    const [first] = await found(text, "HLSL_UNUSED_LOCAL");
+    if (!first.fixes) return null;
+    const starts = text.split("\n").reduce<number[]>((out, line) => [...out, out.at(-1)! + line.length + 1], [0]);
+    const [{ line, col, endLine, endCol }] = first.fixes[0].edits;
+    const left = text.slice(0, starts[line - 1] + col - 1) + text.slice(starts[endLine - 1] + endCol - 1);
+    return left.slice(left.indexOf("SV_Target {\n") + "SV_Target {\n".length, left.indexOf("\nreturn c;")).split("\n");
+  };
+  assert.deepEqual(await after("  float a = 1; // why", "c.x = 1;"), ["c.x = 1;"]);
+  assert.deepEqual(await after("float a =", "  1;", "c.x = 1;"), ["c.x = 1;"]);
+  assert.deepEqual(await after("float a = 1; c.x = 1;"), ["c.x = 1;"]);
+  assert.deepEqual(await after("c.x = 1; float a = 1;"), ["c.x = 1;"]);
+  assert.deepEqual(await after("float a = 1, b = 2;", "c.x = b;"), ["float b = 2;", "c.x = b;"]);
+  assert.deepEqual(await after("float b = 2, a[2], d = 3;", "c.x = b + d;"), ["float b = 2, d = 3;", "c.x = b + d;"]);
+  assert.deepEqual(await after("if (c.x > 0) {", "float4 a = saturate(_T.Sample(s, c.xy)) * float4(1, 2, 3, asuint(c.x));", "}"), ["if (c.x > 0) {", "}"]);
+  // The value writes, or may; the declaration is all a branch or a loop has; another variant has other lines.
+  assert.equal(await after("float a = c.x++;"), null);
+  assert.equal(await after("float a = (c.x = 1);"), null);
+  assert.equal(await after("float a = (sincos(1, c.x, c.y), 2);"), null);
+  assert.equal(await after("float a = Count(1);"), null);
+  assert.equal(await after("uint status;", "float4 a = _T.Sample(s, c.xy, int2(0, 0), 0, status);", "c.x = status;"), null);
+  assert.equal(await after("float2 a = modf(c.xy, c.zw);"), null);
+  assert.equal(await after("if (c.x > 0) float a = 1;"), null);
+  assert.equal(await after("for (int a = 0; c.x < 1; c.x++) { }"), null);
+  assert.equal(await after("float a = 1", "#if defined(_A)", "+ 1", "#endif", ";"), null);
+});
+
+test("a misspelled name can be written as the nearest one in sight", async () => {
+  const meant = async (line: string, code = "HLSL_UNRESOLVED") => (await found(programOf("#define SCALE 2", "#define TWICE(v) ((v) * 2)", "#define PASS_ON(v) v", "float4 _BaseColor; float4 GetTint() { return 1; }",
+    "float4 frag(float4 positionWS : COLOR) : SV_Target {", "float uv; float4 baseColour = uv;", `    return ${line};`, "}"), code)).map(({ text, fixes = [] }) => [text, ...fixes.map(({ edits }) => edits[0].text)]);
+  assert.deepEqual(await meant("positonWS"), [["positonWS", "positionWS"]]);
+  // The underline is at the macro, the correction in its argument.
+  assert.deepEqual(await meant("PASS_ON(positonWS)"), [["PASS_ON", "positionWS"]]);
+  assert.deepEqual(await meant("baseColor"), [["baseColor", "baseColour", "_BaseColor"]]);
+  assert.deepEqual(await meant("SCLAE"), [["SCLAE", "SCALE"]]);
+  assert.deepEqual(await meant("GetTnit()"), [["GetTnit", "GetTint"]]);
+  assert.deepEqual(await meant("TWICEE(1)"), [["TWICEE", "TWICE"]]);
+  assert.deepEqual(await meant("satruate(1)"), [["satruate", "saturate"]]);
+  // A variable is not called, a function is not a value, and a short name is near everything.
+  assert.deepEqual(await meant("positionW()"), [["positionW"]]);
+  assert.deepEqual(await meant("GetTin"), [["GetTin"]]);
+  assert.deepEqual(await meant("uw"), [["uw"]]);
+});
+
+test("a misspelled ShaderLab command, value or property type can be written as what goes there", async () => {
+  const meant = async (property: string, state: string) => {
+    const { service: ls } = service();
+    ls.setDocument(SHADER_ID, `Shader "Test/Words" { Properties { ${property} } SubShader { Pass { ${state} } } }`, 1);
+    return (await ls.fileView(SHADER_ID, noProfile))!.diagnostics!.map(({ fixes = [] }) => fixes.map(({ edits }) => edits[0].text));
+  };
+  assert.deepEqual(await meant("", "ZWrit On"), [["ZWrite"]]);
+  assert.deepEqual(await meant("", "Cull Bakc"), [["Back"]]);
+  assert.deepEqual(await meant("", "Blend SrcAlpa OneMinusSrcAlpha"), [["SrcAlpha"]]);
+  assert.deepEqual(await meant('_A ("A", Colr) = (1, 1, 1, 1)', ""), [["Color"]]);
+  // Not the opposite of what is written.
+  assert.deepEqual(await meant("", "ZWrite No"), [[]]);
+  assert.deepEqual(await meant("", "SomethingElse On"), [[]]);
+});
+
 test("a local variable of shared code is unused only when every pass leaves it so", async () => {
   const text = ['Shader "Test/Shared" { SubShader {', "HLSLINCLUDE", "float F() { float a = 1; float b = 2;", "#ifdef READS", "return a;", "#else", "return 0;", "#endif", "}", "ENDHLSL",
     "Pass { HLSLPROGRAM", "#define READS", "ENDHLSL }", "Pass { HLSLPROGRAM", "ENDHLSL }", "} }"].join("\n");

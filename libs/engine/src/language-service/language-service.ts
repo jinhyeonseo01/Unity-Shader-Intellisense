@@ -34,7 +34,7 @@ import { createIncludeResolver } from "../preprocess/include-resolver";
 import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
 import { addUsage, workspaceCacheBudget, type CacheUsage } from "../unit/analysis-cache";
 import { completionsAt, type CompletionItem } from "./completion";
-import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
+import { addUnitDiagnostics, rewriteFixes, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
 import {
@@ -52,6 +52,7 @@ import { entryFunctionAt, projectRenameSelection, propertyRenameSelection, renam
 import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
 import { includeTrace, type IncludeTrace } from "./include-trace";
 import { preprocessedText, type Preprocessed } from "./preprocessed";
+import { similarNames } from "./similar-names";
 import { addUnusedLocals } from "./unused-locals";
 import { endifHints, macroTypeHints, type InlayHint } from "./inlay-hints";
 import { macroExpansion } from "./macro-expansion";
@@ -683,7 +684,8 @@ export class LanguageService {
           const start = file.positionOf(issue.start);
           const end = file.positionOf(Math.min(issue.end, file.text.length));
           diagnostics.push({ code: issue.code ?? "SL_PARSE", severity: issue.code ? "error" : "warning", message: issue.message,
-            line: start.line, col: start.col, endLine: end.line, endCol: end.col });
+            line: start.line, col: start.col, endLine: end.line, endCol: end.col,
+            ...rewriteFixes(file, issue, similarNames(file.text.slice(issue.start, issue.end), issue.allowed ?? [])) });
         }
       }
       const seen = new Set<string>();

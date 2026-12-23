@@ -76,12 +76,14 @@ export function completionsAt(services: UnitServices, fileId: string, line: numb
   const visible = services.visibleAt(fileId, wordStart);
   const types = typeNames(services, visible);
 
-  // The token before the word answers only when nothing but space lies
-  // between them (code in an inactive `#if` branch has no tokens).
+  // The token before the word answers only when nothing but space and comments
+  // lies between them (code in an inactive `#if` branch has no tokens).
   const previous = before >= 0 ? tokens[before] : null;
   const location = previous ? tokenLocation(previous) : null;
-  const adjacent = !!location && location.fileId === fileId && location.end <= wordStart && /^\s*$/.test(file.text.slice(location.end, wordStart));
-  const lastChar = /(\S)\s*$/.exec(file.text.slice(0, wordStart))?.[1] ?? "";
+  const inFile = !!location && location.fileId === fileId && location.end <= wordStart;
+  const between = withoutComments(file.text.slice(inFile ? location.end : 0, wordStart));
+  const adjacent = inFile && !between.trim();
+  const lastChar = between.trimEnd().at(-1) ?? "";
 
   const out = new Map<string, CompletionItem>();
   const add = (label: string, kind: string, detail: string, sortText: string) => {
@@ -121,6 +123,9 @@ export function completionsAt(services: UnitServices, fileId: string, line: numb
   (context === "statement" ? STATEMENT_KEYWORDS : []).concat(EXPRESSION_KEYWORDS).forEach((k) => add(k, "keyword", "", RANK.keyword));
   return [...out.values()];
 }
+
+// A comment that is not closed stays: the word is written inside it.
+const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|\/\/.*\n/g, " ");
 
 // The letters of `word` appear in `label` in order, ignoring case.
 function matches(label: string, word: string): boolean {

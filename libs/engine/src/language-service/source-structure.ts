@@ -3,7 +3,7 @@ import type { FunctionDecl } from "../hlsl/ast";
 import { fileTokens, lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
-import type { UnitServices } from "../services/services";
+import { defineNameOffsets, type UnitServices } from "../services/services";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 
@@ -24,6 +24,13 @@ export function functionDeclarations(services: UnitServices): FunctionDecl[] {
 export function directLocation(services: UnitServices, index: number): Location | null {
   const token = services.unit.result.tokens[index];
   return token && !token.expansion ? { fileId: token.fileId, start: token.start, end: token.end } : null;
+}
+
+/** Whether any `#define` of these macros, in a branch taken or not, names `name` in its body. */
+export function bodyMentions(files: readonly SourceFile[], macros: ReadonlySet<string>, name: string): boolean {
+  const named = new RegExp(String.raw`\b${name}\b`);
+  return files.some((file) => file.text.includes(name) && [...macros].some((macro) => defineNameOffsets(file, macro)
+    .some((start) => named.test(/^(?:\\\r?\n|.)*/.exec(file.text.slice(start + macro.length))![0]))));
 }
 
 export function functionKey(symbol: BoundSymbol): string {

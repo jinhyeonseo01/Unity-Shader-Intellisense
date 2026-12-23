@@ -8,6 +8,7 @@ import type { LanguageClient } from "vscode-languageclient/node";
 import {
   SHADER_FILES_REQUEST, SHADER_KEYWORDS_REQUEST, type KeywordSelection, type ShaderFileList, type ShaderKeywordsParams,
 } from "@clerin/shader-language-server/protocol";
+import { askAgain } from "./ask-again";
 import { fileName, projectName } from "./labels";
 import type { Preview, SavedPreset } from "./preview";
 
@@ -80,7 +81,7 @@ export async function importPresets(client: LanguageClient, preview: Preview, pr
   }
 
   // Null: the project has no such shader.
-  const keywordsOf = (id: string) => client.sendRequest<string[] | null>(SHADER_KEYWORDS_REQUEST, { projectRoot, shader: id } satisfies ShaderKeywordsParams);
+  const keywordsOf = (id: string) => askAgain<string[] | null>(client, SHADER_KEYWORDS_REQUEST, { projectRoot, shader: id } satisfies ShaderKeywordsParams);
   const targets = new Map<string, { shader: string; keywords: ReadonlySet<string> }>();
   for (const id of new Set(read.map((preset) => preset.shader))) {
     let target: string | undefined = id;
