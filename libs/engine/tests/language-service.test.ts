@@ -96,7 +96,7 @@ test("DXR source binds ray records, flags, inline queries and an intrinsic besid
     "}", "#endif",
   ].join("\n");
   ls.setDocument(id, text, 1);
-  assert.deepEqual((await ls.fileView(id, noProfile))?.diagnostics, []);
+  assert.deepEqual((await ls.fileView(id, noProfile))?.diagnostics?.map(({ code, line }) => [code, line]), [["HLSL_UNUSED_LOCAL", 12]]);
   assert.equal((await ls.hover(id, at(text, 9, "Origin"), noProfile))?.type, "float3");
   assert.equal((await ls.hover(id, at(text, 12, "DispatchRaysIndex"), noProfile))?.title, "uint3 DispatchRaysIndex()");
   assert.equal((await ls.definition(id, at(text, 11, "TraceRay"), noProfile))[0]?.line, 4);
@@ -1160,4 +1160,80 @@ test("a skipped branch that no keyword turns on names the value that does", asyn
     .map(({ line, keywords: on, defines }) => [line, on, defines]);
   assert.deepEqual(await found(), [[3, null, { QUALITY: "2" }], [6, ["RIM"], undefined], [11, null, { PLAIN: "1" }], [14, null, undefined]]);
   assert.deepEqual((await found([defineToken("PLAIN", "1")]))[2], [9, null, { PLAIN: null }]);
+});
+
+const programOf = (...lines: string[]) => ['Shader "Test/Program"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM",
+  ...lines, "            ENDHLSL", "        }", "    }", "}"].join("\n");
+
+async function found(text: string, code: string, keywords: string[] = []) {
+  const { service: ls } = service();
+  ls.setDocument(SHADER_ID, text, 1);
+  const view = await ls.fileView(SHADER_ID, { keywords, host: null });
+  const lines = text.split("\n");
+  return view!.diagnostics!.filter((item) => item.code === code).map((item) => ({ ...item, text: lines[item.line - 1].slice(item.col - 1, item.endCol - 1) }));
+}
+
+test("an entry pragma whose function is nowhere is an error, with the function it may have meant", async () => {
+  const vert = "float4 vert() : SV_Position { return 0; }";
+  const frag = "float4 frag() : SV_Target { return 0; }";
+  const missing = await found(programOf("#pragma vertex vert", "#pragma fragment fragg", vert, frag), "HLSL_ENTRY_NOT_FOUND");
+  assert.deepEqual(missing.map(({ severity, text, fixes }) => [severity, text, fixes?.map(({ edits }) => edits[0].text)]), [["error", "fragg", ["frag"]]]);
+  assert.deepEqual(await found(programOf("#pragma vertex vert", "#pragma fragment frag", vert, frag), "HLSL_ENTRY_NOT_FOUND"), []);
+  // A branch that is off, a macro and an include that was not found can have the function.
+  assert.deepEqual(await found(programOf("#pragma fragment other", "#if defined(_A)", "float4 other() : SV_Target { return 0; }", "#endif"), "HLSL_ENTRY_NOT_FOUND"), []);
+  assert.deepEqual(await found(programOf("#pragma fragment Made", "#define MAKE(x) float4 x() : SV_Target { return 0; }", "MAKE(Made)"), "HLSL_ENTRY_NOT_FOUND"), []);
+  assert.deepEqual(await found(programOf("#pragma fragment other", '#include "Missing.hlsl"'), "HLSL_ENTRY_NOT_FOUND"), []);
+});
+
+test("another pass's function is not the entry function of this one", async () => {
+  const pass = (...lines: string[]) => ["Pass", "{", "HLSLPROGRAM", ...lines, "ENDHLSL", "}"];
+  const text = ['Shader "Test/Two" { SubShader {', ...pass("#pragma fragment frag", "float4 frag() : SV_Target { return 0; }"), ...pass("#pragma fragment frag"), "} }"].join("\n");
+  assert.deepEqual((await found(text, "HLSL_ENTRY_NOT_FOUND")).map(({ line }) => line), [12]);
+});
+
+test("a kernel without its function is an error, and a header's own pragmas are not checked", async () => {
+  const { service: ls } = service();
+  ls.setDocument("Assets/A.compute", "#pragma kernel CSMain\n#pragma kernel Gone\n[numthreads(1,1,1)] void CSMain() {}\n", 1);
+  ls.setDocument("Assets/A.hlsl", "#pragma vertex Gone\n", 1);
+  assert.deepEqual((await ls.fileView("Assets/A.compute", noProfile))?.diagnostics?.map(({ code, line }) => [code, line]), [["HLSL_ENTRY_NOT_FOUND", 2]]);
+  assert.deepEqual((await ls.fileView("Assets/A.hlsl", noProfile))?.diagnostics, []);
+});
+
+test("a local variable nothing reads or writes is a warning", async () => {
+  const inside = (...lines: string[]) => programOf("float4 frag(float4 c : COLOR) : SV_Target {", ...lines, "return c;", "}");
+  const names = async (...lines: string[]) => (await found(inside(...lines), "HLSL_UNUSED_LOCAL")).map(({ severity, text }) => [severity, text]);
+  assert.deepEqual(await names("float a = 1;", "float b = 2, d;", "c.x = b;"), [["warning", "a"], ["warning", "d"]]);
+  assert.deepEqual(await names("float a;", "a = 1;"), []);
+  // The same letters elsewhere are other names: a swizzle, a variable of another block.
+  assert.deepEqual(await names("float x = 1;", "c.x = 2;", "{ float x = 2; c.y = x; }"), [["warning", "x"]]);
+  // Another variant uses it.
+  assert.deepEqual(await names("float a = 1;", "#if defined(_A)", "c.x = a;", "#endif"), []);
+  assert.deepEqual(await names("float a = 1;", "#define DROP(v)", "DROP(a)"), []);
+  assert.deepEqual(await names("float a = 1;", "#if defined(_A)", "#define USE c.x = \\", "  a;", "#else", "#define USE", "#endif", "USE"), []);
+});
+
+test("a local variable of shared code is unused only when every pass leaves it so", async () => {
+  const text = ['Shader "Test/Shared" { SubShader {', "HLSLINCLUDE", "float F() { float a = 1; float b = 2;", "#ifdef READS", "return a;", "#else", "return 0;", "#endif", "}", "ENDHLSL",
+    "Pass { HLSLPROGRAM", "#define READS", "ENDHLSL }", "Pass { HLSLPROGRAM", "ENDHLSL }", "} }"].join("\n");
+  assert.deepEqual((await found(text, "HLSL_UNUSED_LOCAL")).map((item) => item.text), ["b"]);
+});
+
+test("the preprocessed program has the layout of its sources, and each line knows the line or macro call it came from", async () => {
+  const { service: ls } = service();
+  const text = programOf("#define NEG(x) -x", "#define PAIR(a, b) float a; float b", '#include "Lib.hlsl"', "#if defined(_ON)", "float on; // a comment", "#endif",
+    "float Late(float v)", "{", "    PAIR(first,", "         second); first = -NEG(v);", "    return first.xxxx.x;", "}", "#pragma shader_feature _ON");
+  ls.setDocument(SHADER_ID, text, 1);
+  ls.setDocument(LIB_ID, "float lib;", 1);
+  const { text: output, sources, first } = (await ls.preprocessed(SHADER_ID, 14, noProfile))!;
+  const rows = output.split("\n");
+  assert.equal(rows.length, sources.length);
+  const from = rows.indexOf('#line 1 "Assets/Lib.hlsl"');
+  assert.deepEqual(rows.slice(from), ['#line 1 "Assets/Lib.hlsl"', "float lib;", '#line 14 "Assets/Main.shader"',
+    "float Late(float v)", "{", "    float first; float second", "         ; first = - -v;", "    return first.xxxx.x;", "}"]);
+  assert.deepEqual(sources.slice(from), [null, { fileId: LIB_ID, line: 1, col: 1 }, null,
+    ...[[14, 1], [15, 1], [16, 5], [17, 17], [18, 5], [19, 1]].map(([line, col]) => ({ fileId: SHADER_ID, line, col }))]);
+  // The second argument is in the line of the call, and a macro's own line in its first use.
+  assert.deepEqual([17, 9, 8, 12].map((line) => rows[first.get(SHADER_ID)?.get(line) ?? -1]?.trim()),
+    ["float first; float second", "float first; float second", "; first = - -v;", undefined]);
+  assert.match((await ls.preprocessed(SHADER_ID, 14, { keywords: ["_ON"], host: null }))!.text, /^float on;$/m);
 });

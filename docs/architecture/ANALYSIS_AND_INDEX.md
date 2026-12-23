@@ -66,6 +66,10 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 `#if`·`#ifdef`·`#ifndef`·`#elif`가 검사하지만 지금 정의되지 않은 매크로의 호버는 그 `#define`과 감싼 조건을 소스 발췌로 보이고, 정의 이동은 그 `#define`으로 간다. 단위의 파일에서 먼저 찾고, 없으면 단위가 건너뛴 include가 이끄는 파일을 가까운 것부터 64개까지 읽어 찾는다. 그 include를 감싼 조건도 함께 보인다.
 
+HLSL 내장 함수와 텍스처·버퍼·`RayQuery`의 메서드를 부른 자리의 호버(`services/builtin-hover.ts`)는 맞는 오버로드의 시그니처를 보인다. `T`, `floatN` 같은 표기는 바인더가 구한 결과와 인자의 타입으로 바꾸고, 꺼진 줄처럼 타입을 모르는 곳에서는 표기를 그대로 둔다. 설명과 Microsoft 문서 주소는 `types/builtin-docs.ts`에 있다. 설명은 직접 쓴 문장이고 문서에서 옮기지 않는다. 시험이 모든 내장 함수와 메서드에 시그니처와 설명이 있는지 확인한다. 소수만 다루는 함수(`sin`, `pow`, `atan2` 등)는 정수 인자를 `float`로 바꿔 계산하므로 결과 타입도 `float`다.
+
+매크로 호버의 전개 결과(`language-service/macro-expansion.ts`)는 그 호출이 단위에 남긴 토큰을 문장마다 한 줄로 쓴 것이다. `#define`에 적힌 본문과 같으면 보이지 않는다. 다른 매크로의 인자 안에 있는 호출은 바깥 매크로의 결과에서만 보인다. 꺼진 이름의 완성(`language-service/skipped-names.ts`)은 파서가 보지 않는 갈래를 원문 토큰으로 훑어 찾는다.
+
 워크스페이스의 `.urtshader`는 Unity Core의 컴퓨트 또는 하드웨어 임포터와 같은 순서로 분석한다. 백엔드 define과 raygen include를 원본 앞뒤의 별도 소스 구간으로 보관한다. 백엔드별로 캐시와 의존성을 구분하고 원본 위치를 유지한다. 웹 워크스페이스는 컴퓨트 백엔드를 사용한다. VS Code의 `.raytrace`는 원본 그대로의 별도 DXR 프로그램이며, 두 하드웨어 형식에 같은 DXR 함수·타입 모델을 쓴다.
 
 **언어 서비스**(`language-service/language-service.ts` `LanguageService`): 편집기 쪽이 부르는 한 입구다. 사이트의 분석 워커는 메시지를 이 호출로 바꾸는 어댑터이고, VS Code 언어 서버도 같은 서비스를 부른다. 편집 가능한 파일은 문서(`setDocument(fileId, text, version)`)이고, 나머지는 패키지 파일이라 색인 unit의 문맥(`package-units.ts`)에서 분석한다. 패키지 원문, 파일 존재, 색인 문맥, 매크로 선언 표는 호스트(`LanguageServiceHost`)가 준다. 열린 문서는 편집기 버퍼가 우선이다. 닫으면(`removeDocument`) 다음 분석부터 호스트의 원문을 읽는다.
@@ -88,7 +92,12 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 블록별 명령 메타데이터와 대조한다. 예를 들어 `Stencil` 블록의 `Pass`는 첫 인자에 속성 참조를 받는다. `Blend`는 선택적 렌더 타깃 번호와 쉼표를 구분해 블렌드 계수가 올 자리를 찾는다. 그 위치에서 `[`를 입력하면 현재 파일의 `Properties` 이름을 제안하고 대괄호 안의 이름만 교체한다.
 
-**진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
+**전처리 결과**(`language-service/preprocessed.ts`): 한 줄을 컴파일하는 프로그램의 토큰을 원문의 줄과 들여쓰기에 맞춰 글로 쓴다. 지시문·주석·꺼진 코드는 없고 매크로는 전개돼 있다. 같은 파일에서 8줄까지의 빈 자리는 빈 줄로, 그보다 멀거나 파일이 바뀌면 `#line`으로 적는다. 붙으면 다른 토큰이 되는 자리에는 공백을 넣는다. 줄마다 나온 원문 자리(매크로는 부른 줄)를 함께 돌려주고, 원문의 줄마다 처음 나온 결과 줄을 알려 준다. 여러 줄에 걸친 매크로 호출의 인자는 부른 줄의 결과로, `#define` 줄은 처음 쓰인 자리로 간다.
+
+**진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`·`HLSL_ENTRY_NOT_FOUND`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_UNUSED_LOCAL`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
+
+- `HLSL_ENTRY_NOT_FOUND`: `#pragma vertex X`나 `#pragma kernel X`가 적은 함수가 그 프로그램에 없다. 확실할 때만 낸다. 찾지 못한 include가 있거나, X가 꺼진 분기나 매크로 본문처럼 이 프로그램이 읽은 파일 어딘가에 적혀 있으면 내지 않는다. 다른 Pass의 줄에만 있으면 낸다. 헤더에 적힌 진입 pragma는 보지 않는다. 비슷한 이름의 함수가 있으면 고치는 편집을 준다.
+- `HLSL_UNUSED_LOCAL`(`unused-locals.ts`): 선언한 뒤 읽지도 쓰지도 않는 지역 변수. 파일을 보여 주는 모든 단위에서 쓰지 않을 때만 낸다. 그 함수의 꺼진 분기, 버려진 매크로 인자, 함수가 쓰는 매크로의 본문에 같은 이름이 있거나 함수에 파스 오류가 있으면 내지 않는다. 매개변수와 값만 쓰고 읽지 않는 변수는 보지 않는다. 저장할 때 다른 키워드로 하는 검사에는 없다.
 
 **Properties와 HLSL**(`shaderlab/material-properties.ts`, `language-service/shader-properties.ts`): 속성과 같은 이름의 전역 변수(`static`·`groupshared` 제외)를 짝으로 본다. 규칙은 Unity 6000.7.1f1, URP 17.7.0, D3D11에서 잰 결과다(`libs/engine/tests/shader-properties.unity.json`).
 

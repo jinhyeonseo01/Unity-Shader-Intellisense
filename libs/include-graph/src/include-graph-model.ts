@@ -4,7 +4,7 @@
 // groups, a `.shader`'s passes, the preprocessing-order tree and the paths between two files.
 // Pure functions over plain data: no DOM, the same input gives the same output.
 
-import { comparePackageOrder } from "../../lib/package-order.mjs";
+import { comparePackageOrder } from "@clerin/shader-engine/index/package-order";
 import { passListLabel } from "@clerin/shader-engine/shaderlab/shaderlab-outline";
 import type { ReferenceGraphManifest } from "./types";
 
@@ -25,6 +25,8 @@ export type IncludeFile = {
   language: "hlsl" | "shaderlab";
   kind: IncludeFileKind;
   workspace: boolean;
+  /** What to tell about an include that found no file; null for a file. */
+  missing: string | null;
   /** File name, and its folder (`Packages/com.unity.render-pipelines.universal/ShaderLibrary`; a workspace file's `Assets/...` folder). */
   name: string;
   folder: string;
@@ -37,6 +39,8 @@ export type IncludeLink = {
   lines: number[];
   /** Another include of the source already brings the target in (transitive reduction). */
   redundant: boolean;
+  /** What to tell about includes that are not compiled in the pass the graph is of; null when one of them is. */
+  inactive: string | null;
 };
 
 export type IncludeGraph = {
@@ -90,13 +94,14 @@ export function buildIncludeGraph(manifest: ReferenceGraphManifest): IncludeGrap
     const fileId = String(entry.fileId || "").trim();
     if (!fileId || files.has(fileId)) continue;
     const workspace = entry.workspace === true;
-    const { name, folder } = splitPath(workspace ? String(entry.displayPath || fileId) : fileId);
+    const { name, folder } = splitPath(workspace || entry.missing ? String(entry.displayPath || fileId) : fileId);
     files.set(fileId, {
       fileId,
       displayPath: String(entry.displayPath || fileId),
       language: entry.language,
       kind: kindOf(fileId),
       workspace,
+      missing: entry.missing ?? null,
       name,
       folder,
     });
@@ -110,8 +115,14 @@ export function buildIncludeGraph(manifest: ReferenceGraphManifest): IncludeGrap
     const key = `${source}\u0000${target}`;
     let link = byPair.get(key);
     if (!link) {
-      link = { source, target, lines: [], redundant: false };
+      link = { source, target, lines: [], redundant: false, inactive: edge.inactive ?? null };
       byPair.set(key, link);
+    } else if (edge.inactive === undefined && link.inactive !== null) {
+      // The lines of a link are those that bring the file in, when one does.
+      link.inactive = null;
+      link.lines = [];
+    } else if (edge.inactive !== undefined && link.inactive === null) {
+      continue;
     }
     const line = Number(edge.range?.start?.line);
     if (Number.isFinite(line) && line > 0 && !link.lines.includes(line)) link.lines.push(line);
@@ -143,12 +154,12 @@ export function buildIncludeGraph(manifest: ReferenceGraphManifest): IncludeGrap
 
 // ---- transitive reduction ----
 // A link u → v is redundant when another include w of u reaches v (w strictly above v, and
-// not in a cycle with u): the preprocessor gets v through w anyway. Reachability is per
-// strongly connected component, so workspace files that include each other stay correct.
+// not in a cycle with u): the preprocessor gets v through w anyway. An include that is not
+// compiled brings nothing in. Reachability is per strongly connected component, so workspace files that include each other stay correct.
 function markRedundantLinks(graph: IncludeGraph): void {
   const ids = [...graph.files.keys()];
   const indexOf = new Map(ids.map((id, i) => [id, i]));
-  const adjacency = ids.map((id) => includesOf(graph, id).map((link) => indexOf.get(link.target)!));
+  const adjacency = ids.map((id) => includesOf(graph, id).filter((link) => link.inactive === null).map((link) => indexOf.get(link.target)!));
   const component = stronglyConnectedComponents(adjacency);
   const componentCount = component.count;
   const words = Math.ceil(componentCount / 32);
@@ -176,8 +187,8 @@ function markRedundantLinks(graph: IncludeGraph): void {
     const cu = component.of[u]!;
     for (const link of links) {
       const cv = component.of[indexOf.get(link.target)!]!;
-      link.redundant = links.some((other) => {
-        if (other === link) return false;
+      link.redundant = link.inactive === null && links.some((other) => {
+        if (other === link || other.inactive !== null) return false;
         const cw = component.of[indexOf.get(other.target)!]!;
         return cw !== cu && cw !== cv && has(cw, cv);
       });
@@ -404,7 +415,7 @@ export function groupColumn(graph: IncludeGraph, fileIds: readonly string[], lim
 
 export type Subgraph = { nodes: Set<string>; links: IncludeLink[] };
 
-function reachable(graph: IncludeGraph, start: string, side: 1 | -1): Set<string> {
+function reachable(graph: IncludeGraph, start: string, side: 1 | -1, follows: (link: IncludeLink) => boolean = () => true): Set<string> {
   const seen = new Set<string>();
   if (!graph.files.has(start)) return seen;
   seen.add(start);
@@ -413,7 +424,7 @@ function reachable(graph: IncludeGraph, start: string, side: 1 | -1): Set<string
     const fileId = queue[head]!;
     for (const link of side > 0 ? includesOf(graph, fileId) : includersOf(graph, fileId)) {
       const other = side > 0 ? link.target : link.source;
-      if (seen.has(other)) continue;
+      if (seen.has(other) || !follows(link)) continue;
       seen.add(other);
       queue.push(other);
     }
@@ -437,12 +448,16 @@ export function closure(graph: IncludeGraph, root: string, side: "down" | "up", 
   return { nodes, links: linksWithin(graph, nodes, reduced) };
 }
 
-/** The files and links on any include path from `from` to `to` (why `to` is brought in). */
+/** The files and links on any include path from `from` to `to` (why `to` is brought in). Includes that are not compiled count only when no other path is there. */
 export function pathsBetween(graph: IncludeGraph, from: string, to: string, reduced: boolean): Subgraph {
-  const below = reachable(graph, from, 1);
-  const above = reachable(graph, to, -1);
-  const nodes = new Set([...below].filter((fileId) => above.has(fileId)));
-  return { nodes, links: linksWithin(graph, nodes, reduced) };
+  const along = (follows: (link: IncludeLink) => boolean): Subgraph => {
+    const below = reachable(graph, from, 1, follows);
+    const above = reachable(graph, to, -1, follows);
+    const nodes = new Set([...below].filter((fileId) => above.has(fileId)));
+    return { nodes, links: linksWithin(graph, nodes, reduced).filter(follows) };
+  };
+  const compiled = along((link) => link.inactive === null);
+  return compiled.nodes.size > 0 ? compiled : along(() => true);
 }
 
 // ---- preprocessing-order tree (the Include hierarchy view) ----
@@ -494,6 +509,7 @@ export function includeTree(graph: IncludeGraph, root: string, rootLines?: Reado
   const includeLines = (fileId: string): Array<[line: number, target: string]> => {
     const entries: Array<[number, string]> = [];
     for (const link of includesOf(graph, fileId)) {
+      if (link.inactive !== null) continue;
       for (const line of link.lines) {
         if (fileId === root && rootLines && !rootLines.has(line)) continue;
         entries.push([line, link.target]);

@@ -39,6 +39,8 @@ export class ProjectIndexing<T> {
   // Nothing follows the files until an index was asked for.
   private asked = false;
   private background = false;
+  // The next index starts from the sources alone.
+  private fresh = false;
   private disposed = false;
   private revision = 0;
   private input = new AbortController();
@@ -93,10 +95,23 @@ export class ProjectIndexing<T> {
     this.input = new AbortController();
     // The first index takes long and goes on, or edits would keep it from ever
     // finishing: the next build starts from its snapshot.
-    if (this.completed) this.active?.cancel.abort();
+    if (this.completed && !this.fresh) this.active?.cancel.abort();
     this.ready?.cancel.abort();
     this.ready = undefined;
     if (this.background) this.schedule();
+  }
+
+  /** Delete the cache file and index from the sources, while the last snapshot keeps completing names. The bytes the file had; null without an index. */
+  rebuild(): number | null {
+    const { project } = this.source;
+    if (!this.options || this.disposed || project.indexEnabled === false) return null;
+    this.active?.cancel.abort();
+    const freed = this.options.runner.deleteCache?.(project.root, this.platform) ?? 0;
+    this.fresh = true;
+    this.background = true;
+    this.asked = true;
+    this.inputChanged();
+    return freed;
   }
 
   /** Check the disk and store the index once the buffers are saved, while the current snapshot keeps answering. */
@@ -231,10 +246,11 @@ export class ProjectIndexing<T> {
     const { options, platform, revision, source: { project, service, assets } } = this;
     if (!options) return Promise.resolve(null);
     const cancel = new AbortController();
+    const { fresh } = this;
     // A run that is not cancelled is of use to the next one, though a change made it out of date.
     const valid = () => !this.disposed && !cancel.signal.aborted;
     const result = Promise.resolve().then(() => valid() ? options.runner.run({
-      project, platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets),
+      project, platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets), fresh,
     }, cancel.signal, valid, (progress) => {
       if (valid() && !this.ready) this.tell({ projectRoot: project.root, ...progress });
     }) : null).then((index) => {
@@ -243,6 +259,7 @@ export class ProjectIndexing<T> {
         if (!this.ready) this.tell({ ...this.status, state: "failed" });
         return null;
       }
+      if (fresh) this.fresh = false;
       if (this.completed?.index !== index) {
         this.completed?.cancel.abort();
         this.completed = { index, cancel: new AbortController(), hosts: new Map() };

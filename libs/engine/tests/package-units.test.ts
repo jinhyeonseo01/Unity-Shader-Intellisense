@@ -36,6 +36,8 @@ test("a project's cache categories fit within its share of the budget", () => {
     assert.ok(analysisBytes >= 0 && hostBytes >= 0 && prefixBytes >= 0);
     assert.ok(analysisBytes + hostBytes + prefixBytes <= bytes);
   }
+  // A larger share goes to the analyses.
+  assert.equal(workspaceCacheBudget(1024 * MiB).analysisBytes, 892 * MiB);
 });
 
 test("an oversized analysis is still shared in flight and returns its full result", async () => {

@@ -59,7 +59,7 @@ function server(t: TestContext, projects: UnityProject[], runner?: IndexRunner<u
   const analyses = new ProjectAnalyses<unknown>(projects, process.platform, undefined, runner && { runner }, preview);
   t.after(() => analyses.dispose());
   const views = new DocumentViews(async () => analyses, { get: (uri) => documents.get(uri), all: () => [...documents.values()] }, {
-    diagnostics: () => undefined, fileView: (view) => sent.push(view), refreshSemanticTokens: () => undefined, error: (message) => assert.fail(message),
+    diagnostics: () => undefined, fileView: (view) => sent.push(view), refresh: () => undefined, error: (message) => assert.fail(message),
   }, { fileView: true, delayMs: 0, unresolved: async () => {
     const act = during.view;
     during.view = undefined;
@@ -379,7 +379,7 @@ test("every feature answers in a shared header as if its host were written with 
     };
     const cursor = await hover(at, { line: 10, character: 7 });
     // A client that says itself what turns the line on gets only the declaration.
-    assert.doesNotMatch(JSON.stringify(await hover(at, { line: 10, character: 7 }, true)), /_DETAIL_HIGH/);
+    assert.doesNotMatch(JSON.stringify(await hover(at, { line: 10, character: 7 }, { skippedShown: true })), /_DETAIL_HIGH/);
     return { text: JSON.stringify(all).replaceAll(pathToFileURL(project.root).href, "file:///project"), cursor, revision: preview.revision, keywords: (await context(uri)).keywords };
   };
   const expected = await answers(written);
@@ -631,4 +631,17 @@ test("resource usage tells the caches and the index apart and starts no build", 
   await next.projectIndex(project.root);
   const restored = next.resourceUsage().projects[0].index!;
   assert.deepEqual([restored.origin, restored.reusedUnits, restored.file?.bytes], ["restored", 3, file.bytes]);
+});
+
+test("clearing the analyses frees them in every project, and the next question analyzes again", async (t) => {
+  const project = testProject(t, FILES);
+  const { analyses, views, open } = server(t, [project]);
+  const uri = open(project, shader, MAIN);
+  await views.settled();
+  const { analysisCache } = analyses.resourceUsage().projects[0];
+  const before = (await analyses.documentView(uri))?.view;
+  assert.equal(analyses.clearAnalyses(), analysisCache.bytes);
+  assert.equal(analyses.resourceUsage().projects[0].analysisCache.bytes, 0);
+  assert.deepEqual((await analyses.documentView(uri))?.view, before);
+  assert.equal(analyses.resourceUsage().projects[0].analysisCache.bytes, analysisCache.bytes);
 });

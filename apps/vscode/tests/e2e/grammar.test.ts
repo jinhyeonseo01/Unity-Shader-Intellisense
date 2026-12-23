@@ -71,7 +71,8 @@ test("shader files keep VS Code's languages when another extension claims them",
     ["Claimed.compute", "hlsl"], ["Claimed.raytrace", "hlsl"], ["Claimed.urtshader", "hlsl"],
   ]) {
     const file = projectFile("Assets", "Shaders", name);
-    await writeText(file, "");
+    // The index keeps a deleted file as long as VS Code keeps its document, so it is one it can read.
+    await writeText(file, language === "shaderlab" ? 'Shader "Examples/Claimed" { SubShader { Pass { } } }' : "");
     try {
       assert.equal((await vscode.workspace.openTextDocument(file)).languageId, language, name);
     } finally {

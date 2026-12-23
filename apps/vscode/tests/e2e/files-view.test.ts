@@ -33,7 +33,7 @@ test("the tree lists the shader files the index reads, by the folder Unity takes
     await writeText(lock, JSON.stringify(added));
     await openFiles();
     const shown = await waitForSidebar((now) => names(now, "PackageCache")?.includes("com.example.listed") === true, "the new package is listed");
-    assert.deepEqual(childrenOf(shown, "PackageCache"), [{ label: "com.example.listed", description: "2.0.0", children: [{ label: "Listed.hlsl" }] }]);
+    assert.deepEqual(childrenOf(shown, "PackageCache"), [{ label: "com.example.listed", description: "2.0.0", children: [{ label: "Listed.hlsl", icon: "file-hlsl.svg" }] }]);
     assert.deepEqual(shown.files.nodes.find(({ label }) => label === "PackageCache")?.description, "read-only");
     assert.deepEqual(names(shown, "Packages"), ["com.example.shaders"]);
     const index = await vscode.commands.executeCommand<ProjectIndexSummary>("unityShader.projectIndex", workspaceFolder().uri.fsPath);
@@ -59,6 +59,19 @@ test("files and folders made, renamed and deleted on disk change the tree", asyn
   await waitForSidebar((now) => names(now, "Assets", "Tree")?.join() === "Moved", "the folder has its new name");
   await vscode.workspace.fs.delete(projectFile("Assets", "Tree"), { recursive: true });
   await waitForSidebar((now) => names(now, "Assets")?.includes("Tree") === false, "the folder is gone");
+});
+
+test("each kind of file has its icon", async () => {
+  await activateExtension();
+  await openFiles();
+  const kinds = { "A.shader": "shader", "B.hlsl": "hlsl", "C.HLSLI": "hlsl", "D.compute": "compute", "E.cginc": "cginc", "F.raytrace": "raytrace", "G.urtshader": "raytrace" };
+  await Promise.all(Object.keys(kinds).map((name) => writeText(projectFile("Assets", "Kinds", name), "")));
+  try {
+    const shown = await waitForSidebar((now) => names(now, "Assets", "Kinds")?.length === 7, "all are listed");
+    assert.deepEqual(childrenOf(shown, "Assets", "Kinds")?.map(({ label, icon }) => [label, icon]), Object.entries(kinds).map(([name, kind]) => [name, `file-${kind}.svg`]));
+  } finally {
+    await vscode.workspace.fs.delete(projectFile("Assets", "Kinds"), { recursive: true });
+  }
 });
 
 test("the tree selects the file being edited and leaves the focus in the editor", async () => {

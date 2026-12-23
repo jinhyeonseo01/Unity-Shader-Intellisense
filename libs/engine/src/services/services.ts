@@ -12,7 +12,6 @@ import { parseHlsl, takeParsedPrefix } from "../hlsl/parser";
 import { finishCooperatively, finishSteps } from "../unit/analysis-steps";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
-import { dxrIntrinsics } from "../types/dxr";
 
 /** `property`: a variable that a material property of the same name sets. */
 export type ReferenceTarget = { key: string; fileId: string; name: string; kind: "hlsl" | "macro" | "keyword"; property?: boolean };
@@ -50,7 +49,7 @@ export type AnalyzedUnit = {
 // `bodySymbolId`: a name in a body the unit never expands (bindBodyNames).
 type Entry = { start: number; end: number; token?: number; macroSymbolId?: string | null; off?: boolean; bodySymbolId?: string };
 
-/** `titleTypes`: where the types are in `title`. `doc`: the comment above the
+/** `name`: the declared one. `titleTypes`: where the types are in `title`. `doc`: the comment above the
  *  declaration. `overloads`: every overload's title when a function has more
  *  than one, `overloadIndex` the hovered one.
  *  `unexpanded`: a name in a macro body the unit never expands, linked by name. */
@@ -60,11 +59,14 @@ export type HoverInfo = {
   kind: string;
   type: string | null;
   location: Location | null;
+  name?: string;
   doc?: string;
   overloads?: Array<{ title: string; titleTypes: TitleSpan[] }>;
   overloadIndex?: number;
   off?: boolean;
   unexpanded?: boolean;
+  /** Declared outside of functions and structs. */
+  global?: boolean;
 };
 
 /** A function's parameters as its title shows them (labels and where their types are). */
@@ -158,6 +160,11 @@ export class UnitServices {
     yield;
     const macros = bindMacros(result, declarations);
     return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), rayTracing, pass });
+  }
+
+  /** Whether the symbol is named anywhere but in its declaration. */
+  isUsed(symbolId: string): boolean {
+    return (this.referencesBySymbol.get(symbolId)?.length ?? 0) > 1;
   }
 
   private entryAt(fileId: string, offset: number): Entry | null {
@@ -390,22 +397,15 @@ export class UnitServices {
       const file = m.external ? undefined : this.unit.result.files.get(m.location.fileId);
       const title = m.directive !== null
         ? `#pragma ${m.directive} ${m.name}`
-        : file ? file.lineText(file.lineOf(m.location.start)).trim() : `#define ${m.name}${m.functionLike ? "(...)" : ""}`;
+        : file ? file.lineText(file.lineOf(m.location.start)).trim().replace(/\s*\\$/, "") : `#define ${m.name}${m.functionLike ? "(...)" : ""}`;
       const doc = m.predefined ? null : this.docAt(m.location);
-      return { title, titleTypes: [], kind: "macro", type: null, location: m.predefined ? null : m.location, ...(doc ? { doc } : {}), ...(hit.off ? { off: true } : {}) };
+      return { name: m.name, title, titleTypes: [], kind: "macro", type: null, location: m.predefined ? null : m.location, ...(m.predefined ? {} : { global: true }), ...(doc ? { doc } : {}), ...(hit.off ? { off: true } : {}) };
     }
     const type = hit.token !== undefined ? this.unit.bound.tokenTypes.get(hit.token) : undefined;
     const s = hit.symbol;
-    if (!s && this.unit.rayTracing && hit.token !== undefined && type) {
-      const builtin = dxrIntrinsics.get(this.unit.result.tokens[hit.token].text);
-      if (builtin?.result === type) {
-        const { head, params } = builtin.signature;
-        return { title: head + "(" + params.join(", ") + ")", titleTypes: [], kind: "function", type: typeToString(type), location: null };
-      }
-    }
     if (!s) return type ? { title: typeToString(type), titleTypes: [[0, typeToString(type).length]], kind: "expression", type: typeToString(type), location: null } : null;
     const doc = this.docAt(s.location);
-    const extras = { ...(doc ? { doc } : {}), ...(hit.unexpanded ? { unexpanded: true } : {}) };
+    const extras = { name: s.name, ...(s.container === null ? { global: true } : {}), ...(doc ? { doc } : {}), ...(hit.unexpanded ? { unexpanded: true } : {}) };
     if (s.kind === "function") {
       const title = functionTitle(s);
       // Every overload of the name in the unit, this one marked (hover lists them on request).

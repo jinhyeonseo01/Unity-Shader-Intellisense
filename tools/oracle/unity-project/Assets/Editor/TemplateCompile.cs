@@ -1,4 +1,4 @@
-// Compiles the IDE's workspace templates with the installed Unity and its URP.
+// Compiles the file templates with the installed Unity and its URP.
 //
 // tools/oracle/compile-templates.mjs writes every template into Assets/TemplateCheck
 // and runs this in batch mode. Every pass of every .shader there is compiled for D3D,
@@ -6,7 +6,9 @@
 // once with each keyword the pass declares enabled on its own, so code behind a
 // keyword is compiled too. An error fails, and so does a warning that names something
 // deprecated (a URP header that only warns and forwards to its *.deprecated.hlsl), so a
-// template keeps to the current API. The result goes to OracleOutput/template-compile.json.
+// template keeps to the current API. Compute and ray tracing shaders have no variants to
+// choose here: what their import reports fails. The result goes to
+// OracleOutput/template-compile.json.
 
 using System;
 using System.Collections.Generic;
@@ -42,7 +44,9 @@ public static class TemplateCompile
         public List<Failure> failures = new List<Failure>();
     }
 
-    static readonly (ShaderType type, string id)[] Stages = { (ShaderType.Vertex, "vertex"), (ShaderType.Fragment, "fragment") };
+    static readonly (ShaderType type, string id)[] Stages = { (ShaderType.Vertex, "vertex"), (ShaderType.Fragment, "fragment"), (ShaderType.RayTracing, "raytracing") };
+
+    static readonly string[] Programs = { ".compute", ".raytrace", ".urtshader" };
 
     static bool Fails(ShaderMessage message) =>
         message.severity == ShaderCompilerMessageSeverity.Error
@@ -73,7 +77,7 @@ public static class TemplateCompile
                     var requests = new List<string[]> { new string[0] };
                     requests.AddRange(declared.Select(k => new[] { k }));
                     foreach (var requested in requests)
-                    foreach (var stage in Stages)
+                    foreach (var stage in Stages.Where(stage => pass.HasShaderStage(stage.type)))
                     {
                         var keywords = VariantKeywords.For(pass, requested);
                         var result = pass.CompileVariant(stage.type, keywords, ShaderCompilerPlatform.D3D, BuildTarget.StandaloneWindows64, false);
@@ -90,6 +94,19 @@ public static class TemplateCompile
                         });
                     }
                 }
+            }
+        }
+
+        foreach (var path in Directory.GetFiles(Folder, "*", SearchOption.AllDirectories).Where(file => Programs.Contains(Path.GetExtension(file))).Select(file => file.Replace('\\', '/')))
+        {
+            var programs = AssetDatabase.LoadAllAssetsAtPath(path).Where(asset => asset is ComputeShader || asset is RayTracingShader).ToArray();
+            if (programs.Length == 0) report.importErrors.Add($"{path}: no program");
+            else report.shaders += 1;
+            foreach (var program in programs)
+            {
+                report.compiled += 1;
+                var messages = program is ComputeShader compute ? ShaderUtil.GetComputeShaderMessages(compute) : ShaderUtil.GetRayTracingShaderMessages((RayTracingShader)program);
+                foreach (var message in messages.Where(Fails)) report.importErrors.Add($"{path}: {message.message} ({message.file}:{message.line})");
             }
         }
 

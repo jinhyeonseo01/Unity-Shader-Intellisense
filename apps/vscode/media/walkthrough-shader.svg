@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" font-family="Consolas, Menlo, monospace" font-size="13">
+<rect x="16" y="16" width="448" height="288" rx="6" fill="var(--vscode-editor-background, #1e1e1e)" stroke="var(--vscode-panel-border, #555)"/>
+<rect x="17" y="17" width="150" height="30" rx="5" fill="var(--vscode-tab-inactiveBackground, #2d2d2d)"/>
+<text x="32" y="37" fill="var(--vscode-editor-foreground, #ccc)">NewLit.shader</text>
+<path d="M16 47h448" stroke="var(--vscode-panel-border, #555)"/>
+<text x="40" y="74" fill="var(--vscode-editor-foreground, #ccc)"><tspan fill="var(--vscode-symbolIcon-keywordForeground, #569cd6)">Shader</tspan> <tspan fill="var(--vscode-symbolIcon-stringForeground, #ce9178)">"Custom/NewLit"</tspan></text>
+<text x="40" y="96" fill="var(--vscode-editor-foreground, #ccc)">{</text>
+<text x="56" y="118" fill="var(--vscode-editor-foreground, #ccc)"><tspan fill="var(--vscode-symbolIcon-keywordForeground, #569cd6)">SubShader</tspan></text>
+<text x="56" y="140" fill="var(--vscode-editor-foreground, #ccc)">{</text>
+<text x="72" y="162" fill="var(--vscode-editor-foreground, #ccc)"><tspan fill="var(--vscode-symbolIcon-keywordForeground, #569cd6)">Pass</tspan></text>
+<text x="72" y="184" fill="var(--vscode-editor-foreground, #ccc)">{</text>
+<text x="88" y="206" fill="var(--vscode-editor-foreground, #ccc)">Name <tspan fill="var(--vscode-symbolIcon-stringForeground, #ce9178)">"ForwardLit"</tspan></text>
+<text x="88" y="228" fill="var(--vscode-editor-foreground, #ccc)"><tspan fill="var(--vscode-symbolIcon-keywordForeground, #569cd6)">HLSLPROGRAM</tspan></text>
+<text x="88" y="250" fill="var(--vscode-editor-foreground, #ccc)">#include <tspan fill="var(--vscode-symbolIcon-stringForeground, #ce9178)">"Lighting.hlsl"</tspan></text>
+</svg>

@@ -15,10 +15,10 @@ function formatTypescriptDiagnostics(repoRoot, diagnostics) {
 }
 
 const TS_IMPORT_RE = /(from\s+|import\s*\(\s*)"(\.{1,2}\/[^"]+)\.ts"/g;
-const ENGINE_PACKAGE = "@clerin/shader-engine";
-const ENGINE_SRC = "libs/engine/src";
-const ENGINE_IMPORT_RE = /(from\s+|import\s*\(\s*)"@clerin\/shader-engine\/([^"]+)"/g;
-const ENGINE_REQUIRE_RE = /require\("@clerin\/shader-engine\/([^"]+)"\)/g;
+// The packages of the workspace whose modules the site imports by name.
+const PACKAGE_SRC = { "@clerin/shader-engine": "libs/engine/src", "@clerin/shader-include-graph": "libs/include-graph/src" };
+const PACKAGE_IMPORT_RE = /(from\s+|import\s*\(\s*)"(@clerin\/shader-(?:engine|include-graph))\/([^"]+)"/g;
+const PACKAGE_REQUIRE_RE = /require\("(@clerin\/shader-(?:engine|include-graph))\/([^"]+)"\)/g;
 
 const relativeSpecifier = (fromDir, toPath) => {
   const relative = path.relative(fromDir, toPath).split(path.sep).join("/");
@@ -26,7 +26,7 @@ const relativeSpecifier = (fromDir, toPath) => {
 };
 
 // Copies a helper as it is. The helpers are ES modules, but the out folder is
-// CommonJS (see below), so an engine module a helper imports is copied as .mts,
+// CommonJS (see below), so a package's module a helper imports is copied as .mts,
 // which Node always loads as an ES module (stripping its types).
 function copyRuntimeHelper(repoRoot, outDir, relPath, copied) {
   if (copied.has(relPath)) return;
@@ -38,10 +38,10 @@ function copyRuntimeHelper(repoRoot, outDir, relPath, copied) {
       copyRuntimeHelper(repoRoot, outDir, path.posix.join(path.posix.dirname(relPath), `${specifier}.ts`), copied);
       return `${lead}"${specifier}.mts"`;
     })
-    .replace(ENGINE_IMPORT_RE, (_, lead, subpath) => {
-      const engineRelPath = `${ENGINE_SRC}/${subpath}.ts`;
-      copyRuntimeHelper(repoRoot, outDir, engineRelPath, copied);
-      const target = path.join(outDir, engineRelPath.replace(/\.ts$/, ".mts"));
+    .replace(PACKAGE_IMPORT_RE, (_, lead, name, subpath) => {
+      const moduleRelPath = `${PACKAGE_SRC[name]}/${subpath}.ts`;
+      copyRuntimeHelper(repoRoot, outDir, moduleRelPath, copied);
+      const target = path.join(outDir, moduleRelPath.replace(/\.ts$/, ".mts"));
       return `${lead}"${relativeSpecifier(path.join(outDir, path.dirname(relPath)), target)}"`;
     });
   const outPath = path.join(outDir, relPath.replace(/\.ts$/, ".mts"));
@@ -54,7 +54,6 @@ function copyRuntimeHelpers(repoRoot, outDir, runtimeHelperRelPaths) {
     "apps/site/src/lib/locale-codes.mjs",
     "apps/site/src/lib/ide-route-config.mjs",
     "apps/site/src/lib/ide-file-routes.mjs",
-    "apps/site/src/lib/package-order.mjs",
     "apps/site/src/lib/source-list-format.mjs",
     ...runtimeHelperRelPaths,
   ];
@@ -93,8 +92,8 @@ export async function compileAndRunTsFixture(params) {
         allowSyntheticDefaultImports: true,
         resolveJsonModule: true,
         types: ["node"],
-        // The engine package's modules are compiled with the fixture.
-        paths: { [`${ENGINE_PACKAGE}/*`]: [`${ENGINE_SRC}/*`] },
+        // The packages' modules are compiled with the fixture.
+        paths: Object.fromEntries(Object.entries(PACKAGE_SRC).map(([name, src]) => [`${name}/*`, [`${src}/*`]])),
       },
       include: [fixturePath],
     };
@@ -107,11 +106,11 @@ export async function compileAndRunTsFixture(params) {
     });
     const emittedFiles = [];
     // TypeScript keeps the package name in `require()`; point it at the
-    // compiled engine module next to the other emitted files.
+    // compiled module next to the other emitted files.
     const emitResult = program.emit(undefined, (fileName, data) => {
       emittedFiles.push(fileName);
-      const text = data.replace(ENGINE_REQUIRE_RE, (_, subpath) =>
-        `require("${relativeSpecifier(path.dirname(fileName), path.join(outDir, ENGINE_SRC, `${subpath}.js`))}")`);
+      const text = data.replace(PACKAGE_REQUIRE_RE, (_, name, subpath) =>
+        `require("${relativeSpecifier(path.dirname(fileName), path.join(outDir, PACKAGE_SRC[name], `${subpath}.js`))}")`);
       fsSync.mkdirSync(path.dirname(fileName), { recursive: true });
       fsSync.writeFileSync(fileName, text, "utf8");
     });

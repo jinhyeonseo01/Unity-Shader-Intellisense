@@ -15,7 +15,7 @@ import {
 import { formatShortcut, treeAction, type TreeActionId } from "../ui/tree/tree-actions";
 import type { ContextMenuAction } from "../../shared/ui/context-menu";
 import type { IconNode } from "../../shared/ui/lucide-icon";
-import { listWorkspaceFileTemplates, type WorkspaceFileTemplateId } from "./file-templates";
+import { listWorkspaceFileTemplates, type WorkspaceFileTemplateId } from "@clerin/shader-engine/shaderlab/file-templates";
 
 export type WorkspaceClipboard = {
   mode: "copy" | "cut";

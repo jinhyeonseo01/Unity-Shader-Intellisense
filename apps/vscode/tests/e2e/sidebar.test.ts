@@ -166,18 +166,3 @@ test("while a script is edited the sidebar keeps the last shader, locked", async
   await waitForSidebar((now) => /Shader index ready/.test(projectOf(now, root())), "the project's index is shown");
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 });
-
-test("the environment is shown with the keywords, and usage is asked for only then", async () => {
-  await openShader();
-  await waitForSidebar((shown) => fieldOf(shown, "platform") !== undefined, "the environment shows the platform");
-  await vscode.commands.executeCommand("unityShader.resources.focus");
-  const { resources } = await waitForSidebar((shown) => shown.resources.visible && shown.resources.html.includes("Shader sources") && shown.resources.requests > 1,
-    "the usage is read again while it is shown");
-  assert.match(resources.html, /role="meter" aria-label="Analysis cache \(estimated\)"/);
-  await vscode.commands.executeCommand("workbench.view.explorer");
-  await waitForSidebar((shown) => !shown.resources.visible, "the sidebar is closed");
-  const { requests } = (await sidebar()).resources;
-  await pause(2_600);
-  assert.equal((await sidebar()).resources.requests, requests);
-  await openSidebar();
-});

@@ -10,7 +10,7 @@
 
 import type { ViewerFileEntry } from "../types";
 import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
-import { PACKAGE_SCOPE_ORDER } from "../../../lib/package-order.mjs";
+import { PACKAGE_SCOPE_ORDER } from "@clerin/shader-engine/index/package-order";
 import { buildTreeItemContent, createTreeRow, fileGlyphKind, folderGlyphKind } from "./tree/tree-item";
 import { bindTreeKeyboard } from "./tree/tree-keyboard";
 import { buildPathTree, flattenPathTree, listPathTreeFolders, pathBaseName, pathParent, type PathTreeFolder } from "./tree/path-tree";

@@ -30,7 +30,7 @@ import {
   buildWorkspaceTemplateFiles,
   listWorkspaceFileTemplates,
   type WorkspaceFileTemplateId,
-} from "../workspace/file-templates";
+} from "@clerin/shader-engine/shaderlab/file-templates";
 import { resolveVirtualEntryName } from "../state/virtual-workspace-state";
 import {
   type VirtualWorkspaceContextTarget,

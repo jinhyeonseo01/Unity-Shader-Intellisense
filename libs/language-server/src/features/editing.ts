@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { LSPErrorCodes, ResponseError, SymbolKind, type CallHierarchyItem, type Position, type TextEdit, type WorkspaceEdit } from "vscode-languageserver/node";
 import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
-import { formatMessage } from "@clerin/shader-engine/text/message";
+import { messageText } from "../messages";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
 import type { IndexScope } from "../project/project-indexing";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, type ProjectFiles } from "../project/project-files";
@@ -67,7 +67,7 @@ export async function renameAcrossFiles(analyses: ProjectAnalyses, shown: Docume
     kind: "rename", target: global.target, newName, openDocuments: context.service.snapshotOpenDocuments(),
   }, signal);
   if (result?.kind !== "rename") return null;
-  if (result.heldBy) throw new ResponseError(LSPErrorCodes.RequestFailed, formatMessage(result.heldBy));
+  if (result.heldBy) throw new ResponseError(LSPErrorCodes.RequestFailed, messageText(result.heldBy));
   if (!result.files?.length) return null;
   return versionedProjectEdit(analyses, scope, documents, open,
     result.files.map(({ fileId, text, locations }) => ({ fileId, text,

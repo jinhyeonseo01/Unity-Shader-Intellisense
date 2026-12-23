@@ -11,15 +11,20 @@ import {
 /** `ask`: the answer has not come; `outside`: the file is in no Unity project; `none`: no shader file is active. */
 export type ContextState = "ask" | "known" | "outside" | "none";
 
+const ANSWER_LIMIT_MS = 5000;
+
 export class ContextModel implements Disposable {
   private readonly changed = new EventEmitter<void>();
   /** The context, a project or an index changed. */
   readonly onDidChange = this.changed.event;
+  private readonly analyzed = new EventEmitter<void>();
+  /** The server analyzed an open file again. */
+  readonly onDidAnalyze = this.analyzed.event;
   state: ContextState = "none";
   /** The active file's context; null while it is not known. */
   active: ShaderContext | null = null;
-  /** The last shader file's, which stays while another kind of file is edited. */
-  last: { context: ShaderContext; uri: string } | null = null;
+  /** The last shader file's, with the place it was asked for; it stays while another kind of file is edited. */
+  last: { context: ShaderContext; uri: string; place: DocumentPlace } | null = null;
   /** Null until the server answered. */
   projects: UnityProject[] | null = null;
   readonly indexes = new Map<string, IndexStatus>();
@@ -49,6 +54,7 @@ export class ContextModel implements Disposable {
     this.selector = selector;
     this.subscriptions = [
       this.changed,
+      this.analyzed,
       window.onDidChangeActiveTextEditor(() => this.refresh()),
       // Pass selection and inactive code both depend on the cursor's line.
       window.onDidChangeTextEditorSelection(({ textEditor }) => {
@@ -67,6 +73,29 @@ export class ContextModel implements Disposable {
     ];
   }
 
+  /** The open project at the root, or that of the last shader. */
+  projectOr(root: string | null): UnityProject | null {
+    const { projects, last } = this;
+    const at = (wanted: string | null | undefined) => projects?.find((project) => project.root === wanted);
+    return at(root) ?? at(last?.context.project.root) ?? projects?.[0] ?? null;
+  }
+
+  /** The active file's context, once the server has answered for it: a command can come right after a file was opened. */
+  answered(): Promise<ShaderContext | null> {
+    if (this.state !== "ask") return Promise.resolve(this.active);
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(limit);
+        listening.dispose();
+        resolve(this.active);
+      };
+      const listening = this.onDidChange(() => {
+        if (this.state !== "ask") done();
+      });
+      const limit = setTimeout(done, ANSWER_LIMIT_MS);
+    });
+  }
+
   /** Whether the diagnostics of the file are those of its current text. */
   checked(uri: string): boolean {
     const document = workspace.textDocuments.find((open) => open.uri.toString() === uri);
@@ -76,6 +105,7 @@ export class ContextModel implements Disposable {
   /** The server analyzed the document at `uri` again: its host, the project or its settings may have changed. */
   viewed(uri: string, version: number): void {
     this.viewedVersions.set(uri, version);
+    this.analyzed.fire();
     const document = window.activeTextEditor?.document;
     if (document?.uri.toString() === uri && document.version === version) this.refresh();
   }
@@ -112,7 +142,9 @@ export class ContextModel implements Disposable {
     this.variantChecks.clear();
     this.projects = null;
     this.last = null;
-    this.set("none", null);
+    this.state = "none";
+    this.active = null;
+    this.changed.fire();
   }
 
   /** Asks the server for the active file's context. */
@@ -146,7 +178,7 @@ export class ContextModel implements Disposable {
       (answer) => {
         finish();
         if (ask !== this.asked) return;
-        if (answer) this.last = { context: answer, uri: params.uri };
+        if (answer) this.last = { context: answer, uri: params.uri, place: params };
         this.set(answer ? "known" : "outside", answer);
       },
       // The server stopped or is restarting; the next view it sends asks again.

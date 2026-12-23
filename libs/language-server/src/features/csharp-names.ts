@@ -1,5 +1,6 @@
 import { CompletionItemKind, DiagnosticSeverity, type CompletionList, type Diagnostic, type Position } from "vscode-languageserver/node";
-import { formatMessage, message } from "@clerin/shader-engine/text/message";
+import { message } from "@clerin/shader-engine/text/message";
+import { messageText } from "../messages";
 import type { ProjectAnalyses } from "../project/project-analyses";
 import type { IndexScope } from "../project/project-indexing";
 import { lspRange } from "./positions";
@@ -34,6 +35,6 @@ export async function csharpNameDiagnostics(analyses: ProjectAnalyses, { scope, 
   return (answer.missing ?? []).map(({ at, kind, name, shader }) => ({
     range: lspRange(at), severity: DiagnosticSeverity.Warning, source: "unity-shader",
     code: kind === "property" ? "CS_PROPERTY_NOT_FOUND" : "CS_KEYWORD_NOT_FOUND",
-    message: formatMessage(kind === "property" ? message("csharp.noProperty", { shader, name }) : message("csharp.noKeyword", { shader, name })),
+    message: messageText(kind === "property" ? message("csharp.noProperty", { shader, name }) : message("csharp.noKeyword", { shader, name })),
   }));
 }

@@ -316,7 +316,7 @@ test("edits during the first index leave it running, and the next one starts fro
   assert.equal(statuses.at(-1), "ready 9/9");
 });
 
-test("a changed external macro declaration rebinds only units that could consult it", async (t) => {
+test("a changed external macro declaration is in the index without another analysis of the units that test the name", async (t) => {
   const reader = "Assets/Reader.hlsl";
   const definition = "Assets/Flags.hlsl";
   const stable = "Assets/Stable.hlsl";
@@ -331,7 +331,6 @@ test("a changed external macro declaration rebinds only units that could consult
   const analyses = analysesOf([project]);
   const before = await analyses.projectIndex(projectRoot);
   assert.ok(before);
-  assert.ok(before.macroUsers.has("FEATURE"));
   assert.ok(!before.includedBy.has(definition));
   const file = path.join(projectRoot, definition);
   writeFile(file, "#define FEATURE 1");
@@ -341,6 +340,7 @@ test("a changed external macro declaration rebinds only units that could consult
   assert.deepEqual(after, await analysesOf([project]).projectIndex(projectRoot));
   const unitOf = (index: typeof after, id: string) => index.units.find(({ fileId }) => fileId === id);
   assert.equal(unitOf(after, stable), unitOf(before, stable));
-  assert.notEqual(unitOf(after, reader), unitOf(before, reader));
+  assert.equal(unitOf(after, reader), unitOf(before, reader));
+  assert.deepEqual(after.observations.declarations.get("FEATURE")?.map(({ fileId }) => fileId), [definition]);
   assert.ok(unitOf(after, definition)?.files.get(definition)?.some(({ name, kind }) => name === "FEATURE" && kind === "macro"));
 });

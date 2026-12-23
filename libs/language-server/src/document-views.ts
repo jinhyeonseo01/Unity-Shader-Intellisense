@@ -13,6 +13,7 @@ import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type Unresolved
 import { documentKeywords } from "./features/keywords";
 import { diagnosticKey } from "./indexing/variant-check";
 import { csharpNameDiagnostics } from "./features/csharp-names";
+import { passSummaries } from "./features/pass-summaries";
 import { shaderNameDiagnostics } from "./features/shader-names";
 import { isUnityAssetInput } from "./project/project-files";
 import type { ProjectAnalyses } from "./project/project-analyses";
@@ -21,8 +22,8 @@ import type { FileViewParams } from "./protocol";
 export type ViewSink = {
   diagnostics(params: PublishDiagnosticsParams): void;
   fileView(params: FileViewParams): void;
-  /** Asks the client for the semantic tokens of its documents again. */
-  refreshSemanticTokens(): void;
+  /** Asks the client to ask for the semantic tokens and inlay hints of its documents again. */
+  refresh(): void;
   error(message: string): void;
 };
 
@@ -179,9 +180,9 @@ export class DocumentViews {
           }
           sent.add(uri);
         }
-        // The editor asks again for the tokens of a document it changed, not
+        // The editor asks again for the tokens and hints of a document it changed, not
         // of the others a change reached.
-        if ([...sent].some((uri) => !changes.some(([changed]) => changed === uri))) this.sink.refreshSemanticTokens();
+        if ([...sent].some((uri) => !changes.some(([changed]) => changed === uri))) this.sink.refresh();
       } catch (error) {
         this.sink.error(`Analysis failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
       }
@@ -217,9 +218,9 @@ export class DocumentViews {
     if (!isUnityAssetInput(uri)) {
       if (this.options.fileView) {
         const keywords = found && await documentKeywords(found.context, current);
-        const passes = found && isShaderFile(uri) ? await found.context.service.programPasses(found.context.fileId) : [];
+        const passes = found && isShaderFile(uri) ? await passSummaries(found.context, current) : [];
         if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
-        this.sink.fileView({ uri, version, ...inactiveCode(view), keywords, passes: passes.map(({ label, lines }) => ({ label, line: lines[0] - 1 })) });
+        this.sink.fileView({ uri, version, ...inactiveCode(view), keywords, passes });
       }
       else diagnostics.push(...inactiveDiagnostics(view, document));
     }

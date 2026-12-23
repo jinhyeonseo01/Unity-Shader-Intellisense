@@ -76,11 +76,13 @@ test("a material's keywords open the branches Unity draws with it", async (t) =>
   }
 });
 
-test("files below a folder that Unity does not import leave the materials complete", () => {
+test("only a material without its GUID can be missing from a shader's materials", () => {
   const shader = "Packages/com.unity.test/Documentation~/Examples/Blit.shader";
   const index = indexMaterials(new Map([[shader, 'Shader "Test/Blit" {}']]));
   assert.ok(index.complete);
-  assert.equal(indexMaterials(new Map([["Assets/Blit.shader", 'Shader "Test/Blit" {}']])).complete, false);
+  // A shader Unity has not imported yet.
+  assert.ok(indexMaterials(new Map([["Assets/Blit.shader", 'Shader "Test/Blit" {}']])).complete);
+  assert.equal(indexMaterials(new Map([["Assets/Blit.mat", "--- !u!21 &2100000\nMaterial:\n  m_Shader: {fileID: 0}\n"]])).complete, false);
 });
 
 test("a material's keywords are unknown unless its chain is one Unity saves", () => {

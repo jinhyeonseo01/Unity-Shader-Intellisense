@@ -6,22 +6,16 @@ import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
 import type { ReferenceTarget, UnitServices } from "../services/services";
 import type { PropertySite } from "../shaderlab/material-properties";
-import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
 import { uniformNamed } from "./shader-properties";
-import { directLocation, functionDeclarations, functionKey } from "./source-structure";
+import { directLocation, ENTRY_PRAGMAS, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
 
-const ENTRY_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry", "kernel"]);
 const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),
   ...("class interface namespace template enum using public private protected operator sizeof union this asm " +
     "true false struct typedef cbuffer tbuffer register packoffset vector matrix technique technique10 technique11").split(" ")]);
-
-function sourceTokens(file: SourceFile): readonly Token[] {
-  return isShaderFile(file.fileId) ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => fileTokens(file, start, end))
-    : fileTokens(file);
-}
 
 function pragmaEntry(tokens: readonly Token[], index: number): string | undefined {
   const [hash, pragma, stage, entry] = tokens.slice(index - 3, index + 1);

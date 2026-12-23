@@ -12,9 +12,15 @@ import "./diagnostics.test";
 import "./status-items.test";
 import "./grammar.test";
 import "./sidebar.test";
+import "./dashboard.test";
+import "./include-graph.test";
+import "./symbols.test";
+import "./new-shader.test";
 import "./files-view.test";
 import "./editor-keywords.test";
 import "./conditions.test";
+import "./preprocessed.test";
+import "./editor-hints.test";
 import "./variant-checks.test";
 import "./unity.test";
 

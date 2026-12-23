@@ -6,11 +6,12 @@ import { getHeapStatistics } from "node:v8";
 import { conditionDependencies, lineConditions } from "@clerin/shader-engine/index/line-conditions";
 import { addUnitDiagnostics, type Diagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
-import { variantStages } from "@clerin/shader-engine/profile/variant-count";
+import { programStages, variantStages } from "@clerin/shader-engine/profile/variant-count";
 import { layeredKeywords } from "@clerin/shader-engine/profile/keyword-layers";
-import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { shaderViewPass } from "@clerin/shader-engine/unit/package-units";
-import { effectiveKeywords, splitProfileKeywords, UNITY_SHORTCUT_PRAGMA_KEYWORDS, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { effectiveKeywords, splitProfileKeywords, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
+import type { BuiltPass } from "../project/build-variants";
 import type { UnityProject, VariantCombination, VariantCount, VariantGroup, VariantLimit, VariantPass } from "../protocol";
 import type { IndexedHost } from "./index-search";
 import type { ProjectIndex } from "./project-index";
@@ -59,9 +60,11 @@ export type VariantFinding = {
 
 type FileDiagnostic = { fileId: string; found: Diagnostic };
 /** `line`s are one-based here, as in the engine. */
-export type CheckedPass = Omit<VariantPass, "uri" | "groups" | "unity"> & {
+export type CheckedPass = Omit<VariantPass, "uri" | "groups" | "unity" | "built"> & {
   id: PassId | null;
   name: string | null;
+  /** What a build calls it, if that tells it from the others. */
+  buildName: BuiltPass | null;
   groups: (Omit<VariantGroup, "uri"> & Pick<KeywordGroup, "stage">)[];
 };
 
@@ -78,7 +81,6 @@ const VARIANT_BUDGET: VariantBudget = { ms: 10_000, analyses: 256, heap: 0.7 };
 const MAX_CACHED = 512;
 /** The materials told of one combination. */
 const MAX_MATERIALS = 20;
-const STAGE_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry"]);
 
 type Analysis = {
   files: ReadonlySet<string>;
@@ -126,9 +128,8 @@ class VariantAnalyses {
     }
     const conditions = [...result.files.values()].map(lineConditions);
     const written = own.flatMap((id) => [...lineConditions(result.files.get(id)!).all]);
-    const directives = result.pragmas.filter(({ honored }) => honored).map(({ text }) => text.trim().split(/\s+/)[0]);
-    const analysis = { files, diagnostics, stages: directives.filter((name) => STAGE_PRAGMAS.has(name)),
-      uncounted: directives.filter((name) => UNITY_SHORTCUT_PRAGMA_KEYWORDS[name] || name === "surface"), groups: parseKeywordGroups(result.pragmas).filter(({ kind }) => kind !== "dynamic_branch"),
+    const analysis = { files, diagnostics, ...programStages(result.pragmas),
+      groups: parseKeywordGroups(result.pragmas).filter(({ kind }) => kind !== "dynamic_branch"),
       conditions: conditionDependencies(written, conditions) };
     if (this.kept.size >= MAX_CACHED) this.kept.delete(this.kept.keys().next().value!);
     this.kept.set(this.key(unit, tokens), analysis);
@@ -147,7 +148,7 @@ class VariantAnalyses {
   }
 }
 
-type VariantUnit = { shader: string; pass: PassId | null; passName: string | null; label: string | null; line: number | null };
+type VariantUnit = { shader: string; pass: PassId | null; passName: string | null; buildName: BuiltPass | null; label: string | null; line: number | null };
 
 /** The combinations of one pass, each once, as its keyword groups tell them apart. */
 class UnitCombinations {
@@ -327,13 +328,17 @@ async function variantUnits(trials: VariantAnalyses, { fileId, hosts, tokens }: 
     const own = tokens.get(shader);
     if (!own) return;
     if (!isShaderFile(shader)) {
-      units.push(new UnitCombinations({ shader, pass: null, passName: null, label: null, line: null }, own));
+      units.push(new UnitCombinations({ shader, pass: null, passName: null, buildName: null, label: null, line: null }, own));
       return;
     }
     const file = await trials.sources.analyzer.sourceFile(shader);
-    for (const { subShader, pass, passName, label, lines } of file ? shaderViewPass(file, null).choices : []) {
+    const choices = file ? shaderViewPass(file, null).choices : [];
+    const named = file && parseShaderLab(file).name;
+    for (const { subShader, pass, passName, label, lines } of choices) {
       if (wanted && (wanted.subShader !== subShader || wanted.pass !== pass)) continue;
-      units.push(new UnitCombinations({ shader, pass: { subShader, pass }, passName, label, line: lines[0] }, own));
+      const alone = !passName || choices.filter((other) => other.subShader === subShader && other.passName?.toLowerCase() === passName.toLowerCase()).length === 1;
+      const buildName = named && alone ? { shader: named, subShader, pass: passName || `Pass ${pass}` } : null;
+      units.push(new UnitCombinations({ shader, pass: { subShader, pass }, passName, buildName, label, line: lines[0] }, own));
     }
   };
   if (hosts.length) for (const { shader, pass } of hosts) await add(shader, pass);
@@ -367,7 +372,7 @@ function materialTokens(index: ProjectIndex, shader: string, environment: string
 function passReports(units: readonly UnitCombinations[], saved: string): Pick<VariantResult, "checkedPasses" | "problems"> {
   const problems = new Map<string, { at: number; item: FileDiagnostic }>();
   const checkedPasses = units.map((unit): CheckedPass => {
-    const { unit: { shader, pass: id, passName: name, label, line }, checked, skipped } = unit;
+    const { unit: { shader, pass: id, passName: name, buildName, label, line }, checked, skipped } = unit;
     const groups = [...unit.groups?.values() ?? []];
     const analyses = [...checked.values()].map(({ analysis }) => analysis);
     const paths = unit.materialPaths();
@@ -383,7 +388,7 @@ function passReports(units: readonly UnitCombinations[], saved: string): Pick<Va
       return { source, keywords: [...on], materials: materials.slice(0, MAX_MATERIALS), materialCount: materials.length, problems: [...new Set(at)] };
     });
     return {
-      shader, id, name, pass: label, line, combinations, observed: paths.size, skipped: [...skipped].filter((key) => !checked.has(key)).length,
+      shader, id, name, buildName, pass: label, line, combinations, observed: paths.size, skipped: [...skipped].filter((key) => !checked.has(key)).length,
       groups: groups.map(({ directive, options, fileId, line: declared, stage }) => ({ directive, options, fileId, line: declared, stage })),
       uncounted: [...new Set(analyses.flatMap(({ uncounted }) => uncounted))].filter((name) => !groups.some(({ directive }) => directive === name)),
       stages: !checked.size ? [] : variantStages(groups, [...new Set(analyses.flatMap(({ stages }) => stages))], [unit.on([]), ...unit.materials.map(({ tokens }) => unit.on(tokens))])

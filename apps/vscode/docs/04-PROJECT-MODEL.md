@@ -99,7 +99,7 @@ LSP 경계에서는 파일 ID ↔ `file://` URI를 서버가 바꾼다. 같은 �
 | `Assets/**`의 셰이더 파일 | 프로젝트 파일. 편집 가능. `FileSystemWatcher`로 생성·삭제·이름 변경 반영 |
 | embedded, local 패키지 | 프로젝트 파일과 같다 |
 | PackageCache, 에디터 폴더 | 읽기 전용 라이브러리. VS Code 탐색기·검색에서는 기본으로 숨기고, 정의 이동·참조·사이드바의 파일 탐색기(10 §2.3)에서 연다 |
-| `Library/`, `Temp/`, `obj/`, `Logs/`, `UserSettings/` | 무시. PackageCache는 해석에만 쓴다 |
+| `Library/`, `Temp/`, `obj/`, `Logs/`, `UserSettings/` | 무시. PackageCache는 해석에만 쓴다. 브리지의 `Library/ShaderIntelliSense/`와 빌드 결과 `Temp/shader-stripping.json`은 서버가 따로 읽는다(05 §4.2, §5) |
 | 열린 편집 중 버퍼 | 디스크 대신 overlay. 저장 안 한 내용도 그 파일을 include하는 다른 파일 분석에 반영된다 |
 | `.meta` | 무시. GUID → 경로 표(05 §2, 머티리얼 찾기)를 만들 때만 읽는다 |
 | Shader Graph 셰이더 | 디스크에 HLSL이 없다. `Temp/`의 "View Generated Shader" 파일을 열었을 때만 분석한다 |

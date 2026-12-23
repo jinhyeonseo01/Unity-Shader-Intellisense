@@ -102,6 +102,11 @@ class UnitCache<T> {
     return this.entries.usage();
   }
 
+  /** Analyses that are running go on, and are kept when they end. */
+  clear(): void {
+    this.entries.clear();
+  }
+
   takeEvictions(): boolean {
     const evicted = this.evicted;
     this.evicted = false;
@@ -130,6 +135,11 @@ export class PackageUnits {
   invalidate(fileId: string): void {
     this.cache.invalidate(fileId);
     this.passFiles.invalidate(fileId);
+  }
+
+  clear(): void {
+    this.cache.clear();
+    this.passFiles.clear();
   }
 
   releaseUnusedFiles(documents: Iterable<string>): void {

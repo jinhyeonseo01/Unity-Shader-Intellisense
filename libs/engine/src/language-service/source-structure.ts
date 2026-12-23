@@ -1,10 +1,20 @@
 import type { BoundSymbol } from "../bind/binder";
 import type { FunctionDecl } from "../hlsl/ast";
-import { lex } from "../lexer/lexer";
+import { fileTokens, lex } from "../lexer/lexer";
+import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
 import type { UnitServices } from "../services/services";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
+
+/** The pragmas that name a function Unity compiles for a stage. */
+export const ENTRY_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry", "kernel"]);
+
+/** The tokens the file writes as HLSL, in every branch. */
+export function sourceTokens(file: SourceFile): readonly Token[] {
+  return isShaderFile(file.fileId) ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => fileTokens(file, start, end))
+    : fileTokens(file);
+}
 
 export function functionDeclarations(services: UnitServices): FunctionDecl[] {
   return services.unit.ast.decls.flatMap((decl) =>

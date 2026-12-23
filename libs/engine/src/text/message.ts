@@ -47,6 +47,8 @@ export const MESSAGES = {
   "hlsl.swizzle": "'{name}' is not a swizzle of {type}.",
   "hlsl.truncation": "Implicit truncation of {from} to {to}.",
   "hlsl.unresolved": "'{name}' is not declared in this unit.",
+  "hlsl.entryNotFound": "'#pragma {stage}' names '{name}', which is not a function of this program.",
+  "hlsl.unusedLocal": "'{name}' is never used.",
   "hlsl.availableThrough": "'{name}' is available through {headers}.",
   "inactive.branch": "Inactive: the preprocessor skips this branch.",
   "inactive.argument": "Inactive: the expansion of {macro} drops this argument.",

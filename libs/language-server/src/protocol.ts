@@ -5,6 +5,7 @@ import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profi
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
 import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
+import { SHADER_TEMPLATES, type ShaderTemplateId } from "@clerin/shader-engine/shaderlab/shader-template-list";
 export type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
 export type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
@@ -61,7 +62,14 @@ export type FileViewParams = {
   /** Null for a document in no Unity project. */
   keywords: DocumentKeywords | null;
   /** The passes with a program, when the document is a .shader. */
-  passes: { line: number; label: string }[];
+  passes: PassSummary[];
+};
+
+export type PassSummary = {
+  line: number;
+  label: string;
+  /** How many variants the pragmas allow, as `VariantStage.declared` of the report. `partial`: Unity makes more that are not counted. Null without stages. */
+  variants: { stages: { stage: string; count: string }[]; partial: boolean } | null;
 };
 
 /** The shader keywords a document names in its `#pragma` lines and conditions, by the pass each line shows. */
@@ -221,6 +229,121 @@ export type KeywordGroupContext = KeywordGroupValue & {
   /** Whether the user previews a value here. */
   previewed: boolean;
 };
+
+/** Request: the program a line of an open document is compiled in, preprocessed as it is shown now. Null when no pass compiles the line. */
+export const PREPROCESSED_REQUEST = "unityShader/preprocessed";
+export type PreprocessedParams = { uri: string; line: number };
+export type PreprocessedOutput = {
+  /** The .shader, or the file itself when it is analyzed alone, as a file id. */
+  shader: string;
+  /** As the pass list labels it. */
+  pass: string | null;
+  text: string;
+  /** The URIs of the files the text comes from; null for one that is not on disk. */
+  files: (string | null)[];
+  /** Per line of the text: an index in `files` and the 0-based line and character it came from, those of the call for a macro's lines. */
+  sources: ([file: number, line: number, character: number] | null)[];
+  /** The line of the text for the line asked for: its own when `exact`, else the next one of the file; null after the last. */
+  line: number | null;
+  exact: boolean;
+};
+
+/**
+ * Request: the includes the files of a project write, whatever their
+ * conditions. Null while the project has no index.
+ */
+export const INCLUDE_GRAPH_REQUEST = "unityShader/includeGraph";
+export type IncludeGraphParams = { projectRoot: string };
+export type IncludeGraph = { files: IncludeFile[]; includes: IncludeLine[] };
+/** `uri`: null for a file that is not on disk. */
+export type IncludeFile = { id: string; uri: string | null; readOnly: boolean };
+/** `from` and `to`: indexes in the files; `to` is null for a path that finds none. Lines are 0-based. */
+export type IncludeLine = { from: number; line: number; path: string; to: number | null };
+
+/**
+ * Request: what one pass includes under the keywords it is shown with: the
+ * one a place in a document is shown in, or a pass of the project. A header
+ * that is analyzed alone is its own program. Null for a place in no project
+ * or no pass, and for a pass that is gone.
+ */
+export const INCLUDE_TRACE_REQUEST = "unityShader/includeTrace";
+export type IncludeTraceParams = { place: DocumentPlace } | { projectRoot: string; program: IncludeProgram };
+/** `pass`: null for a program without passes. */
+export type IncludeProgram = { shader: string; pass: ShaderPass | null };
+export type IncludeTrace = {
+  projectRoot: string;
+  /** The file asked about, as a file id. */
+  file: string;
+  program: IncludeProgram;
+  /** The preview's revision it was made with. */
+  revision: number;
+  /** Those the pass reads, and those only its other includes name. */
+  files: (IncludeFile & { read: boolean })[];
+  /**
+   * `again`: an earlier include brought the file in. `skipped`: the code is
+   * not compiled, by the directives of `condition`.
+   */
+  includes: (IncludeLine & { state: "read" | "again" | "skipped"; condition?: string })[];
+};
+
+/** What a declaration can be, in the order lists have. */
+export const SYMBOL_KINDS = ["function", "struct", "macro", "variable", "cbuffer", "typedef", "keyword"] as const;
+export type SymbolKind = (typeof SYMBOL_KINDS)[number];
+
+/**
+ * Request: the declarations of a project's shader files whose name, kind,
+ * path, signature or description has every word of the query, a row for each
+ * name of a kind. While the index reads a change, its last state answers. Null
+ * for a project that is not open.
+ */
+export const SYMBOL_SEARCH_REQUEST = "unityShader/symbolSearch";
+/** `places`: `Assets`, `Packages/<name>` or the editor's own includes, any without one. `byKind`: the kinds after each other, the first rows of each unless one is asked for. */
+export type SymbolSearchParams = { projectRoot: string; query: string; places: string[]; kinds: SymbolKind[]; byKind: boolean; limit: number };
+export type SymbolSearch = {
+  /** What the answer covers. Other than `ready` and `partial`, there can be more, and without an earlier index there is nothing. */
+  state: SearchScope["state"];
+  /** The rows that match, and those that would without `places` and `kinds`. */
+  total: number;
+  unfiltered: number;
+  /** The rows each value would leave with the other filter as it is. */
+  places: { id: string; count: number }[];
+  kinds: { id: SymbolKind; count: number }[];
+  symbols: FoundSymbol[];
+};
+/** `count`: its definitions, of which `definitions` has the first. `about`: what it does, if anything says so. */
+export type FoundSymbol = { name: string; kind: SymbolKind; count: number; about: string | null; definitions: SymbolDefinition[] };
+export type SymbolDefinition = {
+  kind: SymbolKind;
+  file: string;
+  /** Null for a file that is not on disk. */
+  uri: string | null;
+  /** 0-based. */
+  line: number;
+  character: number;
+  length: number;
+  /** The declaration in one line. */
+  title: string;
+  about: string | null;
+  /** A macro's directive as it is written. Only in `SymbolDetail`. */
+  code: string | null;
+};
+
+/** Request: every definition of a name. `place`: tell which the pass there has. */
+export const SYMBOL_REQUEST = "unityShader/symbol";
+export type SymbolParams = { projectRoot: string; name: string; place: DocumentPlace | null };
+export type SymbolDetail = {
+  state: SearchScope["state"];
+  definitions: (SymbolDefinition & { inPass: boolean })[];
+  /** The pass of the place; null when it is in none, or in another project. */
+  program: IncludeProgram | null;
+};
+
+/** Request: the files of a new shader, named `fileName`: the shader or the program, and the headers it includes from beside it. */
+export const TEMPLATE_FILES_REQUEST = "unityShader/templateFiles";
+export { SHADER_TEMPLATES };
+export type { ShaderTemplateId };
+export type TemplateFilesParams = { template: ShaderTemplateId; fileName: string };
+export type TemplateFile = { fileName: string; source: string };
 
 /** Request: Unity's own keywords in sections, for a list that sets any of them. They are the same for every project. */
 export const KEYWORD_CATALOG_REQUEST = "unityShader/keywordCatalog";
@@ -530,6 +653,9 @@ export type VariantStage = {
   estimate: string;
 };
 
+/** How many variants a build of a player had of a stage, for all its graphics APIs. `after`: those the render pipeline left. */
+export type BuiltStage = { stage: string; before: number; after: number };
+
 export type VariantGroup = { directive: string; options: string[]; fileId: string; uri: string | null; line: number };
 
 /** What a check knows of a pass. One it did not reach has no groups, stages or combinations. */
@@ -548,6 +674,8 @@ export type VariantPass = {
   /** Combinations the limit left out. */
   skipped: number;
   combinations: VariantCombination[];
+  /** Of the last build. None when it had no variant of the pass, or its file does not tell the pass from another. */
+  built: BuiltStage[];
   /** What Unity's compiler said of the pass. It is no part of what the check did, and none is no word of Unity that the pass compiles. */
   unity: UnityVariantMessage[];
 };
@@ -575,6 +703,8 @@ export type VariantReport = {
   fileId: string;
   platform: string;
   count: VariantCount;
+  /** The last build of which Unity tells. `readable`: false when it does so in an unknown form. `changed`: a file the check read is newer. */
+  build: { builtAt: number; readable: boolean; changed: boolean } | null;
   passes: VariantPass[];
   problems: VariantProblem[];
 };
@@ -643,6 +773,10 @@ export type ServerInitialization = {
   shaderFiles?: boolean;
   /** Asks for `UNITY_CONNECTION_NOTIFICATION`. */
   unityConnection?: boolean;
+  /** The title of a hover's link that runs the client's command `unityShader.openPreprocessed` with the URI and the 0-based line. No link without it. */
+  preprocessedLink?: string;
+  /** The title of a hover's link to the explorer of symbols, which runs `unityShader.showSymbol`; none without it. */
+  symbolLink?: string;
   /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
   preview?: PreviewState;
 };
@@ -685,6 +819,11 @@ export type IndexUsage = {
   /** The cache file as last written or read; null when the index is only in memory. */
   file: { bytes: number; savedAt: number } | null;
 };
+
+/** Request: delete the index cache of a project and index it from its sources. The bytes the file had; null for a project that is not indexed. */
+export const REBUILD_INDEX_REQUEST = "unityShader/rebuildIndex";
+/** Request: drop the analyses kept for the editor in every project. Their size, by the engine's estimate. */
+export const CLEAR_ANALYSES_REQUEST = "unityShader/clearAnalyses";
 
 export type UnityProject = {
   /** The folder that holds Assets/, Packages/ and ProjectSettings/. */

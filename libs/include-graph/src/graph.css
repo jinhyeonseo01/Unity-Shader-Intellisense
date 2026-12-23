@@ -1,5 +1,6 @@
-/* Graph page: IDE colors (--ide-*), rows like the
-   file tree's, a toolbar and a status line like the editor's. */
+/* The include graph: rows like a file tree's, a toolbar and a status line like an
+   editor's. The page around it sets the --ide-* colors, and the --srg-* ones for a light
+   theme; without them it is dark. */
 @layer components {
   .shader-refgraph-root {
     --srg-edge: #6b6f76;
@@ -10,7 +11,15 @@
     --srg-focus: #04395e;
     --srg-focus-border: #3794ff;
     --srg-selected-border: #c5c5c5;
+    --srg-strong: #ffffff;
     --srg-workspace: #89d185;
+    --srg-folder: #2d2d30;
+    --srg-folder-open: #cfa45f;
+    --srg-box: #45454a;
+    --srg-box-fill: rgba(255, 255, 255, 0.025);
+    --srg-pressed: rgba(55, 148, 255, 0.16);
+    --srg-path: #d7ba7d;
+    --srg-missing: #cca700;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -133,7 +142,7 @@
 
   .shader-refgraph-chip[aria-pressed="true"] {
     border-color: var(--srg-focus-border);
-    background: rgba(55, 148, 255, 0.14);
+    background: var(--srg-pressed);
     color: var(--ide-text, #cccccc);
   }
 
@@ -223,7 +232,7 @@
   }
 
   .shader-refgraph-segment[aria-pressed="true"] {
-    background: rgba(55, 148, 255, 0.18);
+    background: var(--srg-pressed);
     color: var(--ide-text, #cccccc);
   }
 
@@ -292,9 +301,9 @@
     left: 0;
     top: 0;
     box-sizing: border-box;
-    border: 1px solid #45454a;
+    border: 1px solid var(--srg-box);
     border-radius: 0.35rem;
-    background: rgba(255, 255, 255, 0.025);
+    background: var(--srg-box-fill);
   }
 
   .shader-refgraph-box-label {
@@ -347,12 +356,19 @@
     pointer-events: visibleStroke;
   }
 
+  /* An include the shown pass does not compile. */
+  .shader-refgraph-edge.is-inactive {
+    stroke-dasharray: 2 5;
+    opacity: 0.8;
+    pointer-events: visibleStroke;
+  }
+
   .shader-refgraph-edge-line {
     fill: var(--srg-edge-redundant);
     font: 10px var(--font-mono, monospace);
   }
 
-  .shader-refgraph-node.is-empty-include .shader-ide-tree-count {
+  .shader-refgraph-node.is-empty-include > :first-child > :last-child {
     opacity: 0.45;
   }
 
@@ -372,7 +388,7 @@
   }
 
   .shader-refgraph-canvas.has-paths .shader-refgraph-edge.is-path {
-    stroke: #d7ba7d;
+    stroke: var(--srg-path);
     stroke-width: 1.8;
     opacity: 0.55;
   }
@@ -388,7 +404,7 @@
   }
 
   .shader-refgraph-canvas.has-paths .shader-refgraph-node.is-path {
-    border-color: #d7ba7d;
+    border-color: var(--srg-path);
   }
 
   .shader-refgraph-nodes {
@@ -429,7 +445,7 @@
     transition: transform 200ms ease, opacity 150ms ease, background-color 120ms, border-color 120ms;
   }
 
-  .shader-refgraph-node > .shader-ide-tree-item-content {
+  .shader-refgraph-node > :first-child {
     flex: 1 1 auto;
     min-width: 0;
   }
@@ -459,17 +475,27 @@
     border-left: 3px solid var(--srg-workspace);
   }
 
+  .shader-refgraph-node.is-inactive {
+    border-style: dashed;
+    color: var(--ide-muted, #9d9d9d);
+  }
+
+  .shader-refgraph-node.is-missing {
+    border-color: var(--srg-missing);
+    border-style: dashed;
+  }
+
   .shader-refgraph-node.is-in-group {
     margin-left: 0;
     border-style: dashed;
   }
 
   .shader-refgraph-node.is-folder {
-    background: #2d2d30;
+    background: var(--srg-folder);
   }
 
   .shader-refgraph-node.is-folder.is-open {
-    border-bottom-color: #cfa45f;
+    border-bottom-color: var(--srg-folder-open);
   }
 
   .shader-refgraph-node.is-more {
@@ -524,7 +550,7 @@
 
   .shader-refgraph-badge:hover {
     border-color: var(--srg-focus-border);
-    color: #ffffff;
+    color: var(--srg-strong);
   }
 
   /* ---- status ---- */

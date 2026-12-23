@@ -372,6 +372,11 @@ export function passSegments(file: SourceFile, structure: ShaderDocument, subSha
   return pass.program.language === "cg" ? [{ file: CG_PROLOGUE }, ...segments] : segments;
 }
 
+/** A pass with `#pragma raytracing` has hit shaders in place of a vertex and a fragment stage. */
+export function passStage(file: SourceFile, program: ProgramBlock): UnityStage {
+  return /^[ \t]*#[ \t]*pragma[ \t]+raytracing\b/m.test(file.text.slice(program.start, program.end)) ? "raytracing" : "fragment";
+}
+
 // Stands for the line a pass would include an assumed header with.
 const ASSUMED_INCLUDE_FILE_ID = "<unity>/AssumedInclude.hlsl";
 
@@ -644,7 +649,9 @@ export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interrupti
   // vertex output keeps fragment-only `_KEYWORD_DECLARED` defines).
   const derive = (facts: PragmaFacts): Record<string, string> => {
     const predefined: Record<string, string> = base(facts.shaderTarget);
-    for (const [define, value] of Object.entries(facts.pragmaDefines)) {
+    // Only DXC compiles ray tracing (measured with Unity).
+    const compiler = input.stage === "raytracing" ? pragmaDefines(input.platform, "use_dxc") : null;
+    for (const [define, value] of Object.entries({ ...compiler, ...facts.pragmaDefines })) {
       if (value === null) delete predefined[define];
       else predefined[define] = value;
     }

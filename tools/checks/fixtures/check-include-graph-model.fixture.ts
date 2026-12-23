@@ -18,10 +18,10 @@ import {
   shaderPasses,
   type IncludeGraph,
   type ShaderStructureRow,
-} from "../../../apps/site/src/scripts/reference-graph/include-graph-model";
-import type { ReferenceGraphManifest } from "../../../apps/site/src/scripts/reference-graph/types";
-import { ROW_HEIGHT, layoutNeighborhood, type GraphLayout } from "../../../apps/site/src/scripts/reference-graph/neighbor-layout";
-import { STRUCTURE_COLLAPSE_LIMIT, layoutStructure } from "../../../apps/site/src/scripts/reference-graph/structure-layout";
+} from "../../../libs/include-graph/src/include-graph-model";
+import type { ReferenceGraphManifest } from "../../../libs/include-graph/src/types";
+import { ROW_HEIGHT, layoutNeighborhood, type GraphLayout } from "../../../libs/include-graph/src/neighbor-layout";
+import { STRUCTURE_COLLAPSE_LIMIT, layoutStructure } from "../../../libs/include-graph/src/structure-layout";
 import { packageLineWith } from "../../_lib/package-lines";
 
 // The include graph model against the current Index v6 (apps/site/public/generated/v6,
@@ -263,6 +263,26 @@ const buildMs = performance.now() - started;
     redundant: [...g.includes.values()].flat().filter((link) => link.redundant).map((link) => `${link.source}>${link.target}`),
   });
   assertEqual(snapshot(again), snapshot(graph), "same input, same output");
+}
+
+// ---- synthetic: the includes of one pass, with lines that are not compiled and a path without a file ----
+{
+  const file = (fileId: string, missing?: string) => ({ fileId, fileKey: fileId, displayPath: fileId, language: "hlsl" as const, ...(missing ? { missing } : {}) });
+  const edge = (sourceFileId: string, target: string, line: number, inactive?: string) =>
+    ({ sourceFileId, target, range: { start: { line, col: 1 }, end: { line, col: 1 } }, ...(inactive ? { inactive } : {}) });
+  const g = buildIncludeGraph({
+    files: [file("Assets/s.shader"), file("Assets/a.hlsl"), file("Assets/b.hlsl"), file("Assets/c.hlsl"), file("?gone.hlsl", "no file")],
+    includeGraph: [
+      edge("Assets/s.shader", "Assets/c.hlsl", 1, "#ifdef OFF"), edge("Assets/s.shader", "Assets/a.hlsl", 2), edge("Assets/s.shader", "?gone.hlsl", 3),
+      edge("Assets/a.hlsl", "Assets/b.hlsl", 1), edge("Assets/a.hlsl", "Assets/b.hlsl", 5, "#ifdef OFF"), edge("Assets/b.hlsl", "Assets/c.hlsl", 1),
+    ],
+  });
+  const link = (from: string, to: string) => includesOf(g, `Assets/${from}`).find(({ target }) => target === to)!;
+  assertEqual(link("s.shader", "Assets/c.hlsl").inactive, "#ifdef OFF", "a link whose lines are all off is off");
+  assert(!link("a.hlsl", "Assets/b.hlsl").inactive, "one line that is compiled makes the link one");
+  assert(g.files.get("?gone.hlsl")!.missing === "no file", "a path without a file is a node that says so");
+  assertEqual(includeTree(g, "Assets/s.shader").children.get("Assets/s.shader")!.map(({ fileId }) => fileId), ["Assets/a.hlsl", "?gone.hlsl"], "the read order leaves out what is not compiled");
+  assertEqual([...pathsBetween(g, "Assets/s.shader", "Assets/c.hlsl", false).nodes].sort(), ["Assets/a.hlsl", "Assets/b.hlsl", "Assets/c.hlsl", "Assets/s.shader"], "the way that is compiled");
 }
 
 // ---- synthetic: cycles, multiple lines, heads of shader and SubShader ----

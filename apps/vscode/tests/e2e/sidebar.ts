@@ -2,13 +2,14 @@
 import * as vscode from "vscode";
 import type { MaterialSlot, PreviewChange } from "@clerin/shader-language-server/protocol";
 import type { FilesView, ShownNode } from "../../src/files-view";
+import type { IncludesView } from "../../src/includes-view";
 import type { PageMessage } from "../../src/page";
 import type { ShownStatus } from "../../src/status-items";
 import { activateExtension, projectFile, writeText } from "./extension";
 import { waitFor } from "./harness";
 
 type Shown = { visible: boolean; html: string; description: string };
-export type Sidebar = { files: ReturnType<FilesView["shown"]>; shader: Shown; resources: Shown & { requests: number } };
+export type Sidebar = { files: ReturnType<FilesView["shown"]>; shader: Shown; includes: ReturnType<IncludesView["shown"]> };
 
 /** What the sidebar shows, after what a control of its shader view sends if one is given. */
 export const sidebar = (message?: PageMessage) => vscode.commands.executeCommand<Sidebar>("unityShader.sidebar", message);

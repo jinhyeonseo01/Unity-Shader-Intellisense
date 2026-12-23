@@ -178,6 +178,18 @@ export function findSiteAt(index: ShaderLinks, fileId: string, text: string, lin
   return siteAt(sites, line, col);
 }
 
+/** The string at the position that names a shader, or with `pass` the pass of one, as ShaderLab writes it. It can be empty. `typed`: its text before the position. */
+export function commandNameAt(fileId: string, text: string, line: number, col: number): { site: NameSite; typed: string; pass: boolean } | undefined {
+  const file = new SourceFile(fileId, text);
+  const doc = parseShaderLab(file);
+  const offset = file.offsetOf({ line, col });
+  const find = (tokens: (ShaderLabString | null)[]) => tokens.find((token) => plain(token) && token.start < offset && offset < token.end);
+  const used = find(doc.subShaders.flatMap(({ passes }) => passes.map(({ usePassToken }) => usePassToken)));
+  const token = used ?? find([...doc.fallbacks.map(({ nameToken }) => nameToken), ...doc.dependencies.map(({ shaderToken }) => shaderToken)]);
+  return token ? { site: { ...location(file, token.start + 1, token.end - 1), kind: used ? "badUsePass" : "fallback", shader: token.value },
+    typed: file.text.slice(token.start + 1, offset), pass: !!used } : undefined;
+}
+
 export function nameDefinitions(index: ShaderLinks, site: NameSite): NameSite[] {
   if (site.kind === "badUsePass") return [];
   const shaders = index.declarations.get(nameKey({ shader: site.shader })) ?? [];

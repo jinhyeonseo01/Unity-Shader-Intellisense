@@ -162,7 +162,7 @@ export class ShaderHosts {
   }
 
   /** A pass the user picked or came from, found by its name when an edit moved it. */
-  private async passNow({ shader, subShader, pass, name }: HostPass): Promise<IndexedHost | null> {
+  async passNow({ shader, subShader, pass, name }: HostPass): Promise<IndexedHost | null> {
     const named = (await this.input.service.programPasses(shader)).filter(({ passName }) => passName === name);
     const found = named.find((choice) => choice.subShader === subShader && choice.pass === pass)
       ?? (name !== null && named.length === 1 ? named[0] : undefined);

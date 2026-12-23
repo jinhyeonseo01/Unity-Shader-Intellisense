@@ -8,6 +8,7 @@ import {
   CHECK_VARIANTS_NOTIFICATION, VARIANT_REPORT_REQUEST,
   type VariantCheck, type VariantCombination, type VariantDiagnosticData, type VariantLimit, type VariantPass, type VariantProblem, type VariantReport, type VariantReportParams,
 } from "@clerin/shader-language-server/protocol";
+import { button, link } from "./controls";
 import { fileName, projectName } from "./labels";
 import { escapeHtml as h, Page, type PageMessage } from "./page";
 
@@ -260,7 +261,7 @@ export class VariantReports implements Disposable {
 <label><input type="checkbox" data-key="problemsOnly"${tab.problemsOnly ? " checked" : ""}>${h(l10n.t("Only combinations with problems"))}</label>
 ${pass?.uri ? button("openPass", l10n.t("Open the pass")) : ""}</div>`,
       !pass ? `<p>${h(l10n.t("The file has no pass to check."))}</p>` : !pass.combinations.length ? `<p>${h(l10n.t("The check stopped before this pass."))}</p>`
-        : `${numbers(pass, report)}${groups(pass)}${ofUnity(pass)}${this.combinations(tab, pass, report)}`,
+        : `${numbers(pass, report)}${groups(pass)}${ofBuild(pass, report)}${ofUnity(pass)}${this.combinations(tab, pass, report)}`,
     ].join("\n");
   }
 
@@ -293,8 +294,6 @@ function changesText(item: VariantCombination, shown: VariantCombination | undef
     ...shown.keywords.filter((keyword) => !item.keywords.includes(keyword)).map((keyword) => `−${keyword}`)].join(" ");
 }
 const passName = ({ shader, pass }: VariantPass, { fileId }: VariantReport) => [shader === fileId ? null : fileName(shader), pass].filter(Boolean).join(" › ") || fileName(shader);
-const button = (action: string, text: string, key = action) => `<button data-action="${action}" data-key="${h(key)}">${h(text)}</button>`;
-const link = (action: string, key: string, text: string) => `<button class="link" data-action="${action}" data-key="${h(key)}">${h(text)}</button>`;
 const busy = (check: VariantCheck | undefined) => check?.state === "index" || check?.state === "checking";
 
 function waiting(check: VariantCheck | undefined): string {
@@ -336,7 +335,20 @@ ${notes.filter((note) => note !== false).map((note) => `<p>${h(note)}</p>`).join
 function groups({ groups: declared }: VariantPass): string {
   if (!declared.length) return "";
   return `<details data-key="groups"><summary>${h(l10n.t("Keyword groups: {0}", declared.length))}</summary><table><tbody>${declared.map(({ directive, options, fileId, uri, line }, at) =>
-    `<tr><td><code>#pragma ${h(directive)} ${h(options.join(" "))}</code></td><td>${uri ? link("openGroup", String(at), `${fileName(fileId)}:${line + 1}`) : h(fileName(fileId))}</td></tr>`).join("")}</tbody></table></details>`;
+    `<tr><td><code>#pragma ${h(directive)} ${h(options.join(" "))}</code></td><td>${uri ? link("openGroup", `${fileName(fileId)}:${line + 1}`, { key: String(at) }) : h(fileName(fileId))}</td></tr>`).join("")}</tbody></table></details>`;
+}
+
+/** What Unity counted in a build, apart from the estimate. */
+function ofBuild({ built }: VariantPass, { build }: VariantReport): string {
+  const title = `<h2>${h(l10n.t("Last build"))}</h2>`;
+  if (!build) return `${title}<p>${h(l10n.t("There are no numbers of a build. Unity writes them when it builds a player with Export Shader Variants turned on (Project Settings > Graphics > Additional Shader Stripping Settings), and keeps them until it quits."))}</p>`;
+  const time = `<p>${h(l10n.t("Built at {0}", new Date(build.builtAt).toLocaleString(env.language)))}</p>`;
+  if (!build.readable) return `${title}${time}<p>${h(l10n.t("Its numbers cannot be read: Unity wrote them in a form the extension does not know."))}</p>`;
+  const number = (value: number) => `<td class="number">${value.toLocaleString(env.language)}</td>`;
+  return `${title}${time}${build.changed ? `<p>${h(l10n.t("The shader or a file it includes has changed since: these are the numbers of an earlier build."))}</p>` : ""}${built.length
+    ? `<table><thead><tr><th scope="col">${h(l10n.t("Stage"))}</th><th scope="col">${h(l10n.t("Before stripping"))}</th><th scope="col">${h(l10n.t("After stripping"))}</th></tr></thead>
+<tbody>${built.map(({ stage, before, after }) => `<tr><th scope="row">${h(stage)}</th>${number(before)}${number(after)}</tr>`).join("")}</tbody></table>
+<p>${h(l10n.t("The numbers are of all graphics APIs of the build together. What the project's own build scripts strip after that is still in them."))}</p>` : `<p>${h(l10n.t("The build tells no variants of this pass."))}</p>`}`;
 }
 
 /** Apart from the checked combinations, whose numbers it is no part of. */
@@ -345,7 +357,7 @@ function ofUnity({ unity, combinations }: VariantPass): string {
   return `<h2>${h(l10n.t("What Unity's compiler said"))}</h2><p>${h(l10n.t("Unity compiles a variant when it is first drawn, and names only the first ones with an error: others can have it too. The numbers and the combinations here are those of the extension's own check."))}</p>${unity.map((said, at) =>
     `<div class="problem"><span class="${said.severity}">${h(severityText(said))}</span> ${h(`${fileName(said.fileId)}:${said.line + 1}`)}<p>${h(said.message)}</p>${said.variants.map(({ stage, keywords, combination }) =>
       `<div class="said">${h([stage, ...said.platforms].join(", "))}: <code>${h(keywords.join(" ") || l10n.t("No keywords"))}</code>${
-        combination === null ? "" : link("combination", keyOf(combinations[combination]), l10n.t("Show the combination"))}</div>`).join("")}${button("openUnity", l10n.t("Open the source"), String(at))}</div>`).join("")}`;
+        combination === null ? "" : link("combination", l10n.t("Show the combination"), { key: keyOf(combinations[combination]) })}</div>`).join("")}${button("openUnity", l10n.t("Open the source"), { key: String(at) })}</div>`).join("")}`;
 }
 
 function sourceText({ source, materialCount, materials }: VariantCombination): string {
@@ -356,11 +368,11 @@ function sourceText({ source, materialCount, materials }: VariantCombination): s
 
 function detail(item: VariantCombination, problems: VariantProblem[]): string {
   return `<h2><code>${h(keywordsText(item))}</code></h2><p>${h(sourceText(item))}</p>${item.materialCount ? `<h2>${h(l10n.t("Materials"))}</h2>${item.materials.map((file) =>
-    `<div>${link("openMaterial", file, file)}</div>`).join("")}${item.materialCount > item.materials.length ? `<p>${h(l10n.t("and {0} more", item.materialCount - item.materials.length))}</p>` : ""}` : ""}
+    `<div>${link("openMaterial", file, { key: file })}</div>`).join("")}${item.materialCount > item.materials.length ? `<p>${h(l10n.t("and {0} more", item.materialCount - item.materials.length))}</p>` : ""}` : ""}
 <h2>${h(l10n.t("Problems"))}</h2>${item.problems.map((at) => {
     const { fileId, uri, line, message } = problems[at];
     return `<div class="problem"><span class="${problems[at].severity}">${h(severityText(problems[at]))}</span> ${h(`${fileName(fileId)}:${line + 1}`)}<p>${h(message)}</p>${uri
-      ? `${button("openProblem", l10n.t("Open the source"), String(at))} ${button("openBeside", l10n.t("Open to the side"), String(at))}` : ""}</div>`;
+      ? `${button("openProblem", l10n.t("Open the source"), { key: String(at) })} ${button("openBeside", l10n.t("Open to the side"), { key: String(at) })}` : ""}</div>`;
   }).join("") || `<p>${h(l10n.t("No problems found"))}</p>`}`;
 }
 

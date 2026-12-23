@@ -20,8 +20,9 @@ const USED_WITHOUT_IMPORT = {
 const PACKAGES = [
   { dir: ".", scan: ["tools"] },
   { dir: "apps/site", scan: ["apps/site/src", "apps/site/tests", "apps/site/astro.config.mjs"] },
-  { dir: "apps/vscode", scan: ["apps/vscode/src", "apps/vscode/tests", "apps/vscode/scripts"] },
+  { dir: "apps/vscode", scan: ["apps/vscode/src", "apps/vscode/webview", "apps/vscode/tests", "apps/vscode/scripts"] },
   { dir: "libs/engine", scan: ["libs/engine/src", "libs/engine/tests"] },
+  { dir: "libs/include-graph", scan: ["libs/include-graph/src"] },
   { dir: "libs/language-server", scan: ["libs/language-server/src", "libs/language-server/tests"] },
 ];
 const EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".js", ".mjs", ".cjs", ".astro", ".css"]);

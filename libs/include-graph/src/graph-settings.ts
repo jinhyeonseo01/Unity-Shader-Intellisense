@@ -1,8 +1,7 @@
-// Graph page settings kept with the IDE session (recent history): the view, how many columns
-// the neighbourhood opens on each side, the structure view's side and direction, whether
-// redundant includes are drawn and whether folders group files (each view its own; both
-// views start with folders off, the structure view with redundant includes off too).
-// The graph root's `data-rg-settings` carries them between the graph and the IDE.
+// Settings of the graph, which its page keeps: the view, how many columns the neighbourhood
+// opens on each side, the structure view's side and direction, whether redundant includes are
+// drawn and whether folders group files (each view its own; both views start with folders off,
+// the structure view with redundant includes off too).
 
 import { DEFAULT_INCLUDERS_DEPTH, DEFAULT_INCLUDES_DEPTH, MAX_NEIGHBOR_DEPTH } from "./include-graph-model";
 
@@ -25,10 +24,6 @@ export type ReferenceGraphSettings = {
   /** Structure view: files in folder boxes. */
   structureGroupFolders: boolean;
 };
-
-type DatasetHost = { dataset: DOMStringMap };
-
-const DATASET_KEY = "rgSettings";
 
 export function defaultReferenceGraphSettings(): ReferenceGraphSettings {
   return {
@@ -69,22 +64,4 @@ export function parseReferenceGraphSettingsValue(value: unknown): ReferenceGraph
     structureRedundant: candidate.structureRedundant,
     structureGroupFolders: candidate.structureGroupFolders,
   };
-}
-
-export function readReferenceGraphSettingsDataset(root: DatasetHost): ReferenceGraphSettings | null {
-  const raw = String(root.dataset[DATASET_KEY] || "").trim();
-  if (!raw) return null;
-  try {
-    return parseReferenceGraphSettingsValue(JSON.parse(raw));
-  } catch {
-    return null;
-  }
-}
-
-export function writeReferenceGraphSettingsDataset(root: DatasetHost, settings: ReferenceGraphSettings | null): void {
-  if (!settings) {
-    delete root.dataset[DATASET_KEY];
-    return;
-  }
-  root.dataset[DATASET_KEY] = JSON.stringify(settings);
 }

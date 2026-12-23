@@ -22,6 +22,9 @@ async function setInstalled(installed: boolean): Promise<void> {
   await writeText(lockUri, JSON.stringify(lock, null, 2));
 }
 
+/** As Unity unpacks it: a name is only missing when every package is there to look in. */
+const unpacked = () => projectFile("Library", "PackageCache", "com.clerin.shader-intellisense@0");
+
 /** Runs the test with the package installed and the editor running, and quits the editor after it. */
 async function withUnity(run: () => Promise<void>): Promise<void> {
   await openShader();
@@ -61,9 +64,8 @@ test("a shader that follows Unity's selection is shown with the selected materia
     const before = Date.now();
     // A new material has the keyword on.
     await select([material([], true)]);
-    const shown = await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "Off", "the material's keyword is off");
+    const shown = await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "Off" && tabOf(now, "material") === "Live.mat, selected in Unity", "the material's keyword is off");
     assert.ok(Date.now() - before < 1_000, `it took ${Date.now() - before} ms`);
-    assert.equal(tabOf(shown, "material"), "Live.mat, selected in Unity");
     assert.match(shown.shader.html, /Assets\/Live\.mat, not saved in Unity/);
     await select([material(["_RIM"], false)]);
     await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "On" && !notice(/not saved in Unity/)(now), "the keyword is on, and saved");
@@ -119,6 +121,29 @@ test("errors of Unity's compiler are shown in their file, open or not, until it 
   }
 });
 
+test("names of shaders that only Unity knows are offered, and are not missing while it runs", async () => {
+  const uri = projectFile("Assets", "Shaders", "UnityNames.shader");
+  const missing = async () => vscode.languages.getDiagnostics(uri).map(({ code }) => code);
+  try {
+    await writeText(vscode.Uri.joinPath(unpacked(), "package.json"), '{ "name": "com.clerin.shader-intellisense", "version": "0.0.1" }');
+    await withUnity(async () => {
+      await writeText(uri, 'Shader "Test/UnityNames" { SubShader { Pass { } }\n  Fallback "Shader Graphs/Water"\n}');
+      const document = await vscode.workspace.openTextDocument(uri);
+      await vscode.window.showTextDocument(document);
+      await waitFor(missing, (codes) => codes.includes("SL_FALLBACK_NOT_FOUND"), "the name is in no file");
+      await tell("shaders", { ...SESSION, names: ["Shader Graphs/Water", "Standard"] });
+      await waitFor(missing, (codes) => !codes.length, "Unity knows the name");
+      const { items } = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, new vscode.Position(1, '  Fallback "'.length));
+      assert.deepEqual(["Shader Graphs/Water", "Standard"].filter((name) => !items.some(({ label }) => label === name)), []);
+    });
+    await waitFor(missing, (codes) => codes.includes("SL_FALLBACK_NOT_FOUND"), "nothing tells the name any more");
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await vscode.workspace.fs.delete(uri);
+    await vscode.workspace.fs.delete(unpacked(), { recursive: true });
+  }
+});
+
 test("the report of a pass has what Unity said of it, apart from what was checked", async () => {
   const { uri } = (await openShader()).document;
   const sha256 = createHash("sha256").update(await vscode.workspace.fs.readFile(uri)).digest("hex");
@@ -143,6 +168,14 @@ test("the report of a pass has what Unity said of it, apart from what was checke
       await tell("compile-messages", { ...SESSION, sources: [], messages: [] });
       await report((now) => now.passes.every(({ unity }) => !unity.length), "the message goes when Unity has none");
     });
+    // A build needs no package in the project.
+    const variantName = "ForwardLit (ScriptableRenderPipeline) (SubShader: 0) (ShaderType: Fragment)";
+    await writeText(projectFile("Temp", "shader-stripping.json"),
+      JSON.stringify({ shaders: [{ name: "Test/Sidebar", pipelines: [{ variants: [{ variantName, inputVariants: 48, outputVariants: 5 }] }] }] }));
+    const built = await report(({ build }) => build !== null, "the open report has the numbers of the build");
+    assert.match(built.html, /Last build[^]*Built at [^]*<th scope="row">fragment<\/th><td class="number">48<\/td><td class="number">5<\/td>/);
+    await vscode.workspace.fs.delete(projectFile("Temp"), { recursive: true });
+    assert.match((await report(({ build }) => build === null, "the numbers go with the file")).html, /There are no numbers of a build/);
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   }

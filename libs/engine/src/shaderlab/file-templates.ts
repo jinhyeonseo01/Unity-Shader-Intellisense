@@ -1,4 +1,5 @@
-import { indentBlock, renderShaderPass, type ShaderPass } from "@clerin/shader-engine/shaderlab/shaderlab-template";
+// The files that a new shader file starts with, on the site and in the editor.
+import { indentBlock, renderShaderPass, type ShaderPass } from "./shaderlab-template";
 
 const INDENT = "    ";
 
@@ -117,7 +118,7 @@ const WORKSPACE_FILE_TEMPLATE_BY_ID = new Map<WorkspaceFileTemplateId, Workspace
   WORKSPACE_FILE_TEMPLATE_DEFINITIONS.map((definition) => [definition.id, definition]),
 );
 
-function trimExtension(fileName: string): string {
+export function trimExtension(fileName: string): string {
   const normalized = String(fileName || "").trim();
   const index = normalized.lastIndexOf(".");
   if (index <= 0) return normalized || "NewFile";
@@ -131,7 +132,7 @@ function resolveExtension(fileName: string): string {
   return normalized.slice(index + 1).toLowerCase();
 }
 
-function sanitizeSymbolName(raw: string): string {
+export function sanitizeSymbolName(raw: string): string {
   const collapsed = String(raw || "")
     .replace(/[^A-Za-z0-9_]+/g, "_")
     .replace(/^_+|_+$/g, "");
@@ -153,9 +154,10 @@ function toIncludeGuard(fileName: string, suffix = "HLSLI"): string {
   return `${stem.toUpperCase()}_${suffix}`;
 }
 
-function toShaderPathName(fileName: string, prefix: string): string {
-  const stem = sanitizeSymbolName(trimExtension(fileName));
-  return `${prefix}/${stem}`;
+export function toShaderPathName(fileName: string, prefix: string): string {
+  // A shader's name is a string: letters of any language can stay.
+  const stem = trimExtension(fileName).replace(/[^\p{L}\p{N}_]+/gu, "_").replace(/^_+|_+$/g, "");
+  return `${prefix}/${stem || "NewFile"}`;
 }
 
 const URP = "Packages/com.unity.render-pipelines.universal";

@@ -8,8 +8,8 @@ allowBuilds:
   sharp: false
 
 # The site (apps/site), the VS Code extension (apps/vscode), the analysis
-# engine (libs/engine) and the language server (libs/language-server). The
-# libraries are under libs/, not packages/: file names ignore case on Windows
+# engine (libs/engine), the language server (libs/language-server) and the
+# include graph (libs/include-graph). The libraries are under libs/, not packages/: file names ignore case on Windows
 # and macOS, so packages/ would be Unity's Packages/ folder.
 packages:
   - apps/*

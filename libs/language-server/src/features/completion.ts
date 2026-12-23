@@ -13,7 +13,7 @@ import {
 } from "vscode-languageserver/node";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
 import { commentMarkdown, declaredAt } from "./markdown";
-import { enginePosition } from "./positions";
+import { enginePosition, fileUri } from "./positions";
 
 const KINDS: Record<string, CompletionItemKind> = {
   function: CompletionItemKind.Function,
@@ -89,6 +89,8 @@ export async function projectCompletion(analyses: ProjectAnalyses, context: Docu
     enabled && !member && word && word[0].length >= 2
       ? analyses.suggestIncludes(context, { positions: [enginePosition(position)], completion: true }, current, signal) : [],
   ]);
+  const names = !trigger && !member && word && word[0].length >= 2 && !/^\s*#/.test(linePrefix);
+  if (names && current()) items.push(...await skippedItems(context, position, word[0], items, current));
   if (!enabled || member || !current()) return { items, isIncomplete: false };
   const inScope = new Set(items.map(({ label }) => label));
   for (const suggestion of suggestions) {
@@ -105,6 +107,30 @@ export async function projectCompletion(analyses: ProjectAnalyses, context: Docu
     });
   }
   return { items, isIncomplete: true };
+}
+
+/** What `resolveCompletion` looks up again: the completion's place and the declaration that its condition skips. */
+type SkippedData = { uri: string; position: Position; declared: { fileId: string; line: number } };
+
+/** Names the program reads but its conditions skip, each with the condition. */
+async function skippedItems(context: DocumentContext, position: Position, prefix: string, inScope: readonly CompletionItem[], current: () => boolean): Promise<CompletionItem[]> {
+  const uri = fileUri(context.files, context.fileId);
+  const found = await context.service.skippedNames(context.fileId, enginePosition(position), prefix, new Set(inScope.map(({ label }) => label)), context.profile, current);
+  return found.map(({ name, kind, condition, fileId, line }) => ({
+    label: name, kind: KINDS[kind], labelDetails: { description: condition.replace(/\s+/g, " ") }, sortText: `8${name}`,
+    ...(uri ? { data: { uri, position, declared: { fileId, line } } satisfies SkippedData } : {}),
+  }));
+}
+
+/** The document an item that needs more is for; null for one that is complete. */
+export const completionUri = ({ data }: CompletionItem): string | null => (data as SkippedData | undefined)?.uri ?? null;
+
+/** Adds where the name is and the keywords that turn it on, which take trials. */
+export async function resolveCompletion(context: DocumentContext, item: CompletionItem, current: () => boolean): Promise<CompletionItem> {
+  const { position, declared } = item.data as SkippedData;
+  const keywords = await context.service.keywordsOfSkipped(context.fileId, enginePosition(position), declared, context.profile, current);
+  const lines = [...(keywords?.length ? [keywords.map((keyword) => `\`+${keyword}\``).join(" ")] : []), declaredAt(context, declared.fileId, declared.line)];
+  return { ...item, documentation: { kind: MarkupKind.Markdown, value: lines.join("\n\n") } };
 }
 
 export async function signatureHelp(context: DocumentContext, position: Position, current?: () => boolean): Promise<SignatureHelp | null> {

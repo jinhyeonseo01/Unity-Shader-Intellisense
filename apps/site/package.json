@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@clerin/shader-engine": "workspace:*",
-    "@dagrejs/dagre": "3.1.4",
+    "@clerin/shader-include-graph": "workspace:*",
     "@fontsource-variable/noto-sans": "5.3.1",
     "@fontsource-variable/noto-sans-kr": "5.3.2",
     "@fontsource/ibm-plex-mono": "5.3.2",

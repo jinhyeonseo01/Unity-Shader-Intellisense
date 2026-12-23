@@ -67,12 +67,12 @@ export type ReachableFile = { file: SourceFile; gates: Branch[] };
 const includeCache = new WeakMap<SourceFile, StaticInclude[]>();
 
 /** The includes the unit skips in the file, each as what it would add. For a file the unit does not read, all of them. */
-export function skippedIncludes(unit: UnitServices, { file, gates }: ReachableFile): { literal: string; gates: Branch[] }[] {
+export function skippedIncludes(unit: UnitServices, { file, gates }: ReachableFile): { literal: string; line: number; angled: boolean; gates: Branch[] }[] {
   let includes = includeCache.get(file);
   if (!includes) includeCache.set(file, includes = collectStaticIncludes(file, () => null));
   const read = unit.unit.result.files.has(file.fileId);
   return includes.filter(({ line }) => !read || lineIsInactive(unit, file.fileId, line))
-    .map(({ literal, line }) => ({ literal, gates: [...gates, ...conditionsAround(branchAt(file, line), file)] }));
+    .map(({ literal, line, angled }) => ({ literal, line, angled, gates: [...gates, ...conditionsAround(branchAt(file, line), file)] }));
 }
 
 /** A #define: where its name is, the branch it is in, what it stands for and the names in that. */

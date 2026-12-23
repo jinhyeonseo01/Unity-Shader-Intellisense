@@ -6,6 +6,7 @@ import {
   keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
+import { attribute, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
 import { offeredValues, passText, unsetText, valueText } from "./conditions";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
@@ -16,9 +17,7 @@ import {
 import { materialKey, type MaterialSection } from "./material-choices";
 import { escapeHtml as h } from "./page";
 import { previewedShader } from "./preview";
-
-/** A line about the shader, which opens what it is about. */
-export type StatusLine = { kind: "ok" | "busy" | "none" | "warning" | "error"; label: string; description?: string; tooltip?: string; action: string };
+import type { StatusLine } from "./shader-status";
 
 export type Panel = {
   projects: UnityProject[] | null;
@@ -42,12 +41,9 @@ export const OFF = "@off";
 /** What the list of a condition's name sends to have a value typed. */
 export const ENTER = "@enter";
 
-export const PANEL_STYLE = `
+export const PANEL_STYLE = `${CONTROL_STYLE}
 body { padding: 0; }
-[hidden] { display: none !important; }
-button, select, input { font: inherit; }
 input:focus-visible, summary:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
-button:disabled, select:disabled, input:disabled { opacity: 0.55; cursor: default; }
 .head { position: sticky; top: 0; z-index: 1; background: var(--vscode-sideBar-background); border-bottom: 1px solid var(--line); }
 #root { --line: var(--vscode-sideBarSectionHeader-border, var(--vscode-panel-border, var(--vscode-contrastBorder, transparent))); --edge: var(--vscode-dropdown-border, var(--vscode-contrastBorder, transparent));
   --mine: var(--vscode-gitDecoration-modifiedResourceForeground); --accent: var(--vscode-focusBorder); --dim: var(--vscode-descriptionForeground); }
@@ -55,16 +51,9 @@ button:disabled, select:disabled, input:disabled { opacity: 0.55; cursor: defaul
 .about strong { font-size: 1.08em; font-weight: 600; overflow-wrap: anywhere; }
 .about small, .kw small, .option small, .project small, .note { font-size: 0.92em; color: var(--dim); }
 .note { margin: 0; padding: 8px 12px; }
-.warn { color: var(--vscode-editorWarning-foreground); }
-.error { color: var(--vscode-editorError-foreground); }
-.ok { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
-.link { padding: 0; color: var(--vscode-textLink-foreground); background: none; border: 0; text-align: left; }
-.link:hover { background: none; text-decoration: underline; }
 .link.mine { color: var(--mine); }
 .state { display: flex; gap: 6px; align-items: baseline; color: inherit; }
 .state i { flex: none; width: 1em; font-style: normal; text-align: center; }
-.busy i::before { content: ""; display: inline-block; width: 0.6em; height: 0.6em; border: 1.5px solid var(--dim); border-top-color: transparent; border-radius: 50%; animation: turn 1s linear infinite; }
-@keyframes turn { to { transform: rotate(1turn); } }
 .pick { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 3px 7px; text-align: left; overflow-wrap: anywhere; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--edge); border-radius: 2px; }
 .pick:not(:disabled)::after { content: ""; flex: none; width: 5px; height: 5px; margin: 5px 2px 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .dims, .follow { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
@@ -89,12 +78,6 @@ button:disabled, select:disabled, input:disabled { opacity: 0.55; cursor: defaul
 .seg label:has(:disabled) { opacity: 0.55; cursor: default; }
 .kw .seg label { padding: 1px 6px; font-size: 0.92em; }
 body:not(.vscode-high-contrast) .kw .seg.auto label:has(:checked) { color: var(--vscode-foreground); background: color-mix(in srgb, var(--vscode-foreground) 22%, transparent); }
-.switch { appearance: none; flex: none; box-sizing: border-box; position: relative; width: 28px; height: 16px; margin: 0; border: 1px solid var(--vscode-contrastBorder, transparent); border-radius: 8px; background: var(--vscode-scrollbarSlider-hoverBackground); cursor: pointer; }
-.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: var(--vscode-button-foreground); }
-.switch:checked { background: var(--vscode-button-background); }
-.switch:checked::after { left: 14px; }
-.vscode-high-contrast .switch { background: transparent; }
-.vscode-high-contrast .switch::after { background: var(--vscode-foreground); }
 .vscode-high-contrast .switch:checked, .vscode-high-contrast .seg label:has(:checked) { color: var(--vscode-sideBar-background); background: var(--vscode-foreground); }
 .vscode-high-contrast .switch:checked::after { background: var(--vscode-sideBar-background); }
 h3 { display: flex; align-items: center; gap: 7px; margin: 0; padding: 10px 12px 4px; font-size: 0.92em; font-weight: 600; color: var(--dim); }
@@ -140,7 +123,6 @@ summary { padding: 9px 12px 3px; font-size: 0.92em; font-weight: 600; color: var
 .actions button:not(.link) { padding: 4px 10px; border-radius: 2px; }
 .projects { margin-top: 14px; border-top: 1px solid var(--line); }
 .project { display: grid; gap: 3px; padding: 9px 12px; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .busy i::before { animation: none; } }
 `;
 
 // The tab, the filter and the search are the page's own: they change what is
@@ -208,11 +190,6 @@ root.addEventListener("keydown", (event) => {
 });
 `;
 
-const attribute = (name: string, on: boolean) => (on ? ` ${name}` : "");
-const link = (action: string, text: string, { key = "", mine = false, title = "" } = {}) =>
-  `<button class="link${mine ? " mine" : ""}" data-action="${action}" data-key="${h(key)}"${title && ` title="${h(title)}"`}>${h(text)}</button>`;
-const options = (values: (readonly [string | number, string])[], selected: string | number | boolean | null) =>
-  values.map(([value, text]) => `<option value="${h(String(value))}"${attribute("selected", value === selected)}>${h(text)}</option>`).join("");
 /** A name breaks after an underscore, not in a word. */
 const breakable = (name: string) => h(name).replace(/(?<=[^_])_(?=.)/g, "_<wbr>");
 
@@ -253,11 +230,9 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims
     : host === "entered" ? l10n.t("Pass, of the shader you came from") : host === "auto" ? l10n.t("Pass, picked automatically")
     : l10n.t("Pass, picked automatically: the chosen one no longer includes this file");
   const passText = pass ?? l10n.t("No pass");
-  const icons: Record<StatusLine["kind"], string> = { ok: "✓", busy: "", none: "–", warning: "⚠", error: "✕" };
-  const classes: Record<StatusLine["kind"], string> = { ok: "ok", busy: "busy", none: "", warning: "warn", error: "error" };
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
-${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${classes[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${icons[kind]}</i><span>${h(label)}${
+${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${STATUS_CLASSES[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${STATUS_ICONS[kind]}</i><span>${h(label)}${
     description ? ` <small>· ${h(description)}</small>` : ""}</span></button>`).join("")}
 <button class="pick" data-action="pickPass" title="${h(shader === null ? about : `${about}\n${shader}`)}"${attribute("disabled", !choosable)}><span>${
   shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(host === "assumed" ? l10n.t("{0} (assumed)", passText) : passText)}`}</span></button>
@@ -265,9 +240,6 @@ ${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""
 <label class="dims" title="${h(l10n.t("Show the code that is not compiled with these keywords dimmed. This does not change the analysis."))}">${h(l10n.t("Dim inactive code"))} ${
   switchHtml("dims", l10n.t("Dim inactive code"), dims, false)}</label></div>`;
 }
-
-const switchHtml = (key: string, label: string, on: boolean, disabled: boolean, id = "") =>
-  `<input type="checkbox" role="switch" class="switch"${id && ` id="${h(id)}"`} data-key="${h(key)}" aria-label="${h(label)}"${attribute("checked", on)}${attribute("disabled", disabled)}>`;
 
 /** What the names of a group start with, up to an underscore, when it says anything. */
 function commonStart(names: string[]): string {

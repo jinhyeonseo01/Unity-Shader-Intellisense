@@ -1,4 +1,4 @@
-// The Graph page: a toolbar, the graph of the focus file, and a status line.
+// The include graph: a toolbar, the graph of the focus file, and a status line.
 // Two views: the neighbourhood (columns around the focus, `neighbor-layout.ts`) and the whole
 // structure on one side (dagre layers, `structure-layout.ts`, loaded on first use). Rows look
 // like the IDE's file tree, curves are includes.
@@ -6,20 +6,14 @@
 // right-click for its menu. Keyboard on the canvas: arrows move the selection, Enter
 // centers it, Space opens or closes its next column (or folder), Alt+←/→ go through the
 // history, Escape clears the paths, then the selection.
+// The page around it (`GraphHost`) gives the texts, the look of a row, the menu and what
+// opening a file means, and keeps the state it is told.
 
-import { ArrowDown, ArrowRight, ChevronLeft, ChevronRight, LocateFixed, Maximize, Minus, Plus } from "lucide";
-import { showContextMenu } from "../shared/ui/context-menu";
-import { createLucideIcon, type IconNode } from "../shared/ui/lucide-icon";
-import { buildTreeItemContent, fileGlyphKind } from "../shader-ide/ui/tree/tree-item";
-import { detectLocaleFromPathname, withLocalePrefixByCode } from "../../lib/locale-routing";
-import {
-  SHADER_REFGRAPH_SET_ROOT_EVENT,
-  dispatchShaderRefGraphStateChanged,
-  type ShaderRefGraphSetRootDetail,
-} from "../shader-ide/graph/events";
+import { ArrowDown, ArrowRight, ChevronLeft, ChevronRight, LocateFixed, Maximize, Minus, Plus, createElement, type IconNode } from "lucide";
 import {
   FOLDER_GROUP_LIMIT,
   MAX_NEIGHBOR_DEPTH,
+  buildIncludeGraph,
   expandingLinks,
   includeTree,
   includersOf,
@@ -28,42 +22,59 @@ import {
   neighborhood,
   pathsBetween,
   shaderPasses,
+  type IncludeFile,
   type IncludeGraph,
+  type IncludeLink,
   type ShaderPass,
   type ShaderStructureRow,
   type Subgraph,
 } from "./include-graph-model";
-import { mountIncludeTreePanel } from "./include-tree-panel";
 import { ROW_HEIGHT, layoutNeighborhood, type GraphLayout, type LayoutRow } from "./neighbor-layout";
-import {
-  clampNeighborDepth,
-  defaultReferenceGraphSettings,
-  writeReferenceGraphSettingsDataset,
-  type ReferenceGraphSettings,
-} from "./graph-settings";
+import { clampNeighborDepth, type ReferenceGraphSettings } from "./graph-settings";
 import { createStructureClient, type StructureClient } from "./structure-client";
+import type { GraphTextKey, GraphViewState, Viewport } from "./graph-state";
 import type { ReferenceGraphManifest } from "./types";
-import { formatReferenceGraphText, type RefGraphTextParams, type ReferenceGraphLocale, type ReferenceGraphTextKey } from "./i18n";
 
-export type ReferenceGraphHost = {
-  /** The IDE's context menu element. */
-  menuEl: HTMLElement;
-  /** SubShader/Pass rows of a `.shader` (Index v6 unit `structure`); null when unknown. */
+export type GraphMenuAction = "focus" | "path" | "open" | "copy";
+export type GraphMenuItem = { id: GraphMenuAction; label: string; enabled: boolean; group?: string; shortcut?: string };
+
+export type GraphHost = {
+  text: (key: GraphTextKey, params?: Record<string, string | number>) => string;
+  /** The content of a row: an icon, the name and, when there is one, a number as its last child. */
+  rowContent: (name: string, kind: "file" | "folder-open" | "folder-closed", count: string) => HTMLElement;
+  showMenu: (point: { x: number; y: number }, items: GraphMenuItem[], run: (action: GraphMenuAction) => void) => void;
+  /** How the menu calls opening the file. */
+  openLabel: (file: IncludeFile) => string;
+  open: (file: IncludeFile) => void;
+  /** SubShader/Pass rows of a `.shader`; null when its passes are not told apart here. */
   loadShaderStructure: (fileId: string) => Promise<ShaderStructureRow[] | null>;
-  /** List element of the IDE's include hierarchy panel. */
-  treeListEl?: HTMLElement;
-  /** Show the IDE's file search (the toolbar path was pressed: pick another file). */
+  /** The toolbar path was pressed: pick another file. */
   findFile?: () => void;
+  /** Loads the layout worker; without one the page lays the structure out itself. */
+  createWorker?: () => Worker;
+  /** The focus, the settings or the pass changed. */
+  changed: (state: GraphViewState) => void;
+  /** The place in the graph or the selected file changed, also after `changed`. */
+  moved?: (state: GraphViewState) => void;
+  /** The files around the focus were drawn. */
+  drawn?: (graph: IncludeGraph, focus: string, passes: readonly ShaderPass[], passIndex: number) => void;
+  /** Another file is selected, or none. */
+  selected?: (fileId: string | null) => void;
 };
 
-export type GraphViewInitial = {
-  focus: string;
-  settings: ReferenceGraphSettings;
-  /** Pass of a `.shader` focus to start with (its name, from `?pass=`). */
-  pass: string | null;
+export type GraphView = {
+  readonly graph: IncludeGraph;
+  state: () => GraphViewState;
+  /** Draw another graph around `focus`, which it has. */
+  setGraph: (manifest: ReferenceGraphManifest, focus: string) => void;
+  /** Center the graph on a file. `keep`: without moving what is in view. */
+  setFocus: (fileId: string, keep?: boolean) => void;
+  /** Select a file that is drawn. */
+  select: (fileId: string) => void;
+  showPaths: (fileId: string) => void;
+  dispose: () => void;
 };
 
-type Viewport = { x: number; y: number; scale: number };
 type Recenter = "auto" | "keep" | "focus";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -73,8 +84,8 @@ const FIT_MIN_SCALE = 0.7;
 const FIT_PADDING = 48;
 const LABEL_FONT_PX = 13;
 
-function icon(node: unknown): SVGSVGElement {
-  return createLucideIcon(node as IconNode, "shader-refgraph-icon");
+function icon(node: IconNode): SVGElement {
+  return createElement(node, { class: "shader-refgraph-icon", "aria-hidden": "true", focusable: "false" });
 }
 
 function button(className: string, label: string, content: Node | string): HTMLButtonElement {
@@ -115,16 +126,14 @@ function segmented<T extends string>(label: string, items: Array<{ value: T; lab
 
 export function mountGraphView(
   root: HTMLElement,
-  graph: IncludeGraph,
-  /** What `graph` was built from: the structure worker builds its own copy. */
+  /** The structure worker builds its own copy of the graph from it. */
   manifest: ReferenceGraphManifest,
-  locale: ReferenceGraphLocale,
-  host: ReferenceGraphHost,
-  initial: GraphViewInitial,
-): void {
-  const t = (key: ReferenceGraphTextKey, params?: RefGraphTextParams): string => formatReferenceGraphText(locale, key, params);
+  host: GraphHost,
+  initial: GraphViewState,
+): GraphView {
+  const t = host.text;
+  let graph = buildIncludeGraph(manifest);
   const fileName = (fileId: string): string => graph.files.get(fileId)?.name ?? fileId;
-  const defaults = defaultReferenceGraphSettings();
 
   // ---- state ----
   let focus = initial.focus;
@@ -136,16 +145,18 @@ export function mountGraphView(
   let passes: ShaderPass[] = [];
   let passIndex = -1;
   let pendingPass = initial.pass;
-  let selected: string | null = null;
+  let selected: string | null = initial.selected;
   let layout: GraphLayout | null = null;
   /** Structure view: the paths between the focus and this file are lit. */
   let pathTarget: string | null = null;
   let pathGraph: Subgraph | null = null;
   let structureClient: StructureClient | null = null;
   let structureInfo: { files: number; links: number; collapsed: boolean } | null = null;
-  const viewport: Viewport = { x: 0, y: 0, scale: 1 };
-  const back: string[] = [];
-  const forward: string[] = [];
+  const viewport: Viewport = { x: 0, y: 0, scale: 1, ...initial.viewport };
+  // Where the page had it, unless there is no such place: then the graph is placed when the canvas has a size.
+  let placed = initial.viewport !== null;
+  const back = [...initial.back];
+  const forward = [...initial.forward];
 
   // ---- DOM ----
   root.replaceChildren();
@@ -264,49 +275,22 @@ export function mountGraphView(
     return measureContext.measureText(text).width;
   };
 
-  const treePanel = host.treeListEl
-    ? mountIncludeTreePanel(host.treeListEl, graph, {
-      aria: (file) => t("tree.aria", { file }),
-      again: (file, line) => t("tree.again", { file, line }),
-      empty: t("tree.empty"),
-      sides: { down: t("depth.down"), up: t("depth.up") },
-      openLine: (file, line) => t("tree.openLine", { file, line }),
-    }, (pick) => {
-      if (pick.action === "open") {
-        window.location.assign(openHref(pick.fileId, pick.line));
-        return;
-      }
-      if (pick.action === "focus") {
-        setFocus(pick.fileId, "push", "keep");
-        return;
-      }
-      const key = layout?.rowOfFile.get(pick.fileId);
-      if (!key) return;
-      select(key);
-      const row = layout?.rowByKey.get(key);
-      if (row) keepInView(row);
-    })
-    : null;
-
-  // ---- persistence and URL ----
-  function syncOutward(): void {
-    root.dataset.fileId = focus;
-    writeReferenceGraphSettingsDataset(root, settings);
-    const url = new URL(window.location.href);
-    url.searchParams.set("file", focus);
-    const setParam = (name: string, value: string | number, fallback: string | number): void => {
-      if (value === fallback) url.searchParams.delete(name);
-      else url.searchParams.set(name, String(value));
+  // ---- state outside ----
+  function state(): GraphViewState {
+    return {
+      focus,
+      settings: { ...settings },
+      // While the Pass list loads, the wanted one stays.
+      pass: passIndex >= 0 ? passes[passIndex]!.name : pendingPass,
+      back: [...back],
+      forward: [...forward],
+      selected,
+      viewport: placed ? { ...viewport } : null,
     };
-    setParam("view", settings.view, defaults.view);
-    setParam("down", settings.down, defaults.down);
-    setParam("up", settings.up, defaults.up);
-    setParam("side", settings.structureSide, defaults.structureSide);
-    setParam("dir", settings.direction, defaults.direction);
-    // While the Pass list loads, `?pass=` stays as it came.
-    setParam("pass", passIndex >= 0 ? passes[passIndex]!.name : (pendingPass ?? ""), "");
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-    dispatchShaderRefGraphStateChanged(root, { fileId: focus });
+  }
+
+  function syncOutward(): void {
+    host.changed(state());
   }
 
   // ---- viewport ----
@@ -314,6 +298,7 @@ export function mountGraphView(
     world.style.transform = `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`;
     zoomValue.textContent = `${Math.round(viewport.scale * 100)}%`;
     canvas.classList.toggle("is-far", viewport.scale < 0.45);
+    host.moved?.(state());
   }
 
   function zoomAt(scale: number, cx: number, cy: number): void {
@@ -393,7 +378,7 @@ export function mountGraphView(
   function render(recenter: Recenter): void {
     if (settings.view === "structure") {
       const request = ++structureRequest;
-      structureClient ??= createStructureClient(manifest, graph, measure);
+      structureClient ??= createStructureClient(manifest, graph, measure, host.createWorker);
       canvas.classList.add("is-busy");
       statusText.textContent = t("loading");
       void structureClient.layout(focus, {
@@ -448,7 +433,7 @@ export function mountGraphView(
   function draw(recenter: Recenter, columns: Map<string, number> | null, hiddenDown: Map<string, number>, hiddenUp: Map<string, number>): void {
     if (!layout) return;
     if (selected && !layout.rowByKey.has(selected)) selected = null;
-    syncTree();
+    host.drawn?.(graph, focus, passes, passIndex);
     expansion = expansionOf();
     // The include order only reads from the focus outwards: the includes side.
     const includesSide = (fromKey: string): boolean => settings.view === "structure"
@@ -482,15 +467,16 @@ export function mountGraphView(
       path.dataset.to = edge.to;
       path.dataset.links = edge.links.join("\u0001");
       if (edge.redundant) path.dataset.redundant = "1";
-      if (includesSide(edge.from) && !edge.links.some((key) => expansion.expanding.has(key))) {
+      const links = edge.links.map(linkOf);
+      const inactive = links.every((link) => link?.inactive) ? links[0]!.inactive : null;
+      if (inactive) {
+        path.classList.add("is-inactive");
+        path.appendChild(edgeTitle(inactive));
+      } else if (includesSide(edge.from) && !edge.links.some((key) => expansion.expanding.has(key))) {
         path.classList.add("is-empty");
         const target = edge.links[0]!.split("\u0000")[1]!;
         const at = expansion.firstAt.get(target);
-        if (at) {
-          const title = document.createElementNS(SVG_NS, "title");
-          title.textContent = t("tree.again", { file: fileName(at.parent), line: at.line });
-          path.appendChild(title);
-        }
+        if (at) path.appendChild(edgeTitle(t("tree.again", { file: fileName(at.parent), line: at.line })));
       }
       edgesGroup.appendChild(path);
       // The include line at the end of a structure-view redundant link from the focus,
@@ -556,6 +542,17 @@ export function mountGraphView(
     }
   }
 
+  function linkOf(key: string): IncludeLink | undefined {
+    const [source, target] = key.split("\u0000") as [string, string];
+    return includesOf(graph, source).find((link) => link.target === target);
+  }
+
+  function edgeTitle(text: string): SVGElement {
+    const title = document.createElementNS(SVG_NS, "title");
+    title.textContent = text;
+    return title;
+  }
+
   function fillRow(el: HTMLElement, row: LayoutRow, hiddenDown: number, hiddenUp: number): void {
     el.className = "shader-refgraph-node";
     el.replaceChildren();
@@ -565,8 +562,10 @@ export function mountGraphView(
       el.classList.toggle("is-focus", row.fileId === focus);
       el.classList.toggle("is-workspace", file.workspace);
       el.classList.toggle("is-in-group", row.inGroup);
-      el.title = file.displayPath;
-      el.append(buildTreeItemContent(file.name, fileGlyphKind(file.name), row.line ? `:${row.line}` : ""));
+      el.classList.toggle("is-missing", file.missing !== null);
+      el.classList.toggle("is-inactive", row.fileId !== focus && isInactive(row));
+      el.title = [file.displayPath, file.missing].filter(Boolean).join("\n");
+      el.append(host.rowContent(file.name, "file", row.line ? `:${row.line}` : ""));
       // Column +1 numbers the focus's include lines; one that meets a file already in is empty.
       el.classList.toggle("is-empty-include", settings.view === "neighbors" && row.column === 1 && !!row.line
         && !expansion.expanding.has(linkKey(focus, row.fileId)));
@@ -585,11 +584,17 @@ export function mountGraphView(
       el.classList.add("is-folder");
       el.classList.toggle("is-open", row.open);
       el.title = t("folder.aria", { folder: row.folder, count: row.fileIds.length });
-      el.append(buildTreeItemContent(row.folder, row.open ? "folder-open" : "folder-closed", String(row.fileIds.length)));
+      el.append(host.rowContent(row.folder, row.open ? "folder-open" : "folder-closed", String(row.fileIds.length)));
       return;
     }
     el.classList.add("is-more");
     el.textContent = t("more", { count: row.count });
+  }
+
+  /** Whether nothing the pass compiles includes the file. */
+  function isInactive({ fileId }: { fileId: string }): boolean {
+    const links = includersOf(graph, fileId);
+    return links.length > 0 && links.every((link) => link.inactive !== null);
   }
 
   function packageOf(fileId: string): string {
@@ -678,7 +683,7 @@ export function mountGraphView(
   }
 
   function showPaths(fileId: string): void {
-    if (fileId === focus) return;
+    if (fileId === focus || !graph.files.has(fileId)) return;
     pathTarget = fileId;
     settings.view = "structure";
     settings.structureSide = pathsBetween(graph, focus, fileId, false).nodes.size > 0 ? "down" : "up";
@@ -724,7 +729,8 @@ export function mountGraphView(
     } else {
       canvas.removeAttribute("aria-activedescendant");
     }
-    treePanel?.mark(row?.kind === "file" ? row.fileId : null);
+    host.selected?.(row?.kind === "file" ? row.fileId : null);
+    host.moved?.(state());
     syncStatus();
   }
 
@@ -798,10 +804,6 @@ ${t("crumbs.find")}`;
       : summary;
   }
 
-  function syncTree(): void {
-    treePanel?.show(focus, passes, passIndex);
-  }
-
   // ---- passes of a `.shader` focus ----
   let passRequest = 0;
   function loadPasses(): void {
@@ -829,7 +831,7 @@ ${t("crumbs.find")}`;
       passSelect.value = String(wanted);
       passSelect.hidden = false;
       if (wanted >= 0) render("keep");
-      else syncTree();
+      else host.drawn?.(graph, focus, passes, passIndex);
     });
   }
 
@@ -840,7 +842,8 @@ ${t("crumbs.find")}`;
       render(recenter);
       return;
     }
-    if (history === "push") {
+    // Another graph can lack the file that was centered.
+    if (history === "push" && graph.files.has(focus)) {
       back.push(focus);
       forward.length = 0;
     }
@@ -894,32 +897,18 @@ ${t("crumbs.find")}`;
     syncOutward();
   }
 
-  function openHref(fileId: string, line?: number): string {
-    const file = graph.files.get(fileId)!;
-    const page = file.workspace ? "/ide/workspaces/" : "/ide/";
-    const code = detectLocaleFromPathname(window.location.pathname || "/");
-    const lineQuery = line && line > 0 ? `&line=${line}` : "";
-    return withLocalePrefixByCode(`${page}?file=${encodeURIComponent(fileId)}${lineQuery}`, code);
-  }
-
   function showRowMenu(fileId: string, point: { x: number; y: number }): void {
     const file = graph.files.get(fileId)!;
-    type Action = "focus" | "path" | "open" | "copy";
-    showContextMenu<Action>({
-      menuEl: host.menuEl,
-      point,
-      actions: [
-        { id: "focus", label: t("menu.focus"), enabled: fileId !== focus, shortcut: "Enter" },
-        { id: "path", label: t("menu.path"), enabled: fileId !== focus },
-        { id: "open", label: t(file.workspace ? "menu.openWorkspace" : "menu.openViewer"), enabled: true, group: "open" },
-        { id: "copy", label: t("menu.copyPath"), enabled: true, group: "copy" },
-      ],
-      onAction: (action) => {
-        if (action === "focus") setFocus(fileId, "push", "keep");
-        else if (action === "path") showPaths(fileId);
-        else if (action === "open") window.location.assign(openHref(fileId));
-        else void navigator.clipboard?.writeText(file.workspace ? file.displayPath : fileId);
-      },
+    host.showMenu(point, [
+      { id: "focus", label: t("menu.focus"), enabled: fileId !== focus, shortcut: "Enter" },
+      { id: "path", label: t("menu.path"), enabled: fileId !== focus },
+      { id: "open", label: host.openLabel(file), enabled: file.missing === null, group: "open" },
+      { id: "copy", label: t("menu.copyPath"), enabled: true, group: "copy" },
+    ], (action) => {
+      if (action === "focus") setFocus(fileId, "push", "keep");
+      else if (action === "path") showPaths(fileId);
+      else if (action === "open") host.open(file);
+      else void navigator.clipboard?.writeText(file.workspace ? file.displayPath : fileId);
     });
   }
 
@@ -1174,21 +1163,54 @@ ${t("crumbs.find")}`;
     }
   });
 
-  root.addEventListener(SHADER_REFGRAPH_SET_ROOT_EVENT, (event: Event) => {
-    const detail = (event as CustomEvent<ShaderRefGraphSetRootDetail>).detail;
-    if (detail?.fileId) setFocus(detail.fileId, "push", "auto");
-  });
-
   // The page can mount while hidden: place the graph once the canvas has a size.
-  let placed = false;
-  new ResizeObserver(() => {
+  const sized = new ResizeObserver(() => {
     const rect = canvas.getBoundingClientRect();
     if (placed || rect.width === 0 || rect.height === 0) return;
     placed = true;
     render("auto");
-  }).observe(canvas);
+  });
+  sized.observe(canvas);
 
   loadPasses();
+  applyViewport();
   render("keep");
   syncOutward();
+
+  return {
+    get graph() {
+      return graph;
+    },
+    state,
+    setGraph(next, nextFocus) {
+      manifest = next;
+      graph = buildIncludeGraph(next);
+      structureClient?.dispose();
+      structureClient = null;
+      pathTarget = null;
+      for (const list of [back, forward]) list.splice(0, list.length, ...list.filter((fileId) => graph.files.has(fileId)));
+      if (nextFocus !== focus) {
+        setFocus(nextFocus, "push", "auto");
+        return;
+      }
+      loadPasses();
+      render("keep");
+      syncOutward();
+    },
+    setFocus: (fileId, keep) => setFocus(fileId, "push", keep ? "keep" : "auto"),
+    select(fileId) {
+      const key = layout?.rowOfFile.get(fileId);
+      const row = key ? layout?.rowByKey.get(key) : null;
+      if (!row) return;
+      select(row.key);
+      keepInView(row);
+    },
+    showPaths,
+    dispose() {
+      structureRequest += 1;
+      sized.disconnect();
+      structureClient?.dispose();
+      root.replaceChildren();
+    },
+  };
 }

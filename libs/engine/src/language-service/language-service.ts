@@ -10,15 +10,18 @@
 // (package-units.ts), so a package file's answers under the default profile
 // match the index's.
 
+import { collectUnitDeclarations } from "../index/unit-index";
 import type { Location } from "../preprocess/preprocessor";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseKeywordGroups, type KeywordGroup } from "../profile/build-profile";
+import { programStages, variantStages } from "../profile/variant-count";
 import type { HoverInfo, ReferenceTarget, UnitServices } from "../services/services";
 import { symbolTitle } from "../services/symbol-title";
 import { typeToString } from "../types/type";
 import { fileViewFromUnits, unitLineFilter, type FileView } from "../services/file-view";
 import { keywordNames, type KeywordName } from "../services/keyword-names";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
+import { builtinHover } from "../services/builtin-hover";
 import { propertySiteAt, propertySites, propertyTitle, type PropertySite } from "../shaderlab/material-properties";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
@@ -47,6 +50,12 @@ import { shaderLabCompletions } from "./shaderlab-completion";
 import { callHierarchy } from "./call-hierarchy";
 import { entryFunctionAt, projectRenameSelection, propertyRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
 import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
+import { includeTrace, type IncludeTrace } from "./include-trace";
+import { preprocessedText, type Preprocessed } from "./preprocessed";
+import { addUnusedLocals } from "./unused-locals";
+import { endifHints, macroTypeHints, type InlayHint } from "./inlay-hints";
+import { macroExpansion } from "./macro-expansion";
+import { skippedNames } from "./skipped-names";
 import { hlslFolds } from "./source-structure";
 
 export type { ConditionName } from "./condition-names";
@@ -65,9 +74,10 @@ export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonl
 
 /**
  * `linked`: the other side of a name in both Properties and HLSL, as it is
- * declared there.
+ * declared there. `expansion`: what the macro becomes there (`macroExpansion`).
+ * `page`: the URL of what describes a builtin function.
  */
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string; linked?: string };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**
@@ -89,6 +99,8 @@ export type UnitKeywords = { passName: string | null; groups: KeywordGroup[]; de
  */
 export type SkippedBranch = { line: number; condition: string; keywords: string[] | null; defines?: Record<string, string | null> };
 export type HostChoice = PassId & { label: string };
+/** A name that a file of the unit declares under a condition that does not hold; `condition`: the directives of its branch. */
+export type SkippedNameAnswer = { name: string; kind: "function" | "struct" | "macro"; condition: string; fileId: string; line: number };
 /** The host passes a file can be analyzed in, the one the index rule picks and the one in use. */
 export type AnalysisHostAnswer = { indexShader: string; shader: string; choices: HostChoice[]; auto: PassId | null; active: PassId | null };
 
@@ -110,6 +122,7 @@ export type LanguageServiceHost = ProjectHost & {
 
 // Each preprocesses the pass once.
 const MAX_DEFINE_TRIALS = 16;
+const MAX_SKIPPED_NAMES = 8;
 // What the skipped includes of a pass lead to, read to find a macro's #define.
 const MAX_SKIPPED_FILES = 64;
 
@@ -225,10 +238,14 @@ export class LanguageService {
     return { fileId: file.fileId, ...file.positionOf(start), length: name.length };
   }
 
+  private includeResolver() {
+    return createIncludeResolver({ exists: (id) => this.documents.has(id) || this.host.exists(id) });
+  }
+
   /** The unit's files and, nearest first, those its skipped includes would add. */
   private async withSkippedFiles(unit: UnitServices, read: readonly ReachableFile[], current: () => boolean): Promise<ReachableFile[]> {
     await this.host.ready();
-    const resolve = createIncludeResolver({ exists: (id) => this.documents.has(id) || this.host.exists(id) });
+    const resolve = this.includeResolver();
     const files = [...read];
     const known = new Set(read.map(({ file }) => file.fileId));
     // The loop visits the files it adds.
@@ -357,11 +374,15 @@ export class LanguageService {
     const offset = unit && this.offsetOf(unit, fileId, at);
     if (!unit || offset === null || !current()) return null;
     const h = unit.hover(fileId, offset);
+    const builtin = !h || h.kind === "expression" ? builtinHover(unit, fileId, offset) : null;
+    if (builtin) return { ...builtin, ...(keywords?.length ? { activationKeywords: keywords } : {}) };
     const shader = h?.kind === "variable" ? unitShader(unit) : null;
     const symbol = shader && unit.boundNameAt(fileId, offset)?.symbol;
     const entry = shader && symbol && uniformNamed(unit, symbol.name) === symbol
       ? parseShaderLab(shader).properties.find(({ name }) => name === symbol.name) : undefined;
+    const expansion = h?.kind === "macro" ? macroExpansion(unit, fileId, offset) : null;
     if (h) return { ...h, location: h.location ? this.position(unit, h.location) : null,
+      ...(expansion ? { expansion } : {}),
       ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}),
       ...(keywords?.length ? { activationKeywords: keywords } : {}) };
     const definitions = await this.skippedDefinitions(unit, fileId, offset, current);
@@ -417,6 +438,22 @@ export class LanguageService {
       : [...completionsAt(unit, fileId, at.line, at.col), ...hlslSnippets(unit, file, at.line, at.col)]);
   }
 
+  /** Names for a completion at the position that its unit reads but skips, none of those in `visible`. */
+  async skippedNames(fileId: string, at: Position, prefix: string, visible: ReadonlySet<string>, profile: QueryProfile, current = () => true): Promise<SkippedNameAnswer[]> {
+    const unit = await this.unitAt(fileId, at.line, profile, current);
+    if (!unit || !current() || lineIsInactive(unit, fileId, at.line)) return [];
+    return skippedNames(unit, prefix, visible, MAX_SKIPPED_NAMES)
+      .map(({ name, kind, line, file, branch }) => ({ name, kind, condition: branch.tests.join("\n"), fileId: file.fileId, line }));
+  }
+
+  /** The keywords under which the program of the position's unit has what a file declares at a line it skips; null when none were found. */
+  async keywordsOfSkipped(fileId: string, at: Position, declared: { fileId: string; line: number }, profile: QueryProfile, current = () => true): Promise<string[] | null> {
+    const unit = await this.unitAt(fileId, at.line, profile, current);
+    const file = unit?.unit.result.files.get(declared.fileId);
+    const branch = file && lineIsInactive(unit!, declared.fileId, declared.line) ? branchAt(file, declared.line) : null;
+    return branch && current() ? this.keywordsFor(branch, unit!, file!, profile, current, fileId) : null;
+  }
+
   /** Additional keywords for the current line, or null when the search did not activate it. */
   async requiredKeywords(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<string[] | null> {
     return (await this.cursorUnit(fileId, at.line, profile, current)).keywords;
@@ -438,11 +475,11 @@ export class LanguageService {
   }
 
   /** Few of the unit's keywords that compile the branch, found by trying them; null when none did (`branchKeywords`). */
-  private async keywordsFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<string[] | null> {
-    const compiles = this.trial(branch, unit, file, profile, current);
+  private async keywordsFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean, askedFrom = file.fileId): Promise<string[] | null> {
+    const compiles = this.trial(branch, unit, file, profile, current, askedFrom);
     const outer = async () => {
       const { parent } = branch;
-      return parent && lineIsInactive(unit, file.fileId, parent.line + 1) ? this.keywordsFor(parent, unit, file, profile, current) : null;
+      return parent && lineIsInactive(unit, file.fileId, parent.line + 1) ? this.keywordsFor(parent, unit, file, profile, current, askedFrom) : null;
     };
     const read = unitFiles(unit);
     const files = undefinedNames(unit, branch, read).length ? await this.withSkippedFiles(unit, read, current) : read;
@@ -467,12 +504,12 @@ export class LanguageService {
     return null;
   }
 
-  /** Whether the branch is compiled under other keywords (`tried` names them), which one preprocessing answers for every branch of the file. */
-  private trial(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): (tried: string, keywords: readonly string[]) => Promise<boolean> {
+  /** Whether the branch is compiled under other keywords (`tried` names them), which one preprocessing answers for every branch of the file. `askedFrom`: the file whose unit it is. */
+  private trial(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean, askedFrom = file.fileId): (tried: string, keywords: readonly string[]) => Promise<boolean> {
     const { pass, result } = unit.unit;
-    const root = pass ? [...result.files.keys()].find((id) => isShaderFile(id)) ?? file.fileId : file.fileId;
+    const root = pass ? [...result.files.keys()].find((id) => isShaderFile(id)) ?? askedFrom : askedFrom;
     const selected = normalized(profile.keywords);
-    const assumed = profile.host?.assumed && file.fileId;
+    const assumed = profile.host?.assumed && askedFrom;
     const key = `${file.fileId}|${root}|${pass ? passKey(pass) : ""}|${assumed ?? ""}`;
     const basis = `${selected.join(" ")}\n${directiveOutline(file)}`;
     let trials = this.trials.get(key);
@@ -652,6 +689,7 @@ export class LanguageService {
       const seen = new Set<string>();
       for (const unit of units) addUnitDiagnostics(unit, fileId, diagnostics, seen);
       addPropertyDiagnostics(units, fileId, diagnostics);
+      addUnusedLocals(units, fileId, diagnostics);
       if (fileId.toLowerCase().endsWith(".urtshader")) {
         const backend = unifiedRayTracingBackend(profile.keywords);
         const epilogue = unifiedRayTracingEpilogueId(backend);
@@ -725,6 +763,61 @@ export class LanguageService {
       if (group.options.some((option) => option !== "_") && !groups.has(key)) groups.set(key, group);
     }
     return { passName: unitPassName(unit), groups: [...groups.values()] };
+  }
+
+  /** What the program that answers for `line` includes. */
+  async includeTrace(fileId: string, line: number, profile: QueryProfile, current = () => true): Promise<IncludeTrace | null> {
+    const unit = await this.unitAt(fileId, line, profile, current);
+    return unit && current() ? includeTrace(unit, this.includeResolver()) : null;
+  }
+
+  /** The same for a program by itself, whether its file is a document or not. */
+  async programIncludeTrace({ shader, pass }: AnalysisHost, keywords: readonly string[], current = () => true): Promise<IncludeTrace | null> {
+    await this.host.ready();
+    const unit = current() ? await this.packageUnits.analyze(shader, normalized(keywords), pass ?? undefined, current) : null;
+    return unit && current() ? includeTrace(unit, this.includeResolver()) : null;
+  }
+
+  /** Where the program that answers for `line` declares the name, in any file it reads. */
+  async declarationsOf(fileId: string, line: number, name: string, profile: QueryProfile, current = () => true): Promise<FileLocation[]> {
+    const unit = await this.unitAt(fileId, line, profile, current);
+    if (!unit || !current()) return [];
+    return [...collectUnitDeclarations(unit).values()].flatMap((rows) => rows.filter((row) => row.name === name));
+  }
+
+  /** The program that answers for `line`, preprocessed. */
+  async preprocessed(fileId: string, line: number, profile: QueryProfile, current = () => true): Promise<Preprocessed | null> {
+    const unit = await this.unitAt(fileId, line, profile, current);
+    return unit && current() ? preprocessedText(unit.unit.result) : null;
+  }
+
+  /** The hints for lines of the file: the #if of each #endif, and the types that macros stand for. */
+  async inlayHints(fileId: string, first: number, last: number, wanted: { endif: boolean; macroTypes: boolean }, profile: QueryProfile, current = () => true):
+    Promise<{ endif: InlayHint[]; macroTypes: InlayHint[] }> {
+    const file = await this.analyzer.sourceFile(fileId);
+    if (!file || !current()) return { endif: [], macroTypes: [] };
+    const units = wanted.macroTypes ? await this.unitsOf(fileId, profile, current) ?? [] : [];
+    if (!current()) return { endif: [], macroTypes: [] };
+    const owners = isShaderFile(fileId) ? shaderLineOwners(parseShaderLab(file), viewOf(fileId, profile)) : null;
+    return {
+      endif: wanted.endif ? endifHints(file).filter(({ line }) => line >= first && line <= last) : [],
+      macroTypes: units.flatMap((unit) => {
+        const owned = unitLineFilter(owners && unit.unit.pass, owners);
+        return macroTypeHints(unit, file, (line) => line >= first && line <= last && owned(line));
+      }),
+    };
+  }
+
+  /** How many variants the pragmas of each pass of a .shader allow, by stage, and the pragmas whose variants are not counted. */
+  async passVariants(fileId: string, profile: QueryProfile, current = () => true):
+    Promise<{ pass: PassId; stages: { stage: string; count: bigint }[]; uncounted: string[] }[]> {
+    const units = isShaderFile(fileId) ? await this.unitsOf(fileId, profile, current) : null;
+    return (units ?? []).flatMap(({ unit: { pass, result } }) => {
+      if (!pass) return [];
+      const { stages, uncounted } = programStages(result.pragmas);
+      const counted = variantStages(parseKeywordGroups(result.pragmas), [...new Set(stages)], []);
+      return [{ pass, stages: counted.map(({ stage, declared }) => ({ stage, count: declared })), uncounted }];
+    });
   }
 
   /** Where the file names keywords, by the unit that answers for the line, with every group that unit declares. */
@@ -867,6 +960,14 @@ export class LanguageService {
   /** The estimated size of the analyses kept, and of what may be kept. */
   cacheUsage(): CacheUsage {
     return addUsage(this.packageUnits.usage(), this.analyzer.prefixUsage());
+  }
+
+  /** Drop the analyses kept, and the sources only they needed. The next question about a file analyzes it again. */
+  clearCache(): void {
+    this.packageUnits.clear();
+    this.analyzer.clearPrefixes();
+    this.trials.clear();
+    this.packageUnits.releaseUnusedFiles(this.documents.keys());
   }
 
   // ---- units ----

@@ -28,7 +28,7 @@ function live(t: TestContext, platform = "auto") {
   };
   const unity: { told: UnityEnvironment | null } = { told: null };
   const preview = new PreviewStore(process.platform);
-  const profiles = new ShaderProfiles(project, preview, () => "", "win32", { state: () => "connected", environment: () => unity.told, selectedMaterials: () => null });
+  const profiles = new ShaderProfiles(project, preview, () => "", "win32", { state: () => "connected", environment: () => unity.told, selectedMaterials: () => null, shaderNames: () => null });
   const field = async (key: string) => (await environmentForm(project, profiles, null, 0)).sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key)!;
   return { root, project, unity, preview, profiles, field };
 }

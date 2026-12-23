@@ -23,9 +23,11 @@ import {
   type WorkspaceFolder,
 } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
+import { buildShaderTemplateFiles } from "@clerin/shader-engine/shaderlab/shader-templates";
 import { KEYWORD_CHOICES, KEYWORD_SECTIONS, UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import {
   CHECK_VARIANTS_NOTIFICATION,
+  CLEAR_ANALYSES_REQUEST,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
@@ -34,13 +36,17 @@ import {
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
   HOST_CHOICES_REQUEST,
+  INCLUDE_GRAPH_REQUEST,
+  INCLUDE_TRACE_REQUEST,
   INDEX_STATUS_NOTIFICATION,
   KEYWORD_CATALOG_REQUEST,
+  PREPROCESSED_REQUEST,
   PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECT_MATERIAL_REQUEST,
   PROJECT_SHADER_MATERIALS_REQUEST,
   PROJECTS_REQUEST,
+  REBUILD_INDEX_REQUEST,
   RESOURCE_USAGE_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
@@ -49,6 +55,9 @@ import {
   SHADER_FILES_REQUEST,
   SHADER_KEYWORDS_REQUEST,
   SHADER_PASSES_REQUEST,
+  SYMBOL_REQUEST,
+  SYMBOL_SEARCH_REQUEST,
+  TEMPLATE_FILES_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
   UNITY_CONNECTION_NOTIFICATION,
@@ -63,8 +72,14 @@ import {
   type EnvironmentParams,
   type HostChoices,
   type HostChoicesParams,
+  type IncludeGraph,
+  type IncludeGraphParams,
+  type IncludeTrace,
+  type IncludeTraceParams,
   type IndexStatus,
   type KeywordCatalog,
+  type PreprocessedOutput,
+  type PreprocessedParams,
   type PreviewNotification,
   type ProjectIndexParams,
   type ProjectIndexSummary,
@@ -84,29 +99,42 @@ import {
   type SkippedBranch,
   type SkippedBranchesParams,
   type SkippedBranchParams,
+  type SymbolDetail,
+  type SymbolParams,
+  type SymbolSearch,
+  type SymbolSearchParams,
+  type TemplateFile,
+  type TemplateFilesParams,
   type UnityProject,
   type VariantReport,
   type VariantReportParams,
 } from "./protocol";
-import { projectCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
+import { completionUri, projectCompletion, resolveCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
 import { includeActions } from "./features/include-actions";
 import { quickFixes } from "./features/quick-fixes";
 import { debugDump } from "./features/debug-dump";
 import { documentSymbols } from "./features/document-symbols";
 import { callEdges, callOrigin, prepareCalls, prepareRename, renameAcrossFiles } from "./features/editing";
+import { colorPresentations, documentColors } from "./features/colors";
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
 import { hover } from "./features/hover";
+import { inlayHints } from "./features/inlay-hints";
 import { skippedBranchAt, skippedBranches } from "./features/keywords";
 import { declaration, definition } from "./features/navigation";
+import { includeGraph, includeTrace } from "./features/include-graph";
+import { preprocessedOutput } from "./features/preprocessed";
 import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
+import { symbolDetail, symbolSearch } from "./features/symbols";
 import { DocumentViews } from "./document-views";
+import { setLanguage } from "./messages";
 import { UnityMessages } from "./unity-messages";
 import { VariantChecks, variantSetting } from "./variant-checks";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
-import { ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
+import { isBuildVariantsFile } from "./project/build-variants";
+import { PROJECT_CACHE_BYTES, ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isProjectIndexFile, isSourceFile, normalizedSource, withoutByteOrderMark } from "./project/project-files";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
@@ -142,6 +170,7 @@ let reportsShaderFiles = false;
 let reportsUnityConnection = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
+let links: { preprocessedLink?: string; symbolLink?: string } = {};
 // It outlives the analyses: reading the projects again keeps what the user previews.
 const preview = new PreviewStore(process.platform, (reach, dropped) => {
   analysisGeneration++;
@@ -160,6 +189,7 @@ const unity = new UnityBridge(process.platform, {
     void currentAnalyses().then((built) => {
       const scope = built.indexScope(projectRoot);
       if (scope && files.includes("compile-messages")) void unityMessages.update(scope);
+      if (files.includes("shaders")) views?.contextChanged(documents.all().flatMap(({ uri }) => built.nameContext(uri)?.scope.root === projectRoot ? [uri] : []));
       const following = built.selectionChanged(projectRoot);
       if (files.includes("editor") && built.editorChanged(projectRoot)) preview.unityChanged(projectRoot, null);
       else for (const shader of following) preview.unityChanged(projectRoot, shader);
@@ -224,6 +254,12 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   };
 }
 
+/** The most memory the analyses of a project may take. */
+async function cacheLimit(): Promise<number> {
+  const mebibytes: unknown = capabilities.workspace?.configuration ? await connection.workspace.getConfiguration("unityShader.analysis.cacheLimit") : null;
+  return typeof mebibytes === "number" && mebibytes > 0 ? mebibytes * 1024 ** 2 : PROJECT_CACHE_BYTES;
+}
+
 // Read for each view; a change of it reaches the views through
 // `onDidChangeConfiguration`, which sends them all again.
 async function unresolvedSetting(uri: string): Promise<UnresolvedSeverity> {
@@ -270,8 +306,8 @@ function reportIndexStatus(status: IndexStatus): void {
 
 function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
   if (!analyses) {
-    const building = currentProjects().then((list) => {
-      const built = new ProjectAnalyses(list, process.platform, undefined, {
+    const building = Promise.all([currentProjects(), cacheLimit()]).then(([list, cacheBytes]) => {
+      const built = new ProjectAnalyses(list, process.platform, cacheBytes, {
         runner: new IndexWorker(path.join(__dirname, "index-worker.js"), indexStoragePath),
         status: (status, previous) => {
           if (analyses !== building) return;
@@ -395,6 +431,7 @@ connection.onInitialize((params) => {
   const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
   connection.console.info(`Started for ${client} on Node ${process.version}.`);
   capabilities = params.capabilities;
+  setLanguage(params.locale);
   const initialization = params.initializationOptions as ServerInitialization | undefined;
   const storage = initialization?.indexStoragePath;
   indexStoragePath = typeof storage === "string" && path.isAbsolute(storage) ? storage : undefined;
@@ -404,6 +441,7 @@ connection.onInitialize((params) => {
   reportsVariantChecks = initialization?.variantChecks === true;
   reportsShaderFiles = initialization?.shaderFiles === true;
   reportsUnityConnection = initialization?.unityConnection === true;
+  links = { preprocessedLink: initialization?.preprocessedLink, symbolLink: initialization?.symbolLink };
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -415,8 +453,9 @@ connection.onInitialize((params) => {
     {
       diagnostics: (published) => void connection.sendDiagnostics(published),
       fileView: (view) => void connection.sendNotification(FILE_VIEW_NOTIFICATION, view),
-      refreshSemanticTokens: () => {
+      refresh: () => {
         if (capabilities.workspace?.semanticTokens?.refreshSupport) void connection.languages.semanticTokens.refresh();
+        if (capabilities.workspace?.inlayHint?.refreshSupport) void connection.languages.inlayHint.refresh();
       },
       error: (message) => connection.console.error(message),
     },
@@ -432,11 +471,13 @@ connection.onInitialize((params) => {
       referencesProvider: true,
       workspaceSymbolProvider: true,
       hoverProvider: true,
-      completionProvider: { triggerCharacters: [...new Set([...COMPLETION_TRIGGERS, '"'])] },
+      completionProvider: { triggerCharacters: [...new Set([...COMPLETION_TRIGGERS, '"'])], resolveProvider: true },
       codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
       signatureHelpProvider: { triggerCharacters: SIGNATURE_TRIGGERS },
       documentSymbolProvider: true,
       foldingRangeProvider: true,
+      inlayHintProvider: true,
+      colorProvider: true,
       renameProvider: { prepareProvider: true },
       callHierarchyProvider: true,
       semanticTokensProvider: { legend: SEMANTIC_TOKENS_LEGEND, full: true },
@@ -450,7 +491,8 @@ connection.onInitialized(() => {
   // The settings the server reads; the others are the client's own.
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
-      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled", "unityShader.standalone.unityVersion"];
+      "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled", "unityShader.standalone.unityVersion",
+      "unityShader.inlayHints.endif", "unityShader.inlayHints.macroTypes", "unityShader.analysis.cacheLimit"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -496,6 +538,7 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
 connection.onDidChangeWatchedFiles(async ({ changes }) => {
   // Two watchers can tell of the same file.
   const files = new Map(changes.filter(({ uri }) => isWatchedFile(uri)).map((change) => [`${change.type} ${change.uri}`, change]));
+  if (changes.some(({ uri }) => isBuildVariantsFile(uri))) variantChecks.unityChanged();
   await Promise.all([filesChanged([...files.values()]), watchedFolders.filesOf(changes).then(filesChanged)]);
 });
 // Whichever setting changed: the projects are read again, and every view is sent again.
@@ -558,7 +601,7 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
   if (current()) reportSearchScope(scope);
   return symbols;
 }));
-connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, drawsSkipped, current), null));
+connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, { skippedShown: drawsSkipped, ...links }, current), null));
 connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
   if (/\.cs$/i.test(textDocument.uri)) {
     const names = built.nameContext(textDocument.uri, "completion");
@@ -567,11 +610,22 @@ connection.onCompletion(({ textDocument, position, context: request }, token) =>
     const items = /\bShader\b/.test(text) ? await completeShaderName(built, names, position, text, signal, current) : [];
     return items.length ? { items, isIncomplete: false } : completeCSharpNames(built, names, position, text, signal, current);
   }
-  const context = await built.documentContext(textDocument.uri, current);
   const linePrefix = documents.get(textDocument.uri)?.getText({ start: { line: position.line, character: 0 }, end: position }) ?? "";
+  if (/\b(?:Fallback|UsePass|Dependency)\b.*"/i.test(linePrefix)) {
+    const names = built.nameContext(textDocument.uri, "completion");
+    const items = names ? await completeShaderName(built, names, position, documents.get(textDocument.uri)!.getText(), signal, current) : [];
+    if (items.length) return { items, isIncomplete: false };
+  }
+  const context = await built.documentContext(textDocument.uri, current);
   return context && current() ? projectCompletion(built, context, position, linePrefix, current, signal, request?.triggerCharacter,
     capabilities.textDocument?.completion?.completionItem) : { items: [], isIncomplete: false };
 }));
+connection.onCompletionResolve((item, token) => {
+  const uri = completionUri(item);
+  return uri === null ? item : whereAnalyzed(uri, token, (context, current) => resolveCompletion(context, item, current), item);
+});
+connection.languages.inlayHint.on(aboutDocument(async (context, { textDocument: { uri }, range }, current) => inlayHints(context, range,
+  capabilities.workspace?.configuration ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.inlayHints" }) : undefined, current), []));
 connection.onCodeAction(({ textDocument, context: request }, token) => answerSearch(token, async (built, signal, current) => {
   if (!capabilities.workspace?.workspaceEdit?.documentChanges || (request.only && !request.only.includes(CodeActionKind.QuickFix))) return [];
   const version = documents.get(textDocument.uri)?.version;
@@ -584,6 +638,8 @@ connection.onCodeAction(({ textDocument, context: request }, token) => answerSea
   ]);
   return answers.flat();
 }));
+connection.onDocumentColor(({ textDocument }) => documentColors(documents.get(textDocument.uri)));
+connection.onColorPresentation(({ textDocument, color, range }) => colorPresentations(documents.get(textDocument.uri), color, range));
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
 connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
@@ -649,8 +705,26 @@ connection.onNotification(CHECK_VARIANTS_NOTIFICATION, ({ uri }: VariantReportPa
 connection.onRequest(PROJECT_INDEX_REQUEST, ({ projectRoot }: ProjectIndexParams, token): Promise<ProjectIndexSummary | null> =>
   whileCurrent(token, (built, current) => built.projectIndex(projectRoot, current)));
 
+connection.onRequest(REBUILD_INDEX_REQUEST, async ({ projectRoot }: ProjectIndexParams): Promise<number | null> => (await currentAnalyses()).rebuildIndex(projectRoot));
+connection.onRequest(CLEAR_ANALYSES_REQUEST, async (): Promise<number> => (await currentAnalyses()).clearAnalyses());
+
 connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Promise<ShaderContext | null> =>
   whereAnalyzed<ShaderContext | null>(uri, token, (context, current) => shaderContext(context, line, current), null));
+connection.onRequest(PREPROCESSED_REQUEST, ({ uri, line }: PreprocessedParams, token): Promise<PreprocessedOutput | null> =>
+  whereAnalyzed<PreprocessedOutput | null>(uri, token, (context, current) => preprocessedOutput(context, line, current), null));
+connection.onRequest(INCLUDE_GRAPH_REQUEST, ({ projectRoot }: IncludeGraphParams, token): Promise<IncludeGraph | null> =>
+  answerSearch(token, (built, signal) => includeGraph(built, projectRoot, signal)));
+connection.onRequest(INCLUDE_TRACE_REQUEST, (params: IncludeTraceParams, token): Promise<IncludeTrace | null> =>
+  "place" in params ? whereAnalyzed<IncludeTrace | null>(params.place.uri, token, (context, current) => includeTrace(context, params.place.line, current), null)
+    : whileCurrent(token, async (built, current) => {
+      const context = await built.programContext(params.projectRoot, params.program);
+      return context && current() ? includeTrace(context, null, current) : null;
+    }));
+connection.onRequest(TEMPLATE_FILES_REQUEST, ({ template, fileName }: TemplateFilesParams): TemplateFile[] => buildShaderTemplateFiles(fileName, template));
+connection.onRequest(SYMBOL_SEARCH_REQUEST, (params: SymbolSearchParams, token): Promise<SymbolSearch | null> =>
+  answerSearch(token, (built, signal) => symbolSearch(built, params, signal)));
+connection.onRequest(SYMBOL_REQUEST, (params: SymbolParams, token): Promise<SymbolDetail | null> =>
+  answerSearch(token, (built, signal, current) => symbolDetail(built, params, signal, current)));
 connection.onRequest(SKIPPED_BRANCHES_REQUEST, ({ uri, first, last }: SkippedBranchesParams, token): Promise<SkippedBranch[]> =>
   whereAnalyzed(uri, token, (context, current) => skippedBranches(context, first, last, current), []));
 connection.onRequest(SKIPPED_BRANCH_REQUEST, ({ uri, line }: SkippedBranchParams, token): Promise<SkippedBranch | null> =>

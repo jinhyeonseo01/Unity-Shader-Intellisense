@@ -2,7 +2,7 @@
 // for the shader files VS Code opens, and connects the editor to it. The
 // client's output channel, named after it, shows what the server logs.
 import * as path from "node:path";
-import { commands, window, workspace, type ExtensionContext, type TextDocument } from "vscode";
+import { commands, l10n, Uri, window, workspace, type ExtensionContext, type TextDocument } from "vscode";
 import { LanguageClient, State, TransportKind, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
 import {
   DEBUG_DUMP_REQUEST,
@@ -30,22 +30,31 @@ import {
   type ServerStatus,
   type ServerInitialization,
   type SetPreviewParams,
+  type ShaderTemplateId,
   type UnityConnection,
   type UnityProject,
   type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
+import { Dashboard } from "./dashboard";
 import { EditorKeywords } from "./editor-keywords";
 import { FileViews } from "./file-views";
+import { fileIcons } from "./file-icons";
 import { FilesView } from "./files-view";
+import { SHOW_SYMBOL, SymbolFinder } from "./find-symbol";
+import { GRAPH_SCRIPT, graphTabs } from "./graph-tabs";
 import { dimInactiveCode, dimsInactiveCode, InactiveCode } from "./inactive-code";
+import { IncludeGraphs } from "./include-graphs";
+import { IncludesView } from "./includes-view";
 import { KeywordNames } from "./keyword-names";
+import { NEW_SHADER, NewShader } from "./new-shader";
 import type { PageMessage } from "./page";
+import { PreprocessedDocuments } from "./preprocessed";
 import { Preview } from "./preview";
 import { PreviewCommands } from "./preview-commands";
-import { ResourcesView } from "./resources-view";
 import { ContextModel } from "./shader-context";
 import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
+import { symbolTabs } from "./symbols-page";
 import { connectUnity } from "./unity-package";
 import { VariantReports } from "./variant-report";
 
@@ -77,6 +86,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       provideFoldingRanges: (document, options, token, next) => shaderDocument(document) ? next(document, options, token) : undefined,
       provideSignatureHelp: (document, position, options, token, next) =>
         shaderDocument(document) ? next(document, position, options, token) : undefined,
+      provideInlayHints: (document, range, token, next) => shaderDocument(document) ? next(document, range, token) : undefined,
       provideHover: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
       provideDeclaration: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
       prepareCallHierarchy: (document, position, token, next) =>
@@ -84,6 +94,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       provideCodeActions: (document, range, options, token, next) =>
         shaderDocument(document) ? next(document, range, options, token) : undefined,
     },
+    markdown: { isTrusted: { enabledCommands: ["unityShader.openPreprocessed", SHOW_SYMBOL] } },
     // Asked at each start: a server that takes over goes on with the last preview.
     initializationOptions: () => ({
       indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
@@ -92,6 +103,8 @@ export async function activate(context: ExtensionContext): Promise<void> {
       variantChecks: true,
       shaderFiles: true,
       unityConnection: true,
+      preprocessedLink: l10n.t("Show in the preprocessed output"),
+      symbolLink: l10n.t("Details"),
       preview: preview.state,
     } satisfies ServerInitialization),
   };
@@ -103,8 +116,18 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const model = new ContextModel(languageClient, SHADER_DOCUMENTS);
   const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
   const shaderPanel = new ShaderPanel(languageClient, model, preview, context.workspaceState);
-  const filesView = new FilesView(languageClient);
-  const resourcesView = new ResourcesView(languageClient, model);
+  const fileIcon = fileIcons(context.extensionUri);
+  const filesView = new FilesView(languageClient, fileIcon);
+  const includeGraphs = new IncludeGraphs(languageClient, model);
+  const includesView = new IncludesView(includeGraphs, model, fileIcon);
+  const graphScript = Uri.joinPath(context.extensionUri, ...GRAPH_SCRIPT);
+  const graphs = graphTabs(includeGraphs, model, context.workspaceState, graphScript);
+  const symbols = symbolTabs(languageClient, model, context.workspaceState);
+  const dashboard = new Dashboard(languageClient, model, {
+    graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
+  });
+  const symbolFinder = new SymbolFinder(languageClient, model);
+  const newShader = new NewShader(languageClient, model);
   const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
   context.subscriptions.push(
     fileViews,
@@ -116,14 +139,21 @@ export async function activate(context: ExtensionContext): Promise<void> {
     statusItems,
     filesView,
     shaderPanel,
-    resourcesView,
+    includeGraphs,
+    includesView,
+    graphs,
+    symbols,
+    dashboard,
+    symbolFinder,
     variantReports,
     new PreviewCommands(languageClient, model, preview),
+    new PreprocessedDocuments(languageClient, SHADER_DOCUMENTS),
     languageClient.onDidChangeState(({ newState }) => {
       if (newState === State.Stopped) {
         model.clear();
+        includeGraphs.clear();
         filesView.stopped();
-        resourcesView.clear();
+        dashboard.clear();
         variantReports.clear();
       } else if (newState === State.Running) {
         preview.restarted();
@@ -149,12 +179,13 @@ export async function activate(context: ExtensionContext): Promise<void> {
       model.refresh();
     }),
     languageClient.onNotification(SEARCH_SCOPE_NOTIFICATION, (scope: SearchScope) => statusItems.searched(scope)),
+    commands.registerCommand(NEW_SHADER, (near?: unknown, template?: ShaderTemplateId) => newShader.create(near, template)),
     commands.registerCommand("unityShader.connectUnity", () => connectUnity(context.extension.packageJSON)),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
-    commands.registerCommand("unityShader.showAnalysisState", async () => {
-      const document = window.activeTextEditor?.document;
-      if (!document) return;
-      const content = await languageClient.sendRequest<string>(DEBUG_DUMP_REQUEST, { uri: document.uri.toString() } satisfies DebugDumpParams);
+    commands.registerCommand("unityShader.showAnalysisState", async (file?: string) => {
+      const uri = file ?? window.activeTextEditor?.document.uri.toString();
+      if (!uri) return;
+      const content = await languageClient.sendRequest<string>(DEBUG_DUMP_REQUEST, { uri } satisfies DebugDumpParams);
       await window.showTextDocument(await workspace.openTextDocument({ content }));
     }),
   );
@@ -178,8 +209,15 @@ export async function activate(context: ExtensionContext): Promise<void> {
     commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
     commands.registerCommand("unityShader.sidebar", (message?: PageMessage) => {
       if (message) shaderPanel.received(message);
-      return { files: filesView.shown(), shader: shaderPanel.shown(), resources: { ...resourcesView.shown(), requests: resourcesView.requests } };
+      return { files: filesView.shown(), shader: shaderPanel.shown(), includes: includesView.shown() };
     }),
+    commands.registerCommand("unityShader.dashboard", (message?: PageMessage) => {
+      if (message) dashboard.received(message);
+      return dashboard.shown();
+    }),
+    commands.registerCommand("unityShader.graphTabs", (index?: number, message?: PageMessage) => graphs.shown(index, message)),
+    commands.registerCommand("unityShader.symbolTabs", (index?: number, message?: PageMessage) => symbols.shown(index, message)),
+    commands.registerCommand("unityShader.symbolFinder", (query?: string) => symbolFinder.shown(query)),
   );
   await languageClient.start();
 }

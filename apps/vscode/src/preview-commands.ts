@@ -100,8 +100,8 @@ export class PreviewCommands implements Disposable {
   }
 
   /** The same for what only a .shader has: a material and keywords. */
-  private activeShader(): { context: ShaderContext; shader: string } | null {
-    const context = this.active();
+  private async activeShader(): Promise<{ context: ShaderContext; shader: string } | null> {
+    const context = await this.active();
     const shader = context && previewedShader(context);
     if (context && shader === null) void window.showInformationMessage(l10n.t("No .shader hosts this file, so it has no material or keywords to preview."));
     return context && shader !== null ? { context, shader } : null;
@@ -109,7 +109,7 @@ export class PreviewCommands implements Disposable {
 
   private async pickPass(): Promise<void> {
     const uri = window.activeTextEditor?.document.uri.toString();
-    const context = this.active();
+    const context = await this.active();
     if (!context || !uri) return;
     const answer = await this.client.sendRequest<HostChoices | null>(HOST_CHOICES_REQUEST, { uri } satisfies HostChoicesParams);
     // A folder outside a project has no list of its shaders.
@@ -152,7 +152,7 @@ export class PreviewCommands implements Disposable {
   }
 
   private async pickEnvironment(key: "platform" | "quality"): Promise<void> {
-    const context = this.active();
+    const context = await this.active();
     if (!context) return;
     const projectRoot = context.project.root;
     const shader = previewedShader(context);
@@ -194,7 +194,7 @@ export class PreviewCommands implements Disposable {
   }
 
   private async pickMaterial(): Promise<void> {
-    const found = this.activeShader();
+    const found = await this.activeShader();
     if (!found) return;
     const { context, shader } = found;
     const projectRoot = context.project.root;
@@ -242,7 +242,7 @@ export class PreviewCommands implements Disposable {
 
   /** Any group of the pass, found by the name of one of its keywords. */
   private async pickGroup(): Promise<KeywordTarget | undefined> {
-    const found = this.activeShader();
+    const found = await this.activeShader();
     if (!found) return undefined;
     const { context: { keywords, material, project }, shader } = found;
     const groups = keywords.filter(changeable);
@@ -261,7 +261,7 @@ export class PreviewCommands implements Disposable {
   }
 
   private async savePreset(given?: string): Promise<void> {
-    const found = this.activeShader();
+    const found = await this.activeShader();
     if (!found) return;
     const { context, shader } = found;
     const projectRoot = context.project.root;
@@ -290,7 +290,7 @@ export class PreviewCommands implements Disposable {
   }
 
   private async exchangePresets(run: (projectRoot: string, shader: string | null) => Promise<void>): Promise<void> {
-    const context = this.active();
+    const context = await this.active();
     if (context) await run(context.project.root, previewedShader(context));
   }
 

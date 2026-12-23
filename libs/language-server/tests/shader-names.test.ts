@@ -49,7 +49,7 @@ test("project shader names bind segmented references and revalidate closed text 
   assert.deepEqual((await ask({ ...common, ...select(sourceName), action: "definition" })).locations, [shaderDecl]);
   assert.deepEqual((await ask({ ...common, ...select(passName), action: "definition" })).locations, [passDecl]);
   assert.equal((await ask({ ...common, ...select(shaderDecl), action: "references" })).locations?.filter((site) => site.kind === "find").length, 2);
-  assert.deepEqual((await ask({ ...common, fileId: consumer, action: "diagnostics" })).diagnostics?.map((row) => row.code),
+  assert.deepEqual((await ask({ ...common, fileId: consumer, action: "diagnostics", unity: [] })).diagnostics?.map((row) => row.code),
     ["SL_USEPASS_NOT_FOUND", "SL_FALLBACK_NOT_FOUND"]);
   const passEdit = await ask({ ...common, ...select(passDecl), action: "rename", newName: "Lighting", open: new Map() });
   assert.deepEqual(passEdit.edits?.map(({ edits }) => edits.map((edit) => edit.newText)), [["Lighting"], ["LIGHTING"]]);
@@ -98,7 +98,7 @@ test("an indirect Pass through Fallback cannot be declared missing or silently o
   const index = await runIndexJob({ project, platform: process.platform, openDocuments: new Map() }, null, always);
   assert.ok(index);
   const diagnostics = await searchIndex(index, project, process.platform,
-    { kind: "shaderName", action: "diagnostics", fileId: consumer }, always);
+    { kind: "shaderName", action: "diagnostics", fileId: consumer, unity: [] }, always);
   assert.equal(diagnostics.kind, "shaderName");
   assert.deepEqual(diagnostics.diagnostics?.map(({ value }) => value), ["Links/Middle/WRONG"]);
   const pass = index.names.sites.get(shader)!.find(({ kind }) => kind === "pass")!;
@@ -132,13 +132,49 @@ test("Shader.Find completion probes the live buffer against the last indexed nam
   assert.ok(index);
   const text = 'class Loader { object Get() => global::UnityEngine.Shader.Find("Links/Nest"); }';
   const query = { kind: "shaderName" as const, action: "complete" as const, fileId: script, line: 1,
-    col: text.indexOf("Links/Nest") + "Links/Nest".length + 1, text };
+    col: text.indexOf("Links/Nest") + "Links/Nest".length + 1, text, unity: [] };
   const result = await searchIndex(index, project, process.platform, query, always);
   assert.equal(result.kind, "shaderName");
   assert.deepEqual(result.names, ["Links/Nested/Base"]);
   const unrelated = await searchIndex(index, project, process.platform, { ...query, text: "// " + text, col: query.col + 3 }, always);
   assert.equal(unrelated.kind, "shaderName");
   assert.equal(unrelated.site, undefined);
+});
+
+test("names that only Unity knows are offered and are not missing", async (t) => {
+  const text = [
+    'Shader "Links/Consumer" {',
+    '  SubShader { UsePass "Legacy Shaders/Diffuse/ANY" UsePass "Links/Nested/Base/ABSENT" }',
+    '  Fallback "Shader Graphs/Water"',
+    '  Fallback "Gone"',
+    '  Dependency "BaseMapShader" = "Links/Nested/Base"',
+    '}',
+  ].join("\n");
+  // As it is typed.
+  const live = text.replace('= "Links/Nested/Base"', '= ""');
+  const finder = 'class Loader { object Get() => global::UnityEngine.Shader.Find("Shader Graphs/Water"); object No() => global::UnityEngine.Shader.Find("Gone"); }';
+  const project = testProject(t, { ["Project/" + shader]: base, ["Project/" + consumer]: text, ["Project/" + script]: finder });
+  const index = await runIndexJob({ project, platform: process.platform, openDocuments: new Map() }, null, always);
+  assert.ok(index);
+  const unity = ["Legacy Shaders/Diffuse", "Shader Graphs/Water"];
+  const ask = async (query: Parameters<typeof searchIndex>[3]) => {
+    const result = await searchIndex(index, project, process.platform, query, always);
+    assert.equal(result.kind, "shaderName");
+    return result;
+  };
+  const missing = async (fileId: string, known: string[]) => (await ask({ kind: "shaderName", action: "diagnostics", fileId, unity: known })).diagnostics?.map(({ value }) => value);
+  assert.deepEqual(await missing(consumer, unity), ["Links/Nested/Base/ABSENT", "Gone"]);
+  assert.deepEqual(await missing(script, unity), ["Gone"]);
+  assert.deepEqual(await missing(script, []), ["Shader Graphs/Water", "Gone"]);
+
+  const offered = async (line: number, after: string) =>
+    (await ask({ kind: "shaderName", action: "complete", fileId: consumer, line, col: live.split("\n")[line - 1].indexOf(after) + after.length + 1, text: live, unity }));
+  assert.deepEqual((await offered(3, 'Fallback "')).names, ["Legacy Shaders/Diffuse", "Links/Consumer", "Links/Nested/Base", "Shader Graphs/Water"]);
+  const partial = await offered(3, 'Fallback "Shader G');
+  assert.deepEqual([partial.names, partial.site?.length], [["Shader Graphs/Water"], "Shader Graphs/Water".length]);
+  assert.deepEqual((await offered(5, '= "')).names?.length, 4);
+  assert.deepEqual((await offered(2, 'UsePass "')).names, ["Legacy Shaders/Diffuse/", "Links/Nested/Base/FORWARD", "Shader Graphs/Water/"]);
+  assert.equal((await offered(2, "SubShader")).names, undefined);
 });
 
 test("a lexical match does not authorize rewriting a C# receiver resolved in another file", async (t) => {

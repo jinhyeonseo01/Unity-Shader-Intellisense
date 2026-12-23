@@ -56,9 +56,9 @@ test("index projection accepts a project's live unit and retains inactive includ
   assert.equal(off?.external?.[3][2], "EXTERNAL_SWITCH");
   assert.deepEqual(index.inactive, [[3, 3]]);
   assert.deepEqual(collectStaticIncludes(file, createIncludeResolver(host)), [
-    { line: 1, col: 11, literal: "Value.hlsl", targetFileId: header.fileId, withPragmas: false },
-    { line: 3, col: 24, literal: "Missing.hlsl", targetFileId: null, withPragmas: true },
-    { line: 6, col: 11, literal: "include", targetFileId: null, withPragmas: false },
+    { line: 1, col: 11, literal: "Value.hlsl", targetFileId: header.fileId, angled: false, withPragmas: false },
+    { line: 3, col: 24, literal: "Missing.hlsl", targetFileId: null, angled: true, withPragmas: true },
+    { line: 6, col: 11, literal: "include", targetFileId: null, angled: false, withPragmas: false },
   ]);
 });
 
@@ -87,8 +87,8 @@ test("project declaration rows keep the web index's spelling and omit locals and
   assert.ok(full.symbols.some(([, , row]) => row[2] === "local"));
   assert.ok(full.occurrences.length > names!.length);
   assert.deepEqual(names, [
-    { fileId: file.fileId, name: "MacroWritten", kind: "variable", line: 2, col: 9, length: 12 },
-    { fileId: file.fileId, name: "Entry", kind: "function", line: 3, col: 7, length: 5 },
-    { fileId: file.fileId, name: "DECLARE", kind: "macro", line: 1, col: 9, length: 7 },
+    { fileId: file.fileId, name: "MacroWritten", kind: "variable", line: 2, col: 9, length: 12, title: "float MacroWritten" },
+    { fileId: file.fileId, name: "Entry", kind: "function", line: 3, col: 7, length: 5, title: "float Entry()" },
+    { fileId: file.fileId, name: "DECLARE", kind: "macro", line: 1, col: 9, length: 7, title: "#define DECLARE(...)" },
   ]);
 });

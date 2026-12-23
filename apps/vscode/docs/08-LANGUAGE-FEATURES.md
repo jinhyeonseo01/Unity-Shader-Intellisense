@@ -61,7 +61,7 @@
 
 - 프로젝트 색인의 선언 행에서 두 글자 이상 일치한 이름을 찾는다. 현재 단위에서 완성할 수 있는 이름 뒤에 검증된 결과를 추가하고 `labelDetails.description`에 "+ include `Lighting.hlsl`"처럼 진입 헤더를 표시한다. `unityShader.completion.autoInclude`는 완성·진단·빠른 수정 경로를 함께 제어한다.
 - 타이핑 중에는 마지막 승인 색인의 이름과 include 관계에서 후보를 구하고 최신 편집 버퍼와 현재 프로필로 검증한다. 후보 이름은 요청당 최대 8개, 가상 분석은 최대 16회다. 진단은 현재 색인이 준비됐을 때 미해결 위치를 문서당 최대 6개 확인한다.
-- 현재 단위에서 이미 읽었거나 include guard로 건너뛴 파일의 선언은 자동 include 후보에서 제외한다. 그 이름이 지금 키워드에서 꺼져 있어도 같은 규칙을 적용한다. 필요한 키워드를 이름 옆에 알려 주는 미리보기 연동은 이후 작업이다.
+- 현재 단위에서 이미 읽었거나 include guard로 건너뛴 파일의 선언은 자동 include 후보에서 제외한다. 그 이름이 지금 키워드에서 꺼져 있어도 같은 규칙을 적용한다. 그런 이름은 완성 목록의 끝에 그 갈래의 조건(`#if defined(_ADDITIONAL_LIGHTS)`)을 붙여 보인다(6a). 켜는 키워드는 항목을 골랐을 때 찾아 보인다. 전처리를 여러 번 해 봐야 알아서, 치는 동안 찾으면 완성이 느려진다.
 
 ### 3.2 어느 헤더를 넣나
 
@@ -94,7 +94,8 @@
 | `HLSL_SWIZZLE_RANGE` | `float3`에 `.w` | error | 없음 |
 | `HLSL_IMPLICIT_TRUNCATION` | `float3 = float4` | warning | 없음 |
 | `HLSL_MISSING_RETURN` | 값 반환 함수의 끝에 return 없음 | error(**확인 필요**: FXC/DXC 동작 차이) | 없음 |
-| `HLSL_ENTRY_NOT_FOUND` | `#pragma vertex X`의 X가 없음 | error | 없음 |
+| `HLSL_ENTRY_NOT_FOUND` | `#pragma vertex X`의 X가 없음. X가 이 단위가 읽은 파일의 꺼진 분기나 매크로 본문에 적혀 있거나, 못 찾은 include가 있으면 알리지 않는다. 비슷한 이름의 함수가 있으면 고쳐 쓰기를 준다 | error | 6a-2 |
+| `HLSL_UNUSED_LOCAL` | 읽거나 쓰는 곳이 없는 지역 변수. 같은 이름이 그 함수의 꺼진 분기나 버려진 매크로 인자에 있으면 알리지 않는다. 다른 경고처럼 밑줄로 보인다 | warning | 6a-2 |
 | `HLSL_ENTRY_SEMANTIC` | 프래그먼트 반환에 `SV_Target` 없음 등 | error | 없음 |
 | `HLSL_SHADER_MODEL` | `#pragma target`보다 높은 Shader Model의 intrinsic(`WaveActiveSum` 등) | warning | 없음 |
 | `HLSL_CSHARP_HABIT` | C# 습관(§5.2) | error + 빠른 수정 | 없음 |
@@ -160,8 +161,10 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 
 ## 6. 그 밖의 표시
 
-- **인레이 힌트**: 매크로 타입의 실제 타입(`real3` → `half3`/`float3`, 지금 프로필 기준), 호출 인자 이름(긴 인자 목록에서만), `#endif` 뒤 짝 `#if` 조건, `#pragma` 줄의 지금 키워드 값(§9).
+- **인레이 힌트**: 매크로 타입의 실제 타입(`real3` → `half3`/`float3`, 지금 프로필 기준), 호출 인자 이름(긴 인자 목록에서만), `#endif` 뒤 짝 `#if` 조건(조건을 적은 주석이 있으면 뺀다), `#pragma` 줄의 지금 키워드 값(§9). `#endif` 힌트는 기본으로 켜고 `#if`와 10줄 이상 떨어졌을 때만 보인다. 매크로 타입 힌트는 기본으로 끈다. URP Core처럼 `real`이 많은 코드에서 화면을 채우기 때문이고, 실제 타입은 호버에서 늘 보인다.
 - **전처리 결과 보기**: 명령 "전처리 결과 열기"가 지금 문맥(Pass, 플랫폼, 키워드)의 전처리 출력을 읽기 전용 가상 문서(`TextDocumentContentProvider`)로 연다. Unity의 "Preprocess only"와 비교할 수 있다. 생성 당시 문맥과 출력은 고정하고, 다른 조건으로 갱신하면 새 문서를 연다(10 §3.1).
+- **전처리 결과와 원문 사이 이동**(6a-2): 전처리 결과의 줄에서 F12를 누르면 그 줄이 나온 원문으로 간다. 매크로가 만든 줄은 매크로를 부른 줄로 간다. 원문에서는 명령 "이 줄의 전처리 결과로 이동"으로 간다. 한 줄이 여러 번 읽혔으면 첫 자리로 간다.
+- **색 고르기**(6a-2): `Color` 속성의 기본값 `(1, 0.5, 0, 1)` 옆에 색 상자를 보이고, VS Code의 색 고르기로 바꾸면 괄호 안의 수를 고친다. `[HDR]`이거나 0~1을 넘는 값에는 붙이지 않는다. 색 고르기가 밝기를 잃게 하기 때문이다.
 - **매크로 펼쳐 보기**: 매크로 호출 위에서 명령으로, 펼친 결과를 peek로.
 
 ## 7. 정의와 선언
@@ -176,7 +179,7 @@ Unity 개발자가 C#에서 쓰던 이름을 HLSL에 쓰면 알아보고 바꾼�
 
 위에서 아래로:
 1. 선언 코드 블록(` ```hlsl `, 확장의 TextMate 문법으로 칠해진다). 호출이면 맞은 오버로드.
-2. 설명 한 문장: 프로젝트 색인의 심볼 설명(사이트 `symbol-descriptions.json`), builtin 설명, 선언 위 주석.
+2. 설명: 선언 위 주석. 주석이 없으면 Unity 심볼의 설명 한 문장(사이트 `symbol-descriptions.json`). HLSL 내장 함수(`dot`, `atan2`, `frac`)와 텍스처·버퍼의 메서드는 1에 그 호출의 타입으로 쓴 시그니처를, 여기에 하는 일 한 문장과 Microsoft 문서 링크를 보인다(6a).
 3. 위치: `RealtimeLights.hlsl:248 · URP 17 · 읽기 전용`. 파일 이름은 그 줄로 가는 링크.
 4. 조건과 전개: 매크로의 지금 프로필 전개, 주입 매크로(`UNITY_VERSION`, `SHADER_API_*`)의 이 프로젝트에서의 값, 프로필이 건너뛰는 `#define`, 버려진 매크로 인자의 효과 있는 정의.
 5. 링크 줄: "선언 N개"(오버로드나 다른 갈래의 정의가 있을 때, §7의 선언으로 이동), 심볼 탐색기(10 §4). ‘자세히’는 호버한 원문 위치와 분석 문맥을 넘겨 해당 선언을 선택한다. 정의 이동·Peek만 실행했을 때 탐색기를 열지 않는다.
@@ -209,7 +212,7 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
   미리보기는 한 그룹에 하나만 켜므로(엔진 `profile/keyword-selection.ts`) 밀려남은 미리보기에서 생기지 않는다. 머티리얼의 `m_ValidKeywords`나 브리지가 준 값이 한 그룹에서 둘 이상을 켤 때만 생긴다. 그 키워드 위의 코드 액션 "충돌하는 키워드 끄기"가 미리보기에서 나머지를 끈다. 둘 이상 켜졌을 때 Unity는 `#pragma`에 먼저 적힌 것을 쓴다(12 D32). 호버는 상태와 함께 값을 정한 곳(렌더링 환경, 머티리얼 이름, 미리보기)을 보인다(§8). 시맨틱 토큰으로는 모든 테마에서 굵게·밑줄을 보장할 수 없으므로 `unityShader/fileView`(03 §4)가 키워드 자리와 그룹의 값을 보내고 클라이언트가 데코레이션으로 그린다.
 - **꺼진 갈래 힌트**: 지금 프로필에서 꺼진 `#if`, `#elif`, `#else` 줄 끝에 그 갈래를 켜는 키워드를 보인다: `◂ +_ADDITIONAL_LIGHTS`(`requiredKeywords`, 05 §3.3). 누르면 미리보기에서 켠다. 켜는 조합이 없으면(플랫폼 조건 등) 보이지 않는다. 기본은 프로젝트 파일에서만이다(`unityShader.inlayHints.inactiveBranches`: `project`, `all`, `off`). 패키지 파일에는 꺼진 `#if`가 수백 개라 소음이 된다. Rider의 Code Vision 힌트와 같은 일을 줄을 끼워 넣지 않고 한다.
 - **단축키**: Rider가 쓰는 동작은 VS Code에 같은 자리가 있다: 코드 액션(Rider의 Alt+Enter → Ctrl+.), 정의(F12), 참조(Shift+F12), 이름 바꾸기(F2), 호버 열기(Ctrl+K Ctrl+I). 확장은 두 명령에 단축키를 더한다. "키워드 고르기"는 Rider의 Variants 위젯에 해당하고, 지금 셰이더의 키워드 그룹과 옵션을 QuickPick 하나로 고른다. 다른 하나는 "미리보기 되돌리기"다. 셰이더 파일에서만 동작하게 한다(`when: editorLangId == shaderlab || editorLangId == hlsl`). 키는 `Ctrl+K K`와 `Ctrl+K Backspace`(macOS는 `Cmd`)다. VS Code 1.91(Windows)의 기본 단축키 목록에 없는 조합이다(D34).
-- **CodeLens**는 Pass 머리에만 둔다: `ForwardLit · UniversalForward · 변형 약 N개`(05 §3.1, §4.2).
+- **CodeLens**는 Pass 머리에만 둔다: `ForwardLit · UniversalForward`와 `변형 보고서 (최대 N개)`(05 §3.1, §4.2).
 - 힌트·코드 액션·호버·CodeLens는 확장이 VS Code 제공자로 만든다(D33). 미리보기가 바뀌어 새 `fileView`가 오면 확장이 힌트와 CodeLens를 다시 그린다.
 - 힌트의 명령은 VS Code에서 Ctrl+클릭으로 실행된다. 그냥 클릭은 커서를 옮긴다.
 
@@ -235,4 +238,4 @@ JetBrains Rider의 Unity 셰이더 지원(키워드 상태 표시, 키워드 위
 - 없는 이름은 `Fallback`·`UsePass`로 이어지는 셰이더까지 모두 읽었을 때만 경고한다. 매크로 include, 표면 셰이더, 중복된 셰이더 이름이 있으면 경고하지 않는다. Properties에 없어도 HLSL에 같은 이름이 있으면 경고하지 않는다. 머티리얼은 그런 변수도 설정할 수 있다.
 - C#의 키워드·속성 문자열은 편집하지 않는다. 속성 이름 변경은 C#이 그 이름을 쓰면 보류한다(§6).
 - `unityShader.csharp.enabled`를 끄면 C#의 완성과 검사가 모두 꺼진다. 정의로 이동과 참조는 남는다.
-- 에디터의 내장 셰이더와 Shader Graph가 생성하는 셰이더 이름은 현재 소스 이름 표의 범위 밖이다. 미해결 진단은 프로젝트의 색인된 ShaderLab 소스에서 찾지 못했다는 정보다. `Fallback Off`에는 이름 조회를 하지 않는다.
+- 에디터의 내장 셰이더와 Shader Graph가 생성하는 셰이더 이름은 소스 이름 표의 범위 밖이다. 브리지가 연결돼 있으면 `shaders.json`의 이름(05 §5)도 완성에 보이고 있는 이름으로 친다. 이름만 알기 때문에 정의로 이동은 없고, `UsePass`의 Pass 이름은 검사하지 않는다. 미해결 진단은 프로젝트의 색인된 ShaderLab 소스에서 찾지 못했다는 정보다. `Fallback Off`에는 이름 조회를 하지 않는다.

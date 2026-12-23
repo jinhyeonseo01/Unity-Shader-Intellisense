@@ -1,7 +1,7 @@
 {
   "name": "shader-intellisense-for-unity",
   "displayName": "Shader IntelliSense for Unity",
-  "description": "Go to definition, hover, completion and diagnostics for Unity shaders (.shader, .hlsl, .cginc) in VS Code.",
+  "description": "The complete shader toolkit for Unity: ShaderLab, HLSL and Cg IntelliSense that follows your passes, keywords, materials and variants, with macro expansion, include graph and quick fixes.",
   "version": "0.0.1",
   "publisher": "clerin",
   "private": true,
@@ -14,12 +14,44 @@
   "engines": {
     "vscode": "^1.91.0"
   },
+  "homepage": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense#readme",
+  "bugs": {
+    "url": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues"
+  },
+  "qna": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#111827",
+    "theme": "dark"
+  },
+  "pricing": "Free",
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Linters"
+  ],
+  "keywords": [
+    "unity",
+    "unity3d",
+    "shader",
+    "shaderlab",
+    "hlsl",
+    "cg",
+    "cginc",
+    "compute shader",
+    "ray tracing",
+    "urp",
+    "intellisense",
+    "shader keywords",
+    "shader variants",
+    "preprocessor",
+    "include graph"
   ],
   "activationEvents": [
     "onLanguage:hlsl",
     "onLanguage:shaderlab",
+    "onWebviewPanel:unityShader.dashboard",
+    "onWebviewPanel:unityShader.graph",
+    "onWebviewPanel:unityShader.symbols",
     "workspaceContains:**/ProjectSettings/ProjectVersion.txt"
   ],
   "main": "./dist/extension.js",
@@ -162,6 +194,25 @@
           "scope": "language-overridable",
           "markdownDescription": "%unityShader.inlayHints.inactiveBranches.description%"
         },
+        "unityShader.inlayHints.endif": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.inlayHints.endif.description%"
+        },
+        "unityShader.inlayHints.macroTypes": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.inlayHints.macroTypes.description%"
+        },
+        "unityShader.analysis.cacheLimit": {
+          "type": "integer",
+          "default": 384,
+          "minimum": 200,
+          "maximum": 4096,
+          "markdownDescription": "%unityShader.analysis.cacheLimit.description%"
+        },
         "unityShader.diagnostics.variants": {
           "type": "string",
           "enum": [
@@ -231,7 +282,84 @@
         }
       }
     ],
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "%unityShader.walkthrough.title%",
+        "description": "%unityShader.walkthrough.description%",
+        "steps": [
+          {
+            "id": "newShader",
+            "title": "%unityShader.walkthrough.newShader.title%",
+            "description": "%unityShader.walkthrough.newShader.description%",
+            "media": { "svg": "media/walkthrough-shader.svg", "altText": "%unityShader.walkthrough.newShader.title%" },
+            "completionEvents": ["onCommand:unityShader.newShader"]
+          },
+          {
+            "id": "keywords",
+            "title": "%unityShader.walkthrough.keywords.title%",
+            "description": "%unityShader.walkthrough.keywords.description%",
+            "media": { "svg": "media/walkthrough-keywords.svg", "altText": "%unityShader.walkthrough.keywords.title%" },
+            "completionEvents": ["onCommand:unityShader.pickKeyword", "onView:unityShader.shader"]
+          },
+          {
+            "id": "explore",
+            "title": "%unityShader.walkthrough.explore.title%",
+            "description": "%unityShader.walkthrough.explore.description%",
+            "media": { "svg": "media/walkthrough-explore.svg", "altText": "%unityShader.walkthrough.explore.title%" },
+            "completionEvents": ["onCommand:unityShader.findSymbol", "onCommand:unityShader.openGraph", "onCommand:unityShader.showVariantReport"]
+          },
+          {
+            "id": "dashboard",
+            "title": "%unityShader.walkthrough.dashboard.title%",
+            "description": "%unityShader.walkthrough.dashboard.description%",
+            "media": { "svg": "media/walkthrough-dashboard.svg", "altText": "%unityShader.walkthrough.dashboard.title%" },
+            "completionEvents": ["onCommand:unityShader.openDashboard"]
+          }
+        ]
+      }
+    ],
     "commands": [
+      {
+        "command": "unityShader.newShader",
+        "title": "%unityShader.newShader.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.openDashboard",
+        "title": "%unityShader.openDashboard.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(home)"
+      },
+      {
+        "command": "unityShader.openGraph",
+        "title": "%unityShader.openGraph.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "unityShader.openSymbols",
+        "title": "%unityShader.openSymbols.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(symbol-misc)"
+      },
+      {
+        "command": "unityShader.openSettings",
+        "title": "%unityShader.openSettings.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "unityShader.findSymbol",
+        "title": "%unityShader.findSymbol.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(search)"
+      },
+      {
+        "command": "unityShader.findSymbolAgain",
+        "title": "%unityShader.findSymbolAgain.title%",
+        "category": "%unityShader.category%"
+      },
       {
         "command": "unityShader.showAnalysisState",
         "title": "%unityShader.showAnalysisState.title%",
@@ -245,6 +373,17 @@
       {
         "command": "unityShader.pickUnityVersion",
         "title": "%unityShader.pickUnityVersion.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.openPreprocessed",
+        "title": "%unityShader.openPreprocessed.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(file-code)"
+      },
+      {
+        "command": "unityShader.goToPreprocessedLine",
+        "title": "%unityShader.goToPreprocessedLine.title%",
         "category": "%unityShader.category%"
       },
       {
@@ -316,6 +455,22 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.files.showInGraph",
+        "title": "%unityShader.files.showInGraph.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.includes.showInGraph",
+        "title": "%unityShader.includes.showInGraph.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.includes.goToLine",
+        "title": "%unityShader.includes.goToLine.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "unityShader.files.copyIncludePath",
         "title": "%unityShader.files.copyIncludePath.title%",
         "category": "%unityShader.category%"
@@ -365,23 +520,35 @@
           "initialSize": 20
         },
         {
+          "id": "unityShader.includes",
+          "name": "%unityShader.views.includes%",
+          "contextualTitle": "Unity Shader",
+          "initialSize": 15,
+          "visibility": "collapsed"
+        },
+        {
           "id": "unityShader.shader",
           "name": "%unityShader.views.shader%",
           "contextualTitle": "Unity Shader",
           "type": "webview",
           "initialSize": 40
-        },
-        {
-          "id": "unityShader.resources",
-          "name": "%unityShader.views.resources%",
-          "contextualTitle": "Unity Shader",
-          "type": "webview",
-          "visibility": "collapsed",
-          "initialSize": 1
         }
       ]
     },
     "menus": {
+      "file/newFile": [
+        {
+          "command": "unityShader.newShader",
+          "group": "file"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "unityShader.newShader",
+          "when": "explorerResourceIsFolder && resourceScheme == file && resourcePath =~ /[\\\\/](Assets|Packages)([\\\\/]|$)/ && resourcePath =~ /^(?!.*[\\\\/]PackageCache[\\\\/])/",
+          "group": "1_newfile"
+        }
+      ],
       "commandPalette": [
         {
           "command": "unityShader.showAnalysisState",
@@ -390,6 +557,14 @@
         {
           "command": "unityShader.toggleInactiveCode",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.openPreprocessed",
+          "when": "resourceScheme == file && (editorLangId == hlsl || editorLangId == shaderlab)"
+        },
+        {
+          "command": "unityShader.goToPreprocessedLine",
+          "when": "resourceScheme == file && (editorLangId == hlsl || editorLangId == shaderlab)"
         },
         {
           "command": "unityShader.showVariantReport",
@@ -436,11 +611,45 @@
           "when": "false"
         },
         {
+          "command": "unityShader.files.showInGraph",
+          "when": "false"
+        },
+        {
+          "command": "unityShader.includes.showInGraph",
+          "when": "false"
+        },
+        {
+          "command": "unityShader.includes.goToLine",
+          "when": "false"
+        },
+        {
           "command": "unityShader.files.reveal",
           "when": "false"
         }
       ],
+      "editor/title": [
+        {
+          "command": "unityShader.openPreprocessed",
+          "when": "resourceScheme == file && (editorLangId == hlsl || editorLangId == shaderlab)",
+          "group": "navigation"
+        }
+      ],
       "view/item/context": [
+        {
+          "command": "unityShader.openGraph",
+          "when": "view == unityShader.files && viewItem == dashboard",
+          "group": "inline@1"
+        },
+        {
+          "command": "unityShader.openSymbols",
+          "when": "view == unityShader.files && viewItem == dashboard",
+          "group": "inline@2"
+        },
+        {
+          "command": "unityShader.openSettings",
+          "when": "view == unityShader.files && viewItem == dashboard",
+          "group": "inline@3"
+        },
         {
           "command": "unityShader.files.openToSide",
           "when": "view == unityShader.files && viewItem == file",
@@ -452,12 +661,47 @@
           "group": "navigation@2"
         },
         {
+          "command": "unityShader.files.showInGraph",
+          "when": "view == unityShader.files && viewItem == file",
+          "group": "navigation@3"
+        },
+        {
+          "command": "unityShader.includes.goToLine",
+          "when": "view == unityShader.includes && viewItem =~ /^(file|missing)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "unityShader.includes.goToLine",
+          "when": "view == unityShader.includes && viewItem =~ /^(file|missing)$/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "unityShader.includes.showInGraph",
+          "when": "view == unityShader.includes && viewItem == file",
+          "group": "navigation@2"
+        },
+        {
           "command": "unityShader.files.copyIncludePath",
           "when": "view == unityShader.files && viewItem == file",
           "group": "5_copy@1"
         }
       ],
       "view/title": [
+        {
+          "command": "unityShader.openDashboard",
+          "when": "view == unityShader.files",
+          "group": "navigation@1"
+        },
+        {
+          "command": "unityShader.openGraph",
+          "when": "view == unityShader.includes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "unityShader.openDashboard",
+          "when": "view == unityShader.shader",
+          "group": "navigation@0"
+        },
         {
           "command": "unityShader.savePreset",
           "when": "view == unityShader.shader",
@@ -473,13 +717,16 @@
   },
   "files": [
     "dist/extension.js",
+    "dist/graph.js",
     "dist/index-worker.js",
     "dist/server.js",
     "dist/syntaxes/*.json",
-    "media/view-container.svg",
+    "images/icon.png",
+    "media/*.svg",
     "package.nls.json",
     "package.nls.*.json",
     "l10n/*.json",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
@@ -492,12 +739,14 @@
   },
   "devDependencies": {
     "@clerin/shader-engine": "workspace:*",
+    "@clerin/shader-include-graph": "workspace:*",
     "@clerin/shader-language-server": "workspace:*",
     "@types/node": "^22.19.11",
     "@types/vscode": "1.91.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.27.3",
+    "lucide": "^1.84.0",
     "vscode-oniguruma": "1.7.0",
     "vscode-textmate": "9.0.0"
   }

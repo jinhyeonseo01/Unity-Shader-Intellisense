@@ -8,7 +8,7 @@ Unity Shader Web IDE의 현재 구조를 적은 문서다. 화면별 세부는 �
 | [HIGHLIGHTING.md](HIGHLIGHTING.md) | 하이라이트 두 층(Monarch, 시맨틱 토큰), 파일 뷰, 비활성 코드 흐리게 표시 |
 | [EDITOR.md](EDITOR.md) | 워크벤치 페이지, 탭, 사이드 뷰, 편집기 기능(정의·참조·hover·시그니처·완성·아웃라인), 분석기 패널과 설정, 저장 |
 | [EXPLORERS.md](EXPLORERS.md) | 파일 트리 공통 코어, Files 패널, 워크스페이스 탐색기와 저장소 |
-| [GRAPH.md](GRAPH.md) | Graph 페이지(이웃 보기, 전체 구조, include 계층 패널) |
+| [GRAPH.md](GRAPH.md) | include 그래프(이웃 보기, 전체 구조)와 사이트의 Graph 페이지 |
 | [SYMBOLS_AND_SEO.md](SYMBOLS_AND_SEO.md) | Index 탭(심볼 검색), 파일·폴더·심볼 진입 페이지, 검색 노출 |
 | [SITE_COUNTER.md](SITE_COUNTER.md) | Cloudflare Pages Functions + D1 방문자 카운터 |
 | [VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버(개발 중): 프로세스와 메시지, Unity 프로젝트·에디터·패키지·렌더링 환경 읽기, 묶기와 시험 |
@@ -44,12 +44,13 @@ pnpm 워크스페이스다. 앱은 `apps/`, 앱들이 함께 쓰는 라이브러
 | `libs/engine/` | 엔진 패키지 `@clerin/shader-engine`. `src/`는 분석 코어(`text/` `lexer/` `preprocess/` `hlsl/` `bind/` `types/` `shaderlab/` `profile/` `unit/` `services/` `language-service/` `index-client/`), `tests/`는 단위·골든 테스트(`pnpm test:core`), `data/`는 심볼 설명(`symbol-descriptions.json`, 확장의 hover도 쓴다). 사이트는 `package.json` `exports`에 적힌 모듈만 패키지 이름으로 가져온다. `pnpm typecheck`가 엔진을 DOM·Node 타입 없이 따로 검사한다 |
 | `apps/site/` | 사이트 패키지 `@clerin/shader-site`(Astro). 아래 `src/`, `public/`, `tests/`(사이트 상태 테스트, `pnpm test:site`), `astro.config.mjs` |
 | `apps/site/src/scripts/shader-ide/` | IDE 화면. `bootstrap.ts`(마운트), `bootstrap/`(컨트롤러), `ui/`(DOM), `state/`(상태·저장), `workspace/`(워크스페이스 기능), `viewer/`(진행 표시·메뉴), `language/`(Monarch·카탈로그), `worker/`(분석 워커), `docs/`(도움말) |
-| `apps/site/src/scripts/reference-graph/` | Graph 페이지 |
+| `libs/include-graph/` | include 그래프 패키지 `@clerin/shader-include-graph`: 모델, 배치, 화면(DOM/SVG), 스타일. 사이트의 Graph 페이지와 확장의 그래프가 함께 쓴다. 데이터·문구·파일 열기는 쓰는 쪽이 넘긴다 |
+| `apps/site/src/scripts/reference-graph/` | Graph 페이지: `libs/include-graph`에 색인의 데이터, 주소, 문구를 잇는다. include 계층 패널 |
 | `apps/site/src/scripts/shared/` | IDE와 Graph가 함께 쓰는 것: 우클릭 메뉴, lucide 아이콘, Monaco 로더, fetch, 클립보드 |
 | `apps/site/src/pages/`, `layouts/`, `components/` | Astro 페이지. IDE 페이지와 크롤링용 파일·폴더·심볼 페이지 |
 | `apps/site/src/lib/` | 빌드와 화면이 함께 쓰는 규칙: 언어 목록, 경로, 패키지 순서, SEO, 심볼 페이지 데이터 |
 | `apps/site/src/i18n/<언어>/` | `ui.ts`(화면 문구), `site.ts`(빌드 때 문구) |
-| `apps/site/src/styles/` | `shader-ide.css`(IDE), `reference-graph.css`(Graph), `shader-viewer-shared.css`, `site.css`, `source-index.css`(목록 페이지) |
+| `apps/site/src/styles/` | `shader-ide.css`(IDE), `shader-viewer-shared.css`, `site.css`, `source-index.css`(목록 페이지) |
 | `apps/site/public/generated/v6/` | 개발·빌드용 색인(git에 없음, 입력이 바뀌면 다시 만든다) |
 | `libs/language-server/` | 언어 서버 패키지 `@clerin/shader-language-server`. VS Code 확장이나 다른 에디터가 띄우는 Node 프로세스다. `src/server.ts`(진입점: 연결, 열린 문서 동기화), `src/protocol.ts`(LSP 밖 메시지의 이름과 타입, 확장도 가져다 쓴다), `src/project/`(Unity 프로젝트·에디터·패키지·렌더링 환경 읽기), `tests/`(단위 테스트) |
 | `apps/vscode/` | VS Code 확장 "Shader IntelliSense for Unity". `src/extension.ts`(클라이언트: `hlsl`·`shaderlab` 파일에서 서버를 띄운다), `scripts/`(esbuild 번들, VSIX 묶기), `tests/e2e/`(VSIX를 설치한 VS Code에서 도는 시험), `fixtures/`(시험용 작은 Unity 프로젝트), `docs/`(개발 계획, 한국어) |

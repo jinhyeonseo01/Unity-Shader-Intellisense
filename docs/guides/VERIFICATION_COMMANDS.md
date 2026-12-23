@@ -75,7 +75,7 @@ updated: 2026-12-17
 | 렌더링 환경·주입 define(`rendering-environment.ts`, `unity-pass-unit.ts`) | 위 명령 + `pnpm check:unity-defines` + `pnpm check:environment-oracle` | 약 3분 |
 | 생성기(`tools/build-index.mjs`) | `pnpm test:core` → `pnpm check:index` | 약 1.2분 |
 | 뷰어·IDE 스크립트(`apps/site/src/scripts/`) | `pnpm test:site` → `pnpm check:runtime` → `pnpm check` | 약 16초 |
-| 워크스페이스 템플릿(`workspace/file-templates.ts`) | 위 명령 + `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 |
+| 워크스페이스 템플릿(`libs/engine/src/shaderlab/file-templates.ts`) | 위 명령 + `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 |
 | ShaderLab 오라클 프로브(`tools/checks/oracle/shaderlab/probes/`) | `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core` | 약 1분 |
 | 페이지·레이아웃·SEO(`apps/site/src/pages/`, `apps/site/src/components/`, `apps/site/src/lib/`) | `pnpm build` → `pnpm check:site` | 약 50초 |
 | VS Code 확장·언어 서버(`apps/vscode/`, `libs/language-server/`) | `pnpm typecheck` → `pnpm verify:vscode` | 약 26초 |
@@ -112,6 +112,7 @@ pnpm verify
 | 색인을 처음부터 다시 만들기 | `node tools/ensure-index.mjs --force` (또는 `pnpm build:index`) |
 | Unity 패키지 갱신 뒤 | `docs/guides/UNITY_PACKAGE_UPDATE.md` §3.6 |
 | 도움말 스크린샷 다시 찍기 | `pnpm shots:help` (`pnpm preview` 실행 중. `apps/site/public/images/ide-help/`) |
+| README와 마켓플레이스 소개 그림 다시 찍기 | `pnpm shots:vscode` (묶은 VSIX, 한 번 연 오라클 프로젝트, `pnpm preview --port 4323` 필요. `--only 이름,이름`으로 일부만. `apps/vscode/images/`) |
 | 공유 미리보기 카드(og:image) 다시 만들기 | `pnpm shots:og` (`pnpm preview` 실행 중. 실제 IDE 화면으로 `apps/site/public/images/og-card.jpg` 1200×630을 만든다) |
 
 - Node 버전은 `package.json`의 `engines.node`를 따르고, 기본 버전은 `.nvmrc`에 고정되어 있다. 범위를 벗어나면 `dev`·`build`·`preview`·`check`가 시작 전에 멈춘다.

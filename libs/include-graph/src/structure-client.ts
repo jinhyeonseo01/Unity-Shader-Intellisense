@@ -17,6 +17,8 @@ export type StructureWorkerResponse =
   | { id: number; error: string };
 
 export type StructureClient = {
+  /** Stop the worker. Layouts it was asked for never come. */
+  dispose: () => void;
   layout: (focus: string, options: StructureRequestOptions) => Promise<StructureLayout>;
 };
 
@@ -24,6 +26,7 @@ export function createStructureClient(
   manifest: ReferenceGraphManifest,
   graph: IncludeGraph,
   measure: (text: string) => number,
+  createWorker: (() => Worker) | undefined,
 ): StructureClient {
   const widths = new Map<string, number>();
   for (const file of graph.files.values()) {
@@ -46,8 +49,13 @@ export function createStructureClient(
     pending.clear();
   };
 
+  // A page can forbid workers, or have no way to load one.
   try {
-    worker = new Worker(new URL("./structure-layout.worker.ts", import.meta.url), { type: "module" });
+    worker = createWorker?.() ?? null;
+  } catch {
+    worker = null;
+  }
+  if (worker) {
     worker.onmessage = (event: MessageEvent<StructureWorkerResponse>) => {
       const response = event.data;
       const request = pending.get(response.id);
@@ -58,11 +66,14 @@ export function createStructureClient(
     };
     worker.onerror = failAll;
     worker.postMessage({ type: "init", manifest, widths: [...widths] } satisfies StructureWorkerRequest);
-  } catch {
-    worker = null;
   }
 
   return {
+    dispose() {
+      worker?.terminate();
+      worker = null;
+      pending.clear();
+    },
     layout(focus, options) {
       if (!worker) return onPage(focus, options);
       const id = ++nextId;

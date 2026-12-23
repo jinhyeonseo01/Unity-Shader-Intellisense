@@ -123,6 +123,7 @@ export function createMonacoProviderRegistry(
                 code([indexedHover]),
                 ...(indexedHover.linked ? [code([{ title: indexedHover.linked }])] : []),
                 ...(indexedHover.doc ? [{ value: commentMarkdown(indexedHover.doc) }] : []),
+                ...(indexedHover.page ? [{ value: `[Microsoft HLSL](${indexedHover.page})` }] : []),
                 ...(indexedHover.kind === "condition" ? [] : [indexedHover.location && !activation.length
                   ? {
                     value: `${indexedHover.kind} · [\`${defined}\`](command:${HOVER_GO_TO_DEFINITION_COMMAND_ID}?${encodeURIComponent(JSON.stringify([position.lineNumber, position.column]))})`,

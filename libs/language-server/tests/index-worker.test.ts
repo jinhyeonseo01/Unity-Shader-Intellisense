@@ -119,6 +119,40 @@ test("a shared worker exit withdraws every ready snapshot until its project rebu
   assert.deepEqual(analyses.indexScopes().map(({ status }) => status), ["failed", "ready"]);
 });
 
+test("an index that is built again takes nothing over, leaves other projects alone, and goes on through edits", async (t) => {
+  const files = { "Project/Assets/Main.shader": MAIN_SHADER, [`Project/${library}`]: original };
+  const [project, other] = [testProject(t, files), testProject(t, files)];
+  const off = { ...testProject(t, {}), indexEnabled: false };
+  const directory = path.join(project.root, ".index-tests");
+  const [file, otherFile] = [project, other].map(({ root }) => indexCacheFile(directory, root, process.platform));
+  const analyses = new ProjectAnalyses([project, other, off], process.platform, undefined, { runner: new IndexWorker(filename, directory) });
+  t.after(() => analyses.dispose());
+  await Promise.all([project, other].map(({ root }) => analyses.projectIndex(root)));
+  const usage = (at = 0) => analyses.resourceUsage().projects[at].index!;
+  const [first, kept] = [usage(), await stat(otherFile)];
+  const symbols = async () => (await analyses.searchIndex(analyses.indexScopes()[0], { kind: "symbols", name: "scaled" }, new AbortController().signal));
+  const found = await symbols();
+
+  assert.equal(analyses.rebuildIndex(project.root), first.file!.bytes);
+  await assert.rejects(stat(file));
+  assert.deepEqual(analyses.indexScopes().map(({ status }) => status), ["indexing", "ready", "off"]);
+  assert.ok(await analyses.projectIndex(project.root));
+  assert.deepEqual([usage().reusedUnits, usage().origin, usage().units], [0, "rebuilt", first.units]);
+  assert.ok((await stat(file)).size > 0);
+  assert.deepEqual(await symbols(), found);
+  assert.equal((await stat(otherFile)).mtimeMs, kept.mtimeMs);
+
+  // An edit does not start it over: the next index takes its units over.
+  analyses.rebuildIndex(project.root);
+  const building = analyses.projectIndex(project.root);
+  await new Promise((resolve) => setImmediate(resolve));
+  analyses.setDocument(pathToFileURL(path.join(project.root, library)).href, `${original}float Added;`, 1);
+  assert.equal(await building, null);
+  assert.ok(await analyses.projectIndex(project.root));
+  assert.equal(usage().origin, "rebuilt");
+  assert.deepEqual([analyses.rebuildIndex(off.root), analyses.rebuildIndex(path.join(project.root, "Gone"))], [null, null]);
+});
+
 test("an unchanged project keeps its snapshot and leaves the cache file alone, and a save stores the new text", async (t) => {
   const project = testProject(t, { "Project/Assets/Main.shader": MAIN_SHADER, [`Project/${library}`]: original, "Project/Assets/Tool.cs": "class Tool {}\n" });
   const directory = path.join(project.root, ".index-tests");
