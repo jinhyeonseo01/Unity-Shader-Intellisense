@@ -27,9 +27,10 @@ test("inactive branches are dimmed as the unityShader.inactiveCode settings say"
   await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(featuresHeader()));
   // Line 5, `#define FEATURE_REAL half`: the pass does not define FEATURE_HALF.
   const branch: [number, number, number, number] = [4, 0, 4, "#define FEATURE_REAL half".length];
-  // The include guard's name too: `#ifndef` tests it where it is not defined yet.
+  // The names tested where they are not defined too: the include guard's, and one that is defined nowhere.
   const guard: [number, number, number, number] = [0, "#ifndef ".length, 0, "#ifndef FEATURES_INCLUDED".length];
-  const dimmed = [branch, guard];
+  const tested: [number, number, number, number] = [3, "#if defined(".length, 3, "#if defined(FEATURE_HALF".length];
+  const dimmed = [branch, guard, tested];
   await waitFor(drawnOver(featuresHeader()), (drawn) => JSON.stringify(drawn?.ranges) === JSON.stringify(dimmed), "the FEATURE_HALF branch is dimmed");
   assert.deepEqual((await drawnOver(featuresHeader())())?.style, { opacity: "0.5" });
 

@@ -142,6 +142,11 @@ export class ShaderProfiles {
     return projectKeywords(this.project, fileId, tokens);
   }
 
+  /** The values given to names that the file's conditions test. Only what shows the file itself uses them. */
+  defines(fileId: string): Readonly<Record<string, string>> {
+    return this.preview.project(this.project.root).defines[fileId] ?? {};
+  }
+
   /** The profile tokens of a file under other materials, without its previewed keywords: a new one's, and none's. */
   otherKeywords(fileId: string): { initial: string[]; environment: string[] } {
     const shader = isShaderFile(fileId) ? fileId : null;

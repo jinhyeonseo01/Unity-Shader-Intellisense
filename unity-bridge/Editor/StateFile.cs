@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -11,6 +12,7 @@ namespace Clerin.ShaderIntelliSense
     /// server). It is written when what it tells has changed and no longer
     /// changes, and never into the project's own files.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal abstract class StateFile
     {
         /// <summary>The server reads a file only when it knows its format. Raised with every change of a file's fields.</summary>

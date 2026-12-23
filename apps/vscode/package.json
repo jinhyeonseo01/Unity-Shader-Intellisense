@@ -26,6 +26,15 @@
   "l10n": "./l10n",
   "contributes": {
     "configurationDefaults": {
+      "files.associations": {
+        "*.shader": "shaderlab",
+        "*.hlsl": "hlsl",
+        "*.hlsli": "hlsl",
+        "*.cginc": "hlsl",
+        "*.compute": "hlsl",
+        "*.raytrace": "hlsl",
+        "*.urtshader": "hlsl"
+      },
       "files.readonlyInclude": {
         "**/Library/PackageCache/**": true,
         "**/Editor/Data/Resources/CGIncludes/**": true,

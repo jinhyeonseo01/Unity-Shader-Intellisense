@@ -8,9 +8,10 @@ import {
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  keywordsOf, SKIPPED_BRANCH_REQUEST, SKIPPED_BRANCHES_REQUEST,
-  type DocumentKeywords, type FileViewParams, type PreviewChange, type SkippedBranch, type SkippedBranchesParams, type SkippedBranchParams,
+  CONTEXT_REQUEST, keywordsOf, SKIPPED_BRANCH_REQUEST, SKIPPED_BRANCHES_REQUEST,
+  type ConditionContext, type ContextParams, type DefiningPass, type DocumentKeywords, type FileViewParams, type PreviewChange, type ShaderContext, type SkippedBranch, type SkippedBranchesParams, type SkippedBranchParams,
 } from "@clerin/shader-language-server/protocol";
+import { definesChange, definesText, offeredValues, passChange, passText, unsetText, valueText, type ConditionTarget } from "./conditions";
 import type { FileViews } from "./file-views";
 import { keywordState } from "./keyword-names";
 import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
@@ -19,9 +20,13 @@ import { SHOW_VARIANT_REPORT } from "./variant-report";
 
 const CHANGE_PREVIEW = "unityShader.changePreview";
 const PICK_KEYWORD = "unityShader.pickKeyword";
+const PICK_CONDITION = "unityShader.pickCondition";
+// More would hide what the hover is about. The list has all of them.
+const MAX_HOVER_PASSES = 3;
 const ACTION_KIND = CodeActionKind.Empty.append("unityShader.preview");
 
 type Choice = { title: string; change: PreviewChange };
+type NameRange = DocumentKeywords["names"][number]["range"];
 
 export class EditorKeywords implements Disposable {
   private readonly client: LanguageClient;
@@ -95,8 +100,8 @@ export class EditorKeywords implements Disposable {
       { uri: view.uri, first: range.start.line, last: range.end.line }, token);
     // Nothing for a text that changed: VS Code asks again and keeps the hints until then.
     if (!skipped || token.isCancellationRequested || document.version !== view.version) return undefined;
-    return [...values, ...skipped.flatMap(({ line, keywords: names, change }) => names && change
-      ? [hint(line, plus(names), l10n.t("Turn on this section in the preview"),
+    return [...values, ...skipped.flatMap(({ change, ...branch }) => change
+      ? [hint(branch.line, turnsOn(branch), l10n.t("Turn on this section in the preview"),
         { title: l10n.t("Turn on in the preview"), command: CHANGE_PREVIEW, arguments: changeArguments(change, view) })] : [])];
   }
 
@@ -105,11 +110,12 @@ export class EditorKeywords implements Disposable {
     if (!view?.keywords) return [];
     const name = nameAt(view.keywords, at);
     const target = name && targetOf(document, view, name.group);
+    const tested = conditionAt(view.keywords, at);
     const skipped = await this.skippedAt(view, at.line, token);
     const choices: Choice[] = [
       ...(target ? valueChoices(target, name.name) : []),
-      ...(skipped?.keywords && skipped.change
-        ? [{ title: l10n.t("Preview: turn on this section ({0})", plus(skipped.keywords)), change: skipped.change }] : []),
+      ...(tested ? conditionChoices(conditionTarget(document, view, tested)) : []),
+      ...(skipped?.change ? [{ title: l10n.t("Preview: turn on this section ({0})", turnsOn(skipped)), change: skipped.change }] : []),
     ];
     return choices.map(({ title, change }) => {
       const action = new CodeAction(title, ACTION_KIND);
@@ -123,7 +129,7 @@ export class EditorKeywords implements Disposable {
     if (!view?.keywords) return undefined;
     const { keywords } = view;
     const text = new MarkdownString();
-    text.isTrusted = { enabledCommands: [CHANGE_PREVIEW, PICK_KEYWORD] };
+    text.isTrusted = { enabledCommands: [CHANGE_PREVIEW, PICK_KEYWORD, PICK_CONDITION] };
     // VS Code decodes the arguments of a clicked link twice, which would leave
     // another URI of a document than the one the server knows it by.
     const link = (title: string, command: string, args: unknown[]) =>
@@ -145,21 +151,35 @@ export class EditorKeywords implements Disposable {
           target && !single && link(l10n.t("Choose…"), PICK_KEYWORD, [target])].filter(Boolean).join(" · "),
       ].filter(Boolean).join("\n\n"));
     }
+    const tested = conditionAt(keywords, at);
+    if (tested) {
+      const { name: called, given } = tested;
+      const passes = given === null ? await this.definingPasses(view, at.line, called, token) : [];
+      const target = conditionTarget(document, view, tested, passes);
+      text.appendMarkdown([
+        `\`${called}\` · ${given === null ? escaped(unsetText(tested)) : l10n.t("{0} in the preview of this file", `\`${valueText(given)}\``)}`,
+        // Such a pass is what Unity compiles; a value only imitates it.
+        passes.slice(0, MAX_HOVER_PASSES).map((pass) => link(l10n.t("Show the file in {0}", escaped(passText(pass, target.file))), CHANGE_PREVIEW,
+          changeArguments(passChange(target.projectRoot, target.file, pass), view))).join(" · "),
+        [...conditionChoices(target).map(({ label, change }) => link(escaped(label), CHANGE_PREVIEW, changeArguments(change, view))),
+          link(l10n.t("Choose…"), PICK_CONDITION, [target])].join(" · "),
+      ].filter(Boolean).join("\n\n"));
+    }
     if (isSkipped(view, at.line)) {
       const skipped = await this.skippedAt(view, at.line, token);
       if (skipped) {
         if (text.value) text.appendMarkdown("\n\n---\n\n");
         text.appendMarkdown(`${l10n.t("This line is skipped. It is compiled when these hold:")}\n`);
         text.appendCodeblock(skipped.condition, "hlsl");
-        text.appendMarkdown(skipped.keywords && skipped.change
-          ? `${link(l10n.t("Turn on in the preview"), CHANGE_PREVIEW, changeArguments(skipped.change, view))} (${skipped.keywords.map((keyword) => `\`+${keyword}\``).join(" ")})`
+        text.appendMarkdown(skipped.change
+          ? `${link(l10n.t("Turn on in the preview"), CHANGE_PREVIEW, changeArguments(skipped.change, view))} (\`${turnsOn(skipped)}\`)`
           : l10n.t("No keywords this pass declares were found to turn it on. It may depend on the platform, on a keyword being off or on the file's own defines."));
       }
-    } else if (!name) {
-      // The directive of a skipped branch. A keyword it names has links of its own.
+    } else if (!name && !tested) {
+      // The directive of a skipped branch. A name it tests has links of its own.
       const skipped = await this.skippedAt(view, at.line, token);
-      if (skipped?.keywords && skipped.change) {
-        text.appendMarkdown(`${link(l10n.t("Turn on this section in the preview"), CHANGE_PREVIEW, changeArguments(skipped.change, view))} (${skipped.keywords.map((keyword) => `\`+${keyword}\``).join(" ")})`);
+      if (skipped?.change) {
+        text.appendMarkdown(`${link(l10n.t("Turn on this section in the preview"), CHANGE_PREVIEW, changeArguments(skipped.change, view))} (\`${turnsOn(skipped)}\`)`);
       }
     }
     return text.value && !token.isCancellationRequested ? new Hover(text, document.getWordRangeAtPosition(at)) : undefined;
@@ -171,6 +191,12 @@ export class EditorKeywords implements Disposable {
     return await this.ask<SkippedBranch | null, SkippedBranchParams>(SKIPPED_BRANCH_REQUEST, { uri: view.uri, line }, token) ?? null;
   }
 
+  /** The other passes with the file that define the name. */
+  private async definingPasses({ uri }: FileViewParams, line: number, name: string, token: CancellationToken): Promise<DefiningPass[]> {
+    const context = await this.ask<ShaderContext | null, ContextParams>(CONTEXT_REQUEST, { uri, line }, token);
+    return context?.conditions.find((condition) => condition.name === name)?.passes ?? [];
+  }
+
   /** Undefined when the server gave up: the text or the context changed, or it stopped. */
   private ask<Answer, Params>(request: string, params: Params, token: CancellationToken): Promise<Answer | undefined> {
     return this.client.sendRequest<Answer>(request, params, token).catch(() => undefined);
@@ -178,11 +204,26 @@ export class EditorKeywords implements Disposable {
 }
 
 const isSkipped = ({ inactiveLines }: FileViewParams, line: number) => inactiveLines.some(([first, last]) => line >= first && line <= last);
-const plus = (keywords: string[]) => keywords.map((keyword) => `+${keyword}`).join(" ");
+/** What the change of a skipped branch sets, short. */
+const turnsOn = ({ keywords, defines }: Pick<SkippedBranch, "keywords" | "defines">) => keywords?.map((keyword) => `+${keyword}`).join(" ") ?? definesText(defines ?? {});
 const escaped = (text: string) => text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&");
 const changeArguments = (change: PreviewChange, { uri, version }: FileViewParams) => [change, { uri, version }];
-const nameAt = ({ names }: DocumentKeywords, at: Position) =>
-  names.find(({ range: { start, end } }) => start.line === at.line && start.character <= at.character && at.character <= end.character);
+const holds = ({ start, end }: NameRange, at: Position) => start.line === at.line && start.character <= at.character && at.character <= end.character;
+const nameAt = ({ names }: DocumentKeywords, at: Position) => names.find(({ range }) => holds(range, at));
+/** The name of a condition there that can have a value. */
+const conditionAt = ({ conditions }: DocumentKeywords, at: Position) => conditions.find(({ defined, ranges }) => !defined && ranges.some((range) => holds(range, at)));
+
+const conditionTarget = (document: TextDocument, { keywords, version }: FileViewParams, condition: ConditionContext, passes: DefiningPass[] = []): ConditionTarget =>
+  ({ projectRoot: keywords!.projectRoot, file: keywords!.file, condition, passes, document: { uri: document.uri.toString(), version } });
+
+/** The other values a name of a condition can have, as changes. */
+function conditionChoices(target: ConditionTarget): (Choice & { label: string })[] {
+  const { condition } = target;
+  return [null, ...offeredValues(condition)].filter((value) => value !== condition.given).map((value) => {
+    const label = value === null ? unsetText(condition) : `${condition.name} = ${value}`;
+    return { label, title: l10n.t("Preview: {0}", value === null ? `${condition.name}: ${label}` : label), change: definesChange(target, value) };
+  });
+}
 
 /** A group as what the commands change; null where nothing can be previewed. */
 function targetOf(document: TextDocument, { keywords, version }: FileViewParams, at: number): KeywordTarget | null {

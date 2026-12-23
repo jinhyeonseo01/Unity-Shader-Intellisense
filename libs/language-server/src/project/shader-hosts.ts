@@ -4,7 +4,7 @@ import type { LanguageService, QueryProfile } from "@clerin/shader-engine/langua
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import type { IndexedHost } from "../indexing/index-search";
-import type { HostChoices, HostPass, HostSource } from "../protocol";
+import type { DefiningPass, HostChoices, HostPass, HostSource } from "../protocol";
 import type { EnteredPass, PreviewStore } from "./preview-store";
 import { isShaderHeader } from "./project-files";
 import type { ProjectIndexing } from "./project-indexing";
@@ -88,6 +88,31 @@ export class ShaderHosts {
     }
     const active = choices.findIndex(({ shader, subShader, pass }) => sameHost({ shader, pass: { subShader, pass } }, host));
     return { choices, active: active < 0 ? null : active, auto: source !== "chosen" };
+  }
+
+  /**
+   * The passes with the file whose own lines define one of the names, by name.
+   * Only the shaders whose text defines one are preprocessed.
+   */
+  async definingPasses(fileId: string, names: readonly string[], current: () => boolean): Promise<Map<string, DefiningPass[]>> {
+    const { service, profiles, index } = this.input;
+    const found = new Map<string, DefiningPass[]>();
+    const indexed = isShaderHeader(fileId) && names.length ? await index.hosts(fileId) : null;
+    const shaders = isShaderFile(fileId) ? [fileId]
+      : !names.length || !canUseHost(fileId) ? [] : new Set([...(indexed?.candidates ?? []).map(({ shader }) => shader), ...this.input.open, ...await this.previewedShaders(fileId)]);
+    for (const shader of shaders) {
+      if (!isShaderFile(shader)) continue;
+      const defining = (await service.passDefines(shader)).map(({ pass, names: defined }) => ({ pass, names: names.filter((name) => defined.includes(name)) }))
+        .filter((entry) => entry.names.length);
+      if (!defining.length) continue;
+      const passes = shader === fileId ? await service.programPasses(shader) : await service.hostPasses(fileId, shader, profiles.keywords(shader), current);
+      if (!current()) return found;
+      for (const { subShader, pass, passName, label } of passes) {
+        const own = defining.find((entry) => entry.pass.subShader === subShader && entry.pass.pass === pass);
+        for (const name of own?.names ?? []) found.set(name, [...found.get(name) ?? [], { shader, subShader, pass, name: passName, label }]);
+      }
+    }
+    return found;
   }
 
   /** The shader and pass a line of a file is shown in, for a header that is entered from there. */

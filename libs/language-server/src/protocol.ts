@@ -77,7 +77,34 @@ export type DocumentKeywords = {
   pragmas: number[];
   /** `group`: in `groups`. */
   names: { name: string; range: Range; group: number }[];
+  /** The document's file id, for a change of `conditions`. */
+  file: string;
+  /** One for each pass whose lines test the name. */
+  conditions: ConditionContext[];
 };
+
+/**
+ * A name the conditions of a file test that is no keyword of its pass, and
+ * that Unity does not set. The user can give it a value, which only counts
+ * while that file is shown.
+ */
+export type ConditionContext = {
+  name: string;
+  /** Where the file tests it. */
+  ranges: Range[];
+  /** Every test only asks whether it is defined or not zero. */
+  toggle: boolean;
+  /** Values that change what the tests decide; none for tests that are too complex to tell. */
+  values: string[];
+  /** The value the user previews. */
+  given: string | null;
+  /** The value the code gives it when nothing defined it before. */
+  fallback: string | null;
+  /** The #define that decides it, over which a previewed value would not count. `uri` is null for a line Unity generates. */
+  defined: { value: string; uri: string | null; fileId: string; line: number } | null;
+};
+/** `label`: as the pass list has it. */
+export type DefiningPass = HostPass & { label: string };
 
 /**
  * Requests: the branches of a document that its keywords skip, with what
@@ -97,6 +124,8 @@ export type SkippedBranch = {
   condition: string;
   /** What to turn on; null when no keywords of the pass were found that do. */
   keywords: string[] | null;
+  /** Without such keywords, the values of other names that do; null for a name that has to go. */
+  defines: Record<string, string | null> | null;
   change: PreviewChange | null;
 };
 
@@ -156,9 +185,11 @@ export type ShaderContext = {
   keywords: KeywordGroupContext[];
   /** Everything previewed of the shader's keywords, also what the pass does not declare. */
   selections: KeywordSelection[];
+  /** The names of `ConditionContext` in the lines of the pass, those without a #define first. `passes`: others the file is in that define the name. */
+  conditions: (ConditionContext & { passes: DefiningPass[] })[];
   /** The previewed platform, quality and environment values that apply here. */
   environment: EnvironmentItem[];
-  /** How many values the user previews here: keyword groups and environment items, each once. */
+  /** How many values the user previews here: keyword groups, environment items and names of conditions, each once. */
   changes: number;
   /** Keywords added only for cursor queries on this line. */
   cursorKeywords?: string[];
@@ -271,6 +302,8 @@ export type ProjectPreview = {
   shaders: Record<string, ShaderPreview>;
   /** The host pass chosen for a header; for a .shader, the pass its shared code shows as. */
   hosts: Record<string, HostPass>;
+  /** The values given to names that a file's conditions test. They count only while that file is shown. */
+  defines: Record<string, Record<string, string>>;
 };
 /** `follow`: the material selected in Unity goes before `material`. */
 export type ShaderPreview = { material?: MaterialSlot; follow?: true; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
@@ -295,11 +328,13 @@ export type PreviewChange =
   | { kind: "follow"; projectRoot: string; shader: string; on: boolean }
   | { kind: "environment"; projectRoot: string; shader: string | null; set: EnvironmentChange }
   | { kind: "host"; projectRoot: string; file: string; host: HostPass | null }
+  /** Null takes the value of the name away. */
+  | { kind: "defines"; projectRoot: string; file: string; set: Record<string, string | null> }
   /** Back to the base, by `EnvironmentItem.key`. */
   | { kind: "revert"; projectRoot: string; shader: string | null; environment: string[] }
   /** The shader's keywords and its own environment; its material and the project's environment stay. */
   | { kind: "resetShader"; projectRoot: string; shader: string }
-  /** Every keyword and environment value of the workspace; materials stay. */
+  /** Every keyword, environment and condition value of the workspace; materials stay. */
   | { kind: "resetAll" };
 
 /** A group's keywords, without the option for none. */

@@ -216,29 +216,29 @@ export class WorkspaceAnalyzer {
           }
         }
         if (!target) return null;
-        const { platform, settings, keywords } = profileOf(target.name);
+        const { platform, settings, keywords, defines } = profileOf(target.name);
         const unit = await run(preprocessUnityPassSteps({
           editorVersion: this.options.editorVersion,
           file, structure, subShaderIndex: target.sub, passIndex: target.pass, platform, stage: "fragment",
-          keywords, settings, resolveInclude, loadFile: this.load, incremental,
+          keywords, settings, extraDefines: defines, resolveInclude, loadFile: this.load, incremental,
         }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
-      const { platform, settings, keywords } = profileOf(null);
+      const { platform, settings, keywords, defines } = profileOf(null);
       if (extension === "raytrace" || extension === "urtshader") {
         const native = extension === "raytrace";
         const backend = unifiedRayTracingBackend(tokens);
         const unit = await run(preprocessUnityProgramSteps({
           segments: native ? [{ file }] : unifiedRayTracingSegments(file, backend),
           minimumTarget: 50, stage: native || backend === "hardware" ? "raytracing" : "compute",
-          extraDefines: native ? { SHADER_STAGE_RAYTRACING: "1" } : undefined,
+          extraDefines: { ...(native ? { SHADER_STAGE_RAYTRACING: "1" } : {}), ...defines },
           editorVersion: this.options.editorVersion,
           platform, settings, keywords, resolveInclude, loadFile: this.load, incremental,
         }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: null, pass: null } : null;
       }
       const result = await run(preprocessSteps(standaloneInput({
-        file, platform, settings, editorVersion: this.options.editorVersion, keywords,
+        file, platform, settings, editorVersion: this.options.editorVersion, keywords, defines,
         resolveInclude, loadFile: this.load, incremental,
       }), !!yieldAnalysis));
       return result ? { result, passName: null, pass: null } : null;

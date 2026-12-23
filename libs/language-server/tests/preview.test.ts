@@ -147,22 +147,62 @@ test("a document lists its keyword groups and names, and what turns on the branc
   ]]);
   const change = (selections: object[], follow: string[] = []) => ({ kind: "keywords", projectRoot: project.root, shader, selections, follow });
   assert.deepEqual(await skippedBranches(await found(uri), 0, 20),
-    [{ line: 5, condition: "#if defined(_NORMAL)", keywords: ["_NORMAL"], change: change([{ options: ["_NORMAL"], value: "_NORMAL" }]) }]);
+    [{ line: 5, condition: "#if defined(_NORMAL)", keywords: ["_NORMAL"], defines: null, change: change([{ options: ["_NORMAL"], value: "_NORMAL" }]) }]);
 
   // The header is in the shader's pass, and so are its keywords.
   const off = await skippedBranchAt(await found(lib), 1);
-  assert.deepEqual(off, { line: 0, condition: "#if defined(_DETAIL)", keywords: ["_DETAIL"], change: change([detail("_DETAIL")]) });
+  assert.deepEqual(off, { line: 0, condition: "#if defined(_DETAIL)", keywords: ["_DETAIL"], defines: null, change: change([detail("_DETAIL")]) });
   assert.ok(preview.apply(off!.change!));
   const header1 = await named(lib);
   assert.deepEqual([header1.shader, header1.pragmas, header1.names], [shader, [], [["_DETAIL", 0, "_DETAIL", "preview"]]]);
   // What is on has no keyword to turn on for its #else.
-  assert.deepEqual(await skippedBranchAt(await found(lib), 3), { line: 2, condition: "#if defined(_DETAIL)\n#else", keywords: null, change: null });
+  assert.deepEqual(await skippedBranchAt(await found(lib), 3), { line: 2, condition: "#if defined(_DETAIL)\n#else", keywords: null, defines: null, change: null });
   assert.equal(await skippedBranchAt(await found(lib), 1), null);
 
   // Turning on what only the preview turned off follows the material again.
   preview.apply({ kind: "material", projectRoot: project.root, shader, material: { kind: "saved", id: "1", name: "Mine", keywords: ["_DETAIL"], selections: [] } });
   preview.apply({ kind: "keywords", projectRoot: project.root, shader, selections: [detail(null)], follow: [] });
   assert.deepEqual((await skippedBranchAt(await found(lib), 1))?.change, change([], ["_DETAIL", "_DETAIL_HIGH"]));
+});
+
+test("a value given to a name of a header's conditions counts while that header is shown, and nowhere else", async (t) => {
+  const code = ["#include \"Inner.hlsl\"", "#if QUALITY > 1", "float high;", "#elif defined(DEPTH)", "float depth;", "#endif", "#if SIZE > 4", "float4 large;", "#endif"].join("\n");
+  const inner = ["#ifdef DEPTH", "float inner;", "#endif"].join("\n");
+  const main = MAIN.replace('Name "ShadowCaster"\nHLSLPROGRAM', 'Name "ShadowCaster"\nHLSLPROGRAM\n#define DEPTH').replace("shader_feature_local _NORMAL", "shader_feature_local _NORMAL\n#define SIZE 4");
+  const project = testProject(t, { ...FILES, [`Project/${shader}`]: main, [`Project/${header}`]: code, "Project/Assets/Inner.hlsl": inner });
+  const { preview, analyses, views, open, context, inactive } = server(t, [project]);
+  open(project, shader, main);
+  const lib = open(project, header, code);
+  const part = open(project, "Assets/Inner.hlsl", inner);
+  const set = (values: Record<string, string | null>) => assert.ok(preview.apply({ kind: "defines", projectRoot: project.root, file: header, set: values }));
+  assert.deepEqual(await inactive(lib), [[2, 7]]);
+  await inactive(part);
+  const { conditions } = await context(lib);
+  assert.deepEqual(conditions.map(({ name, toggle, values, given, defined }) => [name, toggle, values, given, defined && [defined.value, defined.fileId, defined.line]]), [
+    ["QUALITY", false, ["1", "2"], null, null],
+    ["DEPTH", true, ["1"], null, null],
+    ["SIZE", false, ["4", "5"], null, ["4", shader, 4]],
+  ]);
+  // The other pass is really compiled with it.
+  assert.deepEqual(conditions.map(({ passes }) => passes.map(({ shader: host, label }) => [host, label])), [[], [[shader, "ShadowCaster"]], []]);
+  const skipped = async () => (await skippedBranches((await analyses.documentContext(lib))!, 0, 20)).map(({ line, keywords, defines }) => [line, keywords, defines]);
+  assert.deepEqual(await skipped(), [[1, null, { QUALITY: "2" }], [3, null, { DEPTH: "1" }], [6, null, null]]);
+
+  set({ QUALITY: "2", SIZE: "9" });
+  assert.deepEqual(await inactive(lib), [[4, 7]]);
+  assert.deepEqual(await inactive(part), []);
+  assert.deepEqual([(await context(lib)).changes, (await context(lib)).conditions.map(({ given }) => given)], [2, ["2", null, "9"]]);
+  set({ QUALITY: null, DEPTH: "1", GONE: "3" });
+  await views.settled();
+  assert.deepEqual(await skipped(), [[1, null, { QUALITY: "2" }], [6, null, null]]);
+  assert.deepEqual((await context(part)).conditions.map(({ name, given }) => [name, given]), [["DEPTH", null]]);
+  // A value whose name the file does not test can still be taken away.
+  assert.deepEqual((await context(lib)).conditions.map(({ name, ranges, given }) => [name, ranges.length, given]), [["QUALITY", 1, null], ["DEPTH", 1, "1"], ["GONE", 0, "3"], ["SIZE", 1, "9"]]);
+  // Neither the shader nor what is checked of the header under other keywords uses it.
+  assert.deepEqual((await analyses.documentContext(uriOf(project, shader)))!.profile.keywords.filter((token) => token.startsWith("@define")), []);
+  assert.ok(preview.apply({ kind: "resetAll" }));
+  await views.settled();
+  assert.deepEqual([(await skipped()).length, preview.state()], [3, { projects: [] }]);
 });
 
 test("a question under other keywords leaves the document's context alone", async (t) => {
@@ -495,20 +535,26 @@ test("a change or a stored state with values a preview cannot have is refused or
     { kind: "environment", projectRoot, shader: null, set: { settings: { cascadeCount: 9 } as never } },
     { kind: "material", projectRoot, shader, material: { kind: "project", guid: "x", fileId: "1", name: "M" } },
     { kind: "host", projectRoot, file: header, host: { shader: header, subShader: 0, pass: 0, name: null } },
+    { kind: "defines", projectRoot, file: header, set: {} },
+    { kind: "defines", projectRoot, file: header, set: { "A B": "1" } },
+    { kind: "defines", projectRoot, file: header, set: { QUALITY: "1\n#define OTHER" } },
+    { kind: "defines", projectRoot, file: "Lib.hlsl", set: { QUALITY: "1" } },
   ];
   for (const change of refused) assert.equal(store.apply(change), false, JSON.stringify(change));
   assert.deepEqual([store.revision, reached.length], [0, 0]);
 
   assert.ok(store.apply({ kind: "keywords", projectRoot, shader, selections: [detail("_DETAIL")], follow: [] }));
+  assert.ok(store.apply({ kind: "defines", projectRoot, file: header, set: { QUALITY: "2", EMPTY: "" } }));
   const saved = store.state();
   const restored = new PreviewStore("win32");
-  restored.restore({ projects: [...saved.projects, { root: "C:\\Other", shaders: { [shader]: { keywords: [{ options: [], value: null }] } }, hosts: { [header]: 1 } }, 3] });
+  restored.restore({ projects: [...saved.projects, { root: "C:\\Other", shaders: { [shader]: { keywords: [{ options: [], value: null }] } }, hosts: { [header]: 1 }, defines: { [header]: { QUALITY: 2 }, x: { A: "1" } } }, 3] });
   assert.deepEqual(restored.state(), saved);
   // Windows folders do not differ by case.
   assert.equal(restored.project("c:\\game").shaders[shader].keywords?.length, 1);
   for (const damaged of [undefined, null, 1, { projects: {} }]) assert.doesNotThrow(() => new PreviewStore("win32").restore(damaged));
   // What says nothing is not kept.
   assert.ok(store.apply({ kind: "resetShader", projectRoot, shader }));
+  assert.ok(store.apply({ kind: "defines", projectRoot, file: header, set: { QUALITY: null, EMPTY: null } }));
   assert.deepEqual(store.state(), { projects: [] });
 });
 

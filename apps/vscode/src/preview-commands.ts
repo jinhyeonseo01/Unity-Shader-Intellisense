@@ -10,6 +10,7 @@ import {
   type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
   type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext,
 } from "@clerin/shader-language-server/protocol";
+import { pickCondition, type ConditionTarget } from "./conditions";
 import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
 import { fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
 import { materialKey, materialSections } from "./material-choices";
@@ -75,6 +76,7 @@ export class PreviewCommands implements Disposable {
       named("importPresets", (file) => this.exchangePresets((root, shader) => importPresets(this.client, this.preview, root, shader, file))),
       register("resetPreview", () => this.reset()),
       register<KeywordTarget>("pickKeyword", (target) => this.pickKeyword(target)),
+      register<ConditionTarget>("pickCondition", (target) => target && this.pickCondition(target)),
       named("pickUnityVersion", (projectRoot) => this.pickUnityVersion(projectRoot)),
       named("retryIndex", (projectRoot) => this.retryIndex(projectRoot)),
     ];
@@ -206,6 +208,11 @@ export class PreviewCommands implements Disposable {
     if (picked) await this.preview.change(valueChange(chosen, picked.value), document);
   }
 
+  private async pickCondition(target: ConditionTarget): Promise<void> {
+    const change = await pickCondition(target);
+    if (change) await this.preview.change(change, target.document);
+  }
+
   /** Any group of the pass, found by the name of one of its keywords. */
   private async pickGroup(): Promise<KeywordTarget | undefined> {
     const found = this.activeShader();
@@ -263,7 +270,7 @@ export class PreviewCommands implements Disposable {
   private async reset(): Promise<void> {
     const { projects } = this.preview.state;
     const environmentCount = (change: object | undefined) => Object.values(change ?? {}).reduce<number>((sum, value) => sum + (typeof value === "object" ? Object.keys(value).length : 1), 0);
-    const total = projects.reduce((sum, { environment, shaders }) => sum + environmentCount(environment) +
+    const total = projects.reduce((sum, { environment, shaders, defines }) => sum + environmentCount(environment) + environmentCount(defines) +
       Object.values(shaders).reduce((all, shader) => all + (shader.keywords?.length ?? 0) + environmentCount(shader.environment), 0), 0);
     if (!total) {
       void window.showInformationMessage(l10n.t("Nothing is previewed."));

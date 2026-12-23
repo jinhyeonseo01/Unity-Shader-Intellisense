@@ -1,4 +1,5 @@
 using System;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 
 namespace Clerin.ShaderIntelliSense
@@ -6,7 +7,10 @@ namespace Clerin.ShaderIntelliSense
     /// <summary>
     /// Tells the extension what only the running editor knows. Files carry it:
     /// they need no port, and the last values stay while scripts are compiled.
+    /// What the package keeps in static fields is about the editor, so entering
+    /// Play Mode clears none of it.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class EditorSession
     {
         const double Interval = 0.1;

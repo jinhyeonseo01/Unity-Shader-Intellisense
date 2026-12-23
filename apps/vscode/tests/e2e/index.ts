@@ -14,6 +14,7 @@ import "./grammar.test";
 import "./sidebar.test";
 import "./files-view.test";
 import "./editor-keywords.test";
+import "./conditions.test";
 import "./variant-checks.test";
 import "./unity.test";
 

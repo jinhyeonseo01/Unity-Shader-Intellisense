@@ -11,7 +11,7 @@ import { URP_PACKAGE } from "../project/rendering-settings";
 import { packageOf } from "../project/unity-packages";
 import { unmeasuredVersions } from "../project/urp-source";
 import type { ShaderContext } from "../protocol";
-import { groupContext, previewOwner } from "./keywords";
+import { fileConditions, groupContext, previewOwner } from "./keywords";
 
 /** What Unity calls a program without passes. */
 function programLabel(fileId: string, keywords: readonly string[]): string {
@@ -49,6 +49,8 @@ export async function shaderContext(context: DocumentContext, line: number, curr
   const declared = current() ? await service.passKeywords(fileId, line + 1, profile, current) : null;
   const keywords = (declared?.groups ?? []).map(groupContext(context, owner, declared?.passName ?? null));
   const cursorKeywords = current() ? await service.requiredKeywords(fileId, { line: line + 1, col: 1 }, profile, current) : null;
+  const defines = profiles.defines(fileId);
+  const conditions = current() ? await fileConditions(context, line, defines, current) : [];
   const isHeader = shader !== fileId;
   return {
     file: fileId,
@@ -68,8 +70,9 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     material: owner === null ? null : profiles.materials.material(owner),
     keywords,
     selections: [...layers.selections],
+    conditions,
     environment: environment.items,
-    changes: layers.selections.length + environment.items.length,
+    changes: layers.selections.length + environment.items.length + Object.keys(defines).length,
     ...(cursorKeywords?.length ? { cursorKeywords } : {}),
     platform: environment.platform,
     rendering: {

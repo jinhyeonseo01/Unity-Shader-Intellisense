@@ -9,6 +9,7 @@ import {
   type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type KeywordCatalog, type PreviewChange, type ProjectShaderMaterials,
   type ProjectShaderMaterialsParams, type ShaderContext, type VariantCount,
 } from "@clerin/shader-language-server/protocol";
+import { definesChange, enterValue, passChange } from "./conditions";
 import { FormView } from "./form-view";
 import { dimInactiveCode, dimsInactiveCode } from "./inactive-code";
 import { valueChange } from "./keyword-target";
@@ -16,7 +17,7 @@ import { materialKey, materialSections } from "./material-choices";
 import type { PageMessage } from "./page";
 import { environmentChange, environmentScope, previewedShader, type Preview } from "./preview";
 import type { ContextModel } from "./shader-context";
-import { AUTOMATIC, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml, type StatusLine } from "./shader-panel-html";
+import { AUTOMATIC, ENTER, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml, type StatusLine } from "./shader-panel-html";
 import { SHOW_VARIANT_REPORT, variantLimit } from "./variant-report";
 
 // The analyzer's diagnostics, and those of Unity's compiler.
@@ -130,6 +131,7 @@ export class ShaderPanel extends FormView {
     const { key, value } = message;
     if (key === "advanced") return void this.storage.update(ADVANCED_KEY, value === true).then(() => this.redrawPage());
     if (key === "dims") return void dimInactiveCode(value === true).catch(() => this.redraw());
+    if (value === ENTER) return void this.enterValue(key);
     const change = this.live ? this.changeOf(key, value) : null;
     if (change) this.send([change]);
     else this.redraw();
@@ -141,6 +143,9 @@ export class ShaderPanel extends FormView {
     if (!context) return null;
     const { project: { root: projectRoot }, keywords, material } = context;
     const shader = previewedShader(context);
+    const condition = this.condition(key);
+    // The value of a list stands behind an equals sign, since it can be empty.
+    if (condition) return definesChange({ projectRoot, file: context.file, condition }, typeof value === "string" ? (value.startsWith("=") ? value.slice(1) : null) : value ? "1" : null);
     if (shader !== null && key.startsWith("one:")) {
       const options = key.slice(4).split(" ");
       return { kind: "keywords", projectRoot, shader, ...(value === AUTOMATIC ? { selections: [], follow: options }
@@ -160,6 +165,19 @@ export class ShaderPanel extends FormView {
     }
     const field = this.field(key);
     return field && environmentChange(projectRoot, shader, field, typeof field.applied === "number" ? Number(value) : value);
+  }
+
+  /** The name of a condition that `define:NAME` is about. */
+  private condition(key: string) {
+    return key.startsWith("define:") ? this.model.last?.context.conditions.find(({ name }) => name === key.slice("define:".length)) : undefined;
+  }
+
+  private async enterValue(key: string): Promise<void> {
+    const context = this.model.last?.context;
+    const condition = this.condition(key);
+    const value = context && condition && this.live ? await enterValue(condition) : undefined;
+    if (value === undefined) this.redraw();
+    else this.send([definesChange({ projectRoot: context!.project.root, file: context!.file, condition: condition! }, value)]);
   }
 
   private field(key: string): EnvironmentValue | null {
@@ -196,7 +214,21 @@ export class ShaderPanel extends FormView {
       if (declared?.uri) void window.showTextDocument(Uri.parse(declared.uri), { selection: new Range(declared.line, 0, declared.line, 0) });
       return;
     }
+    if (action === "definition") {
+      const defined = this.condition(key)?.defined;
+      if (defined?.uri) void window.showTextDocument(Uri.parse(defined.uri), { selection: new Range(defined.line, 0, defined.line, 0) });
+      return;
+    }
     if (!this.live) return;
+    if (action === "definingPass") {
+      const [at, name] = key.split(" ");
+      const pass = this.condition(`define:${name}`)?.passes[Number(at)];
+      return pass && this.send([passChange(projectRoot, context.file, pass)]);
+    }
+    if (action === "resetConditions") {
+      const given = context.conditions.filter((condition) => condition.given !== null).map(({ name }) => [name, null]);
+      return this.send([{ kind: "defines", projectRoot, file: context.file, set: Object.fromEntries(given) }]);
+    }
     const shader = previewedShader(context);
     const follow = action === "resetKeywords" ? selections.flatMap(({ options }) => options) : key.split(" ");
     if (shader !== null && (action === "resetKeywords" || action === "revertKeywords")) return this.send([{ kind: "keywords", projectRoot, shader, selections: [], follow }]);

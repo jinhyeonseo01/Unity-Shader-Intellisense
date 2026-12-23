@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { withDefines } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
@@ -38,7 +39,7 @@ type Located<T> = Project<T> & { fileId: string };
  * An open document's project, its file id there, and the profile its questions
  * are answered under. `revision`: the preview's when it was read.
  */
-export type DocumentContext = Pick<Located<unknown>, "project" | "files" | "service" | "profiles" | "fileId"> & {
+export type DocumentContext = Pick<Located<unknown>, "project" | "files" | "service" | "profiles" | "hosts" | "fileId"> & {
   profile: QueryProfile; hostSource: HostSource; revision: number;
 };
 
@@ -277,7 +278,9 @@ export class ProjectAnalyses<T = unknown> {
     if (entering) await entering;
     const { revision } = this.preview;
     const { host, source: hostSource } = await hosts.hostOf(fileId, current);
-    return current() ? { project, files, service, profiles, fileId, profile: { keywords: profiles.keywords(host?.shader ?? fileId), host }, hostSource, revision } : null;
+    if (!current()) return null;
+    const keywords = withDefines(profiles.keywords(host?.shader ?? fileId), profiles.defines(fileId));
+    return { project, files, service, profiles, hosts, fileId, profile: { keywords, host }, hostSource, revision };
   }
 
   /** The passes a header can be analyzed in, or a .shader's own, and the one in use. */

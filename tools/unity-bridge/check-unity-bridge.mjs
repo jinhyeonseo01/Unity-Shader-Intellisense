@@ -284,4 +284,7 @@ async function checkSession() {
   const added = await loadedAfter("AddPackage", `file:${path.join(repoRoot, "unity-bridge").replaceAll("\\", "/")}`);
   await follow();
   check("installing it again connects", [added, await until(connected)], [true, true]);
+  // Unity shows them in the console of a project that has the package in its Packages folder.
+  const said = fs.readFileSync(session.log, "utf8").matchAll(/^.*[\\/](?:unity-bridge|com\.clerin\.shader-intellisense)[\\/]Editor[\\/](\S+: (?:warning|error) \w+)/gm);
+  check("its scripts compile without a warning", [...new Set([...said].map(([, line]) => line))], []);
 }

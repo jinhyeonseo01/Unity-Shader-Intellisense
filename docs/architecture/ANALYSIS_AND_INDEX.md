@@ -74,7 +74,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - 원문 읽기가 끝나기 전에 편집하거나 디스크 파일이 바뀌면 이전 읽기가 새 원문을 덮어쓰지 않는다. 실패한 요청은 다음에 다시 시도한다.
 - 문서를 닫거나 편집 후 파일 뷰를 만들면 열린 문서와 캐시의 의존 경로에서 벗어난 원문을 정리한다. 매번 편집 직후에 지우면 계속 쓰는 헤더까지 다시 읽어야 한다.
 
-질의: 정의, 선언, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트, 단위가 읽은 파일과 찾지 못한 include와 주입 매크로(`unitFiles`). 선언(`declarations`)은 정의와 달리 그 이름의 선언을 모두 준다: 단위가 읽은 파일의 `#define` 줄 전부(프로필이 건너뛰는 갈래는 파싱하지 않으므로 글자로 찾는다)와 같은 이름·같은 소속의 함수 전부(오버로드와 프로토타입). 그 밖의 이름은 정의와 같다. 아웃라인의 SubShader·Pass 행은 블록이 끝나는 곳(`end`, 닫는 `}` 바로 뒤)을 함께 줘서 편집기가 선언을 그 블록 아래로 중첩할 수 있다. 색인의 `structure` 행에는 넣지 않는다.
+질의: 정의, 선언, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 파일의 조건이 검사하는 키워드 아닌 이름(`conditionNames`), 분석 호스트, 단위가 읽은 파일과 찾지 못한 include와 주입 매크로(`unitFiles`). 선언(`declarations`)은 정의와 달리 그 이름의 선언을 모두 준다: 단위가 읽은 파일의 `#define` 줄 전부(프로필이 건너뛰는 갈래는 파싱하지 않으므로 글자로 찾는다)와 같은 이름·같은 소속의 함수 전부(오버로드와 프로토타입). 그 밖의 이름은 정의와 같다. 아웃라인의 SubShader·Pass 행은 블록이 끝나는 곳(`end`, 닫는 `}` 바로 뒤)을 함께 줘서 편집기가 선언을 그 블록 아래로 중첩할 수 있다. 색인의 `structure` 행에는 넣지 않는다.
 
 **이름의 위치**(`services/services.ts` `nameLocation`): 매크로가 만든 선언에는 위치가 둘이다. 이름이 쓰인 곳(매크로 본문이나 인자에 쓴 철자)과 선언이 파일에 놓인 곳(매크로를 펼친 곳, 바인더 `location`)이다. 이름을 가리키는 답(정의, 선언, 참조, hover의 위치, 오버로드 후보 진단의 관련 위치)은 이름이 쓰인 곳이다. 커서가 이름을 찾는 곳, 강조가 칠하는 곳과 같다. 그래서 `TEMPLATE_SWAP` 본문의 매개변수는 본문 안의 선언으로, `UNITY_VERTEX_INPUT_INSTANCE_ID`가 만든 `instanceID`는 매크로 본문으로 간다. 펼친 곳에는 그 이름이 쓰여 있지 않을 수 있다. 철자가 단위의 파일 밖(주입 매크로의 값)이면 펼친 곳이다. 구조를 말하는 답(아웃라인, 심볼 ID, 진단 위치, 스코프, 선언 위 주석)은 펼친 곳이다. 색인은 심볼 행에 이름 위치를 함께 싣는다(§4).
 
@@ -119,7 +119,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 |---|---|
 | `manifest.json` | 패키지·에디터 버전, 파일 목록(`fileId`, `key`, `language`, `lineCount`, `sha1`, 분석 문맥), 정적 include 그래프 `[from 파일 번호, 줄, 대상 fileId, 리터럴, 열, withPragmas]`, 프로파일 목록 `{bit, id, keywords}`, xref 조각 수 |
 | `sources/<key>.txt` | 원문(편집기 표시용). `key` = fileId의 FNV-1a 32비트 해시 둘을 이은 16진수 16자리(`index-client/chunk.ts` `unitKey`, 매니페스트에도 있다). fileId 전체를 이름에 담으면 긴 패키지 경로가 Windows 경로 한도(260자)를 넘는다. 생성기는 두 파일이 같은 key를 가지면 멈춘다 |
-| `units/<key>.json` | 파일별: 분석 문맥, 선언 심볼(함수는 매개변수마다 `[이름까지 쓴 레이블, 타입 시작, 타입 길이]`. hover·검색·심볼 페이지의 제목과 그 안의 타입 위치는 `services/symbol-title.ts` `symbolTitle` 하나가 만든다), `refs`, occurrence, 매크로 occurrence, 비활성 줄 `inactive`, 버려진 매크로 인자 `inactiveSpans`, `.shader`의 SubShader·Pass `structure`(`[symbolId, 종류, 이름, 줄, 열, 길이, LightMode]`) |
+| `units/<key>.json` | 파일별: 분석 문맥, 선언 심볼(함수는 매개변수마다 `[이름까지 쓴 레이블, 타입 시작, 타입 길이]`. hover·검색·심볼 페이지의 제목과 그 안의 타입 위치는 `services/symbol-title.ts` `symbolTitle` 하나가 만든다), `refs`, occurrence, 매크로 occurrence, 선언을 모르는 꺼진 매크로 이름 `unknownMacros`(`[줄, 열, 길이, 프로파일 마스크?]`), 비활성 줄 `inactive`, 버려진 매크로 인자 `inactiveSpans`, `.shader`의 SubShader·Pass `structure`(`[symbolId, 종류, 이름, 줄, 열, 길이, LightMode]`) |
 | `xref/<nn>.json` | 역색인 `symbolId → [파일 번호, 줄, 열, 역할, 마스크?][]`. 32조각, 조각 = FNV-1a(symbolId) % 32 |
 | `search.json` | 심볼 검색 행 `[이름, 종류, 파일 번호, 줄, 열, 설명]`(지역 심볼 제외) |
 | `keywords.json` | 선언된 키워드 `[이름, 지시문들, 셰이더 수, 배타 키워드들]` |

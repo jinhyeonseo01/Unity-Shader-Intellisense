@@ -628,6 +628,8 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         return { ...t, kind: "number", text: macros.has(name) ? "1" : "0" };
       }
       const macro = macros.get(t.text);
+      // A condition reads a name that is not defined as 0. One from a macro's body is not written there.
+      if (!macro && ifExpression && !t.expansion && t.text !== "true" && t.text !== "false") recordMacroUse(t, null, true);
       if (!macro || t.hideSet?.has(t.text)) return t;
       const expansion: Location = t.expansion ?? { fileId: t.fileId, start: t.start, end: t.end };
       if (macro.params === null) {

@@ -4,7 +4,7 @@ import { LanguageService, type LanguageServiceHost } from "../src/language-servi
 import { includeDirectoryEntries } from "../src/language-service/include-completion";
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
-import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
+import { defineToken, UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
 import { HARDWARE_RAY_TRACING_PROFILE, UNIFIED_RT_RAYGEN_HEADERS } from "../src/unit/unified-ray-tracing";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
@@ -1040,4 +1040,89 @@ test("profile: the index answers only the profile it holds", () => {
   const shader = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
   const view = resolveProfile(shader, { ...none, hostShader: shader, hostPass: { subShader: 0, pass: 2 } }, { context: { kind: "own-passes" } });
   assert.deepEqual([view.source, view.host], ["analysis", { shader, pass: { subShader: 0, pass: 2 } }]);
+});
+
+test("a file's conditions give the names no keyword list has, with the values that split their branches", async () => {
+  const { service: ls } = service();
+  const header = [
+    "#ifndef OPTIONS_INCLUDED",
+    "#define OPTIONS_INCLUDED",
+    "#ifndef SAMPLES",
+    "#define SAMPLES 16",
+    "#endif",
+    "#define MODE_HIGH 2",
+    "#define FEATURE(n) (n)",
+    "#if QUALITY > 1 && defined(SHADER_API_D3D11) && UNITY_VERSION >= 60000000",
+    "#elif 3 <= QUALITY",
+    "#endif",
+    "#if MODE == 0 || (MODE) == MODE_HIGH || MODE == 0x10u",
+    "#endif",
+    "#if defined(DETAIL) && !FANCY || (FLAGS & 0x4) != 0",
+    "#endif",
+    "#if FEATURE(LEVEL) || (COUNT + 1) * 2 > 4 || SAMPLES < 8",
+    "#endif",
+    "#if LATE",
+    "#endif",
+    "#define LATE 1",
+    "#if MODE_HIGH",
+    "#endif",
+    "#endif",
+  ].join("\n");
+  ls.setDocument("Assets/Options.hlsl", header, 1);
+  const found = async (keywords: string[] = []) => ls.conditionNames("Assets/Options.hlsl", 1, { keywords, host: null });
+  const names = await found();
+  assert.deepEqual(names.map(({ name, toggle, values }) => [name, toggle, values.join(" ")]), [
+    ["SAMPLES", false, "7 8"],
+    ["QUALITY", false, "1 2 3"],
+    ["MODE", false, "0 0x10 MODE_HIGH"],
+    ["DETAIL", true, "1"],
+    ["FANCY", true, "1"],
+    ["FLAGS", false, "0 0x4"],
+    ["LEVEL", false, ""],
+    ["COUNT", false, ""],
+    ["LATE", true, "1"],
+    ["MODE_HIGH", true, "1"],
+  ]);
+  const of = (name: string, among = names) => among.find((condition) => condition.name === name)!;
+  assert.deepEqual(of("QUALITY").tests, [{ line: 8, col: 5 }, { line: 9, col: 12 }]);
+  assert.deepEqual([of("SAMPLES").fallback, of("SAMPLES").defined], ["16", null]);
+  assert.deepEqual(of("MODE_HIGH").defined, { value: "2", location: { fileId: "Assets/Options.hlsl", line: 6, col: 9, length: 9 } });
+  assert.equal(names.filter(({ defined }) => defined).length, 1);
+  // A value the profile gives stays one the reader can change.
+  const given = await found([defineToken("SAMPLES", "4"), defineToken("QUALITY", "(1 + 1)")]);
+  assert.deepEqual(["SAMPLES", "QUALITY"].map((name) => [of(name, given).given, of(name, given).fallback, of(name, given).defined]), [["4", "16", null], ["(1 + 1)", null, null]]);
+});
+
+test("a value given to a name stands in front of the program, and the code's own #define wins", async () => {
+  const { service: ls } = service();
+  const shader = (own: string) => [
+    'Shader "Test/Values" { SubShader { Pass { Name "First" HLSLPROGRAM', own,
+    "#if QUALITY > 1", "float detailed;", "#endif", "float4 frag() : SV_Target { return QUALITY; }", "ENDHLSL } } }",
+  ].join("\n");
+  const skipped = async (keywords: string[]) => (await ls.fileView(SHADER_ID, { keywords, host: null }))!.inactive.map(({ startLine }) => startLine);
+  ls.setDocument(SHADER_ID, shader(""), 1);
+  assert.deepEqual(await skipped([]), [4]);
+  assert.deepEqual(await skipped([defineToken("QUALITY", "1")]), [4]);
+  assert.deepEqual(await skipped([defineToken("QUALITY", "2")]), []);
+  ls.setDocument(SHADER_ID, shader("#define QUALITY 0"), 2);
+  assert.deepEqual(await skipped([defineToken("QUALITY", "2")]), [4]);
+  assert.deepEqual((await ls.passDefines(SHADER_ID)), [{ pass: { subShader: 0, pass: 0 }, names: ["QUALITY"] }]);
+});
+
+test("a skipped branch that no keyword turns on names the value that does", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Options" { SubShader { Pass { Name "First" HLSLPROGRAM',
+    "#pragma multi_compile _ RIM",
+    "#if QUALITY > 1", "float a;", "#endif",
+    "#ifdef RIM", "float b;", "#endif",
+    "#ifndef PLAIN", "float c;", "#else", "float d;", "#endif",
+    "#ifdef SHADER_API_METAL", "float e;", "#endif",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const found = async (keywords: string[] = []) => (await ls.skippedBranches(SHADER_ID, 1, 99, { keywords, host: null }))
+    .map(({ line, keywords: on, defines }) => [line, on, defines]);
+  assert.deepEqual(await found(), [[3, null, { QUALITY: "2" }], [6, ["RIM"], undefined], [11, null, { PLAIN: "1" }], [14, null, undefined]]);
+  assert.deepEqual((await found([defineToken("PLAIN", "1")]))[2], [9, null, { PLAIN: null }]);
 });
