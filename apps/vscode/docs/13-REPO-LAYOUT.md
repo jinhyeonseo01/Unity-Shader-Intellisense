@@ -97,7 +97,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 - **공개**는 7단계에서 한 번이다([로드맵](11-ROADMAP.md#공개-순서)). 그 전에는 로컬에서 설치한 VSIX와 시험 프로젝트로 검증한다. 게시 전에는 배포 후보와 같은 커밋에서 확장과 브리지의 설치를 재현한다.
 - **이름**: 표시 이름 "Shader IntelliSense for Unity", 게시자 `clerin`, 확장 ID `clerin.shader-intellisense-for-unity`(12 §1 D3). 상표 검토를 마쳤다(2026-12-23, 12 R10). ID를 바꾸면 새 확장이 되어 설치 수와 평점이 이어지지 않으므로 첫 게시 뒤에는 바꾸지 않는다. Marketplace 설명과 확장 README에 두 회사와 제휴하지 않았다는 문구와 상표 고지를 넣는다.
-- `main`에 태그 `vscode-vX.Y.Z`를 붙이면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올린다. VS Code Marketplace(`@vscode/vsce`)와 Open VSX(`ovsx`, VSCodium·Cursor 등)에는 그 VSIX를 받아 직접 올린다(12 §1 D10, D11). 버전 기준과 순서는 [`docs/guides/DEPLOYMENT.md`](../../../docs/guides/DEPLOYMENT.md) §8. `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
+- `main`에 태그 `vscode-vX.Y.Z`를 붙이면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고 VS Code Marketplace(`@vscode/vsce`)에 게시한다. Open VSX(`ovsx`, VSCodium·Cursor 등)에는 그 VSIX를 받아 직접 올린다(12 §1 D10, D11). 버전 기준과 순서는 [`docs/guides/DEPLOYMENT.md`](../../../docs/guides/DEPLOYMENT.md) §8. `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
 - 확장은 esbuild로 번들한 뒤 `vsce package --no-dependencies`로 묶는다. pnpm workspace의 `node_modules`를 VSIX에 넣지 않기 위해서다. 하위 폴더의 README 상대 링크가 Marketplace에서 맞는 주소로 바뀌는지는 **확인 필요**(`vsce`의 `--baseContentUrl`).
 - 언어 서버는 VSIX에 묶는다. 독립 실행 패키지는 확장을 공개한 뒤 npm에 낸다(12 §1 D46). Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 그 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
 - **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 이 저장소가 커서 첫 설치가 느릴 수 있다. 7a의 후보 확인에서 시간을 재고, 너무 느리면 브리지만 담은 저장소나 OpenUPM을 처음부터 쓴다. 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
