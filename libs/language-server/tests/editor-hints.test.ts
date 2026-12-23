@@ -11,7 +11,8 @@ import { testProject } from "./fixture-tree";
 
 const PACKAGE = "Packages/com.unity.render-pipelines.universal";
 const LIGHTING = ["#if defined(_ADDITIONAL_LIGHTS)", "float AdditionalLightAmount(float x) { return x; }", "#endif",
-  "float AdditionalLightShadow(float x) { return x; }", "// Written here.", "float AdditionalLightRealtimeShadow(float x) { return x; }"].join("\n");
+  "float AdditionalLightShadow(float x) { return x; }", "// Written here.", "float AdditionalLightRealtimeShadow(float x) { return x; }",
+  "float4 _MainLightColor;", "float4 Tint() { float4 _BaseColor = _MainLightColor; return _BaseColor; }"].join("\n");
 const SHADER = ['Shader "Test/Main"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM",
   "            #pragma multi_compile _ _ADDITIONAL_LIGHTS",
   `            #include "${PACKAGE}/Lighting.hlsl"`,
@@ -56,6 +57,17 @@ test("hover describes intrinsics and Unity's functions, and shows a comment inst
   const link = /\[Show all\]\(command:unityShader\.openPreprocessed\?([^)]*)\)/.exec(long)!;
   assert.deepEqual(JSON.parse(decodeURIComponent(link[1])), [uri, position("LONG(v)").line]);
   assert.doesNotMatch(await shown("LONG(v)"), /command:/);
+});
+
+test("hover describes Unity's global variables, not a local one of the same name", async (t) => {
+  const { analyses, context: { project } } = await opened(t);
+  const uri = pathToFileURL(path.join(project.root, PACKAGE, "Lighting.hlsl")).href;
+  analyses.setDocument(uri, LIGHTING, 1);
+  const context = (await analyses.documentContext(uri))!;
+  const line = LIGHTING.split("\n").length - 1;
+  const shown = async (text: string) => ((await hover(context, { line, character: LIGHTING.split("\n")[line].lastIndexOf(text) }))!.contents as MarkupContent).value;
+  assert.match(await shown("_MainLightColor"), /main light multiplied by its intensity/);
+  assert.match(await shown("_BaseColor"), /^```hlsl\n[^\n]*_BaseColor[^\n]*\n```\n\nvariable · [^\n]*$/);
 });
 
 test("a hover leads to all the definitions of a name of the file, not of a local variable or a function of HLSL", async (t) => {

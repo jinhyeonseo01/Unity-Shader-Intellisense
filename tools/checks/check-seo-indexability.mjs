@@ -951,6 +951,10 @@ function main() {
 
   for (const symbol of symbolPages) {
     const exactPath = normalizeExactRoutePath(symbol.routePath);
+    // The page title names the packages; a file id without a label of its own gets "Unity".
+    if (symbol.packages.some((label) => !label || label === "Unity")) {
+      errors.push(`shader symbol page without a package name: ${exactPath}`);
+    }
     if (symbol.indexable && !exactSitemapPaths.has(exactPath)) {
       errors.push(`shader symbol route missing from sitemap: ${exactPath}`);
     }

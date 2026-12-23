@@ -7,7 +7,7 @@
 // One page per name, ignoring case (all definitions of the name, every package and file, on
 // one page). Thin pages are skipped: only functions, structs and
 // macros, no include guards, and only names that are used somewhere or have a
-// reviewed description.
+// reviewed description. Global variables get a page only with a description.
 
 import { comparePackageOrder } from "@clerin/shader-engine/index/package-order";
 import fs from "node:fs";
@@ -16,6 +16,7 @@ import { hasIdeFileRoute, toIdeFileRoutePath, toIdeSymbolRoutePath } from "./ide
 import { DEFAULT_GENERATED_ROOT, readIndexV6 } from "./index-v6.mjs";
 import { rowInProfile } from "@clerin/shader-engine/index-client/chunk";
 import { expandMacrosOfFile } from "./macro-expansion.mjs";
+import { packageLabelOf } from "./source-list-format.mjs";
 
 // 1-3 sentence descriptions of core symbols, name -> text. Only
 // text checked against the definition code goes in (docs/reviews/symbol-descriptions-*).
@@ -58,7 +59,7 @@ const CODE_LINE_LIMIT = 60;
 /**
  * Source text of one definition: a
  * macro with its `\` continuation lines; a function or struct from its line to
- * the brace closing its body (a prototype: to its `;`). At most
+ * the brace closing its body (a prototype or variable: to its `;`). At most
  * CODE_LINE_LIMIT lines; a longer body ends with `// ...`.
  */
 export function definitionCode(lines, line, kind) {
@@ -147,12 +148,6 @@ function trimIndent(lines) {
   return lines.map((l) => l.slice(Number.isFinite(indent) ? indent : 0).trimEnd()).join("\n");
 }
 
-const PACKAGE_LABELS = { URP: "URP", CORE: "Core", BUILTIN: "Built-in" };
-const packageOfFileId = (fileId) => {
-  const scope = /^<([^>]+)>/.exec(fileId)?.[1] ?? "";
-  return PACKAGE_LABELS[scope] ?? scope;
-};
-
 let pagesCache = null; // { root, pages, expanded }
 
 /**
@@ -215,13 +210,14 @@ function collectSymbolPages(generatedRoot) {
 
   const byName = new Map();
   for (const [name, kind, fileIndex, line, col, detail] of index.search.rows ?? []) {
-    if (!PAGE_KINDS.has(kind) || INCLUDE_GUARD_RE.test(name)) continue;
+    const hasPage = PAGE_KINDS.has(kind) || (kind === "variable" && Object.hasOwn(DESCRIPTIONS, name));
+    if (!hasPage || INCLUDE_GUARD_RE.test(name)) continue;
     const fileId = files[fileIndex]?.fileId;
     if (!fileId) continue;
     if (!byName.has(name)) byName.set(name, []);
     const code = definitionCode(sourceLinesOf(fileIndex), line, kind);
     byName.get(name).push({
-      name, kind, fileId, package: packageOfFileId(fileId), line, col, detail, fileRoutePath: toIdeFileRoutePath(fileId),
+      name, kind, fileId, package: packageLabelOf(fileId), line, col, detail, fileRoutePath: toIdeFileRoutePath(fileId),
       code,
       doc: definitionDocComment(sourceLinesOf(fileIndex), line),
       fields: kind === "struct" ? structFields(code) : [],

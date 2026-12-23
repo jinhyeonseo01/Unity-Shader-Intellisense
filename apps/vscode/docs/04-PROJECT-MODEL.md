@@ -129,7 +129,7 @@ Unity 6000.7.0f1과 6000.7.1f1(URP·Core 17.7.0)을 측정했다. 새 버전의 
 | `UNITY_VERSION` 값 | 프로젝트의 에디터 버전(`ProjectVersion.txt`)으로 계산 | 에디터가 내는 값과 대조한다 |
 | 렌더링 환경 모델 `profile/rendering-environment.ts` | URP 17.7 필드 | URP 버전별 필드 대응표. 모르는 버전은 아는 필드만 읽고 나머지는 "모름" |
 | intrinsic·메서드 표 `types/builtins.ts`, `builtin-signatures.ts` | HLSL 언어 기준 | 버전 축 없음. Shader Model별 사용 가능 여부를 더한다(08 §4) |
-| 심볼 설명 `libs/engine/data/symbol-descriptions.json` | URP 17.x 기준 651개 | 이름이 같으면 그대로 쓴다. 정의가 크게 다른 버전은 표시하지 않는 규칙을 둔다(**확인 필요**) |
+| 심볼 설명 `libs/engine/data/symbol-descriptions.json` | URP 17.x 기준 1,589개 | 이름이 같으면 그대로 쓴다. 정의가 크게 다른 버전은 표시하지 않는 규칙을 둔다(**확인 필요**) |
 
 **버전에 묶이는 것을 줄인다(12 D37).** 표의 규칙은 아래 순서로 다룬다.
 

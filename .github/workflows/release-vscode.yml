@@ -1,0 +1,120 @@
+# Releases the VS Code extension: a pushed tag vscode-vX.Y.Z builds the VSIX and
+# puts it in a GitHub Release with the tag's message as its notes. Run by hand it
+# only builds, and keeps the VSIX with the run for a few days.
+#
+# It is kept light on purpose. The tests run on the maintainer's machine before
+# the tag (pnpm verify:vscode); here only what decides whether the release is
+# right is checked: the versions, the commit and the files in the VSIX.
+name: Release VS Code extension
+
+on:
+  push:
+    tags: ["vscode-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Without Packages/, release/ and the site, which the extension does not
+      # use. esbuild warns that the site's tsconfig.json is missing; the bundles
+      # are the same without it.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/vscode
+            libs
+            unity-bridge
+
+      - name: Check the versions
+        id: version
+        run: |
+          version=$(jq -r .version apps/vscode/package.json)
+          bridge=$(jq -r .version unity-bridge/package.json)
+          if [[ "$version" != "$bridge" ]]; then
+            echo "::error::apps/vscode is $version but unity-bridge is $bridge"
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "vscode-v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the packages are $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Asks the API, as the checkout has neither the history nor the tag's message.
+      - name: Check the tag and write the notes
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          if [[ "$status" != identical && "$status" != behind ]]; then
+            echo "::error::The tagged commit is not in main"
+            exit 1
+          fi
+          read -r type sha < <(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq '.object | "\(.type) \(.sha)"')
+          if [[ "$type" != tag ]]; then
+            echo "::error::The tag has no message. Make it with git tag -a"
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .message > "$RUNNER_TEMP/message.md"
+
+          head -n 1 "$RUNNER_TEMP/message.md" > "$RUNNER_TEMP/summary.txt"
+          vscode=$(jq -r '.engines.vscode | ltrimstr("^")' apps/vscode/package.json)
+          unity=$(jq -r .unity unity-bridge/package.json)
+          {
+            tail -n +2 "$RUNNER_TEMP/message.md"
+            cat <<NOTES
+
+          ## Install
+
+          - **VS Code**: download the \`.vsix\` below, then run **Extensions: Install from VSIX...** from the Command Palette. Needs VS Code $vscode or later.
+          - **Unity package** (optional): in the Package Manager choose **Install package from git URL...** and enter the address below. Needs Unity $unity or later.
+
+          \`\`\`
+          $GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git?path=/unity-bridge#$GITHUB_REF_NAME
+          \`\`\`
+          NOTES
+          } > "$RUNNER_TEMP/notes.md"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Build and pack
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile --filter shader-intellisense-for-unity...
+          node apps/vscode/scripts/build.mjs
+          node apps/vscode/scripts/package.mjs
+
+      - name: Keep the VSIX of a trial run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: apps/vscode/out/*.vsix
+          if-no-files-found: error
+          retention-days: 3
+
+      # Not marked as latest: that is always the site's version.
+      - name: Create the release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "apps/vscode/out/shader-intellisense-for-unity-$VERSION.vsix" \
+            --verify-tag --latest=false \
+            --title "Shader IntelliSense for Unity $VERSION: $(cat "$RUNNER_TEMP/summary.txt")" \
+            --notes-file "$RUNNER_TEMP/notes.md"

@@ -61,7 +61,7 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 
 ## 7. 태그와 릴리스 노트
 
-태그는 두 축이다. 사이트 버전은 사용자가 보는 기능이 바뀔 때, 셰이더 소스는 Unity 패키지를 갈아탈 때 바뀐다. 둘 다 production에 배포한 머지 커밋에 메시지가 있는 태그(`git tag -a`)로 단다. 그래서 태그는 언제나 실제로 배포된 상태를 가리킨다.
+사이트의 태그는 두 축이다(VS Code 확장의 태그는 §8). 사이트 버전은 사용자가 보는 기능이 바뀔 때, 셰이더 소스는 Unity 패키지를 갈아탈 때 바뀐다. 둘 다 production에 배포한 머지 커밋에 메시지가 있는 태그(`git tag -a`)로 단다. 그래서 태그는 언제나 실제로 배포된 상태를 가리킨다.
 
 | 태그 | 무엇 | 언제 | GitHub Release |
 |---|---|---|---|
@@ -102,3 +102,43 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 - 패키지와 버전 표, 셰이더 파일 수, 색인 규모(색인한 파일 수, 검색 심볼 수)
 - 직전 패키지 태그에서 추가·삭제·내용이 바뀐 셰이더 파일과 눈에 띄는 변화(`UNITY_PACKAGE_UPDATE.md` 3.4에서 메모한 것)
 - 이 소스를 처음 배포한 사이트 버전
+
+## 8. VS Code 확장 릴리스
+
+확장과 Unity 브리지는 사이트와 따로, 같은 버전과 같은 태그 `vscode-vX.Y.Z`로 낸다. 태그를 push하면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올린다. Release 목록의 Latest는 사이트 버전으로 둔다.
+
+### 8.1 버전을 올리는 기준
+
+확장이나 브리지에서 사용자에게 가는 것이 바뀔 때만 낸다. 첫 공개는 `1.0.0`이다. Marketplace는 `X.Y.Z`만 받으므로 `-beta.1` 같은 꼬리는 붙이지 않는다.
+
+| 자리 | 언제 |
+|---|---|
+| MAJOR | 사용자가 가진 것이 더는 안 될 때: 설정, 프리셋 파일, 명령 ID |
+| MINOR | 새 기능, 새 Unity 버전 지원, 최소 VS Code 상향, 브리지를 다시 설치해야 하는 형식 변경 |
+| PATCH | 그 밖의 모든 릴리스: 버그, 분석 정확도, 성능, 번역 수정 |
+
+### 8.2 순서
+
+```bash
+# apps/vscode/package.json과 unity-bridge/package.json의 version을 새 버전으로 고쳐 main에 커밋한 뒤
+git checkout main
+pnpm typecheck && pnpm verify:vscode       # 엔진이 바뀌었으면 pnpm test:core도
+git push origin main
+git tag -a vscode-vX.Y.Z --cleanup=whitespace -F <노트 파일>
+git push origin vscode-vX.Y.Z
+```
+
+- `--cleanup=whitespace`가 없으면 git이 `#`로 시작하는 제목 줄을 주석으로 보고 지운다.
+- 시험은 태그를 달기 전에 로컬에서 돌린다. 워크플로는 가볍게 두려고 시험을 돌리지 않고, 릴리스가 맞는지만 본다: 태그와 두 `package.json`의 버전이 같은지, 커밋이 `main`에 있는지, 태그에 메시지가 있는지, VSIX의 파일 목록과 번역이 맞는지(`apps/vscode/scripts/package.mjs`).
+- 태그 없이 VSIX만 만들어 보려면 Actions 화면에서 직접 실행한다. VSIX는 그 실행에 3일 동안 남는다.
+- Release가 생기기 전에 실패했으면 태그를 지우고 다시 단다. 생긴 뒤에는 태그를 옮기지 않고 PATCH를 올린다.
+- Marketplace와 Open VSX에는 Release의 VSIX를 받아 그대로 올린다.
+
+### 8.3 릴리스 노트
+
+태그 메시지가 Release 본문이 된다. 영어로 쓰고, 문체는 §7.2를 따른다.
+
+- 첫 줄: 한 줄 요약. Release 이름은 `Shader IntelliSense for Unity X.Y.Z: <한 줄 요약>`이 된다.
+- 섹션 순서: `## Breaking`, `## New`, `## Changed`, `## Fixed`. 빈 섹션은 뺀다.
+- 끝에 `## Unity package`: 브리지를 갱신해야 하는지 적는다. 확장은 저절로 갱신되지만 Git URL로 설치한 브리지는 사용자가 직접 바꿔야 한다.
+- 설치 방법, 최소 버전, 브리지 주소(`## Install`)는 워크플로가 붙이므로 쓰지 않는다.
