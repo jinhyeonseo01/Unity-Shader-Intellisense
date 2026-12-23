@@ -1,9 +1,11 @@
-// Where the project is outside of VS Code: its repository, and the web version,
-// which has Unity's shader sources and the same views of them.
+// Where the project is outside of VS Code: its repository, its page in the
+// Marketplace, and the web version, which has Unity's shader sources and the same
+// views of them.
 import { env } from "vscode";
 import type { DashboardPage } from "./dashboard-html";
 
 export const REPOSITORY_URL = "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense";
+export const MARKETPLACE_URL = "https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity";
 const SITE_URL = "https://uslearn.clerindev.com";
 // English has no folder of its own.
 const SITE_LANGUAGES = ["de", "es", "fr", "ja", "ko", "pt-br", "ru", "zh-cn", "zh-tw"];

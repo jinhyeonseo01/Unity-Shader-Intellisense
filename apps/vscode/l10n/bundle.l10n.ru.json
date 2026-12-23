@@ -603,6 +603,7 @@
   "Open {0} in the web version": "Открыть {0} в веб-версии",
   "Read Unity's shader sources in the browser": "Исходники шейдеров Unity в браузере",
   "Source code, issues and discussions": "Исходный код, задачи и обсуждения",
+  "The extension's page: versions and reviews": "Страница расширения: версии и отзывы",
   "a pass for each light, ambient light and shadows": "проход на каждый источник, рассеянный свет и тени",
   "a ray for each pixel of the camera, and what one that hits nothing sees": "луч на каждый пиксель камеры и то, что видит луч без попадания",
   "a material with a closest hit shader for those rays": "материал с шейдером closest hit для этих лучей",

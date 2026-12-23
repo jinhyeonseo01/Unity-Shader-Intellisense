@@ -9,7 +9,7 @@ import { escapeHtml as h } from "./page";
 import { bytesText, USAGE_STYLE, usageHtml } from "./resource-usage";
 import type { SettingPlace } from "./settings";
 import type { StatusLine } from "./shader-status";
-import { onWeb, REPOSITORY_URL, webUrl } from "./web-links";
+import { MARKETPLACE_URL, onWeb, REPOSITORY_URL, webUrl } from "./web-links";
 
 export const PAGES = ["home", "shaders", "graph", "symbols", "settings"] as const;
 export type DashboardPage = typeof PAGES[number];
@@ -94,7 +94,9 @@ const ICONS: Record<typeof TABS[number], string> = {
 
 const OUT_ICONS = {
   web: '<circle cx="8" cy="8" r="5.8"/><path d="M2.2 8h11.6M8 2.2c4 3.6 4 8 0 11.6M8 2.2c-4 3.6-4 8 0 11.6"/>',
-  repository: '<circle cx="4.5" cy="3.8" r="1.6"/><circle cx="4.5" cy="12.2" r="1.6"/><circle cx="11.5" cy="5.4" r="1.6"/><path d="M4.5 5.4v5.2M11.5 7c0 2.6-7 1.6-7 3.6"/>',
+  // GitHub's mark, drawn on a grid of 24.
+  repository: '<g transform="scale(.6667)" stroke-width="1.95"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4M9 18c-4.51 2-5-2-7-2"/></g>',
+  marketplace: '<path d="M2.5 4.5h4.5v9H2.5zM2.5 9h9v4.5H7M9.5 2.5h4v4h-4z"/>',
 };
 
 /** Links rather than buttons: VS Code opens the address of one in the browser as it is written. */
@@ -103,7 +105,8 @@ function outHtml({ page, file }: DashboardView): string {
     `<a href="${h(url)}" title="${h(title)}"><svg viewBox="0 0 16 16" aria-hidden="true">${OUT_ICONS[icon]}</svg>${h(text)}</a>`;
   return `<span class="out">${out("web", webUrl(page, file?.id ?? null, file?.line), l10n.t("Web version"),
     page !== "symbols" && file && onWeb(file.id) ? l10n.t("Open {0} in the web version", fileName(file.id)) : l10n.t("Read Unity's shader sources in the browser"))}${
-    out("repository", REPOSITORY_URL, "GitHub", l10n.t("Source code, issues and discussions"))}</span>`;
+    out("repository", REPOSITORY_URL, "GitHub", l10n.t("Source code, issues and discussions"))}${
+    out("marketplace", MARKETPLACE_URL, "Marketplace", l10n.t("The extension's page: versions and reviews"))}</span>`;
 }
 
 export function pageTitle(page: DashboardPage): string {

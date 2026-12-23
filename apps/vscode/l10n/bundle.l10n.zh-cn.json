@@ -603,6 +603,7 @@
   "Open {0} in the web version": "在网页版中打开 {0}",
   "Read Unity's shader sources in the browser": "在浏览器中阅读 Unity 的着色器源码",
   "Source code, issues and discussions": "源代码、问题与讨论",
+  "The extension's page: versions and reviews": "扩展页面：版本与评价",
   "a pass for each light, ambient light and shadows": "每个光源一个 Pass，含环境光和阴影",
   "a ray for each pixel of the camera, and what one that hits nothing sees": "相机每个像素一条光线，以及未命中任何物体时的颜色",
   "a material with a closest hit shader for those rays": "带有供这些光线使用的 closest hit 着色器的材质",

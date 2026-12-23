@@ -5,6 +5,9 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "topbar.github.label": "GitHub",
   "topbar.github.title": "Открыть репозиторий на GitHub",
   "topbar.github.aria": "Открыть репозиторий на GitHub (внешняя ссылка)",
+  "topbar.vscode.label": "VS Code",
+  "topbar.vscode.title": "Установить расширение для VS Code",
+  "topbar.vscode.aria": "Установить расширение для VS Code (внешняя ссылка)",
 
   "workbench.code.label": "Shaders",
   "workbench.code.description": "Исходный код шейдеров Unity URP, Core и Built-in.",

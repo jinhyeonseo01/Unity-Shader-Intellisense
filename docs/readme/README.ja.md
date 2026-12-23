@@ -14,11 +14,11 @@
 
 ### 1. 拡張機能をインストール
 
-**[拡張機能(VSIX)をダウンロード →](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
+**[Visual Studio Code Marketplace からインストール →](https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity)**
 
-VS Code のコマンドパレット(`Ctrl+Shift+P`)で **拡張機能: VSIX からのインストール...** を実行し、ダウンロードしたファイルを選びます。VSCodium、Cursor などのビルドでも同じようにインストールできます。ターミナルからは `code --install-extension shader-intellisense-for-unity-1.0.0.vsix`。
+ターミナルからは `code --install-extension clerin.shader-intellisense-for-unity`。
 
-Marketplace と Open VSX にはまだありません。
+VSCodium、Cursor などのビルドでは、[最新リリース](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest)の `.vsix` ファイルをダウンロードし、コマンドパレット(`Ctrl+Shift+P`)の **拡張機能: VSIX からのインストール...** でインストールします。
 
 ### 2. Unity プロジェクトを開く
 

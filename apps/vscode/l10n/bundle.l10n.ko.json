@@ -603,6 +603,7 @@
   "Open {0} in the web version": "{0} 파일을 웹 버전에서 열기",
   "Read Unity's shader sources in the browser": "Unity 셰이더 소스를 브라우저에서 읽기",
   "Source code, issues and discussions": "소스 코드, 이슈, 토론",
+  "The extension's page: versions and reviews": "확장 페이지: 버전과 리뷰",
   "a pass for each light, ambient light and shadows": "조명마다 도는 Pass, 주변광, 그림자",
   "a ray for each pixel of the camera, and what one that hits nothing sees": "카메라 픽셀마다 쏘는 광선과 아무것도 맞지 않은 광선의 색",
   "a material with a closest hit shader for those rays": "그 광선이 맞는 closest hit 셰이더가 있는 머티리얼",

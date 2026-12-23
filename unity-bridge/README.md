@@ -1,6 +1,6 @@
 # Shader IntelliSense bridge for Unity
 
-An optional, editor-only package for the VS Code extension [Shader IntelliSense for Unity](../apps/vscode/README.md). It needs Unity 6000.7 or later.
+An optional, editor-only package for the VS Code extension [Shader IntelliSense for Unity](https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity). It needs Unity 6000.7 or later.
 
 - Double-click a shader in Unity to open it in VS Code. Scripts still open in Unity's External Script Editor.
 - **Assets > Open Shader in VS Code** opens the selected shader, or the shader of the selected material.
@@ -8,7 +8,7 @@ An optional, editor-only package for the VS Code extension [Shader IntelliSense 
 - A shader can follow the material selected in Unity, with the keywords it has now. Turn it on in the extension's sidebar.
 - Unity's built-in shaders and those of Shader Graph are completed and known by name in `Shader.Find`, `Fallback` and `UsePass`.
 - Errors of Unity's shader compiler are listed in VS Code's Problems.
-- **Preferences > Shader IntelliSense** turns opening or sending off, chooses another VS Code, copies a diagnostics report and opens this project on GitHub.
+- **Preferences > Shader IntelliSense** turns opening or sending off, chooses another VS Code, copies a diagnostics report, and opens this project on GitHub or the extension's page in the Marketplace.
 
 What it sends are files in the project's `Library/ShaderIntelliSense` folder. They are deleted when Unity quits.
 

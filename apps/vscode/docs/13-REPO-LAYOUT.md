@@ -103,7 +103,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 - **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 이 저장소가 커서 첫 설치가 느릴 수 있다. 7a의 후보 확인에서 시간을 재고, 너무 느리면 브리지만 담은 저장소나 OpenUPM을 처음부터 쓴다. 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
-- **README의 설치 안내**: 저장소 README(영어와 번역 3개)는 GitHub Release의 VSIX를 가리킨다(2026-12-23). Marketplace와 Open VSX에 올라가면 설치 링크를 그쪽으로 바꾼다.
+- **README의 설치 안내**: 저장소 README(영어와 번역 3개)는 Marketplace를 가리키고, VSCodium 같은 다른 빌드에는 최신 GitHub Release의 VSIX를 안내한다(2026-12-23). Open VSX에 올라가면 그쪽 링크로 바꾼다.
 
 ## 7. 라이선스와 배포물
 

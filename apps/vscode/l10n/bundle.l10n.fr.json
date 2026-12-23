@@ -603,6 +603,7 @@
   "Open {0} in the web version": "Ouvrir {0} dans la version web",
   "Read Unity's shader sources in the browser": "Lire les sources des shaders d'Unity dans le navigateur",
   "Source code, issues and discussions": "Code source, tickets et discussions",
+  "The extension's page: versions and reviews": "Page de l'extension : versions et avis",
   "a pass for each light, ambient light and shadows": "une passe par lumière, la lumière ambiante et les ombres",
   "a ray for each pixel of the camera, and what one that hits nothing sees": "un rayon par pixel de la caméra, et ce que voit celui qui ne touche rien",
   "a material with a closest hit shader for those rays": "un matériau avec un shader closest hit pour ces rayons",

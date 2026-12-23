@@ -7,6 +7,7 @@ namespace Clerin.ShaderIntelliSense
     internal static class BridgeSettingsPage
     {
         const string Repository = "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense";
+        const string Extension = "https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity";
 
         [SettingsProvider]
         static SettingsProvider Create() => new SettingsProvider("Preferences/Shader IntelliSense", SettingsScope.User)
@@ -29,6 +30,7 @@ namespace Clerin.ShaderIntelliSense
             {
                 if (GUILayout.Button("Copy Diagnostics Report", GUILayout.ExpandWidth(false))) EditorGUIUtility.systemCopyBuffer = DiagnosticsReport.Create();
                 if (GUILayout.Button(new GUIContent("Open on GitHub", Repository), GUILayout.ExpandWidth(false))) Application.OpenURL(Repository);
+                if (GUILayout.Button(new GUIContent("Get the VS Code Extension", Extension), GUILayout.ExpandWidth(false))) Application.OpenURL(Extension);
             }
         }
 

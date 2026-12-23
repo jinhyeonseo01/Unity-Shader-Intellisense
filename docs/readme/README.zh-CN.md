@@ -14,11 +14,11 @@
 
 ### 1. 安装扩展
 
-**[下载扩展（VSIX）→](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
+**[从 Visual Studio Code Marketplace 安装 →](https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity)**
 
-在 VS Code 的命令面板（`Ctrl+Shift+P`）中运行 **扩展: 从 VSIX 安装...**，然后选择下载的文件。VSCodium、Cursor 等其他版本的安装方法相同。在终端中：`code --install-extension shader-intellisense-for-unity-1.0.0.vsix`。
+在终端中：`code --install-extension clerin.shader-intellisense-for-unity`。
 
-Marketplace 和 Open VSX 上还没有。
+VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest)中的 `.vsix` 文件，然后在命令面板（`Ctrl+Shift+P`）中运行 **扩展: 从 VSIX 安装...**。
 
 ### 2. 打开 Unity 项目
 

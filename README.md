@@ -14,11 +14,11 @@ It knows your project's Unity version, packages, URP assets and materials, so th
 
 ### 1. Install the extension
 
-**[Download the extension (VSIX) →](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
+**[Install via the Visual Studio Code Marketplace →](https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity)**
 
-In VS Code, run **Extensions: Install from VSIX...** from the Command Palette (`Ctrl+Shift+P`) and pick the file. VSCodium, Cursor and other builds install it the same way. From a terminal: `code --install-extension shader-intellisense-for-unity-1.0.0.vsix`.
+From a terminal: `code --install-extension clerin.shader-intellisense-for-unity`.
 
-The Marketplace and Open VSX do not have it yet.
+For VSCodium, Cursor and other builds, download the `.vsix` file of the [latest release](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest) and run **Extensions: Install from VSIX...** from the Command Palette (`Ctrl+Shift+P`).
 
 ### 2. Open your Unity project
 
