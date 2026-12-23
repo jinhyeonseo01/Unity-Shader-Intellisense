@@ -7,6 +7,7 @@ export type StaticInclude = {
   line: number;
   col: number;
   literal: string;
+  angled: boolean;
   targetFileId: string | null;
   withPragmas: boolean;
 };
@@ -23,6 +24,7 @@ export function collectStaticIncludes(file: SourceFile, resolveInclude: Preproce
       line,
       col: match[0].length - literal.length,
       literal,
+      angled: delimiter === "<",
       targetFileId: resolveInclude(literal, file.fileId, delimiter === "<"),
       withPragmas: directive === "include_with_pragmas",
     });

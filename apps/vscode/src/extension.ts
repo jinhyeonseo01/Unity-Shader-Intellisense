@@ -2,35 +2,68 @@
 // for the shader files VS Code opens, and connects the editor to it. The
 // client's output channel, named after it, shows what the server logs.
 import * as path from "node:path";
-import { commands, window, workspace, type ExtensionContext, type TextDocument } from "vscode";
+import { commands, l10n, Uri, window, workspace, type ExtensionContext, type TextDocument } from "vscode";
 import { LanguageClient, State, TransportKind, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
 import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
   FILE_VIEW_NOTIFICATION,
   INDEX_STATUS_NOTIFICATION,
+  PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
   PROJECTS_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
   SERVER_STATUS_REQUEST,
+  SHADER_FILES_NOTIFICATION,
+  UNITY_CONNECTION_NOTIFICATION,
+  VARIANT_CHECK_NOTIFICATION,
   type DebugDumpParams,
   type DocumentAnalysis,
   type DocumentAnalysisParams,
   type FileViewParams,
   type IndexStatus,
+  type PreviewChange,
+  type PreviewNotification,
   type ProjectIndexParams,
   type ProjectIndexSummary,
   type SearchScope,
   type ServerStatus,
   type ServerInitialization,
+  type SetPreviewParams,
+  type ShaderTemplateId,
+  type UnityConnection,
   type UnityProject,
+  type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
-import { InactiveCode } from "./inactive-code";
+import { Dashboard } from "./dashboard";
+import { DashboardView } from "./dashboard-view";
+import { EditorKeywords } from "./editor-keywords";
+import { FileViews } from "./file-views";
+import { fileIcons } from "./file-icons";
+import { FilesView } from "./files-view";
+import { SHOW_SYMBOL, SymbolFinder } from "./find-symbol";
+import { GRAPH_SCRIPT, graphTabs } from "./graph-tabs";
+import { dimInactiveCode, dimsInactiveCode, InactiveCode } from "./inactive-code";
+import { IncludeGraphs } from "./include-graphs";
+import { IncludesView } from "./includes-view";
+import { KeywordNames } from "./keyword-names";
+import { NEW_SHADER, NewShader } from "./new-shader";
+import type { PageMessage } from "./page";
+import { PreprocessedDocuments } from "./preprocessed";
+import { Preview } from "./preview";
+import { PreviewCommands } from "./preview-commands";
+import { ContextModel } from "./shader-context";
+import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
+import { symbolTabs } from "./symbols-page";
+import { connectUnity } from "./unity-package";
+import { VariantReports } from "./variant-report";
 
 // Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
 // .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
 // and the ray tracing shaders this extension adds) and `shaderlab` (.shader).
+// Other Unity extensions, Microsoft's too, give the files a language of their
+// own: the manifest's `files.associations` go before those.
 // Plain filters, which both the client library and VS Code's API take.
 const SHADER_DOCUMENTS: { scheme: string; language: string }[] = [
   { scheme: "file", language: "hlsl" },
@@ -54,6 +87,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       provideFoldingRanges: (document, options, token, next) => shaderDocument(document) ? next(document, options, token) : undefined,
       provideSignatureHelp: (document, position, options, token, next) =>
         shaderDocument(document) ? next(document, position, options, token) : undefined,
+      provideInlayHints: (document, range, token, next) => shaderDocument(document) ? next(document, range, token) : undefined,
       provideHover: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
       provideDeclaration: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
       prepareCallHierarchy: (document, position, token, next) =>
@@ -61,39 +95,113 @@ export async function activate(context: ExtensionContext): Promise<void> {
       provideCodeActions: (document, range, options, token, next) =>
         shaderDocument(document) ? next(document, range, options, token) : undefined,
     },
-    initializationOptions: {
+    markdown: { isTrusted: { enabledCommands: ["unityShader.openPreprocessed", SHOW_SYMBOL] } },
+    // Asked at each start: a server that takes over goes on with the last preview.
+    initializationOptions: () => ({
       indexStoragePath: storage.scheme === "file" ? path.join(storage.fsPath, "project-index") : undefined,
       indexStatus: true,
       searchScope: true,
-    } satisfies ServerInitialization,
+      variantChecks: true,
+      shaderFiles: true,
+      unityConnection: true,
+      preprocessedLink: l10n.t("Show in the preprocessed output"),
+      symbolLink: l10n.t("Details"),
+      preview: preview.state,
+    } satisfies ServerInitialization),
   };
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
-  const inactiveCode = new InactiveCode(languageClient);
-  const statusItems = new StatusItems(languageClient, SHADER_DOCUMENTS);
+  const preview = new Preview(languageClient, context.workspaceState);
+  const fileViews = new FileViews();
+  const inactiveCode = new InactiveCode(languageClient, fileViews);
+  const model = new ContextModel(languageClient, SHADER_DOCUMENTS);
+  const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
+  const shaderPanel = new ShaderPanel(languageClient, model, preview, context.workspaceState);
+  const fileIcon = fileIcons(context.extensionUri);
+  const dashboardView = new DashboardView();
+  const filesView = new FilesView(languageClient, fileIcon);
+  const includeGraphs = new IncludeGraphs(languageClient, model);
+  const includesView = new IncludesView(includeGraphs, model, fileIcon);
+  const graphScript = Uri.joinPath(context.extensionUri, ...GRAPH_SCRIPT);
+  const graphs = graphTabs(includeGraphs, model, context.workspaceState, graphScript);
+  const symbols = symbolTabs(languageClient, model, context.workspaceState);
+  const dashboard = new Dashboard(languageClient, model, {
+    graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
+  });
+  const symbolFinder = new SymbolFinder(languageClient, model);
+  const newShader = new NewShader(languageClient, model);
+  const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
   context.subscriptions.push(
+    fileViews,
     inactiveCode,
+    new KeywordNames(fileViews),
+    new EditorKeywords(languageClient, fileViews, SHADER_DOCUMENTS),
+    preview,
+    model,
     statusItems,
+    dashboardView,
+    filesView,
+    shaderPanel,
+    includeGraphs,
+    includesView,
+    graphs,
+    symbols,
+    dashboard,
+    symbolFinder,
+    variantReports,
+    new PreviewCommands(languageClient, model, preview),
+    new PreprocessedDocuments(languageClient, SHADER_DOCUMENTS),
     languageClient.onDidChangeState(({ newState }) => {
-      if (newState === State.Stopped) statusItems.clearIndexes();
+      if (newState === State.Stopped) {
+        model.clear();
+        includeGraphs.clear();
+        filesView.stopped();
+        dashboard.clear();
+        variantReports.clear();
+      } else if (newState === State.Running) {
+        preview.restarted();
+        model.readProjects();
+        model.refresh();
+        filesView.started();
+      }
     }),
-    // A method has one handler: it hands each view to both.
+    // A method has one handler: it hands each view to all.
     languageClient.onNotification(FILE_VIEW_NOTIFICATION, (view: FileViewParams) => {
-      inactiveCode.show(view);
-      statusItems.viewed(view.uri, view.version);
+      fileViews.set(view);
+      model.viewed(view.uri, view.version);
     }),
-    languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => statusItems.indexed(status)),
+    languageClient.onNotification(SHADER_FILES_NOTIFICATION, () => {
+      filesView.refresh();
+      dashboard.filesChanged();
+    }),
+    languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
+    languageClient.onNotification(UNITY_CONNECTION_NOTIFICATION, (connection: UnityConnection) => model.unityConnected(connection)),
+    languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
+      model.variantChecked(check);
+      variantReports.checked(check);
+    }),
+    languageClient.onNotification(PREVIEW_NOTIFICATION, (change: PreviewNotification) => {
+      preview.notified(change);
+      model.refresh();
+    }),
     languageClient.onNotification(SEARCH_SCOPE_NOTIFICATION, (scope: SearchScope) => statusItems.searched(scope)),
+    commands.registerCommand(NEW_SHADER, (near?: unknown, template?: ShaderTemplateId) => newShader.create(near, template)),
+    commands.registerCommand("unityShader.connectUnity", () => connectUnity(context.extension.packageJSON)),
     // For a bug report: what the server knows of the active shader file, in an untitled editor.
-    commands.registerCommand("unityShader.showAnalysisState", async () => {
-      const document = window.activeTextEditor?.document;
-      if (!document) return;
-      const content = await languageClient.sendRequest<string>(DEBUG_DUMP_REQUEST, { uri: document.uri.toString() } satisfies DebugDumpParams);
+    commands.registerCommand("unityShader.showAnalysisState", async (file?: string) => {
+      const uri = file ?? window.activeTextEditor?.document.uri.toString();
+      if (!uri) return;
+      const content = await languageClient.sendRequest<string>(DEBUG_DUMP_REQUEST, { uri } satisfies DebugDumpParams);
       await window.showTextDocument(await workspace.openTextDocument({ content }));
     }),
   );
-  // Not in the command palette: the e2e tests ask through these what the server holds.
+  // Not in the command palette. The hints, actions and hovers in the editor run
+  // the first; the e2e tests ask through the others what the server holds and
+  // what is shown, and use the sidebar as its page does.
   context.subscriptions.push(
+    commands.registerCommand("unityShader.toggleInactiveCode", () => dimInactiveCode(!dimsInactiveCode())),
+    commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
+    commands.registerCommand("unityShader.showLog", () => languageClient.outputChannel.show(true)),
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
     commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),
     commands.registerCommand("unityShader.projectIndex", (projectRoot: string) =>
@@ -104,9 +212,20 @@ export async function activate(context: ExtensionContext): Promise<void> {
     ),
     commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
     commands.registerCommand("unityShader.statusItems", () => statusItems.shown()),
+    commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
+    commands.registerCommand("unityShader.sidebar", (message?: PageMessage) => {
+      if (message) shaderPanel.received(message);
+      return { dashboard: dashboardView.shown(), files: filesView.shown(), shader: shaderPanel.shown(), includes: includesView.shown() };
+    }),
+    commands.registerCommand("unityShader.dashboard", (message?: PageMessage) => {
+      if (message) dashboard.received(message);
+      return dashboard.shown();
+    }),
+    commands.registerCommand("unityShader.graphTabs", (index?: number, message?: PageMessage) => graphs.shown(index, message)),
+    commands.registerCommand("unityShader.symbolTabs", (index?: number, message?: PageMessage) => symbols.shown(index, message)),
+    commands.registerCommand("unityShader.symbolFinder", (query?: string) => symbolFinder.shown(query)),
   );
   await languageClient.start();
-  statusItems.refresh();
 }
 
 export function deactivate(): Promise<void> | undefined {

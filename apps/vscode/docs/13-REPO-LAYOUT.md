@@ -30,7 +30,7 @@
 libs/
   engine/            분석 코어(언어 서비스, 프로젝트 모델, 프로필 포함), 테스트, 생성 표, 심볼 설명, 언어 카탈로그
   language-server/   LSP 어댑터, 스케줄러, 프로젝트 문맥. VS Code 밖 에디터용으로 npm에도 낸다
-  include-graph/     그래프(6a에서 사이트에서 옮긴다)
+  include-graph/     그래프: 모델, 배치, 화면. 사이트와 확장이 함께 쓴다
 apps/
   site/              Astro 페이지, Monaco IDE, 사이트 다국어, 사이트 검사
   vscode/            VS Code 클라이언트, Webview, TextMate 문법, fixture 프로젝트, 이 계획 문서(docs/)
@@ -42,7 +42,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 라이브러리 폴더 이름은 `libs/`다. `packages/`로 하면 파일 이름의 대소문자를 가리지 않는 Windows와 macOS에서 Unity 소스 폴더 `Packages/`와 같은 폴더가 된다(12 §1 D12). 패키지 이름은 `@clerin/shader-engine`, `@clerin/shader-site`, `@clerin/shader-language-server`다.
 
-`src/scripts/reference-graph/`(그래프)는 지금 `apps/site/`에 있고, 6a에서 데이터 소스·테마·문구를 밖에서 받게 바꾸며 `libs/include-graph/`로 옮긴다.
+그래프는 6c에서 `libs/include-graph/`로 옮겼다. 데이터·테마·문구·파일 열기는 쓰는 쪽이 넘기고, 사이트 쪽 연결은 `apps/site/src/scripts/reference-graph/`에 있다.
 
 언어 카탈로그(`unity-language-catalog.json`)는 엔진의 `data/`에 있다. 사이트의 Monarch 문법과 확장의 TextMate 문법이 함께 읽는다.
 
@@ -50,9 +50,9 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 | 위치 | 역할 |
 |---|---|
-| `libs/engine/src/index/` | `unit-index.ts`의 단위별 심볼·참조와 `static-includes.ts`의 정적 include 스캔. 디스크와 스레드에 의존하지 않는다 |
+| `libs/engine/src/index/` | `unit-index.ts`의 단위별 심볼·참조와 `static-includes.ts`의 정적 include 스캔, `line-conditions.ts`의 줄별 조건과 매크로 의존 관계. 디스크와 스레드에 의존하지 않는다 |
 | `libs/language-server/src/indexing/` | `project-index.ts`의 전체·증분 색인, `index-worker.ts`의 실행과 검색, `index-cache.ts`의 저장·복구. `project-materials.ts`는 저장된 객체의 관계를 추적한다. |
-| `libs/language-server/src/project/` | 프로젝트 탐색, 파일·YAML 입력 규칙, 프로젝트별 분석과 검색 범위. `ProjectAnalyses`가 색인 예약·승인·실패 전환과 취소를 관리한다. |
+| `libs/language-server/src/project/` | 프로젝트 탐색, 파일·YAML 입력 규칙, 프로젝트별 분석과 검색 범위. `ProjectAnalyses`가 문서의 질문을 받고, `ProjectIndexing`이 색인의 예약·승인·실패 전환과 취소를, `ShaderHosts`가 헤더를 분석할 Pass를, `ShaderProfiles`와 `ShaderMaterials`가 환경과 머티리얼을 맡는다. |
 | `libs/language-server/src/features/` | 언어 기능별 요청 해석과 결과 구성. `materials.ts`가 머티리얼 조회 입력을 검증하고 프로젝트의 승인된 색인을 조회한다. |
 | `libs/language-server/src/server.ts`와 `protocol.ts` | 서버 진입점은 요청·알림을 연결한다. 공유 프로토콜에는 이름과 전송 타입을 둔다. 작업 스레드 내부 메시지는 `indexing/index-worker-messages.ts`에서 관리한다. |
 | `apps/vscode/src/` | `index-status.ts`가 편집 중인 프로젝트와 작업 공간의 표시 범위를 정하고 `status-items.ts`가 VS Code 상태 표시줄에 반영한다. |
@@ -71,7 +71,7 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ## 5. 검사
 
-- CI는 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다(12 §1 D11). 외부 PR은 머지 전에 직접 돌려 본다.
+- 검사용 CI는 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다(12 §1 D11). GitHub Actions는 확장 릴리스에만 쓴다(§6.2). 외부 PR은 머지 전에 직접 돌려 본다.
 - 개발 중에는 바뀐 경로의 시험을 먼저 돌린다. 통합 전에는 `pnpm typecheck`와 `pnpm verify`를 돌린다. `verify`에는 사이트 빌드·검사와 `verify:vscode`가 들어간다. 전처리나 Unity 실측 입력이 바뀌면 `pnpm check:oracle`, `pnpm check:environment-oracle`을 별도로 실행한다. 측정은 성능을 평가할 때 한다.
 
 | 자원 | 둘 곳 | 비고 |
@@ -95,15 +95,15 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ### 6.2 확장
 
-- **첫 공개 시점**은 4~6단계 기능과 출시 검증을 마친 뒤다. 중간 단계에서는 로컬에서 설치한 VSIX와 시험 프로젝트로 검증한다. 게시 전에는 배포 후보와 같은 커밋에서 브리지 설치, 독립 서버 실행, 확장 설치를 재현한다.
-- **이름**: 표시 이름 "Shader IntelliSense for Unity", 게시자 `clerin`, 확장 ID 예 `clerin.shader-intellisense-for-unity`(12 §1 D3). 게시 전에 Unity 상표 지침과 "IntelliSense" 사용을 확인한다(12 R10).
-- `main`에 태그 `vscode-vX.Y.Z`를 붙이고, 로컬에서 VS Code Marketplace(`@vscode/vsce`)와 Open VSX(`ovsx`, VSCodium·Cursor 등)에 같은 VSIX를 낸다(12 §1 D10, D11). `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
+- **공개**는 7단계에서 한 번이다([로드맵](11-ROADMAP.md#공개-순서)). 그 전에는 로컬에서 설치한 VSIX와 시험 프로젝트로 검증한다. 게시 전에는 배포 후보와 같은 커밋에서 확장과 브리지의 설치를 재현한다.
+- **이름**: 표시 이름 "Shader IntelliSense for Unity", 게시자 `clerin`, 확장 ID `clerin.shader-intellisense-for-unity`(12 §1 D3). 상표 검토를 마쳤다(2026-12-23, 12 R10). ID를 바꾸면 새 확장이 되어 설치 수와 평점이 이어지지 않으므로 첫 게시 뒤에는 바꾸지 않는다. Marketplace 설명과 확장 README에 두 회사와 제휴하지 않았다는 문구와 상표 고지를 넣는다.
+- `main`에 태그 `vscode-vX.Y.Z`를 붙이면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고 VS Code Marketplace(`@vscode/vsce`)에 게시한다. Open VSX(`ovsx`, VSCodium·Cursor 등)에는 그 VSIX를 받아 직접 올린다(12 §1 D10, D11). 버전 기준과 순서는 [`docs/guides/DEPLOYMENT.md`](../../../docs/guides/DEPLOYMENT.md) §8. `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
 - 확장은 esbuild로 번들한 뒤 `vsce package --no-dependencies`로 묶는다. pnpm workspace의 `node_modules`를 VSIX에 넣지 않기 위해서다. 하위 폴더의 README 상대 링크가 Marketplace에서 맞는 주소로 바뀌는지는 **확인 필요**(`vsce`의 `--baseContentUrl`).
-- 첫 공개판에서 언어 서버를 VSIX에 묶고 독립 실행 패키지도 npm에 낸다. Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 6e의 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
-- **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다(`...?path=/unity-bridge#vscode-vX.Y.Z`). 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
+- 언어 서버는 VSIX에 묶는다. 독립 실행 패키지는 확장을 공개한 뒤 npm에 낸다(12 §1 D46). Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 그 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
+- **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다. README의 주소(`...?path=/unity-bridge`)는 `main`의 최신 커밋을, 확장이 안내하는 주소(`#vscode-vX.Y.Z`)는 그 확장과 함께 나온 것을 가리킨다. 이 저장소가 커서 첫 설치가 느릴 수 있다. 7a의 후보 확인에서 시간을 재고, 너무 느리면 브리지만 담은 저장소나 OpenUPM을 처음부터 쓴다. 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다. 1.0 때 다시 본다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
-- **README의 🚧**: 저장소 README(영어와 번역 3개)는 확장이 나온 것처럼 쓰여 있다. 첫 출시 때 🚧 표시(설치 링크, 확장 ID, 최소 VS Code 버전, 스크린샷과 애니메이션, 설정·명령 이름, 확장 개발 명령, npm 패키지 이름)를 채우고, "in development" 배지를 Marketplace·Open VSX 배지로 바꾼다. 바뀐 계획이 있으면 README도 같이 고친다.
+- **README의 설치 안내**: 저장소 README(영어와 번역 3개)는 Marketplace를 가리키고, VSCodium 같은 다른 빌드에는 최신 GitHub Release의 VSIX를 안내한다(2026-12-23). Open VSX에 올라가면 그쪽 링크로 바꾼다.
 
 ## 7. 라이선스와 배포물
 

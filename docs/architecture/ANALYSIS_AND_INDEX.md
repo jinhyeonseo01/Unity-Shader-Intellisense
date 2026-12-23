@@ -45,9 +45,12 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - `UNITY_VERSION`은 프로젝트의 에디터 버전으로 계산한다. 언어 서버는 프로젝트마다 언어 서비스를 하나씩 만들 때 버전을 넘긴다. 사이트와 색인, 프로젝트 버전을 읽지 못한 경우에는 패키지를 가져온 에디터 버전을 쓴다. Pass와 단독 헤더 모두 같은 규칙을 따른다.
 - 플랫폼을 주지 않으면 `DEFAULT_UNITY_PLATFORM`(d3d12)이다. 잰 Unity 버전(6000.7)의 Windows 에디터가 새 프로젝트를 그리는 API이고(Unity 6.1부터 Direct3D 12), 그래서 Scene 뷰가 컴파일하는 갈래와 같다. 사이트의 기본 보기와 색인(`tools/build-index.mjs`의 프로필)이 이 플랫폼이다. VS Code 확장은 프로젝트마다 에디터의 API를 읽는다(`VSCODE_EXTENSION.md` §2.4).
 - `SHADER_TARGET`은 `#pragma target`에서. `INSTANCING_ON`이나 스테레오 키워드는 Unity처럼 3.5로 올린다.
-- 요청한 키워드는 그 단위가 `multi_compile*`/`shader_feature*`로 선언했을 때만 `#define`한다. 아무것도 요청하지 않은 그룹은 첫 옵션. `dynamic_branch*`는 `static const int`(합성 파일 `<unity>/DynamicBranchKeywords.hlsl`)로 넣고 `#define`하지 않는다.
+- 요청한 키워드는 그 단위가 `multi_compile*`/`shader_feature*`로 선언했을 때만 `#define`한다. 아무것도 요청하지 않은 그룹은 `_`가 있으면 꺼짐, 없으면 첫 옵션. 한 그룹에서 둘 이상 요청하면 먼저 적힌 하나만 쓴다(`effectiveKeywords`, Unity가 그린 픽셀로 확인: `pnpm oracle:material-defaults`). `dynamic_branch*`는 `static const int`(합성 파일 `<unity>/DynamicBranchKeywords.hlsl`)로 넣고 `#define`하지 않는다.
+- 선언한 키워드마다 `<키워드>_KEYWORD_DECLARED`를 넣는다. 값은 `(1 << 0)`(`KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS`)이고 `dynamic_branch*`로 선언한 키워드는 `(1 << 1)`(`KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING`)이다. 같은 키워드에 다른 지시문이 있어도 `dynamic_branch*`가 이기고, 스테이지 접미사가 있어도 모든 스테이지에 들어간다. 다른 지시문의 접미사는 그 스테이지에만 넣는다(Unity 6000.7.1f1로 잰 규칙).
 
 **호스트 브리지**(`unit/host-bridge.ts`): 헤더는 그것을 include하는 Pass 단위 안에서 분석한다. 기본 호스트는 내장 헤더의 분석용 가상 셰이더(`unit/builtin-hosts.ts`)가 먼저, 그다음 Lit의 ForwardLit, 다른 Forward Pass, 가장 작은 단위 순이다. 사용자는 분석기 패널에서 Host `.shader`와 Pass를 바꿀 수 있다([EDITOR.md](EDITOR.md) §5). 고른 셰이더 안의 후보와 자동 Pass도 코어가 정한다(`unit/package-units.ts`): `hostPasses`는 그 셰이더에서 헤더를 include하는 Pass(키워드 없이 전처리만 해서 판단, 목록 라벨은 `passListLabel`), `autoHostPass`는 그중에서 `defaultHost`와 같은 규칙으로 하나를 고른다. 그래서 색인 호스트 셰이더의 자동 Pass는 색인 문맥과 같다. 고른 Pass가 더는 헤더를 include하지 않으면 자동 Pass로 분석한다.
+
+**가정한 include**(`passSegments`의 `assumedInclude`): 헤더를 include하지 않는 Pass도 호스트로 지정할 수 있다(`AnalysisHost.assumed`). Pass 프로그램에서 `#if` 밖에 있는 마지막 include 다음 줄에 그 헤더의 `#include`가 있는 것처럼 단위를 만든다. include가 없으면 프로그램의 처음이다. 그래서 Pass가 읽는 파일의 선언은 보이고, Pass가 그 뒤에 쓴 `#define`은 적용되지 않는다. 분석 캐시의 키에 헤더가 들어가므로 셰이더 자신의 분석과 섞이지 않는다. VS Code의 언어 서버만 쓴다.
 
 **패키지 파일의 단위**(`unit/package-units.ts`): `.shader`는 자기 Pass들, 헤더는 기본 호스트의 Pass, 호스트가 없으면 파일 혼자(`.cginc`는 CGPROGRAM 머리말과 함께). 생성기와 워커와 `check:file-view`가 이 규칙을 함께 써서, 같은 프로파일이면 런타임 뷰와 색인 뷰가 같다.
 
@@ -59,7 +62,13 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 프로젝트 매크로 선언 수집도 `profile/macro-declarations.ts`의 같은 순회를 쓴다. 웹 색인 생성기는 동기로 끝까지 실행하고 서버 작업 스레드는 파일 묶음 사이에 검색 요청을 처리하거나 취소를 확인한다. 조건에서 사용한 이름은 모든 파일을 읽은 뒤 선언과 대조하므로 다른 묶음에 있는 선언도 남는다. 서버의 Pass 순회와 정적 include 수집도 파일 묶음 사이에 실행을 양보한다.
 
-비활성 줄의 완성·호버·시그니처는 조건 사슬에 나온 선언 키워드를 하나씩, 이어서 둘씩 추가해 같은 Pass의 전처리 결과를 확인한다. 이미 선택된 그룹 옵션을 지키고, 실제로 줄이 켜진 조합만 질의에 사용한다. 진단과 파일 뷰는 현재 분석 프로필을 따른다. 웹 워커에서 받은 호버와 VS Code 호버는 임시로 더한 키워드를 `+`로 표시한다.
+비활성 줄의 완성·호버·시그니처는 조건 사슬에 나온 선언 키워드와, 조건이 검사하는 매크로의 `#define`을 정하는 키워드를 하나씩, 이어서 둘씩 추가해(순서는 [VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) §4.8) 같은 Pass의 전처리 결과를 확인한다. 이미 선택된 그룹 옵션을 지키고, 실제로 줄이 켜진 조합만 질의에 사용한다. 진단과 파일 뷰는 현재 분석 프로필을 따른다. 웹 워커에서 받은 호버와 VS Code 호버는 임시로 더한 키워드를 `+`로 표시한다.
+
+`#if`·`#ifdef`·`#ifndef`·`#elif`가 검사하지만 지금 정의되지 않은 매크로의 호버는 그 `#define`과 감싼 조건을 소스 발췌로 보이고, 정의 이동은 그 `#define`으로 간다. 단위의 파일에서 먼저 찾고, 없으면 단위가 건너뛴 include가 이끄는 파일을 가까운 것부터 64개까지 읽어 찾는다. 그 include를 감싼 조건도 함께 보인다.
+
+HLSL 내장 함수와 텍스처·버퍼·`RayQuery`의 메서드를 부른 자리의 호버(`services/builtin-hover.ts`)는 맞는 오버로드의 시그니처를 보인다. `T`, `floatN` 같은 표기는 바인더가 구한 결과와 인자의 타입으로 바꾸고, 꺼진 줄처럼 타입을 모르는 곳에서는 표기를 그대로 둔다. 설명과 Microsoft 문서 주소는 `types/builtin-docs.ts`에 있다. 설명은 직접 쓴 문장이고 문서에서 옮기지 않는다. 시험이 모든 내장 함수와 메서드에 시그니처와 설명이 있는지 확인한다. 소수만 다루는 함수(`sin`, `pow`, `atan2` 등)는 정수 인자를 `float`로 바꿔 계산하므로 결과 타입도 `float`다.
+
+매크로 호버의 전개 결과(`language-service/macro-expansion.ts`)는 그 호출이 단위에 남긴 토큰을 문장마다 한 줄로 쓴 것이다. `#define`에 적힌 본문과 같으면 보이지 않는다. 다른 매크로의 인자 안에 있는 호출은 바깥 매크로의 결과에서만 보인다. 꺼진 이름의 완성(`language-service/skipped-names.ts`)은 파서가 보지 않는 갈래를 원문 토큰으로 훑어 찾는다.
 
 워크스페이스의 `.urtshader`는 Unity Core의 컴퓨트 또는 하드웨어 임포터와 같은 순서로 분석한다. 백엔드 define과 raygen include를 원본 앞뒤의 별도 소스 구간으로 보관한다. 백엔드별로 캐시와 의존성을 구분하고 원본 위치를 유지한다. 웹 워크스페이스는 컴퓨트 백엔드를 사용한다. VS Code의 `.raytrace`는 원본 그대로의 별도 DXR 프로그램이며, 두 하드웨어 형식에 같은 DXR 함수·타입 모델을 쓴다.
 
@@ -71,7 +80,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 - 원문 읽기가 끝나기 전에 편집하거나 디스크 파일이 바뀌면 이전 읽기가 새 원문을 덮어쓰지 않는다. 실패한 요청은 다음에 다시 시도한다.
 - 문서를 닫거나 편집 후 파일 뷰를 만들면 열린 문서와 캐시의 의존 경로에서 벗어난 원문을 정리한다. 매번 편집 직후에 지우면 계속 쓰는 헤더까지 다시 읽어야 한다.
 
-질의: 정의, 선언, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 분석 호스트, 단위가 읽은 파일과 찾지 못한 include와 주입 매크로(`unitFiles`). 선언(`declarations`)은 정의와 달리 그 이름의 선언을 모두 준다: 단위가 읽은 파일의 `#define` 줄 전부(프로필이 건너뛰는 갈래는 파싱하지 않으므로 글자로 찾는다)와 같은 이름·같은 소속의 함수 전부(오버로드와 프로토타입). 그 밖의 이름은 정의와 같다. 아웃라인의 SubShader·Pass 행은 블록이 끝나는 곳(`end`, 닫는 `}` 바로 뒤)을 함께 줘서 편집기가 선언을 그 블록 아래로 중첩할 수 있다. 색인의 `structure` 행에는 넣지 않는다.
+질의: 정의, 선언, 참조(답한 단위가 읽은 파일 목록과 함께), hover, 시그니처 도움말, 자동 완성, 아웃라인, 파일 뷰(문서는 진단 포함), 키워드 문맥, 파일의 조건이 검사하는 키워드 아닌 이름(`conditionNames`), 분석 호스트, 단위가 읽은 파일과 찾지 못한 include와 주입 매크로(`unitFiles`). 선언(`declarations`)은 정의와 달리 그 이름의 선언을 모두 준다: 단위가 읽은 파일의 `#define` 줄 전부(프로필이 건너뛰는 갈래는 파싱하지 않으므로 글자로 찾는다)와 같은 이름·같은 소속의 함수 전부(오버로드와 프로토타입). 그 밖의 이름은 정의와 같다. 아웃라인의 SubShader·Pass 행은 블록이 끝나는 곳(`end`, 닫는 `}` 바로 뒤)을 함께 줘서 편집기가 선언을 그 블록 아래로 중첩할 수 있다. 색인의 `structure` 행에는 넣지 않는다.
 
 **이름의 위치**(`services/services.ts` `nameLocation`): 매크로가 만든 선언에는 위치가 둘이다. 이름이 쓰인 곳(매크로 본문이나 인자에 쓴 철자)과 선언이 파일에 놓인 곳(매크로를 펼친 곳, 바인더 `location`)이다. 이름을 가리키는 답(정의, 선언, 참조, hover의 위치, 오버로드 후보 진단의 관련 위치)은 이름이 쓰인 곳이다. 커서가 이름을 찾는 곳, 강조가 칠하는 곳과 같다. 그래서 `TEMPLATE_SWAP` 본문의 매개변수는 본문 안의 선언으로, `UNITY_VERTEX_INPUT_INSTANCE_ID`가 만든 `instanceID`는 매크로 본문으로 간다. 펼친 곳에는 그 이름이 쓰여 있지 않을 수 있다. 철자가 단위의 파일 밖(주입 매크로의 값)이면 펼친 곳이다. 구조를 말하는 답(아웃라인, 심볼 ID, 진단 위치, 스코프, 선언 위 주석)은 펼친 곳이다. 색인은 심볼 행에 이름 위치를 함께 싣는다(§4).
 
@@ -83,7 +92,21 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 블록별 명령 메타데이터와 대조한다. 예를 들어 `Stencil` 블록의 `Pass`는 첫 인자에 속성 참조를 받는다. `Blend`는 선택적 렌더 타깃 번호와 쉼표를 구분해 블렌드 계수가 올 자리를 찾는다. 그 위치에서 `[`를 입력하면 현재 파일의 `Properties` 이름을 제안하고 대괄호 안의 이름만 교체한다.
 
-**진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
+**전처리 결과**(`language-service/preprocessed.ts`): 한 줄을 컴파일하는 프로그램의 토큰을 원문의 줄과 들여쓰기에 맞춰 글로 쓴다. 지시문·주석·꺼진 코드는 없고 매크로는 전개돼 있다. 같은 파일에서 8줄까지의 빈 자리는 빈 줄로, 그보다 멀거나 파일이 바뀌면 `#line`으로 적는다. 붙으면 다른 토큰이 되는 자리에는 공백을 넣는다. 줄마다 나온 원문 자리(매크로는 부른 줄)를 함께 돌려주고, 원문의 줄마다 처음 나온 결과 줄을 알려 준다. 여러 줄에 걸친 매크로 호출의 인자는 부른 줄의 결과로, `#define` 줄은 처음 쓰인 자리로 간다.
+
+**진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_CSHARP_HABIT`·`HLSL_ENTRY_NOT_FOUND`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_UNUSED_LOCAL`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 타입 이름(편집 거리 2 이하, 3개까지), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다.
+
+- `HLSL_ENTRY_NOT_FOUND`: `#pragma vertex X`나 `#pragma kernel X`가 적은 함수가 그 프로그램에 없다. 확실할 때만 낸다. 찾지 못한 include가 있거나, X가 꺼진 분기나 매크로 본문처럼 이 프로그램이 읽은 파일 어딘가에 적혀 있으면 내지 않는다. 다른 Pass의 줄에만 있으면 낸다. 헤더에 적힌 진입 pragma는 보지 않는다. 비슷한 이름의 함수가 있으면 고치는 편집을 준다.
+- `HLSL_UNUSED_LOCAL`(`unused-locals.ts`): 선언한 뒤 읽지도 쓰지도 않는 지역 변수. 파일을 보여 주는 모든 단위에서 쓰지 않을 때만 낸다. 그 함수의 꺼진 분기, 버려진 매크로 인자, 함수가 쓰는 매크로의 본문에 같은 이름이 있거나 함수에 파스 오류가 있으면 내지 않는다. 매개변수와 값만 쓰고 읽지 않는 변수는 보지 않는다. 저장할 때 다른 키워드로 하는 검사에는 없다.
+
+**Properties와 HLSL**(`shaderlab/material-properties.ts`, `language-service/shader-properties.ts`): 속성과 같은 이름의 전역 변수(`static`·`groupshared` 제외)를 짝으로 본다. 규칙은 Unity 6000.7.1f1, URP 17.7.0, D3D11에서 잰 결과다(`libs/engine/tests/shader-properties.unity.json`).
+
+- 이동: Properties의 이름 → 모든 Pass의 HLSL 선언, HLSL 선언 → Properties, `Cull [_Cull]` 같은 참조 → Properties. HLSL에서 쓴 자리는 HLSL 선언으로 간다. 호버는 반대편 선언을 함께 준다(`linked`).
+- `SL_PROPERTY_TYPE`(warning): 변수가 속성 값을 받지 못한다. Float·Range·Int·Integer는 스칼라만, Color·Vector는 벡터만 받고 나머지는 0을 읽는다. 성분 수와 int·half 차이는 상관없다. 텍스처의 종류가 다르거나 숫자 속성을 텍스처로 읽으면 회색이 나온다.
+- `SL_MISSING_ST`(error): 텍스처 속성의 `_X_ST`를 쓰는데 선언이 없다. Unity도 오류로 끝난다.
+- `SL_SRP_BATCHER`(info): SRP Batcher가 그리지 못한다. 렌더 파이프라인 패키지를 include하는 Pass만 본다. 진입 함수에서 닿는 코드가 읽는 이름만 따진다: `UnityPerMaterial` 밖의 머티리얼 값, 버퍼 안에 있지만 Properties에 없는 이름, 같은 SubShader의 Pass마다 크기(16바이트 단위)나 자리가 다른 버퍼. 멤버의 순서만 다르거나 half와 float가 섞인 것은 Unity도 받아들인다. 그림은 그대로이고 묶어 그리기만 안 되므로 심각도는 정보다.
+- `SL_TOGGLE_KEYWORD`(warning): `[Toggle]`·`[KeywordEnum]`이 켜는 키워드를 어느 Pass도 선언하지 않는다. HLSL이나 렌더 상태가 그 숫자를 읽으면, `UsePass`가 있거나 include를 다 찾지 못했으면 말하지 않는다.
+- 보지 않는 것: 지금 키워드로 꺼진 코드의 버퍼 멤버(저장할 때의 변형 검사는 `.shader`의 Pass 하나씩이라 Pass 사이 비교가 없다), `UsePass`로 빌린 Pass의 버퍼.
 
 ## 3. 키워드 프로파일
 
@@ -107,7 +130,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 |---|---|
 | `manifest.json` | 패키지·에디터 버전, 파일 목록(`fileId`, `key`, `language`, `lineCount`, `sha1`, 분석 문맥), 정적 include 그래프 `[from 파일 번호, 줄, 대상 fileId, 리터럴, 열, withPragmas]`, 프로파일 목록 `{bit, id, keywords}`, xref 조각 수 |
 | `sources/<key>.txt` | 원문(편집기 표시용). `key` = fileId의 FNV-1a 32비트 해시 둘을 이은 16진수 16자리(`index-client/chunk.ts` `unitKey`, 매니페스트에도 있다). fileId 전체를 이름에 담으면 긴 패키지 경로가 Windows 경로 한도(260자)를 넘는다. 생성기는 두 파일이 같은 key를 가지면 멈춘다 |
-| `units/<key>.json` | 파일별: 분석 문맥, 선언 심볼(함수는 매개변수마다 `[이름까지 쓴 레이블, 타입 시작, 타입 길이]`. hover·검색·심볼 페이지의 제목과 그 안의 타입 위치는 `services/symbol-title.ts` `symbolTitle` 하나가 만든다), `refs`, occurrence, 매크로 occurrence, 비활성 줄 `inactive`, 버려진 매크로 인자 `inactiveSpans`, `.shader`의 SubShader·Pass `structure`(`[symbolId, 종류, 이름, 줄, 열, 길이, LightMode]`) |
+| `units/<key>.json` | 파일별: 분석 문맥, 선언 심볼(함수는 매개변수마다 `[이름까지 쓴 레이블, 타입 시작, 타입 길이]`. hover·검색·심볼 페이지의 제목과 그 안의 타입 위치는 `services/symbol-title.ts` `symbolTitle` 하나가 만든다), `refs`, occurrence, 매크로 occurrence, 선언을 모르는 꺼진 매크로 이름 `unknownMacros`(`[줄, 열, 길이, 프로파일 마스크?]`), 비활성 줄 `inactive`, 버려진 매크로 인자 `inactiveSpans`, `.shader`의 SubShader·Pass `structure`(`[symbolId, 종류, 이름, 줄, 열, 길이, LightMode]`) |
 | `xref/<nn>.json` | 역색인 `symbolId → [파일 번호, 줄, 열, 역할, 마스크?][]`. 32조각, 조각 = FNV-1a(symbolId) % 32 |
 | `search.json` | 심볼 검색 행 `[이름, 종류, 파일 번호, 줄, 열, 설명]`(지역 심볼 제외) |
 | `keywords.json` | 선언된 키워드 `[이름, 지시문들, 셰이더 수, 배타 키워드들]` |
@@ -132,7 +155,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 | `pnpm check:unity-defines` | 주입 define 표 |
 | `pnpm check:index` | 생성된 색인의 형식과 불변식 |
 | `pnpm check:file-view --profiles` | 색인 뷰와 런타임 뷰가 같은지(프로파일마다) |
-| `pnpm test:core` | 코어 단위·골든 테스트. ShaderLab 오라클(`tools/checks/oracle/shaderlab/oracle.json`)과 파서 대조도 여기 있다: 패키지 `.shader` 93개와 `probes/`의 셰이더마다 Shader 이름, Properties(타입, flag·attribute, 기본값, 범위), SubShader 태그·LOD, Pass 이름·`LightMode`. Unity는 Fallback 사슬의 SubShader를 자기 것 뒤에 붙여 세고, 태그 값은 대소문자를 가리지 않는 이름이라 처음 본 철자로 돌려준다 |
+| `pnpm test:core` | 코어 단위·골든 테스트. ShaderLab 오라클(`tools/checks/oracle/shaderlab/oracle.json`)과 파서 대조도 여기 있다: 패키지 `.shader` 93개와 `probes/`의 셰이더마다 Shader 이름, Properties(타입, flag·attribute, 기본값, 범위), SubShader 태그·LOD, Pass 이름·`LightMode`. Unity는 Fallback 사슬의 SubShader를 자기 것 뒤에 붙여 세고, 태그 값은 대소문자를 가리지 않는 이름이라 처음 본 철자로 돌려준다. Properties와 HLSL의 진단도 Unity가 그린 색과 SRP Batcher 판정에 대조한다(`shader-properties.unity.json`) |
 
 색인 생성기도 검사다. 패키지 Pass 단위는 Unity가 컴파일하는 코드라서, 거기의 파스 오류와 `HLSL_*` error 진단은 분석기의 빈틈이고 생성이 실패한다. 혼자 분석하는 헤더는 이름을 정의하는 include가 없을 수 있어 파스 오류를 경고로만 센다(`--parse-errors`가 자리를 나열한다).
 

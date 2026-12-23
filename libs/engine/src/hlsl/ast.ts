@@ -2,6 +2,8 @@
 // (`first`..`last`, inclusive), so every node maps back to spelling and
 // expansion locations through the tokens.
 
+import type { Message } from "../text/message";
+
 export type Span = { first: number; last: number };
 
 export type TypeRef = Span & {
@@ -71,7 +73,7 @@ export type Expr =
   | (Span & { kind: "Error" });
 
 // `code`: set for an error that has its own diagnostic (a C# habit such as `new float3(...)`).
-export type ParseError = { token: number; message: string; code?: "csharpNew" };
+export type ParseError = { token: number; message: Message; code?: "csharpNew" };
 
 export type SemanticSite = { colon: number; role: "field" | "parameter" | "return"; owner?: string };
 export type TranslationUnitAst = {

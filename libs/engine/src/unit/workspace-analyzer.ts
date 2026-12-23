@@ -8,15 +8,16 @@
 
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { SourceFile } from "../text/source-file";
-import { preprocessSteps, PreprocessPrefixCache, type PreprocessResult } from "../preprocess/preprocessor";
+import { preprocessSteps, PreprocessPrefixCache, type LineRange, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
-import { DEFAULT_UNITY_PLATFORM, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
-  standaloneInput, type UnityPlatformId } from "./unity-pass-unit";
+import { DEFAULT_UNITY_PLATFORM, passStage, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
+  standaloneInput, type UnityPlatformId, type UnityStage } from "./unity-pass-unit";
 import { finishCooperatively, finishSteps } from "./analysis-steps";
 import { UnitServices } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
 import { unifiedRayTracingBackend, unifiedRayTracingSegments } from "./unified-ray-tracing";
+import type { CacheUsage } from "./analysis-cache";
 
 export type WorkspaceAnalyzerOptions = {
   fetchSource: (fileId: string) => Promise<string | null>; // package and workspace sources
@@ -36,7 +37,10 @@ export type WorkspaceAnalyzerOptions = {
   declarations?: () => MacroDeclarationTable | null;
 };
 
-type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; dependencies?: Set<string>; cancelled?: () => boolean };
+type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; assumedInclude?: string; dependencies?: Set<string>; cancelled?: () => boolean };
+
+/** The files of a unit, each with the line of the unit's own file whose include first leads to it; null for that file and what Unity includes. */
+export type UnitFileLines = Map<string, number | null>;
 
 export class WorkspaceAnalyzer {
   private readonly options: WorkspaceAnalyzerOptions;
@@ -48,6 +52,14 @@ export class WorkspaceAnalyzer {
   constructor(options: WorkspaceAnalyzerOptions) {
     this.options = options;
     this.prefixes = new PreprocessPrefixCache(options.prefixBytes);
+  }
+
+  prefixUsage(): CacheUsage {
+    return this.prefixes.usage();
+  }
+
+  clearPrefixes(): void {
+    this.prefixes.clear();
   }
 
   setDocument(fileId: string, text: string): void {
@@ -111,6 +123,7 @@ export class WorkspaceAnalyzer {
    * constructor's). In a .shader pass a keyword is defined only when the pass
    * declares it (Unity rules); a standalone .hlsl gets each as `#define K 1`.
    * `options.pass`: analyze this pass of a .shader instead of the cursor's.
+   * `options.assumedInclude`: a header to read as if that pass included it.
    */
   async analyze(
     fileId: string,
@@ -128,9 +141,25 @@ export class WorkspaceAnalyzer {
   }
 
   /** Files of a unit, preprocessed only (no parse or binding): which headers a pass includes. */
-  async unitFiles(fileId: string, options: AnalysisOptions = {}): Promise<string[] | null> {
+  async unitFiles(fileId: string, options: AnalysisOptions = {}): Promise<UnitFileLines | null> {
     const run = await this.preprocessUnit(fileId, 1, options);
-    return run ? [...run.result.files.keys()] : null;
+    if (!run) return null;
+    const files: UnitFileLines = new Map([...run.result.files.keys()].map((id) => [id, null]));
+    // An include comes before those of the file it reads.
+    for (const { fromFileId, line, targetFileId } of run.result.includes) {
+      if (targetFileId === null || targetFileId === fileId || files.get(targetFileId) !== null) continue;
+      files.set(targetFileId, fromFileId === fileId ? line : files.get(fromFileId) ?? null);
+    }
+    return files;
+  }
+
+  /**
+   * The lines of `target` the unit skips, preprocessed only: what a set of
+   * keywords turns on. Null when the unit does not read that text of it.
+   */
+  async inactiveLines(fileId: string, target: SourceFile, options: AnalysisOptions = {}): Promise<readonly LineRange[] | null> {
+    const result = (await this.preprocessUnit(fileId, 1, options))?.result;
+    return result?.files.get(target.fileId) === target ? result.inactiveRanges.get(target.fileId) ?? [] : null;
   }
 
   private async preprocessUnit(
@@ -180,41 +209,42 @@ export class WorkspaceAnalyzer {
       const extension = fileId.slice(fileId.lastIndexOf(".") + 1).toLowerCase();
       if (extension === "shader") {
         const structure = parseShaderLab(file);
-        let target: { sub: number; pass: number; name: string | null } | null = null;
+        let target: { sub: number; pass: number; name: string | null; stage: UnityStage } | null = null;
         for (const sub of structure.subShaders) {
           for (const pass of sub.passes) {
             if (!pass.program) continue;
-            target ??= { sub: sub.index, pass: pass.index, name: pass.name };
+            const found = { sub: sub.index, pass: pass.index, name: pass.name, stage: passStage(file, pass.program) };
+            target ??= found;
             const wanted = options.pass
               ? options.pass.subShader === sub.index && options.pass.pass === pass.index
               : cursorLine >= pass.program.startLine && cursorLine <= pass.program.endLine;
-            if (wanted) target = { sub: sub.index, pass: pass.index, name: pass.name };
+            if (wanted) target = found;
           }
         }
         if (!target) return null;
-        const { platform, settings, keywords } = profileOf(target.name);
+        const { platform, settings, keywords, defines } = profileOf(target.name);
         const unit = await run(preprocessUnityPassSteps({
           editorVersion: this.options.editorVersion,
-          file, structure, subShaderIndex: target.sub, passIndex: target.pass, platform, stage: "fragment",
-          keywords, settings, resolveInclude, loadFile: this.load, incremental,
+          file, structure, subShaderIndex: target.sub, passIndex: target.pass, assumedInclude: options.assumedInclude, platform, stage: target.stage,
+          keywords, settings, extraDefines: defines, resolveInclude, loadFile: this.load, incremental,
         }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
       }
-      const { platform, settings, keywords } = profileOf(null);
+      const { platform, settings, keywords, defines } = profileOf(null);
       if (extension === "raytrace" || extension === "urtshader") {
         const native = extension === "raytrace";
         const backend = unifiedRayTracingBackend(tokens);
         const unit = await run(preprocessUnityProgramSteps({
           segments: native ? [{ file }] : unifiedRayTracingSegments(file, backend),
           minimumTarget: 50, stage: native || backend === "hardware" ? "raytracing" : "compute",
-          extraDefines: native ? { SHADER_STAGE_RAYTRACING: "1" } : undefined,
+          extraDefines: { ...(native ? { SHADER_STAGE_RAYTRACING: "1" } : {}), ...defines },
           editorVersion: this.options.editorVersion,
           platform, settings, keywords, resolveInclude, loadFile: this.load, incremental,
         }, !!yieldAnalysis));
         return unit ? { result: unit.result, passName: null, pass: null } : null;
       }
       const result = await run(preprocessSteps(standaloneInput({
-        file, platform, settings, editorVersion: this.options.editorVersion, keywords,
+        file, platform, settings, editorVersion: this.options.editorVersion, keywords, defines,
         resolveInclude, loadFile: this.load, incremental,
       }), !!yieldAnalysis));
       return result ? { result, passName: null, pass: null } : null;

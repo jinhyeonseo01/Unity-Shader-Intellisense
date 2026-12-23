@@ -1,0 +1,13 @@
+{
+  "name": "com.clerin.shader-intellisense",
+  "version": "1.0.1",
+  "displayName": "Shader IntelliSense",
+  "description": "Opens shaders from Unity in VS Code and gives the Shader IntelliSense for Unity extension what only the running editor knows.",
+  "unity": "6000.7",
+  "documentationUrl": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/tree/main/unity-bridge",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "clerin",
+    "url": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense"
+  }
+}

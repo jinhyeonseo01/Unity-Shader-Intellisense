@@ -15,7 +15,7 @@
 
 ## 2. Files 패널 `ui/files-panel.ts`
 
-- 패키지 → 폴더 → 파일 트리. 패키지 루트(`Packages/<패키지>`, `<BUILTIN>`)가 맨 위 폴더이고, 순서는 URP → URP 설정 → CORE → BUILTIN(`apps/site/src/lib/package-order.mjs`).
+- 패키지 → 폴더 → 파일 트리. 패키지 루트(`Packages/<패키지>`, `<BUILTIN>`)가 맨 위 폴더이고, 순서는 URP → URP 설정 → CORE → BUILTIN(`libs/engine/src/index/package-order.ts`).
 - 필터 칩(패키지, 파일 종류), 검색어를 치면 순위를 매긴 평평한 결과 목록(이름 같음 > 이름 시작 > 이름 포함 > 경로 포함). 지금 파일을 트리에서 보여 준다.
 - 파일 우클릭(`viewer/context-menu.ts`): 열기(Graph 페이지 밖에서), 그래프에서 보기, 상대 경로 복사. 폴더 우클릭: 상대 경로 복사, 모두 접기, 이 폴더 모두 펼치기.
 - 펼친 폴더와 필터는 브라우저 세션 동안 저장된다(`shader-ide.files.*`).
@@ -28,7 +28,7 @@
 **탐색기**(`ui/virtual-workspace-panel.ts`, 동작은 `bootstrap/workspace-runtime-*.ts`):
 
 - 루트 줄은 지금 워크스페이스 이름과 전환 버튼(만들기·이름 바꾸기·삭제 메뉴). 트리 밖에 있어 `role=tree` 안에는 treeitem만 있다.
-- 새 파일·새 폴더·이름 바꾸기는 트리 안에서 바로 입력한다(모달 없음). 새 파일은 템플릿에서 고를 수 있다(`workspace/file-templates.ts`: URP Unlit, Lit(PBR), 둘의 Pass 분리 판, Simple Lit, 풀스크린 블릿, UGUI 이미지, 파티클, Shader Graph 사용자 함수, include 헤더, compute, Unified RT, `.hlsli`, `.cginc`, 빈 파일). 빈 워크스페이스 안내의 **New Template** 버튼도 같은 목록(`getWorkspaceTemplateActions`)을 버튼 아래에 열고 루트에 만든다.
+- 새 파일·새 폴더·이름 바꾸기는 트리 안에서 바로 입력한다(모달 없음). 새 파일은 템플릿에서 고를 수 있다(엔진의 `shaderlab/file-templates.ts`. 확장의 "새 셰이더"도 URP 템플릿에 쓴다: URP Unlit, Lit(PBR), 둘의 Pass 분리 판, Simple Lit, 풀스크린 블릿, UGUI 이미지, 파티클, Shader Graph 사용자 함수, include 헤더, compute, Unified RT, `.hlsli`, `.cginc`, 빈 파일). 빈 워크스페이스 안내의 **New Template** 버튼도 같은 목록(`getWorkspaceTemplateActions`)을 버튼 아래에 열고 루트에 만든다.
 - 템플릿은 파일 여러 개를 만들 수 있다(`buildWorkspaceTemplateFiles`, 첫 파일이 이름을 받은 파일). Pass 분리 판은 `.shader`와 그것이 이름으로 include하는 `<이름>Input.hlsl`·`<이름>ForwardPass.hlsl`·`<이름>GBufferPass.hlsl`(Lit은 `<이름>PassCommon.hlsl`도)을 옆에 만든다. `createVirtualFileGroup`은 묶음 전체가 비는 이름을 찾아(`_1`, `_2`, …) 한꺼번에 만들므로 include가 깨지지 않는다. 한 파일 판과 분리 판은 같은 코드 조각에서 만든다.
 - URP 템플릿은 그 URP 버전의 API만 쓴다. `pnpm oracle:templates`가 설치한 Unity로 모든 템플릿을 컴파일하고, `*.deprecated.hlsl`을 빼고 컴파일해 지원 중단된 함수를 잡는다(`docs/guides/UNITY_PACKAGE_UPDATE.md` 3.6).
 - 여러 개 선택, 끌어 놓기로 옮기기(Ctrl/Alt면 복사), 바깥에서 파일·폴더 끌어 오기, 탭 줄이나 편집기로 끌어 열기(`workspace/dropped-files.ts`).

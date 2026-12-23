@@ -8,7 +8,7 @@ import {
   buildWorkspaceTemplateFiles,
   listWorkspaceFileTemplates,
   type WorkspaceFileTemplateId,
-} from "../../../apps/site/src/scripts/shader-ide/workspace/file-templates";
+} from "../../../libs/engine/src/shaderlab/file-templates";
 
 // The source of the file a template makes under the given name.
 function templateSource(fileName: string, templateId?: WorkspaceFileTemplateId): string {

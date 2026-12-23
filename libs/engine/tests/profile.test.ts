@@ -51,6 +51,7 @@ test("Lit ForwardLit pass: real keyword groups from the URP package", () => {
   for (const keyword of ["_NORMALMAP", "_MAIN_LIGHT_SHADOWS", "_ADDITIONAL_LIGHTS", "LIGHTMAP_ON", "_CLUSTER_LIGHT_LOOP", "FOG_LINEAR"]) {
     assert.ok(all.has(keyword), `missing keyword ${keyword}`);
   }
+  assert.ok(groups.find((g) => g.options.includes("_MAIN_LIGHT_SHADOWS"))!.options.includes("_MAIN_LIGHT_SHADOWS_CASCADE")); // one choice
   const normalmap = groups.find((g) => g.options.includes("_NORMALMAP"))!;
   assert.equal(normalmap.kind, "shader_feature");
   assert.deepEqual(normalmap.options, ["_", "_NORMALMAP"]); // shader_feature: implicit off

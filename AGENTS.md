@@ -4,23 +4,25 @@ Instructions for AI coding assistants (and the people using them) working on thi
 
 ## What this project is
 
-Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine. The Unity Shader Web IDE (https://uslearn.clerindev.com) shows Unity's URP, Core and Built-in shader sources in a browser IDE: go to definition, hover, keyword-dependent dimming of `#if` blocks, an include graph, a symbol index and editable in-browser workspaces. It is a static Astro site with a Monaco editor; the analysis runs in a Web Worker and, ahead of time, in a Node index generator. Both use the same analyzer. The VS Code extension, Shader IntelliSense for Unity, runs that analyzer in a language server. It is being built from the plan in `apps/vscode/docs/`: the client in `apps/vscode/`, the server in `libs/language-server/`. It supports Unity 6000.7 and later, the versions from when it was started; add no code or data for older Unity versions. It is not released yet. The README describes it as released, with 🚧 where its release fills in links, IDs and versions.
+Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine. The Unity Shader Web IDE (https://uslearn.clerindev.com) shows Unity's URP, Core and Built-in shader sources in a browser IDE: go to definition, hover, keyword-dependent dimming of `#if` blocks, an include graph, a symbol index and editable in-browser workspaces. It is a static Astro site with a Monaco editor; the analysis runs in a Web Worker and, ahead of time, in a Node index generator. Both use the same analyzer. The VS Code extension, Shader IntelliSense for Unity, runs that analyzer in a language server. It is being built from the plan in `apps/vscode/docs/`: the client in `apps/vscode/`, the server in `libs/language-server/`. It supports Unity 6000.7 and later, the versions from when it was started; add no code or data for older Unity versions. It is released on GitHub and the VS Code Marketplace (`docs/guides/DEPLOYMENT.md` §8); Open VSX does not have it yet. The README introduces the extension first and the web version second.
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
 | `libs/engine/` | The analysis engine (`@clerin/shader-engine`), plain TypeScript with no DOM and no Node APIs, in `src/`: lexer → preprocessor (macro expansion, Unity pass rules, injected defines) → parser → binder and types → services (definition, hover, semantic tokens, file view) |
-| `libs/engine/tests/`, `libs/engine/data/` | Analyzer tests (`node --test`); reviewed symbol descriptions |
+| `libs/engine/tests/`, `libs/engine/data/` | Analyzer tests (`node --test`); reviewed symbol descriptions, the files of the start page |
 | `apps/site/` | The site (`@clerin/shader-site`): Astro config, `public/`, site state tests in `tests/` |
 | `apps/site/src/scripts/shader-ide/` | The IDE: `bootstrap/` controllers, `ui/` DOM, `state/` state and storage, `worker/` analysis worker, `language/` Monarch grammar, `docs/` in-app help (`content/<locale>/*.md`) |
-| `apps/site/src/scripts/reference-graph/` | The include graph page |
+| `libs/include-graph/` | The include graph (`@clerin/shader-include-graph`): model, layouts and view, which the site and the VS Code extension draw with |
+| `apps/site/src/scripts/reference-graph/` | The site's include graph page |
 | `apps/site/src/i18n/<locale>/` | UI text (`ui.ts`) and build-time text (`site.ts`) for 10 locales; English (`en`) is the source |
 | `apps/site/src/pages/`, `components/`, `layouts/` | Astro pages: the IDE pages and the static entry pages per shader file and symbol |
 | `tools/` | Index generator (`build-index.mjs`), checks (`tools/checks/`), Unity oracle tools, readers of `Packages/` on disk (`tools/_lib/`) |
 | `docs/architecture/` | How the code works now (Korean). Start at `OVERVIEW.md` |
 | `libs/language-server/` | The language server (`@clerin/shader-language-server`): LSP over the engine, a Node process that the VS Code extension or another editor starts |
 | `apps/vscode/` | The VS Code extension: the client in `src/`, e2e tests in `tests/e2e/`, small Unity projects for them in `fixtures/`. Its own rules: `apps/vscode/AGENTS.md` |
+| `unity-bridge/` | The Unity package (C#, editor only) that opens shaders in VS Code and tells the extension what only the running editor knows; its checks run Unity from `tools/unity-bridge/` |
 | `apps/vscode/docs/` | Development plan for the VS Code extension (Korean) |
 | `Packages/` | Unity's shader sources, **third-party, never edit** |
 | `apps/site/public/generated/`, `release/index-v6/`, `dist/`, `apps/vscode/dist/` | **Generated, never edit by hand** |
@@ -37,12 +39,14 @@ pnpm test:server            # language server tests
 pnpm check:i18n             # translations complete
 pnpm build                  # static build
 pnpm verify:vscode          # VS Code extension: server tests, bundle, grammar check, VSIX, e2e tests in VS Code
+pnpm verify:vscode dashboard  # only build, pack and the named e2e test files (tests/e2e/dashboard.test.ts)
+pnpm check:unity-bridge     # the Unity package, in a temporary project (needs --unity <path to Unity.exe>)
 pnpm verify                 # everything, about 3 minutes
 ```
 
 Node.js 22.18+ or 24.12+, pnpm 11. Run commands from the repository root, a pnpm workspace (`apps/*`, `libs/*`). The first `pnpm dev` or `pnpm build` generates the shader index from `Packages/`, which takes a few minutes.
 
-The site imports the engine by package name (`@clerin/shader-engine/<module>`), and only the modules listed in `exports` of `libs/engine/package.json`. The engine imports nothing from the site. The VS Code extension imports only the language server's `protocol` module; the server is bundled into its own file that the extension starts.
+The site imports the engine by package name (`@clerin/shader-engine/<module>`), and only the modules listed in `exports` of `libs/engine/package.json`. The engine imports nothing from the site. The include graph imports only the engine. The VS Code extension imports only the language server's `protocol` module and the include graph; the server is bundled into its own file that the extension starts.
 
 ## Rules for a change
 
@@ -64,6 +68,7 @@ The site imports the engine by package name (`@clerin/shader-engine/<module>`), 
 - `pnpm test:core` passes when `libs/engine/` or the index generator changed; `pnpm test:site` when the site's state code changed.
 - `pnpm check:i18n` passes when UI text changed.
 - `pnpm verify:vscode` passes when `apps/vscode/` or `libs/language-server/` changed.
+- `pnpm check:unity-bridge` passes when `unity-bridge/` changed.
 - `pnpm build` passes when pages, styles or the site changed; `pnpm verify` is the full set.
 - The diff contains only the change the issue asked for.
 

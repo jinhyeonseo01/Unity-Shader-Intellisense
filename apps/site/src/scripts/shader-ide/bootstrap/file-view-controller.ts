@@ -1,3 +1,4 @@
+import { formatMessage } from "@clerin/shader-engine/text/message";
 import { isPackageFileId } from "@clerin/shader-engine/preprocess/include-resolver";
 import { encodeSemanticTokens } from "@clerin/shader-engine/services/semantic-tokens";
 import { inactiveRegionTokens, kindsOfResolvedNames } from "@clerin/shader-engine/services/file-view";
@@ -210,10 +211,10 @@ export function applyDiagnosticMarkers(state: RuntimeState, fileId: string): voi
   if (!applied || !isCurrentFileView(state, fileId, applied)) return;
   const severityOf = (s: string) => (s === "error" ? state.monaco.MarkerSeverity.Error : s === "warning" ? state.monaco.MarkerSeverity.Warning : state.monaco.MarkerSeverity.Info);
   state.monaco.editor.setModelMarkers(model, "shader-ide", applied.diagnostics.map((d) => ({
-    severity: severityOf(d.severity), code: d.code, message: d.message,
+    severity: severityOf(d.severity), code: d.code, message: formatMessage(d.message),
     startLineNumber: d.line, startColumn: d.col, endLineNumber: d.endLine, endColumn: d.endCol,
     relatedInformation: d.related?.map((r) => ({
-      resource: toModelUri(state.monaco, r.fileId), message: r.message,
+      resource: toModelUri(state.monaco, r.fileId), message: formatMessage(r.message),
       startLineNumber: r.line, startColumn: r.col, endLineNumber: r.endLine, endColumn: r.endCol,
     })),
   })));

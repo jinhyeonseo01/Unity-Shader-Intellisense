@@ -17,12 +17,11 @@ const playerSettings = (lists: [target: string, apis: string, automatic: 0 | 1][
   ]),
   "  m_BuildTargetVRSettings: []", "",
 ].join("\n");
-const read = (lists: Parameters<typeof playerSettings>[0]) => () => parseUnityYaml(playerSettings(lists))?.[0]?.fields;
-const noFile = () => undefined;
+const read = (lists: Parameters<typeof playerSettings>[0]) => parseUnityYaml(playerSettings(lists))?.[0]?.fields;
+const noFile = undefined;
 
-test("the setting names the platform, without reading Player settings", () => {
-  const unread = () => assert.fail("Player settings were read");
-  assert.deepEqual(projectPlatform("metal-ios", "win32", unread), { id: "metal-ios", source: "setting" });
+test("the setting names the platform, whatever Player settings list", () => {
+  assert.deepEqual(projectPlatform("metal-ios", "win32", read([["WindowsStandaloneSupport", "0200000012000000", 0]])), { id: "metal-ios", source: "setting" });
   assert.deepEqual(projectPlatform("not-a-platform", "win32", noFile), { id: "d3d12", source: "editor-default" });
 });
 

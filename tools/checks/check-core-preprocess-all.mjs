@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { formatMessage } from "../../libs/engine/src/text/message.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
@@ -38,7 +39,7 @@ const parseUnit = (label, tokens, isPassUnit = false) => {
     // Errors inside the .shader's own text: what a workspace parse diagnostic would show.
     for (const e of ast.errors) {
       const t = tokens[e.token];
-      if (t?.fileId?.endsWith(".shader")) parseStats.ownErrors.push(`${label}: ${e.message} near '${t.text}'`);
+      if (t?.fileId?.endsWith(".shader")) parseStats.ownErrors.push(`${label}: ${formatMessage(e.message)} near '${t.text}'`);
     }
     parseStats.passUnits += 1;
     parseStats.passTokens += ast.tokenCount;
@@ -51,7 +52,7 @@ const parseUnit = (label, tokens, isPassUnit = false) => {
   if (ast.errors.length > 0) {
     const e = ast.errors[0];
     const t = tokens[e.token];
-    parseStats.worst.push({ label, errors: ast.errors.length, skipped: ast.skippedTokens, first: `${e.message} near '${t?.text}' @ ${t?.fileId}:${t?.start}` });
+    parseStats.worst.push({ label, errors: ast.errors.length, skipped: ast.skippedTokens, first: `${formatMessage(e.message)} near '${t?.text}' @ ${t?.fileId}:${t?.start}` });
   }
 };
 
@@ -79,9 +80,9 @@ const contextErrors = []; // `#error` in headers that need an including context:
 let units = 0;
 const record = (fileId, label, diagnostics) => {
   for (const d of diagnostics) {
-    const line = `${fileId}${label}: ${d.message} @ ${d.fileId}`;
-    if (d.message.startsWith("#error")) contextErrors.push(line);
-    else if (d.severity === "error" || /cannot evaluate|unknown directive|unterminated|depth limit/.test(d.message)) problems.push(line);
+    const line = `${fileId}${label}: ${formatMessage(d.message)} @ ${d.fileId}`;
+    if (d.message.key === "pp.errorDirective") contextErrors.push(line);
+    else if (d.severity === "error" || ["pp.badCondition", "pp.unknownDirective", "pp.unterminatedMacro", "pp.unterminatedConditional", "pp.includeDepth"].includes(d.message.key)) problems.push(line);
   }
 };
 for (const fileId of fileIds.sort()) {

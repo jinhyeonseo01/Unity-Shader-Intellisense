@@ -14,10 +14,11 @@
 //     option, as Unity picks a variant (`multi_compile A B` -> A,
 //     `multi_compile A` -> A, `shader_feature A` = `_ A` -> off): the default
 //     variant is one Unity builds
-//   - every pragma-declared keyword (including dynamic_branch) gets
-//     <KEYWORD>_KEYWORD_DECLARED; `use_dxc`, `enable_cbuffer`, `require` and
-//     `instancing_options` add the defines Unity adds for them
+//   - every pragma-declared keyword gets <KEYWORD>_KEYWORD_DECLARED, whose
+//     value tells dynamic_branch from the others; `use_dxc`, `enable_cbuffer`,
+//     `require` and `instancing_options` add the defines Unity adds for them
 
+import { fileTokens } from "../lexer/lexer";
 import { SourceFile } from "../text/source-file";
 import { UNITY_MEASURED_DEFINES } from "./unity-defines.generated";
 
@@ -126,6 +127,16 @@ export const UNITY_SETTING_DEFAULTS = MEASURED.settingDefaults as Required<Unity
 //   @platform:<id>            compile platform (UNITY_PLATFORM_IDS)
 //   @setting:<name>=<value>   a UnitySettings field
 //   KEYWORD@<pass kind>       the keyword only in passes of that kind
+//   @define:<name>=<value>    a macro in front of the program, its value URI-encoded
+/** A macro the code sees as if a #define stood in front of the program. */
+export const defineToken = (name: string, value: string) => `@define:${name}=${encodeURIComponent(value)}`;
+export const isDefineToken = (token: string) => token.startsWith("@define:");
+/** The tokens with macros given other values, or with null none. */
+export function withDefines(tokens: readonly string[], values: Readonly<Record<string, string | null>>): string[] {
+  const names = Object.keys(values);
+  return [...tokens.filter((token) => !names.some((name) => token.startsWith(defineToken(name, "")))),
+    ...names.flatMap((name) => (values[name] === null ? [] : [defineToken(name, values[name])]))];
+}
 export type UnityPassKind = "forward" | "gbuffer" | "depth-normals" | "other";
 const SETTING_VALUES: Readonly<Record<keyof UnitySettings, readonly string[]>> = {
   colorSpace: ["linear", "gamma"],
@@ -166,10 +177,11 @@ function unityPassKindOf(passName: string | null): UnityPassKind {
 export function splitProfileKeywords(
   tokens: readonly string[],
   passName: string | null,
-): { platform?: UnityPlatformId; settings: UnitySettings; keywords: string[] } {
+): { platform?: UnityPlatformId; settings: UnitySettings; keywords: string[]; defines: Record<string, string> } {
   const kind = unityPassKindOf(passName);
   const settings: Record<string, string> = {};
   const keywords: string[] = [];
+  const defines: Record<string, string> = {};
   let platform: UnityPlatformId | undefined;
   for (const token of tokens) {
     if (token.startsWith("@platform:")) {
@@ -177,6 +189,9 @@ export function splitProfileKeywords(
     } else if (token.startsWith("@setting:")) {
       const [name, value] = token.slice("@setting:".length).split("=");
       if (SETTING_VALUES[name as keyof UnitySettings]?.includes(value)) settings[name] = value;
+    } else if (isDefineToken(token)) {
+      const [name, value] = token.slice("@define:".length).split("=");
+      defines[name] = decodeURIComponent(value);
     } else if (token.includes("@")) {
       const [keyword, tokenKind] = token.split("@");
       if (tokenKind === kind) keywords.push(keyword);
@@ -184,7 +199,7 @@ export function splitProfileKeywords(
       keywords.push(token);
     }
   }
-  return { platform, settings: settings as UnitySettings, keywords: [...new Set(keywords)] };
+  return { platform, settings: settings as UnitySettings, keywords: [...new Set(keywords)], defines };
 }
 
 // Built-in defines a profile may still switch on by name: the setting defines
@@ -212,7 +227,23 @@ const IMPLICIT_KEYWORD_SET = new Set(UNITY_IMPLICIT_KEYWORDS);
 /** Keywords Unity's shortcut pragmas declare (multi_compile_fog ...). */
 export const UNITY_SHORTCUT_PRAGMA_KEYWORDS: Readonly<Record<string, readonly string[]>> = MEASURED.shortcuts;
 
+/** Keywords whose variants compile for a higher shader target, and the defines that follow the target. */
+export const SHADER_TARGET_KEYWORDS: readonly string[] = Object.keys(MEASURED.keywordTargetMinimum);
+export const SHADER_TARGET_DEFINES: ReadonlySet<string> = new Set(["SHADER_TARGET",
+  ...Object.values(MEASURED.platforms).flatMap(({ targets }) => Object.values(targets).flatMap((defines) => Object.keys(defines ?? {})))]);
+
+const MEASURED_DEFINES: ReadonlySet<string> = new Set([
+  ...Object.values(MEASURED.platforms).flatMap(({ base, targets, pragmas, builtinConstants }) => [
+    ...Object.keys(base), ...builtinConstants, ...[...Object.values(targets), ...Object.values(pragmas)].flatMap((defines) => Object.keys(defines ?? {}))]),
+  ...Object.values(MEASURED.stageDefines).flat(), ...UNITY_SETTING_DEFINES, "SHADER_TARGET", "UNITY_VERSION",
+]);
+/** Whether the platform, the stage, the target or a setting decides the macro, so that no code or keyword does. */
+export const isUnityDefine = (name: string): boolean =>
+  MEASURED_DEFINES.has(name) || /^(?:__|SHADER_API_|SHADER_STAGE_|UNITY_COMPILER_|UNITY_PLATFORM_)|_KEYWORD_DECLARED$/.test(name);
+
 const KEYWORD_DECLARED_VALUE = MEASURED.keywordDeclaredValue ?? "1";
+/** That of a dynamic_branch keyword: KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING. */
+const DYNAMIC_KEYWORD_DECLARED_VALUE = "(1 << 1)";
 
 function targetDefines(platform: MeasuredPlatform, shaderTarget: number): DefineMap {
   const keys = Object.keys(platform.targets).map(Number).filter((t) => platform.targets[String(t)]).sort((a, b) => a - b);
@@ -271,12 +302,13 @@ export type PassUnitInput = {
   structure?: ShaderDocument;
   subShaderIndex: number;
   passIndex: number;
+  assumedInclude?: string; // a header to analyze as if the pass included it (assumedIncludeOffset)
   platform: UnityPlatformId;
   stage: UnityStage;
   keywords: string[];
   settings?: UnitySettings;
   editorVersion?: string;
-  extraDefines?: Record<string, string>; // extra macros on top of the platform (tests, experiments)
+  extraDefines?: Record<string, string>; // extra macros on top of the platform
   resolveInclude: (literal: string, fromFileId: string, angled: boolean) => string | null;
   loadFile: (fileId: string) => SourceFile | null;
 };
@@ -310,27 +342,64 @@ export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLAT
 
 /** Inputs for an ordinary standalone source in either a snapshot or an editor. */
 export function standaloneInput({
-  file, platform, settings, editorVersion, keywords = [], ...hooks
+  file, platform, settings, editorVersion, keywords = [], defines, ...hooks
 }: Omit<PreprocessInput, "segments" | "predefined"> & {
   file: SourceFile;
   platform?: UnityPlatformId;
   settings?: UnitySettings;
   editorVersion?: string;
   keywords?: readonly string[];
+  defines?: Readonly<Record<string, string>>;
 }): PreprocessInput {
   return {
     ...hooks,
     segments: standaloneSegments(file),
-    predefined: { ...standaloneDefines(platform, settings, editorVersion), ...Object.fromEntries(keywords.map((k) => [k, "1"])) },
+    predefined: { ...standaloneDefines(platform, settings, editorVersion), ...Object.fromEntries(keywords.map((k) => [k, "1"])), ...defines },
   };
 }
 
-export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number): Segment[] | null {
+export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number, assumedInclude?: string): Segment[] | null {
   const sub = structure.subShaders[subShaderIndex];
   const pass = sub?.passes[passIndex];
   if (!pass || !pass.program) return null;
   const segments: Segment[] = passBlocks(structure, sub, pass).map((block) => ({ file, start: block.start, end: block.end }));
+  if (assumedInclude !== undefined) {
+    const { start, end } = pass.program;
+    const at = assumedIncludeOffset(file, pass.program);
+    segments.splice(-1, 1, { file, start, end: at },
+      { file: new SourceFile(ASSUMED_INCLUDE_FILE_ID, `#include "${assumedInclude}"\n`) }, { file, start: at, end });
+  }
   return pass.program.language === "cg" ? [{ file: CG_PROLOGUE }, ...segments] : segments;
+}
+
+/** A pass with `#pragma raytracing` has hit shaders in place of a vertex and a fragment stage. */
+export function passStage(file: SourceFile, program: ProgramBlock): UnityStage {
+  return /^[ \t]*#[ \t]*pragma[ \t]+raytracing\b/m.test(file.text.slice(program.start, program.end)) ? "raytracing" : "fragment";
+}
+
+// Stands for the line a pass would include an assumed header with.
+const ASSUMED_INCLUDE_FILE_ID = "<unity>/AssumedInclude.hlsl";
+
+/**
+ * Where a program would include one more header: after its last include that
+ * no condition holds, so that the header sees what the pass reads before its
+ * own code; without one, at its start.
+ */
+function assumedIncludeOffset(file: SourceFile, { start, end }: ProgramBlock): number {
+  const tokens = fileTokens(file, start, end);
+  let offset = start;
+  let depth = 0;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (tokens[i].kind !== "hash") continue;
+    const directive = tokens[i + 1]?.atLineStart ? "" : tokens[i + 1]?.text ?? "";
+    if (/^if(n?def)?$/.test(directive)) depth += 1;
+    else if (directive === "endif") depth -= 1;
+    else if (depth === 0 && /^include(_with_pragmas)?$/.test(directive)) {
+      // The next line's first token: a comment after the include can span lines.
+      offset = tokens.slice(i + 1).find(({ atLineStart }) => atLineStart)?.start ?? end;
+    }
+  }
+  return offset;
 }
 
 // The program blocks a pass compiles, in order: the Shader's and its
@@ -519,17 +588,23 @@ export function readPragmaFacts(result: PreprocessResult, enabled: ReadonlySet<s
 }
 
 /**
- * Keywords enabled in the unit: the requested ones, plus the first option of
- * every group none of whose keywords is requested (Unity's variant choice).
+ * Keywords enabled in the unit, as Unity picks a variant (measured,
+ * tests/material-defaults.unity.json): of the requested keywords of a group
+ * the first one it lists, whatever layer or order they were turned on in, and
+ * without any the first option of a group that has no "_".
  */
 export function effectiveKeywords(facts: Pick<PragmaFacts, "keywordGroups">, requested: readonly string[]): Set<string> {
   const asked = new Set(requested);
-  const enabled = new Set(requested);
-  for (const group of facts.keywordGroups) {
-    const first = group.options[0];
-    if (first !== "_" && !group.options.some((option) => asked.has(option))) enabled.add(first);
+  const used = new Set<string>();
+  const displaced = new Set<string>();
+  for (const { options } of facts.keywordGroups) {
+    const [first, ...others] = options.filter((option) => asked.has(option));
+    if (first !== undefined) used.add(first);
+    else if (!options.includes("_")) used.add(options[0]);
+    // Another group can still use it.
+    for (const other of others) displaced.add(other);
   }
-  return enabled;
+  return new Set([...requested.filter((keyword) => used.has(keyword) || !displaced.has(keyword)), ...used]);
 }
 
 export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessResult; facts: PragmaFacts } | null {
@@ -539,12 +614,12 @@ export function preprocessUnityPass(input: PassUnitInput): { result: PreprocessR
 export function* preprocessUnityPassSteps(input: PassUnitInput, interruptible = true):
   Generator<void, { result: PreprocessResult; facts: PragmaFacts } | null> {
   const structure = input.structure ?? parseShaderLab(input.file);
-  const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex);
+  const segments = passSegments(input.file, structure, input.subShaderIndex, input.passIndex, input.assumedInclude);
   if (!segments) return null;
   return yield* preprocessUnityProgramSteps({ ...input, segments }, interruptible);
 }
 
-type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex"> & {
+type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex" | "assumedInclude"> & {
   segments: Segment[];
   minimumTarget?: number;
 };
@@ -574,15 +649,19 @@ export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interrupti
   // vertex output keeps fragment-only `_KEYWORD_DECLARED` defines).
   const derive = (facts: PragmaFacts): Record<string, string> => {
     const predefined: Record<string, string> = base(facts.shaderTarget);
-    for (const [define, value] of Object.entries(facts.pragmaDefines)) {
+    // Only DXC compiles ray tracing (measured with Unity).
+    const compiler = input.stage === "raytracing" ? pragmaDefines(input.platform, "use_dxc") : null;
+    for (const [define, value] of Object.entries({ ...compiler, ...facts.pragmaDefines })) {
       if (value === null) delete predefined[define];
       else predefined[define] = value;
     }
-    for (const keyword of [...facts.declaredKeywords, ...facts.dynamicKeywords]) {
+    for (const keyword of facts.declaredKeywords) {
       const stages = facts.stageKeywords.get(keyword);
       if (stages && !stages.has(input.stage)) continue;
       predefined[`${keyword}_KEYWORD_DECLARED`] = KEYWORD_DECLARED_VALUE;
     }
+    // One dynamic_branch pragma decides, whatever else declares the keyword and whichever stage it names (measured with Unity).
+    for (const keyword of facts.dynamicKeywords) predefined[`${keyword}_KEYWORD_DECLARED`] = DYNAMIC_KEYWORD_DECLARED_VALUE;
     for (const keyword of effectiveKeywords(facts, input.keywords)) {
       const declared = facts.declaredKeywords.has(keyword) || IMPLICIT_KEYWORD_SET.has(keyword);
       if (declared && !facts.dynamicKeywords.has(keyword)) predefined[keyword] = "1";

@@ -18,7 +18,7 @@ import {
   type VirtualWorkspaceEntryKey,
 } from "../state/workspace-selection-state";
 import { createLucideIcon, type IconNode } from "../../shared/ui/lucide-icon";
-import type { WorkspaceFileTemplateId } from "../workspace/file-templates";
+import type { WorkspaceFileTemplateId } from "@clerin/shader-engine/shaderlab/file-templates";
 import { buildTreeItemContent, createTreeGlyph, createTreeRow, fileGlyphKind, folderGlyphKind, type TreeGlyphKind } from "./tree/tree-item";
 import { bindTreeKeyboard } from "./tree/tree-keyboard";
 import { buildPathTree, flattenPathTree, listPathTreeFolders, type PathTreeFolder } from "./tree/path-tree";

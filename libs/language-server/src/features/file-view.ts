@@ -3,18 +3,24 @@
 // draws the inactive code from `unityShader/fileView`, with the disabled macro
 // names; others get the inactive code as Hint diagnostics tagged Unnecessary,
 // which editors fade, and the names by their semantic token modifier.
-import { DiagnosticSeverity, DiagnosticTag, type Diagnostic, type Range } from "vscode-languageserver/node";
+import { DiagnosticSeverity, DiagnosticTag, type Diagnostic, type DiagnosticRelatedInformation, type Range } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
+import type { Diagnostic as EngineDiagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import type { FileViewAnswer } from "@clerin/shader-engine/language-service/language-service";
 import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
-import type { FileViewParams } from "../protocol";
+import { message, type Message } from "@clerin/shader-engine/text/message";
+import { messageText } from "../messages";
+import type { VariantFinding } from "../indexing/variant-check";
+import type { FileViewParams, VariantProblem } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
 import type { IncludeSuggestion } from "../indexing/auto-include";
-import { fileUri, lspSpan } from "./positions";
+import { fileUri, lspRange, lspSpan } from "./positions";
 
 /** The name editors show beside these diagnostics. */
-const SOURCE = "unity-shader";
+export const SOURCE = "unity-shader";
+/** The name beside those that are not in what the document is shown under. */
+const VARIANT_SOURCE = "unity-shader variant";
 
 const SEVERITIES = { error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information };
 
@@ -44,28 +50,79 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
   includes: readonly IncludeSuggestion[] = [],
 ): Diagnostic[] {
   if (!view?.diagnostics || context.files.readOnly(context.fileId)) return [];
+  // Without Unity's packages their names and macros are unknown, so nothing the
+  // HLSL parser or binder finds is certain.
+  const alone = context.project.standalone !== undefined && !context.project.packages;
   return view.diagnostics.flatMap((found) => {
-    const severity = found.code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[found.severity];
+    const severity = !alone ? severityOf(found, unresolved) : found.code.startsWith("HLSL_") ? null
+      : isMissingPackage(found) ? DiagnosticSeverity.Information : severityOf(found, unresolved);
     if (severity === null) return [];
     const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;
-    const related = (found.related ?? []).flatMap((at) => {
-      const uri = fileUri(context.files, at.fileId);
-      return uri ? [{ location: { uri, range: lspSpan(at) }, message: at.message }] : [];
-    });
+    const related = relatedInformation(context, found);
     return [{
       range: lspSpan(found),
       severity,
       code: include ? "HLSL_NOT_INCLUDED" : found.code,
       source: SOURCE,
-      message: include ? `'${include.name}' is available through ${include.headers.map((header) => `'${header}'`).join(", ")}.` : found.message,
+      message: messageText(include ? message("hlsl.availableThrough", { name: include.name, headers: include.headers.map((header) => `'${header}'`).join(", ") })
+        : found.message),
       ...(related.length > 0 ? { relatedInformation: related } : {}),
     }];
   });
 }
 
+// Unity's own includes: a package's file, or a .cginc, which the editor has.
+const isMissingPackage = ({ message: { key, args } }: EngineDiagnostic) =>
+  key === "pp.includeNotFound" && /^Packages\/|\.cginc$/i.test(String(args?.path));
+
+const severityOf = ({ code, severity }: EngineDiagnostic, unresolved: UnresolvedSeverity) =>
+  code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[severity];
+
+function relatedInformation({ files }: DocumentContext, { related = [] }: EngineDiagnostic): DiagnosticRelatedInformation[] {
+  return related.flatMap((at) => {
+    const uri = fileUri(files, at.fileId);
+    return uri ? [{ location: { uri, range: lspSpan(at) }, message: messageText(at.message) }] : [];
+  });
+}
+
+/** A diagnostic found under other keywords or in another pass, with where that is; null when the setting drops it. */
+export function variantDiagnostic(context: DocumentContext, { found, shader, pass, line, changes, material }: VariantFinding, unresolved: UnresolvedSeverity): Diagnostic | null {
+  const severity = severityOf(found, unresolved);
+  if (severity === null) return null;
+  const at = (fileId: string, line: number, text: Message): DiagnosticRelatedInformation[] => {
+    const uri = fileUri(context.files, fileId);
+    return uri ? [{ location: { uri, range: lspRange({ line, col: 1, length: 0 }) }, message: messageText(text) }] : [];
+  };
+  const keywords = changes.map(({ keyword, on }) => (on ? keyword : `!${keyword}`)).join(", ");
+  const passName = pass === null ? shader : `${pass} (${shader})`;
+  const seen = !changes.length ? message("variant.pass", { pass: passName })
+    : material ? message("variant.material", { keywords, material }) : message("variant.keywords", { keywords });
+  const related = [
+    ...relatedInformation(context, found),
+    ...changes.flatMap(({ keyword, pragma }) => (pragma ? at(pragma.fileId, pragma.line, message("variant.declared", { keyword })) : [])),
+    ...(line === null ? [] : at(shader, line, message("variant.host", { pass: passName }))),
+  ];
+  return {
+    range: lspSpan(found), severity, code: found.code, source: VARIANT_SOURCE,
+    message: `${messageText(found.message).replace(/[^.!?。]$/, "$&.")} ${messageText(seen)}`,
+    ...(related.length ? { relatedInformation: related } : {}),
+  };
+}
+
+/** A diagnostic as a variant report tells it; null when the setting drops it. */
+export function variantProblem({ files }: DocumentContext, fileId: string, found: EngineDiagnostic, unresolved: UnresolvedSeverity): VariantProblem | null {
+  const severity = severityOf(found, unresolved);
+  if (severity === null) return null;
+  const { start } = lspSpan(found);
+  return {
+    fileId, uri: fileUri(files, fileId) ?? null, line: start.line, character: start.character, code: found.code, message: messageText(found.message),
+    severity: severity === DiagnosticSeverity.Error ? "error" : severity === DiagnosticSeverity.Warning ? "warning" : "info",
+  };
+}
+
 /** The inactive code and the disabled macro names of the document's view, for `unityShader/fileView`. */
-export function inactiveCode(view: FileViewAnswer | null): Omit<FileViewParams, "uri" | "version"> {
+export function inactiveCode(view: FileViewAnswer | null): Pick<FileViewParams, "inactiveLines" | "inactiveSpans" | "disabledNames"> {
   const inactive = view?.inactive ?? [];
   // A name on a skipped line (an `#elif` after a branch that is off) is dimmed with its line.
   const active = (token: SemanticToken) => !inactive.some((range) => token.line >= range.startLine && token.line <= range.endLine);
@@ -78,13 +135,13 @@ export function inactiveCode(view: FileViewAnswer | null): Omit<FileViewParams, 
 
 /** The inactive code as Hint diagnostics tagged Unnecessary, for a client that does not draw it itself. */
 export function inactiveDiagnostics(view: FileViewAnswer | null, document: TextDocument): Diagnostic[] {
-  const hint = (range: Range, message: string): Diagnostic => ({
+  const hint = (range: Range, text: Message): Diagnostic => ({
     range,
     severity: DiagnosticSeverity.Hint,
     tags: [DiagnosticTag.Unnecessary],
     code: "INACTIVE_CODE",
     source: SOURCE,
-    message,
+    message: messageText(text),
   });
   const lineEnd = (line: number) => {
     const text = document.getText({ start: { line, character: 0 }, end: { line: line + 1, character: 0 } });
@@ -92,8 +149,8 @@ export function inactiveDiagnostics(view: FileViewAnswer | null, document: TextD
   };
   return [
     ...(view?.inactive ?? []).map((range) =>
-      hint({ start: { line: range.startLine - 1, character: 0 }, end: lineEnd(range.endLine - 1) }, "Inactive: the preprocessor skips this branch."),
+      hint({ start: { line: range.startLine - 1, character: 0 }, end: lineEnd(range.endLine - 1) }, message("inactive.branch")),
     ),
-    ...(view?.inactiveSpans ?? []).map((span) => hint(spanRange(span), `Inactive: the expansion of ${span.macro} drops this argument.`)),
+    ...(view?.inactiveSpans ?? []).map((span) => hint(spanRange(span), message("inactive.argument", { macro: span.macro }))),
   ];
 }

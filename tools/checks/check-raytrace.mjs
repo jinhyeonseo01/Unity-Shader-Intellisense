@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { formatMessage } from "../../libs/engine/src/text/message.ts";
 import { ProjectAnalyses } from "../../libs/language-server/src/project/project-analyses.ts";
 import { builtInPackagesFolder } from "../../libs/language-server/src/project/unity-editor.ts";
 import { readUnityProject } from "../../libs/language-server/src/project/unity-project.ts";
@@ -39,7 +40,7 @@ for (const entry of shaders) {
   assert.ok(answer, fileId);
   for (const include of answer.read.unresolved) errors.push(fileId + ": unresolved include " + include);
   for (const diagnostic of answer.view.diagnostics ?? []) {
-    if (diagnostic.severity === "error") errors.push(fileId + ":" + diagnostic.line + " " + diagnostic.code + " " + diagnostic.message);
+    if (diagnostic.severity === "error") errors.push(fileId + ":" + diagnostic.line + " " + diagnostic.code + " " + formatMessage(diagnostic.message));
   }
   if (entry.name === "RTASDebug.raytrace") {
     const lines = text.split(/\r?\n/);

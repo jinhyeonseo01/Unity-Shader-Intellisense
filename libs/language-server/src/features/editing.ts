@@ -1,13 +1,20 @@
 import { fileURLToPath } from "node:url";
-import { SymbolKind, type CallHierarchyItem, type Position, type TextEdit, type WorkspaceEdit } from "vscode-languageserver/node";
+import { LSPErrorCodes, ResponseError, SymbolKind, type CallHierarchyItem, type Position, type TextEdit, type WorkspaceEdit } from "vscode-languageserver/node";
 import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
-import type { DocumentContext, IndexScope, ProjectAnalyses } from "../project/project-analyses";
+import { messageText } from "../messages";
+import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
+import type { IndexScope } from "../project/project-indexing";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, type ProjectFiles } from "../project/project-files";
 import { enginePosition, fileUri, lspSpan } from "./positions";
 
-export async function prepareRename(analyses: ProjectAnalyses, context: DocumentContext, position: Position, versioned: boolean,
+/** A rename edits what Unity compiles: a pass that is only assumed to include the header must not lead it to that pass's code. */
+const withoutAssumedHost = (context: DocumentContext): DocumentContext =>
+  context.profile.host?.assumed ? { ...context, profile: { ...context.profile, host: null } } : context;
+
+export async function prepareRename(analyses: ProjectAnalyses, shown: DocumentContext, position: Position, versioned: boolean,
   current: () => boolean,
 ) {
+  const context = withoutAssumedHost(shown);
   const global = await context.service.projectRenameTarget(context.fileId, enginePosition(position), context.profile, current);
   if (global) {
     const scope = analyses.indexScope(context.project.root);
@@ -45,9 +52,10 @@ export function captureEditBuffers(files: ProjectFiles, documents: RenameDocumen
   return open;
 }
 
-export async function renameAcrossFiles(analyses: ProjectAnalyses, context: DocumentContext, uri: string, position: Position,
+export async function renameAcrossFiles(analyses: ProjectAnalyses, shown: DocumentContext, uri: string, position: Position,
   newName: string, documents: RenameDocuments, versioned: boolean, signal: AbortSignal, current: () => boolean,
 ): Promise<WorkspaceEdit | null> {
+  const context = withoutAssumedHost(shown);
   const origin = documents.get(uri);
   if (!origin || !current()) return null;
   const global = await context.service.projectRenameTarget(context.fileId, enginePosition(position), context.profile, current);
@@ -58,7 +66,9 @@ export async function renameAcrossFiles(analyses: ProjectAnalyses, context: Docu
   const result = await analyses.searchIndex(scope, {
     kind: "rename", target: global.target, newName, openDocuments: context.service.snapshotOpenDocuments(),
   }, signal);
-  if (result?.kind !== "rename" || !result.files?.length) return null;
+  if (result?.kind !== "rename") return null;
+  if (result.heldBy) throw new ResponseError(LSPErrorCodes.RequestFailed, messageText(result.heldBy));
+  if (!result.files?.length) return null;
   return versionedProjectEdit(analyses, scope, documents, open,
     result.files.map(({ fileId, text, locations }) => ({ fileId, text,
       edits: locations.map((span) => ({ range: lspSpan(span), newText: newName })) })), current);

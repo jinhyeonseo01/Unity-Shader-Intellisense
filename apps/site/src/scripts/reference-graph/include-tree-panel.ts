@@ -9,7 +9,7 @@
 import { ChevronDown, ChevronRight } from "lucide";
 import { createLucideIcon, type IconNode } from "../shared/ui/lucide-icon";
 import { buildTreeItemContent, fileGlyphKind } from "../shader-ide/ui/tree/tree-item";
-import { compareFiles, includeTree, includersOf, type IncludeGraph, type ShaderPass } from "./include-graph-model";
+import { compareFiles, includeTree, includersOf, type IncludeGraph, type ShaderPass } from "@clerin/shader-include-graph/include-graph-model";
 
 /** Levels open when a tree is drawn for a new file. */
 const OPEN_LEVELS = 2;

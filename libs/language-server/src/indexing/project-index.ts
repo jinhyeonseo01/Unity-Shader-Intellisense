@@ -4,7 +4,7 @@ import type { LanguageServiceHost } from "@clerin/shader-engine/language-service
 import { createIncludeResolver } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { PreprocessResult } from "@clerin/shader-engine/preprocess/preprocessor";
 import { macroDeclarationTable, scanMacroDeclarations, scanMacroDeclarationsCooperatively, type MacroDeclarationTable } from "@clerin/shader-engine/profile/macro-declarations";
-import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
@@ -16,10 +16,11 @@ export type ProjectIndexUnit = {
   fileId: string;
   pass: PassId | null;
   passName: string | null;
+  /** The profile tokens it was analyzed under. */
+  keywords: string[];
   files: ReadonlyMap<string, readonly UnitDeclaration[]>;
   includes: PreprocessResult["includes"];
   dependencies: ReadonlySet<string>;
-  macroNames: ReadonlySet<string>;
 };
 
 type ReverseUnits = ReadonlyMap<string, ReadonlySet<string>>;
@@ -41,7 +42,6 @@ export type ProjectIndex = {
   unreadableFiles: readonly string[];
   includedBy: ReverseUnits;
   triedBy: ReverseUnits;
-  macroUsers: ReverseUnits;
   names: ShaderLinks;
   materials: MaterialIndex;
   observations: Observations;
@@ -55,7 +55,7 @@ type IndexInput = {
   openDocuments: ReadonlyMap<string, string>;
   host: Pick<LanguageServiceHost, "exists" | "fetchSource" | "yieldAnalysis">;
   editorVersion?: string;
-  keywordsFor: (fileId: string) => string[];
+  keywordsFor: (file: SourceFile) => string[];
   current: () => boolean;
   previous?: ProjectIndex | null;
   progress?: (done: number, total: number) => void;
@@ -65,10 +65,8 @@ export function unitKey(fileId: string, pass: PassId | null): string {
   return JSON.stringify([fileId, pass?.subShader ?? null, pass?.pass ?? null]);
 }
 
-function changedEntries<T>(before: ReadonlyMap<string, T>, after: ReadonlyMap<string, T>,
-  same: (a: T | undefined, b: T | undefined) => boolean = (a, b) => a === b,
-): string[] {
-  return [...new Set([...before.keys(), ...after.keys()])].filter((key) => !same(before.get(key), after.get(key)));
+function changedEntries<T>(before: ReadonlyMap<string, T>, after: ReadonlyMap<string, T>): string[] {
+  return [...new Set([...before.keys(), ...after.keys()])].filter((key) => before.get(key) !== after.get(key));
 }
 
 function reverseUnits(units: readonly ProjectIndexUnit[], inputs: (unit: ProjectIndexUnit) => Iterable<string>): ReverseUnits {
@@ -84,6 +82,30 @@ function reverseUnits(units: readonly ProjectIndexUnit[], inputs: (unit: Project
   return reversed;
 }
 
+/**
+ * Most passes read a header the same way. They share its rows, which keeps
+ * the index small in memory and in its file.
+ */
+class SharedRows {
+  private readonly lists = new Map<string, (readonly UnitDeclaration[])[]>();
+
+  share(files: ReadonlyMap<string, readonly UnitDeclaration[]>): ReadonlyMap<string, readonly UnitDeclaration[]> {
+    const shared = new Map<string, readonly UnitDeclaration[]>();
+    for (const [fileId, rows] of files) {
+      const known = this.lists.get(fileId) ?? [];
+      const same = known.find((list) => list === rows || (list.length === rows.length && list.every((row, i) => sameRow(row, rows[i]))));
+      if (!same) this.lists.set(fileId, [...known, rows]);
+      shared.set(fileId, same ?? rows);
+    }
+    return shared;
+  }
+}
+
+function sameRow(a: UnitDeclaration, b: UnitDeclaration): boolean {
+  return a.line === b.line && a.col === b.col && a.name === b.name && a.kind === b.kind && a.title === b.title &&
+    a.length === b.length && a.fileId === b.fileId;
+}
+
 /** Bound outstanding reads and preserve logical path order regardless of disk latency. */
 async function readInventory(ids: readonly string[], read: (id: string) => Promise<string | null>, current: () => boolean) {
   const inputs = new Map<string, string | null>();
@@ -97,7 +119,10 @@ async function readInventory(ids: readonly string[], read: (id: string) => Promi
   return current() ? inputs : null;
 }
 
-/** Build a snapshot, reusing whole unit contributions whose observed inputs still agree. */
+/**
+ * Build a snapshot, reusing whole unit contributions whose observed inputs
+ * still agree. Returns `previous` itself when every input does.
+ */
 export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex | null> {
   const { host, current } = input;
   const previous = input.previous?.projectRoot === input.projectRoot ? input.previous : null;
@@ -128,7 +153,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const assets = await readInventory(assetIds, async (id) => /\.shadergraph$/i.test(id) ? "" :
     normalizedSource(input.openAssets?.get(id) ?? await host.fetchSource(id)), current);
   if (!assets) return null;
-  const materialInputs = new Map([...inventory].filter(([id]) => /\.shader$/i.test(id)).concat([...assets].filter(([id]) => !/\.cs$/i.test(id))));
+  const materialInputs = new Map([...inventory].filter(([id]) => isShaderFile(id)).concat([...assets].filter(([id]) => !/\.cs$/i.test(id))));
   const materials = indexMaterials(materialInputs);
   const edited = new Set<string>();
   const dirtyUnits = new Set<string>();
@@ -144,6 +169,11 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     for (const fileId of edited) addUsers(previous.includedBy, fileId);
     for (const [fileId, present] of previous.observations.candidates) {
       if (exists(fileId) !== present) addUsers(previous.triedBy, fileId);
+    }
+    if (current() && !edited.size && !dirtyUnits.size && !changedEntries(previous.observations.assets, assets).length) {
+      const readable = inventory.size - unreadableFiles.length;
+      input.progress?.(readable, readable);
+      return previous;
     }
   }
 
@@ -168,6 +198,9 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const names = indexShaderLinks(inventory, assets, previous ? { names: previous.names,
     inventory: previous.observations.inventory, assets: previous.observations.assets } : null, sources, current);
   if (!names) return null;
+  // Where a macro is declared elsewhere is looked up when a name is asked for.
+  // A unit's rows hold what the unit itself declares, so units stay as they are
+  // when this table changes, as it does with each edit above a declaration.
   let declarations = previous && !edited.size ? previous.observations.declarations : null;
   if (!declarations) {
     const files = [...sources.values()];
@@ -177,37 +210,41 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     if (!sites) return null;
     declarations = macroDeclarationTable(sites);
   }
-  if (previous && declarations !== previous.observations.declarations) {
-    for (const name of changedEntries(previous.observations.declarations, declarations,
-      (before, after) => JSON.stringify(before) === JSON.stringify(after))) addUsers(previous.macroUsers, name);
-  }
 
   const oldUnits = new Map(previous?.units.map((unit) => [unitKey(unit.fileId, unit.pass), unit]));
   const units: ProjectIndexUnit[] = [];
   const hostedHeaders = new Set<string>();
+  const shared = new SharedRows();
   const remember = (unit: ProjectIndexUnit, program: boolean) => {
     units.push(unit);
     if (program) for (const id of unit.files.keys()) if (isShaderHeader(id)) hostedHeaders.add(id);
+  };
+  // The passes of a file share one list.
+  const fileKeywords = new Map<string, string[]>();
+  const keywordsOf = (file: SourceFile) => {
+    let keywords = fileKeywords.get(file.fileId);
+    if (!keywords) fileKeywords.set(file.fileId, keywords = input.keywordsFor(file));
+    return keywords;
   };
   const analyze = async (file: SourceFile, pass: PassId | null, program: boolean) => {
     if (!current()) return;
     const key = unitKey(file.fileId, pass);
     const old = oldUnits.get(key);
     if (old && !edited.has(file.fileId) && !dirtyUnits.has(key)) {
+      shared.share(old.files);
       remember(old, program);
       return;
     }
     const dependencies = new Set<string>();
+    const keywords = keywordsOf(file);
     const result = await analyzer.analyze(file.fileId, 1, {
-      pass: pass ?? undefined, keywords: input.keywordsFor(file.fileId), dependencies, cancelled: () => !current(),
+      pass: pass ?? undefined, keywords, dependencies, cancelled: () => !current(),
     });
     if (!result || !current()) return;
     const { services } = result;
     const read = services.unit.result;
-    const files = collectUnitDeclarations(services);
-    const macroNames = new Set(read.macroUses.filter(({ definition }) => !definition || definition.predefined).map(({ name }) => name));
-    for (const { name, definition } of read.macroBodyUses) if (definition?.predefined) macroNames.add(name);
-    remember({ fileId: file.fileId, pass, passName: result.passName, files, includes: read.includes, dependencies, macroNames }, program);
+    const files = shared.share(collectUnitDeclarations(services));
+    remember({ fileId: file.fileId, pass, passName: result.passName, keywords, files, includes: read.includes, dependencies }, program);
   };
 
   // A header reached by a Unity program keeps its actual bindings there.
@@ -218,7 +255,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     if (!current()) return null;
     if (isShaderHeader(file.fileId)) continue;
     if (done % 16 === 0 && host.yieldAnalysis) await host.yieldAnalysis();
-    if (!file.fileId.toLowerCase().endsWith(".shader")) {
+    if (!isShaderFile(file.fileId)) {
       await analyze(file, null, true);
       advance();
       continue;
@@ -241,7 +278,6 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
 
   const includedBy = reverseUnits(units, (unit) => [...unit.files.keys()].filter((id) => id !== unit.fileId));
   const triedBy = reverseUnits(units, (unit) => [...unit.dependencies].filter((id) => id !== unit.fileId && !unit.files.has(id)));
-  const macroUsers = reverseUnits(units, (unit) => unit.macroNames);
   const observedSources = new Map<string, string | null>();
   const candidates = new Map([...triedBy.keys()].map((id) => [id, exists(id)]));
   const resolveInclude = createIncludeResolver({ exists });
@@ -259,7 +295,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   }
   if (!current()) return null;
   return {
-    projectRoot: input.projectRoot, files, unmodeledIncludes, units, unreadableFiles, includedBy, triedBy, macroUsers, names, materials,
+    projectRoot: input.projectRoot, files, unmodeledIncludes, units, unreadableFiles, includedBy, triedBy, names, materials,
     observations: { inventory, assets, sources: observedSources, candidates, declarations },
   };
 }

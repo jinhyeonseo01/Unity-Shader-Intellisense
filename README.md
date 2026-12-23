@@ -1,123 +1,148 @@
-<div align="center">
+<img src="apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity: ShaderLab, HLSL and Cg in Visual Studio Code" width="100%" />
 
-<a href="https://uslearn.clerindev.com/">
-  <img src="apps/site/public/images/og-card.jpg" alt="Unity Shader Web IDE: read Unity's shader source in the browser, the way the compiler sees it" width="820" />
-</a>
+**English** · [한국어](docs/readme/README.ko.md) · [日本語](docs/readme/README.ja.md) · [简体中文](docs/readme/README.zh-CN.md)
 
-<h1>Unity Shader IntelliSense</h1>
+The convenience of [ShaderlabVSCode](https://assetstore.unity.com/packages/tools/utilities/shaderlabvscode-94653), taken to the next generation. The shader preprocessing of [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html), pushed a step further. Both in one extension, free and open source.
 
-<p><b>Read and write Unity shaders the way the compiler sees them.</b><br />
-Go to definition across URP and Core, see which <code>#if</code> blocks your keywords compile, and trace every <code>#include</code>:<br />
-in the browser with the <b>Unity Shader Web IDE</b>, and in your own project with the <b>VS Code extension</b>.</p>
+**The real code of a shader only shows after preprocessing.** Shader IntelliSense for Unity resolves every `#include`, `#if` and macro the way Unity compiles them. Turn a keyword on, and the code it brings to life lights up. Hover a macro, and see what it really becomes. Open a whole pass preprocessed, beside its source and linked to it line by line.
 
-<p>
-  <a href="https://uslearn.clerindev.com/"><b>Open the Web IDE</b></a> ·
-  <a href="#vs-code-extension"><b>Install for VS Code</b></a> ·
-  <a href="https://uslearn.clerindev.com/ide/docs/">User Guide</a> ·
-  <a href="https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml">Report a bug</a>
-</p>
+It knows your project's Unity version, packages, URP assets and materials, so the difference of a single pass or a single keyword does not get past it.
 
-<!-- 🚧 At the extension's release: replace the "in development" badge with the VS Code Marketplace version and installs badges and the Open VSX downloads badge. -->
-<p>
-  <a href="https://uslearn.clerindev.com/"><img alt="Website" src="https://img.shields.io/website?url=https%3A%2F%2Fuslearn.clerindev.com&label=uslearn.clerindev.com" /></a>
-  <img alt="VS Code extension: in development" src="https://img.shields.io/badge/VS%20Code%20extension-in%20development-lightgrey" />
-  <img alt="Unity 6000.7" src="https://img.shields.io/badge/Unity-6000.7.1f1-000000?logo=unity&logoColor=white" />
-  <img alt="URP and Core 17.7.0" src="https://img.shields.io/badge/URP%20%C2%B7%20Core-17.7.0-2f6fb0" />
-  <img alt="10 languages" src="https://img.shields.io/badge/UI-10%20languages-6f42c1" />
-  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue" /></a>
-</p>
+[Web version](https://uslearn.clerindev.com/) · [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [Report a bug](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
-<p>
-  <b>English</b> ·
-  <a href="docs/readme/README.ko.md">한국어</a> ·
-  <a href="docs/readme/README.ja.md">日本語</a> ·
-  <a href="docs/readme/README.zh-CN.md">简体中文</a>
-</p>
+## Quick Start
 
-</div>
+### 1. Install the extension
 
----
+**[Install via the Visual Studio Code Marketplace →](https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity)**
 
-URP's shader code is spread over hundreds of headers. A single `Lit.shader` pass pulls in dozens of files, macros wrap most of the API, and `#pragma multi_compile` keywords decide which `#if` blocks exist at all. In a plain text editor you grep for definitions, guess which branch compiles, and find your mistakes only when Unity compiles.
+From a terminal: `code --install-extension clerin.shader-intellisense-for-unity`.
 
-Unity Shader IntelliSense analyzes shaders the way Unity compiles them: one shader pass at a time, with the keywords and the platform defines of a real rendering setup. That one engine drives two tools.
+For VSCodium, Cursor and other builds, download the `.vsix` file of the [latest release](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest) and run **Extensions: Install from VSIX...** from the Command Palette (`Ctrl+Shift+P`).
 
-| | 🌐 Unity Shader Web IDE | 🧩 Shader IntelliSense for Unity |
+### 2. Open your Unity project
+
+In VS Code, choose **File > Open Folder** and pick the folder with `Assets/` and `Packages/`. There is nothing to set up: when the status bar says **Shader index ready**, open a shader and start.
+
+### 3. Install the Unity package (optional)
+
+It connects the running Unity editor: shaders open in VS Code with a double-click, and the selected material and the errors of Unity's compiler are shown in VS Code. Everything else works without it.
+
+1. In Unity, open **Window > Package Manager** and choose **+ > Install package from git URL**.
+2. Paste this URL and install:
+
+   ```text
+   https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge
+   ```
+
+## Requirements
+
+- VS Code 1.91 or later
+- Unity 6000.7 or later, also for the Unity package. Older projects open too, but are analyzed as Unity 6000.7
+
+## Features
+
+> [!TIP]
+> The images below have the **Shader** panel on the right. Drag its title from the sidebar to the Secondary Side Bar (`Ctrl+Alt+B`), and it stays beside your code.
+
+### Autocomplete
+
+Intelligent suggestions for every function, macro and type of URP, Core and your own headers, even before you include them: picking one adds its `#include`. Also for members and swizzles, semantics, `#pragma` directives, ShaderLab commands, and property and keyword names in C# strings.
+
+<img src="apps/vscode/images/completion.webp" alt="Completion offers SampleSceneDepth and says that it adds DeclareDepthTexture.hlsl" width="100%" />
+
+### Hover Preview
+
+See the signature, documentation and origin of a name by hovering over it. For a macro, see what it really becomes in this pass.
+
+<img src="apps/vscode/images/macro.webp" alt="The hover of SAMPLE_TEXTURE2D shows its documentation and the SampleBias call it becomes, beside dimmed code and the shader panel" width="100%" />
+
+### Keyword Preview
+
+Turn a keyword on in the panel, at the end of its `#pragma` line or from the `#if` it opens. Dimmed code, hovers, suggestions and errors all follow. Keywords start as your URP assets, quality level and material have them, and a preview never changes the project.
+
+<img src="apps/vscode/images/keywords.webp" alt="The state of each keyword at the end of its #pragma line, and the switch that turns on a skipped #if branch" width="100%" />
+
+### Preprocessed Output
+
+Open a whole pass as the compiler reads it, with every `#include`, `#if` and macro resolved, beside its source and linked to it line by line. Compare two passes, or two sets of keywords.
+
+<img src="apps/vscode/images/preprocessed.webp" alt="Crystal.shader on the left, its preprocessed ForwardLit pass on the right" width="100%" />
+
+### Variant Checks
+
+Finds the errors you do not see on screen. On save, the keyword combinations of your materials and a sample of single keywords are checked, and an error that only one of them has is reported with it. The variant report lists what was checked, and how many variants each pass compiles.
+
+<img src="apps/vscode/images/variants.webp" alt="The variant report: with _ADDITIONAL_LIGHTS on, a function is not declared" width="100%" />
+
+### Linting
+
+Highlights errors and potential bugs: unknown names, calls that no overload takes, silently cut vectors, properties that do not match their HLSL variable. C# habits such as `Vector3` and `Mathf.Lerp` come with a quick fix.
+
+<img src="apps/vscode/images/diagnostics.webp" alt="Mathf.Lerp is C#, HLSL writes lerp: a problem with its quick fix" width="100%" />
+
+### Navigation
+
+Go to definition, find references, rename and call hierarchy work through macros and into URP and Core. `UsePass`, `Fallback` and the `Shader.Find` strings of C# lead to their shader.
+
+### Include Graph
+
+See why a header comes in, for one pass or the whole project.
+
+<img src="apps/vscode/images/graph.webp" alt="The include graph around RealtimeLights.hlsl" width="100%" />
+
+### Symbol Explorer
+
+Search names and descriptions over the project and its packages, with every definition, overload and reference.
+
+<img src="apps/vscode/images/symbols.webp" alt="The symbol explorer shows the 13 definitions of GetMainLight" width="100%" />
+
+### Shader Templates
+
+Start from 18 files that compile as they are: URP, the Built-in pipeline in Cg, ray tracing, compute and include files.
+
+<img src="apps/vscode/images/new-shader.webp" alt="New Shader: templates for the Built-in pipeline, ray tracing and compute" width="100%" />
+
+### Dashboard
+
+The state of your project, Unity's main shaders by topic, the graph, the symbols and the settings, in one tab. Open it, or one of its pages, from **Dashboard** at the top of the sidebar.
+
+<img src="apps/vscode/images/dashboard.webp" alt="The dashboard of a project" width="100%" />
+
+### Unity Connection
+
+Everything above works without Unity running. An optional, editor-only package adds what only the running editor knows: the material you selected, settings you have not saved, and the errors of Unity's own shader compiler. [Quick Start](#quick-start) says how to install it.
+
+## If you come from ShaderlabVSCode or Rider
+
+| What you know | What it is here |
+|---|---|
+| Completion and hover for ShaderLab and HLSL | They come from an analysis of the pass: overloads are chosen by argument types, members by the real type, names from the packages your project really uses |
+| Go to definition | Also through macros, and from `UsePass`, `Fallback` and the `Shader.Find` strings of C# |
+| Choosing the shader a header is read in | Any pass of any shader can be the context of a `.hlsl` file, even one that does not include it yet |
+| Turning keywords on | They start from your project's URP settings and materials. Previews never touch the project, and can be saved, shared and reset |
+| Inactive code is greyed out | Each skipped branch says which keywords turn it on, and hover, completion and go to definition keep working inside it |
+| Preprocessed code | A macro's expansion in its hover, and the output of the whole pass, linked line by line with the source |
+| (not there) | Errors that only another keyword combination has are reported with that combination |
+
+## Web Version
+
+**[uslearn.clerindev.com](https://uslearn.clerindev.com/)** runs the same engine in the browser, on the shader source of Unity 6000.7 (URP and Core 17.7.0, Built-in CGIncludes). Nothing to install and no sign-in. Use it to read and learn Unity's shaders, to try something in an editable workspace, or to send someone a line of code.
+
+<img src="apps/vscode/images/web.webp" alt="The web version: a hover in LitForwardPass.hlsl, beside the pass and rendering environment" width="100%" />
+
+| | 🧩 VS Code extension | 🌐 Web version |
 |---|---|---|
-| **Use it to** | Read and learn Unity's shader source | Write shaders in your own Unity project |
-| **Where** | In the browser, nothing to install | VS Code (Marketplace, Open VSX) and other LSP editors |
-| **Unity version** | The latest: Unity 6000.7, URP and Core 17.7.0 | The one your project uses, 6000.7 or later |
-| **Keywords** | You pick them: material presets, rendering environment | Read from your project, with previews on top |
-| **Get it** | [uslearn.clerindev.com](https://uslearn.clerindev.com/) | [Install](#install) 🚧 *not released yet* |
+| **Use it to** | Write shaders in your own project | Read and learn Unity's shader source |
+| **Unity version** | The one of your project, 6000.7 or later | The latest: Unity 6000.7.1f1 |
+| **Keywords** | Read from your project, with previews on top | You pick them: material presets, rendering environment |
+| **Your files** | Stay on your disk | Workspaces in your browser, as a ZIP if you like |
+| **Only here** | Variant checks, preprocessed output, materials, C# strings, Unity connection | Links and embeds of a place in the code, works on phones |
 
-## Highlights
-
-- 🎯 **Compiles like Unity**: each shader pass is its own unit, with the platform, stage and target defines measured in Unity. A dimmed block is a block that does not compile.
-- 🔑 **Knows your keywords**: turn on a material preset, a URP setting or a single keyword, and the code that compiles changes with it.
-- 🧭 **Go to definition anywhere**: through macros and `#include`s, from your pass down into Core.
-- 🕸️ **Every include, traced**: a graph that answers "why does this header come in?".
-- 🩺 **Catches mistakes as you type**: HLSL errors Unity's compiler would report, and C# habits such as `Vector3` fixed to `float3`.
-- ✅ **Checked against Unity**: the preprocessing is compared with the output of Unity's own preprocessor.
-
-## Getting started
-
-**In the browser**, nothing to install:
-
-1. Open [uslearn.clerindev.com](https://uslearn.clerindev.com/) and pick a shader in **Files**.
-2. Hover a function to read it; press `F12` to jump to its definition.
-3. Open **Analyzer** and turn keywords on: the `#if` blocks change with them.
-
-**In VS Code**:
-
-1. Install **Shader IntelliSense for Unity** 🚧 *Marketplace and Open VSX links at release*.
-2. Open your Unity project's folder, the one with `Assets/` and `Packages/`.
-3. Open a `.shader` or `.hlsl` file. The status bar shows your Unity version and the pass being analyzed.
-
-## Web IDE
-
-Unity's shader source is easier to learn when you can click through it. [The web IDE](https://uslearn.clerindev.com/) indexes every symbol of the URP, Core and Built-in sources ahead of time, and analyzes the rest in your browser.
-
-### Navigate like in a desktop IDE
-
-Hover a function, struct, macro or variable for its signature, the comment above it, and the file and line where it is defined. `F12` (or `Ctrl`+click) jumps to the definition, even into another package; `Alt+←` comes back. The outline lists every function, struct and macro of the file.
-
-<img src="apps/site/public/images/ide-help/editor-hover.webp" alt="Hovering a function shows its signature and where it is defined" width="720" />
-
-### See the code your keywords compile
-
-A shader compiles differently for every keyword combination. Pick a material preset or turn keywords on one by one, and the `#if` blocks that do not compile fade out. An `.hlsl` header is analyzed inside the shader pass that includes it (`LitForwardPass.hlsl` → `Lit.shader`, ForwardLit pass), so its keywords are right too.
-
-The **rendering environment** works like the URP Asset inspector: choose a platform (D3D11, Vulkan, Metal…), a rendering path (Forward, Forward+, Deferred) and settings such as shadow cascades, SSAO or decals, and the IDE turns on the keywords and defines Unity would.
-
-<img src="apps/site/public/images/ide-help/inactive-code.webp" alt="#if blocks that do not compile with the current keywords are dimmed" width="720" />
-
-### Trace every include
-
-**Graph** puts one file in the middle: what it includes on the right, what includes it on the left, one column per step. Switch to the **whole structure** view to lay out everything a shader reaches, pick a single pass, or right-click a file and choose **Show paths to this file**.
-
-<img src="apps/site/public/images/ide-help/graph.webp" alt="Include graph centered on Lit.shader" width="720" />
-
-### Search about 12,000 symbols
-
-**Index** searches every function, macro, variable, struct, constant buffer and field of the URP, Core and Built-in packages, filtered by kind, package and file type. Each result opens the exact line, and key symbols have their own page with a description.
-
-<img src="apps/site/public/images/ide-help/index.webp" alt="Symbol search results" width="720" />
-
-### Write your own shaders in Workspaces
-
-**Workspaces** gives you a virtual `Assets/` folder in the browser. Include the URP headers and you get the same hover, go to definition and keyword analysis, plus completion and parameter hints while you type. The editor underlines code Unity's compiler would reject, and fixes C# habits such as `Vector3` or `Mathf.Lerp` to their HLSL form. Keep several workspaces, start from a URP Unlit template, copy package shaders in, and import or export everything as a ZIP. Files stay in your browser (IndexedDB); nothing is uploaded.
-
-<img src="apps/site/public/images/ide-help/workspaces.webp" alt="Editing a shader in Workspaces" width="720" />
-
-### And also
-
-- 🔗 **Share a place in the code**: *Copy link* gives an address with the file and line; *Copy embed* gives an `<iframe>` showing just the lines you selected.
-- 🌍 **10 languages**: English, 한국어, 日本語, 简体中文, 繁體中文, Русский, Français, Español, Português (Brasil), Deutsch.
-- 📱 **Works on phones**: the layout adapts to narrow screens.
-- ⚡ **No sign-in, no install**: the analyzer runs in a Web Worker, so the editor stays responsive.
+The two are connected: **Web version** on the extension's dashboard opens the page you are on (the graph, the symbols, or the file of Unity's you are reading) on the site. The names of your own files are never put in the address.
 
 <details>
-<summary><b>Shader sources in the web IDE</b></summary>
+<summary><b>Shader sources in the web version</b></summary>
 
 <br />
 
@@ -132,175 +157,154 @@ The site shows one Unity version at a time, taken unmodified from the editor's b
 
 </details>
 
-<details>
-<summary><b>Keyboard shortcuts</b></summary>
+## Extension Commands
 
-<br />
+All commands are in the Command Palette under **Unity Shader**. On macOS, use `Cmd` for `Ctrl`.
 
-| Key | Action |
-|---|---|
-| `F12`, `Ctrl(Cmd)`+click, `Ctrl(Cmd)+Enter` | Go to definition |
-| `Alt+←` / `Alt+→` | Back / forward |
-| `/`, `Ctrl(Cmd)+P` | Search files |
-| `Ctrl(Cmd)+Space` | Completion |
-| `F1`, `Ctrl(Cmd)+Shift+P` | Command list |
+### `Open Dashboard`
 
-All shortcuts, and how each screen works, are in the [User Guide](https://uslearn.clerindev.com/ide/docs/).
+The state of the project, the graph, the symbols and the settings.
 
-</details>
+### `New Shader...`
 
-<details>
-<summary><b>Limitations of the web IDE</b></summary>
+A new file from a template.
 
-<br />
+### `Choose Host Pass...`
 
-- Shader Graph (`.shadergraph`) files are not shown or analyzed, and ShaderLab blocks (`Properties`, render states) are highlighted but not type-checked.
-- Completion, parameter hints and problems work in Workspaces; package files are read-only.
-- With several keywords on at once, references *outside* the current file are an approximation. What the editor highlights in the current file is exact.
+The shader and pass a file is analyzed in.
 
-</details>
+### `Preview Keyword...` (`Ctrl+K K`)
 
-## VS Code extension
+Turn a keyword on or off.
 
-> [!NOTE]
-> The extension is not released yet. This section describes its first release as planned in [`apps/vscode/docs/`](apps/vscode/docs/README.md) (Korean). 🚧 marks what is filled in when it ships: links, IDs, versions and screenshots.
+### `Preview Platform...`, `Preview Quality Level...`, `Choose Material...`
 
-Your shader is only right for the Unity version, the packages and the settings of your project. **Shader IntelliSense for Unity** reads all three from the project you open, and helps while you write: completion that adds the include for you, diagnostics for every variant, and the links between ShaderLab, HLSL and your materials.
+See the shader under them.
 
-🚧 *Screenshot: a shader with a hover, dimmed code and the context in the status bar.*
+### `Reset Preview...` (`Ctrl+K Backspace`)
 
-### Install
+Back to what the project has.
 
-1. Install **Shader IntelliSense for Unity** from the VS Code Marketplace 🚧 *link*, or from Open VSX 🚧 *link* for VSCodium, Cursor and other VS Code builds. From a terminal: `code --install-extension clerin.shader-intellisense-for-unity` 🚧 *the ID is the working name*.
-2. Open your Unity project's folder.
-3. Open any `.shader`, `.hlsl`, `.cginc` or `.compute` file.
+### `Save Keywords as Preset...`, `Export Saved Keywords...`, `Import Saved Keywords...`
 
-The extension finds the project's Unity version and the editor installed for it, and reads `Packages/packages-lock.json` to find the package files the project uses. Nothing is copied or bundled: it reads the files already on your machine. If it does not find the editor, set `unityShader.editorPath`. A folder that is not a Unity project, such as a folder of `.hlsl` files, opens in standalone mode: you pick a Unity version, and keywords come from presets as in the web IDE.
+Keep a preview, or hand it to someone.
 
-Requirements: VS Code 🚧 *minimum version*, and a supported Unity version (see *Supported Unity versions* below).
+### `Open Preprocessed Output`
 
-### Your project, your variants
+The pass after preprocessing, beside the source.
 
-The status bar shows the project (Unity and URP versions) and the context: host shader › pass · platform · quality level. Code that does not compile in that context is dimmed, and its hover says which keywords turn it on. Inside a dimmed block, completion and hover keep working with a setup in which it compiles.
+### `Show Variant Report`
 
-- **Keywords view**: starts from your project's settings; check a keyword to preview it without touching the project.
-- **Every variant on save**: errors that appear only in another variant are reported with their condition, "only with `_NORMALMAP`".
-- **Variant Report**: how many variants each pass compiles, and which keyword groups make them.
+The combinations that were checked, and the number of variants.
 
-### Complete as you type
+### `Show Include Graph`, `Open Symbol Explorer`, `Find Symbol`
 
-Members (`light.`), types, semantics, `#pragma`, include paths, ShaderLab blocks and snippets.
+Explore the project and its packages.
 
-- **Before the include**: functions from all of URP and Core are offered before you include them; picking one adds the header you would normally include (`Lighting.hlsl`, not the file that happens to declare it) in the right place.
-- **Switched off by a keyword**: a symbol that is included but compiled out is marked "only with `_ADDITIONAL_LIGHTS`" instead.
+### `Toggle Dimming of Inactive Code`
 
-🚧 *Animation: completing `GetMainLight` adds `#include "…/Lighting.hlsl"`.*
+Dim code that does not compile, or do not.
 
-### Diagnostics and quick fixes
+### `Connect Unity`
 
-- **HLSL**: unknown types, constructors with the wrong number of components, calls no overload takes, swizzles the type does not have, vectors silently cut.
-- **Unity habits**: `Vector3` → `float3`, `Mathf.Lerp` → `lerp`, `Time.time` → `_Time.y`, each with a quick fix.
-- **ShaderLab and HLSL together**: a property without its `UnityPerMaterial` variable, `[Toggle(_KW)]` without its `shader_feature`, passes that break SRP Batcher compatibility.
-- **Unity's own errors**: with the [Unity bridge](#unity-bridge-optional), Unity's compile errors appear in the same Problems list.
+The URL of the optional Unity package, and how to install it.
 
-### Navigate, read and see
+## Extension Settings
 
-- **Navigation**: go to definition across packages, find references, rename, call hierarchy, outline, `Ctrl+T` for any symbol, and **Find Symbol** that also searches descriptions.
-- **Richer hovers**: the signature, the comment, a description of key symbols, and the macro's expansion in the current setup. Inlay hints show the real type behind `real3` and the condition each `#endif` closes.
-- **ShaderLab and materials**: hover a property for the HLSL variable it feeds, jump from `UsePass` and `Fallback` to the shader they name, see the materials that use a shader.
-- **Unity Shader sidebar**: Context, Keywords, Rendering Environment, Include Hierarchy and Shader Library (the project's packages, read-only).
-- **Editor tabs**: Include Graph (the web IDE's graph), Symbol Details, Variant Report, and Preprocessed Output, a read-only document of what the compiler gets.
+The dashboard's **Settings** page has the important ones.
 
-🚧 *Screenshots: the sidebar and the Include Graph tab.*
+### `unityShader.editorPath`
 
-### Unity bridge (optional)
+The Unity editor's install folder. **Default: found automatically**
 
-Some things only the Unity editor knows: the global keywords set at runtime, the keywords of the material you selected, and the real compile errors. A small editor package sends them to the extension. In Unity, open **Package Manager → + → Add package from git URL** and enter:
+### `unityShader.platform`
 
-```
-https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge#vscode-vX.Y.Z
-```
+The graphics API and build target shaders are read for. **Default: `auto`**
 
-🚧 *`vscode-vX.Y.Z` becomes the released tag; an OpenUPM listing may follow.*
+### `unityShader.preview.scope`
 
-### Other editors
+Preview an environment in one shader, or in the whole project. **Default: `shader`**
 
-The language server is a program of its own and is also published on npm, so Neovim, Zed, Helix and other LSP editors can use it. 🚧 *Package name and configuration examples at release.*
+### `unityShader.completion.autoInclude`
 
-<details>
-<summary><b>Supported Unity versions</b></summary>
+Offer names that are not included yet, and add the include. **Default: `true`**
 
-<br />
+### `unityShader.diagnostics.variants`
 
-Unity 6000.7 and later. When a new Unity version comes out, it is measured and added: the defines Unity injects and the URP settings the rendering environment reads.
+Check other keyword combinations: `onSave`, `background` or `off`. **Default: `onSave`**
 
-Versions older than 6000.7 are not supported. Their projects open, but are analyzed as Unity 6000.7.
+### `unityShader.diagnostics.unresolved`
 
-With the Unity bridge, the extension takes the defines straight from your editor.
+How to report names without a declaration. **Default: `warning`**
 
-</details>
+### `unityShader.inactiveCode.enabled`
 
-<details>
-<summary><b>Settings</b> 🚧 <i>draft names</i></summary>
+Dim inactive code. **Default: `true`**
 
-<br />
+### `unityShader.inactiveCode.opacity`
 
-| Setting | Default | What it does |
-|---|---|---|
-| `unityShader.editorPath` | found automatically | The Unity editor installation |
-| `unityShader.platform` | `auto` | The graphics API and build target shaders are read for; `auto` is the one the Unity editor draws with |
-| `unityShader.inactiveCode.opacity` | `0.5` | How much inactive code is dimmed |
-| `unityShader.inactiveCode.background` | `false` | Mark inactive code with a background color instead of dimming it |
-| `unityShader.diagnostics.variants` | `onSave` | Checking every variant: `off`, `onSave` or `background` |
-| `unityShader.diagnostics.unresolved` | `warning` | Severity of names with no declaration |
-| `unityShader.completion.autoInclude` | `true` | Offer symbols that are not included yet, and add the include |
-| `unityShader.preview.scope` | `shader` | Keyword previews per shader file, or for the whole project |
-| `unityShader.index.enabled` | `true` | The project index (packages and `Assets/`) |
+How visible inactive code stays. **Default: `0.5`**
 
-</details>
+### `unityShader.inactiveCode.background`
 
-<details>
-<summary><b>Commands</b> 🚧 <i>draft names</i></summary>
+Mark inactive code with a background color instead. **Default: `false`**
 
-<br />
+### `unityShader.inlayHints.keywords`
 
-| Command | What it does |
-|---|---|
-| Unity Shader: Find Symbol | Search every symbol, with descriptions |
-| Unity Shader: Show Include Graph | Open the include graph for the current file |
-| Unity Shader: Open Preprocessed Output | Show what the compiler gets for the current context |
-| Unity Shader: Show Variant Report | Variants and keyword groups of the current shader |
-| Unity Shader: Select Pass | Choose the host shader and pass a header is analyzed in |
+The keyword that is on, at the end of its `#pragma` line. **Default: `true`**
 
-</details>
+### `unityShader.inlayHints.inactiveBranches`
 
-<details>
-<summary><b>Limitations of the extension</b></summary>
+The keywords that turn a skipped branch on. **Default: `project`**
 
-<br />
+### `unityShader.inlayHints.endif`
 
-- Shader Graph: only the generated shader is analyzed, when you open it with **View Generated Shader** (Unity writes it to `Temp/`).
-- HDRP files get definition, hover and completion, but no rendering environment model.
+The condition a distant `#endif` closes. **Default: `true`**
+
+### `unityShader.inlayHints.macroTypes`
+
+The type a macro such as `real3` stands for. **Default: `false`**
+
+### `unityShader.csharp.enabled`
+
+Shader, keyword and property names in C# strings. **Default: `true`**
+
+### `unityShader.unifiedRayTracingBackend`
+
+How `.urtshader` files are read: `compute` or `hardware`. **Default: `compute`**
+
+### `unityShader.standalone.unityVersion`
+
+The Unity version for folders that are not a Unity project. **Default: `auto`**
+
+### `unityShader.index.enabled`
+
+Index the project in the background. **Default: `true`**
+
+### `unityShader.analysis.cacheLimit`
+
+Memory for kept analyses, in MiB for each project. **Default: `384`**
+
+## Troubleshooting
+
+If something does not look right, there are a few things you can check:
+
+- Open the dashboard. Its **Home** page lists what is missing in the project (the editor, the packages, the render pipeline, the index), with a way to fix it.
+- If the Unity editor is not found, set [`unityShader.editorPath`](#unityshadereditorpath) to its install folder.
+- If the names of URP or Core are unknown, open the project in Unity once, so that its packages are in `Library/PackageCache`.
+- If the names in a `.hlsl` file are unknown, the file may not be read in the pass you expect. Choose one with **Unity Shader: Choose Host Pass...**.
+- If a block is dimmed but compiles in your project, look at the pass and the keywords in the **Shader** panel, and reset the preview.
+- If hovers or suggestions appear twice, another shader extension answers too. Disable it for the workspace.
+- Still wrong? The dashboard's **Settings** page opens the log and the analysis state. Please [open an issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml) with the file, the line and the keywords.
+
+## Limitations
+
+- Shader Graph: only the generated shader is analyzed, when you open it with **View Generated Shader**.
+- HDRP files get definition, hover and completion, but no rendering environment.
+- Surface shaders are not expanded.
 - There is no HLSL formatter.
-
-</details>
-
-## How it works
-
-```mermaid
-flowchart LR
-  P["Unity packages<br/>(Packages/)"] --> G["Index generator<br/>(tools/)"]
-  G --> W["🌐 Web IDE"]
-  E["Analysis engine<br/>(libs/engine)"] --> G
-  E --> K["Analysis worker<br/>(browser)"] --> W
-  E --> S["Language server<br/>(libs/language-server)"]
-  U["Your Unity project<br/>Assets/ + package cache"] --> S
-  S --> V["🧩 VS Code"]
-  S --> O["Neovim · Zed · Helix"]
-  B["Unity bridge<br/>(optional)"] -.-> S
-```
-
-The engine is plain TypeScript with no browser or Node APIs: lexer → preprocessor (macro expansion, Unity pass rules, injected defines) → HLSL and ShaderLab parsers → binder and types → language services. The web IDE answers most questions from an index built ahead of time and runs the engine in a Web Worker for the rest; the extension runs the same engine in its language server, on your project's files.
+- Problems are written in English, Korean and Simplified Chinese; with another display language, in English. The rest of the extension is in 10 languages.
+- In the web version, package files are read-only, and references outside the current file are an approximation when several keywords are on.
 
 ## FAQ
 
@@ -309,7 +313,7 @@ The engine is plain TypeScript with no browser or Node APIs: lexer → preproces
 
 <br />
 
-No. It is a model of Unity's preprocessor and compiler front end: it reads code, and does not compile or render shaders. The preprocessing is checked against Unity's own output, and in the extension the Unity bridge adds Unity's real compile errors.
+No. It is a model of Unity's preprocessor and compiler front end: it reads code, and does not compile or render shaders. With the Unity connection, the errors of the real compiler are listed next to its own.
 
 </details>
 
@@ -318,33 +322,39 @@ No. It is a model of Unity's preprocessor and compiler front end: it reads code,
 
 <br />
 
-No. Workspaces in the web IDE are saved in your browser (IndexedDB) and are not uploaded. The extension reads your project locally and sends nothing anywhere: there is no telemetry.
+No. The extension reads your project locally and sends nothing anywhere: there is no telemetry. Workspaces of the web version are saved in your browser and are not uploaded.
 
 </details>
 
 <details>
-<summary><b>Which render pipelines and Unity versions?</b></summary>
+<summary><b>Does it only work with URP?</b></summary>
 
 <br />
 
-URP and the Built-in render pipeline's includes. The web IDE shows the latest Unity release only. The extension follows your project's Unity version (see *Supported Unity versions* under [VS Code extension](#vs-code-extension)) and opens HDRP files for definition, hover and completion, without a rendering environment model.
+No. The Built-in pipeline's Cg shaders, compute shaders, ray tracing shaders and your own HLSL are analyzed the same way. URP gets one thing more: a rendering environment that reads the settings of your URP assets.
 
 </details>
 
-<details>
-<summary><b>A block is dimmed, but it compiles in my project.</b></summary>
+## How it works
 
-<br />
+```mermaid
+flowchart LR
+  E["Analysis engine<br/>(libs/engine)"] --> S["Language server<br/>(libs/language-server)"]
+  U["Your Unity project<br/>Assets/ + packages + settings"] --> S
+  B["Unity editor<br/>(unity-bridge, optional)"] -.-> S
+  S --> V["🧩 VS Code extension"]
+  E --> K["Web Worker"] --> W["🌐 Web version"]
+  E --> G["Index generator<br/>(tools/)"] --> W
+  P["Unity's shader source<br/>(Packages/)"] --> G
+```
 
-In the web IDE, check the keywords and the rendering environment in **Analyzer**: they may differ from your project. If they match, or if the extension gets it wrong with your project's settings, please [open an issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml) with the file, the line and the keywords.
-
-</details>
+One engine drives both: lexer → preprocessor (macro expansion, Unity's pass rules, injected defines) → HLSL and ShaderLab parsers → binder and types → language services. The defines Unity injects were measured in Unity, and the preprocessing is compared with the output of Unity's own preprocessor.
 
 ## Contributing
 
 Bug reports, ideas, translations and code are welcome, in English or Korean.
 
-- **Start with an issue**: a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml) or a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml), saying whether it is about the web IDE or the extension. Features wait for the `accepted` label before a pull request; typos and translations can go straight to a pull request.
+- **Start with an issue**: a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml) or a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml), saying whether it is about the extension or the web version. Features wait for the `accepted` label before a pull request; typos and translations can go straight to a pull request.
 - **Pull requests go to `main`**, the default branch. `production` is the published site and only changes on deploys.
 - **AI tools are fine**: say so in the pull request, keep the change as small as the issue needs, and follow the conventions in [AGENTS.md](AGENTS.md).
 - Questions and ideas: [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions). Security problems: [SECURITY.md](SECURITY.md).
@@ -357,28 +367,29 @@ Requirements: Node.js 22.18+ (or 24.12+) and pnpm 11. The repository is a pnpm w
 
 ```bash
 pnpm install
-pnpm dev        # the web IDE at http://localhost:4321/ (builds the shader index first if needed)
-pnpm build      # static site in dist/
-pnpm typecheck  # the engine on its own, then everything
-pnpm test:core  # analyzer tests
-pnpm verify     # all checks, about 3 minutes
+pnpm verify:vscode  # build, test and pack the extension into apps/vscode/out/
+pnpm dev            # the web version at http://localhost:4321/ (builds the shader index first if needed)
+pnpm build          # the static site in dist/
+pnpm typecheck      # every package
+pnpm test:core      # analyzer tests
+pnpm verify         # all checks
+pnpm shots:vscode   # take the images of this README again (needs a packed extension and pnpm preview --port 4323)
 ```
 
-🚧 *Commands to build, debug (`F5`) and package the extension.*
+Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.1.vsix`.
 
 | Path | What it is |
 |---|---|
 | `libs/engine/` | The analysis engine (`@clerin/shader-engine`) |
-| `libs/language-server/` | The language server: LSP adapter, scheduler and project context. Also published on npm |
-| `libs/include-graph/` | The include graph, shared by the web IDE and the extension |
-| `apps/site/` | The web IDE (`@clerin/shader-site`), Astro + Monaco Editor |
-| `apps/vscode/` | The VS Code extension: client, webviews, TextMate grammar, test projects, and its development plan in `docs/` (Korean) |
-| `unity-bridge/` | The Unity editor bridge (C#, a UPM package) |
+| `libs/language-server/` | The language server: LSP adapter, project model and index |
+| `libs/include-graph/` | The include graph that both products draw |
+| `apps/vscode/` | The VS Code extension: client, webviews, grammars, e2e tests |
+| `apps/site/` | The web version (`@clerin/shader-site`), Astro + Monaco Editor |
+| `unity-bridge/` | The optional Unity package |
 | `tools/` | The shader index generator, the checks and the Unity oracle tools |
-| `Packages/` | Unity shader sources for the web IDE |
-| `release/index-v6/` | The shader index the site's deploy uses, made with `pnpm release:index` |
+| `Packages/` | Unity's shader sources for the web version |
 
-Releases: the web IDE is deployed from the `production` branch and tagged `vX.Y.Z`. The extension is released from `vscode-vX.Y.Z` tags on `main`, the same VSIX to the VS Code Marketplace and Open VSX.
+Releases: the extension is released from `vscode-vX.Y.Z` tags on `main`, the same VSIX to the VS Code Marketplace and Open VSX. The web version is deployed from the `production` branch and tagged `vX.Y.Z`.
 
 The developer documentation is in Korean: start at [docs/README.md](docs/README.md) and [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md).
 
@@ -386,8 +397,8 @@ The developer documentation is in Korean: start at [docs/README.md](docs/README.
 
 - The code and documentation of this project are © 2026 Clerin, licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for what is not covered.
 - Shader sources in [`Packages/`](Packages/) are © Unity Technologies, under the licenses in each package ([Unity Companion License](https://unity.com/legal/licenses/unity-companion-license) for URP and Core). They are included so the site can show and analyze them, and are not covered by the Apache License. The generated index (`release/index-v6/`, `apps/site/public/generated/`) is built from them and keeps their terms. The extension does not include them: it reads the copies in your own project.
-- The web IDE is built with [Astro](https://astro.build/), [Monaco Editor](https://microsoft.github.io/monaco-editor/) and [dagre](https://github.com/dagrejs/dagre), and hosted on Cloudflare Pages.
-- Unity and Universal Render Pipeline are trademarks of Unity Technologies, and IntelliSense is a trademark of Microsoft. This project is not affiliated with or endorsed by either company.
+- The web version is built with [Astro](https://astro.build/), [Monaco Editor](https://microsoft.github.io/monaco-editor/) and [dagre](https://github.com/dagrejs/dagre), and hosted on Cloudflare Pages.
+- Unity and Universal Render Pipeline are trademarks of Unity Technologies, IntelliSense and Visual Studio Code of Microsoft, JetBrains and Rider of JetBrains s.r.o. This project is not affiliated with or endorsed by any of them, or by the author of ShaderlabVSCode.
 
 <div align="center">
 

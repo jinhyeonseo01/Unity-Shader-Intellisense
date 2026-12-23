@@ -86,7 +86,7 @@ Os arquivos da página Shaders são somente leitura. Clique com o botão direito
 
 ## Problemas e correções rápidas
 
-Enquanto você edita, o editor sublinha os problemas do arquivo: em vermelho o código que o compilador do Unity rejeita (um tipo desconhecido, um construtor com o número errado de componentes, uma chamada que nenhuma sobrecarga aceita, um swizzle que o tipo não tem) e em amarelo os avisos (um nome que nenhum arquivo incluído declara, um vetor que perde componentes sem aviso). Passe o ponteiro sobre o sublinhado para ler a mensagem. Alguns têm correção: **Quick Fix…** na janela flutuante ou a lâmpada no início da linha. Hábitos de C# como `Vector3`, `Mathf.Lerp` e `new float3(...)` são corrigidos para a forma em HLSL.
+Enquanto você edita, o editor sublinha os problemas do arquivo: em vermelho o código que o compilador do Unity rejeita (um tipo desconhecido, um construtor com o número errado de componentes, uma chamada que nenhuma sobrecarga aceita, um swizzle que o tipo não tem, um `#pragma vertex` cuja função não existe) e em amarelo os avisos (um nome que nenhum arquivo incluído declara, um vetor que perde componentes sem aviso, uma variável local que nunca é usada). Em um `.shader`, os nomes em `Properties` são comparados com as variáveis HLSL que definem, por exemplo um tipo que não pode receber o valor ou um toggle cuja keyword nenhum pass declara; o azul marca o que apenas impede o SRP Batcher de desenhar o shader. Passe o ponteiro sobre o sublinhado para ler a mensagem. Alguns têm correção: **Quick Fix…** na janela flutuante ou a lâmpada no início da linha. Hábitos de C# como `Vector3`, `Mathf.Lerp` e `new float3(...)` são corrigidos para a forma em HLSL.
 
 ## Exportar e carregar um ZIP
 

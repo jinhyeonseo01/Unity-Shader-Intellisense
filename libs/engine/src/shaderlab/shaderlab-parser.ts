@@ -8,6 +8,7 @@
 
 import type { SourceFile } from "../text/source-file";
 import { lexShaderLab, type ShaderLabError, type ShaderLabToken } from "./shaderlab-lexer";
+import { message, type Message } from "../text/message";
 import { shaderLabCommand, shaderLabValues, type ShaderLabContext } from "./shaderlab-tables";
 
 export type ProgramBlock = {
@@ -121,6 +122,9 @@ type CategorySettings = { tags: TagEntry[]; lod: number | null; commands: Shader
 
 const documents = new WeakMap<SourceFile, ShaderDocument>();
 
+/** Whether a file is a .shader, the only file written in ShaderLab. */
+export const isShaderFile = (uriOrPath: string) => /\.shader$/i.test(uriOrPath);
+
 /** The ShaderLab of a .shader. A file's text never changes, so its document is parsed once. */
 export function parseShaderLab(file: SourceFile): ShaderDocument {
   let document = documents.get(file);
@@ -131,7 +135,7 @@ export function parseShaderLab(file: SourceFile): ShaderDocument {
   return document;
 }
 
-const describe = (t: ShaderLabToken) => (t.kind === "eof" ? "the end of the file" : `'${t.text}'`);
+const describe = (t: ShaderLabToken) => (t.kind === "eof" ? message("sl.endOfFile") : `'${t.text}'`);
 
 class Parser {
   private pos = 0;
@@ -153,8 +157,8 @@ class Parser {
       if (this.isWord(t, "Shader")) {
         this.doc.keywords.set(t.start, "Shader");
         this.next();
-        if (this.doc.shaderCount++ > 0) this.error(t, "A .shader file holds one Shader.");
-        const name = this.string("the shader name");
+        if (this.doc.shaderCount++ > 0) this.error(t, message("sl.oneShader"));
+        const name = this.string(message("sl.shaderName"));
         if (name && this.doc.name === null) {
           this.doc.name = name.value;
           this.doc.nameToken = name;
@@ -162,7 +166,7 @@ class Parser {
         this.block(t, (item) => this.shaderItem(item));
         continue;
       }
-      this.error(t, `Expected 'Shader', found ${describe(t)}.`);
+      this.error(t, message("sl.expected", { expected: "'Shader'", found: describe(t) }));
       this.skip();
     }
     this.doc.errors.sort((a, b) => a.start - b.start);
@@ -173,7 +177,7 @@ class Parser {
     if (this.isProgramOpener(t)) {
       const block = this.program();
       if (block.kind === "include") this.doc.includes.push(block);
-      else this.error(t, "A program block belongs in a Pass.");
+      else this.error(t, message("sl.programOutsidePass"));
       return;
     }
     switch (this.commandName("shader", t)) {
@@ -194,28 +198,28 @@ class Parser {
           this.next();
           this.doc.fallbacks.push({ name: null, start: t.start, end: off.end, nameToken: null });
         } else {
-          const name = this.string("the fallback shader name, or Off");
+          const name = this.string(message("sl.fallbackName"));
           if (name) this.doc.fallbacks.push({ name: name.value, start: t.start, end: name.end, nameToken: name });
         }
         return;
       }
       case "CustomEditor": {
         this.next();
-        const name = this.string("the editor class name");
+        const name = this.string(message("sl.editorName"));
         if (name) this.doc.customEditors.push({ className: name.value, pipeline: null, start: t.start, end: name.end });
         return;
       }
       case "CustomEditorForRenderPipeline": {
         this.next();
-        const name = this.string("the editor class name");
-        const pipeline = name && this.string("the render pipeline asset type");
+        const name = this.string(message("sl.editorName"));
+        const pipeline = name && this.string(message("sl.pipelineType"));
         if (name && pipeline) this.doc.customEditors.push({ className: name.value, pipeline: pipeline.value, start: t.start, end: pipeline.end });
         return;
       }
       case "Dependency": {
         this.next();
-        const name = this.string("the dependency name");
-        const shader = name && this.expect("=") && this.string("the shader name");
+        const name = this.string(message("sl.dependencyName"));
+        const shader = name && this.expect("=") && this.string(message("sl.shaderName"));
         if (name && shader) this.doc.dependencies.push({ name: name.value, shader: shader.value, start: t.start, end: shader.end, shaderToken: shader });
         return;
       }
@@ -231,7 +235,7 @@ class Parser {
       if (this.isProgramOpener(t)) {
         const block = this.program();
         if (block.kind === "include") this.doc.includes.push(block);
-        else this.error(t, "A program block belongs in a Pass.");
+        else this.error(t, message("sl.programOutsidePass"));
         return;
       }
       switch (this.commandName("category", t)) {
@@ -288,7 +292,7 @@ class Parser {
           return;
         case "UsePass": {
           this.next();
-          const name = this.string("the pass, as \"Shader/PASS\"");
+          const name = this.string(message("sl.usePass"));
           sub.passes.push({
             index: sub.passes.length, line: this.lineOf(t), start: t.start, end: name?.end ?? t.end,
             name: null, nameToken: null, lightMode: null, usePass: name?.value ?? "", usePassToken: name,
@@ -324,7 +328,7 @@ class Parser {
         const block = this.program();
         if (block.kind === "include") pass.includes.push(block);
         else {
-          if (pass.program) this.error(t, "A Pass has one program block.");
+          if (pass.program) this.error(t, message("sl.oneProgram"));
           pass.program = block;
         }
         return;
@@ -332,7 +336,7 @@ class Parser {
       switch (this.commandName("pass", t)) {
         case "Name": {
           this.next();
-          const name = this.string("the pass name");
+          const name = this.string(message("sl.passName"));
           if (name) {
             pass.name = name.value;
             pass.nameToken = name;
@@ -385,7 +389,7 @@ class Parser {
       let version: ShaderLabString | null = null;
       if (this.isPunct(this.peek(), ":")) {
         this.next();
-        version = this.string("the version range");
+        version = this.string(message("sl.versionRange"));
       }
       out.push({ name: name.value, version: version?.value ?? null, start: name.start, end: version?.end ?? name.end });
     });
@@ -398,7 +402,7 @@ class Parser {
       this.next();
       return Number(t.text);
     }
-    this.error(t, `Expected the LOD number, found ${describe(t)}.`);
+    this.error(t, message("sl.expected", { expected: message("sl.lodNumber"), found: describe(t) }));
     return null;
   }
 
@@ -408,7 +412,7 @@ class Parser {
     while (this.isPunct(this.peek(), "[")) attributes.push(this.attribute());
     const nameToken = this.peek();
     if (nameToken.kind !== "word") {
-      if (attributes.length > 0) this.fail(nameToken, `Expected a property name, found ${describe(nameToken)}.`);
+      if (attributes.length > 0) this.fail(nameToken, message("sl.expected", { expected: message("sl.propertyName"), found: describe(nameToken) }));
       return;
     }
     this.next();
@@ -418,14 +422,14 @@ class Parser {
     };
     this.doc.properties.push(decl);
     if (!this.expect("(")) return this.skipLine();
-    const display = this.string("the display name");
+    const display = this.string(message("sl.displayName"));
     if (!display || !this.expect(",")) return this.skipLine();
     decl.displayName = display.value;
     const type = this.peek();
-    if (type.kind !== "word") return this.fail(type, `Expected the property type, found ${describe(type)}.`);
+    if (type.kind !== "word") return this.fail(type, message("sl.expected", { expected: message("sl.propertyType"), found: describe(type) }));
     this.next();
     const known = PROPERTY_TYPE_BY_NAME.get(type.text.toLowerCase());
-    if (!known) this.error(type, `Unknown property type '${type.text}'.`);
+    if (!known) this.error(type, message("sl.unknownPropertyType", { name: type.text }));
     decl.type = known ?? type.text;
     if (known === "Range") {
       const min = this.expect("(") ? this.signedNumber() : null;
@@ -444,7 +448,7 @@ class Parser {
         : ["2D", "2DArray", "3D", "Cube", "CubeArray"].includes(known) ? "texture" : "number";
       if (decl.default.kind !== kind || (decl.default.kind === "vector" && ![3, 4].includes(decl.default.values.length))) {
         this.doc.errors.push({ code: "SL_PROPERTY_DEFAULT", start: defaultStart, end: decl.end,
-          message: "Invalid default for a " + known + " property." });
+          message: message("sl.propertyDefault", { type: known }) });
       }
     }
   }
@@ -487,7 +491,7 @@ class Parser {
       const t = this.peek();
       if (this.isPunct(t, "]")) break;
       if (t.kind === "eof" || t.newlineBefore || this.isPunct(t, "}")) {
-        this.error(open, "This '[' is not closed.");
+        this.error(open, message("sl.unclosed", { text: "[" }));
         const text = this.file.text.slice(open.end, this.previousEnd()).trim();
         return { ...attributeParts(text), text, start: open.start, end: this.previousEnd() };
       }
@@ -508,7 +512,7 @@ class Parser {
     if (spec) {
       this.doc.keywords.set(keyword.start, spec.name);
       this.doc.commandsByStart.set(keyword.start, node);
-    } else this.error(keyword, "Unknown ShaderLab command '" + keyword.text + "'.", "SL_UNKNOWN_COMMAND");
+    } else this.error(keyword, message("sl.unknownCommand", { name: keyword.text }), "SL_UNKNOWN_COMMAND");
     while (true) {
       const t = this.peek();
       if (t.kind === "eof" || this.isPunct(t, "{") || this.isPunct(t, "}") || this.isProgramOpener(t)) break;
@@ -527,7 +531,7 @@ class Parser {
         if (allowed.length && !arg.property && !target && !mask && arg.text !== ","
           && !allowed.some((value) => value.toLowerCase() === arg.text.toLowerCase())) {
           this.doc.errors.push({ code: "SL_BAD_VALUE", start: arg.start, end: arg.end,
-            message: "Invalid value '" + arg.text + "' for " + spec.name + "." });
+            message: message("sl.badValue", { value: arg.text, command: spec.name }) });
         }
         prefix.push(arg.text);
       }
@@ -541,7 +545,7 @@ class Parser {
         });
         node.block = commands;
       } else {
-        if (spec) this.error(this.peek(), `'${spec.name}' takes no block.`);
+        if (spec) this.error(this.peek(), message("sl.noBlock", { command: spec.name }));
         node.end = this.skip();
       }
     }
@@ -575,7 +579,7 @@ class Parser {
       this.next();
       this.fold(opener, closer);
       const expected = opener.text.startsWith("CG") ? "ENDCG" : "ENDHLSL";
-      if (closer.text !== expected) this.error(closer, `'${opener.text}' ends with ${expected}.`);
+      if (closer.text !== expected) this.error(closer, message("sl.programEnd", { opener: opener.text, closer: expected }));
     }
     const lineCount = this.file.lineCount;
     const startLine = this.lineOf(opener) + 1;
@@ -597,14 +601,14 @@ class Parser {
   private block(owner: ShaderLabToken, item: (t: ShaderLabToken) => void): number {
     const open = this.peek();
     if (!this.isPunct(open, "{")) {
-      this.error(open, `Expected '{' after '${owner.text}', found ${describe(open)}.`);
+      this.error(open, message("sl.expectedBlock", { owner: owner.text, found: describe(open) }));
       return owner.end;
     }
     this.next();
     while (true) {
       const t = this.peek();
       if (t.kind === "eof") {
-        this.error(open, "This '{' is not closed.");
+        this.error(open, message("sl.unclosed", { text: "{" }));
         return t.start;
       }
       if (this.isPunct(t, "}")) {
@@ -615,16 +619,16 @@ class Parser {
       const before = this.pos;
       item(t);
       if (this.pos === before) {
-        this.error(t, `Unexpected ${describe(t)}.`);
+        this.error(t, message("sl.unexpected", { found: describe(t) }));
         this.skip();
       }
     }
   }
 
-  private string(what: string): ShaderLabString | null {
+  private string(what: Message | ""): ShaderLabString | null {
     const t = this.peek();
     if (t.kind !== "string") {
-      this.error(t, `Expected ${what}, found ${describe(t)}.`);
+      this.error(t, message("sl.expected", { expected: what, found: describe(t) }));
       return null;
     }
     this.next();
@@ -638,7 +642,7 @@ class Parser {
     if (negative || this.isPunct(sign, "+")) this.next();
     const t = this.peek();
     if (t.kind !== "number") {
-      this.error(t, `Expected a number, found ${describe(t)}.`);
+      this.error(t, message("sl.expected", { expected: message("sl.number"), found: describe(t) }));
       return null;
     }
     this.next();
@@ -651,12 +655,12 @@ class Parser {
       this.next();
       return true;
     }
-    this.error(t, `Expected '${punct}', found ${describe(t)}.`);
+    this.error(t, message("sl.expected", { expected: `'${punct}'`, found: describe(t) }));
     return false;
   }
 
-  private fail(t: ShaderLabToken, message: string): void {
-    this.error(t, message);
+  private fail(t: ShaderLabToken, text: Message): void {
+    this.error(t, text);
     this.skipLine();
   }
 
@@ -728,8 +732,8 @@ class Parser {
     return this.file.lineOf(t.start);
   }
 
-  private error(t: ShaderLabToken, message: string, code?: ShaderLabError["code"]): void {
-    this.doc.errors.push({ start: t.start, end: Math.max(t.end, t.start + 1), message, code });
+  private error(t: ShaderLabToken, text: Message, code?: ShaderLabError["code"]): void {
+    this.doc.errors.push({ start: t.start, end: Math.max(t.end, t.start + 1), message: text, code });
   }
 }
 

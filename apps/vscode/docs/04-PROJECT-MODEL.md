@@ -52,6 +52,8 @@
 
 **폴더 찾는 법**: `Library/PackageCache/<이름>@<해시>`(엔진 모듈 `com.unity.modules.*`는 `<이름>`)를 찾는다. `builtin`·`registry`는 그 안 `package.json`의 `version`이 lock과 같아야 한다. `git`·`local-tarball`은 lock의 버전이 URL이나 파일 경로라서 이름으로만 고른다. Unity는 패키지마다 폴더를 하나만 두고 버전이 바뀌면 옛 폴더를 지운다(2026-12-16 확인). 그래도 여럿이면 마지막에 풀린 것을 쓴다.
 
+**버전**: `builtin`·`registry`는 lock의 버전이다. `embedded`·`local`·`local-tarball`·`git`은 찾은 폴더의 `package.json`에서 읽는다. 프로젝트 안에 복사한 URP도 이 버전으로 측정한 규칙과 맞춰 본다.
+
 **`Library/`가 없을 때**(클론 직후, Unity로 한 번도 안 연 상태): `builtin` 패키지는 에디터의 `BuiltInPackages`를 예비로 쓰고, 나머지는 "Unity로 프로젝트를 한 번 열어 주세요"라고 안내한다.
 
 **모든 패키지가 대상이다.** 사이트는 URP, Core, URP Config 셋만 안다. 확장은 lock에 있는 모든 패키지 중 셰이더 파일(`.shader`, `.hlsl`, `.cginc`, `.compute`, `.raytrace` 등)이 있는 것을 같은 규칙으로 다룬다. Shader Graph 라이브러리(`com.unity.shadergraph/ShaderGraphLibrary/...`), VFX, HDRP, 서드파티가 여기에 든다. 엔진이 분석해 본 적 없는 패키지의 정확도는 따로 확인한다(12 R5).
@@ -96,8 +98,8 @@ LSP 경계에서는 파일 ID ↔ `file://` URI를 서버가 바꾼다. 같은 �
 |---|---|
 | `Assets/**`의 셰이더 파일 | 프로젝트 파일. 편집 가능. `FileSystemWatcher`로 생성·삭제·이름 변경 반영 |
 | embedded, local 패키지 | 프로젝트 파일과 같다 |
-| PackageCache, 에디터 폴더 | 읽기 전용 라이브러리. 탐색기·검색에서는 기본으로 숨기고, 정의 이동·참조·"셰이더 라이브러리" 뷰(10)에서 연다 |
-| `Library/`, `Temp/`, `obj/`, `Logs/`, `UserSettings/` | 무시. PackageCache는 해석에만 쓴다 |
+| PackageCache, 에디터 폴더 | 읽기 전용 라이브러리. VS Code 탐색기·검색에서는 기본으로 숨기고, 정의 이동·참조·사이드바의 파일 탐색기(10 §2.3)에서 연다 |
+| `Library/`, `Temp/`, `obj/`, `Logs/`, `UserSettings/` | 무시. PackageCache는 해석에만 쓴다. 브리지의 `Library/ShaderIntelliSense/`와 빌드 결과 `Temp/shader-stripping.json`은 서버가 따로 읽는다(05 §4.2, §5) |
 | 열린 편집 중 버퍼 | 디스크 대신 overlay. 저장 안 한 내용도 그 파일을 include하는 다른 파일 분석에 반영된다 |
 | `.meta` | 무시. GUID → 경로 표(05 §2, 머티리얼 찾기)를 만들 때만 읽는다 |
 | Shader Graph 셰이더 | 디스크에 HLSL이 없다. `Temp/`의 "View Generated Shader" 파일을 열었을 때만 분석한다 |
@@ -127,13 +129,25 @@ Unity 6000.7.0f1과 6000.7.1f1(URP·Core 17.7.0)을 측정했다. 새 버전의 
 | `UNITY_VERSION` 값 | 프로젝트의 에디터 버전(`ProjectVersion.txt`)으로 계산 | 에디터가 내는 값과 대조한다 |
 | 렌더링 환경 모델 `profile/rendering-environment.ts` | URP 17.7 필드 | URP 버전별 필드 대응표. 모르는 버전은 아는 필드만 읽고 나머지는 "모름" |
 | intrinsic·메서드 표 `types/builtins.ts`, `builtin-signatures.ts` | HLSL 언어 기준 | 버전 축 없음. Shader Model별 사용 가능 여부를 더한다(08 §4) |
-| 심볼 설명 `libs/engine/data/symbol-descriptions.json` | URP 17.x 기준 651개 | 이름이 같으면 그대로 쓴다. 정의가 크게 다른 버전은 표시하지 않는 규칙을 둔다(**확인 필요**) |
+| 심볼 설명 `libs/engine/data/symbol-descriptions.json` | URP 17.x 기준 1,589개 | 이름이 같으면 그대로 쓴다. 정의가 크게 다른 버전은 표시하지 않는 규칙을 둔다(**확인 필요**) |
+
+**버전에 묶이는 것을 줄인다(12 D37).** 표의 규칙은 아래 순서로 다룬다.
+
+1. **프로젝트에서 읽는다.** Pass의 키워드와 선택지, include, 함수, 매크로는 셰이더와 설치된 패키지에서 읽는다. 버전별 키워드 목록은 만들지 않는다. 고급 목록의 분류(`profile/keyword-catalog.ts`)에 없는 새 키워드는 분류 없이 보인다.
+2. **규칙은 차이만 더한다.** 설정 → 키워드 규칙은 URP의 C#에 있어 파일로 읽을 수 없다. 새 마이너가 나오면 오라클을 다시 돌려 달라진 항목만 그 버전에 묶는다. 달라진 것이 없으면 측정한 버전 목록에만 더한다.
+3. **모르는 버전을 표시한다.** 에디터나 URP의 마이너가 측정한 목록에 없으면 가장 가까운 버전의 규칙으로 계산하고, 사이드바의 렌더링 환경 탭과 분석 상태 보고에 "URP 17.8은 아직 측정하지 않아 17.7 규칙으로 계산했다"는 뜻을 보인다. 같은 마이너의 새 패치는 표시하지 않는다.
+4. **설치된 URP의 C#과 대조한다.** 환경 모델이 읽는 필드 이름과 켜는 키워드 이름이 프로젝트의 URP 소스에 없으면 그 항목을 "모름"으로 표시한다. 이름이 바뀐 필드를 기본값으로 읽고도 조용히 넘어가는 일을 막는다. 17.7.0의 C#은 748개 파일을 0.15초에 읽었고 거짓 경고가 없었다. 측정한 버전을 Unity가 받은 그대로 쓰면 읽지 않는다. 측정하지 않은 마이너와, 프로젝트 안의 고칠 수 있는 사본에서만 대조한다.
+5. **브리지가 있으면 설정값은 Unity의 것을 쓴다.** 키워드는 그 값에 규칙을 적용해 계산한다. Unity의 전역 키워드는 카메라와 장면을 타서 규칙과 대조할 수 없다([15 §5](15-STAGE-5-UNITY-BRIDGE.md#5-5a의-결과)).
+
+규칙은 브리지가 있어도 필요하다. 브리지는 에디터의 지금 상태만 알고, 다른 품질 레벨이나 플랫폼의 미리보기는 규칙으로 계산한다.
 
 사이트가 다음 버전으로 갈아타기 전에 주입 define의 차이가 플랫폼 기본값 이외에도 있는지 확인한다. 타깃·스테이지·pragma나 URP 필드가 달라지면 해당 표도 프로젝트 버전으로 고르게 한다.
 
 ## 7. 단독 모드 (Unity 프로젝트가 아닌 폴더)
 
-`.hlsl`만 모은 폴더를 열었을 때.
-- 사용자가 고른 Unity 버전의 패키지를 쓴다. 설치된 에디터의 `BuiltInPackages`에서 읽는다. 에디터가 없으면 include 해석 없이 파일 하나만 분석하고 그렇게 표시한다.
-- 정의·호버·완성은 파일 안과 해석된 include 안에서 동작한다.
-- 환경은 사이트처럼 프리셋으로 고른다.
+`.hlsl`만 모은 폴더를 열었을 때(4k).
+- 설치된 에디터의 `BuiltInPackages`를 쓴다. 버전은 폴더 설정 `unityShader.standalone.unityVersion`으로 고르고, 고르지 않으면 가장 새 에디터를 쓴다고 표시한다(12 D36).
+- 에디터가 없거나 쓰지 않기로 하면 파일을 하나씩 분석하고 그렇게 표시한다. 패키지에 있어야 할 이름을 오류로 알리지 않는다.
+- 정의·호버·완성은 파일 안과 해석된 include 안에서 동작한다. 폴더 전체를 색인하지 않는다.
+- 환경은 품질 레벨 자리에서 URP 템플릿 프리셋(PC, Mobile)이나 URP 없음으로 고른다.
+- 폴더가 Unity 패키지면(`package.json`의 이름) 자기 파일을 `Packages/<이름>/...`으로도 include한다.

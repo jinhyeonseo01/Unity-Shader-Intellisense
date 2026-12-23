@@ -43,6 +43,7 @@ import crypto from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { collectStaticIncludes } from "../libs/engine/src/index/static-includes.ts";
 import { collectUnitFileIndex } from "../libs/engine/src/index/unit-index.ts";
+import { formatMessage } from "../libs/engine/src/text/message.ts";
 import { isTaskWorker, runTasksInWorkers, serveTasks } from "./_lib/parallel-tasks.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -121,7 +122,7 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
   if (errors.length > 0) {
     const t = result.tokens[errors[0].token];
     const p = t ? result.files.get(t.fileId)?.positionOf(t.start) : null;
-    parseError = `${errors[0].message} at ${t?.fileId ?? "?"}:${p?.line ?? "?"}`;
+    parseError = `${formatMessage(errors[0].message)} at ${t?.fileId ?? "?"}:${p?.line ?? "?"}`;
   }
   let diagnosticError = null;
   for (const fileId of pass ? result.files.keys() : []) {
@@ -129,7 +130,7 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
     addUnitDiagnostics(services, fileId, out, new Set());
     const error = out.find((d) => d.severity === "error" && d.code.startsWith("HLSL_"));
     if (error) {
-      diagnosticError = `${error.code} ${error.message} at ${fileId}:${error.line}`;
+      diagnosticError = `${error.code} ${formatMessage(error.message)} at ${fileId}:${error.line}`;
       break;
     }
   }
@@ -233,7 +234,7 @@ for (const fileId of fileIds) {
 // unchanged.
 const acc = new Map(); // fileId -> accumulator
 const accFor = (fileId) => {
-  if (!acc.has(fileId)) acc.set(fileId, { symbols: new Map(), refs: [], refIndex: new Map(), occurrences: new Map(), macroOccurrences: new Map(), inactive: null, inactiveSpans: [], analyzedBits: new Set() });
+  if (!acc.has(fileId)) acc.set(fileId, { symbols: new Map(), refs: [], refIndex: new Map(), occurrences: new Map(), macroOccurrences: new Map(), unknownMacros: new Map(), inactive: null, inactiveSpans: [], analyzedBits: new Set() });
   return acc.get(fileId);
 };
 // Each map entry: { row, slot, found, bases }. `found`: profile bit -> order
@@ -275,6 +276,7 @@ const accumulate = (fileId, extract, bit = 0, toggles = NO_TOGGLES) => {
     // index answers definition and hover for it.
     if (m.external) mark(accFor(m.external[0]).symbols, m.external[1], m.external[2], 0, NO_TOGGLES, () => m.external[3]);
   }
+  for (const row of extract.unknownMacros) mark(a.unknownMacros, `${row[0]}:${row[1]}`, `${row[0]}:${row[1]}`, bit, toggles, () => row);
   // Default profile only; a .shader gets the ranges of all its passes, each on the lines it owns.
   if (bit === 0) {
     a.inactive = [...(a.inactive ?? []), ...extract.inactive];
@@ -400,6 +402,7 @@ for (const fileId of fileIds) {
   const a = accFor(fileId);
   const occurrences = resolveRows(a.occurrences, a.analyzedBits).sort(byPos);
   const macroOccurrences = resolveRows(a.macroOccurrences, a.analyzedBits).sort(byPos);
+  const unknownMacros = resolveRows(a.unknownMacros, a.analyzedBits).sort(byPos);
   for (const list of [occurrences, macroOccurrences]) {
     for (const [line, col, , ref, role, mask] of list) {
       const id = a.refs[ref];
@@ -420,7 +423,7 @@ for (const fileId of fileIds) {
   const structure = fileId.endsWith(".shader")
     ? shaderStructureOutline(file).map((r) => [r.symbolId, r.kind, r.name, r.line, r.col, r.length, r.lightMode])
     : undefined;
-  write(`units/${key}.json`, { schema: 6, fileId, context, symbols, refs: a.refs, occurrences, macroOccurrences, inactive: sortedRanges(a.inactive ?? []), ...(a.inactiveSpans.length ? { inactiveSpans: sortedSpans(a.inactiveSpans) } : {}), structure });
+  write(`units/${key}.json`, { schema: 6, fileId, context, symbols, refs: a.refs, occurrences, macroOccurrences, ...(unknownMacros.length ? { unknownMacros } : {}), inactive: sortedRanges(a.inactive ?? []), ...(a.inactiveSpans.length ? { inactiveSpans: sortedSpans(a.inactiveSpans) } : {}), structure });
   // raw source text, fetched by the workspace analysis worker for includes
   fs.mkdirSync(path.join(outDir, "sources"), { recursive: true });
   fs.writeFileSync(path.join(outDir, "sources", `${key}.txt`), file.text, "utf8");

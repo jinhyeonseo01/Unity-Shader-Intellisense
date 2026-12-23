@@ -15,7 +15,7 @@ Os arquivos da página Shaders são somente leitura, mas tudo o que você precis
 
 Passe o ponteiro sobre uma função, struct, macro ou variável para ver a assinatura (ou o corpo da macro), o tipo e o arquivo e a linha onde ela é definida.
 
-O comentário escrito logo acima da declaração aparece abaixo da assinatura. Nos espaços de trabalho, uma função com sobrecargas informa quantas são; o `+` no rodapé das informações lista todas e `−` recolhe a lista.
+O comentário escrito logo acima da declaração aparece abaixo da assinatura. Nos espaços de trabalho, uma função com sobrecargas informa quantas são; o `+` no rodapé das informações lista todas e `−` recolhe a lista. Nos espaços de trabalho, uma macro que um `#if` testa mas que não está definida com as palavras-chave atuais mostra o `#define` e as condições ao redor dele. Neles também, uma função HLSL como `dot` ou `atan2` mostra a assinatura com os tipos da chamada, o que ela faz e um link para a referência da Microsoft.
 
 Um nome dentro do corpo de um `#define` é resolvido onde a macro é expandida. Se o shader atual nunca expande essa macro, o nome continua vinculado: à declaração que ele tem no fim do código compilado, e as informações avisam que a macro não é expandida. Ir para a definição leva até onde o nome está escrito: um parâmetro usado no corpo de uma macro leva à sua declaração nesse corpo, e um nome que uma macro escreve leva ao texto da macro, não à linha que a expande.
 

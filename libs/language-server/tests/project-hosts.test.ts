@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -105,4 +106,73 @@ test("a declaration in a header hosted by a closed shader still finds its altern
   const result = await projectReferences(analyses, uri, { line: 0, character: 7 }, false, new AbortController().signal, () => true);
   assert.deepEqual(result.locations.map(({ uri, range }) => [uri, range.start.line]),
     [[pathToFileURL(path.join(project.root, backup)).href, 6]]);
+});
+
+test("a header only a whole-file program includes is analyzed in that program", async (t) => {
+  const text = "float Read() { return MAKE(x); }\nfloat Trace() { return HOST_VALUE; }\n";
+  const program = '#define HOST_VALUE 1\n#define MAKE(name) 1.0\n#include "Header.hlsl"\n';
+  for (const [name, label] of [["Trace.urtshader", "ComputeShader"], ["Trace.raytrace", "RayTracingShader"], ["Trace.compute", "ComputeShader"]]) {
+    const id = `Assets/${name}`;
+    const project = testProject(t, { [`Project/${header}`]: text, [`Project/${id}`]: program });
+    const analyses = new ProjectAnalyses([project], process.platform, undefined, { runner: new IndexWorker(filename) });
+    t.after(() => analyses.dispose());
+    const uri = (file: string) => pathToFileURL(path.join(project.root, file)).href;
+    const answer = async () => {
+      const { context, view } = (await analyses.documentView(uri(header)))!;
+      const { shader, pass, host, material } = await shaderContext(context, 0);
+      return { shader, pass, host, material, codes: view?.diagnostics?.map(({ code }) => code) };
+    };
+    const hosted = { shader: id, pass: label, host: "auto", material: null, codes: [] };
+    analyses.setDocument(uri(header), text, 1);
+    const alone = await answer();
+    assert.ok(alone.shader === null && alone.codes?.length, name);
+
+    // An open program answers before there is an index, a closed one from it.
+    analyses.setDocument(uri(id), program, 1);
+    assert.ok(analyses.reachedBy(uri(id), true).includes(uri(header)), name);
+    assert.deepEqual(await answer(), hosted, name);
+    analyses.closeDocument(uri(id));
+    assert.equal((await answer()).shader, null, name);
+    assert.ok(await analyses.projectIndex(project.root));
+    assert.deepEqual(await answer(), hosted, name);
+    assert.deepEqual((await analyses.hostChoices(uri(header)))?.choices, [], name);
+
+    // A pass of a .shader comes first: only that has a material and keywords.
+    const shader = `Shader "Test/Host" { SubShader { Pass { Name "ForwardLit"\nHLSLPROGRAM\n${program}ENDHLSL\n} } }`;
+    fs.writeFileSync(path.join(project.root, backup), shader);
+    analyses.fileChanged(uri(backup));
+    assert.ok(await analyses.projectIndex(project.root));
+    assert.deepEqual([(await answer()).shader, (await answer()).pass], [backup, "ForwardLit"], name);
+  }
+});
+
+test("a header keeps its closed host while a change is being indexed, as long as that host still includes it", async (t) => {
+  const pass = (body: string) => `Shader "Test/Host" { SubShader { Pass { Name "ForwardLit"\nHLSLPROGRAM\n${body}\nENDHLSL\n} } }`;
+  const including = pass('#define HOST_VALUE 1\n#include "Header.hlsl"');
+  const project = testProject(t, { [`Project/${header}`]: source, [`Project/${backup}`]: including });
+  const analyses = new ProjectAnalyses([project], process.platform, undefined, { runner: new IndexWorker(filename) });
+  t.after(() => analyses.dispose());
+  const uri = (id: string) => pathToFileURL(path.join(project.root, id)).href;
+  const host = async () => (await analyses.documentContext(uri(header)))?.profile.host?.shader ?? null;
+  analyses.setDocument(uri(header), source, 1);
+  assert.ok(await analyses.projectIndex(project.root));
+
+  // Neither edit waits for an index: the first asks for the candidates after
+  // the snapshot was withdrawn, the second reuses them.
+  for (const version of [2, 3]) {
+    analyses.setDocument(uri(header), source + `// ${version}\n`, version);
+    assert.equal(analyses.indexScopes()[0].signal, undefined);
+    assert.equal(await host(), backup);
+    assert.deepEqual((await analyses.documentView(uri(header)))?.view?.diagnostics, []);
+  }
+  const during = host();
+  analyses.setDocument(uri(backup), including.replace("HOST_VALUE 1", "HOST_VALUE 2"), 1);
+  assert.equal(await during, backup, "an edit that cancels the confirmation repeats it");
+  analyses.closeDocument(uri(backup));
+
+  fs.writeFileSync(path.join(project.root, backup), pass("float Alone;"));
+  analyses.fileChanged(uri(backup));
+  assert.equal(await host(), null);
+  analyses.setDocument(uri(forwarding), including, 1);
+  assert.equal(await host(), forwarding, "an open shader answers when no indexed host is left");
 });

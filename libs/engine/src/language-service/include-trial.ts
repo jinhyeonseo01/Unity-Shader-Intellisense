@@ -2,7 +2,7 @@ import { tokenLocation } from "../bind/binder";
 import { fileTokens } from "../lexer/lexer";
 import type { Location } from "../preprocess/preprocessor";
 import type { UnitServices } from "../services/services";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { Position, SourceFile } from "../text/source-file";
 import type { PassId } from "../unit/unity-pass-unit";
 import { completionsAt } from "./completion";
@@ -22,7 +22,7 @@ export function includeEditSite(file: SourceFile, at: Position): IncludeEditSite
   let start = 0;
   let end = file.text.length;
   let pass: PassId | null = null;
-  if (file.fileId.toLowerCase().endsWith(".shader")) {
+  if (isShaderFile(file.fileId)) {
     for (const sub of parseShaderLab(file).subShaders) {
       for (const candidate of sub.passes) {
         const block = candidate.program;
@@ -123,7 +123,7 @@ export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, 
       const location = key(at) ?? `${at.fileId}:${site.start}`;
       facts.add(`${location}:${kind}`);
     };
-    for (const error of ast.errors) issue(error.token, error.message);
+    for (const error of ast.errors) issue(error.token, JSON.stringify(error.message));
     for (const token of bound.unresolved) issue(token, `unresolved ${result.tokens[token].text}`);
     for (const row of bound.issues) {
       if (row.kind === "truncation") continue;
@@ -131,7 +131,7 @@ export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, 
     }
     for (const error of result.diagnostics) {
       const location = key(error);
-      if (location) facts.add(`${location}:${error.message}`);
+      if (location) facts.add(`${location}:${JSON.stringify(error.message)}`);
     }
     return { tokens, bindings, facts };
   };

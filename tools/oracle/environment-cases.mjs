@@ -25,7 +25,7 @@ const PLATFORMS = ["d3d11", "vulkan-windows", "vulkan-android", "gles3-android",
 // Case id -> keyword preset (material keywords) + environment preset
 // (RENDERING_QUALITY_PRESETS) + extra settings / scene assumptions. The ids
 // are the ones measured before the presets were split (2026-12-03).
-const CASES = {
+export const CASES = {
   "baseline-none": { keywords: "baseline-none", environment: "off" },
   "lit-default": { keywords: "lit-default", environment: "pc" },
   "lit-forwardplus": { keywords: "lit-default", environment: "pc", scene: { cookieLights: true } },
@@ -51,7 +51,7 @@ const CASES = {
 };
 // Engine settings (DefineProbe.SettingVariations id -> UnitySettings value),
 // measured with lit-default on one desktop and one mobile platform.
-const SETTING_VARIATIONS = [
+export const SETTING_VARIATIONS = [
   ["colorspace-gamma", { colorSpace: "gamma" }],
   ["normalmap-dxt5nm", { normalMapEncoding: "dxt5nm" }],
   ["precision-unified", { shaderPrecision: "unified" }],

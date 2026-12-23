@@ -79,6 +79,42 @@ test("the current worker snapshot finds closed variant and macro references with
   assert.equal((await workspaceSymbols(analyses, "changed", signal)).symbols.length, 1);
 });
 
+test("a search reaches every unit before a second variant of one, and follows macros to the variants that matter", async (t) => {
+  const groups = Array.from({ length: 7 }, (_, i) => i);
+  const user = (i: number) => [
+    `Shader "Test/User${i}" { SubShader { Pass {`,
+    "HLSLPROGRAM",
+    ...groups.map((k) => `#pragma multi_compile _ K${k}`),
+    '#include "Lib.hlsl"',
+    ...groups.map((k) => `#if defined(K${k})\nfloat Extra${k};\n#endif`),
+    "float Use() { return Choose(1.0); }",
+    "ENDHLSL",
+    "} } }",
+  ].join("\n");
+  const project = testProject(t, {
+    [`Project/${library}`]: libText,
+    ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`Project/Assets/User${i}.shader`, user(i)])),
+    "Package/Settings.hlsl": "#if defined(KEYWORD)\n#define ENABLED 1\n#else\n#define ENABLED 0\n#endif\n",
+    "Package/Gated.hlsl": "#if ENABLED\nfloat Gated() { return Choose(1.0); }\n#endif\n",
+    "Project/Assets/Gate.shader": [
+      'Shader "Test/Gate" { SubShader { Pass {', "HLSLPROGRAM", "#pragma multi_compile _ KEYWORD", '#include "Lib.hlsl"',
+      '#include "Packages/com.example.core/Settings.hlsl"', '#include "Packages/com.example.core/Gated.hlsl"',
+      "ENDHLSL", "} } }",
+    ].join("\n"),
+  });
+  const folder = path.resolve(project.root, "../Package");
+  project.packages = [{ name: "com.example.core", path: folder, version: "1.0.0", source: "registry", readOnly: true }];
+  const analyses = new ProjectAnalyses([project], process.platform, undefined, { runner: new IndexWorker(filename) });
+  t.after(() => analyses.dispose());
+  const uri = pathToFileURL(path.join(project.root, library)).href;
+  analyses.setDocument(uri, libText, 1);
+  assert.ok(await analyses.projectIndex(project.root));
+  const found = await projectReferences(analyses, uri, { line: 0, character: 7 }, false, signal, live);
+  assert.deepEqual(found.locations.map((location) => path.basename(fileURLToPath(location.uri))).sort(),
+    ["Gated.hlsl", ...Array.from({ length: 10 }, (_, i) => `User${i}.shader`)]);
+  assert.deepEqual([found.scope?.state, found.scope?.checked, found.scope?.total], ["ready", 11, 11]);
+});
+
 test("recovery reports only the current unit and the projects with searchable snapshots", async (t) => {
   const project = testProject(t, {});
   const file = pathToFileURL(path.join(project.root, library)).href;

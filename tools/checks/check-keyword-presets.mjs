@@ -7,6 +7,8 @@
 // - every listed keyword is declared by some package pass (platform defines
 //   such as SHADER_API_* are not keywords)
 // - every keyword of the main surface shaders' passes is listed
+// - the listed keywords that passes declare in one group are one choice of
+//   KEYWORD_CHOICES, and nothing else is
 // - every preset: its target pass exists, declares each of its keywords, and
 //   gets at most one option per keyword group
 //
@@ -86,6 +88,22 @@ for (const shader of MAIN_SHADERS) {
     }
   }
 }
+// 2D passes share a group between two keywords that have nothing to do with
+// each other, and that other passes declare on their own.
+const UNRELATED = "DEBUG_DISPLAY SKINNED_SPRITE";
+const { KEYWORD_CHOICES } = await core("profile/keyword-catalog.ts");
+const together = new Map(); // keyword -> the set of those declared with it
+for (const group of passes.flatMap((p) => p.groups)) {
+  const names = group.options.filter((option) => listed.has(option));
+  if (names.length < 2 || [...names].sort().join(" ") === UNRELATED) continue;
+  const joined = new Set(names.flatMap((name) => [...(together.get(name) ?? [name])]));
+  for (const name of joined) together.set(name, joined);
+}
+const textOf = (names) => [...names].sort().join(" ");
+const found = new Set([...together.values()].map(textOf));
+const choices = new Set(KEYWORD_CHOICES.map(textOf));
+for (const names of found) if (!choices.has(names)) failures.push(`declared in one group but not one choice: ${names}`);
+for (const names of choices) if (!found.has(names)) failures.push(`a choice that no group of the packages makes: ${names}`);
 for (const preset of controls.HIGHLIGHT_MACRO_PRESETS) {
   if (!preset.target) {
     if (preset.macroNames.length > 0) failures.push(`preset ${preset.presetId}: keywords without a target pass`);

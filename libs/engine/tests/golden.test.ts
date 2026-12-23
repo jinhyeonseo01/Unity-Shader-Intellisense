@@ -1,6 +1,6 @@
 // Golden cases for go-to-definition / hover / variant behaviour.
-// All cases are real assertions now; the "other variant" notice is covered
-// in services.test.ts. Lines are found by their text (packageLineWith).
+// Definitions of functions, textures and macro names, and the "other variant"
+// notice, are covered in services.test.ts. Lines are found by their text (packageLineWith).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,9 +10,9 @@ import { SourceFile } from "../src/text/source-file";
 import { createIncludeResolver, PACKAGE_SOURCE_DIRS } from "../src/preprocess/include-resolver";
 import { preprocessUnityPass, UNITY_PLATFORM_IDS, unityPlatformSource } from "../src/unit/unity-pass-unit";
 import { parseHlsl } from "../src/hlsl/parser";
-import { bindMacros, bindUnit, tokenLocation } from "../src/bind/binder";
-import { parseKeywordGroups } from "../src/profile/build-profile";
+import { bindUnit } from "../src/bind/binder";
 import { packageLineWith as lineWith } from "../../../tools/_lib/package-lines";
+import { formatMessage } from "../src/text/message";
 
 const LIT_INPUT = "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl";
 const LIT_FORWARD = "Packages/com.unity.render-pipelines.universal/Shaders/LitForwardPass.hlsl";
@@ -39,8 +39,7 @@ const analyzeLitForward = (platform: string, extraDefines: Record<string, string
   })!;
   const ast = parseHlsl(unit.result.tokens);
   const bound = bindUnit(ast, unit.result.tokens);
-  const macros = bindMacros(unit.result);
-  return { tokens: unit.result.tokens, bound, macros, result: unit.result };
+  return { tokens: unit.result.tokens, bound, result: unit.result };
 };
 const litForward = analyzeLitForward("d3d");
 const litForwardMobile = analyzeLitForward("gles3");
@@ -57,40 +56,6 @@ function occurrenceAt(unit: ReturnType<typeof analyzeLitForward>, fileId: string
     return (role ? o.role === role : o.role !== "decl") && t.text === name && t.fileId === fileId && load(fileId)!.lineOf(t.start) === line;
   });
 }
-
-// Go-to-definition at the first identifier `name` spelled on `fileId:line`.
-function definitionAt(fileId: string, line: number, name: string): string | null {
-  const { tokens, bound } = litForward;
-  const occurrence = bound.occurrences.find((o) => {
-    const t = tokens[o.token];
-    return o.role !== "decl" && t.text === name && t.fileId === fileId && load(fileId)!.lineOf(t.start) === line;
-  });
-  if (!occurrence) return null;
-  const symbol = bound.symbols.get(occurrence.symbolId)!;
-  return `${symbol.location.fileId}:${load(symbol.location.fileId)!.lineOf(symbol.location.start)}`;
-}
-
-test("golden: function call -> definition (InitializeStandardLitSurfaceData)", () => {
-  assert.equal(definitionAt(LIT_FORWARD, lineWith(LIT_FORWARD, "InitializeStandardLitSurfaceData("), "InitializeStandardLitSurfaceData"),
-    `${LIT_INPUT}:${lineWith(LIT_INPUT, "void InitializeStandardLitSurfaceData(")}`);
-});
-
-test("golden: texture declared by macro (_BaseMap -> TEXTURE2D(_BaseMap))", () => {
-  assert.equal(definitionAt(LIT_INPUT, lineWith(LIT_INPUT, "SAMPLE_TEXTURE2D(_BaseMap"), "_BaseMap"), `${LIT_INPUT}:${lineWith(LIT_INPUT, "TEXTURE2D(_BaseMap);")}`);
-  void tokenLocation;
-});
-
-test("golden: macro name -> its #define (TEXTURE2D_ARGS)", () => {
-  const { macros } = litForward;
-  const file = load("Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lightmaps.hlsl")!;
-  const line = lineWith(file.fileId, "TEXTURE2D_ARGS(unity_DynamicLightmap");
-  const use = macros.occurrences.find((o) => o.role === "use" && o.location.fileId === file.fileId && file.lineOf(o.location.start) === line
-    && file.text.slice(o.location.start, o.location.end) === "TEXTURE2D_ARGS");
-  assert.ok(use?.symbolId, "TEXTURE2D_ARGS use not found");
-  const def = macros.symbols.get(use!.symbolId!)!;
-  const defFile = load(def.location.fileId)!;
-  assert.ok(defFile.lineText(defFile.lineOf(def.location.start)).replace(/\s+/g, " ").startsWith("#define TEXTURE2D_ARGS("));
-});
 
 test("golden: struct field (inputData.positionWS -> InputData.positionWS)", () => {
   const o = occurrenceAt(litForward, LIT_FORWARD, lineWith(LIT_FORWARD, "inputData.positionWS = "), "positionWS", "write");
@@ -147,18 +112,6 @@ test("golden: real alias follows the platform (real3 v2 in CommonLighting.hlsl)"
   assert.equal(typeOf(analyzeLitForward("gles3")), "min16float3");
 });
 
-test("golden: include literal -> target file", () => {
-  const inc = litForward.result.includes.find((i) => i.fromFileId === LIT_FORWARD && i.line === lineWith(LIT_FORWARD, "ShaderLibrary/Lighting.hlsl\""));
-  assert.equal(inc?.literal, "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl");
-  assert.equal(inc?.targetFileId, "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl");
-});
-
-test("golden: REAL_IS_HALF branch per platform (Common.hlsl #if REAL_IS_HALF)", () => {
-  const line = lineWith(COMMON, "#define half min16float");
-  assert.equal(isInactive(litForward, COMMON, line), true); // d3d: REAL_IS_HALF 0
-  assert.equal(isInactive(litForwardMobile, COMMON, line), false); // gles3: REAL_IS_HALF 1
-});
-
 test("golden: #if comparisons use macro values (Input.hlsl #if MAX_VISIBLE_LIGHTS <= 16)", () => {
   // desktop: MAX_VISIBLE_LIGHTS = 256; Android GLES3 (SHADER_API_MOBILE + SHADER_API_GLES30, measured): 16;
   // other mobile (Vulkan Android): 32
@@ -193,17 +146,11 @@ test("golden: inactive branch and overload by variant (DistanceAttenuation, UNIT
 test("golden: every platform (measured and inferred) preprocesses and parses Lit ForwardLit cleanly", () => {
   for (const platform of UNITY_PLATFORM_IDS) {
     const unit = analyzeLitForward(platform);
-    assert.deepEqual(unit.result.diagnostics.map((d) => d.message), [], `${platform} (${unityPlatformSource(platform)}) preprocess`);
+    assert.deepEqual(unit.result.diagnostics.map((d) => formatMessage(d.message)), [], `${platform} (${unityPlatformSource(platform)}) preprocess`);
     assert.equal(parseHlsl(unit.result.tokens).errors.length, 0, `${platform} parse`);
   }
   // Consoles: Core's Common.hlsl includes a licensed API header; Core's D3D11.hlsl stands in.
   const ps5 = analyzeLitForward("ps5");
   assert.ok(ps5.result.includes.some((i) => i.literal === "UnityPlatforms/PS5/ShaderLibrary/API/PSSL.hlsl" && i.targetFileId === "Packages/com.unity.render-pipelines.core/ShaderLibrary/API/D3D11.hlsl"), "ps5 reads the D3D11.hlsl stand-in");
   assert.equal(isInactive(ps5, COMMON, lineWith(COMMON, "ShaderLibrary/API/D3D11.hlsl\"")), true); // the SHADER_API_D3D11 branch is skipped
-});
-
-test("golden: keyword group exclusivity on real Lit pragmas", () => {
-  const groups = parseKeywordGroups(litForward.result.pragmas);
-  const shadows = groups.find((g) => g.options.includes("_MAIN_LIGHT_SHADOWS"));
-  assert.ok(shadows?.options.includes("_MAIN_LIGHT_SHADOWS_CASCADE"), "both main-light shadow modes are options of one group");
 });

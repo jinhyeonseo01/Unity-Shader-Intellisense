@@ -4,7 +4,7 @@ import { LanguageService, type LanguageServiceHost } from "../src/language-servi
 import { includeDirectoryEntries } from "../src/language-service/include-completion";
 import { resolveProfile } from "../src/language-service/profile";
 import type { PackageContext } from "../src/unit/package-units";
-import { UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
+import { defineToken, UNITY_GENERATED_FILE_ID } from "../src/unit/unity-pass-unit";
 import { HARDWARE_RAY_TRACING_PROFILE, UNIFIED_RT_RAYGEN_HEADERS } from "../src/unit/unified-ray-tracing";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
@@ -48,6 +48,15 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("a .shader is read as ShaderLab whatever the case of its extension", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Main.Shader";
+  for (const opened of [id, id.toLowerCase()]) ls.setDocument(opened, SHADER, 1);
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  assert.equal((await ls.passAt(id, 10, noProfile))?.pass, 0);
+  assert.deepEqual((await ls.documentSymbols(id, noProfile)).map(({ name }) => name), (await ls.documentSymbols(id.toLowerCase(), noProfile)).map(({ name }) => name));
+});
+
 test("project reference targets distinguish overloads and macro definitions at their expansion sites", async () => {
   const { service: ls } = service();
   const id = "Assets/Overloads.hlsl";
@@ -87,7 +96,7 @@ test("DXR source binds ray records, flags, inline queries and an intrinsic besid
     "}", "#endif",
   ].join("\n");
   ls.setDocument(id, text, 1);
-  assert.deepEqual((await ls.fileView(id, noProfile))?.diagnostics, []);
+  assert.deepEqual((await ls.fileView(id, noProfile))?.diagnostics?.map(({ code, line }) => [code, line]), [["HLSL_UNUSED_LOCAL", 12]]);
   assert.equal((await ls.hover(id, at(text, 9, "Origin"), noProfile))?.type, "float3");
   assert.equal((await ls.hover(id, at(text, 12, "DispatchRaysIndex"), noProfile))?.title, "uint3 DispatchRaysIndex()");
   assert.equal((await ls.definition(id, at(text, 11, "TraceRay"), noProfile))[0]?.line, 4);
@@ -420,14 +429,157 @@ test("cursor queries confirm the smallest declared keyword combination without c
   assert.deepEqual(hovered?.activationKeywords, ["DETAIL", "NORMAL"]);
   assert.ok((await ls.completion(SHADER_ID, { ...branch, col: branch.col + 4 }, noProfile)).some((item) => item.label === "branchValue"));
   assert.ok((await ls.signatureHelp(SHADER_ID, { line: 7, col: at(shader, 7, "sin(").col + 4 }, noProfile))?.signatures.length);
-  assert.deepEqual(await ls.definition(SHADER_ID, branch, noProfile), []);
+  for (const found of [await ls.definition(SHADER_ID, at(shader, 8, "branchValue"), noProfile), await ls.declarations(SHADER_ID, at(shader, 8, "branchValue"), noProfile)]) {
+    assert.deepEqual(found, [{ fileId: SHADER_ID, ...at(shader, 7, "branchValue"), length: "branchValue".length }]);
+  }
   assert.deepEqual(await ls.fileView(SHADER_ID, noProfile), view);
-  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER"], host: null }), null);
-  assert.equal(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@forward"], host: null }), null);
-  assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, { keywords: ["OTHER@gbuffer"], host: null }), ["DETAIL", "NORMAL"]);
+  // What the group has on makes way, whichever kind of pass it was chosen for.
+  for (const keywords of [["OTHER"], ["OTHER@forward"], ["OTHER@gbuffer"]]) {
+    assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, { keywords, host: null }), ["DETAIL", "NORMAL"]);
+    assert.equal((await ls.hover(SHADER_ID, branch, { keywords, host: null }))?.title, "float branchValue");
+  }
   const never = at(shader, 12, "never");
   assert.equal(await ls.requiredKeywords(SHADER_ID, never, noProfile), null);
   assert.equal((await ls.hover(SHADER_ID, never, noProfile))?.title, "#if defined(UNDECLARED)");
+});
+
+test("a macro that a skipped include defines names its conditions and the two keywords it needs", async () => {
+  const probes = [
+    "#ifndef PROBES_INCLUDED",
+    "#define PROBES_INCLUDED",
+    "#ifndef USE_OCCLUSION",
+    "#if !defined(LIGHTMAP) && (defined(PROBES_L1) || defined(PROBES_L2))",
+    "    #if (MASK_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING)",
+    "        #define USE_OCCLUSION 1",
+    "    #elif defined(MIXING) || defined(MASK)",
+    "        #define USE_OCCLUSION 1",
+    "    #endif",
+    "#endif",
+    "#endif",
+    "#endif",
+  ].join("\n");
+  const { service: ls } = service({ "Assets/Probes.hlsl": { text: probes, context: null! } });
+  ls.setDocument("Assets/Gi.hlsl", '#ifndef GI_INCLUDED\n#define GI_INCLUDED\n#if defined(PROBES_L1) || defined(PROBES_L2)\n#include "Probes.hlsl"\n#endif\n#endif\n', 1);
+  const shader = [
+    'Shader "Test/Derived" { SubShader { Pass { Name "ForwardLit" HLSLPROGRAM',
+    "#pragma multi_compile _ LIGHTMAP",
+    "#pragma multi_compile _ MIXING",
+    "#pragma multi_compile _ MASK",
+    "#pragma multi_compile _ PROBES_L1 PROBES_L2",
+    '#include "Gi.hlsl"',
+    "#ifdef USE_OCCLUSION",
+    "float occlusion;",
+    "#endif",
+    "#ifdef NOWHERE",
+    "float nowhere;",
+    "#endif",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const found = async (keywords: string[] = []) => (await ls.skippedBranches(SHADER_ID, 1, 99, { keywords, host: null })).map(({ line, keywords }) => [line, keywords]);
+  assert.deepEqual(await found(), [[7, ["MIXING", "PROBES_L1"]], [10, null]]);
+  // With one of the two on, the other is enough.
+  assert.deepEqual(await found(["PROBES_L1"]), [[7, ["MIXING"]], [10, null]]);
+  assert.deepEqual(await found(["MASK"]), [[7, ["PROBES_L1"]], [10, null]]);
+  const use = at(shader, 7, "USE_OCCLUSION");
+  const defined = { fileId: "Assets/Probes.hlsl", line: 6, col: 17, length: "USE_OCCLUSION".length };
+  assert.deepEqual(await ls.hover(SHADER_ID, use, noProfile), { titleTypes: [], kind: "macro", type: null, location: defined, title: [
+    "#if defined(PROBES_L1) || defined(PROBES_L2)",
+    "    #if !defined(LIGHTMAP) && (defined(PROBES_L1) || defined(PROBES_L2))",
+    "        #if (MASK_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING)",
+    "            #define USE_OCCLUSION 1",
+    "        #elif defined(MIXING) || defined(MASK)",
+    "            #define USE_OCCLUSION 1",
+  ].join("\n") });
+  assert.deepEqual(await ls.definition(SHADER_ID, use, noProfile), [defined, { ...defined, line: 8 }]);
+  // Once it is defined, the definition in effect.
+  assert.equal((await ls.hover(SHADER_ID, use, { keywords: ["PROBES_L1", "MASK"], host: null }))?.title, "#define USE_OCCLUSION 1");
+  assert.equal(await ls.hover(SHADER_ID, at(shader, 10, "NOWHERE"), noProfile), null);
+});
+
+test("skipped branches name the keywords that turn them on, also through macros and for a branch in a branch", async (t) => {
+  const tries = t.mock.method(WorkspaceAnalyzer.prototype, "inactiveLines").mock;
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Branches" { SubShader { Pass { Name "ForwardLit" HLSLPROGRAM',
+    "#pragma shader_feature_local _ NORMAL",
+    "#pragma multi_compile_local _ DETAIL OTHER",
+    "#pragma shader_feature_local FANCY",
+    "#if defined(NORMAL)",
+    "#define HAS_NORMAL 1",
+    "#endif",
+    "#define NEEDS_TANGENT HAS_NORMAL",
+    "float4 frag() : SV_Target {",
+    "#if NEEDS_TANGENT",
+    "float tangent;",
+    "#if defined(DETAIL)",
+    "#if defined(FANCY)",
+    "float fancy;",
+    "#endif",
+    "#endif",
+    "#elif defined(OTHER)",
+    "float other;",
+    "#else",
+    "float plain;",
+    "#endif",
+    "#if defined(DETAIL)",
+    "#endif",
+    "#ifdef SHADER_API_NEVER",
+    "return 1;",
+    "#endif",
+    "return 0;",
+    "}",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const found = async (keywords: string[] = []) => (await ls.skippedBranches(SHADER_ID, 1, 99, { keywords, host: null })).map(({ line, keywords }) => [line, keywords]);
+  // Not the branches inside a skipped one, nor one without a line of its own.
+  assert.deepEqual(await found(), [[5, ["NORMAL"]], [10, ["NORMAL"]], [17, ["OTHER"]], [24, null]]);
+  // A keyword takes the place of the one its group has on.
+  assert.deepEqual(await found(["DETAIL"]), [[5, ["NORMAL"]], [10, ["NORMAL"]], [17, ["OTHER"]], [24, null]]);
+  // On already: a branch that needs a keyword off has nothing to turn on.
+  assert.deepEqual(await found(["NORMAL"]), [[12, ["DETAIL"]], [17, null], [19, null], [24, null]]);
+  assert.deepEqual(await ls.skippedBranches(SHADER_ID, 11, 20, noProfile), [
+    { line: 17, condition: "#if NEEDS_TANGENT\n#elif defined(OTHER)", keywords: ["OTHER"] },
+  ]);
+  // The cursor's branch: from its directive, or from inside.
+  assert.deepEqual((await ls.skippedBranchAt(SHADER_ID, 10, noProfile))?.keywords, ["NORMAL"]);
+  assert.deepEqual(await ls.skippedBranchAt(SHADER_ID, 14, noProfile),
+    { line: 13, condition: "#if NEEDS_TANGENT\n#if defined(DETAIL)\n#if defined(FANCY)", keywords: ["DETAIL", "FANCY", "NORMAL"] });
+  assert.equal(await ls.skippedBranchAt(SHADER_ID, 20, noProfile), null);
+  // Typing between the directives moves them and tries nothing again; editing one does.
+  await found();
+  const tried = tries.callCount();
+  const longer = shader.replace("float tangent;", "float tangent;\nfloat more;");
+  ls.setDocument(SHADER_ID, longer, 2);
+  assert.deepEqual(await found(), [[5, ["NORMAL"]], [10, ["NORMAL"]], [18, ["OTHER"]], [25, null]]);
+  assert.equal(tries.callCount(), tried);
+  ls.setDocument(SHADER_ID, longer.replace("defined(OTHER)", "defined(DETAIL)"), 3);
+  assert.deepEqual((await found())[2], [18, ["DETAIL"]]);
+});
+
+test("keyword names are found in directives, in the lines of the pass that declares them", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Names" { SubShader {',
+    'Pass { Name "First" HLSLPROGRAM',
+    "#pragma multi_compile _ FOO BAR // FOO",
+    "#if defined(FOO) && !BAR",
+    "#elif defined(NEVER)",
+    "float FOO_VALUE; float FOO;",
+    "#endif",
+    "ENDHLSL }",
+    'Pass { Name "Second" HLSLPROGRAM',
+    "#ifdef FOO",
+    "#endif",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const units = await ls.keywordNames(SHADER_ID, noProfile);
+  assert.deepEqual(units.map(({ passName, declared, names }) => [passName, declared.map(({ line }) => line), names.map(({ name, line, col }) => `${name}@${line}:${col}`)]), [
+    ["First", [3], ["FOO@3:25", "BAR@3:29", "FOO@4:13", "BAR@4:22"]],
+    ["Second", [], []],
+  ]);
 });
 
 test("editing a header stops an obsolete analysis between phases", async () => {
@@ -605,7 +757,7 @@ test("requests share a pass and edits keep unrelated units and host choices", as
   const other = "Assets/Other.shader";
   ls.setDocument(SHADER_ID, SHADER, 1);
   ls.setDocument(other, SHADER.replace("Lib.hlsl", "Other.hlsl"), 1);
-  const host = () => ls.autoHost(LIB_ID, [SHADER_ID, other]);
+  const host = () => ls.autoHost(LIB_ID, [SHADER_ID, other], () => []);
   assert.equal(await host(), null);
   await Promise.all([ls.fileView(SHADER_ID, noProfile), ls.hover(SHADER_ID, at(SHADER, 10, "Tint"), noProfile)]);
   assert.equal(analyses.mock.callCount(), 1);
@@ -633,10 +785,15 @@ test("a ranked host candidate must still have its named pass and include the hea
     { shader: SHADER_ID, pass: validPass },
   ];
   const current = () => true;
-  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:d3d12"], current), candidates[2]);
-  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, ["@platform:vulkan-android"], current), candidates[1]);
-  assert.equal(await ls.autoHost(LIB_ID, [gated], current, ["@platform:d3d12"]), null);
-  assert.deepEqual(await ls.autoHost(LIB_ID, [gated], current, ["@platform:vulkan-android"]), candidates[1]);
+  const on = (platform: string) => () => [`@platform:${platform}`];
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, on("d3d12"), current), candidates[2]);
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, on("vulkan-android"), current), candidates[1]);
+  assert.equal(await ls.autoHost(LIB_ID, [gated], on("d3d12"), current), null);
+  assert.deepEqual(await ls.autoHost(LIB_ID, [gated], on("vulkan-android"), current), candidates[1]);
+  // Each shader's own keywords decide, not those of another candidate.
+  const vulkanElsewhere = (shader: string) => [`@platform:${shader === gated ? "d3d12" : "vulkan-android"}`];
+  assert.deepEqual(await ls.confirmHost(LIB_ID, candidates, vulkanElsewhere, current), candidates[2]);
+  assert.deepEqual(await ls.autoHost(LIB_ID, [gated, SHADER_ID], vulkanElsewhere, current), candidates[2]);
 });
 
 test("a failed source read can be retried", async () => {
@@ -744,7 +901,7 @@ test("language service: a .shader document is its own analysis host", async () =
   ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
   ls.setDocument(SHADER_ID, SHADER, 1);
   assert.deepEqual(await ls.analysisHost(SHADER_ID, noProfile), {
-    indexShader: SHADER_ID, shader: SHADER_ID, choices: [{ subShader: 0, pass: 0, label: "Forward" }],
+    indexShader: SHADER_ID, shader: SHADER_ID, choices: [{ subShader: 0, pass: 0, passName: "Forward", label: "Forward", lines: [5, 12] }],
     auto: { subShader: 0, pass: 0 }, active: { subShader: 0, pass: 0 },
   });
   // A workspace header is analyzed alone, in no host pass.
@@ -762,8 +919,8 @@ test("language service: a line of a .shader answers in the pass whose program ho
   const { service: ls } = service();
   ls.setDocument(SHADER_ID, TWO_PASSES, 1);
   ls.setDocument(LIB_ID, "float x;", 1);
-  const shadow = { subShader: 0, pass: 0, label: "ShadowCaster" };
-  const lit = { subShader: 0, pass: 1, label: "Lit (UniversalForward)" };
+  const shadow = { subShader: 0, pass: 0, passName: "ShadowCaster", label: "ShadowCaster", lines: [8, 14] };
+  const lit = { subShader: 0, pass: 1, passName: "Lit", label: "Lit (UniversalForward)", lines: [15, 22] };
   assert.deepEqual(await ls.passAt(SHADER_ID, 12, noProfile), shadow);
   assert.deepEqual(await ls.passAt(SHADER_ID, 20, noProfile), lit);
   // Shared code and lines outside any program show as the Forward pass unless the profile picks another.
@@ -794,7 +951,7 @@ test("language service: a header document is analyzed in the host pass the profi
   assert.deepEqual(await ls.definition(LIB_ID, scale, noProfile), []);
 
   // Of the passes that include the header, the index's rule picks a Forward one; the shader path breaks the tie.
-  const host = await ls.autoHost(LIB_ID, [SHADER_ID, OTHER_ID, HOSTS_ID]);
+  const host = await ls.autoHost(LIB_ID, [SHADER_ID, OTHER_ID, HOSTS_ID], () => []);
   assert.deepEqual(host, { shader: HOSTS_ID, pass: { subShader: 0, pass: 1 } });
   assert.deepEqual(await ls.definition(LIB_ID, scale, { keywords: [], host }), defined);
   assert.deepEqual(await ls.definition(LIB_ID, scale, { keywords: [], host: { shader: HOSTS_ID, pass: null } }), defined);
@@ -813,8 +970,69 @@ test("language service: a header document is analyzed in the host pass the profi
   ]);
 
   // A shader that does not include the header is no host: the header is analyzed alone.
-  assert.equal(await ls.autoHost(LIB_ID, [OTHER_ID]), null);
+  assert.equal(await ls.autoHost(LIB_ID, [OTHER_ID], () => []), null);
   assert.deepEqual(await ls.definition(LIB_ID, { line: 2, col: scale.col }, { keywords: [], host: { shader: OTHER_ID, pass: null } }), []);
+});
+
+test("a header is analyzed as if a pass that does not include it did, after what that pass includes", async () => {
+  const HOST_ID = "Assets/Assumed.shader";
+  const NEW_ID = "Assets/New.hlsl";
+  const HOST = [
+    'Shader "Test/Assumed" { SubShader { Pass {', "HLSLPROGRAM", "#pragma shader_feature_local _DETAIL", "#define SCALE 2",
+    '#include "Lib.hlsl" /* what the pass', "reads */",
+    "#if defined(_DETAIL)", '#include "Detail.hlsl"', "#endif",
+    "#define LATE 1", "ENDHLSL", "} } }",
+  ].join("\n");
+  const NEW = ["float Use() { return Base() * SCALE; }", "#if defined(_DETAIL)", "float detail;", "#endif", "float Late() { return LATE; }"].join("\n");
+  const { service: ls } = service();
+  ls.setDocument(LIB_ID, "float Base() { return 1; }", 1);
+  ls.setDocument(HOST_ID, HOST, 1);
+  ls.setDocument(NEW_ID, NEW, 1);
+  const pass = { subShader: 0, pass: 0 };
+  const assumed = { keywords: [], host: { shader: HOST_ID, pass, assumed: true as const } };
+  const base = at(NEW, 1, "Base");
+  assert.deepEqual(await ls.definition(NEW_ID, base, { keywords: [], host: { shader: HOST_ID, pass } }), []);
+  assert.deepEqual(await ls.definition(NEW_ID, base, assumed), [{ fileId: LIB_ID, line: 1, col: 7, length: 4 }]);
+  // The comment after the include is not cut, and the pass's own code comes after the header.
+  const codes = async () => (await ls.fileView(NEW_ID, assumed))?.diagnostics?.map(({ code, line }) => [code, line]);
+  assert.deepEqual(await codes(), [["HLSL_UNRESOLVED", 5]]);
+  assert.deepEqual(await ls.skippedBranchAt(NEW_ID, 3, assumed), { line: 2, condition: "#if defined(_DETAIL)", keywords: ["_DETAIL"] });
+
+  // The shader itself is analyzed without the header.
+  assert.ok(!(await ls.unitFiles(HOST_ID, noProfile))?.files.includes(NEW_ID));
+  assert.equal(await ls.confirmHost(NEW_ID, [{ shader: HOST_ID, pass }], () => [], () => true), null);
+  // An edit of either file reaches the analysis.
+  ls.setDocument(NEW_ID, `\n${NEW}`, 2);
+  const moved = { ...base, line: 2 };
+  assert.deepEqual(await ls.definition(NEW_ID, moved, assumed), [{ fileId: LIB_ID, line: 1, col: 7, length: 4 }]);
+  ls.setDocument(HOST_ID, HOST.replace('#include "Lib.hlsl"', ""), 2);
+  assert.deepEqual(await ls.definition(NEW_ID, moved, assumed), []);
+});
+
+test("the name an entry pragma gives leads to its function", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Entry" { SubShader { Pass { HLSLPROGRAM',
+    "#pragma vertex Vert",
+    "#pragma fragment Frag",
+    "#pragma hull Missing",
+    "#pragma multi_compile _ Frag2",
+    '#include "Lib.hlsl"',
+    "float4 Vert(float4 p : POSITION) : SV_POSITION;",
+    "float4 Vert(float4 p : POSITION) : SV_POSITION { return p; }",
+    "float4 Frag2() { return 0; }",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  ls.setDocument(LIB_ID, "float4 Frag() : SV_Target { return 0; }", 1);
+  const vertex = [{ fileId: SHADER_ID, ...at(shader, 8, "Vert"), length: 4 }];
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 2, "Vert"), noProfile), vertex);
+  assert.deepEqual(await ls.declarations(SHADER_ID, at(shader, 2, "Vert"), noProfile), vertex);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 3, "Frag"), noProfile), [{ fileId: LIB_ID, line: 1, col: 8, length: 4 }]);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 2, "vertex"), noProfile), []);
+  assert.deepEqual(await ls.definition(SHADER_ID, at(shader, 4, "Missing"), noProfile), []);
+  // A keyword is no entry point, whatever function has its name.
+  assert.notDeepEqual((await ls.definition(SHADER_ID, at(shader, 5, "Frag2"), noProfile)).map(({ line }) => line), [9]);
 });
 
 test("language service: declarations include the branches the profile skips and every overload", async () => {
@@ -857,4 +1075,165 @@ test("profile: the index answers only the profile it holds", () => {
   const shader = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
   const view = resolveProfile(shader, { ...none, hostShader: shader, hostPass: { subShader: 0, pass: 2 } }, { context: { kind: "own-passes" } });
   assert.deepEqual([view.source, view.host], ["analysis", { shader, pass: { subShader: 0, pass: 2 } }]);
+});
+
+test("a file's conditions give the names no keyword list has, with the values that split their branches", async () => {
+  const { service: ls } = service();
+  const header = [
+    "#ifndef OPTIONS_INCLUDED",
+    "#define OPTIONS_INCLUDED",
+    "#ifndef SAMPLES",
+    "#define SAMPLES 16",
+    "#endif",
+    "#define MODE_HIGH 2",
+    "#define FEATURE(n) (n)",
+    "#if QUALITY > 1 && defined(SHADER_API_D3D11) && UNITY_VERSION >= 60000000",
+    "#elif 3 <= QUALITY",
+    "#endif",
+    "#if MODE == 0 || (MODE) == MODE_HIGH || MODE == 0x10u",
+    "#endif",
+    "#if defined(DETAIL) && !FANCY || (FLAGS & 0x4) != 0",
+    "#endif",
+    "#if FEATURE(LEVEL) || (COUNT + 1) * 2 > 4 || SAMPLES < 8",
+    "#endif",
+    "#if LATE",
+    "#endif",
+    "#define LATE 1",
+    "#if MODE_HIGH",
+    "#endif",
+    "#endif",
+  ].join("\n");
+  ls.setDocument("Assets/Options.hlsl", header, 1);
+  const found = async (keywords: string[] = []) => ls.conditionNames("Assets/Options.hlsl", 1, { keywords, host: null });
+  const names = await found();
+  assert.deepEqual(names.map(({ name, toggle, values }) => [name, toggle, values.join(" ")]), [
+    ["SAMPLES", false, "7 8"],
+    ["QUALITY", false, "1 2 3"],
+    ["MODE", false, "0 0x10 MODE_HIGH"],
+    ["DETAIL", true, "1"],
+    ["FANCY", true, "1"],
+    ["FLAGS", false, "0 0x4"],
+    ["LEVEL", false, ""],
+    ["COUNT", false, ""],
+    ["LATE", true, "1"],
+    ["MODE_HIGH", true, "1"],
+  ]);
+  const of = (name: string, among = names) => among.find((condition) => condition.name === name)!;
+  assert.deepEqual(of("QUALITY").tests, [{ line: 8, col: 5 }, { line: 9, col: 12 }]);
+  assert.deepEqual([of("SAMPLES").fallback, of("SAMPLES").defined], ["16", null]);
+  assert.deepEqual(of("MODE_HIGH").defined, { value: "2", location: { fileId: "Assets/Options.hlsl", line: 6, col: 9, length: 9 } });
+  assert.equal(names.filter(({ defined }) => defined).length, 1);
+  // A value the profile gives stays one the reader can change.
+  const given = await found([defineToken("SAMPLES", "4"), defineToken("QUALITY", "(1 + 1)")]);
+  assert.deepEqual(["SAMPLES", "QUALITY"].map((name) => [of(name, given).given, of(name, given).fallback, of(name, given).defined]), [["4", "16", null], ["(1 + 1)", null, null]]);
+});
+
+test("a value given to a name stands in front of the program, and the code's own #define wins", async () => {
+  const { service: ls } = service();
+  const shader = (own: string) => [
+    'Shader "Test/Values" { SubShader { Pass { Name "First" HLSLPROGRAM', own,
+    "#if QUALITY > 1", "float detailed;", "#endif", "float4 frag() : SV_Target { return QUALITY; }", "ENDHLSL } } }",
+  ].join("\n");
+  const skipped = async (keywords: string[]) => (await ls.fileView(SHADER_ID, { keywords, host: null }))!.inactive.map(({ startLine }) => startLine);
+  ls.setDocument(SHADER_ID, shader(""), 1);
+  assert.deepEqual(await skipped([]), [4]);
+  assert.deepEqual(await skipped([defineToken("QUALITY", "1")]), [4]);
+  assert.deepEqual(await skipped([defineToken("QUALITY", "2")]), []);
+  ls.setDocument(SHADER_ID, shader("#define QUALITY 0"), 2);
+  assert.deepEqual(await skipped([defineToken("QUALITY", "2")]), [4]);
+  assert.deepEqual((await ls.passDefines(SHADER_ID)), [{ pass: { subShader: 0, pass: 0 }, names: ["QUALITY"] }]);
+});
+
+test("a skipped branch that no keyword turns on names the value that does", async () => {
+  const { service: ls } = service();
+  const shader = [
+    'Shader "Test/Options" { SubShader { Pass { Name "First" HLSLPROGRAM',
+    "#pragma multi_compile _ RIM",
+    "#if QUALITY > 1", "float a;", "#endif",
+    "#ifdef RIM", "float b;", "#endif",
+    "#ifndef PLAIN", "float c;", "#else", "float d;", "#endif",
+    "#ifdef SHADER_API_METAL", "float e;", "#endif",
+    "ENDHLSL } } }",
+  ].join("\n");
+  ls.setDocument(SHADER_ID, shader, 1);
+  const found = async (keywords: string[] = []) => (await ls.skippedBranches(SHADER_ID, 1, 99, { keywords, host: null }))
+    .map(({ line, keywords: on, defines }) => [line, on, defines]);
+  assert.deepEqual(await found(), [[3, null, { QUALITY: "2" }], [6, ["RIM"], undefined], [11, null, { PLAIN: "1" }], [14, null, undefined]]);
+  assert.deepEqual((await found([defineToken("PLAIN", "1")]))[2], [9, null, { PLAIN: null }]);
+});
+
+const programOf = (...lines: string[]) => ['Shader "Test/Program"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM",
+  ...lines, "            ENDHLSL", "        }", "    }", "}"].join("\n");
+
+async function found(text: string, code: string, keywords: string[] = []) {
+  const { service: ls } = service();
+  ls.setDocument(SHADER_ID, text, 1);
+  const view = await ls.fileView(SHADER_ID, { keywords, host: null });
+  const lines = text.split("\n");
+  return view!.diagnostics!.filter((item) => item.code === code).map((item) => ({ ...item, text: lines[item.line - 1].slice(item.col - 1, item.endCol - 1) }));
+}
+
+test("an entry pragma whose function is nowhere is an error, with the function it may have meant", async () => {
+  const vert = "float4 vert() : SV_Position { return 0; }";
+  const frag = "float4 frag() : SV_Target { return 0; }";
+  const missing = await found(programOf("#pragma vertex vert", "#pragma fragment fragg", vert, frag), "HLSL_ENTRY_NOT_FOUND");
+  assert.deepEqual(missing.map(({ severity, text, fixes }) => [severity, text, fixes?.map(({ edits }) => edits[0].text)]), [["error", "fragg", ["frag"]]]);
+  assert.deepEqual(await found(programOf("#pragma vertex vert", "#pragma fragment frag", vert, frag), "HLSL_ENTRY_NOT_FOUND"), []);
+  // A branch that is off, a macro and an include that was not found can have the function.
+  assert.deepEqual(await found(programOf("#pragma fragment other", "#if defined(_A)", "float4 other() : SV_Target { return 0; }", "#endif"), "HLSL_ENTRY_NOT_FOUND"), []);
+  assert.deepEqual(await found(programOf("#pragma fragment Made", "#define MAKE(x) float4 x() : SV_Target { return 0; }", "MAKE(Made)"), "HLSL_ENTRY_NOT_FOUND"), []);
+  assert.deepEqual(await found(programOf("#pragma fragment other", '#include "Missing.hlsl"'), "HLSL_ENTRY_NOT_FOUND"), []);
+});
+
+test("another pass's function is not the entry function of this one", async () => {
+  const pass = (...lines: string[]) => ["Pass", "{", "HLSLPROGRAM", ...lines, "ENDHLSL", "}"];
+  const text = ['Shader "Test/Two" { SubShader {', ...pass("#pragma fragment frag", "float4 frag() : SV_Target { return 0; }"), ...pass("#pragma fragment frag"), "} }"].join("\n");
+  assert.deepEqual((await found(text, "HLSL_ENTRY_NOT_FOUND")).map(({ line }) => line), [12]);
+});
+
+test("a kernel without its function is an error, and a header's own pragmas are not checked", async () => {
+  const { service: ls } = service();
+  ls.setDocument("Assets/A.compute", "#pragma kernel CSMain\n#pragma kernel Gone\n[numthreads(1,1,1)] void CSMain() {}\n", 1);
+  ls.setDocument("Assets/A.hlsl", "#pragma vertex Gone\n", 1);
+  assert.deepEqual((await ls.fileView("Assets/A.compute", noProfile))?.diagnostics?.map(({ code, line }) => [code, line]), [["HLSL_ENTRY_NOT_FOUND", 2]]);
+  assert.deepEqual((await ls.fileView("Assets/A.hlsl", noProfile))?.diagnostics, []);
+});
+
+test("a local variable nothing reads or writes is a warning", async () => {
+  const inside = (...lines: string[]) => programOf("float4 frag(float4 c : COLOR) : SV_Target {", ...lines, "return c;", "}");
+  const names = async (...lines: string[]) => (await found(inside(...lines), "HLSL_UNUSED_LOCAL")).map(({ severity, text }) => [severity, text]);
+  assert.deepEqual(await names("float a = 1;", "float b = 2, d;", "c.x = b;"), [["warning", "a"], ["warning", "d"]]);
+  assert.deepEqual(await names("float a;", "a = 1;"), []);
+  // The same letters elsewhere are other names: a swizzle, a variable of another block.
+  assert.deepEqual(await names("float x = 1;", "c.x = 2;", "{ float x = 2; c.y = x; }"), [["warning", "x"]]);
+  // Another variant uses it.
+  assert.deepEqual(await names("float a = 1;", "#if defined(_A)", "c.x = a;", "#endif"), []);
+  assert.deepEqual(await names("float a = 1;", "#define DROP(v)", "DROP(a)"), []);
+  assert.deepEqual(await names("float a = 1;", "#if defined(_A)", "#define USE c.x = \\", "  a;", "#else", "#define USE", "#endif", "USE"), []);
+});
+
+test("a local variable of shared code is unused only when every pass leaves it so", async () => {
+  const text = ['Shader "Test/Shared" { SubShader {', "HLSLINCLUDE", "float F() { float a = 1; float b = 2;", "#ifdef READS", "return a;", "#else", "return 0;", "#endif", "}", "ENDHLSL",
+    "Pass { HLSLPROGRAM", "#define READS", "ENDHLSL }", "Pass { HLSLPROGRAM", "ENDHLSL }", "} }"].join("\n");
+  assert.deepEqual((await found(text, "HLSL_UNUSED_LOCAL")).map((item) => item.text), ["b"]);
+});
+
+test("the preprocessed program has the layout of its sources, and each line knows the line or macro call it came from", async () => {
+  const { service: ls } = service();
+  const text = programOf("#define NEG(x) -x", "#define PAIR(a, b) float a; float b", '#include "Lib.hlsl"', "#if defined(_ON)", "float on; // a comment", "#endif",
+    "float Late(float v)", "{", "    PAIR(first,", "         second); first = -NEG(v);", "    return first.xxxx.x;", "}", "#pragma shader_feature _ON");
+  ls.setDocument(SHADER_ID, text, 1);
+  ls.setDocument(LIB_ID, "float lib;", 1);
+  const { text: output, sources, first } = (await ls.preprocessed(SHADER_ID, 14, noProfile))!;
+  const rows = output.split("\n");
+  assert.equal(rows.length, sources.length);
+  const from = rows.indexOf('#line 1 "Assets/Lib.hlsl"');
+  assert.deepEqual(rows.slice(from), ['#line 1 "Assets/Lib.hlsl"', "float lib;", '#line 14 "Assets/Main.shader"',
+    "float Late(float v)", "{", "    float first; float second", "         ; first = - -v;", "    return first.xxxx.x;", "}"]);
+  assert.deepEqual(sources.slice(from), [null, { fileId: LIB_ID, line: 1, col: 1 }, null,
+    ...[[14, 1], [15, 1], [16, 5], [17, 17], [18, 5], [19, 1]].map(([line, col]) => ({ fileId: SHADER_ID, line, col }))]);
+  // The second argument is in the line of the call, and a macro's own line in its first use.
+  assert.deepEqual([17, 9, 8, 12].map((line) => rows[first.get(SHADER_ID)?.get(line) ?? -1]?.trim()),
+    ["float first; float second", "float first; float second", "; first = - -v;", undefined]);
+  assert.match((await ls.preprocessed(SHADER_ID, 14, { keywords: ["_ON"], host: null }))!.text, /^float on;$/m);
 });

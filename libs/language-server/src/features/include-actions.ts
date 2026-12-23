@@ -1,4 +1,6 @@
 import { CodeActionKind, type CodeAction, type Diagnostic } from "vscode-languageserver/node";
+import { message } from "@clerin/shader-engine/text/message";
+import { messageText } from "../messages";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
 import { enginePosition } from "./positions";
 
@@ -13,7 +15,7 @@ export async function includeActions(analyses: ProjectAnalyses, context: Documen
   return suggestions.map(({ insert, text, headers, line, startCol }) => {
     const at = { line: insert.line - 1, character: insert.col - 1 };
     return {
-      title: `Add ${headers.map((header) => `#include "${header}"`).join(" and ")}`,
+      title: messageText(message("fix.addInclude", { includes: headers.map((header) => `#include "${header}"`).join(", ") })),
       kind: CodeActionKind.QuickFix,
       diagnostics: missing.filter(({ range }) => range.start.line === line - 1 && range.start.character === startCol - 1),
       edit: { documentChanges: [{ textDocument: { uri, version }, edits: [{ range: { start: at, end: at }, newText: text }] }] },

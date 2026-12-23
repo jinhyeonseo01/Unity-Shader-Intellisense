@@ -12,9 +12,10 @@
 
 import { fileTokens, lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
+import { message, type Message } from "../text/message";
 import { SourceFile } from "../text/source-file";
 import { finishSteps } from "../unit/analysis-steps";
-import { AnalysisCache, PREFIX_CACHE_BYTES } from "../unit/analysis-cache";
+import { AnalysisCache, PREFIX_CACHE_BYTES, type CacheUsage } from "../unit/analysis-cache";
 import { evaluateExpression } from "./expr-eval";
 
 export type Location = { fileId: string; start: number; end: number };
@@ -71,7 +72,7 @@ export type PragmaRecord = { fileId: string; line: number; text: string; honored
 // is the definition of the called macro in effect at the call.
 export type DroppedArg = { fileId: string; start: number; end: number; macro: string; definition: MacroDefinition };
 
-export type PPDiagnostic = { fileId: string; start: number; end: number; severity: "error" | "warning"; message: string };
+export type PPDiagnostic = { fileId: string; start: number; end: number; severity: "error" | "warning"; message: Message };
 
 export type Segment = { file: SourceFile; start?: number; end?: number };
 
@@ -164,6 +165,8 @@ export class PreprocessPrefixCache {
     this.entries.set(key, prefix, estimatePreprocessBytes(prefix.result) + 240 * prefix.result.tokens.length
       + 64 * (prefix.consumed.length + prefix.dropped.length + [...prefix.reached.values()].reduce((n, starts) => n + starts.size, 0)));
   }
+
+  usage(): CacheUsage { return this.entries.usage(); }
 
   clear(): void { this.entries.clear(); }
 }
@@ -314,9 +317,9 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
   // While evaluating a condition for another platform nothing is recorded.
   let quiet = false;
 
-  const diag = (fileId: string, start: number, end: number, message: string, severity: "error" | "warning" = "warning") => {
+  const diag = (fileId: string, start: number, end: number, text: Message, severity: "error" | "warning" = "warning") => {
     if (quiet) return;
-    result.diagnostics.push({ fileId, start, end, severity, message });
+    result.diagnostics.push({ fileId, start, end, severity, message: text });
   };
 
   const fileOf = (fileId: string): SourceFile | null => result.files.get(fileId) ?? null;
@@ -625,6 +628,8 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         return { ...t, kind: "number", text: macros.has(name) ? "1" : "0" };
       }
       const macro = macros.get(t.text);
+      // A condition reads a name that is not defined as 0. One from a macro's body is not written there.
+      if (!macro && ifExpression && !t.expansion && t.text !== "true" && t.text !== "false") recordMacroUse(t, null, true);
       if (!macro || t.hideSet?.has(t.text)) return t;
       const expansion: Location = t.expansion ?? { fileId: t.fileId, start: t.start, end: t.end };
       if (macro.params === null) {
@@ -641,7 +646,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
       }
       const collected = yield* collectArgs(source, macro);
       if (!collected) {
-        diag(t.fileId, t.start, t.end, `unterminated invocation of macro '${t.text}'`);
+        diag(t.fileId, t.start, t.end, message("pp.unterminatedMacro", { name: t.text }));
         return t;
       }
       recordMacroUse(t, macro, ifExpression);
@@ -686,7 +691,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
             remember(ctx, last?.end ?? ctx.file.text.length);
             if (ctx.frames.length > 0) {
               const last = ctx.tokens[ctx.tokens.length - 1];
-              diag(ctx.file.fileId, last?.start ?? 0, last?.end ?? 0, "unterminated conditional directive");
+              diag(ctx.file.fileId, last?.start ?? 0, last?.end ?? 0, message("pp.unterminatedConditional"));
               recordSkipEnd(ctx, ctx.file.lineCount + 1);
             }
             if (ctx.guardState === "closed" && ctx.guardName) guardedFiles.set(ctx.file.fileId, ctx.guardName);
@@ -766,10 +771,10 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
       case "else": {
         const frame = ctx.frames[ctx.frames.length - 1];
         if (!frame) {
-          diag(ctx.file.fileId, hash.start, hash.end, `#${name} without #if`);
+          diag(ctx.file.fileId, hash.start, hash.end, message("pp.withoutIf", { directive: name }));
           return;
         }
-        if (frame.sawElse) diag(ctx.file.fileId, hash.start, hash.end, `#${name} after #else`);
+        if (frame.sawElse) diag(ctx.file.fileId, hash.start, hash.end, message("pp.afterElse", { directive: name }));
         if (name === "else") frame.sawElse = true;
         const wasActive = frame.active;
         const wasTaken = frame.taken;
@@ -811,7 +816,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
       case "endif": {
         const frame = ctx.frames.pop();
         if (!frame) {
-          diag(ctx.file.fileId, hash.start, hash.end, "#endif without #if");
+          diag(ctx.file.fileId, hash.start, hash.end, message("pp.withoutIf", { directive: "endif" }));
           return;
         }
         if (frame.parentActive && !frame.active) recordSkipEnd(ctx, line);
@@ -851,14 +856,14 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         return;
       }
       case "error":
-        diag(ctx.file.fileId, hash.start, rest[rest.length - 1]?.end ?? hash.end, `#error ${ctx.file.text.slice(args[0]?.start ?? hash.end, args[args.length - 1]?.end ?? hash.end)}`, "error");
+        diag(ctx.file.fileId, hash.start, rest[rest.length - 1]?.end ?? hash.end, message("pp.errorDirective", { text: ctx.file.text.slice(args[0]?.start ?? hash.end, args[args.length - 1]?.end ?? hash.end) }), "error");
         return;
       case "line":
       case "warning":
       case "":
         return;
       default:
-        diag(ctx.file.fileId, hash.start, rest[0]?.end ?? hash.end, `unknown directive #${name}`);
+        diag(ctx.file.fileId, hash.start, rest[0]?.end ?? hash.end, message("pp.unknownDirective", { directive: name }));
     }
   }
 
@@ -903,7 +908,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
     if (!evaluated.ok) {
       const first = args[0];
       const last = args[args.length - 1];
-      diag(ctx.file.fileId, first?.start ?? 0, last?.end ?? 0, `cannot evaluate #if expression: ${evaluated.error}`);
+      diag(ctx.file.fileId, first?.start ?? 0, last?.end ?? 0, message("pp.badCondition", { reason: evaluated.error }));
       return false;
     }
     return evaluated.value !== 0;
@@ -912,7 +917,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
   function defineMacro(ctx: Context, args: Token[]): void {
     const nameToken = args[0];
     if (!nameToken || nameToken.kind !== "identifier") {
-      diag(ctx.file.fileId, nameToken?.start ?? 0, nameToken?.end ?? 0, "macro name missing");
+      diag(ctx.file.fileId, nameToken?.start ?? 0, nameToken?.end ?? 0, message("pp.macroNameMissing"));
       return;
     }
     let params: string[] | null = null;
@@ -983,14 +988,14 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         : tokens.slice(1, closeIndex < 0 ? undefined : closeIndex).map((t) => t.text).join("");
     }
     if (!literal) {
-      diag(ctx.file.fileId, hash.start, args[args.length - 1]?.end ?? hash.end, "malformed #include");
+      diag(ctx.file.fileId, hash.start, args[args.length - 1]?.end ?? hash.end, message("pp.malformedInclude"));
       return;
     }
     const target = input.resolveInclude(literal, ctx.file.fileId, angled);
     const record: IncludeRecord = { fromFileId: ctx.file.fileId, line, literal, angled, targetFileId: target, skippedByGuard: false };
     result.includes.push(record);
     if (!target) {
-      diag(ctx.file.fileId, args[0]?.start ?? hash.start, args[args.length - 1]?.end ?? hash.end, `include not found: ${literal}`);
+      diag(ctx.file.fileId, args[0]?.start ?? hash.start, args[args.length - 1]?.end ?? hash.end, message("pp.includeNotFound", { path: literal }));
       return;
     }
     const guard = guardedFiles.get(target);
@@ -999,12 +1004,12 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
       return;
     }
     if (stack.length >= maxDepth) {
-      diag(ctx.file.fileId, hash.start, hash.end, "include depth limit exceeded", "error");
+      diag(ctx.file.fileId, hash.start, hash.end, message("pp.includeDepth"), "error");
       return;
     }
     const file = result.files.get(target) ?? input.loadFile(target);
     if (!file) {
-      diag(ctx.file.fileId, hash.start, hash.end, `cannot read include: ${target}`);
+      diag(ctx.file.fileId, hash.start, hash.end, message("pp.includeUnreadable", { path: target }));
       return;
     }
     const pragmasHonored = ctx.pragmasHonored && withPragmas;

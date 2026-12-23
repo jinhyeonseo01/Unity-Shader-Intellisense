@@ -6,7 +6,7 @@
 //     the check costs one build when the index is current, and leaves a
 //     current index behind for `pnpm build`
 //   - manifest file count == shader files in Packages/ (incl. the built-in CGIncludes)
-//   - every start-page file (quick-start.ts) is in the index and is not a
+//   - every start-page file (libs/engine/data/start-files.ts) is in the index and is not a
 //     stub that only forwards to its *.deprecated.hlsl
 //   - no duplicate symbol ids inside a unit file within one profile (the same
 //     id may name another declaration in another profile, e.g. an #if branch)
@@ -61,10 +61,10 @@ if (manifest.files.length !== shaderFiles) errors.push(`manifest files ${manifes
 
 // The start page's files are named by hand, so a package update can remove one or
 // leave only a stub that warns and includes its *.deprecated.hlsl; either way the
-// entry needs a replacement in quick-start.ts.
-const { QUICK_START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "apps/site/src/scripts/shader-ide/bootstrap/quick-start.ts")).href);
+// entry needs a replacement in start-files.ts.
+const { START_TOPICS } = await import(pathToFileURL(path.join(repoRoot, "libs/engine/data/start-files.ts")).href);
 const manifestIds = new Set(manifest.files.map((f) => f.fileId));
-for (const [, ids] of QUICK_START_TOPICS) {
+for (const [, ids] of START_TOPICS) {
   for (const id of ids) {
     if (!manifestIds.has(id)) { errors.push(`quick start: ${id} is not in the index`); continue; }
     let stub = false;

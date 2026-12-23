@@ -11,7 +11,7 @@
 //   old one when a version changes.
 import fs from "node:fs";
 import path from "node:path";
-import type { UnityPackage } from "../protocol";
+import type { UnityPackage, UnityProject } from "../protocol";
 import { isFile, isRecord, readJson } from "./files";
 import { builtInPackagesFolder } from "./unity-editor";
 
@@ -22,6 +22,9 @@ const EDITABLE_SOURCES = new Set(["embedded", "local"]);
 const VERSIONED_SOURCES = new Set(["builtin", "registry"]);
 
 type CachedPackage = { folder: string; version: unknown; unpacked: number };
+
+/** A package the project has, by its name. */
+export const packageOf = ({ packages }: UnityProject, name: string) => packages?.find((unityPackage) => unityPackage.name === name);
 
 /** The packages of the project's lock, in its order; null when there is no readable lock. */
 export function readPackages(projectRoot: string, editor: string | null, platform: NodeJS.Platform): UnityPackage[] | null {
@@ -39,9 +42,31 @@ export function readPackages(projectRoot: string, editor: string | null, platfor
     const folder = editable
       ? lockFileFolder(packagesFolder, version)
       : unpackedFolder(name, version, source, packageCache.get(name) ?? [], builtIn);
-    packages.push({ name, version, source, path: folder, readOnly: !editable });
+    packages.push({ name, version: VERSIONED_SOURCES.has(source) ? version : versionIn(folder), source, path: folder, readOnly: !editable });
   }
   return packages;
+}
+
+/** The packages an editor holds itself, all of them: no lock says which ones are used. */
+export function readBuiltInPackages(editor: string, platform: NodeJS.Platform): UnityPackage[] {
+  const folder = builtInPackagesFolder(editor, platform);
+  let names: string[];
+  try {
+    names = fs.readdirSync(folder);
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    const manifest = readJson(path.join(folder, name, "package.json"));
+    return isRecord(manifest) && manifest.name === name && typeof manifest.version === "string"
+      ? [{ name, version: manifest.version, source: "builtin", path: path.join(folder, name), readOnly: true }] : [];
+  });
+}
+
+/** The version in the package.json of a package's folder. */
+function versionIn(folder: string | null): string | null {
+  const manifest = folder && readJson(path.join(folder, "package.json"));
+  return isRecord(manifest) && typeof manifest.version === "string" ? manifest.version : null;
 }
 
 function isPackageFolder(folder: string): boolean {

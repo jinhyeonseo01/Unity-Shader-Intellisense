@@ -1,14 +1,17 @@
 import { realpath } from "node:fs/promises";
 import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { UnityProject } from "../protocol";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, ProjectFiles } from "../project/project-files";
+import { pathKey } from "../project/path-key";
 import type { ProjectIndex } from "./project-index";
-import { canResolveIndirectPass, findSiteAt, nameAt, nameDefinitions, nameKey, type NameSite } from "./shader-links";
+import { canResolveIndirectPass, commandNameAt, findSiteAt, nameAt, nameDefinitions, nameKey, type NameSite } from "./shader-links";
 
+/** `unity`: names of shaders that no source file declares, which only the running editor tells. */
 export type ShaderNameQuery =
-  | { kind: "shaderName"; fileId: string; action: "diagnostics" }
+  | { kind: "shaderName"; fileId: string; action: "diagnostics"; unity: readonly string[] }
   | { kind: "shaderName"; fileId: string; line: number; col: number; action: "definition" | "references" | "prepare" }
-  | { kind: "shaderName"; fileId: string; line: number; col: number; action: "complete"; text: string }
+  | { kind: "shaderName"; fileId: string; line: number; col: number; action: "complete"; text: string; unity: readonly string[] }
   | { kind: "shaderName"; fileId: string; line: number; col: number; action: "rename"; newName: string; open: ReadonlyMap<string, string> };
 
 export type NameDiagnostic = { at: FileLocation; code: "SL_USEPASS_NOT_FOUND" | "SL_FALLBACK_NOT_FOUND" | "CS_SHADER_NOT_FOUND"; value: string };
@@ -23,14 +26,17 @@ export type ShaderNameResult = {
   renameable?: boolean;
 };
 
-function hasCompletePackages(project: UnityProject): boolean {
+export function hasCompletePackages(project: UnityProject): boolean {
   return !(project.packages ?? []).some((entry) => entry.path === null && entry.source !== "builtin");
 }
 
-function diagnostics(index: ProjectIndex, project: UnityProject, fileId: string): NameDiagnostic[] {
+function diagnostics(index: ProjectIndex, project: UnityProject, { fileId, unity }: Extract<ShaderNameQuery, { action: "diagnostics" }>): NameDiagnostic[] {
   const result: NameDiagnostic[] = [];
+  const known = new Set(unity);
   if (!index.names.complete || !hasCompletePackages(project)) return result;
   for (const at of index.names.sites.get(fileId) ?? []) {
+    // The passes of such a shader are not known.
+    if (known.has(at.shader) && at.kind !== "badUsePass") continue;
     const shaders = index.names.declarations.get(nameKey({ shader: at.shader }));
     if (at.kind === "badUsePass") {
       result.push({ at, code: "SL_USEPASS_NOT_FOUND", value: at.shader });
@@ -83,7 +89,7 @@ async function canWrite(files: ProjectFiles, platform: NodeJS.Platform, ids: Ite
     if (!current() || !path || !await files.writableSource(id)) return false;
     const canonical = await realpath(path).catch(() => null);
     if (!canonical) return false;
-    const key = platform === "win32" ? canonical.toLowerCase() : canonical;
+    const key = pathKey(canonical, platform);
     if (seen.has(key)) return false;
     seen.add(key);
   }
@@ -109,13 +115,19 @@ export async function shaderNameQuery(index: ProjectIndex, project: UnityProject
 ): Promise<ShaderNameResult> {
   const { names, observations } = index;
   const result: ShaderNameResult = { kind: "shaderName" };
-  if (query.action === "diagnostics") return { ...result, diagnostics: diagnostics(index, project, query.fileId) };
+  if (query.action === "diagnostics") return { ...result, diagnostics: diagnostics(index, project, query) };
   if (query.action === "complete") {
-    const site = findSiteAt(names, query.fileId, query.text, query.line, query.col);
+    const command = isShaderFile(query.fileId) ? commandNameAt(query.fileId, query.text, query.line, query.col) : undefined;
+    const site = command?.site ?? findSiteAt(names, query.fileId, query.text, query.line, query.col);
     if (!site) return result;
-    const prefix = site.shader.toLowerCase();
-    const matches = [...names.declarations.values()].flatMap((rows) =>
-      rows.length === 1 && rows[0].kind === "shader" && rows[0].shader.toLowerCase().includes(prefix) ? [rows[0].shader] : []);
+    const typed = (command?.typed ?? site.shader).toLowerCase();
+    const declared = [...names.declarations.values()].flatMap(([first, ...others]) => {
+      if (command?.pass) return first.kind === "pass" ? [`${first.shader}/${first.pass!.toUpperCase()}`] : [];
+      return first.kind === "shader" && !others.length ? [first.shader] : [];
+    });
+    // Unity tells no passes: the name is still to be written after it.
+    const told = query.unity.map((name) => command?.pass ? `${name}/` : name);
+    const matches = [...new Set([...declared, ...told])].filter((name) => name.toLowerCase().includes(typed));
     return { ...result, site, names: matches.sort().slice(0, 100) };
   }
   const site = nameAt(names, query.fileId, query.line, query.col);

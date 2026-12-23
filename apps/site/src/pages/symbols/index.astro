@@ -29,7 +29,7 @@ const definedIn = (symbol: IdeSymbolSeo) => {
 
 const title = "Unity Shader Symbol Index";
 const description =
-  `Browse ${symbols.length} Unity URP/Core ${packageVersion} and built-in shader HLSL functions, macros and structs. Each symbol opens at its definition in the Unity Shader Web IDE.`;
+  `Browse ${symbols.length} Unity URP/Core ${packageVersion} and built-in shader HLSL functions, macros, structs and global variables. Each symbol opens at its definition in the Unity Shader Web IDE.`;
 const canonicalUrl = toAbsoluteSeoUrl(IDE_SYMBOL_INDEX_ROUTE_PATH, Astro.site, Astro.url, "route");
 const homeUrl = toAbsoluteSeoUrl("/", Astro.site, Astro.url, "route");
 const structuredData = [
@@ -69,7 +69,7 @@ const structuredData = [
     <p class="sx-kicker">HLSL symbols · URP/Core {packageVersion} · Built-in</p>
     <h1 class="sx-title">{title}</h1>
     <p class="sx-lead">
-      Functions, macros and structs defined in the Unity URP/Core shader library and the built-in CGIncludes (UnityCG.cginc and others). Each symbol page shows every
+      Functions, macros, structs and the main global variables defined in the Unity URP/Core shader library and the built-in CGIncludes (UnityCG.cginc and others). Each symbol page shows every
       overload, where it is defined and where it is used, and opens the IDE at the definition.
     </p>
     <ul class="sx-meta">
@@ -77,6 +77,7 @@ const structuredData = [
       <li>{formatCount(kindCount("function"))} functions</li>
       <li>{formatCount(kindCount("macro"))} macros</li>
       <li>{formatCount(kindCount("struct"))} structs</li>
+      <li>{formatCount(kindCount("variable"))} global variables</li>
     </ul>
   </header>
 

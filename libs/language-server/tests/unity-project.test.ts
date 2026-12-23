@@ -89,7 +89,7 @@ test("reading a project gives its version, editor, packages and rendering enviro
     packages: [
       {
         name: "com.example.tools",
-        version: "file:com.example.tools",
+        version: "1.0.0",
         source: "embedded",
         path: path.join(game, "Packages", "com.example.tools"),
         readOnly: false,
@@ -104,7 +104,9 @@ test("reading a project gives its version, editor, packages and rendering enviro
       source: "none",
       notice: null,
       platform: { id: "glcore-linux", source: "editor-default" },
-      keywords: ["@platform:glcore-linux"],
+      environment: null,
+      lightmapEncodings: {},
+      keywords: ["@platform:glcore-linux", "@setting:lightmapEncoding=high"],
       files: ["ProjectSettings.asset", "QualitySettings.asset", "GraphicsSettings.asset"].map((file) => path.join(game, "ProjectSettings", file)),
     },
   });

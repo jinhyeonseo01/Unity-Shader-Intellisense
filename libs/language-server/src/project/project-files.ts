@@ -25,12 +25,16 @@ export const isProjectIndexFile = (uriOrPath: string) => isSourceFile(uriOrPath)
 export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.test(fileId);
 export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
 
+// The editor shows a file without its byte order mark; positions must agree.
+export const withoutByteOrderMark = (text: string) => text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.
   private readonly roots: { id: string; folder: string; readOnly: boolean }[];
 
   constructor(project: UnityProject, platform: NodeJS.Platform) {
-    const roots = [{ id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
+    const roots = [project.standalone ? { id: project.standalone.fileRoot, folder: project.root, readOnly: false }
+      : { id: "Assets", folder: path.join(project.root, "Assets"), readOnly: false }];
     for (const unityPackage of project.packages ?? []) {
       if (unityPackage.path) roots.push({ id: `Packages/${unityPackage.name}`, folder: unityPackage.path, readOnly: unityPackage.readOnly });
     }
@@ -62,6 +66,27 @@ export class ProjectFiles {
     return root ? path.join(root.folder, ...fileId.slice(root.id.length + 1).split("/")) : null;
   }
 
+  /** The text on disk; null when it cannot be read or is longer than `maxBytes`. */
+  async readText(fileId: string, maxBytes: number): Promise<string | null> {
+    const file = this.pathOf(fileId);
+    try {
+      return file && (await fs.promises.stat(file)).size <= maxBytes ? await fs.promises.readFile(file, "utf8") : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The text on disk now, for a comparison that has to finish within the change that asks for it. */
+  readSourceSync(fileId: string): string | null {
+    const file = this.pathOf(fileId);
+    if (!file) return null;
+    try {
+      return withoutByteOrderMark(fs.readFileSync(file, "utf8"));
+    } catch {
+      return null;
+    }
+  }
+
   async listDirectory(directory: string, strict = false) {
     if (directory === "Packages") return this.roots.filter(({ id }) => id.startsWith("Packages/"))
       .map(({ id }) => ({ name: id.slice("Packages/".length), directory: true }));
@@ -78,13 +103,22 @@ export class ProjectFiles {
     }
   }
 
-  /** Shader sources under Unity's resolved roots, in logical path order. */
-  async sourceFileIds(current: () => boolean, strict = false, accepts = isSourceFile): Promise<string[]> {
+  /**
+   * Shader sources under Unity's resolved roots, in logical path order. With
+   * `strict` a folder that cannot be read is an error, or is added to
+   * `unreadable` if that is given.
+   */
+  async sourceFileIds(current: () => boolean, strict = false, accepts = isSourceFile, unreadable?: string[]): Promise<string[]> {
     const pending = this.roots.map(({ id }) => id);
     const files: string[] = [];
     while (pending.length && current()) {
       const directory = pending.pop()!;
-      for (const entry of await this.listDirectory(directory, strict)) {
+      const entries = await this.listDirectory(directory, strict).catch((error: unknown) => {
+        if (!unreadable) throw error;
+        unreadable.push(directory);
+        return [];
+      });
+      for (const entry of entries) {
         const id = `${directory}/${entry.name}`;
         if (entry.directory) pending.push(id);
         else if (accepts(id)) files.push(id);
@@ -124,9 +158,7 @@ export function diskProjectHost(files: ProjectFiles): LanguageServiceHost {
       const file = files.pathOf(fileId);
       if (!file) return null;
       try {
-        const text = await fs.promises.readFile(file, "utf8");
-        // The editor shows a file without its byte order mark; positions must agree.
-        return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+        return withoutByteOrderMark(await fs.promises.readFile(file, "utf8"));
       } catch {
         return null;
       }

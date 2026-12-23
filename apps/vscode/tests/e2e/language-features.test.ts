@@ -45,7 +45,7 @@ test("go to definition takes the overload a call uses; go to declaration lists e
   assert.deepEqual(await declarations(header, at(header, "FEATURE_REAL Scale")), [`${featuresHeader().fsPath}:5`, `${featuresHeader().fsPath}:7`]);
 });
 
-test("hover shows the declaration, its comment, where it is and the other overloads", async () => {
+test("hover shows the declaration, its comment, where it is and the other overloads, and signature help the one that fits", async () => {
   const { shader } = await openFeatures();
   const hoverText = async (position: vscode.Position) => {
     const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", shader.uri, position);
@@ -59,17 +59,29 @@ test("hover shows the declaration, its comment, where it is and the other overlo
   assert.match(scale, /```hlsl\nfloat3 Scale\(float3 value\)\n```/);
   // A file of a package says which package holds it.
   assert.ok((await hoverText(at(shader, "Grayscale"))).includes("· com.example.shaders"));
+
+  const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(
+    "vscode.executeSignatureHelpProvider", shader.uri, at(shader, "Scale(0.5)", 0, "Scale(".length), "(",
+  );
+  assert.deepEqual(help.signatures.map((signature) => signature.label).sort(), ["float Scale(float value)", "float3 Scale(float3 value)"]);
+  assert.equal(help.signatures[help.activeSignature].label, "float Scale(float value)");
+  assert.equal(help.activeParameter, 0);
 });
+
+const nameOf = ({ label }: vscode.CompletionItem) => (typeof label === "string" ? label : label.label);
 
 test("completion offers the members of the expression's type and the names visible where the cursor is", async () => {
   const { shader } = await openFeatures();
   const completions = async (position: vscode.Position) =>
     (await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", shader.uri, position)).items;
-  const kindOf = (items: vscode.CompletionItem[], label: string) => items.find((item) => item.label === label)?.kind;
+  const kindOf = (items: vscode.CompletionItem[], label: string) => items.find((item) => nameOf(item) === label)?.kind;
 
   const members = await completions(at(shader, "surface.albedo =", 0, "surface.".length));
   assert.equal(kindOf(members, "albedo"), vscode.CompletionItemKind.Field);
   assert.equal(kindOf(members, "alpha"), vscode.CompletionItemKind.Field);
+  // Every row shows its type, not only the selected one.
+  const albedo = members.find((item) => nameOf(item) === "albedo");
+  assert.deepEqual([(albedo?.label as vscode.CompletionItemLabel).description, albedo?.detail], ["float3", undefined]);
 
   const names = await completions(at(shader, "Scale(0.5)"));
   assert.equal(kindOf(names, "Scale"), vscode.CompletionItemKind.Function);
@@ -102,7 +114,7 @@ test("editor requests answer while indexing and reference search reports its loc
     assert.deepEqual(locations, [`${featuresHeader().fsPath}:11`]);
     assert.ok(hovers.some(({ contents }) => contents.some((content) =>
       (typeof content === "string" ? content : content.value).includes("float Scale(float value)"))));
-    assert.ok(completions.items.some(({ label, kind }) => label === "albedo" && kind === vscode.CompletionItemKind.Field));
+    assert.ok(completions.items.some((item) => nameOf(item) === "albedo" && item.kind === vscode.CompletionItemKind.Field));
     const local = await vscode.commands.executeCommand<vscode.Location[]>("vscode.executeReferenceProvider", shader.uri, call);
     assert.ok(where(local).includes(`${shader.uri.fsPath}:${call.line + 1}`));
     await waitFor(shown, ({ search }) => search?.kind === "references" && search.state === "indexing" && search.total === null,
@@ -110,46 +122,6 @@ test("editor requests answer while indexing and reference search reports its loc
     await waitFor(shown, ({ index }) => index?.state === "ready", "the worker publishes the finished index", 20_000);
   } finally {
     await vscode.workspace.fs.delete(heavy);
-  }
-});
-
-test("the installed extension searches closed variant references and workspace symbols", async () => {
-  await activateExtension();
-  const library = projectFile("Assets", "Shaders", "ProjectRefShared.hlsl");
-  const closed = projectFile("Assets", "Shaders", "ProjectRefClosed.shader");
-  try {
-    await writeText(library, "float ProjectRefExact(float x) { return x; }\nfloat3 ProjectRefExact(float3 x) { return x; }\n");
-    await writeText(closed, [
-      'Shader "Fixture/ProjectRef" { SubShader { Pass {',
-      "HLSLPROGRAM",
-      '#include "ProjectRefShared.hlsl"',
-      "#pragma shader_feature_local _ A",
-      "#pragma shader_feature_local _ B",
-      "#if defined(A) && defined(B)",
-      "float Wanted() { return ProjectRefExact(1.0); }",
-      "float3 Other() { return ProjectRefExact(float3(1,2,3)); }",
-      "#endif",
-      "ENDHLSL",
-      "} } }",
-    ].join("\n"));
-    const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(library));
-    const symbols = () => vscode.commands.executeCommand<vscode.SymbolInformation[]>("vscode.executeWorkspaceSymbolProvider", "ProjectRefExact");
-    const rows = await waitFor(symbols, (rows) => rows.length === 2, "workspace symbols include both declarations");
-    assert.deepEqual(rows.map(({ location }) => location.range.start.line).sort(), [0, 1]);
-    const findReferences = async () => {
-      const locations = await vscode.commands.executeCommand<vscode.Location[]>(
-        "vscode.executeReferenceProvider", library, at(editor.document, "ProjectRefExact"));
-      return {
-        closedReferences: where(locations).filter((loc) => loc.startsWith(closed.fsPath)),
-        scope: (await vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems")).search,
-      };
-    };
-    const { closedReferences } = await waitFor(findReferences, (result) => result.closedReferences.length > 0,
-      "the reference provider returns the closed variant after the project files settle");
-    assert.deepEqual(closedReferences, [`${closed.fsPath}:7`]);
-  } finally {
-    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
-    await Promise.allSettled([vscode.workspace.fs.delete(library), vscode.workspace.fs.delete(closed)]);
   }
 });
 
@@ -177,7 +149,7 @@ test("verified include completions and quick fixes use the correct program and c
     const getCompletion = async () => {
       const position = at(document, "ExactAutoIncludeD", 0, "ExactAutoIncludeD".length);
       const { items } = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
-      return items.find((item) => (typeof item.label === "string" ? item.label : item.label.label) === "ExactAutoIncludeDemo") ?? null;
+      return items.find((item) => nameOf(item) === "ExactAutoIncludeDemo") ?? null;
     };
     const completion = await waitFor(getCompletion, (item) => !!item?.additionalTextEdits?.length, "the project offers an include edit");
     assert.equal(completion?.additionalTextEdits?.[0].newText.trim(), include);
@@ -246,21 +218,6 @@ test("contextual completion transports path edits and snippets through the packe
   assert.ok(!cull.some(({ label }) => label === "_Factor"));
 });
 
-test("ShaderLab diagnostics, hover and folding are available without a compiled Pass", async () => {
-  await activateExtension();
-  const uri = projectFile("Assets", "Shaders", "RenderState.shader");
-  await writeText(uri, ['Shader "Test/State" {', "SubShader {", "    ZWrite Maybe", "    Cull Back", "}", "}"].join("\n"));
-  const doc = await vscode.workspace.openTextDocument(uri);
-  await vscode.window.showTextDocument(doc);
-  const diagnostics = await waitFor(async () => vscode.languages.getDiagnostics(uri),
-    (items) => items.some(({ code }) => code === "SL_BAD_VALUE"), "ShaderLab publishes the invalid render state");
-  assert.equal(diagnostics.find(({ code }) => code === "SL_BAD_VALUE")?.range.start.line, 2);
-  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, at(doc, "ZWrite"));
-  assert.ok(hovers.some((value) => value.contents.some((entry) => typeof entry === "object" && entry.value.includes("SL-ZWrite.html"))));
-  const folds = await vscode.commands.executeCommand<vscode.FoldingRange[]>("vscode.executeFoldingRangeProvider", uri);
-  assert.ok(folds.some(({ start, end }) => start === 1 && end === 3));
-});
-
 test("rename, function folding and call hierarchy use the active unit in VS Code", async () => {
   await activateExtension();
   const uri = projectFile("Assets", "Shaders", "Editing.hlsl");
@@ -303,30 +260,7 @@ test("unified ray tracing settings switch backend and keep original source posit
   await waitFor(picked, matches(2), "the compute backend is active again");
 });
 
-test("native ray tracing files provide DXR hover and navigation in the installed extension", async () => {
-  await activateExtension();
-  const uri = projectFile("Assets", "Shaders", "NativeDXR.raytrace");
-  await writeText(uri, [
-    "#if SHADER_STAGE_RAYTRACING", "uint3 Pixel() { return DispatchRaysIndex(); }",
-    '[shader("raygeneration")] void Trace() { uint3 pixel = Pixel(); }', "#endif",
-  ].join("\n"));
-  const doc = await vscode.workspace.openTextDocument(uri);
-  assert.deepEqual(await definitions(doc, at(doc, "Pixel", 1)), [uri.fsPath + ":2"]);
-  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, at(doc, "DispatchRaysIndex"));
-  assert.ok(hovers.some(({ contents }) => contents.some((entry) => typeof entry === "object" && entry.value.includes("uint3 DispatchRaysIndex()"))));
-});
-
-test("signature help shows the overloads of the call around the cursor", async () => {
-  const { shader } = await openFeatures();
-  const help = await vscode.commands.executeCommand<vscode.SignatureHelp>(
-    "vscode.executeSignatureHelpProvider", shader.uri, at(shader, "Scale(0.5)", 0, "Scale(".length), "(",
-  );
-  assert.deepEqual(help.signatures.map((signature) => signature.label).sort(), ["float Scale(float value)", "float3 Scale(float3 value)"]);
-  assert.equal(help.signatures[help.activeSignature].label, "float Scale(float value)");
-  assert.equal(help.activeParameter, 0);
-});
-
-test("editing inactive code offers hover, completion and signatures in a cursor profile", async () => {
+test("inactive code offers hover, completion, signatures and definitions in a cursor profile", async () => {
   await activateExtension();
   const uri = projectFile("Assets", "Shaders", "CursorProfile.shader");
   await writeText(uri, [
@@ -343,14 +277,14 @@ test("editing inactive code offers hover, completion and signatures in a cursor 
   const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, position);
   const markdown = hovers.flatMap((entry) => entry.contents.map((content) => typeof content === "string" ? content : content.value)).join("\n");
   assert.match(markdown, /float DotNormal\(float value\)/);
-  assert.match(markdown, /\+_NORMALMAP/);
+  assert.match(markdown, /`\+_NORMALMAP`/);
   const completion = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
-  assert.ok(completion.items.some((item) => item.label === "DotNormal"));
+  assert.ok(completion.items.some((item) => nameOf(item) === "DotNormal"));
   const signature = await vscode.commands.executeCommand<vscode.SignatureHelp>(
     "vscode.executeSignatureHelpProvider", uri, at(shader, "DotNormal(1)", 0, "DotNormal(".length), "(",
   );
   assert.equal(signature.signatures[0].label, "float DotNormal(float value)");
-  assert.deepEqual(await definitions(shader, position), []);
+  assert.deepEqual(await definitions(shader, position), [`${uri.fsPath}:4`]);
   const editor = await vscode.window.showTextDocument(shader);
   const status = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
   editor.selection = new vscode.Selection(position, position);

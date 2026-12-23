@@ -1,11 +1,11 @@
 import type { BoundSymbol, MacroSymbol } from "../bind/binder";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import {
-  appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, visitUnitFileOccurrences,
-  type InactiveRange, type InactiveSpan, type InactiveSpanRow,
+  appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, unknownMacroNames, visitUnitFileOccurrences,
+  type InactiveRange, type InactiveSpan, type InactiveSpanRow, type UnknownMacroName,
 } from "../services/file-view";
 import { titleParams, type UnitServices } from "../services/services";
-import type { TitleParam } from "../services/symbol-title";
+import { symbolTitle, type TitleParam } from "../services/symbol-title";
 import type { Position, SourceFile } from "../text/source-file";
 import { typeToString } from "../types/type";
 import { shaderLineOwners } from "../unit/unity-pass-unit";
@@ -32,11 +32,13 @@ export type UnitFileIndex = {
   symbols: Declaration[];
   occurrences: Occurrence[];
   macroOccurrences: MacroOccurrence[];
+  unknownMacros: UnknownMacroName[];
   inactive: Array<[startLine: number, endLine: number]>;
   inactiveSpans: InactiveSpanRow[];
 };
 
-export type UnitDeclaration = Position & { fileId: string; length: number; name: string; kind: string };
+/** `title`: the declaration in one line, as `symbolTitle` makes it. */
+export type UnitDeclaration = Position & { fileId: string; length: number; name: string; kind: string; title: string };
 
 function macroSymbolRow(def: MacroSymbol, position: Position): IndexSymbolRow {
   return [def.id, def.directive ? "keyword" : "macro", def.name, position.line, position.col,
@@ -63,7 +65,8 @@ export function collectUnitDeclarations(services: UnitServices): Map<string, Uni
     const spelling = nameRow(services, symbol, fileId);
     const at = spelling ? { fileId: spelling[3] ?? fileId, line: spelling[0], col: spelling[1], length: spelling[2] }
       : { fileId, ...result.files.get(fileId)!.positionOf(start), length: end - start };
-    rows.push({ ...at, kind: symbol.kind, name: symbol.name });
+    rows.push({ ...at, kind: symbol.kind, name: symbol.name,
+      title: symbolTitle(symbol.kind, symbol.name, typeToString(symbol.type), symbol.params ? titleParams(symbol) : null).text });
   }
   const lineFilters = new Map<string, (line: number) => boolean>();
   for (const { location: { fileId, start }, role, symbolId } of macros.occurrences) {
@@ -73,7 +76,7 @@ export function collectUnitDeclarations(services: UnitServices): Map<string, Uni
     if (!rows || !symbol) continue;
     const file = result.files.get(fileId)!;
     const at = file.positionOf(start);
-    if (pass && fileId.toLowerCase().endsWith(".shader")) {
+    if (pass && isShaderFile(fileId)) {
       let owned = lineFilters.get(fileId);
       if (!owned) {
         owned = unitLineFilter(pass, shaderLineOwners(parseShaderLab(file), null));
@@ -81,8 +84,9 @@ export function collectUnitDeclarations(services: UnitServices): Map<string, Uni
       }
       if (!owned(at.line)) continue;
     }
-    rows.push({ ...at, fileId, length: symbol.location.end - symbol.location.start,
-      kind: symbol.directive ? "keyword" : "macro", name: symbol.name });
+    const kind = symbol.directive ? "keyword" : "macro";
+    rows.push({ ...at, fileId, length: symbol.location.end - symbol.location.start, kind, name: symbol.name,
+      title: symbolTitle(kind, symbol.name, symbol.directive, symbol.functionLike ? "(...)" : null).text });
   }
   return files;
 }
@@ -97,7 +101,7 @@ export function collectUnitFileIndex(
 ): UnitFileIndex {
   const { fileId } = file;
   const { bound, macros, pass } = services.unit;
-  const owners = pass && fileId.toLowerCase().endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
+  const owners = pass && isShaderFile(fileId) ? shaderLineOwners(parseShaderLab(file), null) : null;
   const owned = unitLineFilter(pass, owners);
   const symbols: Declaration[] = [];
   for (const symbol of bound.symbols.values()) {
@@ -147,6 +151,7 @@ export function collectUnitFileIndex(
     symbols,
     occurrences,
     macroOccurrences,
+    unknownMacros: unknownMacroNames(services, file, owned),
     inactive: inactive.map((range) => [range.startLine, range.endLine]),
     inactiveSpans: spans.map(inactiveSpanRow),
   };

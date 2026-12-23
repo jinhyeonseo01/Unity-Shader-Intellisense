@@ -1,0 +1,46 @@
+/* The graph in the colors of VS Code's theme, and its rows and menu. */
+#graph { display: none; grid-area: graph; min-width: 0; min-height: 0; overflow: hidden; }
+#graph .shader-refgraph-root {
+  --ide-text: var(--vscode-foreground);
+  --ide-bg: var(--vscode-editor-background);
+  --ide-muted: var(--vscode-descriptionForeground);
+  --ide-border: var(--vscode-panel-border, var(--vscode-editorWidget-border, var(--vscode-contrastBorder, transparent)));
+  --ide-panel: var(--vscode-editor-background);
+  --ide-panel-header: var(--vscode-editorWidget-background);
+  --ide-hover: var(--vscode-list-hoverBackground);
+  --ide-docs-accent: var(--vscode-focusBorder);
+  --ide-ui-font: var(--vscode-font-family);
+  --srg-edge: var(--vscode-descriptionForeground);
+  --srg-edge-redundant: var(--vscode-disabledForeground, var(--vscode-descriptionForeground));
+  --srg-row: var(--vscode-editorWidget-background);
+  --srg-row-border: var(--vscode-widget-border, var(--vscode-editorWidget-border, var(--vscode-contrastBorder, var(--vscode-descriptionForeground))));
+  --srg-focus: var(--vscode-list-inactiveSelectionBackground, var(--vscode-editorWidget-background));
+  --srg-focus-border: var(--vscode-focusBorder);
+  --srg-selected-border: var(--vscode-foreground);
+  --srg-strong: var(--vscode-foreground);
+  --srg-workspace: var(--vscode-charts-green);
+  --srg-folder: var(--vscode-sideBar-background, var(--vscode-editorWidget-background));
+  --srg-folder-open: var(--vscode-charts-orange);
+  --srg-box: var(--ide-border);
+  --srg-box-fill: color-mix(in srgb, var(--vscode-foreground) 3%, transparent);
+  --srg-pressed: var(--vscode-inputOption-activeBackground, var(--vscode-list-inactiveSelectionBackground));
+  --srg-path: var(--vscode-charts-yellow);
+  --srg-missing: var(--vscode-editorWarning-foreground);
+}
+#graph select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); }
+.graph-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 5px; }
+.graph-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+.graph-row small { color: var(--vscode-descriptionForeground); font-size: 0.8em; font-variant-numeric: tabular-nums; }
+.graph-icon { width: 14px; height: 14px; color: var(--vscode-descriptionForeground); }
+.graph-icon.shader { color: var(--vscode-charts-purple); }
+.graph-icon.hlsl { color: var(--vscode-charts-blue); }
+.graph-icon.compute, .graph-icon.folder { color: var(--vscode-charts-orange); }
+.graph-icon.cginc { color: var(--vscode-charts-green); }
+.graph-menu { position: fixed; z-index: 2; display: grid; min-width: 180px; padding: 4px; color: var(--vscode-menu-foreground); background: var(--vscode-menu-background); border: 1px solid var(--vscode-menu-border, var(--vscode-contrastBorder, transparent)); border-radius: 5px; box-shadow: 0 2px 8px var(--vscode-widget-shadow); }
+.graph-menu hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--vscode-menu-separatorBackground); }
+.graph-menu button { display: flex; justify-content: space-between; gap: 24px; padding: 4px 10px; color: inherit; background: none; border: 0; border-radius: 3px; text-align: left; }
+.graph-menu button:is(:hover, :focus):enabled { color: var(--vscode-menu-selectionForeground); background: var(--vscode-menu-selectionBackground); }
+.graph-menu button:disabled { opacity: 0.5; }
+/* The page tells the folder beside the graph. */
+#graph .shader-refgraph-crumbs > :not(:last-child) { display: none; }
+#graph .shader-refgraph-crumb::before { content: none; }

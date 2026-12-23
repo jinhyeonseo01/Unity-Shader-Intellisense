@@ -17,7 +17,7 @@ import { querySymbolIndex } from "../index/symbol-index-query";
 import { hideDocsToc, renderDocsToc, resetDocsTocState } from "../docs/toc";
 import { SHADER_REFGRAPH_STATE_CHANGED_EVENT, dispatchShaderRefGraphSetRoot, type ShaderRefGraphStateChangedDetail } from "../graph/events";
 import { shaderStructureOf } from "./index-v6-bridge";
-import type { ReferenceGraphManifest } from "../../reference-graph/types";
+import type { ReferenceGraphManifest } from "@clerin/shader-include-graph/types";
 import { moveTabFileToEnd, reorderTabFiles } from "../state/tab-strip-state";
 import { SHARE_PAGE_QUERY_PARAM } from "../workspace/share-link";
 import { isVirtualFileId, listVirtualWorkspaceFiles } from "../state/virtual-workspace-state";

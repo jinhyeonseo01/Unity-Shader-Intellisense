@@ -1,13 +1,13 @@
 import { createRowBadge, createSelectorRow } from "./highlight-selector-row";
 import { environmentKeywordSources, keywordSourceText, type KeywordSource } from "./rendering-environment-controls";
 import {
-  HIGHLIGHT_BUILTIN_MACRO_GROUPS,
   HIGHLIGHT_MACRO_PRESETS,
   HIGHLIGHT_MACRO_SECTION_ORDER,
   normalizeMacroTokenList,
   type HighlightMacroPresetId,
 } from "../highlight-macro-controls";
 import { syncHighlightMacroPresetId } from "./highlight-macro-state";
+import { KEYWORD_SECTIONS } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordContextGroup } from "@clerin/shader-engine/language-service/language-service";
 import type { RuntimeState } from "./runtime-state";
 import type {
@@ -465,7 +465,7 @@ export function renderHighlightMacroControls(
       continue;
     }
 
-    const macroNames = [...(HIGHLIGHT_BUILTIN_MACRO_GROUPS.find((group) => group.groupId === sectionId)?.macroNames || [])];
+    const macroNames = [...(KEYWORD_SECTIONS.find(({ id }) => id === sectionId)?.names || [])];
     const filteredMacroNames = macroNames.filter(matches);
     if (filteredMacroNames.length === 0) continue;
     const { sectionEl, bodyEl } = createMacroSection(state, text, sectionId, filteredMacroNames.length, hasActiveFilter);

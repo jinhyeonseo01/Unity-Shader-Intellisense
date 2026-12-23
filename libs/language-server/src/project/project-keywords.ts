@@ -1,8 +1,8 @@
 import { HARDWARE_RAY_TRACING_PROFILE } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { UnityProject } from "../protocol";
 
-export function projectKeywords(project: UnityProject, fileId: string): string[] {
-  const keywords = project.rendering.keywords;
+/** The profile tokens of a file, over those of the project unless others are given. */
+export function projectKeywords(project: UnityProject, fileId: string, keywords = project.rendering.keywords): string[] {
   return fileId.toLowerCase().endsWith(".urtshader") && project.unifiedRayTracingBackend === "hardware"
     ? [...keywords, HARDWARE_RAY_TRACING_PROFILE] : keywords;
 }

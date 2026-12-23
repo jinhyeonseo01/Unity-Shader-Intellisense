@@ -5,26 +5,31 @@ import { fileTokens } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import type { Location } from "../preprocess/preprocessor";
 import type { ReferenceTarget, UnitServices } from "../services/services";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import type { PropertySite } from "../shaderlab/material-properties";
+import { isShaderFile } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
-import { directLocation, functionDeclarations, functionKey } from "./source-structure";
+import { uniformNamed } from "./shader-properties";
+import { directLocation, ENTRY_PRAGMAS, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
 
-const ENTRY_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry", "kernel"]);
 const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),
   ...("class interface namespace template enum using public private protected operator sizeof union this asm " +
     "true false struct typedef cbuffer tbuffer register packoffset vector matrix technique technique10 technique11").split(" ")]);
 
-function sourceTokens(file: SourceFile): readonly Token[] {
-  return file.fileId.toLowerCase().endsWith(".shader") ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => fileTokens(file, start, end))
-    : fileTokens(file);
-}
-
 function pragmaEntry(tokens: readonly Token[], index: number): string | undefined {
   const [hash, pragma, stage, entry] = tokens.slice(index - 3, index + 1);
   return hash?.kind === "hash" && pragma?.text === "pragma" && ENTRY_PRAGMAS.has(stage?.text)
     && !pragma.atLineStart && !stage.atLineStart && !entry.atLineStart ? stage.text : undefined;
+}
+
+/** The function an entry pragma names at the offset: `#pragma vertex Vert`. */
+export function entryFunctionAt(unit: UnitServices, file: SourceFile, offset: number): BoundSymbol | undefined {
+  if (!/^\s*#/.test(file.lineText(file.lineOf(offset)))) return;
+  const tokens = sourceTokens(file);
+  const index = tokens.findIndex((token) => token.kind === "identifier" && token.start <= offset && offset < token.end);
+  const stage = pragmaEntry(tokens, index);
+  return stage ? entrySymbol(unit, file, tokens[index], stage) : undefined;
 }
 
 function entrySymbol(unit: UnitServices, file: SourceFile, token: Token, stage: string) {
@@ -53,12 +58,22 @@ export function projectRenameSelection(unit: UnitServices, file: SourceFile, off
   if (!symbol || symbol.container !== null || symbol.prototype || symbol.name !== token.text) return null;
   const at = binding && directLocation(unit, binding.token);
   if (!stage && (!at || at.fileId !== file.fileId || at.start !== token.start)) return null;
+  const target = renameTarget(unit, symbol);
+  return target && { target, selection: { fileId: file.fileId, start: token.start, end: token.end } };
+}
+
+/** The variable a material property sets, chosen by the property's name in ShaderLab. */
+export function propertyRenameSelection(unit: UnitServices, file: SourceFile, { name, start, end }: PropertySite):
+  { target: ProjectRenameTarget; selection: Location } | null {
+  const symbol = uniformNamed(unit, name);
+  const target = symbol && renameTarget(unit, symbol);
+  return target && { target, selection: { fileId: file.fileId, start, end } };
+}
+
+function renameTarget(unit: UnitServices, symbol: BoundSymbol): ProjectRenameTarget | null {
   const declaration = directLocation(unit, symbol.declToken);
-  if (!declaration) return null;
-  return {
-    target: { ...unit.boundReferenceTarget(symbol), declaration, signature: symbol.kind === "function" ? functionKey(symbol) : undefined },
-    selection: { fileId: file.fileId, start: token.start, end: token.end },
-  };
+  return declaration && { ...unit.boundReferenceTarget(symbol), declaration, signature: symbol.kind === "function" ? functionKey(symbol) : undefined,
+    ...(uniformNamed(unit, symbol.name) === symbol ? { property: true } : {}) };
 }
 
 export function renameSpellings(file: SourceFile, name: string): Location[] {
@@ -69,15 +84,21 @@ export function renameSpellings(file: SourceFile, name: string): Location[] {
 
 export const renameLocationKey = ({ fileId, start }: Location): string => JSON.stringify([fileId, start]);
 
+/**
+ * Whether code of a pass tests its shader stage. The editor analyzes a pass in
+ * its fragment context, and a stage macro could change bindings while leaving
+ * the same spellings in place.
+ */
+export function dependsOnShaderStage({ unit }: UnitServices): boolean {
+  return !!unit.pass && [...unit.result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
+    sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")));
+}
+
 /** Keep editing positions distinct from navigation's projected macro locations. */
 export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarget):
   { changes: Location[]; other: Location[]; unresolved: Location[] } | null {
   const { bound, result, bodyNames, ast } = unit.unit;
   if (ast.errors.length || [...bound.symbols.values()].some((symbol) => symbol.prototype && functionKey(symbol) === target.signature)) return null;
-  // The editor analyzes a ShaderLab pass in its fragment context. A stage
-  // macro could change bindings while leaving the same spellings in place.
-  if (unit.unit.pass && [...result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
-    sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")))) return null;
   const owners = new Set([...bound.symbols.values()].filter((symbol) => symbol.name === target.name &&
     unit.boundReferenceTarget(symbol).key === target.key).map(({ id }) => id));
   if (bodyNames.some(({ symbolId }) => owners.has(symbolId))) return null;
@@ -121,6 +142,65 @@ export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarg
     }
   }
   return { changes, other, unresolved };
+}
+
+/**
+ * What picks among the overloads of a name at its calls: the names the
+ * overloads and the arguments take their types from, where those are
+ * declared, and the files with the calls. Null when the unit has one function
+ * of the name at most.
+ */
+export function overloadDependencies(unit: UnitServices, name: string): { names: Set<string>; declared: Location[]; callers: Set<string> } | null {
+  const { bound, result: { tokens, files } } = unit.unit;
+  const overloads = [...bound.symbols.values()].filter((symbol) => symbol.kind === "function" && symbol.name === name);
+  if (overloads.length < 2) return null;
+  const names = new Set<string>();
+  const declared: Location[] = [];
+  const callers = new Set<string>();
+  const seen = new Set<BoundSymbol>();
+  const bySite = new Map(bound.occurrences.map(({ token, symbolId }) => [token, bound.symbols.get(symbolId)]));
+  const step = (from: number, open: string, close: string, by: 1 | -1) => {
+    let depth = 0;
+    let i = from;
+    do {
+      if (tokens[i].text === open) depth++;
+      else if (tokens[i].text === close) depth--;
+      i += by;
+    } while (depth > 0 && i >= 0 && i < tokens.length);
+    return i - by;
+  };
+  const read = (first: number, last: number) => {
+    for (let i = first; i <= last; i++) {
+      const { kind, text, expansion } = tokens[i];
+      if (kind === "identifier") names.add(text);
+      // The macro as the source writes it: another variant can define it otherwise.
+      const macro = expansion && /^\w+/.exec(files.get(expansion.fileId)?.text.slice(expansion.start, expansion.end) ?? "");
+      if (macro) names.add(macro[0]);
+      const symbol = bySite.get(i);
+      if (symbol) declare(symbol);
+    }
+  };
+  const declare = (symbol: BoundSymbol) => {
+    if (seen.has(symbol)) return;
+    seen.add(symbol);
+    declared.push(unit.nameLocation(symbol.declToken));
+    const owner = symbol.container === null ? undefined : bound.symbols.get(symbol.container);
+    if (owner && owner.kind !== "function") declare(owner);
+    if (symbol.kind === "struct" || symbol.kind === "cbuffer") return;
+    // Back to where the declaration starts: its type, and the names before it in a list.
+    let first = symbol.declToken;
+    while (first > 0 && !/^[;{}(]$/.test(tokens[first - 1].text) && !(symbol.kind === "parameter" && tokens[first - 1].text === ",")) {
+      first = tokens[first - 1].text === ")" ? step(first - 1, ")", "(", -1) : first - 1;
+    }
+    read(first, symbol.kind === "function" ? step(symbol.declToken + 1, "(", ")", 1) : symbol.declToken);
+  };
+  overloads.forEach(declare);
+  for (const { token } of bound.calls) {
+    if (tokens[token].text !== name) continue;
+    callers.add(unit.nameLocation(token).fileId);
+    read(token + 1, step(token + 1, "(", ")", 1));
+  }
+  return { names, declared, callers };
 }
 
 /** Both units run the same pass/profile, with an overlay for the proposed edit. */
@@ -190,7 +270,7 @@ export function renameLocations(file: SourceFile, offset: number, primary: UnitS
   const decl = directLocation(primary, symbol.declToken);
   if (decl?.fileId !== file.fileId) return null;
   const local = symbol.kind === "parameter" || (symbol.kind === "variable" && !!symbol.container);
-  const privateGlobal = (symbol.kind === "function" || symbol.kind === "struct") && !symbol.container && file.fileId.endsWith(".shader");
+  const privateGlobal = (symbol.kind === "function" || symbol.kind === "struct") && !symbol.container && isShaderFile(file.fileId);
   if (!local && !privateGlobal) return null;
   if (newName !== undefined && !validRenameName(newName)) return null;
 

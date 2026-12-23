@@ -63,15 +63,20 @@ test("VS Code colors ShaderLab and the HLSL of its program blocks with the exten
   }
 });
 
-test("ray tracing shaders open as HLSL and take its colors", async () => {
+test("shader files keep VS Code's languages and take the extension's colors when another extension claims them", async () => {
   await activateExtension();
-  for (const name of ["Trace.raytrace", "Unified.urtshader"]) {
+  assert.ok((await vscode.languages.getLanguages()).includes("UnityShader"), "the other extension is there");
+  for (const [name, language] of [
+    ["Claimed.shader", "shaderlab"], ["Claimed.hlsl", "hlsl"], ["Claimed.hlsli", "hlsl"], ["Claimed.cginc", "hlsl"],
+    ["Claimed.compute", "hlsl"], ["Claimed.raytrace", "hlsl"], ["Claimed.urtshader", "hlsl"],
+  ]) {
     const file = projectFile("Assets", "Shaders", name);
-    await writeText(file, "float3 origin;");
+    // The index keeps a deleted file as long as VS Code keeps its document, so it is one it can read.
+    await writeText(file, language === "shaderlab" ? 'Shader "Examples/Claimed" { SubShader { Pass { } } }' : "float3 origin;");
     try {
-      assert.equal((await vscode.workspace.openTextDocument(file)).languageId, "hlsl", name);
+      assert.equal((await vscode.workspace.openTextDocument(file)).languageId, language, name);
       const [type] = await vscode.commands.executeCommand<Token[]>("_workbench.captureSyntaxTokens", file);
-      assert.ok(type.t.split(" ").includes("support.type.hlsl"), `${name}: float3 has ${type.t}`);
+      if (language === "hlsl") assert.ok(type.t.split(" ").includes("support.type.hlsl"), `${name}: float3 has ${type.t}`);
     } finally {
       await vscode.workspace.fs.delete(file);
     }

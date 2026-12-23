@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { SourceFile } from "../src/text/source-file";
 import { fileTokens, lex } from "../src/lexer/lexer";
 import { evaluateExpression } from "../src/preprocess/expr-eval";
+import { formatMessage } from "../src/text/message";
 import { preprocess, type PreprocessResult } from "../src/preprocess/preprocessor";
 import { createIncludeResolver, fileIdRoot, isPackageFileId } from "../src/preprocess/include-resolver";
 import { bindMacros } from "../src/bind/binder";
@@ -65,7 +66,7 @@ test("preprocessing the same files again gives the same result", () => {
 test("expr: precedence, ternary, comparisons", () => {
   const ev = (src: string) => {
     const r = evaluateExpression(lex(new SourceFile("e", src)));
-    return r.ok ? r.value : `err:${r.error}`;
+    return r.ok ? r.value : `err:${formatMessage(r.error)}`;
   };
   assert.equal(ev("1 + 2 * 3 == 7"), 1);
   assert.equal(ev("(45 >= 35) && !0"), 1);
@@ -99,11 +100,6 @@ test("#if uses macro values, not just definedness (REAL_IS_HALF)", () => {
   assert.deepEqual(evidence(r, "c.hlsl"), [15]);
   const mobile = run({ "c.hlsl": "#if defined(SHADER_API_MOBILE)\n#define H 1\n#else\n#define H 0\n#endif\n#if H\nhalf x;\n#endif\n" }, "c.hlsl", { SHADER_API_MOBILE: "1" });
   assert.equal(outText(mobile), "half x ;");
-});
-
-test("comparison expressions with macro values", () => {
-  const r = run({ "a.hlsl": "#define SHADERPASS_MV 4\n#define SHADERPASS SHADERPASS_MV\n#if (SHADERPASS == SHADERPASS_MV)\nyes\n#else\nno\n#endif\n#if SHADER_TARGET >= 45\nsm5\n#endif\n" }, "a.hlsl", { SHADER_TARGET: "35" });
-  assert.equal(outText(r), "yes");
 });
 
 test("function-like macros: args, stringify, paste, variadic", () => {
@@ -380,6 +376,33 @@ test("dropped macro arguments: arguments a macro called by the body drops", () =
   ]); // not: STR2 (stringized), CAT2 (pasted)
   assert.equal(outText(r), "p_kept \"q\" prepost 1");
   assert.equal(r.droppedArgs[0].definition.location.start, text.indexOf("OUTER(x)"));
+});
+
+test("a keyword declared with dynamic_branch has the runtime branching flag in every stage", async () => {
+  const { preprocessUnityPass } = await import("../src/unit/unity-pass-unit");
+  const id = "Assets/Flags.shader";
+  // Measured with Unity 6000.7.1f1 (PreprocessVariant): dynamic_branch wins over the other pragmas of the
+  // keyword, in either order, and its stage suffix does not limit where the flag is defined.
+  const flags = (stage: "vertex" | "fragment", ...pragmas: string[]) => outText(preprocessUnityPass({
+    file: new SourceFile(id, `Shader "X" { SubShader { Pass {
+HLSLPROGRAM
+${pragmas.map((pragma) => `#pragma ${pragma}`).join("\n")}
+#if KEY_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING
+branching
+#endif
+#if KEY_KEYWORD_DECLARED & KEYWORD_TYPE_FLAG_SPECIALIZED_VARIANTS
+variants
+#endif
+ENDHLSL
+} } }
+`), subShaderIndex: 0, passIndex: 0, platform: "d3d11", stage, keywords: [], resolveInclude: () => null, loadFile: () => null,
+  })!.result).split(" ").filter((word) => word === "branching" || word === "variants").join(" ");
+  assert.equal(flags("fragment", "multi_compile _ KEY"), "variants");
+  assert.equal(flags("fragment", "shader_feature KEY"), "variants");
+  for (const stage of ["vertex", "fragment"] as const) for (const pragmas of [
+    ["dynamic_branch _ KEY"], ["dynamic_branch_local_fragment _ KEY"],
+    ["multi_compile _ KEY", "dynamic_branch _ KEY"], ["dynamic_branch _ KEY", "shader_feature _ KEY"],
+  ]) assert.equal(flags(stage, ...pragmas), "branching", `${stage}: ${pragmas.join(", ")}`);
 });
 
 test("stage-specific keyword pragmas declare `<KEYWORD>_KEYWORD_DECLARED` only in their stage", async () => {

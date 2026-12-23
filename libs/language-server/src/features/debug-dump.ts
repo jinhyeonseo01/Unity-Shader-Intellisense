@@ -1,10 +1,12 @@
 // The analysis state of one document as text, to attach to a bug report: the
 // project, how its packages resolved and the rendering environment its
 // keywords come from (with the platform), where the document is analyzed
-// (host pass, keywords, the macros the pass starts with), the files it read and where they are on
-// disk, the includes that found no file, its outline and its diagnostics.
-// Plain English lines, like a log.
+// (host pass, keywords, the macros the pass starts with), the files it read
+// and where they are on disk, the includes that found no file, its outline and
+// its diagnostics. Plain English lines, like a log.
+import { formatMessage } from "@clerin/shader-engine/text/message";
 import type { ProjectPlatform, ProjectRendering, UnityProject } from "../protocol";
+import { unmeasuredVersions } from "../project/urp-source";
 import type { ProjectAnalyses } from "../project/project-analyses";
 
 export async function debugDump(analyses: ProjectAnalyses, projects: UnityProject[], uri: string): Promise<string> {
@@ -14,14 +16,16 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
     lines.push("No Unity project holds this document.", `Projects (${projects.length}):`, ...projects.map((project) => `  ${project.root}`));
     return lines.join("\n");
   }
-  const { project, files, service, fileId, profile } = context;
+  const { project, profiles, files, service, fileId, profile } = context;
   lines.push(
-    `Project: ${project.root}`,
+    `${project.standalone ? "Folder outside a Unity project" : "Project"}: ${project.root}`,
     `  Editor: ${project.editorVersion ?? "no version"} at ${project.editorPath ?? "no install found"}`,
     `  Packages: ${project.packages === null ? "no readable packages-lock.json" : project.packages.length}`,
     ...(project.packages ?? []).map((unityPackage) =>
-      `    ${unityPackage.name} ${unityPackage.version} (${unityPackage.source}${unityPackage.readOnly ? ", read-only" : ""}): ${unityPackage.path ?? "not on disk"}`),
-    ...renderingLines(project.rendering),
+      `    ${unityPackage.name} ${unityPackage.version ?? "of an unknown version"} (${unityPackage.source}${unityPackage.readOnly ? ", read-only" : ""}): ${unityPackage.path ?? "not on disk"}`),
+    ...unmeasuredVersions(project).map(({ product, version, used }) => `  Not measured: ${product} ${version}; the rules of ${used} are used`),
+    `  Unity package: ${profiles.connection}`,
+    ...renderingLines(profiles.rendering),
     "",
     `File id: ${fileId}`,
     `Host: ${profile.host ? `${profile.host.shader}, SubShader ${profile.host.pass?.subShader ?? "auto"} pass ${profile.host.pass?.pass ?? "auto"}` : "none"}`,
@@ -34,20 +38,22 @@ export async function debugDump(analyses: ProjectAnalyses, projects: UnityProjec
     ...listed("Files read", read?.files ?? [], (id) => `${id}: ${files.pathOf(id) ?? "no file on disk"}`),
     ...listed("Includes not found", read?.unresolved ?? [], (literal) => literal),
     ...listed("Outline", await service.documentSymbols(fileId, profile), (row) => `${row.line}:${row.col} ${row.kind} ${row.name}`),
-    ...listed("Diagnostics", (await service.fileView(fileId, profile))?.diagnostics ?? [], (d) => `${d.line}:${d.col} ${d.severity} ${d.code} ${d.message}`),
+    ...listed("Diagnostics", (await service.fileView(fileId, profile))?.diagnostics ?? [], (d) => `${d.line}:${d.col} ${d.severity} ${d.code} ${formatMessage(d.message)}`),
   );
   return lines.join("\n");
 }
 
 const PLATFORM_SOURCES: Record<ProjectPlatform["source"], string> = {
   "setting": "unityShader.platform",
+  "unity": "the graphics API the open editor draws with",
   "player-settings": "the editor's graphics API in Player settings",
   "editor-default": "the graphics API the editor picks itself",
+  "preview": "previewed",
 };
 
 function renderingLines(rendering: ProjectRendering): string[] {
   const level = rendering.quality === null ? "no quality levels" : `quality level ${rendering.quality} "${rendering.qualityLevels[rendering.quality]}"`;
-  const source = { project: "read from the project", preset: "URP's PC template", none: "none (no URP)" }[rendering.source];
+  const source = { project: "read from the project", preset: "URP's templates", none: "none (no URP)" }[rendering.source];
   return [
     `  Rendering environment: ${source}; ${level}, pipeline asset ${rendering.pipelineAsset ?? "none"}`,
     `  Platform: ${rendering.platform.id} (${PLATFORM_SOURCES[rendering.platform.source]})`,

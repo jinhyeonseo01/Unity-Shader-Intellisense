@@ -74,15 +74,15 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
 ### 3.5 버전에 묶인 값 갱신
 11. 다음 항목을 새 버전 기준으로 고친다.
     - `tools/oracle/unity-project/Packages/manifest.json`의 `com.unity.render-pipelines.universal` 버전을 새 패키지 버전으로 바꾼다. Unity 실측(3.6)보다 먼저 한다. 에디터 내장 패키지와 버전이 다르면 Unity가 프로젝트를 열 때 패키지를 못 찾는다
-    - `README.md`의 버전 배지와 패키지 표. 저장소에서 손으로 고치는 버전 표기는 이것뿐이다
-    - 키워드 목록·프리셋(`highlight-macro-controls.ts`): 새로 생긴 키워드나 없어진 키워드를 반영한다. `pnpm check:keywords`가 어긋난 곳을 알려 준다. 없어진 키워드는 지운다(옛 이름을 남기지 않는다)
+    - `README.md`의 웹 버전 소개(본문, 비교표, 패키지 표)와 번역본, `apps/vscode/README.md`의 웹 버전 소개. 저장소에서 손으로 고치는 버전 표기는 이것뿐이다
+    - 키워드 목록(`libs/engine/src/profile/keyword-catalog.ts`)과 프리셋(`highlight-macro-controls.ts`): 새로 생긴 키워드나 없어진 키워드를 반영한다. `pnpm check:keywords`가 어긋난 곳을 알려 준다. 없어진 키워드는 지운다(옛 이름을 남기지 않는다)
     - 심볼 설명(`libs/engine/data/symbol-descriptions.json`): 새 버전에서 페이지가 없어진 이름은 지운다. `pnpm check:site`(`check:seo-indexability`)가 "symbol description has no symbol page"로 알려 준다. 함수가 지워졌거나, 정의가 기본 프로파일에서 비활성인 분기로 옮겨진 경우다(17.7.0의 `_MIXED_LIGHTING_SUBTRACTIVE`)
     - 렌더링 환경(`rendering-environment.ts`): 새 전역 키워드가 URP 설정이나 Renderer Feature에서 켜지면 규칙과 근거(C# 파일)를 더하고 `RENDERING_ENVIRONMENT_KEYWORDS`, 설정 컨트롤(`rendering-environment-controls.ts`), 환경 실측 사례(`environment-cases.mjs`)에 넣는다. 켜는 곳은 에디터의 `BuiltInPackages/com.unity.render-pipelines.universal/Runtime`에서 `ShaderGlobalKeywords.<이름>`과 `SetKeyword`로 찾는다
 12. 다음은 버전마다 고치지 않는다. 고칠 일이 생기면 그 코드를 버전에서 떼어 낸다.
     - 색인 폴더 이름(생성기가 URP `package.json`의 버전과 내용 해시로 정한다), 사이트에 보이는 에디터·패키지 버전(색인 manifest에서 읽는다), `UNITY_SOURCE_EDITOR_VERSION`(실측 define 표의 `unityVersion`)
     - 테스트와 검사 도구의 패키지 줄 번호. 줄 번호를 적지 않고 그 줄의 글자로 찾는다(`tools/_lib/package-lines.ts`의 `packageLineWith`). 코드가 옮겨지기만 했으면 그대로 통과하고, 글자가 없어졌으면 어느 글자를 못 찾았는지 알려 준다. 새 테스트도 패키지 줄은 이렇게 가리킨다
     - 테스트 이름과 주석에 패키지 버전을 적지 않는다. 버전이 적힌 것은 다음 갱신 때 틀린 말이 된다
-    - 워크스페이스 템플릿 문구는 "Unity 6 / URP 17"처럼 주 버전만 적는다. 주 버전이 바뀔 때만 고친다(`apps/site/src/i18n/*/ui.ts`, `workspace/file-templates.ts`)
+    - 워크스페이스 템플릿 문구는 "Unity 6 / URP 17"처럼 주 버전만 적는다. 주 버전이 바뀔 때만 고친다(`apps/site/src/i18n/*/ui.ts`, `libs/engine/src/shaderlab/file-templates.ts`)
     - builtin 데이터(intrinsic, 객체 메서드)는 Unity 버전이 아니라 HLSL/DXC 버전에 묶여 있다
 
 ### 3.6 재생성과 검증
@@ -99,6 +99,10 @@ Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 
   - 두 정답 도구는 Unity의 `PreprocessVariant`에 넘길 키워드에 `_` 없는 키워드 집합의 첫 키워드를 더한다(`Assets/Editor/VariantKeywords.cs`). Unity는 그런 집합에 키워드가 하나도 없는 변형을 만들지 않지만 `PreprocessVariant`는 받은 목록을 그대로 쓰기 때문이다. 한 파일만 크게 어긋나면(`worst`) 먼저 그 파일의 `#pragma` 집합과 요청 키워드를 본다
   - 워크스페이스 템플릿: `pnpm oracle:templates --unity <Unity.exe>`. 템플릿을 새 에디터로 컴파일하되 `*.deprecated.hlsl`의 include guard를 미리 정의해 두므로, URP가 지원 중단으로 옮긴 함수를 템플릿이 쓰면 실패한다. 실패하면 URP 원본(`Shaders/LitForwardPass.hlsl` 등)이 같은 일을 지금 어떻게 하는지 보고 `apps/site/src/scripts/shader-ide/workspace/file-templates.ts`를 고친다. 17.7.0에서는 `SurfaceInput.hlsl`(머티리얼이 `_BaseMap`과 `SampleBaseMap`을 직접 선언한다), 두 단계 포그 API(`ComputeFogFactor`·`MixFog` → `BlendDistanceFog`), 인자 하나짜리 `GetMainLight`·`TransformWorldToShadowCoord`·`NormalizeNormalPerPixel`이 지원 중단되었다
   - ShaderLab: `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core`. 패키지 `.shader`를 새 에디터가 읽은 대로(Properties, SubShader, Pass) 다시 뽑는다. 파서와 어긋나면 새 ShaderLab 문법인지 본다
+  - 머티리얼 키워드: `pnpm oracle:material-keywords --unity <Unity.exe>` → `pnpm test:server`. 머티리얼과 변형이 켜는 키워드를 새 에디터로 다시 잰다. 임시 프로젝트에서 실행하므로 되돌릴 파일이 없다.
+  - 새 머티리얼과 URP 프리셋: `pnpm oracle:material-defaults --unity <Unity.exe>` → `pnpm test:core`. 드로어가 켜는 키워드, 한 그룹에서 둘 이상 켰을 때 쓰이는 키워드, URP 인스펙터 설정별 키워드를 다시 잰다. 프리셋은 `libs/engine/data/urp-material-presets.json`에 URP 버전별로 쌓인다. 임시 프로젝트에서 실행한다.
+  - Properties와 HLSL: `pnpm oracle:shader-properties --unity <Unity.exe>` → `pnpm test:core`. 속성 값이 HLSL 타입마다 어떻게 읽히는지와 SRP Batcher 판정을 다시 잰다. 화면이 있는 컴퓨터에서 임시 프로젝트로 실행한다.
+  - 변형 수: `pnpm oracle:variant-counts --unity <Unity.exe>` → `pnpm test:core`. 빌드가 스테이지마다 만드는 키워드 집합을 다시 잰다. 임시 프로젝트에서 실행한다.
   - 대조가 문턱(`tools/checks/thresholds.json`)에 못 미치면 문턱을 내리지 않고 원인을 찾는다. 바뀌기 전 버전의 결과와 비교하려면 이전 커밋을 `git worktree add`로 따로 꺼내 같은 검사를 돌린다
 13. 인덱스를 처음부터 다시 생성한다(`pnpm build:index`). 마지막에 찍히는 해석 오류 수(`parse errors in N analyses, M places`)를 이전 버전과 비교한다. 6000.6.11f1은 43개 분석·38곳, 6000.7.0f1은 46개 분석·38곳이었다. 곳 수가 늘면 `--parse-errors`로 새 문법을 확인한다. 언어 카탈로그(키워드 목록)는 `pnpm gen:unity-language-catalog`로 다시 모은다. `pnpm build`는 `tools/ensure-index.mjs`로 `Packages/`·분석기의 지문이 바뀌었을 때만 색인을 다시 만든다. 배포 전에는 `pnpm release:index`로 배포용 색인(`release/index-v6/`)을 갱신해 커밋한다. Cloudflare Pages는 색인을 만들지 않는다(`DEPLOYMENT.md`).
 14. 생성된 manifest의 파일 수가 실제 셰이더 파일 수와 같은지 확인한다.

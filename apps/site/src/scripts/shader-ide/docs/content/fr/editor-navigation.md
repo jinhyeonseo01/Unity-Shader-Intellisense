@@ -15,7 +15,7 @@ Les fichiers de la page Shaders sont en lecture seule, mais tout ce qu'il faut p
 
 Survolez une fonction, une structure, une macro ou une variable pour voir sa signature (ou le corps de la macro), son type, ainsi que le fichier et la ligne où elle est définie.
 
-Un commentaire écrit juste au-dessus de la déclaration s'affiche sous la signature. Dans les espaces de travail, une fonction surchargée indique le nombre de surcharges ; le `+` en bas du survol les liste toutes et `−` replie la liste.
+Un commentaire écrit juste au-dessus de la déclaration s'affiche sous la signature. Dans les espaces de travail, une fonction surchargée indique le nombre de surcharges ; le `+` en bas du survol les liste toutes et `−` replie la liste. Dans les espaces de travail, une macro testée par un `#if` mais non définie avec les mots-clés actuels affiche son `#define` et les conditions qui l'entourent. Là aussi, une fonction HLSL comme `dot` ou `atan2` affiche sa signature avec les types de l'appel, ce qu'elle fait et un lien vers la référence de Microsoft.
 
 Un nom dans le corps d'un `#define` est résolu là où la macro est développée. Si le shader actuel ne développe jamais cette macro, le nom reste relié : à la déclaration qu'il désigne à la fin du code compilé, et le survol indique que la macro n'est pas développée. « Atteindre la définition » mène là où le nom est écrit : un paramètre utilisé dans le corps d'une macro mène à sa déclaration dans ce corps, et un nom qu'écrit une macro mène au texte de la macro, pas à la ligne qui la développe.
 

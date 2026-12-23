@@ -1,6 +1,7 @@
 // Where the Unity editor of a project's version is installed. The server needs
 // it for what only the editor holds, such as its copies of the built-in
 // packages, used before Unity has filled a project's Library/PackageCache.
+import fs from "node:fs";
 import path from "node:path";
 import { isFolder, readJson } from "./files";
 
@@ -60,4 +61,36 @@ export function findUnityEditor(version: string | null, editorPathSetting: strin
     ...(version ? hubInstallFolders(host).map((folder) => path.join(folder, version)) : []),
   ];
   return candidates.find((editor) => isFolder(editorResourcesFolder(editor, host.platform))) ?? null;
+}
+
+const versionParts = (version: string) => /^(\d+)\.(\d+)\.(\d+)([a-z])(\d+)$/.exec(version)?.slice(1) ?? null;
+
+/** Orders versions such as 6000.7.0b12 and 6000.7.0f1, the older first. */
+function compareVersions(a: string[], b: string[]): number {
+  const [x, y] = [a, b].map(([major, minor, patch, kind, build]) => [Number(major), Number(minor), Number(patch), kind.charCodeAt(0), Number(build)]);
+  const at = x.findIndex((part, index) => part !== y[index]);
+  return at < 0 ? 0 : x[at] - y[at];
+}
+
+/**
+ * The editors to choose from where no project names one: the folder the user
+ * set, whose name can tell its version, then those of Hub's install folders
+ * that are supported (6000.7 and later), the newest first.
+ */
+export function installedEditors(editorPathSetting: string | null, host: Host): { version: string | null; path: string }[] {
+  const set = findUnityEditor(null, editorPathSetting, host);
+  const versions = new Set(hubInstallFolders(host).flatMap((folder) => {
+    try {
+      return fs.readdirSync(folder);
+    } catch {
+      return [];
+    }
+  }));
+  const supported = [...versions].flatMap((version) => {
+    const parts = versionParts(version);
+    const editor = parts && compareVersions(parts, ["6000", "7", "0", "a", "0"]) >= 0 ? findUnityEditor(version, null, host) : null;
+    return editor ? [{ version, path: editor, parts: parts! }] : [];
+  }).sort((a, b) => compareVersions(b.parts, a.parts)).map(({ version, path: editor }) => ({ version, path: editor }));
+  if (!set) return supported;
+  return [{ version: /\d+\.\d+\.\d+[a-z]\d+/.exec(path.basename(set))?.[0] ?? null, path: set }, ...supported.filter((editor) => editor.path !== set)];
 }

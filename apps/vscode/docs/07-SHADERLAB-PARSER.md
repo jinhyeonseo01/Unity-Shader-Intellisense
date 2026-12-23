@@ -35,8 +35,8 @@ Monaco와 TextMate 문법은 이 표에서 줄 단위 렌더 상태 명령과 St
 | ShaderLab 자동 완성 | 블록 키워드, 명령, 열거 값, 태그 이름과 값, 속성 타입과 속성(attribute), 속성 참조를 받는 인자의 `[` 뒤에 Properties 이름 |
 | 호버 | 명령·태그·속성 설명, 렌더 상태 값의 뜻, `[_Cull]` 참조의 속성 정의 |
 | Properties ↔ HLSL | HLSL의 `_BaseColor`에서 Properties 항목으로 이동, 그 반대로 HLSL 선언으로 이동. 속성 이름 바꾸기가 둘 다 바꾼다. 호버에 표시 이름과 속성(attribute) |
-| 타입 대응 검사 | `Color` ↔ `float4`/`half4`, `Float`·`Range` ↔ 스칼라, `Integer` ↔ `int`, 텍스처 ↔ `TEXTURE2D(_X)`. 텍스처의 `_X_ST`를 `TRANSFORM_TEX`가 쓰는데 선언이 없으면 오류 |
-| SRP Batcher 호환 | 모든 Pass의 `CBUFFER_START(UnityPerMaterial)` 멤버가 같은 순서로 같은가. 머티리얼 속성이 그 버퍼 밖에 선언됐는가. Unity 인스펙터의 "SRP Batcher: not compatible"을 편집 중에 알린다 |
+| 타입 대응 검사 | `Color`·`Vector` ↔ 벡터, `Float`·`Range`·`Int`·`Integer` ↔ 스칼라, 텍스처 ↔ 같은 종류의 텍스처. 어긋나면 Unity는 오류 없이 0이나 회색을 읽는다. 성분 수와 int·half 차이는 문제가 아니다. 텍스처의 `_X_ST`를 `TRANSFORM_TEX`가 쓰는데 선언이 없으면 오류 |
+| SRP Batcher 호환 | 같은 SubShader의 Pass에서 `UnityPerMaterial`의 크기와 멤버 자리가 같은가. 머티리얼 속성이 그 버퍼 밖에 선언됐는가. 버퍼에 Properties에 없는 이름이 있는가. 실제로 읽는 멤버만 따지고, 순서만 다른 것은 Unity도 받아들인다. Unity 인스펙터의 "SRP Batcher: not compatible"을 편집 중에 알린다 |
 | 키워드 연결 | `[Toggle(_KW)]`, `[KeywordEnum]`(만들어지는 키워드 이름 규칙 포함), `[ToggleOff]`가 만드는 키워드가 어느 Pass의 `shader_feature`/`multi_compile`에도 없으면 경고. 반대 방향은 정보. 같은 이름 규칙과 Properties 기본값으로 새 머티리얼의 키워드를 계산한다(05 §3.4) |
 | Pass 검사 | 한 SubShader에 같은 `LightMode`가 둘이면 경고(**확인 필요**: Unity가 무엇을 쓰는지), 알 수 없는 `LightMode` 값은 정보 |
 | 이동 | `UsePass "셰이더/PASS"`와 `Fallback "이름"`에서 그 셰이더·Pass로(셰이더 이름 색인, 09 §2), `CustomEditor "클래스"`에서 C# 클래스로(선택) |

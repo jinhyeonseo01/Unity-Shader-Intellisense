@@ -9,7 +9,7 @@ aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros,
 
 Um shader da Unity compila de um jeito diferente para cada combinação de palavras-chave. Se uma palavra-chave declarada como `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS_CASCADE` está ativa decide quais blocos `#if` entram e quais ficam de fora. O IDE avalia os `#if` com as palavras-chave que você escolheu e **esmaece os blocos que não compilam**. Ir para a definição e as informações ao passar o ponteiro também seguem o ramo ativo.
 
-Nos espaços de trabalho, as informações ao passar o cursor, o preenchimento automático e a ajuda de assinatura podem usar uma combinação temporária de palavras-chave para a linha inativa sob o cursor. As informações exibem um `+` antes de cada palavra-chave adicionada. O perfil do analisador continua controlando o esmaecimento e a navegação até a definição.
+Nos espaços de trabalho, as informações ao passar o cursor, o preenchimento automático, a ajuda de assinatura e a navegação até a definição podem usar uma combinação temporária de palavras-chave para a linha inativa sob o cursor. As informações exibem um `+` antes de cada palavra-chave adicionada. O perfil do analisador continua controlando o esmaecimento.
 
 No espaço de trabalho, o preenchimento após `#` e `#pragma` lista diretivas. Nas condições `#if`, sugere as palavras-chave declaradas e as macros predefinidas do Pass.
 

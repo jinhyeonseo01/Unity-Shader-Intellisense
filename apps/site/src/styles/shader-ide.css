@@ -1645,7 +1645,7 @@
     color: #dddddd;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-link {
+  .shader-code-viewer-root--ide .shader-ide-out-link {
     display: inline-flex;
     align-items: center;
     gap: 0.34rem;
@@ -1664,12 +1664,12 @@
     flex: 0 0 auto;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-link:visited {
+  .shader-code-viewer-root--ide .shader-ide-out-link:visited {
     color: #cccccc;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-link:hover,
-  .shader-code-viewer-root--ide .shader-ide-github-link:focus-visible {
+  .shader-code-viewer-root--ide .shader-ide-out-link:hover,
+  .shader-code-viewer-root--ide .shader-ide-out-link:focus-visible {
     border-color: #4b4b4b;
     background: #37373d;
     color: #ffffff;
@@ -1677,8 +1677,8 @@
     outline: none;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-icon-slot,
-  .shader-code-viewer-root--ide .shader-ide-github-external-slot {
+  .shader-code-viewer-root--ide .shader-ide-out-icon-slot,
+  .shader-code-viewer-root--ide .shader-ide-out-external-slot {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1686,24 +1686,24 @@
     color: #9cdcfe;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-icon-slot {
+  .shader-code-viewer-root--ide .shader-ide-out-icon-slot {
     width: 0.9rem;
     height: 0.9rem;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-external-slot {
+  .shader-code-viewer-root--ide .shader-ide-out-external-slot {
     width: 0.74rem;
     height: 0.74rem;
     color: #9eb9dd;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-icon-slot .shader-ide-action-icon {
+  .shader-code-viewer-root--ide .shader-ide-out-icon-slot .shader-ide-action-icon {
     width: 0.9rem;
     height: 0.9rem;
     stroke-width: 2;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-github-external-slot .shader-ide-action-icon {
+  .shader-code-viewer-root--ide .shader-ide-out-external-slot .shader-ide-action-icon {
     width: 0.74rem;
     height: 0.74rem;
     stroke-width: 2;
@@ -3512,7 +3512,7 @@
     color: var(--ide-docs-muted);
   }
 
-  /* Graph page: the graph fills the page; its look is in reference-graph.css. */
+  /* Graph page: the graph fills the page; its look is in libs/include-graph/src/graph.css. */
   .shader-code-viewer-root--ide .shader-ide-graph-page {
     overflow: hidden;
     background: var(--ide-bg);
@@ -4775,14 +4775,14 @@
         calc(100% - 0.46rem) calc(50% - 0.1rem);
     }
 
-    .shader-code-viewer-root--ide .shader-ide-github-link {
+    .shader-code-viewer-root--ide .shader-ide-out-link {
       height: 1.42rem;
       padding: 0 0.38rem;
       gap: 0.22rem;
       font-size: 0.66rem;
     }
 
-    .shader-code-viewer-root--ide .shader-ide-github-label {
+    .shader-code-viewer-root--ide .shader-ide-out-label {
       display: none;
     }
 
@@ -5405,7 +5405,7 @@
       background: #04395e;
     }
 
-    .shader-code-viewer-root--ide .shader-ide-github-external-slot {
+    .shader-code-viewer-root--ide .shader-ide-out-external-slot {
       display: none;
     }
 

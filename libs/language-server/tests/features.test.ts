@@ -3,6 +3,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { MarkupKind, type MarkupContent } from "vscode-languageserver/node";
+import { completion } from "../src/features/completion";
 import { debugDump } from "../src/features/debug-dump";
 import { hover } from "../src/features/hover";
 import { definition } from "../src/features/navigation";
@@ -42,6 +43,7 @@ test("an open header is analyzed in a pass of a shader open beside it, and answe
   const dump = await debugDump(analyses, [project], uriOf("Assets/Lib.hlsl"));
   assert.match(dump, /^File id: Assets\/Lib\.hlsl$/m);
   assert.match(dump, /^Host: Assets\/Main\.shader, SubShader 0 pass 0$/m);
+  assert.match(dump, /^  Unity package: absent$/m);
   assert.ok(dump.includes(`  Assets/Main.shader: ${path.join(project.root, "Assets", "Main.shader")}`));
 
   // With the shader closed, the header has no host left.
@@ -74,11 +76,13 @@ test("a document's context names its shader and pass, the platform and the setti
   analyses.setDocument(uriOf("Assets/Lib.hlsl"), LIB, 1);
   const alone = await contextOf("Assets/Lib.hlsl", 0);
   assert.deepEqual(alone, {
-    project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0" },
+    file: "Assets/Lib.hlsl", revision: 0, host: null, material: null, keywords: [], selections: [], conditions: [], environment: [], changes: 0,
+    project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0", standalone: false, unmeasured: [] },
     shader: null,
     pass: null,
+    passLines: null,
     platform: { id: "d3d12", source: "editor-default" },
-    rendering: { source: "preset", quality: "PC", pipelineAsset: null, notice: { reason: "binary", file: "ProjectSettings/QualitySettings.asset" } },
+    rendering: { source: "preset", quality: "PC", pipelineAsset: null, notice: { reason: "binary", file: "ProjectSettings/QualitySettings.asset" }, connected: false },
   });
 
   analyses.setDocument(uriOf("Assets/Two.shader"), SHADER, 1);
@@ -91,4 +95,32 @@ test("a document's context names its shader and pass, the platform and the setti
   assert.deepEqual(await where("Assets/Two.shader", 8), ["Assets/Two.shader", "ShadowCaster"]);
   assert.deepEqual(await where("Assets/Two.shader", 15), ["Assets/Two.shader", "ForwardLit"]);
   assert.deepEqual(await where("Assets/Two.shader", 0), ["Assets/Two.shader", "ForwardLit"]);
+});
+
+test("a list of names shows the type of each beside it, and the whole signature of a function", async (t) => {
+  const lines = ["struct Surface { float4 albedo; float Fade(float by) { return by; } };", "#define LIMIT 2", "float2 Tiled(float2 uv, float scale) { return uv * scale; }",
+    "float Use(Surface surface) {", "  return surface.albedo.x;", "}"];
+  const text = lines.join("\n");
+  const project = testProject(t, { "Project/Assets/Names.hlsl": text });
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const uri = pathToFileURL(path.join(project.root, "Assets", "Names.hlsl")).href;
+  analyses.setDocument(uri, text, 1);
+  const context = (await analyses.documentContext(uri))!;
+  const offered = async (before: string, supports?: Parameters<typeof completion>[4]) => {
+    const items = await completion(context, { line: 4, character: lines[4].indexOf(before) + before.length }, undefined, undefined, supports);
+    return (name: string) => {
+      const { detail, labelDetails } = items.find(({ label }) => label === name)!;
+      return { detail, labelDetails };
+    };
+  };
+  const members = await offered("surface.", { labelDetailsSupport: true });
+  assert.deepEqual(members("albedo"), { detail: undefined, labelDetails: { description: "float4" } });
+  assert.deepEqual(members("Fade"), { detail: "float(float by)", labelDetails: { detail: "(float by)", description: "float" } });
+  const names = await offered("return ", { labelDetailsSupport: true });
+  assert.deepEqual(names("surface"), { detail: undefined, labelDetails: { description: "Surface" } });
+  assert.deepEqual(names("Tiled"), { detail: "float2(float2 uv, float scale)", labelDetails: { detail: "(float2 uv, float scale)", description: "float2" } });
+  // A macro has no type.
+  assert.deepEqual(names("LIMIT"), { detail: "#define", labelDetails: undefined });
+  // An editor without a place for them gets what it can show.
+  assert.deepEqual((await offered("surface."))("albedo"), { detail: "float4", labelDetails: undefined });
 });

@@ -1,5 +1,5 @@
 import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
-import { parseShaderLab, type ShaderLabString } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab, type ShaderLabString } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { scanShaderFind, type ShaderFindScan } from "./csharp-shader-find";
 
@@ -120,7 +120,7 @@ export function indexShaderLinks(inventory: ReadonlyMap<string, string | null>, 
   };
   for (const [id, text] of inventory) {
     if (!current()) return null;
-    if (!/\.shader$/i.test(id)) continue;
+    if (!isShaderFile(id)) continue;
     if (text === null) {
       complete = false;
       continue;
@@ -176,6 +176,18 @@ export function findSiteAt(index: ShaderLinks, fileId: string, text: string, lin
   const otherScripts = [...index.scripts].filter(([id]) => id !== fileId).map(([, row]) => row);
   const sites = findSites(file, scan, findBindings([...otherScripts, scan])).flatMap(({ site, uncertain }) => uncertain ? [] : [site]);
   return siteAt(sites, line, col);
+}
+
+/** The string at the position that names a shader, or with `pass` the pass of one, as ShaderLab writes it. It can be empty. `typed`: its text before the position. */
+export function commandNameAt(fileId: string, text: string, line: number, col: number): { site: NameSite; typed: string; pass: boolean } | undefined {
+  const file = new SourceFile(fileId, text);
+  const doc = parseShaderLab(file);
+  const offset = file.offsetOf({ line, col });
+  const find = (tokens: (ShaderLabString | null)[]) => tokens.find((token) => plain(token) && token.start < offset && offset < token.end);
+  const used = find(doc.subShaders.flatMap(({ passes }) => passes.map(({ usePassToken }) => usePassToken)));
+  const token = used ?? find([...doc.fallbacks.map(({ nameToken }) => nameToken), ...doc.dependencies.map(({ shaderToken }) => shaderToken)]);
+  return token ? { site: { ...location(file, token.start + 1, token.end - 1), kind: used ? "badUsePass" : "fallback", shader: token.value },
+    typed: file.text.slice(token.start + 1, offset), pass: !!used } : undefined;
 }
 
 export function nameDefinitions(index: ShaderLinks, site: NameSite): NameSite[] {

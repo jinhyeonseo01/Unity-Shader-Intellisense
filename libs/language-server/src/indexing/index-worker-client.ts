@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { renameSync } from "node:fs";
+import { renameSync, rmSync, statSync } from "node:fs";
 import { Worker } from "node:worker_threads";
-import type { ProjectIndexSummary } from "../protocol";
+import type { IndexUsage, ProjectIndexSummary, ResourceUsage } from "../protocol";
 import { discardIndexCache, indexCacheFile } from "./index-cache";
 import type { IndexJob, IndexRunner, ReportProgress } from "./index-job";
-import type { FromIndexWorker, IndexBuild, IndexSearch, ToIndexWorker } from "./index-worker-messages";
+import { outlivesSnapshot, type BuildUsage, type CacheFile, type FromIndexWorker, type IndexBuild, type IndexSearch, type ToIndexWorker } from "./index-worker-messages";
 import type { IndexQuery, IndexQueryResult } from "./index-search";
 
 type Request = {
@@ -30,7 +30,10 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
   private worker?: Worker;
   private readonly pending = new Map<string, Request>();
   private readonly searches = new Map<string, SearchRequest>();
-  private readonly snapshots = new Map<string, string>();
+  private readonly snapshots = new Map<string, { id: string; summary: ProjectIndexSummary; usage: BuildUsage; completedAt: number }>();
+  // The cache files as last read or written here.
+  private readonly cacheFiles = new Map<string, CacheFile>();
+  private lastHeap: ResourceUsage["indexHeap"] = null;
   private disposed = false;
 
   constructor(filename: string, cacheDirectory?: string) {
@@ -40,7 +43,7 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
 
   search(root: string, query: IndexQuery, signal: AbortSignal): Promise<IndexQueryResult | null> {
     const worker = this.worker;
-    const snapshot = this.snapshots.get(root);
+    const snapshot = this.snapshots.get(root)?.id;
     if (!worker || !snapshot || signal.aborted || this.disposed) return Promise.resolve(null);
     const id = randomUUID();
     const message: IndexSearch = {
@@ -90,6 +93,28 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
     });
   }
 
+  fileChanged(root: string, fileId: string): void {
+    this.worker?.postMessage({ type: "fileChanged", root, fileId } satisfies ToIndexWorker);
+  }
+
+  usage(root: string): IndexUsage | null {
+    const snapshot = this.snapshots.get(root);
+    return snapshot ? { ...snapshot.usage, completedAt: snapshot.completedAt, file: this.cacheFiles.get(root) ?? null } : null;
+  }
+
+  heap(): ResourceUsage["indexHeap"] {
+    return this.lastHeap;
+  }
+
+  deleteCache(root: string, platform: NodeJS.Platform): number {
+    this.cacheFiles.delete(root);
+    if (!this.cacheDirectory) return 0;
+    const file = indexCacheFile(this.cacheDirectory, root, platform);
+    const bytes = statSync(file, { throwIfNoEntry: false })?.size ?? 0;
+    rmSync(file, { force: true });
+    return bytes;
+  }
+
   dispose(): void {
     this.disposed = true;
     const worker = this.worker;
@@ -113,11 +138,15 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
 
   private receive(worker: Worker, reply: FromIndexWorker): void {
     if (worker !== this.worker) return;
+    if (reply.type === "heap") {
+      this.lastHeap = { ...reply.heap, sampledAt: Date.now() };
+      return;
+    }
     const search = this.searches.get(reply.id);
     if (search && (reply.type === "found" || reply.type === "error")) {
       this.finishSearch(reply.id);
       if (reply.type === "error") search.reject(new Error(reply.message));
-      else search.resolve(this.snapshots.get(search.message.root) === search.message.snapshot ? reply.result : null);
+      else search.resolve(outlivesSnapshot(search.message.query) || this.snapshots.get(search.message.root)?.id === search.message.snapshot ? reply.result : null);
       return;
     }
     if (reply.type === "found") return;
@@ -136,14 +165,26 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
       else request.resolve(null);
       return;
     }
-    const summary = valid() ? reply.summary : null;
+    const built = valid() ? reply.built : null;
+    let summary = built?.summary ?? null;
+    let stored = false;
+    if (reply.restored) this.cacheFiles.set(build.job.project.root, reply.restored);
     // The closed, synced staging file needs only a rename. The revision
     // check, rename and acknowledgement share one server event-loop turn.
     if (summary && reply.staged && build.cache) {
-      try { renameSync(build.cache.temporary, build.cache.file); } catch { /* The worker removes the staging file. */ }
+      try {
+        renameSync(build.cache.temporary, build.cache.file);
+        stored = true;
+        this.cacheFiles.set(summary.projectRoot, reply.staged);
+      } catch { /* The worker removes the staging file. */ }
     }
-    worker.postMessage({ type: "settled", id: reply.id, accepted: summary !== null } satisfies ToIndexWorker);
-    if (summary) this.snapshots.set(summary.projectRoot, reply.id);
+    worker.postMessage({ type: "settled", id: reply.id, accepted: summary !== null, stored } satisfies ToIndexWorker);
+    if (built && summary) {
+      // The same summary object tells the caller that its snapshot still holds.
+      const known = this.snapshots.get(summary.projectRoot);
+      if (known?.id === reply.snapshot) summary = known.summary;
+      else this.snapshots.set(summary.projectRoot, { id: reply.snapshot, summary, usage: built.usage, completedAt: Date.now() });
+    }
     request.resolve(summary);
   }
 
@@ -166,6 +207,7 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
   private fail(worker: Worker, error?: Error): void {
     if (worker !== this.worker) return;
     this.worker = undefined;
+    this.lastHeap = null;
     const lost = this.snapshots.size > 0;
     this.snapshots.clear();
     for (const [id, request] of this.searches) {

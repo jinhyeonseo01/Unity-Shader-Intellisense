@@ -15,10 +15,11 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "@clerin/shader-engine/profile/rendering-environment";
-import { passKindKeywordTokens, platformToken } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { passKindKeywordTokens, platformToken, settingToken, UNITY_SETTING_DEFAULTS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, RenderingNotice } from "../protocol";
-import { projectPlatform } from "./editor-platform";
+import { lightmapEncoding, lightmapEncodings, projectPlatform } from "./editor-platform";
 import { readText } from "./files";
+import type { UnityEnvironment } from "./unity-bridge";
 import { isMap, metaGuid, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
 
 // The GUIDs of URP's scripts (their .cs.meta files in the package), which
@@ -50,16 +51,22 @@ class ProjectReader {
   readonly root: string;
   /** The files read, as absolute paths. */
   readonly files: string[] = [];
+  /** What the editor has in memory, which goes before the files. */
+  readonly unity: UnityEnvironment | null;
   // Each file is read once: levels can share assets.
   private readonly read = new Map<string, UnityObject[] | null | "binary">();
   private guids: Map<string, string> | undefined;
 
-  constructor(root: string) {
+  constructor(root: string, unity: UnityEnvironment | null = null) {
     this.root = root;
+    this.unity = unity;
   }
 
   /** The objects of a file of the project, or null when it is missing. */
   objects(relative: string): UnityObject[] | null {
+    // The editor tells of a file as a whole.
+    const inMemory = this.unity?.assets.find((asset) => path.relative(asset.path, relative) === "");
+    if (inMemory) return inMemory.objects;
     const file = path.join(this.root, relative);
     if (!this.read.has(file)) {
       this.files.push(file);
@@ -89,6 +96,8 @@ class ProjectReader {
   // in the project's own packages. Unity skips hidden folders and folders
   // whose name ends in "~"; so does this.
   private assetPath(guid: string): string | null {
+    const inMemory = this.unity?.assets.find((asset) => asset.guid === guid);
+    if (inMemory) return inMemory.path;
     if (!this.guids) {
       const guids = new Map<string, string>();
       const walk = (folder: string) => {
@@ -122,11 +131,11 @@ const int = (value: YamlValue | undefined, fallback: number) => {
 const bool = (value: YamlValue | undefined, fallback: boolean) => (value === "1" ? true : value === "0" ? false : fallback);
 const scriptOf = (object: UnityObject) => (isMap(object.fields.m_Script) ? object.fields.m_Script.guid : undefined);
 
-/** The quality levels' names and the level the editor uses. */
+/** The quality levels' names and the level the editor uses: the one it tells of, else the one it last saved. */
 function readQualityLevels(reader: ProjectReader): { levels: YamlMap[]; current: number | null } {
   const fields = reader.objects("ProjectSettings/QualitySettings.asset")?.[0]?.fields;
   const levels = Array.isArray(fields?.m_QualitySettings) ? fields.m_QualitySettings.filter(isMap) : [];
-  const current = int(fields?.m_CurrentQuality, 0);
+  const current = reader.unity?.quality ?? int(fields?.m_CurrentQuality, 0);
   return { levels, current: levels.length === 0 ? null : Math.min(Math.max(current, 0), levels.length - 1) };
 }
 
@@ -229,10 +238,16 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
  * The environment of a quality level, by index (null: the editor's level).
  * Throws when a file it needs is binary or missing.
  */
-export function readQualityLevel(root: string, level: number | null): QualityLevelEnvironment & { files: string[] } {
-  const reader = new ProjectReader(root);
+export function readQualityLevel(root: string, level: number | null, unity: UnityEnvironment | null = null): QualityLevelEnvironment & { files: string[] } {
+  const reader = new ProjectReader(root, unity);
   const { levels, current } = readQualityLevels(reader);
   return { ...readLevel(reader, levels, level ?? current), files: reader.files };
+}
+
+/** The profile tokens of an environment on a platform: the platform, how its lightmaps are encoded, then the keywords it turns on. */
+export function environmentTokens(environment: RenderingEnvironment | null, platform: string, encodings: ProjectRendering["lightmapEncodings"]): string[] {
+  const encoding = lightmapEncoding(platform, encodings);
+  return [platformToken(platform), ...(encoding === UNITY_SETTING_DEFAULTS.lightmapEncoding ? [] : [settingToken("lightmapEncoding", encoding)]), ...(environment ? environmentKeywords(environment, platform) : [])];
 }
 
 /** The keywords an environment turns on on a platform, as profile tokens. */
@@ -246,26 +261,32 @@ export function environmentKeywords(environment: RenderingEnvironment, platform:
  */
 export type PlatformChoice = { setting: string; os: NodeJS.Platform };
 
+// A Player settings file that is not text leaves the editor's own picks; the
+// other settings files are then not text either, and their notice says so.
+function readPlayerSettings(reader: ProjectReader): YamlMap | undefined {
+  try {
+    return reader.objects("ProjectSettings/ProjectSettings.asset")?.[0]?.fields;
+  } catch (error) {
+    if (error instanceof Unreadable) return undefined;
+    throw error;
+  }
+}
+
 /**
  * What the server analyzes a project's files under: the environment of the
  * editor's quality level, on the editor's platform. A project whose files
  * cannot be read gets URP's PC template if it has the URP package, else no
- * environment.
+ * environment. `unity`: what its running editor tells, which goes before the
+ * files.
  */
-export function readProjectRendering(root: string, packages: readonly { name: string }[] | null, choice: PlatformChoice): ProjectRendering {
-  const reader = new ProjectReader(root);
-  // A Player settings file that is not text leaves the editor's own pick; the
-  // other settings files are then not text either, and their notice says so.
-  const platform = projectPlatform(choice.setting, choice.os, () => {
-    try {
-      return reader.objects("ProjectSettings/ProjectSettings.asset")?.[0]?.fields;
-    } catch (error) {
-      if (error instanceof Unreadable) return undefined;
-      throw error;
-    }
-  });
-  const tokens = (environment: RenderingEnvironment | null) =>
-    [platformToken(platform.id), ...(environment ? environmentKeywords(environment, platform.id) : [])];
+export function readProjectRendering(
+  root: string, packages: readonly { name: string }[] | null, choice: PlatformChoice, unity: UnityEnvironment | null = null,
+): ProjectRendering {
+  const reader = new ProjectReader(root, unity);
+  const playerSettings = readPlayerSettings(reader);
+  const platform = projectPlatform(choice.setting, choice.os, playerSettings, unity?.graphicsApi);
+  const encodings = lightmapEncodings(playerSettings);
+  const tokens = (environment: RenderingEnvironment | null) => environmentTokens(environment, platform.id, encodings);
   let qualityLevels: string[] = [];
   let quality: number | null = null;
   try {
@@ -274,12 +295,14 @@ export function readProjectRendering(root: string, packages: readonly { name: st
     quality = current;
     const { pipelineAsset, environment } = readLevel(reader, levels, current);
     return {
-      qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, platform, keywords: tokens(environment), files: reader.files,
+      qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, platform, environment,
+      lightmapEncodings: encodings, keywords: tokens(environment), files: reader.files,
     };
   } catch (error) {
     if (!(error instanceof Unreadable)) throw error;
     const urp = packages?.some((unityPackage) => unityPackage.name === URP_PACKAGE) ?? false;
-    const keywords = tokens(urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null);
-    return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, platform, keywords, files: reader.files };
+    const environment = urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null;
+    return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, platform, environment,
+      lightmapEncodings: encodings, keywords: tokens(environment), files: reader.files };
   }
 }

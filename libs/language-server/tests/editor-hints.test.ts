@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { pathToFileURL } from "node:url";
+import type { MarkupContent } from "vscode-languageserver/node";
+import { completionUri, projectCompletion, resolveCompletion } from "../src/features/completion";
+import { hover } from "../src/features/hover";
+import { inlayHints } from "../src/features/inlay-hints";
+import { ProjectAnalyses } from "../src/project/project-analyses";
+import { testProject } from "./fixture-tree";
+
+const PACKAGE = "Packages/com.unity.render-pipelines.universal";
+const LIGHTING = ["#if defined(_ADDITIONAL_LIGHTS)", "float AdditionalLightAmount(float x) { return x; }", "#endif",
+  "float AdditionalLightShadow(float x) { return x; }", "// Written here.", "float AdditionalLightRealtimeShadow(float x) { return x; }",
+  "float4 _MainLightColor;", "float4 Tint() { float4 _BaseColor = _MainLightColor; return _BaseColor; }"].join("\n");
+const SHADER = ['Shader "Test/Main"', "{", "    SubShader", "    {", "        Pass", "        {", "            HLSLPROGRAM",
+  "            #pragma multi_compile _ _ADDITIONAL_LIGHTS",
+  `            #include "${PACKAGE}/Lighting.hlsl"`,
+  "            float ASU2(float x) { return x; }",
+  "            #define LONG(x) x = 1; x = 2; x = 3; x = 4; x = 5; x = 6; x = 7; x = 8; x = 9; x = 10; x = 11;",
+  "            float4 frag() : SV_Target {",
+  "                float v = atan2(1, 2) + AdditionalLightShadow(1) + AdditionalLightRealtimeShadow(1) + ASU2(1);",
+  "                LONG(v)",
+  "                return AdditionalLightA;",
+  "            }", "            ENDHLSL", "        }", "    }", "}"].join("\n");
+
+async function opened(t: Parameters<typeof testProject>[0]) {
+  const project = testProject(t, { "Project/Assets/Main.shader": SHADER, [`Project/${PACKAGE}/Lighting.hlsl`]: LIGHTING });
+  project.packages = [{ name: path.basename(PACKAGE), version: "17.7.0", source: "embedded", path: path.join(project.root, PACKAGE), readOnly: false }];
+  const analyses = new ProjectAnalyses([project], process.platform);
+  const uri = pathToFileURL(path.join(project.root, "Assets", "Main.shader")).href;
+  analyses.setDocument(uri, SHADER, 1);
+  const context = (await analyses.documentContext(uri))!;
+  const position = (text: string, add = 0) => {
+    const before = SHADER.slice(0, SHADER.indexOf(text)).split("\n");
+    return { line: before.length - 1, character: before.at(-1)!.length + add };
+  };
+  return { analyses, uri, context, position };
+}
+
+test("hover describes intrinsics and Unity's functions, and shows a comment instead where there is one", async (t) => {
+  const { uri, context, position } = await opened(t);
+  const shown = async (text: string, options = {}) => ((await hover(context, position(text), options))!.contents as MarkupContent).value;
+  const intrinsic = await shown("atan2(");
+  assert.match(intrinsic, /float atan2\(float y, float x\)/);
+  assert.match(intrinsic, /The angle of the point/);
+  assert.match(intrinsic, /\[Microsoft HLSL\]\(<https:\/\/learn\.microsoft\.com\//);
+  assert.match(await shown("AdditionalLightShadow("), /Returns the shadow/);
+  const commented = await shown("AdditionalLightRealtimeShadow(");
+  assert.match(commented, /Written here/);
+  assert.doesNotMatch(commented, /Samples an additional light/);
+  // The user's own function has the name of a described one by chance.
+  assert.doesNotMatch(await shown("ASU2(1"), /AMD/);
+
+  const long = await shown("LONG(v)", { preprocessedLink: "Show all" });
+  assert.match(long, /v = 10;\n…\n```/);
+  const link = /\[Show all\]\(command:unityShader\.openPreprocessed\?([^)]*)\)/.exec(long)!;
+  assert.deepEqual(JSON.parse(decodeURIComponent(link[1])), [uri, position("LONG(v)").line]);
+  assert.doesNotMatch(await shown("LONG(v)"), /command:/);
+});
+
+test("hover describes Unity's global variables, not a local one of the same name", async (t) => {
+  const { analyses, context: { project } } = await opened(t);
+  const uri = pathToFileURL(path.join(project.root, PACKAGE, "Lighting.hlsl")).href;
+  analyses.setDocument(uri, LIGHTING, 1);
+  const context = (await analyses.documentContext(uri))!;
+  const line = LIGHTING.split("\n").length - 1;
+  const shown = async (text: string) => ((await hover(context, { line, character: LIGHTING.split("\n")[line].lastIndexOf(text) }))!.contents as MarkupContent).value;
+  assert.match(await shown("_MainLightColor"), /main light multiplied by its intensity/);
+  assert.match(await shown("_BaseColor"), /^```hlsl\n[^\n]*_BaseColor[^\n]*\n```\n\nvariable · [^\n]*$/);
+});
+
+test("a hover leads to all the definitions of a name of the file, not of a local variable or a function of HLSL", async (t) => {
+  const { context, position } = await opened(t);
+  const shown = async (text: string) => ((await hover(context, position(text), { symbolLink: "Details" }))!.contents as MarkupContent).value;
+  const link = /Lighting\.hlsl[^\n]* · \[Details\]\(command:unityShader\.showSymbol\?([^)]*)\)/.exec(await shown("AdditionalLightShadow("))!;
+  assert.deepEqual(JSON.parse(decodeURIComponent(link[1])), [{ projectRoot: context.project.root, name: "AdditionalLightShadow", kind: "function" }]);
+  assert.doesNotMatch(await shown("atan2("), /command:/);
+  assert.doesNotMatch(await shown("v = "), /command:/);
+});
+
+test("completion offers a name that is off with its condition, and its keywords once it is looked at", async (t) => {
+  const { analyses, uri, context, position } = await opened(t);
+  const at = position("AdditionalLightA;", "AdditionalLightA".length);
+  const { items } = await projectCompletion(analyses, context, at, "                return AdditionalLightA", () => true, new AbortController().signal);
+  const item = items.find(({ label }) => label === "AdditionalLightAmount")!;
+  assert.equal(item.labelDetails?.description, "#if defined(_ADDITIONAL_LIGHTS)");
+  assert.equal(completionUri(item), uri);
+  assert.equal(completionUri(items.find(({ label }) => label === "AdditionalLightShadow")!), null);
+  const { documentation } = await resolveCompletion(context, item, () => true);
+  assert.match((documentation as MarkupContent).value, /`\+_ADDITIONAL_LIGHTS`[^]*Lighting\.hlsl:2/);
+});
+
+test("inlay hints follow their settings", async (t) => {
+  const { context } = await opened(t);
+  const range = { start: { line: 0, character: 0 }, end: { line: 99, character: 0 } };
+  assert.deepEqual(await inlayHints(context, range, { endif: false, macroTypes: false }), []);
+  assert.deepEqual(await inlayHints(context, range, undefined), []);
+});

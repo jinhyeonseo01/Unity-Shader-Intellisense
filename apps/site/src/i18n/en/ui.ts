@@ -4,6 +4,9 @@ export const VIEWER_TEXT = {
   "topbar.github.label": "GitHub",
   "topbar.github.title": "Open the GitHub repository",
   "topbar.github.aria": "Open the GitHub repository (external)",
+  "topbar.vscode.label": "VS Code",
+  "topbar.vscode.title": "Get the VS Code extension",
+  "topbar.vscode.aria": "Get the VS Code extension (external)",
 
   "workbench.code.label": "Shaders",
   "workbench.code.description": "Read the Unity URP, Core and Built-in shader sources.",

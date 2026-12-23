@@ -122,7 +122,7 @@ function macroSignatures(services: UnitServices, name: string): { signatures: Si
 // Whether an argument of type `arg` fits a builtin parameter written in the
 // table's notation (`T`, `floatN`, `floatNxM`, a concrete type). Only the
 // shape decides: HLSL converts between scalar bases freely.
-function fitsBuiltinParam(arg: Type, param: string): boolean {
+export function fitsBuiltinParam(arg: Type, param: string): boolean {
   const type = param.replace(/^(?:in|out|inout)\s+/, "").split(/\s+/)[0];
   if (type === "T") return isNumeric(arg);
   if (/^[a-z]+[NM]x[NMP]$/.test(type)) return arg.k === "matrix";
@@ -147,15 +147,9 @@ function builtinHelp(list: BuiltinSignature[], object: string | null, argTypes: 
   };
 }
 
-export function signatureHelp(services: UnitServices, fileId: string, offset: number): SignatureHelp | null {
-  const file = services.unit.result.files.get(fileId);
-  if (!file) return null;
-  const call = enclosingCall(file, offset);
-  if (!call) return null;
+/** What tells the types of a call's arguments at `offset`; `typeOfName`: of a plain name declared before it. */
+function callTypes(services: UnitServices, fileId: string, offset: number) {
   const symbols = [...services.unit.bound.symbols.values()];
-  const activeParameter = call.args.length - 1;
-
-  // The type of a plain name declared before the cursor.
   const typeOfName = (name: string) => {
     const decls = symbols.filter((s) => s.name === name && (s.kind === "variable" || s.kind === "parameter")
       && (s.location.fileId !== fileId || s.location.start < offset));
@@ -170,7 +164,23 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
       ? symbols.find((s) => s.kind === "field" && s.container === struct.symbolId && s.name === name)?.type ?? null
       : null),
   };
-  const argTypes = call.args.slice(0, -1).map((arg) => argumentType(arg, context));
+  return { symbols, typeOfName, typesOf: (args: Token[][]) => args.map((arg) => argumentType(arg, context)) };
+}
+
+/** The types of all arguments of the call that ends at `offset`, its closing parenthesis. */
+export function argumentTypes(services: UnitServices, file: SourceFile, offset: number): Array<Type | null> {
+  const call = enclosingCall(file, offset);
+  return call ? callTypes(services, file.fileId, offset).typesOf(call.args.filter((arg) => arg.length)) : [];
+}
+
+export function signatureHelp(services: UnitServices, fileId: string, offset: number): SignatureHelp | null {
+  const file = services.unit.result.files.get(fileId);
+  if (!file) return null;
+  const call = enclosingCall(file, offset);
+  if (!call) return null;
+  const { symbols, typeOfName, typesOf } = callTypes(services, fileId, offset);
+  const activeParameter = call.args.length - 1;
+  const argTypes = typesOf(call.args.slice(0, -1));
 
   if (call.method) {
     // `tex.Sample(`: the methods of the receiver's object type.

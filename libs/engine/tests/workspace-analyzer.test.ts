@@ -343,6 +343,8 @@ test("macros that are off: keyword symbols, unit definitions, package declaratio
     "#endif",
     "#ifdef INSTANCING_ON",
     "#endif",
+    "#if LEVEL > 1 || !_FOO || false",
+    "#endif",
     "ENDHLSL",
     "} } }",
   ].join("\n");
@@ -357,8 +359,10 @@ test("macros that are off: keyword symbols, unit definitions, package declaratio
   const off = (await analyzer.analyze("Assets/T.shader", 3, { keywords: [] }))!.services;
   assert.deepEqual(tokensOf(off), [
     `3:_FOO:macro:${DECLARATION}`, // the keyword's declaration on its pragma line
-    `5:_FOO:macro:${DISABLED}`, `5:BOTH_ON:macro:${DISABLED}`, // UNKNOWN_NAME: no token
+    `5:_FOO:macro:${DISABLED}`, `5:BOTH_ON:macro:${DISABLED}`,
+    `5:UNKNOWN_NAME:macro:${DISABLED}`, // no declaration is known, but it is a macro name that is off
     `7:INSTANCING_ON:macro:${DISABLED}`, // shortcut pragma keyword: declared at the directive word, no token there
+    `9:LEVEL:macro:${DISABLED}`, `9:_FOO:macro:${DISABLED}`, // a name without `defined` counts as 0
   ]);
   const hover = off.hover("Assets/T.shader", offset(5, "_FOO"));
   assert.deepEqual([hover?.title, hover?.off], ["#pragma shader_feature_local _FOO", true]);
