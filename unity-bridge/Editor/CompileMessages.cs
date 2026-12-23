@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.Rendering;
 using UnityEngine;
@@ -14,6 +15,7 @@ namespace Clerin.ShaderIntelliSense
     /// shaders. It compiles a variant when the variant is first drawn, so a
     /// shader without a message is not one that compiles.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal sealed class CompileMessages : StateFile
     {
         const int Limit = 1000;

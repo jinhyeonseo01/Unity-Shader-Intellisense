@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
 using UnityEditor.Rendering;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
@@ -15,6 +16,7 @@ namespace Clerin.ShaderIntelliSense
     /// file of a package by its folder on disk, gives only what follows the last
     /// space of a path, and garbles or drops a path with other than ASCII letters.
     /// </summary>
+    [NoAutoStaticsCleanup]
     internal static class CompiledFiles
     {
         static readonly Regex Include = new(@"^[ \t]*#[ \t]*include(?:_with_pragmas)?[ \t]+[""<]([^"">]+)["">]", RegexOptions.Multiline);
