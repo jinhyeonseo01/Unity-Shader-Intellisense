@@ -192,12 +192,12 @@ test("an unchanged project keeps its snapshot and leaves the cache file alone, a
   const edited = analyses.indexScopes()[0];
   await writeFile(path.join(project.root, library), changed);
   states.length = 0;
+  const written = () => restarted.usage(project.root)?.file;
+  const beforeSave = written();
   analyses.documentSaved(uri(library));
   const identity = indexCacheIdentity(job, createHash("sha256").update(await readFile(filename)).digest("hex"));
-  for (const end = Date.now() + 10_000; Date.now() < end;) {
-    if ((await readIndexCache(file, identity, project.root)).index?.observations.sources.get(library) === changed) break;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
+  // Not by reading the file: Windows does not replace one that is open.
+  for (const end = Date.now() + 10_000; written() === beforeSave && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal((await readIndexCache(file, identity, project.root)).index?.observations.sources.get(library), changed);
   assert.equal(edited.signal?.aborted, false);
   assert.deepEqual(states, []);
