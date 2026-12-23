@@ -5,6 +5,9 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "topbar.github.label": "GitHub",
   "topbar.github.title": "GitHub 저장소 열기",
   "topbar.github.aria": "GitHub 저장소 열기 (외부 페이지)",
+  "topbar.vscode.label": "VS Code",
+  "topbar.vscode.title": "VS Code 확장 받기",
+  "topbar.vscode.aria": "VS Code 확장 받기 (외부 페이지)",
 
   "workbench.code.label": "Shaders",
   "workbench.code.description": "Unity URP·Core·Built-in 셰이더 소스를 읽습니다.",

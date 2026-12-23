@@ -14,11 +14,11 @@
 
 ### 1. 확장 설치
 
-**[확장(VSIX) 다운로드 →](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/download/vscode-v1.0.0/shader-intellisense-for-unity-1.0.0.vsix)**
+**[Visual Studio Code Marketplace에서 설치 →](https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity)**
 
-VS Code의 명령 팔레트(`Ctrl+Shift+P`)에서 **확장: VSIX에서 설치...** 명령을 실행하고 받은 파일을 고릅니다. VSCodium, Cursor 같은 다른 빌드에서도 똑같이 설치합니다. 터미널에서는 `code --install-extension shader-intellisense-for-unity-1.0.0.vsix`.
+터미널에서는 `code --install-extension clerin.shader-intellisense-for-unity`.
 
-Marketplace와 Open VSX에는 아직 없습니다.
+VSCodium, Cursor 같은 다른 빌드에서는 [최신 릴리스](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest)의 `.vsix` 파일을 받아 명령 팔레트(`Ctrl+Shift+P`)에서 **확장: VSIX에서 설치...** 명령으로 설치합니다.
 
 ### 2. Unity 프로젝트 열기
 

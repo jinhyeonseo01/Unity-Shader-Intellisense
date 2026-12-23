@@ -1,7 +1,7 @@
 import type { ViewerTextKey, ViewerTextParams } from "../i18n-types";
 import { SETTINGS_RESET_SCOPES } from "../state/settings-reset";
 import { INACTIVE_DIM_STRENGTHS } from "../bootstrap/constants";
-import { SITE_COPYRIGHT, SITE_REPOSITORY_URL, UNITY_COMPANION_LICENSE_URL } from "../../../lib/site-config";
+import { SITE_COPYRIGHT, SITE_REPOSITORY_URL, UNITY_COMPANION_LICENSE_URL, VSCODE_EXTENSION_URL } from "../../../lib/site-config";
 
 type LayoutText = (key: ViewerTextKey, params?: ViewerTextParams) => string;
 
@@ -69,16 +69,28 @@ export function renderViewerLayoutMarkup(
           ></select>
         </div>
         <a
-          class="shader-ide-github-link"
+          class="shader-ide-out-link"
+          href="${VSCODE_EXTENSION_URL}"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="${text("topbar.vscode.title")}"
+          aria-label="${text("topbar.vscode.aria")}"
+        >
+          <span class="shader-ide-out-icon-slot" data-ide-icon-vscode aria-hidden="true"></span>
+          <span class="shader-ide-out-label">${text("topbar.vscode.label")}</span>
+          <span class="shader-ide-out-external-slot" data-ide-icon-external aria-hidden="true"></span>
+        </a>
+        <a
+          class="shader-ide-out-link"
           href="${SITE_REPOSITORY_URL}"
           target="_blank"
           rel="noopener noreferrer"
           title="${text("topbar.github.title")}"
           aria-label="${text("topbar.github.aria")}"
         >
-          <span class="shader-ide-github-icon-slot" data-ide-icon-github aria-hidden="true"></span>
-          <span class="shader-ide-github-label">${text("topbar.github.label")}</span>
-          <span class="shader-ide-github-external-slot" data-ide-icon-external aria-hidden="true"></span>
+          <span class="shader-ide-out-icon-slot" data-ide-icon-github aria-hidden="true"></span>
+          <span class="shader-ide-out-label">${text("topbar.github.label")}</span>
+          <span class="shader-ide-out-external-slot" data-ide-icon-external aria-hidden="true"></span>
         </a>
       </div>
     </header>

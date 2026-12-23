@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { Dashboard } from "../../src/dashboard";
 import type { PageMessage } from "../../src/page";
-import { REPOSITORY_URL, webUrl } from "../../src/web-links";
+import { MARKETPLACE_URL, REPOSITORY_URL, webUrl } from "../../src/web-links";
 import { fakeUnityEditor, projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import { openShader, press as pressSidebar, setValue, SHADER_ID, statusItems, waitForSidebar, rowOf } from "./sidebar";
@@ -164,7 +164,7 @@ test("the dashboard links to the repository and the web version, which is told n
   await open("home");
   const { html } = await waitForDashboard((now) => now.html.includes("Sidebar.shader"), "the shader is shown");
   const links = [...html.matchAll(/<a href="([^"]+)"/g)].map(([, url]) => url);
-  assert.deepEqual(links, [webUrl("home", null), REPOSITORY_URL]);
+  assert.deepEqual(links, [webUrl("home", null), REPOSITORY_URL, MARKETPLACE_URL]);
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 
   const lighting = "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl";
