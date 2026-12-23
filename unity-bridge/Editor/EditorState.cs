@@ -47,20 +47,14 @@ namespace Clerin.ShaderIntelliSense
             public string data;
         }
 
-        static int changes;
         /// <summary>By file, the objects whose values decide the keywords of the render pipeline.</summary>
         readonly Dictionary<string, Object[]> followed = new();
 
         public EditorState() : base("editor") { }
 
-        class Imports : AssetPostprocessor
-        {
-            static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom) => changes++;
-        }
-
         protected override int Stamp()
         {
-            var stamp = HashCode.Combine(changes, QualitySettings.GetQualityLevel(), GraphicsSettings.currentRenderPipeline, SystemInfo.graphicsDeviceType);
+            var stamp = HashCode.Combine(ImportCount, QualitySettings.GetQualityLevel(), GraphicsSettings.currentRenderPipeline, SystemInfo.graphicsDeviceType);
             foreach (var objects in followed.Values)
                 foreach (var item in objects) stamp = stamp * 31 + ChangesOf(item);
             return stamp;

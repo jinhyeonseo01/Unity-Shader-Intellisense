@@ -334,5 +334,8 @@
   "Presets imported: {0}": "読み込んだプリセット: {0}",
   "{0} is not in {1}. Choose the shader its presets are for.": "{0} は {1} にありません。プリセットを使うシェーダーを選択してください。",
   "Import saved keywords…": "保存したキーワードを読み込む…",
-  "Export…": "書き出す…"
+  "Export…": "書き出す…",
+  "What Unity's compiler said": "Unity のコンパイラーの結果",
+  "Unity compiles a variant when it is first drawn, and names only the first ones with an error: others can have it too. The numbers and the combinations here are those of the extension's own check.": "Unity はバリアントを最初に描画するときにコンパイルし、エラーのある最初のバリアントだけを示します。ほかにも同じエラーがあるかもしれません。ここの数と組み合わせは、拡張機能自身の検査によるものです。",
+  "Show the combination": "組み合わせを表示"
 }

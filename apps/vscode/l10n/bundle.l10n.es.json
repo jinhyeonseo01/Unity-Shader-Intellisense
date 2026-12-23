@@ -334,5 +334,8 @@
   "Presets imported: {0}": "Preajustes importados: {0}",
   "{0} is not in {1}. Choose the shader its presets are for.": "{0} no está en {1}. Elige el shader para sus preajustes.",
   "Import saved keywords…": "Importar keywords guardadas…",
-  "Export…": "Exportar…"
+  "Export…": "Exportar…",
+  "What Unity's compiler said": "Lo que dijo el compilador de Unity",
+  "Unity compiles a variant when it is first drawn, and names only the first ones with an error: others can have it too. The numbers and the combinations here are those of the extension's own check.": "Unity compila una variante cuando se dibuja por primera vez y solo nombra las primeras con un error: otras también pueden tenerlo. Los números y las combinaciones de aquí son los de la comprobación propia de la extensión.",
+  "Show the combination": "Mostrar la combinación"
 }

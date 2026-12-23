@@ -48,6 +48,10 @@ public static class BridgeSteps
         return "";
     }
 
+    // Once the answer is written: each ends with the scripts being loaded anew.
+    public static string RemovePackage(string name) { EditorApplication.delayCall += () => UnityEditor.PackageManager.Client.Remove(name); return ""; }
+    public static string AddPackage(string identifier) { EditorApplication.delayCall += () => UnityEditor.PackageManager.Client.Add(identifier); return ""; }
+
     public static string Refresh() { AssetDatabase.Refresh(); return ""; }
 
     /// <summary>Draws a cube with the shader, which compiles the variant it needs.</summary>
@@ -61,6 +65,14 @@ public static class BridgeSteps
         camera.targetTexture = new RenderTexture(64, 64, 24);
         camera.Render();
         return "";
+    }
+
+    /// <summary>"path|text": the variants of which Unity's messages with the text are, one on each line.</summary>
+    public static string VariantsWith(string argument)
+    {
+        var parts = argument.Split('|');
+        return string.Join("\n", ShaderUtil.GetShaderMessages(AssetDatabase.LoadAssetAtPath<Shader>(parts[0])).Where(message => message.message.Contains(parts[1]))
+            .Select(message => message.messageDetails.Split('\n')[0]).Distinct());
     }
 
     /// <summary>Selects assets, or a cube in the scene that uses a material: "scene|path".</summary>

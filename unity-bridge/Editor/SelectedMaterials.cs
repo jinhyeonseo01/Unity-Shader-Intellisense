@@ -31,24 +31,19 @@ namespace Clerin.ShaderIntelliSense
             public bool unsaved;
         }
 
-        static int changes;
+        int selections;
         /// <summary>What decides the materials and their keywords: the materials, and the renderers that name them.</summary>
         readonly List<Object> followed = new();
         readonly Dictionary<Material, string> saved = new();
 
         public SelectedMaterials() : base("selection")
         {
-            Selection.selectionChanged += () => changes++;
-        }
-
-        class Imports : AssetPostprocessor
-        {
-            static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom) => changes++;
+            Selection.selectionChanged += () => selections++;
         }
 
         protected override int Stamp()
         {
-            var stamp = changes;
+            var stamp = HashCode.Combine(ImportCount, selections);
             foreach (var item in followed) stamp = stamp * 31 + ChangesOf(item);
             return stamp;
         }

@@ -334,5 +334,8 @@
   "Presets imported: {0}": "已匯入的預設：{0}",
   "{0} is not in {1}. Choose the shader its presets are for.": "{0} 不在 {1} 中。請選擇這些預設所用的著色器。",
   "Import saved keywords…": "匯入儲存的關鍵字…",
-  "Export…": "匯出…"
+  "Export…": "匯出…",
+  "What Unity's compiler said": "Unity 編譯器的結果",
+  "Unity compiles a variant when it is first drawn, and names only the first ones with an error: others can have it too. The numbers and the combinations here are those of the extension's own check.": "Unity 在首次繪製某個變體時才編譯它，並且只指出最先出錯的變體：其他變體也可能有同樣的錯誤。這裡的數量和組合來自擴充功能自己的檢查。",
+  "Show the combination": "顯示組合"
 }

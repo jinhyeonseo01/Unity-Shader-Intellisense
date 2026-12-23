@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import * as vscode from "vscode";
+import type { VariantReport } from "@clerin/shader-language-server/protocol";
 import { projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import { openShader, projectOf, rowOf, SHADER_ID, setValue, sidebar, tabOf, waitForSidebar } from "./sidebar";
@@ -99,7 +100,7 @@ test("errors of Unity's compiler are shown in their file, open or not, until it 
       const sha256 = createHash("sha256").update(text).digest("hex");
       await tell("compile-messages", { ...SESSION, sources: [{ file: "Assets/Shaders/Compiled.hlsl", sha256 }], messages: [{
         shader: "Assets/Shaders/Features.shader", file: "Assets/Shaders/Compiled.hlsl", line: 3, severity: "Error",
-        message: "'compiled': too simple", details: "Pass: Lit", platforms: ["D3D12"],
+        message: "'compiled': too simple", variants: ["Pass: Lit"], platforms: ["D3D12"],
       }] });
       const [shown] = await waitFor(async () => ofUnity(), (found) => found.length === 1, "the closed file has the error");
       assert.equal(shown.message, "'compiled': too simple\nAssets/Shaders/Features.shader Pass: Lit (D3D12)");
@@ -115,5 +116,34 @@ test("errors of Unity's compiler are shown in their file, open or not, until it 
   } finally {
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
     await vscode.workspace.fs.delete(file);
+  }
+});
+
+test("the report of a pass has what Unity said of it, apart from what was checked", async () => {
+  const { uri } = (await openShader()).document;
+  const sha256 = createHash("sha256").update(await vscode.workspace.fs.readFile(uri)).digest("hex");
+  const open = () => vscode.commands.executeCommand("unityShader.showVariantReport", uri.toString(), { line: 5 });
+  const report = async (wanted: (report: VariantReport) => boolean, text: string) => (await waitFor(async () => {
+    const tabs = await vscode.commands.executeCommand<{ report: VariantReport | null; old: boolean; html: string }[]>("unityShader.variantReports");
+    // The files written for the test can still have the shader checked again.
+    if (tabs[0]?.old) await open();
+    return tabs;
+  }, ([tab]) => !!tab?.report && !tab.old && wanted(tab.report), text))[0];
+  try {
+    await withUnity(async () => {
+      await open();
+      await report(({ done }) => done, "the file is checked");
+      await tell("compile-messages", { ...SESSION, sources: [{ file: SHADER_ID, sha256 }], messages: [{
+        shader: SHADER_ID, file: SHADER_ID, line: 16, severity: "Error", message: "too simple", platforms: ["D3D12"],
+        variants: ["Compiling Subshader: 0, Pass: ForwardLit, Fragment program with _DETAIL_B"],
+      }] });
+      const after = await report((now) => now.passes.some(({ unity }) => unity.length > 0), "the open report has the message");
+      assert.deepEqual(after.report!.passes.map(({ unity }) => unity.length), [1]);
+      assert.match(after.html, /What Unity&#39;s compiler said[^]*:16<p>too simple<\/p>[^]*Fragment, D3D12: <code>_DETAIL_B<\/code>[^]*data-action="combination" data-key="[^"]*_DETAIL_B[^]*Checked combinations/);
+      await tell("compile-messages", { ...SESSION, sources: [], messages: [] });
+      await report((now) => now.passes.every(({ unity }) => !unity.length), "the message goes when Unity has none");
+    });
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   }
 });

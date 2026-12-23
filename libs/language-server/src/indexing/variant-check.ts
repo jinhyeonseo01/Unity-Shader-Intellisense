@@ -58,7 +58,11 @@ export type VariantFinding = {
 
 type FileDiagnostic = { fileId: string; found: Diagnostic };
 /** `line`s are one-based here, as in the engine. */
-export type CheckedPass = Omit<VariantPass, "uri" | "groups"> & { groups: Omit<VariantGroup, "uri">[] };
+export type CheckedPass = Omit<VariantPass, "uri" | "groups" | "unity"> & {
+  id: PassId | null;
+  name: string | null;
+  groups: (Omit<VariantGroup, "uri"> & Pick<KeywordGroup, "stage">)[];
+};
 
 export type VariantResult = VariantCount & {
   findings: VariantFinding[];
@@ -362,7 +366,7 @@ function materialTokens(index: ProjectIndex, shader: string, environment: string
 function passReports(units: readonly UnitCombinations[], saved: string): Pick<VariantResult, "checkedPasses" | "problems"> {
   const problems = new Map<string, { at: number; item: FileDiagnostic }>();
   const checkedPasses = units.map((unit): CheckedPass => {
-    const { unit: { shader, label, line }, checked, skipped } = unit;
+    const { unit: { shader, pass: id, passName: name, label, line }, checked, skipped } = unit;
     const groups = [...unit.groups?.values() ?? []];
     const analyses = [...checked.values()].map(({ analysis }) => analysis);
     const paths = unit.materialPaths();
@@ -378,8 +382,8 @@ function passReports(units: readonly UnitCombinations[], saved: string): Pick<Va
       return { source, keywords: [...on], materials: materials.slice(0, MAX_MATERIALS), materialCount: materials.length, problems: [...new Set(at)] };
     });
     return {
-      shader, pass: label, line, combinations, observed: paths.size, skipped: [...skipped].filter((key) => !checked.has(key)).length,
-      groups: groups.map(({ directive, options, fileId, line: declared }) => ({ directive, options, fileId, line: declared })),
+      shader, id, name, pass: label, line, combinations, observed: paths.size, skipped: [...skipped].filter((key) => !checked.has(key)).length,
+      groups: groups.map(({ directive, options, fileId, line: declared, stage }) => ({ directive, options, fileId, line: declared, stage })),
       uncounted: [...new Set(analyses.flatMap(({ uncounted }) => uncounted))].filter((name) => !groups.some(({ directive }) => directive === name)),
       stages: !checked.size ? [] : variantStages(groups, [...new Set(analyses.flatMap(({ stages }) => stages))], [unit.on([]), ...unit.materials.map(({ tokens }) => unit.on(tokens))])
         .map(({ stage, declared, estimate }) => ({ stage, declared: String(declared), estimate: String(estimate) })),

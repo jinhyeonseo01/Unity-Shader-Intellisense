@@ -1,6 +1,7 @@
 // What Unity's shader compiler said, as diagnostics of the files it is about.
 // A message is about the text Unity compiled: it is shown while the file on
-// disk is still that text, at the line it has in the editor since.
+// disk is still that text, at the line it has in the editor since. The report
+// of a variant check takes those that name a pass it checked.
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -8,6 +9,8 @@ import { DiagnosticSeverity, type Diagnostic, type Range } from "vscode-language
 import { isSourceFile, normalizedSource, withoutByteOrderMark, type ProjectFiles } from "./project/project-files";
 import { pathKey } from "./project/path-key";
 import type { CompileMessage, CompileMessages } from "./project/unity-bridge";
+import type { CheckedPass } from "./indexing/variant-check";
+import type { UnityVariant, UnityVariantMessage } from "./protocol";
 
 /** The name editors show beside these diagnostics; the client counts them by it. */
 const SOURCE = "unity";
@@ -15,6 +18,10 @@ const SOURCE = "unity";
 const MAX_SHADERS = 3;
 
 type Compiled = { uri: string; lines: string[]; messages: CompileMessage[] };
+/** A message with its place in the text on the disk. */
+export type CompiledMessage = { uri: string; range: Range; message: CompileMessage };
+/** A project of which Unity can tell. */
+export type CompiledProject = { root: string; files: ProjectFiles };
 type Placed = Map<string, Compiled>;
 
 export type MessageSink = {
@@ -29,22 +36,51 @@ const quoted = (text: string) => /'([A-Za-z_]\w*)'/.exec(text)?.[1];
 
 export class UnityMessages {
   private readonly platform: NodeJS.Platform;
+  private readonly told: (root: string) => CompileMessages | null;
   private readonly sink: MessageSink;
   private readonly placed = new Map<string, Placed>();
   private readonly logged = new Set<string>();
   private work: Promise<void> = Promise.resolve();
 
-  constructor(platform: NodeJS.Platform, sink: MessageSink) {
+  /** `told`: what Unity says of a project now, null for nothing. */
+  constructor(platform: NodeJS.Platform, told: UnityMessages["told"], sink: MessageSink) {
     this.platform = platform;
+    this.told = told;
     this.sink = sink;
   }
 
-  /** Place a project's messages anew: Unity sent others, or a file they are about changed on disk. Null: there are none. */
-  update(root: string, files: ProjectFiles | undefined, told: CompileMessages | null): Promise<void> {
+  /** The projects were read: these are all there are. */
+  async follow(projects: readonly CompiledProject[]): Promise<void> {
+    const keys = new Set(projects.map(({ root }) => pathKey(root, this.platform)));
+    await Promise.all([...projects.map((project) => this.update(project)), ...[...this.placed.keys()].filter((key) => !keys.has(key)).map((key) => this.replace(key, () => new Map()))]);
+  }
+
+  /** Unity says something else of the project. */
+  update({ root, files }: CompiledProject): Promise<void> {
+    return this.replace(pathKey(root, this.platform), () => {
+      const told = this.told(root);
+      return told ? this.place(files, told) : new Map();
+    });
+  }
+
+  /** A file changed on disk, which can be the one a message is about. */
+  async fileChanged(projects: readonly CompiledProject[], file: string): Promise<void> {
+    await Promise.all(projects.map(async (project) => {
+      const fileId = project.files.fileIdOf(file);
+      if (fileId && this.told(project.root)?.sources.some((source) => source.file === fileId)) await this.update(project);
+    }));
+  }
+
+  /** What Unity said of the text a project's files have on disk now. */
+  compiled(root: string): CompiledMessage[] {
+    return [...this.placed.get(pathKey(root, this.platform))?.values() ?? []].flatMap(({ uri, lines, messages }) =>
+      messages.map((message) => ({ uri, message, range: rangeOf(lines[message.line - 1], message.line - 1, quoted(message.message)) })));
+  }
+
+  private replace(key: string, placed: () => Placed | Promise<Placed>): Promise<void> {
     this.work = this.work.then(async () => {
-      const key = pathKey(root, this.platform);
       const before = this.placed.get(key) ?? new Map<string, Compiled>();
-      const after: Placed = files && told ? await this.place(files, told) : new Map();
+      const after = await placed();
       this.placed.set(key, after);
       const uris = new Map([...before, ...after].map(([file, { uri }]) => [file, uri]));
       const differs = (file: string) => JSON.stringify(before.get(file)) !== JSON.stringify(after.get(file));
@@ -52,11 +88,6 @@ export class UnityMessages {
       if (changed.length) this.sink.changed(changed);
     });
     return this.work;
-  }
-
-  /** Whether a message is about the file, or was until it changed. */
-  concerns({ sources }: CompileMessages, fileId: string): boolean {
-    return sources.some(({ file }) => file === fileId);
   }
 
   /**
@@ -124,6 +155,28 @@ export class UnityMessages {
   }
 }
 
+// What Unity writes of a variant, with the keywords its stage tests.
+const VARIANT = /^Compiling Subshader: (\d+), Pass: (.*), (\w+) program with (.*)$/;
+
+/** The messages that name a checked pass, with the variants of it they name. A name that two passes have tells neither. */
+export function messagesOfPass(pass: Pick<CheckedPass, "shader" | "id" | "name" | "groups" | "combinations">, told: readonly CompiledMessage[]): UnityVariantMessage[] {
+  const { shader, id, name, groups, combinations } = pass;
+  if (!id) return [];
+  const unityName = (name ?? `<Unnamed Pass ${id.pass}>`).toLowerCase();
+  const variantOf = (text: string): UnityVariant[] => {
+    const [, subShader, passName, stage, names] = VARIANT.exec(text) ?? [];
+    if (Number(subShader) !== id.subShader || passName.toLowerCase() !== unityName) return [];
+    const keywords = names === "<no keywords>" ? [] : names.split(" ").sort();
+    const tested = new Set(groups.filter((group) => group.stage === "all" || group.stage === stage.toLowerCase()).flatMap(({ options }) => options));
+    const combination = combinations.findIndex((item) => item.keywords.filter((keyword) => tested.has(keyword)).sort().join(" ") === keywords.join(" "));
+    return [{ stage, keywords, combination: combination < 0 ? null : combination }];
+  };
+  return told.flatMap(({ uri, range: { start }, message: { shader: compiled, file, severity, message, variants, platforms } }) => {
+    const own = compiled === shader ? variants.flatMap(variantOf) : [];
+    return own.length ? [{ fileId: file, uri, line: start.line, character: start.character, severity: severity === "Error" ? "error" as const : "warning" as const, message, platforms, variants: own }] : [];
+  });
+}
+
 /** The messages that say the same of a line, for different shaders. */
 function groups(messages: CompileMessage[]): CompileMessage[][] {
   const same = new Map<string, CompileMessage[]>();
@@ -135,8 +188,8 @@ function groups(messages: CompileMessage[]): CompileMessage[][] {
 }
 
 function seenIn(messages: CompileMessage[]): string[] {
-  const lines = messages.slice(0, MAX_SHADERS).map(({ shader, details, platforms }) =>
-    [shader, details, platforms.length ? `(${platforms.join(", ")})` : ""].filter(Boolean).join(" "));
+  const lines = messages.slice(0, MAX_SHADERS).map(({ shader, variants, platforms }) =>
+    [shader, variants[0], platforms.length ? `(${platforms.join(", ")})` : ""].filter(Boolean).join(" "));
   return messages.length > MAX_SHADERS ? [...lines, `… ${messages.length}`] : lines;
 }
 

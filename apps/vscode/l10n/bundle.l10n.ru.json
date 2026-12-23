@@ -334,5 +334,8 @@
   "Presets imported: {0}": "Импортировано пресетов: {0}",
   "{0} is not in {1}. Choose the shader its presets are for.": "{0} нет в {1}. Выберите шейдер для этих пресетов.",
   "Import saved keywords…": "Импортировать сохранённые ключевые слова…",
-  "Export…": "Экспортировать…"
+  "Export…": "Экспортировать…",
+  "What Unity's compiler said": "Сообщения компилятора Unity",
+  "Unity compiles a variant when it is first drawn, and names only the first ones with an error: others can have it too. The numbers and the combinations here are those of the extension's own check.": "Unity компилирует вариант, когда он рисуется впервые, и называет только первые варианты с ошибкой: она может быть и в других. Числа и сочетания здесь относятся к собственной проверке расширения.",
+  "Show the combination": "Показать сочетание"
 }

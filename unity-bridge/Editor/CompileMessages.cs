@@ -18,6 +18,7 @@ namespace Clerin.ShaderIntelliSense
     {
         const int Limit = 1000;
         const int LoadLimit = 100;
+        const int VariantLimit = 20;
 
         [Serializable]
         class Messages : Content
@@ -33,8 +34,8 @@ namespace Clerin.ShaderIntelliSense
             public string shader, file;
             public int line;
             public string severity, message;
-            /// <summary>The pass, the stage and the keywords of the first variant with the message.</summary>
-            public string details;
+            /// <summary>The pass, the stage and the keywords of the variants with the message, of the first ones.</summary>
+            public string[] variants;
             public string[] platforms;
         }
 
@@ -45,7 +46,7 @@ namespace Clerin.ShaderIntelliSense
             public string file, sha256;
         }
 
-        static int changes;
+        int reports;
         /// <summary>By shader asset. A shader that was unloaded keeps its messages until it is imported again.</summary>
         static readonly Dictionary<string, Message[]> Known = new();
         static readonly List<Object> Reported = new();
@@ -55,7 +56,7 @@ namespace Clerin.ShaderIntelliSense
         {
             Application.logMessageReceived += (text, _, _) =>
             {
-                if (text.StartsWith("Shader error in", StringComparison.Ordinal) || text.StartsWith("Shader warning in", StringComparison.Ordinal)) changes++;
+                if (text.StartsWith("Shader error in", StringComparison.Ordinal) || text.StartsWith("Shader warning in", StringComparison.Ordinal)) reports++;
             };
         }
 
@@ -67,13 +68,12 @@ namespace Clerin.ShaderIntelliSense
                 foreach (var file in changed) Known.Remove(file);
                 CompiledFiles.Imported(changed);
                 Imported.UnionWith(imported);
-                changes++;
             }
         }
 
         protected override int Stamp()
         {
-            var stamp = changes;
+            var stamp = HashCode.Combine(ImportCount, reports);
             foreach (var shader in Reported) stamp = stamp * 31 + (shader ? Count(shader) : 0);
             return stamp;
         }
@@ -135,7 +135,7 @@ namespace Clerin.ShaderIntelliSense
                 line = same.Key.line,
                 severity = same.Key.severity.ToString(),
                 message = same.Key.message,
-                details = same.First().messageDetails.Split('\n')[0],
+                variants = same.Select(message => message.messageDetails.Split('\n')[0]).Where(details => details != "").Distinct().Take(VariantLimit).ToArray(),
                 platforms = same.Select(message => message.platform.ToString()).Where(platform => !int.TryParse(platform, out _)).Distinct().ToArray(),
             }).ToArray();
         }

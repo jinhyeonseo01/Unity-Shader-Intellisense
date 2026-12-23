@@ -501,10 +501,17 @@ export type VariantPass = {
   /** Combinations the limit left out. */
   skipped: number;
   combinations: VariantCombination[];
+  /** What Unity's compiler said of the pass. It is no part of what the check did, and none is no word of Unity that the pass compiles. */
+  unity: UnityVariantMessage[];
 };
+
+/** `combination`: the first checked one that gives the stage these keywords, as a place in the pass's `combinations`; null for none. */
+export type UnityVariant = { stage: string; keywords: string[]; combination: number | null };
 
 /** Positions are zero-based, as in LSP. */
 export type VariantProblem = { fileId: string; uri: string | null; line: number; character: number; severity: "error" | "warning" | "info"; code: string; message: string };
+
+export type UnityVariantMessage = Omit<VariantProblem, "code"> & { platforms: string[]; variants: UnityVariant[] };
 
 /** Request: what the last check of a file found, or null. It starts no check. */
 export const VARIANT_REPORT_REQUEST = "unityShader/variantReport";

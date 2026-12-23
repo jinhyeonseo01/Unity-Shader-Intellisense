@@ -155,7 +155,8 @@ const preview = new PreviewStore(process.platform, (reach, dropped) => {
 const unity = new UnityBridge(process.platform, {
   changed: (projectRoot, files) => {
     void currentAnalyses().then((built) => {
-      if (files.includes("compile-messages")) placeUnityMessages(built, projectRoot);
+      const scope = built.indexScope(projectRoot);
+      if (scope && files.includes("compile-messages")) void unityMessages.update(scope);
       const following = built.selectionChanged(projectRoot);
       if (files.includes("editor") && built.editorChanged(projectRoot)) preview.unityChanged(projectRoot, null);
       else for (const shader of following) preview.unityChanged(projectRoot, shader);
@@ -165,8 +166,11 @@ const unity = new UnityBridge(process.platform, {
     if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
   },
 });
-const unityMessages = new UnityMessages(process.platform, {
-  changed: (uris) => void views?.foundElsewhere(uris),
+const unityMessages = new UnityMessages(process.platform, (projectRoot) => unity.compileMessages(projectRoot), {
+  changed: (uris) => {
+    void views?.foundElsewhere(uris);
+    variantChecks.unityChanged();
+  },
   log: (line) => connection.console.info(line),
 });
 // Made at initialization, when the client's capabilities are known.
@@ -184,6 +188,7 @@ const variantChecks = new VariantChecks(currentAnalyses, {
   error: (message) => connection.console.error(message),
 }, {
   delayMs: VARIANT_DELAY_MS,
+  unity: (projectRoot) => unityMessages.compiled(projectRoot),
   setting: async (uri) => variantSetting(capabilities.workspace?.configuration
     ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.variants" }) : undefined),
 });
@@ -278,7 +283,7 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
       if (analyses === building) {
         built.startIndexing();
-        for (const { root } of list) placeUnityMessages(built, root);
+        void unityMessages.follow(built.indexScopes());
       } else built.dispose();
       return built;
     });
@@ -290,19 +295,9 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
   return analyses;
 }
 
-function placeUnityMessages(built: ProjectAnalyses, root: string): void {
-  void unityMessages.update(root, built.indexScope(root)?.files, unity.compileMessages(root));
-}
-
-/** A file changed on disk, which can be the one a message of Unity is about. */
-function placeUnityMessagesOf(uri: string): void {
-  void analyses?.then((built) => {
-    for (const { root, files } of built.indexScopes()) {
-      const told = unity.compileMessages(root);
-      const fileId = told && files.fileIdOf(fileURLToPath(uri));
-      if (fileId && unityMessages.concerns(told, fileId)) placeUnityMessages(built, root);
-    }
-  }, () => undefined);
+/** A shader file changed on disk. */
+function compiledFileChanged(uri: string): void {
+  void analyses?.then((built) => unityMessages.fileChanged(built.indexScopes(), fileURLToPath(uri)), () => undefined);
 }
 
 function startBackgroundIndex(): void {
@@ -483,7 +478,7 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
   // Open documents too: a file can be deleted while the editor shows it.
   if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
-  for (const { uri } of changes) if (isSourceFile(uri)) placeUnityMessagesOf(uri);
+  for (const { uri } of changes) if (isSourceFile(uri)) compiledFileChanged(uri);
   if (sources.length) whenAnalyzed((built) => {
     sources.forEach((change) => built.fileChanged(change.uri));
     // A material or its .meta can turn on other keywords.
@@ -536,7 +531,7 @@ documents.onDidSave(({ document }) => {
   if (!isSourceFile(document.uri)) return;
   variantChecks.saved(document.uri);
   // Not every client watches files.
-  if (!watchesFiles()) placeUnityMessagesOf(document.uri);
+  if (!watchesFiles()) compiledFileChanged(document.uri);
 });
 
 connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {

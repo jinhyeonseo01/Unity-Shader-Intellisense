@@ -334,5 +334,8 @@
   "Presets imported: {0}": "가져온 프리셋: {0}개",
   "{0} is not in {1}. Choose the shader its presets are for.": "{0}이(가) {1}에 없습니다. 이 프리셋을 쓸 셰이더를 고르세요.",
   "Import saved keywords…": "저장한 키워드 가져오기…",
-  "Export…": "내보내기…"
+  "Export…": "내보내기…",
+  "What Unity's compiler said": "Unity 컴파일러가 알려 준 내용",
+  "Unity compiles a variant when it is first drawn, and names only the first ones with an error: others can have it too. The numbers and the combinations here are those of the extension's own check.": "Unity는 변형을 처음 그릴 때 컴파일하고, 오류가 난 첫 변형만 알려 줍니다. 다른 변형에도 같은 오류가 있을 수 있습니다. 여기의 수와 조합은 확장 프로그램이 직접 검사한 것입니다.",
+  "Show the combination": "조합 보기"
 }

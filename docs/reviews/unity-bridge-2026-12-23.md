@@ -36,7 +36,7 @@ Renderer의 Feature는 `AssetDatabase.TryGetGUIDAndLocalFileIdentifier`가 주�
 - 메시지의 파일과 줄은 include 안의 오류에서도 맞다. ShaderLab 오류는 파일이 비어 있고, 셰이더 자신을 뜻한다.
 - 헤더를 고치고 다시 가져오면 그 헤더를 include하는 셰이더의 메시지가 사라진다.
 - `ShaderUtil.GetShaderMessageCount`는 0.0002ms다. 오류가 있던 셰이더를 주기적으로 물어도 된다.
-- 메시지의 상세 글 첫 줄에 SubShader, Pass, 스테이지, 키워드가 있다.
+- 메시지의 상세 글 첫 줄에 SubShader, Pass, 스테이지, 키워드가 있다(`Compiling Subshader: 1, Pass: Lit pass, Fragment program with _A _B`). 번호는 쓰이지 않는 SubShader도 센다. 이름 없는 Pass는 `<Unnamed Pass 0>`, 키워드가 없으면 `<no keywords>`다. 키워드는 그 스테이지의 pragma에 있는 것만 적는다. 같은 헤더 줄의 같은 오류는 먼저 컴파일한 변형 하나의 것만 있을 때가 많고, 그 스테이지는 실행마다 다르다. 캐시에 있는 변형은 메시지를 다시 만들지 않는다. 그래서 적힌 변형은 오류가 난 변형의 전부가 아니다.
 - 패키지 안의 파일은 에셋 경로가 아니라 디스크 경로로 온다. 경로에 빈칸이 있으면 마지막 빈칸 뒤만 남고, ASCII가 아닌 글자는 깨지거나 빠진다.
 - 메시지는 메모리에 있는 셰이더에만 있다. 컴퓨트 셰이더는 가져온 직후 새 장면을 열면 컴파일되기 전에 내려간다.
 

@@ -11,7 +11,9 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { BRIDGE_PACKAGE, UnityBridge } from "../../libs/language-server/src/project/unity-bridge.ts";
 import { readProjectRendering, readQualityLevel } from "../../libs/language-server/src/project/rendering-settings.ts";
-import { createProject, unityExecutable, UnitySession, until } from "./unity-session.mjs";
+import { readPackages } from "../../libs/language-server/src/project/unity-packages.ts";
+import { messagesOfPass } from "../../libs/language-server/src/unity-messages.ts";
+import { createProject, repoRoot, unityExecutable, UnitySession, until } from "./unity-session.mjs";
 
 const unity = unityExecutable();
 const { project, temporary } = createProject("BridgeSteps.cs");
@@ -130,8 +132,14 @@ async function checkCompileMessages() {
   check("an error of a compute shader is told", await until(() => at("K.compute")[0]?.line, 30_000), 6);
   await session.step("Draw", "Assets/Broken 폴더/H.shader");
   const inHeader = await until(() => at("Bad.hlsl").find(({ message }) => message.includes("missingInHeader")));
-  check("an error in a header is told with its shader", inHeader && [inHeader.shader, inHeader.line, inHeader.severity, /Pass/.test(inHeader.details), inHeader.platforms.length > 0],
-    ["Assets/Broken 폴더/H.shader", 3, "Error", true, true]);
+  check("an error in a header is told with its shader", inHeader && [inHeader.shader, inHeader.line, inHeader.severity, inHeader.platforms.length > 0],
+    ["Assets/Broken 폴더/H.shader", 3, "Error", true]);
+  const variants = (await session.step("VariantsWith", "Assets/Broken 폴더/H.shader|missingInHeader")).split("\n");
+  check("an error tells the variants that have it", inHeader?.variants, variants);
+  // The report of a variant check reads this text of Unity, which starts with either stage.
+  const pass = { shader: "Assets/Broken 폴더/H.shader", id: { subShader: 0, pass: 0 }, name: null, groups: [], combinations: [{ keywords: [] }] };
+  check("the variants name the pass", messagesOfPass(pass, [{ uri: "", range: { start: {} }, message: inHeader }]).flatMap((message) => message.variants.map(({ keywords, combination }) => [keywords, combination])),
+    variants.map(() => [[], 0]));
   check("an error comes once", at("Bad.hlsl").filter(({ message }) => message === inHeader?.message).length, 1);
   check("the compiled text is told", told().sources.find(({ file }) => file === "Assets/Broken 폴더/Bad.hlsl")?.sha256, createHash("sha256").update(broken).digest("hex"));
   await session.step("Draw", "Assets/Broken 폴더/P.shader");
@@ -245,12 +253,16 @@ async function checkSession() {
   const cost = Number(await session.step("IdleCost"));
   check(`looking for changes costs under a millisecond (${cost} µs)`, cost < 1_000, true);
 
-  const loaded = path.join(project, "Driver", "loaded.txt");
-  const before = fs.readFileSync(loaded, "utf8");
+  const loadedAfter = async (step, argument) => {
+    const loaded = path.join(project, "Driver", "loaded.txt");
+    const before = fs.readFileSync(loaded, "utf8");
+    await session.step(step, argument);
+    const again = await until(() => fs.readFileSync(loaded, "utf8") !== before, 120_000);
+    await session.step("Ready");
+    return again;
+  };
   states.length = 0;
-  await session.step("Recompile");
-  check("the scripts are loaded again", await until(() => fs.readFileSync(loaded, "utf8") !== before, 120_000), true);
-  await session.step("Ready");
+  check("the scripts are loaded again", await loadedAfter("Recompile"), true);
   check("the session goes on while scripts are compiled", [bridge.editor(project)?.session, states], [id, []]);
 
   await session.step("SetSendState", "off");
@@ -263,4 +275,13 @@ async function checkSession() {
   session = new UnitySession(unity, project);
   await session.step("Ready");
   check("the next start is another session", [await until(connected), bridge.editor(project)?.session === id], [true, false]);
+
+  // Its files stay, with the process of the editor still running.
+  const follow = () => bridge.follow([{ root: project, packages: readPackages(project, null, process.platform) }]);
+  const removed = await loadedAfter("RemovePackage", BRIDGE_PACKAGE);
+  await follow();
+  check("removing the package ends the connection", [removed, bridge.state(project), bridge.environment(project)], [true, "absent", null]);
+  const added = await loadedAfter("AddPackage", `file:${path.join(repoRoot, "unity-bridge").replaceAll("\\", "/")}`);
+  await follow();
+  check("installing it again connects", [added, await until(connected)], [true, true]);
 }

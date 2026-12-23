@@ -35,6 +35,14 @@ namespace Clerin.ShaderIntelliSense
             path = $"{Folder}/{name}.json";
         }
 
+        /// <summary>Differs after each import, which can change, add or remove any asset.</summary>
+        protected static int ImportCount { get; private set; }
+
+        class Imports : AssetPostprocessor
+        {
+            static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom) => ImportCount++;
+        }
+
         /// <summary>Differs when the content can differ. Asked at every update, so it must cost nothing.</summary>
         protected abstract int Stamp();
         protected abstract Content Read();
@@ -55,7 +63,17 @@ namespace Clerin.ShaderIntelliSense
             if (!pending) return false;
             // Read before: a content that cannot be read is not tried again until something changes.
             pending = false;
-            var content = Read();
+            Content content;
+            try
+            {
+                content = Read();
+            }
+            catch
+            {
+                // The server takes what a file says for true: without it, it reads the project's own files.
+                Remove();
+                throw;
+            }
             content.format = Format;
             content.session = session;
             var text = JsonUtility.ToJson(content);
@@ -77,8 +95,14 @@ namespace Clerin.ShaderIntelliSense
 
         public void Delete()
         {
-            File.Delete(path);
+            Remove();
             pending = true;
+        }
+
+        void Remove()
+        {
+            // Deleting a file of a folder that is not there fails.
+            if (File.Exists(path)) File.Delete(path);
             written = null;
         }
 
