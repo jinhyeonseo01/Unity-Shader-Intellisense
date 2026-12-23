@@ -75,13 +75,13 @@ export function skippedIncludes(unit: UnitServices, { file, gates }: ReachableFi
     .map(({ literal, line }) => ({ literal, gates: [...gates, ...conditionsAround(branchAt(file, line), file)] }));
 }
 
-/** A #define: where its name is, the branch it is in and the names in its body. */
-type MacroSource = { start: number; end: number; branch: Branch | null; body: string[] };
+/** A #define: where its name is, the branch it is in, what it stands for and the names in that. */
+type MacroSource = { start: number; end: number; branch: Branch | null; parameters: boolean; value: string; body: string[] };
 
 const macroCache = new WeakMap<SourceFile, Map<string, MacroSource[]>>();
 
 /** Every #define of the file, by name. */
-function macroSources(file: SourceFile): Map<string, MacroSource[]> {
+export function macroSources(file: SourceFile): Map<string, MacroSource[]> {
   const cached = macroCache.get(file);
   if (cached) return cached;
   const sources = new Map<string, MacroSource[]>();
@@ -92,13 +92,21 @@ function macroSources(file: SourceFile): Map<string, MacroSource[]> {
     while (i + 1 < tokens.length && !tokens[i + 1].atLineStart) i++;
     const [, directive, name, ...body] = tokens.slice(start, i + 1);
     if (directive?.text !== "define" || !name) continue;
+    const parameters = body[0]?.text === "(" && body[0].start === name.end;
     sources.set(name.text, [...sources.get(name.text) ?? [], {
-      start: name.start, end: tokens[i].end, branch: branchAt(file, file.lineOf(name.start)),
+      start: name.start, end: tokens[i].end, branch: branchAt(file, file.lineOf(name.start)), parameters,
+      value: body.length ? file.text.slice(body[0].start, tokens[i].end) : "",
       body: body.filter(({ kind }) => kind === "identifier").map(({ text }) => text),
     }]);
   }
   macroCache.set(file, sources);
   return sources;
+}
+
+/** Whether the #define only stands in for one that came before: an `#ifndef` of its own name is around it. */
+export function definesUnlessDefined({ branch }: Pick<MacroSource, "branch">, name: string): boolean {
+  if (branch?.tests.length !== 1 || branch.names.filter((tested) => tested !== "defined").join() !== name) return false;
+  return /^#\s*(?:ifndef\s|if\s*!\s*defined\b)/.test(branch.tests[0]);
 }
 
 /** The branches around and including this one, without an `#ifndef` that only keeps the file, or `name`, from being defined twice. */

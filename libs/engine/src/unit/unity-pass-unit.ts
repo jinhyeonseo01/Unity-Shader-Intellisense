@@ -126,6 +126,16 @@ export const UNITY_SETTING_DEFAULTS = MEASURED.settingDefaults as Required<Unity
 //   @platform:<id>            compile platform (UNITY_PLATFORM_IDS)
 //   @setting:<name>=<value>   a UnitySettings field
 //   KEYWORD@<pass kind>       the keyword only in passes of that kind
+//   @define:<name>=<value>    a macro in front of the program, its value URI-encoded
+/** A macro the code sees as if a #define stood in front of the program. */
+export const defineToken = (name: string, value: string) => `@define:${name}=${encodeURIComponent(value)}`;
+export const isDefineToken = (token: string) => token.startsWith("@define:");
+/** The tokens with macros given other values, or with null none. */
+export function withDefines(tokens: readonly string[], values: Readonly<Record<string, string | null>>): string[] {
+  const names = Object.keys(values);
+  return [...tokens.filter((token) => !names.some((name) => token.startsWith(defineToken(name, "")))),
+    ...names.flatMap((name) => (values[name] === null ? [] : [defineToken(name, values[name])]))];
+}
 export type UnityPassKind = "forward" | "gbuffer" | "depth-normals" | "other";
 const SETTING_VALUES: Readonly<Record<keyof UnitySettings, readonly string[]>> = {
   colorSpace: ["linear", "gamma"],
@@ -166,10 +176,11 @@ function unityPassKindOf(passName: string | null): UnityPassKind {
 export function splitProfileKeywords(
   tokens: readonly string[],
   passName: string | null,
-): { platform?: UnityPlatformId; settings: UnitySettings; keywords: string[] } {
+): { platform?: UnityPlatformId; settings: UnitySettings; keywords: string[]; defines: Record<string, string> } {
   const kind = unityPassKindOf(passName);
   const settings: Record<string, string> = {};
   const keywords: string[] = [];
+  const defines: Record<string, string> = {};
   let platform: UnityPlatformId | undefined;
   for (const token of tokens) {
     if (token.startsWith("@platform:")) {
@@ -177,6 +188,9 @@ export function splitProfileKeywords(
     } else if (token.startsWith("@setting:")) {
       const [name, value] = token.slice("@setting:".length).split("=");
       if (SETTING_VALUES[name as keyof UnitySettings]?.includes(value)) settings[name] = value;
+    } else if (isDefineToken(token)) {
+      const [name, value] = token.slice("@define:".length).split("=");
+      defines[name] = decodeURIComponent(value);
     } else if (token.includes("@")) {
       const [keyword, tokenKind] = token.split("@");
       if (tokenKind === kind) keywords.push(keyword);
@@ -184,7 +198,7 @@ export function splitProfileKeywords(
       keywords.push(token);
     }
   }
-  return { platform, settings: settings as UnitySettings, keywords: [...new Set(keywords)] };
+  return { platform, settings: settings as UnitySettings, keywords: [...new Set(keywords)], defines };
 }
 
 // Built-in defines a profile may still switch on by name: the setting defines
@@ -216,6 +230,15 @@ export const UNITY_SHORTCUT_PRAGMA_KEYWORDS: Readonly<Record<string, readonly st
 export const SHADER_TARGET_KEYWORDS: readonly string[] = Object.keys(MEASURED.keywordTargetMinimum);
 export const SHADER_TARGET_DEFINES: ReadonlySet<string> = new Set(["SHADER_TARGET",
   ...Object.values(MEASURED.platforms).flatMap(({ targets }) => Object.values(targets).flatMap((defines) => Object.keys(defines ?? {})))]);
+
+const MEASURED_DEFINES: ReadonlySet<string> = new Set([
+  ...Object.values(MEASURED.platforms).flatMap(({ base, targets, pragmas, builtinConstants }) => [
+    ...Object.keys(base), ...builtinConstants, ...[...Object.values(targets), ...Object.values(pragmas)].flatMap((defines) => Object.keys(defines ?? {}))]),
+  ...Object.values(MEASURED.stageDefines).flat(), ...UNITY_SETTING_DEFINES, "SHADER_TARGET", "UNITY_VERSION",
+]);
+/** Whether the platform, the stage, the target or a setting decides the macro, so that no code or keyword does. */
+export const isUnityDefine = (name: string): boolean =>
+  MEASURED_DEFINES.has(name) || /^(?:__|SHADER_API_|SHADER_STAGE_|UNITY_COMPILER_|UNITY_PLATFORM_)|_KEYWORD_DECLARED$/.test(name);
 
 const KEYWORD_DECLARED_VALUE = MEASURED.keywordDeclaredValue ?? "1";
 /** That of a dynamic_branch keyword: KEYWORD_TYPE_FLAG_RUNTIME_BRANCHING. */
@@ -283,7 +306,7 @@ export type PassUnitInput = {
   keywords: string[];
   settings?: UnitySettings;
   editorVersion?: string;
-  extraDefines?: Record<string, string>; // extra macros on top of the platform (tests, experiments)
+  extraDefines?: Record<string, string>; // extra macros on top of the platform
   resolveInclude: (literal: string, fromFileId: string, angled: boolean) => string | null;
   loadFile: (fileId: string) => SourceFile | null;
 };
@@ -317,18 +340,19 @@ export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLAT
 
 /** Inputs for an ordinary standalone source in either a snapshot or an editor. */
 export function standaloneInput({
-  file, platform, settings, editorVersion, keywords = [], ...hooks
+  file, platform, settings, editorVersion, keywords = [], defines, ...hooks
 }: Omit<PreprocessInput, "segments" | "predefined"> & {
   file: SourceFile;
   platform?: UnityPlatformId;
   settings?: UnitySettings;
   editorVersion?: string;
   keywords?: readonly string[];
+  defines?: Readonly<Record<string, string>>;
 }): PreprocessInput {
   return {
     ...hooks,
     segments: standaloneSegments(file),
-    predefined: { ...standaloneDefines(platform, settings, editorVersion), ...Object.fromEntries(keywords.map((k) => [k, "1"])) },
+    predefined: { ...standaloneDefines(platform, settings, editorVersion), ...Object.fromEntries(keywords.map((k) => [k, "1"])), ...defines },
   };
 }
 

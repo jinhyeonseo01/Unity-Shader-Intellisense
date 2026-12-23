@@ -6,6 +6,7 @@ import {
   keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
+import { offeredValues, passText, unsetText, valueText } from "./conditions";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
 import {
@@ -38,6 +39,8 @@ export type Panel = {
 /** What the advanced list sends for a choice that is no keyword. */
 export const AUTOMATIC = "@auto";
 export const OFF = "@off";
+/** What the list of a condition's name sends to have a value typed. */
+export const ENTER = "@enter";
 
 export const PANEL_STYLE = `
 body { padding: 0; }
@@ -107,6 +110,8 @@ h3 span { margin-left: auto; font-weight: 400; }
 .kw.changed > i { background: var(--mine); }
 .kw small { display: block; overflow-wrap: anywhere; }
 .kw select { max-width: 116px; }
+.kw .value { max-width: 116px; font-family: var(--vscode-editor-font-family); }
+.about-conditions { padding: 0 12px 6px; }
 .name { padding: 2px 0; font-family: var(--vscode-editor-font-family); font-size: 0.94em; text-align: left; overflow-wrap: anywhere; color: var(--dim); background: none; border: 0; }
 .on .name { color: var(--vscode-foreground); }
 button.name:hover { background: none; text-decoration: underline; }
@@ -228,7 +233,7 @@ export function panelHtml(panel: Panel): string {
   const { material } = context;
   return [
     `<header class="head">${aboutHtml(shader, panel.dims)}<div class="tabs" role="tablist">`,
-    tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0),
+    tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0 || context.conditions.some(({ given }) => given !== null)),
     tab("environment", l10n.t("Environment"), context.environment.length ? l10n.t("{0}, changed", qualityText(context)) : qualityText(context), context.environment.length > 0),
     tab("material", l10n.t("Material"), !material ? l10n.t("None") : material.follow === "applied" ? l10n.t("{0}, selected in Unity", materialName(material)) : materialName(material)),
     "</div></header>",
@@ -270,6 +275,32 @@ function commonStart(names: string[]): string {
   return start.replace(/_/g, "") ? start : "";
 }
 
+/** The names the file's own conditions test, which no pass has as a keyword. Those the code defines have no control: its #define decides. */
+function conditionsHtml({ file, conditions }: ShaderContext, live: boolean): string {
+  if (!conditions.length) return "";
+  const settable = conditions.filter(({ defined }) => !defined);
+  const defined = conditions.filter((condition) => condition.defined);
+  const given = conditions.filter((condition) => condition.given !== null).length;
+  const rows = settable.map((condition) => {
+    const { name, toggle, given: value, passes } = condition;
+    const key = `define:${name}`;
+    const control = toggle && (value === null || value === "1") && condition.fallback === null ? switchHtml(key, name, value !== null, !live)
+      : `<select data-key="${h(key)}" aria-label="${h(name)}"${attribute("disabled", !live)}>${options([["", unsetText(condition)],
+        ...offeredValues(condition).map((each) => [`=${each}`, valueText(each)] as const), [ENTER, l10n.t("Enter a value…")]], value === null ? "" : `=${value}`)}</select>`;
+    const from = value !== null || !live ? "" : passes.slice(0, 2).map((pass, at) =>
+      `<small>${link("definingPass", l10n.t("Defined in {0}", passText(pass, file)), { key: `${at} ${name}`, title: l10n.t("Show the file in that pass") })}</small>`).join("");
+    const title = condition.ranges.length ? "" : l10n.t("The file no longer tests this name.");
+    return rowHtml([name], { on: value !== null, changed: value !== null }, nameHtml(name, undefined, title) + from, control);
+  });
+  const fixed = defined.map(({ name, defined: by }) => rowHtml([name], { on: true, changed: false },
+    by!.uri ? `<button class="name" data-action="definition" data-key="${h(`define:${name}`)}" title="${h(`#define ${name} ${by!.value}\n${by!.fileId}:${by!.line + 1}`)}">${breakable(name)}</button>` : nameHtml(name, undefined, ""),
+    `<small class="value">${h(valueText(by!.value))}</small>`));
+  return `<div data-section><h3>${h(l10n.t("Conditions in this file"))}<span data-count>${conditions.length}</span></h3>
+<p class="note about-conditions">${h(l10n.t("Preview only: a value counts while this file is shown, not in other files or in the checks on save."))}${
+  given && live ? ` ${link("resetConditions", l10n.t("Undo changes ({0})", given), { mine: true })}` : ""}</p>${rows.join("")}${
+  fixed.length ? `<details data-key="defined-conditions"${attribute("open", !rows.length)}><summary>${h(l10n.t("Defined by the code ({0})", fixed.length))}</summary>${fixed.join("")}</details>` : ""}</div>`;
+}
+
 function keywordsHtml({ catalog, advanced }: Panel, context: ShaderContext, live: boolean): string {
   const { keywords, selections, material } = context;
   const locked = !live || previewedShader(context) === null;
@@ -283,6 +314,7 @@ ${selections.length && live ? link("resetKeywords", l10n.t("Undo changes ({0})",
   const none = `<p class="note" data-none hidden>${h(keywords.length || advanced ? l10n.t("No keyword matches.") : l10n.t("This pass declares no keywords."))}</p>`;
   const noOwner = previewedShader(context) === null ? `<p class="note">${h(l10n.t("No .shader hosts this file, so it has no material or keywords to preview."))}</p>` : "";
   const declared = new Set(keywords.flatMap(keywordsOf));
+  const conditions = conditionsHtml(context, live);
 
   if (advanced && catalog) {
     const known = new Set(catalog.sections.flatMap(({ names }) => names));
@@ -292,11 +324,11 @@ ${selections.length && live ? link("resetKeywords", l10n.t("Undo changes ({0})",
     const choices = choicesOf([...own, ...known], keywords, [...catalog.choices, ...selections.map((selection) => selection.options)]);
     const rows = (names: readonly string[]) => names.flatMap((name) => choices.filter((choice) => choice.names[0] === name))
       .map((choice) => choiceRow(choice, selections, catalog.undeclared, locked));
-    return [head, noOwner, section(l10n.t("Only in this shader"), rows(own)), ...catalog.sections.map(({ id, names }) => section(keywordSection(id), rows(names))), none].join("");
+    return [head, noOwner, conditions, section(l10n.t("Only in this shader"), rows(own)), ...catalog.sections.map(({ id, names }) => section(keywordSection(id), rows(names))), none].join("");
   }
   const owners: [KeywordOwner, string][] = [["environment", l10n.t("Rendering environment")], ["material", l10n.t("Material")], ["scene", l10n.t("Object and scene")]];
   const others = selections.filter((selection) => !selection.options.some((option) => declared.has(option)));
-  return [head, noOwner,
+  return [head, noOwner, conditions,
     ...owners.map(([owner, title]) => section(title, keywords.filter((group) => group.owner === owner).map((group) => groupRow(group, material, locked)), owner)),
     section(l10n.t("Not declared by this pass"), others.map((selection) => otherRow(selection, catalog, locked))), none].join("");
 }

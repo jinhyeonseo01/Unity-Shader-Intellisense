@@ -25,7 +25,7 @@ import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { message } from "../text/message";
 import { SourceFile } from "../text/source-file";
 import { PackageUnits, autoHostAmong, isWholeFileProgram, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
-import { passKey, shaderLineOwners, type PassId } from "../unit/unity-pass-unit";
+import { passKey, shaderLineOwners, splitProfileKeywords, withDefines, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
@@ -35,10 +35,11 @@ import { addUnitDiagnostics, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
 import {
-  branchAt, branchCondition, branchKeywords, conditionNameAt, conditionalBranches, definitionExcerpt, directiveOutline, hasBody, lineIsInactive, macroDefinitions,
+  branchAt, branchCondition, branchKeywords, conditionNameAt, conditionalBranches, definitionExcerpt, directiveOutline, hasBody, lineIsInactive, macroDefinitions, macroSources,
   skippedIncludes, undefinedNames, unitPassName, unitShader, withKeywords,
   type Branch, type MacroDefinition, type ReachableFile,
 } from "./cursor-profile";
+import { conditionNames, type ConditionName } from "./condition-names";
 import { directiveAt, directiveCompletions } from "./directive-completion";
 import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
 import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
@@ -48,6 +49,7 @@ import { entryFunctionAt, projectRenameSelection, propertyRenameSelection, renam
 import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
 import { hlslFolds } from "./source-structure";
 
+export type { ConditionName } from "./condition-names";
 export type { ReferenceTarget } from "../services/services";
 
 /** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
@@ -76,10 +78,16 @@ export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 export type UnitFiles = { files: string[]; candidates: string[]; unresolved: string[]; injected: [string, string][] };
 export type KeywordContextGroup = Pick<KeywordGroup, "kind" | "directive" | "options" | "fileId" | "line">;
 export type KeywordContext = { keywords: string[]; sourceFileIds: string[]; groups: KeywordContextGroup[] };
+/** A name of the file's conditions with the place of the #define that decides it, if one does. */
+export type FileCondition = Omit<ConditionName, "defined"> & { defined: { value: string; location: FileLocation } | null };
 /** One unit's keyword groups, those the asked file declares in the unit's lines, and the names there. */
-export type UnitKeywords = { passName: string | null; groups: KeywordGroup[]; declared: KeywordGroup[]; names: KeywordName[] };
-/** `line`: of its directive. `keywords`: what the pass can turn on to compile it; null when no such keywords were found. */
-export type SkippedBranch = { line: number; condition: string; keywords: string[] | null };
+export type UnitKeywords = { passName: string | null; groups: KeywordGroup[]; declared: KeywordGroup[]; names: KeywordName[]; conditions: FileCondition[] };
+/**
+ * `line`: of its directive. `keywords`: what the pass can turn on to compile
+ * it; null when no such keywords were found. `defines`: then the values of
+ * other names that do, null for one that has to go.
+ */
+export type SkippedBranch = { line: number; condition: string; keywords: string[] | null; defines?: Record<string, string | null> };
 export type HostChoice = PassId & { label: string };
 /** The host passes a file can be analyzed in, the one the index rule picks and the one in use. */
 export type AnalysisHostAnswer = { indexShader: string; shader: string; choices: HostChoice[]; auto: PassId | null; active: PassId | null };
@@ -100,6 +108,8 @@ export type LanguageServiceHost = ProjectHost & {
   ready(): Promise<void>;
 };
 
+// Each preprocesses the pass once.
+const MAX_DEFINE_TRIALS = 16;
 // What the skipped includes of a pass lead to, read to find a macro's #define.
 const MAX_SKIPPED_FILES = 64;
 
@@ -429,14 +439,7 @@ export class LanguageService {
 
   /** Few of the unit's keywords that compile the branch, found by trying them; null when none did (`branchKeywords`). */
   private async keywordsFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<string[] | null> {
-    const { pass, result } = unit.unit;
-    const root = pass ? [...result.files.keys()].find((id) => isShaderFile(id)) ?? file.fileId : file.fileId;
-    const selected = normalized(profile.keywords);
-    const key = `${file.fileId}|${root}|${pass ? passKey(pass) : ""}`;
-    const basis = `${selected.join(" ")}\n${directiveOutline(file)}`;
-    let trials = this.trials.get(key);
-    if (trials?.basis !== basis) this.trials.set(key, trials = { basis, compiled: new Map() });
-    const at = conditionalBranches(file).indexOf(branch);
+    const compiles = this.trial(branch, unit, file, profile, current);
     const outer = async () => {
       const { parent } = branch;
       return parent && lineIsInactive(unit, file.fileId, parent.line + 1) ? this.keywordsFor(parent, unit, file, profile, current) : null;
@@ -445,19 +448,47 @@ export class LanguageService {
     const files = undefinedNames(unit, branch, read).length ? await this.withSkippedFiles(unit, read, current) : read;
     if (!current()) return null;
     for await (const keywords of branchKeywords(unit, branch, files, profile.keywords, outer)) {
-      const tried = keywords.join(" ");
-      let compiled = trials.compiled.get(tried);
-      if (!compiled) {
-        const inactive = await this.packageUnits.inactiveLines(root, file, normalized(withKeywords(unit, selected, keywords)), pass ?? null, current);
-        if (!current()) return null;
-        // The unit does not read the file under these, or the text changed meanwhile.
-        if (!inactive) continue;
-        compiled = conditionalBranches(file).map(({ line }) => !inactive.some(({ startLine, endLine }) => line + 1 >= startLine && line + 1 <= endLine));
-        trials.compiled.set(tried, compiled);
-      }
-      if (compiled[at]) return keywords;
+      if (await compiles(keywords.join(" "), withKeywords(unit, normalized(profile.keywords), keywords))) return keywords;
+      if (!current()) return null;
     }
     return null;
+  }
+
+  /** One name of the branch's own tests with a value that compiles it, found by trying them. */
+  private async definesFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<Record<string, string | null> | null> {
+    const compiles = this.trial(branch, unit, file, profile, current);
+    const given = definesOf(profile);
+    const choices = conditionNames(unit, file, (line) => branch.testLines.includes(line), given).filter(({ defined }) => !defined)
+      .flatMap(({ name, values, given: value }) => [...values.filter((other) => other !== value), ...(value === null ? [] : [null])].map((other) => ({ [name]: other })));
+    for (const choice of choices.slice(0, MAX_DEFINE_TRIALS)) {
+      if (await compiles(JSON.stringify(choice), withDefines(profile.keywords, choice))) return choice;
+      if (!current()) return null;
+    }
+    return null;
+  }
+
+  /** Whether the branch is compiled under other keywords (`tried` names them), which one preprocessing answers for every branch of the file. */
+  private trial(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): (tried: string, keywords: readonly string[]) => Promise<boolean> {
+    const { pass, result } = unit.unit;
+    const root = pass ? [...result.files.keys()].find((id) => isShaderFile(id)) ?? file.fileId : file.fileId;
+    const selected = normalized(profile.keywords);
+    const key = `${file.fileId}|${root}|${pass ? passKey(pass) : ""}`;
+    const basis = `${selected.join(" ")}\n${directiveOutline(file)}`;
+    let trials = this.trials.get(key);
+    if (trials?.basis !== basis) this.trials.set(key, trials = { basis, compiled: new Map() });
+    const known = trials.compiled;
+    const at = conditionalBranches(file).indexOf(branch);
+    return async (tried, keywords) => {
+      let compiled = known.get(tried);
+      if (!compiled) {
+        const inactive = await this.packageUnits.inactiveLines(root, file, normalized(keywords), pass ?? null, current);
+        // The unit does not read the file under these, or the text changed meanwhile.
+        if (!current() || !inactive) return false;
+        compiled = conditionalBranches(file).map(({ line }) => !inactive.some(({ startLine, endLine }) => line + 1 >= startLine && line + 1 <= endLine));
+        known.set(tried, compiled);
+      }
+      return compiled[at];
+    };
   }
 
   /**
@@ -491,7 +522,9 @@ export class LanguageService {
   }
 
   private async skippedBranch(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<SkippedBranch> {
-    return { line: branch.line, condition: branchCondition(branch), keywords: await this.keywordsFor(branch, unit, file, profile, current) };
+    const keywords = await this.keywordsFor(branch, unit, file, profile, current);
+    const defines = keywords || !current() ? null : await this.definesFor(branch, unit, file, profile, current);
+    return { line: branch.line, condition: branchCondition(branch), keywords, ...(defines ? { defines } : {}) };
   }
 
   // ---- whole-file queries ----
@@ -706,8 +739,39 @@ export class LanguageService {
       const owned = unitLineFilter(pass, owners);
       const groups = parseKeywordGroups(unit.unit.result.pragmas);
       const names = keywordNames(file, new Set(groups.flatMap(({ options }) => options.filter((option) => option !== "_")))).filter(({ line }) => owned(line));
-      return [{ passName: unitPassName(unit), groups, declared: groups.filter((group) => group.fileId === fileId && owned(group.line)), names }];
+      return [{ passName: unitPassName(unit), groups, declared: groups.filter((group) => group.fileId === fileId && owned(group.line)), names,
+        conditions: this.conditionsIn(unit, file, owned, profile) }];
     });
+  }
+
+  /** The names that conditions of the file test and no keyword list has, for the unit that answers for the line, with its shared code. */
+  async conditionNames(fileId: string, line: number, profile: QueryProfile, current?: () => boolean): Promise<FileCondition[]> {
+    const unit = await this.unitAt(fileId, line, profile, current);
+    const file = unit?.unit.result.files.get(fileId);
+    if (!unit || !file) return [];
+    const pass = isShaderFile(fileId) ? unit.unit.pass ?? null : null;
+    return this.conditionsIn(unit, file, unitLineFilter(pass, pass && shaderLineOwners(parseShaderLab(file), pass)), profile);
+  }
+
+  private conditionsIn(unit: UnitServices, file: SourceFile, owned: (line: number) => boolean, profile: QueryProfile): FileCondition[] {
+    return conditionNames(unit, file, owned, definesOf(profile)).map(({ defined, ...condition }) => {
+      const location = defined && this.position(unit, defined.location);
+      return { ...condition, defined: location && { value: defined!.body.map(({ text, leadingSpace }, at) => (at && leadingSpace ? " " : "") + text).join(""), location } };
+    });
+  }
+
+  /** The passes of a .shader with the macros that their own lines define. */
+  async passDefines(shader: string): Promise<{ pass: PassId; names: string[] }[]> {
+    await this.host.ready();
+    const file = await this.analyzer.sourceFile(shader);
+    if (!file) return [];
+    return parseShaderLab(file).subShaders.flatMap((sub) => sub.passes.flatMap(({ index, program }) => (!program ? [] : [{
+      pass: { subShader: sub.index, pass: index },
+      names: [...macroSources(file)].filter(([, sources]) => sources.some(({ start }) => {
+        const line = file.lineOf(start);
+        return line >= program.startLine && line <= program.endLine;
+      })).map(([name]) => name),
+    }])));
   }
 
   /**
@@ -909,5 +973,7 @@ export class LanguageService {
 
 // The pass a .shader's shared code shows as: the host the profile names for the file itself.
 const viewOf = (fileId: string, profile: QueryProfile): PassId | null => (profile.host?.shader === fileId ? profile.host.pass : null);
+
+const definesOf = ({ keywords }: QueryProfile) => splitProfileKeywords(keywords, null).defines;
 
 const normalized = (keywords: readonly string[]) => [...new Set(keywords)].sort();

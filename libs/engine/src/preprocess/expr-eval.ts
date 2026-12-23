@@ -8,7 +8,7 @@ export type ExprToken = { kind: string; text: string };
 
 export type EvalResult = { ok: true; value: number } | { ok: false; error: Message };
 
-const BINARY_PRECEDENCE: Record<string, number> = {
+export const BINARY_PRECEDENCE: Record<string, number> = {
   "*": 10, "/": 10, "%": 10,
   "+": 9, "-": 9,
   "<<": 8, ">>": 8,

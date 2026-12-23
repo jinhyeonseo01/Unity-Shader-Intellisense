@@ -19,7 +19,7 @@ export type FoundMaterial = Pick<MaterialContext, "status" | "path" | "keywords"
 /** The shader and pass a header was entered from; no pass for a program without passes. */
 export type EnteredPass = { shader: string; pass: { subShader: number; pass: number } | null; name: string | null };
 
-/** What a change reaches: one shader (its headers with it), a header's or shader's pass, or a whole project; null for every project. */
+/** What a change reaches: one shader (its headers with it), a file's pass or values, or a whole project; null for every project. */
 export type PreviewReach = { projectRoot: string; file: string | null } | null;
 
 type Change = Exclude<PreviewChange, { kind: "resetAll" }>;
@@ -28,6 +28,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isName = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/^_+$/.test(value);
 const isFileId = (value: unknown): value is string => typeof value === "string" && /^(?:Assets|Packages)\/./.test(value);
 const isShaderId = (value: unknown): value is string => isFileId(value) && isShaderFile(value);
+/** What can stand after `#define NAME`: one line, not the start of another. */
+const isMacroValue = (value: unknown): value is string => typeof value === "string" && value.length <= 200 && value.trim() === value && !/[\p{C}\\]/u.test(value);
 const isEmpty = (value: object) => Object.keys(value).length === 0;
 
 function selectionOf(value: unknown): KeywordSelection | null {
@@ -131,9 +133,9 @@ export class PreviewStore {
   /** Take over a state the client kept, without what this server does not know. */
   restore(state: unknown): void {
     const projects = isRecord(state) && Array.isArray(state.projects) ? state.projects.filter(isRecord) : [];
-    for (const { root, environment, shaders, hosts } of projects) {
+    for (const { root, environment, shaders, hosts, defines } of projects) {
       if (typeof root !== "string") continue;
-      const kept: ProjectPreview = { root, shaders: {}, hosts: {}, environment: environmentOf(environment) };
+      const kept: ProjectPreview = { root, shaders: {}, hosts: {}, defines: {}, environment: environmentOf(environment) };
       for (const [shader, value] of Object.entries(isRecord(shaders) ? shaders : {})) {
         if (!isShaderId(shader) || !isRecord(value)) continue;
         let keywords: KeywordSelection[] = [];
@@ -149,6 +151,10 @@ export class PreviewStore {
         const host = hostOf(value);
         if (isFileId(file) && host) kept.hosts[file] = host;
       }
+      for (const [file, value] of Object.entries(isRecord(defines) ? defines : {})) {
+        const known = Object.entries(isRecord(value) ? value : {}).filter((entry): entry is [string, string] => isName(entry[0]) && isMacroValue(entry[1]));
+        if (isFileId(file) && known.length) kept.defines[file] = Object.fromEntries(known);
+      }
       this.put(root, kept);
     }
   }
@@ -158,7 +164,7 @@ export class PreviewStore {
   }
 
   project(root: string): ProjectPreview {
-    return this.projects.get(pathKey(root, this.platform)) ?? { root, shaders: {}, hosts: {} };
+    return this.projects.get(pathKey(root, this.platform)) ?? { root, shaders: {}, hosts: {}, defines: {} };
   }
 
   enteredPass(root: string, header: string): EnteredPass | undefined {
@@ -190,7 +196,7 @@ export class PreviewStore {
   apply(change: PreviewChange): boolean {
     if (change.kind === "resetAll") {
       for (const project of this.projects.values()) {
-        this.put(project.root, { ...project, environment: undefined,
+        this.put(project.root, { ...project, environment: undefined, defines: {},
           shaders: Object.fromEntries(Object.entries(project.shaders).flatMap(([shader, { material, follow }]) => {
             const kept = tidyShader({ material, follow });
             return kept ? [[shader, kept]] : [];
@@ -202,7 +208,7 @@ export class PreviewStore {
     const next = this.next(change);
     if (!next) return false;
     this.put(change.projectRoot, next);
-    this.commit({ projectRoot: change.projectRoot, file: change.kind === "host" ? change.file : change.shader }, []);
+    this.commit({ projectRoot: change.projectRoot, file: "file" in change ? change.file : change.shader }, []);
     return true;
   }
 
@@ -228,6 +234,12 @@ export class PreviewStore {
       if (!isFileId(change.file) || (change.host && !host)) return null;
       return { ...project, hosts: withEntry(project.hosts, change.file, host ?? undefined) };
     }
+    if (change.kind === "defines") {
+      const set = Object.entries(change.set);
+      if (!isFileId(change.file) || !set.length || !set.every(([name, value]) => isName(name) && (value === null || isMacroValue(value)))) return null;
+      const values = set.reduce((all, [name, value]) => withEntry(all, name, value ?? undefined), project.defines[change.file] ?? {});
+      return { ...project, defines: withEntry(project.defines, change.file, isEmpty(values) ? undefined : values) };
+    }
     const { shader } = change;
     if (shader !== null && !isShaderId(shader)) return null;
     const before: ShaderPreview = shader === null ? { environment: project.environment } : project.shaders[shader] ?? {};
@@ -237,7 +249,7 @@ export class PreviewStore {
       : { ...project, shaders: withEntry(project.shaders, shader, tidyShader(edited)) };
   }
 
-  private edited(before: ShaderPreview, change: Exclude<Change, { kind: "host" }>): ShaderPreview | null {
+  private edited(before: ShaderPreview, change: Exclude<Change, { kind: "host" | "defines" }>): ShaderPreview | null {
     switch (change.kind) {
       case "keywords": {
         const selections = change.selections.map(selectionOf);
@@ -274,7 +286,7 @@ export class PreviewStore {
   private put(root: string, project: ProjectPreview): void {
     const { environment, ...rest } = project;
     const tidy = { ...rest, ...(environment && !isEmpty(environment) ? { environment } : {}) };
-    if (isEmpty(tidy.shaders) && isEmpty(tidy.hosts) && !tidy.environment) this.projects.delete(pathKey(root, this.platform));
+    if (isEmpty(tidy.shaders) && isEmpty(tidy.hosts) && isEmpty(tidy.defines) && !tidy.environment) this.projects.delete(pathKey(root, this.platform));
     else this.projects.set(pathKey(root, this.platform), tidy);
   }
 
