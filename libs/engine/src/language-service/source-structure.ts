@@ -3,7 +3,7 @@ import type { FunctionDecl } from "../hlsl/ast";
 import { lex } from "../lexer/lexer";
 import type { Location } from "../preprocess/preprocessor";
 import type { UnitServices } from "../services/services";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 
 export function functionDeclarations(services: UnitServices): FunctionDecl[] {
@@ -25,7 +25,7 @@ export function hlslFolds(file: SourceFile, units: readonly UnitServices[]): Arr
   const add = (startLine: number, endLine: number) => {
     if (endLine > startLine) result.push({ startLine, endLine });
   };
-  const blocks = file.fileId.endsWith(".shader") ? parseShaderLab(file).programBlocks : [{ start: 0, end: file.text.length }];
+  const blocks = isShaderFile(file.fileId) ? parseShaderLab(file).programBlocks : [{ start: 0, end: file.text.length }];
   for (const { start, end } of blocks) {
     const tokens = lex(file, { start, end });
     const conditions: number[] = [];

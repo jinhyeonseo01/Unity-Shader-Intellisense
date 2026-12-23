@@ -21,6 +21,7 @@ Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine.
 | `docs/architecture/` | How the code works now (Korean). Start at `OVERVIEW.md` |
 | `libs/language-server/` | The language server (`@clerin/shader-language-server`): LSP over the engine, a Node process that the VS Code extension or another editor starts |
 | `apps/vscode/` | The VS Code extension: the client in `src/`, e2e tests in `tests/e2e/`, small Unity projects for them in `fixtures/`. Its own rules: `apps/vscode/AGENTS.md` |
+| `unity-bridge/` | The Unity package (C#, editor only) that opens shaders in VS Code and tells the extension what only the running editor knows; its checks run Unity from `tools/unity-bridge/` |
 | `apps/vscode/docs/` | Development plan for the VS Code extension (Korean) |
 | `Packages/` | Unity's shader sources, **third-party, never edit** |
 | `apps/site/public/generated/`, `release/index-v6/`, `dist/`, `apps/vscode/dist/` | **Generated, never edit by hand** |
@@ -37,6 +38,7 @@ pnpm test:server            # language server tests
 pnpm check:i18n             # translations complete
 pnpm build                  # static build
 pnpm verify:vscode          # VS Code extension: server tests, bundle, grammar check, VSIX, e2e tests in VS Code
+pnpm check:unity-bridge     # the Unity package, in a temporary project (needs --unity <path to Unity.exe>)
 pnpm verify                 # everything, about 3 minutes
 ```
 
@@ -64,6 +66,7 @@ The site imports the engine by package name (`@clerin/shader-engine/<module>`), 
 - `pnpm test:core` passes when `libs/engine/` or the index generator changed; `pnpm test:site` when the site's state code changed.
 - `pnpm check:i18n` passes when UI text changed.
 - `pnpm verify:vscode` passes when `apps/vscode/` or `libs/language-server/` changed.
+- `pnpm check:unity-bridge` passes when `unity-bridge/` changed.
 - `pnpm build` passes when pages, styles or the site changed; `pnpm verify` is the full set.
 - The diff contains only the change the issue asked for.
 

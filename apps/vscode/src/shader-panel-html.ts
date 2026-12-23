@@ -4,12 +4,12 @@
 import { l10n } from "vscode";
 import {
   keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
-  type KeywordSelection, type ShaderContext, type UnityProject,
+  type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
 import {
-  environmentValueText, fileName, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
+  environmentValueText, fileName, followNotice, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
   qualitySource, qualityText, sceneLabel, urpVersion, versionsText,
 } from "./labels";
 import { materialKey, type MaterialSection } from "./material-choices";
@@ -22,6 +22,7 @@ export type StatusLine = { kind: "ok" | "busy" | "none" | "warning" | "error"; l
 export type Panel = {
   projects: UnityProject[] | null;
   indexes: ReadonlyMap<string, IndexStatus>;
+  connections: ReadonlyMap<string, UnityConnection["state"]>;
   /** `live`: the shader is the one being edited, so its values can be changed. */
   shader: { context: ShaderContext; live: boolean; status: StatusLine[] } | null;
   /** Whether the editor dims inactive code. */
@@ -63,7 +64,7 @@ button:disabled, select:disabled, input:disabled { opacity: 0.55; cursor: defaul
 @keyframes turn { to { transform: rotate(1turn); } }
 .pick { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 3px 7px; text-align: left; overflow-wrap: anywhere; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--edge); border-radius: 2px; }
 .pick:not(:disabled)::after { content: ""; flex: none; width: 5px; height: 5px; margin: 5px 2px 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-.dims { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
+.dims, .follow { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
 .tabs { display: flex; }
 .tabs button { flex: 1 1 0; min-width: 0; padding: 5px 4px 6px; color: var(--vscode-panelTitle-inactiveForeground, var(--dim)); background: none; border: 0; border-bottom: 2px solid transparent; }
 .tabs button:hover { color: var(--vscode-foreground); background: none; }
@@ -212,7 +213,7 @@ const breakable = (name: string) => h(name).replace(/(?<=[^_])_(?=.)/g, "_<wbr>"
 
 export function panelHtml(panel: Panel): string {
   const { projects, shader } = panel;
-  const footer = projects?.length ? `<footer class="projects">${projects.map((project) => projectHtml(project, panel.indexes.get(project.root))).join("")}</footer>` : "";
+  const footer = projects?.length ? `<footer class="projects">${projects.map((project) => projectHtml(project, panel.indexes.get(project.root), panel.connections.get(project.root))).join("")}</footer>` : "";
   if (!shader) {
     if (!projects) return "";
     const text = projects.length ? l10n.t("Open a shader file to see its keywords, environment and material.")
@@ -229,11 +230,11 @@ export function panelHtml(panel: Panel): string {
     `<header class="head">${aboutHtml(shader, panel.dims)}<div class="tabs" role="tablist">`,
     tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0),
     tab("environment", l10n.t("Environment"), context.environment.length ? l10n.t("{0}, changed", qualityText(context)) : qualityText(context), context.environment.length > 0),
-    tab("material", l10n.t("Material"), material ? materialName(material) : l10n.t("None")),
+    tab("material", l10n.t("Material"), !material ? l10n.t("None") : material.follow === "applied" ? l10n.t("{0}, selected in Unity", materialName(material)) : materialName(material)),
     "</div></header>",
     body("keywords", keywordsHtml(panel, context, live)),
     body("environment", panel.environment ? environmentHtml(panel.environment, context, live) : ""),
-    body("material", materialHtml(panel.materials, context, live)),
+    body("material", materialHtml(panel.materials, context, live, panel.connections.get(context.project.root))),
     footer,
   ].join("");
 }
@@ -397,17 +398,27 @@ function environmentHtml({ form, target, projectRoot }: NonNullable<Panel["envir
     return optionHtml("quality", name, `${h(name)}${chosen && changed ? ` <span class="mine">${h(l10n.t("changed"))}</span>` : ""}`, [h(about.join(" · "))],
       { chosen, live, end: name === quality.base ? `<small>${h(l10n.t("the project's"))}</small>` : "" });
   };
-  const row = ({ key, label, options: values, base, applied, scope }: EnvironmentFormField, title = "") => {
+  const row = ({ key, label, options: values, base, applied, scope, saved, unknown }: EnvironmentFormField, title = "") => {
     const name = label ?? sceneLabel(key);
     const id = `value-${key}`;
     const control = values ? `<select id="${id}" data-key="${key}"${attribute("disabled", !live)}>${options(values, applied)}</select>` : switchHtml(key, name, applied === true, !live, id);
-    const baseText = values?.find(([value]) => value === base)?.[1] ?? environmentValueText(base);
+    const textOf = (given: typeof base) => values?.find(([value]) => value === given)?.[1] ?? environmentValueText(given);
+    const baseText = textOf(base);
+    const about = [
+      ...(saved === undefined ? [] : [l10n.t("Not saved in Unity, the file has {0}", textOf(saved))]),
+      ...(unknown ? [l10n.t("The project's URP has no setting of a name that is known")] : []),
+    ].map((text) => `<span class="change">${h(text)}</span>`).join("");
     const change = scope === null ? "" : `<span class="change"><span>${h(scope === "project" ? l10n.t("Changed in the whole project, originally {0}", baseText) : l10n.t("Originally {0}", baseText))}</span>${
       live ? link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) }) : ""}</span>`;
-    return `<div class="row"><label for="${id}"${scope === null ? "" : ' class="mine"'}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${change}</div>`;
+    return `<div class="row"><label for="${id}"${scope === null ? "" : ' class="mine"'}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${about}${change}</div>`;
   };
   const where = target === null ? l10n.t("Changes apply to the whole project {0}.", projectName(projectRoot)) : l10n.t("Changes apply to {0}.", fileName(target));
+  const notes = [
+    ...(context.rendering.connected ? [l10n.t("The values are those Unity has now, saved or not.")] : []),
+    ...context.project.unmeasured.map(({ product, version, used }) => l10n.t("{0} {1} is not measured yet: the rules of {0} {2} are used.", product, version, used)),
+  ];
   return [
+    notes.length ? `<p class="note">${notes.map(h).join("<br>")}</p>` : "",
     qualityLevels.length ? `<h3>${h(l10n.t("Quality level"))}</h3><div role="radiogroup" aria-label="${h(l10n.t("Quality level"))}">${qualityLevels.map(level).join("")}</div>` : "",
     `<p class="note">${h(l10n.t("Quality level: {0}, {1}", qualityText(context), qualitySource(context)))}<br>${h(where)}${
       context.environment.length && live ? `<br>${link("resetEnvironment", l10n.t("Undo changes ({0})", context.environment.length), { mine: true })}` : ""}</p>`,
@@ -417,14 +428,20 @@ function environmentHtml({ form, target, projectRoot }: NonNullable<Panel["envir
   ].join("");
 }
 
-function materialHtml(sections: MaterialSection[], context: ShaderContext, live: boolean): string {
+function materialHtml(sections: MaterialSection[], context: ShaderContext, live: boolean, connection: UnityConnection["state"] | undefined): string {
   const { material } = context;
   if (!material) return `<p class="note">${h(l10n.t("No .shader hosts this file, so it has no material or keywords to preview."))}</p>`;
+  const notice = followNotice(material);
+  // Without the Unity package there is no selection to follow.
+  const follow = connection === undefined || (connection === "absent" && material.follow === null) ? "" : `<label class="follow" title="${
+    h(l10n.t("Show the shader with the material selected in Unity, also before it is saved. Choosing a material here ends it."))}">${h(l10n.t("Follow the selection in Unity"))} ${
+    switchHtml("follow", l10n.t("Follow the selection in Unity"), material.follow !== null, !live)}</label>${
+    notice === null ? "" : `<p class="note">${h(l10n.t("{0}. The material chosen below is used.", notice))}</p>`}`;
   const applied = materialKey(material.slot);
   const listed = sections.some(({ choices }) => choices.some(({ slot }) => materialKey(slot) === applied));
   // The index can be away while its material is still applied.
   const all: MaterialSection[] = listed ? sections : [{ title: null, choices: [{ label: materialName(material), description: "", slot: material.slot }] }, ...sections];
-  return all.map(({ title, choices }) => `${title === null ? "" : `<h3>${h(title)}</h3>`}${choices.length ? "" : `<p class="note">${h(l10n.t("The shader index is not ready"))}: ${h(l10n.t("project materials are listed once it is"))}</p>`}${
+  return follow + all.map(({ title, choices }) => `${title === null ? "" : `<h3>${h(title)}</h3>`}${choices.length ? "" : `<p class="note">${h(l10n.t("The shader index is not ready"))}: ${h(l10n.t("project materials are listed once it is"))}</p>`}${
     choices.map(({ label, description, slot }) => {
       const key = materialKey(slot);
       const chosen = key === applied;
@@ -432,10 +449,11 @@ function materialHtml(sections: MaterialSection[], context: ShaderContext, live:
       return optionHtml("material", key, h(label), about.filter(Boolean).map(breakable),
         { chosen, live, end: slot.kind === "saved" && live ? link("deletePreset", l10n.t("Delete"), { key: slot.id, title: l10n.t("Delete this preset") }) : "" });
     }).join("")}`).join("")
-    + (live ? `<p class="actions"><button data-action="savePreset">${h(l10n.t("Save these keywords…"))}</button></p>` : "");
+    + (live ? `<p class="actions"><button data-action="savePreset">${h(l10n.t("Save these keywords…"))}</button></p><p class="actions">${
+      link("importPresets", l10n.t("Import saved keywords…"))} ${sections.some(({ choices }) => choices.some(({ slot }) => slot.kind === "saved")) ? link("exportPresets", l10n.t("Export…")) : ""}</p>` : "");
 }
 
-function projectHtml(project: UnityProject, status: IndexStatus | undefined): string {
+function projectHtml(project: UnityProject, status: IndexStatus | undefined, connection: UnityConnection["state"] | undefined): string {
   const { root, editorVersion, editorPath, packages, rendering, standalone, indexEnabled } = project;
   const versions = versionsText({ root, editorVersion, editorFound: editorPath !== null, urpVersion: urpVersion(packages), standalone: standalone !== undefined });
   const warnings = projectWarnings(editorVersion, editorPath !== null, standalone ? null : rendering.notice, standalone !== undefined);
@@ -445,8 +463,18 @@ function projectHtml(project: UnityProject, status: IndexStatus | undefined): st
     ? `<small title="${h(l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials."))}">${h(l10n.t("folder outside a Unity project"))}: ${h(l10n.t("No index and no materials"))}</small>${link("pickUnityVersion", `${versions} · ${
       standalone.unityVersion === "auto" ? editorPath ? l10n.t("the newest one installed") : l10n.t("no supported Unity editor found")
         : standalone.unityVersion === "none" || editorPath ? l10n.t("chosen") : l10n.t("chosen, not installed")}`, { key: root, title: l10n.t("Choose Unity version") })}`
-    : `<small>${h(versions)}</small>${indexHtml(root, indexEnabled === false, status)}`;
+    : `<small>${h(versions)}</small>${indexHtml(root, indexEnabled === false, status)}${connectionHtml(connection)}`;
   return `<div class="project" data-project="${h(root)}"><span title="${h([root, editorPath].filter(Boolean).join("\n"))}">${h(projectName(root))}</span>${about}${warned}</div>`;
+}
+
+function connectionHtml(state: UnityConnection["state"] | undefined): string {
+  switch (state) {
+    case undefined: return "";
+    case "absent": return link("connectUnity", l10n.t("Connect Unity…"), { title: l10n.t("Show the editor's settings, selected material and compile errors here") });
+    case "closed": return `<small title="${h(l10n.t("Open the project in Unity. In Preferences > Shader IntelliSense, “Send state to VS Code” must be on."))}">${h(l10n.t("Not connected to Unity"))}</small>`;
+    case "connected": return `<small>${h(l10n.t("Connected to Unity"))}</small>`;
+    case "update": return `<button class="link warn" data-action="connectUnity">⚠ ${h(l10n.t("The package in Unity has another version than this extension"))}</button>`;
+  }
 }
 
 function indexHtml(root: string, off: boolean, status: IndexStatus | undefined): string {

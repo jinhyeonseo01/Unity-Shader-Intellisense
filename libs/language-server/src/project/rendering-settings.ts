@@ -19,6 +19,7 @@ import { passKindKeywordTokens, platformToken, settingToken, UNITY_SETTING_DEFAU
 import type { ProjectRendering, RenderingNotice } from "../protocol";
 import { lightmapEncoding, lightmapEncodings, projectPlatform } from "./editor-platform";
 import { readText } from "./files";
+import type { UnityEnvironment } from "./unity-bridge";
 import { isMap, metaGuid, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
 
 // The GUIDs of URP's scripts (their .cs.meta files in the package), which
@@ -50,16 +51,22 @@ class ProjectReader {
   readonly root: string;
   /** The files read, as absolute paths. */
   readonly files: string[] = [];
+  /** What the editor has in memory, which goes before the files. */
+  readonly unity: UnityEnvironment | null;
   // Each file is read once: levels can share assets.
   private readonly read = new Map<string, UnityObject[] | null | "binary">();
   private guids: Map<string, string> | undefined;
 
-  constructor(root: string) {
+  constructor(root: string, unity: UnityEnvironment | null = null) {
     this.root = root;
+    this.unity = unity;
   }
 
   /** The objects of a file of the project, or null when it is missing. */
   objects(relative: string): UnityObject[] | null {
+    // The editor tells of a file as a whole.
+    const inMemory = this.unity?.assets.find((asset) => path.relative(asset.path, relative) === "");
+    if (inMemory) return inMemory.objects;
     const file = path.join(this.root, relative);
     if (!this.read.has(file)) {
       this.files.push(file);
@@ -89,6 +96,8 @@ class ProjectReader {
   // in the project's own packages. Unity skips hidden folders and folders
   // whose name ends in "~"; so does this.
   private assetPath(guid: string): string | null {
+    const inMemory = this.unity?.assets.find((asset) => asset.guid === guid);
+    if (inMemory) return inMemory.path;
     if (!this.guids) {
       const guids = new Map<string, string>();
       const walk = (folder: string) => {
@@ -122,11 +131,11 @@ const int = (value: YamlValue | undefined, fallback: number) => {
 const bool = (value: YamlValue | undefined, fallback: boolean) => (value === "1" ? true : value === "0" ? false : fallback);
 const scriptOf = (object: UnityObject) => (isMap(object.fields.m_Script) ? object.fields.m_Script.guid : undefined);
 
-/** The quality levels' names and the level the editor uses. */
+/** The quality levels' names and the level the editor uses: the one it tells of, else the one it last saved. */
 function readQualityLevels(reader: ProjectReader): { levels: YamlMap[]; current: number | null } {
   const fields = reader.objects("ProjectSettings/QualitySettings.asset")?.[0]?.fields;
   const levels = Array.isArray(fields?.m_QualitySettings) ? fields.m_QualitySettings.filter(isMap) : [];
-  const current = int(fields?.m_CurrentQuality, 0);
+  const current = reader.unity?.quality ?? int(fields?.m_CurrentQuality, 0);
   return { levels, current: levels.length === 0 ? null : Math.min(Math.max(current, 0), levels.length - 1) };
 }
 
@@ -229,8 +238,8 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
  * The environment of a quality level, by index (null: the editor's level).
  * Throws when a file it needs is binary or missing.
  */
-export function readQualityLevel(root: string, level: number | null): QualityLevelEnvironment & { files: string[] } {
-  const reader = new ProjectReader(root);
+export function readQualityLevel(root: string, level: number | null, unity: UnityEnvironment | null = null): QualityLevelEnvironment & { files: string[] } {
+  const reader = new ProjectReader(root, unity);
   const { levels, current } = readQualityLevels(reader);
   return { ...readLevel(reader, levels, level ?? current), files: reader.files };
 }
@@ -267,12 +276,15 @@ function readPlayerSettings(reader: ProjectReader): YamlMap | undefined {
  * What the server analyzes a project's files under: the environment of the
  * editor's quality level, on the editor's platform. A project whose files
  * cannot be read gets URP's PC template if it has the URP package, else no
- * environment.
+ * environment. `unity`: what its running editor tells, which goes before the
+ * files.
  */
-export function readProjectRendering(root: string, packages: readonly { name: string }[] | null, choice: PlatformChoice): ProjectRendering {
-  const reader = new ProjectReader(root);
+export function readProjectRendering(
+  root: string, packages: readonly { name: string }[] | null, choice: PlatformChoice, unity: UnityEnvironment | null = null,
+): ProjectRendering {
+  const reader = new ProjectReader(root, unity);
   const playerSettings = readPlayerSettings(reader);
-  const platform = projectPlatform(choice.setting, choice.os, playerSettings);
+  const platform = projectPlatform(choice.setting, choice.os, playerSettings, unity?.graphicsApi);
   const encodings = lightmapEncodings(playerSettings);
   const tokens = (environment: RenderingEnvironment | null) => environmentTokens(environment, platform.id, encodings);
   let qualityLevels: string[] = [];

@@ -48,6 +48,7 @@ button, select { font: inherit; }
 [aria-current] .error, [aria-current] .warning { color: inherit; }
 .link { padding: 0 !important; color: var(--vscode-textLink-foreground); background: none; border: 0; text-align: left; overflow-wrap: anywhere; }
 .link:hover { background: none; text-decoration: underline; }
+.said code { margin-right: 6px; }
 .problem { margin: 10px 0; }
 .problem p { margin: 2px 0 4px; color: inherit; overflow-wrap: anywhere; }
 .back { display: none; }
@@ -205,6 +206,12 @@ export class VariantReports implements Disposable {
         tab.combination = key;
         tab.detail = true;
         break;
+      case "combination":
+        tab.combination = key;
+        tab.problemsOnly = false;
+        tab.detail = true;
+        tab.focus = "row";
+        break;
       case "back":
         tab.detail = false;
         tab.focus = "row";
@@ -215,6 +222,10 @@ export class VariantReports implements Disposable {
       case "openBeside": {
         const problem = report?.problems[Number(key)];
         return void openAt(problem?.uri, problem?.line ?? 0, problem?.character ?? 0, action === "openBeside");
+      }
+      case "openUnity": {
+        const said = pass?.unity[Number(key)];
+        return void openAt(said?.uri, said?.line ?? 0, said?.character ?? 0, false);
       }
       case "openMaterial": return void openAt(report ? Uri.joinPath(Uri.file(report.projectRoot), key).toString() : null, 0, 0, false);
     }
@@ -249,7 +260,7 @@ export class VariantReports implements Disposable {
 <label><input type="checkbox" data-key="problemsOnly"${tab.problemsOnly ? " checked" : ""}>${h(l10n.t("Only combinations with problems"))}</label>
 ${pass?.uri ? button("openPass", l10n.t("Open the pass")) : ""}</div>`,
       !pass ? `<p>${h(l10n.t("The file has no pass to check."))}</p>` : !pass.combinations.length ? `<p>${h(l10n.t("The check stopped before this pass."))}</p>`
-        : `${numbers(pass, report)}${groups(pass)}${this.combinations(tab, pass, report)}`,
+        : `${numbers(pass, report)}${groups(pass)}${ofUnity(pass)}${this.combinations(tab, pass, report)}`,
     ].join("\n");
   }
 
@@ -270,6 +281,8 @@ ${pass?.uri ? button("openPass", l10n.t("Open the pass")) : ""}</div>`,
   }
 }
 
+const severityText = ({ severity }: Pick<VariantProblem, "severity">) =>
+  severity === "error" ? l10n.t("Error") : severity === "warning" ? l10n.t("Warning") : l10n.t("Note");
 const SEVERITIES: VariantProblem["severity"][] = ["error", "warning", "info"];
 const keyOf = ({ keywords }: Pick<VariantCombination, "keywords">) => keywords.join(" ");
 const keywordsText = ({ keywords }: VariantCombination) => keywords.join(" ") || l10n.t("No keywords");
@@ -326,6 +339,15 @@ function groups({ groups: declared }: VariantPass): string {
     `<tr><td><code>#pragma ${h(directive)} ${h(options.join(" "))}</code></td><td>${uri ? link("openGroup", String(at), `${fileName(fileId)}:${line + 1}`) : h(fileName(fileId))}</td></tr>`).join("")}</tbody></table></details>`;
 }
 
+/** Apart from the checked combinations, whose numbers it is no part of. */
+function ofUnity({ unity, combinations }: VariantPass): string {
+  if (!unity.length) return "";
+  return `<h2>${h(l10n.t("What Unity's compiler said"))}</h2><p>${h(l10n.t("Unity compiles a variant when it is first drawn, and names only the first ones with an error: others can have it too. The numbers and the combinations here are those of the extension's own check."))}</p>${unity.map((said, at) =>
+    `<div class="problem"><span class="${said.severity}">${h(severityText(said))}</span> ${h(`${fileName(said.fileId)}:${said.line + 1}`)}<p>${h(said.message)}</p>${said.variants.map(({ stage, keywords, combination }) =>
+      `<div class="said">${h([stage, ...said.platforms].join(", "))}: <code>${h(keywords.join(" ") || l10n.t("No keywords"))}</code>${
+        combination === null ? "" : link("combination", keyOf(combinations[combination]), l10n.t("Show the combination"))}</div>`).join("")}${button("openUnity", l10n.t("Open the source"), String(at))}</div>`).join("")}`;
+}
+
 function sourceText({ source, materialCount, materials }: VariantCombination): string {
   const of = !materialCount ? null : materialCount === 1 ? fileName(materials[0]) : l10n.t("{0} and {1} more", fileName(materials[0]), materialCount - 1);
   if (source === "shown") return [l10n.t("shown in the editor"), of].filter(Boolean).join(", ");
@@ -333,12 +355,11 @@ function sourceText({ source, materialCount, materials }: VariantCombination): s
 }
 
 function detail(item: VariantCombination, problems: VariantProblem[]): string {
-  const severity = (problem: VariantProblem) => problem.severity === "error" ? l10n.t("Error") : problem.severity === "warning" ? l10n.t("Warning") : l10n.t("Note");
   return `<h2><code>${h(keywordsText(item))}</code></h2><p>${h(sourceText(item))}</p>${item.materialCount ? `<h2>${h(l10n.t("Materials"))}</h2>${item.materials.map((file) =>
     `<div>${link("openMaterial", file, file)}</div>`).join("")}${item.materialCount > item.materials.length ? `<p>${h(l10n.t("and {0} more", item.materialCount - item.materials.length))}</p>` : ""}` : ""}
 <h2>${h(l10n.t("Problems"))}</h2>${item.problems.map((at) => {
     const { fileId, uri, line, message } = problems[at];
-    return `<div class="problem"><span class="${problems[at].severity}">${h(severity(problems[at]))}</span> ${h(`${fileName(fileId)}:${line + 1}`)}<p>${h(message)}</p>${uri
+    return `<div class="problem"><span class="${problems[at].severity}">${h(severityText(problems[at]))}</span> ${h(`${fileName(fileId)}:${line + 1}`)}<p>${h(message)}</p>${uri
       ? `${button("openProblem", l10n.t("Open the source"), String(at))} ${button("openBeside", l10n.t("Open to the side"), String(at))}` : ""}</div>`;
   }).join("") || `<p>${h(l10n.t("No problems found"))}</p>`}`;
 }

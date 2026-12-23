@@ -1,5 +1,5 @@
 import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
-import { parseShaderLab, type ShaderLabString } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab, type ShaderLabString } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { scanShaderFind, type ShaderFindScan } from "./csharp-shader-find";
 
@@ -120,7 +120,7 @@ export function indexShaderLinks(inventory: ReadonlyMap<string, string | null>, 
   };
   for (const [id, text] of inventory) {
     if (!current()) return null;
-    if (!/\.shader$/i.test(id)) continue;
+    if (!isShaderFile(id)) continue;
     if (text === null) {
       complete = false;
       continue;

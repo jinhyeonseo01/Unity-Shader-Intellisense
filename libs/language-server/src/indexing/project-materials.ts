@@ -1,3 +1,4 @@
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { isMap, isUnityFileId, metaGuid, parseUnityYaml, unityGuid, type YamlValue } from "../project/unity-yaml";
 import type { ProjectMaterial, ProjectMaterialResult, ProjectShaderMaterials, UnityAssetReference } from "../protocol";
 
@@ -111,7 +112,7 @@ export function materialChain(index: MaterialIndex, guid: string, fileId?: strin
     const shaders = shaderGuid ? index.guids.get(shaderGuid) : undefined;
     const candidate = shaders?.length === 1 ? shaders[0] : null;
     const shaderPath = candidate && (/\.shadergraph$/i.test(candidate) ||
-      /\.shader$/i.test(candidate) && row.shader?.fileId === "4800000") ? candidate : null;
+      isShaderFile(candidate) && row.shader?.fileId === "4800000") ? candidate : null;
     chain.push({ ...row, path, guid, shaderPath });
     if (!validParent || !validShader) return finish("unsupported");
     // Unity draws a variant with its parent's shader, so files that disagree

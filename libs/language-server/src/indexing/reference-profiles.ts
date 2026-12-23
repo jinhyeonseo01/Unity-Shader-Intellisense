@@ -6,7 +6,6 @@ import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { effectiveKeywords, passSegments, readPragmaFacts, splitProfileKeywords } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
-import type { UnityProject } from "../protocol";
 import type { ProjectIndex, ProjectIndexUnit } from "./project-index";
 
 /** Analyses one search may run. A unit's own limit keeps the rest for others. */

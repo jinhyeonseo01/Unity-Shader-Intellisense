@@ -4,7 +4,7 @@ import type { LanguageServiceHost } from "@clerin/shader-engine/language-service
 import { createIncludeResolver } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { PreprocessResult } from "@clerin/shader-engine/preprocess/preprocessor";
 import { macroDeclarationTable, scanMacroDeclarations, scanMacroDeclarationsCooperatively, type MacroDeclarationTable } from "@clerin/shader-engine/profile/macro-declarations";
-import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
@@ -133,7 +133,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const assets = await readInventory(assetIds, async (id) => /\.shadergraph$/i.test(id) ? "" :
     normalizedSource(input.openAssets?.get(id) ?? await host.fetchSource(id)), current);
   if (!assets) return null;
-  const materialInputs = new Map([...inventory].filter(([id]) => /\.shader$/i.test(id)).concat([...assets].filter(([id]) => !/\.cs$/i.test(id))));
+  const materialInputs = new Map([...inventory].filter(([id]) => isShaderFile(id)).concat([...assets].filter(([id]) => !/\.cs$/i.test(id))));
   const materials = indexMaterials(materialInputs);
   const edited = new Set<string>();
   const dirtyUnits = new Set<string>();
@@ -236,7 +236,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     if (!current()) return null;
     if (isShaderHeader(file.fileId)) continue;
     if (done % 16 === 0 && host.yieldAnalysis) await host.yieldAnalysis();
-    if (!file.fileId.toLowerCase().endsWith(".shader")) {
+    if (!isShaderFile(file.fileId)) {
       await analyze(file, null, true);
       advance();
       continue;

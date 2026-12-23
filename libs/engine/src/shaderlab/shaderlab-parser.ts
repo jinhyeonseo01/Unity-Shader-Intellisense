@@ -122,6 +122,9 @@ type CategorySettings = { tags: TagEntry[]; lod: number | null; commands: Shader
 
 const documents = new WeakMap<SourceFile, ShaderDocument>();
 
+/** Whether a file is a .shader, the only file written in ShaderLab. */
+export const isShaderFile = (uriOrPath: string) => /\.shader$/i.test(uriOrPath);
+
 /** The ShaderLab of a .shader. A file's text never changes, so its document is parsed once. */
 export function parseShaderLab(file: SourceFile): ShaderDocument {
   let document = documents.get(file);

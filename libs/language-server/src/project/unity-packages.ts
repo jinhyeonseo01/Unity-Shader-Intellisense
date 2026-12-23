@@ -11,7 +11,7 @@
 //   old one when a version changes.
 import fs from "node:fs";
 import path from "node:path";
-import type { UnityPackage } from "../protocol";
+import type { UnityPackage, UnityProject } from "../protocol";
 import { isFile, isRecord, readJson } from "./files";
 import { builtInPackagesFolder } from "./unity-editor";
 
@@ -22,6 +22,9 @@ const EDITABLE_SOURCES = new Set(["embedded", "local"]);
 const VERSIONED_SOURCES = new Set(["builtin", "registry"]);
 
 type CachedPackage = { folder: string; version: unknown; unpacked: number };
+
+/** A package the project has, by its name. */
+export const packageOf = ({ packages }: UnityProject, name: string) => packages?.find((unityPackage) => unityPackage.name === name);
 
 /** The packages of the project's lock, in its order; null when there is no readable lock. */
 export function readPackages(projectRoot: string, editor: string | null, platform: NodeJS.Platform): UnityPackage[] | null {

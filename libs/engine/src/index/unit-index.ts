@@ -1,5 +1,5 @@
 import type { BoundSymbol, MacroSymbol } from "../bind/binder";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import {
   appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, visitUnitFileOccurrences,
   type InactiveRange, type InactiveSpan, type InactiveSpanRow,
@@ -73,7 +73,7 @@ export function collectUnitDeclarations(services: UnitServices): Map<string, Uni
     if (!rows || !symbol) continue;
     const file = result.files.get(fileId)!;
     const at = file.positionOf(start);
-    if (pass && fileId.toLowerCase().endsWith(".shader")) {
+    if (pass && isShaderFile(fileId)) {
       let owned = lineFilters.get(fileId);
       if (!owned) {
         owned = unitLineFilter(pass, shaderLineOwners(parseShaderLab(file), null));
@@ -97,7 +97,7 @@ export function collectUnitFileIndex(
 ): UnitFileIndex {
   const { fileId } = file;
   const { bound, macros, pass } = services.unit;
-  const owners = pass && fileId.toLowerCase().endsWith(".shader") ? shaderLineOwners(parseShaderLab(file), null) : null;
+  const owners = pass && isShaderFile(fileId) ? shaderLineOwners(parseShaderLab(file), null) : null;
   const owned = unitLineFilter(pass, owners);
   const symbols: Declaration[] = [];
   for (const symbol of bound.symbols.values()) {

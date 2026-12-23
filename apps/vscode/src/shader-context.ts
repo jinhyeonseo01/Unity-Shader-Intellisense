@@ -5,7 +5,7 @@ import { CancellationTokenSource, EventEmitter, languages, window, workspace, ty
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
   CONTEXT_REQUEST, ENTERED_NOTIFICATION, PROJECTS_REQUEST, type ContextParams, type DocumentPlace, type EnteredParams, type IndexStatus, type ShaderContext,
-  type UnityProject, type VariantCheck,
+  type UnityConnection, type UnityProject, type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
 
 /** `ask`: the answer has not come; `outside`: the file is in no Unity project; `none`: no shader file is active. */
@@ -23,6 +23,8 @@ export class ContextModel implements Disposable {
   /** Null until the server answered. */
   projects: UnityProject[] | null = null;
   readonly indexes = new Map<string, IndexStatus>();
+  /** By project root. A folder outside a Unity project has none. */
+  readonly connections = new Map<string, UnityConnection["state"]>();
   /** Counts the indexes that became ready: what was asked of one before may be out of date. */
   indexRuns = 0;
   /** The last check of each file under other keywords. */
@@ -88,6 +90,11 @@ export class ContextModel implements Disposable {
     this.changed.fire();
   }
 
+  unityConnected({ projectRoot, state }: UnityConnection): void {
+    this.connections.set(projectRoot, state);
+    this.changed.fire();
+  }
+
   variantChecked(check: VariantCheck): void {
     this.variantChecks.set(check.uri, check);
     if (check.uri === this.last?.uri) this.changed.fire();
@@ -100,6 +107,7 @@ export class ContextModel implements Disposable {
     this.stopRequest();
     this.askedUri = undefined;
     this.indexes.clear();
+    this.connections.clear();
     this.viewedVersions.clear();
     this.variantChecks.clear();
     this.projects = null;

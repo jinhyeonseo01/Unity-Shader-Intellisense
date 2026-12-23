@@ -42,6 +42,7 @@ test("an open header is analyzed in a pass of a shader open beside it, and answe
   const dump = await debugDump(analyses, [project], uriOf("Assets/Lib.hlsl"));
   assert.match(dump, /^File id: Assets\/Lib\.hlsl$/m);
   assert.match(dump, /^Host: Assets\/Main\.shader, SubShader 0 pass 0$/m);
+  assert.match(dump, /^  Unity package: absent$/m);
   assert.ok(dump.includes(`  Assets/Main.shader: ${path.join(project.root, "Assets", "Main.shader")}`));
 
   // With the shader closed, the header has no host left.
@@ -75,12 +76,12 @@ test("a document's context names its shader and pass, the platform and the setti
   const alone = await contextOf("Assets/Lib.hlsl", 0);
   assert.deepEqual(alone, {
     file: "Assets/Lib.hlsl", revision: 0, host: null, material: null, keywords: [], selections: [], environment: [], changes: 0,
-    project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0", standalone: false },
+    project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0", standalone: false, unmeasured: [] },
     shader: null,
     pass: null,
     passLines: null,
     platform: { id: "d3d12", source: "editor-default" },
-    rendering: { source: "preset", quality: "PC", pipelineAsset: null, notice: { reason: "binary", file: "ProjectSettings/QualitySettings.asset" } },
+    rendering: { source: "preset", quality: "PC", pipelineAsset: null, notice: { reason: "binary", file: "ProjectSettings/QualitySettings.asset" }, connected: false },
   });
 
   analyses.setDocument(uriOf("Assets/Two.shader"), SHADER, 1);

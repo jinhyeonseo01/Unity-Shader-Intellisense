@@ -1,6 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 import type { FileLocation, ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
 import { renameLocationKey } from "@clerin/shader-engine/language-service/rename";
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
 import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
@@ -69,7 +70,7 @@ function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolea
     ...programs.sort().map((shader) => ({ shader, pass: null })),
   ];
   const found = new Set(candidates.map(({ shader }) => shader));
-  const possible = [...reaching(index, fileId)].filter((id) => /\.shader$/i.test(id) && !found.has(id)).sort();
+  const possible = [...reaching(index, fileId)].filter((id) => isShaderFile(id) && !found.has(id)).sort();
   return { kind: "hosts", candidates, possible };
 }
 

@@ -26,7 +26,7 @@
 │ text lexer preprocess hlsl bind types profile unit services index-client  │
 └─────────────────────────────────────────────────────────────────────────┘
 ┌ Unity 에디터 브리지 (선택, C# UPM 패키지) ──────────────────────────────┐
-│ Library/<확장 이름>/environment.json, compile-messages.json 를 쓴다(05)    │
+│ Library/<확장 이름>/editor.json, compile-messages.json 등을 쓴다(05)       │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 

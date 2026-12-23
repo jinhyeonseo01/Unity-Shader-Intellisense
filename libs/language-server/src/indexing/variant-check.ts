@@ -8,6 +8,7 @@ import { addUnitDiagnostics, type Diagnostic } from "@clerin/shader-engine/langu
 import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
 import { variantStages } from "@clerin/shader-engine/profile/variant-count";
 import { layeredKeywords } from "@clerin/shader-engine/profile/keyword-layers";
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { shaderViewPass } from "@clerin/shader-engine/unit/package-units";
 import { effectiveKeywords, splitProfileKeywords, UNITY_SHORTCUT_PRAGMA_KEYWORDS, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { UnityProject, VariantCombination, VariantCount, VariantGroup, VariantLimit, VariantPass } from "../protocol";
@@ -58,7 +59,11 @@ export type VariantFinding = {
 
 type FileDiagnostic = { fileId: string; found: Diagnostic };
 /** `line`s are one-based here, as in the engine. */
-export type CheckedPass = Omit<VariantPass, "uri" | "groups"> & { groups: Omit<VariantGroup, "uri">[] };
+export type CheckedPass = Omit<VariantPass, "uri" | "groups" | "unity"> & {
+  id: PassId | null;
+  name: string | null;
+  groups: (Omit<VariantGroup, "uri"> & Pick<KeywordGroup, "stage">)[];
+};
 
 export type VariantResult = VariantCount & {
   findings: VariantFinding[];
@@ -321,7 +326,7 @@ async function variantUnits(trials: VariantAnalyses, { fileId, hosts, tokens }: 
   const add = async (shader: string, wanted: PassId | null) => {
     const own = tokens.get(shader);
     if (!own) return;
-    if (!/\.shader$/i.test(shader)) {
+    if (!isShaderFile(shader)) {
       units.push(new UnitCombinations({ shader, pass: null, passName: null, label: null, line: null }, own));
       return;
     }
@@ -339,7 +344,7 @@ async function variantUnits(trials: VariantAnalyses, { fileId, hosts, tokens }: 
 /** The keywords of each material of the shader, each set once. Counts the materials, with those whose keywords are not known. */
 function materialTokens(index: ProjectIndex, shader: string, environment: string[], counts: VariantCount["materials"]) {
   const sets = new Map<string, MaterialSet>();
-  if (!/\.shader$/i.test(shader)) return [];
+  if (!isShaderFile(shader)) return [];
   const { materials, complete } = shaderMaterials(index.materials, shader);
   counts.complete &&= complete;
   for (const { guid, fileId, path } of materials) {
@@ -362,7 +367,7 @@ function materialTokens(index: ProjectIndex, shader: string, environment: string
 function passReports(units: readonly UnitCombinations[], saved: string): Pick<VariantResult, "checkedPasses" | "problems"> {
   const problems = new Map<string, { at: number; item: FileDiagnostic }>();
   const checkedPasses = units.map((unit): CheckedPass => {
-    const { unit: { shader, label, line }, checked, skipped } = unit;
+    const { unit: { shader, pass: id, passName: name, label, line }, checked, skipped } = unit;
     const groups = [...unit.groups?.values() ?? []];
     const analyses = [...checked.values()].map(({ analysis }) => analysis);
     const paths = unit.materialPaths();
@@ -378,8 +383,8 @@ function passReports(units: readonly UnitCombinations[], saved: string): Pick<Va
       return { source, keywords: [...on], materials: materials.slice(0, MAX_MATERIALS), materialCount: materials.length, problems: [...new Set(at)] };
     });
     return {
-      shader, pass: label, line, combinations, observed: paths.size, skipped: [...skipped].filter((key) => !checked.has(key)).length,
-      groups: groups.map(({ directive, options, fileId, line: declared }) => ({ directive, options, fileId, line: declared })),
+      shader, id, name, pass: label, line, combinations, observed: paths.size, skipped: [...skipped].filter((key) => !checked.has(key)).length,
+      groups: groups.map(({ directive, options, fileId, line: declared, stage }) => ({ directive, options, fileId, line: declared, stage })),
       uncounted: [...new Set(analyses.flatMap(({ uncounted }) => uncounted))].filter((name) => !groups.some(({ directive }) => directive === name)),
       stages: !checked.size ? [] : variantStages(groups, [...new Set(analyses.flatMap(({ stages }) => stages))], [unit.on([]), ...unit.materials.map(({ tokens }) => unit.on(tokens))])
         .map(({ stage, declared, estimate }) => ({ stage, declared: String(declared), estimate: String(estimate) })),

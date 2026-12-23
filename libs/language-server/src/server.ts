@@ -47,8 +47,10 @@ import {
   SET_PREVIEW_REQUEST,
   SHADER_FILES_NOTIFICATION,
   SHADER_FILES_REQUEST,
+  SHADER_KEYWORDS_REQUEST,
   SKIPPED_BRANCH_REQUEST,
   SKIPPED_BRANCHES_REQUEST,
+  UNITY_CONNECTION_NOTIFICATION,
   VARIANT_CHECK_NOTIFICATION,
   VARIANT_REPORT_REQUEST,
   type ContextParams,
@@ -75,6 +77,7 @@ import {
   type SetPreviewResult,
   type ShaderContext,
   type ShaderFileList,
+  type ShaderKeywordsParams,
   type SkippedBranch,
   type SkippedBranchesParams,
   type SkippedBranchParams,
@@ -96,6 +99,7 @@ import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
 import { DocumentViews } from "./document-views";
+import { UnityMessages } from "./unity-messages";
 import { VariantChecks, variantSetting } from "./variant-checks";
 import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
@@ -107,6 +111,7 @@ import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
+import { UnityBridge } from "./project/unity-bridge";
 import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
@@ -131,6 +136,7 @@ let analysisGeneration = 0;
 let reportsPreview = false;
 let reportsVariantChecks = false;
 let reportsShaderFiles = false;
+let reportsUnityConnection = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
 // It outlives the analyses: reading the projects again keeps what the user previews.
@@ -145,6 +151,28 @@ const preview = new PreviewStore(process.platform, (reach, dropped) => {
     void connection.sendNotification(PREVIEW_NOTIFICATION, { revision: preview.revision, state: preview.state(), dropped } satisfies PreviewNotification);
   }
 });
+// It outlives the analyses too: Unity goes on while the projects are read again.
+const unity = new UnityBridge(process.platform, {
+  changed: (projectRoot, files) => {
+    void currentAnalyses().then((built) => {
+      const scope = built.indexScope(projectRoot);
+      if (scope && files.includes("compile-messages")) void unityMessages.update(scope);
+      const following = built.selectionChanged(projectRoot);
+      if (files.includes("editor") && built.editorChanged(projectRoot)) preview.unityChanged(projectRoot, null);
+      else for (const shader of following) preview.unityChanged(projectRoot, shader);
+    }, () => undefined);
+  },
+  connected: (state) => {
+    if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
+  },
+});
+const unityMessages = new UnityMessages(process.platform, (projectRoot) => unity.compileMessages(projectRoot), {
+  changed: (uris) => {
+    void views?.foundElsewhere(uris);
+    variantChecks.unityChanged();
+  },
+  log: (line) => connection.console.info(line),
+});
 // Made at initialization, when the client's capabilities are known.
 let views: DocumentViews | undefined;
 // Views are made once the changes pause this long, as typing does between words.
@@ -152,7 +180,7 @@ const VIEW_DELAY_MS = 300;
 // Checks under other keywords, with the setting `background`, start after this.
 const VARIANT_DELAY_MS = 1500;
 const variantChecks = new VariantChecks(currentAnalyses, {
-  found: (uris) => void views?.variantsChanged(uris),
+  found: (uris) => void views?.foundElsewhere(uris),
   status: (check) => {
     if (reportsVariantChecks) void connection.sendNotification(VARIANT_CHECK_NOTIFICATION, check);
   },
@@ -160,6 +188,7 @@ const variantChecks = new VariantChecks(currentAnalyses, {
   error: (message) => connection.console.error(message),
 }, {
   delayMs: VARIANT_DELAY_MS,
+  unity: (projectRoot) => unityMessages.compiled(projectRoot),
   setting: async (uri) => variantSetting(capabilities.workspace?.configuration
     ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.variants" }) : undefined),
 });
@@ -213,6 +242,7 @@ async function readProjects(): Promise<UnityProject[]> {
   }
   // After the projects, whose packages can be in such a folder.
   const folders = await Promise.all(standaloneFolders(workspaceFolders, read).map(async (root) => readStandaloneFolder(root, await projectOptions(root), host)));
+  await unity.follow(read);
   return [...read, ...folders];
 }
 
@@ -249,10 +279,12 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (status.state !== previous) variantChecks.indexChanged();
         },
         error: (message) => connection.console.error(message),
-      }, preview);
+      }, preview, unity);
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
-      if (analyses === building) built.startIndexing();
-      else built.dispose();
+      if (analyses === building) {
+        built.startIndexing();
+        void unityMessages.follow(built.indexScopes());
+      } else built.dispose();
       return built;
     });
     analyses = building;
@@ -261,6 +293,11 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
     });
   }
   return analyses;
+}
+
+/** A shader file changed on disk. */
+function compiledFileChanged(uri: string): void {
+  void analyses?.then((built) => unityMessages.fileChanged(built.indexScopes(), fileURLToPath(uri)), () => undefined);
 }
 
 function startBackgroundIndex(): void {
@@ -363,6 +400,7 @@ connection.onInitialize((params) => {
   reportsPreview = initialization?.preview !== undefined;
   reportsVariantChecks = initialization?.variantChecks === true;
   reportsShaderFiles = initialization?.shaderFiles === true;
+  reportsUnityConnection = initialization?.unityConnection === true;
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -380,7 +418,8 @@ connection.onInitialize((params) => {
       error: (message) => connection.console.error(message),
     },
     { fileView: drawsSkipped, delayMs: VIEW_DELAY_MS, unresolved: unresolvedSetting,
-      variants: (uri, shown, unresolved, open) => variantChecks.diagnostics(uri, shown, unresolved, open) },
+      variants: (uri, shown, unresolved, open) => variantChecks.diagnostics(uri, shown, unresolved, open),
+      unity: (uri, diagnostics, text) => unityMessages.merged(uri, diagnostics, text) },
   );
   return {
     capabilities: {
@@ -421,6 +460,7 @@ connection.onInitialized(() => {
 });
 connection.onShutdown(() => {
   variantChecks.dispose();
+  unity.dispose();
   disposeAnalyses();
 });
 
@@ -438,6 +478,7 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
   // Open documents too: a file can be deleted while the editor shows it.
   if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
+  for (const { uri } of changes) if (isSourceFile(uri)) compiledFileChanged(uri);
   if (sources.length) whenAnalyzed((built) => {
     sources.forEach((change) => built.fileChanged(change.uri));
     // A material or its .meta can turn on other keywords.
@@ -487,7 +528,10 @@ documents.onDidClose(({ document }) => {
 });
 documents.onDidSave(({ document }) => {
   void analyses?.then((built) => built.documentSaved(document.uri), () => undefined);
-  if (isSourceFile(document.uri)) variantChecks.saved(document.uri);
+  if (!isSourceFile(document.uri)) return;
+  variantChecks.saved(document.uri);
+  // Not every client watches files.
+  if (!watchesFiles()) compiledFileChanged(document.uri);
 });
 
 connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
@@ -613,6 +657,9 @@ connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: Enviro
   (await currentAnalyses()).environmentForm(projectRoot, shader));
 
 connection.onRequest(KEYWORD_CATALOG_REQUEST, (): KeywordCatalog => ({ sections: [...KEYWORD_SECTIONS], undeclared: UNDECLARED_KEYWORDS, choices: KEYWORD_CHOICES }));
+
+connection.onRequest(SHADER_KEYWORDS_REQUEST, ({ projectRoot, shader }: ShaderKeywordsParams, token): Promise<string[] | null> =>
+  whileCurrent(token, (built) => built.shaderKeywords(projectRoot, shader)));
 
 connection.onRequest(HOST_CHOICES_REQUEST, ({ uri }: HostChoicesParams, token): Promise<HostChoices | null> => whileCurrent(token, async (built, current) => {
   const choices = await built.hostChoices(uri, current);

@@ -83,28 +83,31 @@ export class Preview implements Disposable {
     return sent;
   }
 
-  presets(projectRoot: string, shader: string): SavedPreset[] {
-    return this.allPresets().filter((preset) => preset.projectRoot === projectRoot && preset.shader === shader);
+  /** All of them, those of a project, or those of one shader in it. */
+  presets(projectRoot?: string, shader?: string): SavedPreset[] {
+    return (this.storage.get<SavedPreset[]>(PRESETS_KEY) ?? [])
+      .filter((preset) => (projectRoot === undefined || preset.projectRoot === projectRoot) && (shader === undefined || preset.shader === shader));
   }
 
-  /** Keep a preset; it replaces the one with its id. */
+  /** Keep a preset; it replaces the one with its id, also where a shader uses that. */
   async savePreset(preset: SavedPreset): Promise<void> {
-    await this.storage.update(PRESETS_KEY, [...this.allPresets().filter(({ id }) => id !== preset.id), preset]);
+    const { id, name, projectRoot, shader, keywords, selections } = preset;
+    await this.storage.update(PRESETS_KEY, [...this.presets().filter((other) => other.id !== id), preset]);
+    const { material } = this.shader(projectRoot, shader);
+    if (material?.kind === "saved" && material.id === id) {
+      await this.change({ kind: "material", projectRoot, shader, material: { kind: "saved", id, name, keywords, selections } });
+    }
   }
 
   /** The shader that uses it goes back to a new material. */
   async deletePreset({ id, projectRoot, shader }: SavedPreset): Promise<void> {
-    await this.storage.update(PRESETS_KEY, this.allPresets().filter((preset) => preset.id !== id));
+    await this.storage.update(PRESETS_KEY, this.presets().filter((preset) => preset.id !== id));
     const { material } = this.shader(projectRoot, shader);
     if (material?.kind === "saved" && material.id === id) await this.change({ kind: "material", projectRoot, shader, material: { kind: "new" } });
   }
 
   dispose(): void {
     this.changed.dispose();
-  }
-
-  private allPresets(): SavedPreset[] {
-    return this.storage.get<SavedPreset[]>(PRESETS_KEY) ?? [];
   }
 
   private async send(change: PreviewChange, document: SetPreviewParams["document"]): Promise<boolean> {

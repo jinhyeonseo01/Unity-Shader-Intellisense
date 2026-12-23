@@ -10,7 +10,7 @@ export const projectName = (root: string) => path.basename(root);
 export const urpVersion = (packages: UnityProject["packages"]) => packages?.find(({ name }) => name === "com.unity.render-pipelines.universal")?.version ?? null;
 
 /** `Unity 6000.7.1f1 · URP 17.7.0`: what a project, or a folder outside one, is analyzed with. */
-export function versionsText({ editorVersion, urpVersion, standalone }: ShaderContext["project"]): string {
+export function versionsText({ editorVersion, urpVersion, standalone }: Omit<ShaderContext["project"], "unmeasured">): string {
   const versions = [editorVersion && `Unity ${editorVersion}`, urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
   return versions || (standalone ? l10n.t("without Unity's packages") : "Unity");
 }
@@ -49,8 +49,19 @@ export function materialName({ slot, path: file }: MaterialContext): string {
   }
 }
 
+/** Why the shader does not have the material of Unity's selection, which it follows. */
+export function followNotice({ follow }: MaterialContext): string | null {
+  switch (follow) {
+    case "none": return l10n.t("No material selected in Unity uses this shader");
+    case "many": return l10n.t("Several materials selected in Unity use this shader");
+    case "disconnected": return l10n.t("Not connected to Unity");
+    default: return null;
+  }
+}
+
 /** Where the material's keywords come from, or why they are not known. */
-export function materialOrigin({ slot, status, origin, path: file }: MaterialContext): string {
+export function materialOrigin({ slot, status, origin, path: file, follow, unsaved }: MaterialContext): string {
+  if (follow === "applied") return unsaved ? l10n.t("{0}, not saved in Unity", file ?? "") : file ?? "";
   switch (status) {
     case "resolved": break;
     case "pending": return l10n.t("waiting for the index");
@@ -75,6 +86,7 @@ export function materialOrigin({ slot, status, origin, path: file }: MaterialCon
 export function platformSource({ platform }: ShaderContext): string {
   switch (platform.source) {
     case "setting": return l10n.t("set in unityShader.platform");
+    case "unity": return l10n.t("the graphics API Unity draws with now");
     case "player-settings": return l10n.t("the editor's graphics API in the project's Player settings");
     case "editor-default": return l10n.t("the graphics API the editor picks itself (Auto Graphics API)");
     case "preview": return l10n.t("previewed");

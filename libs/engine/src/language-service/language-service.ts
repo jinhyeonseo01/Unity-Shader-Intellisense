@@ -20,7 +20,7 @@ import { fileViewFromUnits, unitLineFilter, type FileView } from "../services/fi
 import { keywordNames, type KeywordName } from "../services/keyword-names";
 import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { propertySiteAt, propertySites, propertyTitle, type PropertySite } from "../shaderlab/material-properties";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { message } from "../text/message";
 import { SourceFile } from "../text/source-file";
@@ -256,7 +256,7 @@ export class LanguageService {
 
   /** The name of a material property ShaderLab writes at the position. */
   private async propertyAt(fileId: string, at: Position): Promise<{ file: SourceFile; site: PropertySite } | null> {
-    if (!fileId.endsWith(".shader")) return null;
+    if (!isShaderFile(fileId)) return null;
     await this.host.ready();
     const file = await this.analyzer.sourceFile(fileId);
     const site = file && propertySiteAt(parseShaderLab(file), file.offsetOf(at));
@@ -321,7 +321,7 @@ export class LanguageService {
   }
 
   async hover(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {
-    if (fileId.endsWith(".shader")) {
+    if (isShaderFile(fileId)) {
       const file = await this.analyzer.sourceFile(fileId);
       if (!file || !current()) return null;
       const offset = file.offsetOf(at);
@@ -372,7 +372,7 @@ export class LanguageService {
     const file = await this.analyzer.sourceFile(fileId);
     if (!file || !valid() || at.line < 1 || at.line > file.lineCount || at.col < 1 || at.col > file.lineText(at.line).length + 1) return [];
     const exists = (id: string) => this.documents.has(id) || this.host.exists(id);
-    if (fileId.toLowerCase().endsWith(".shader")) {
+    if (isShaderFile(fileId)) {
       await this.host.ready();
       if (!valid()) return [];
       const shaderLab = shaderLabCompletions(file, at.line, at.col, exists);
@@ -430,7 +430,7 @@ export class LanguageService {
   /** Few of the unit's keywords that compile the branch, found by trying them; null when none did (`branchKeywords`). */
   private async keywordsFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<string[] | null> {
     const { pass, result } = unit.unit;
-    const root = pass ? [...result.files.keys()].find((id) => id.endsWith(".shader")) ?? file.fileId : file.fileId;
+    const root = pass ? [...result.files.keys()].find((id) => isShaderFile(id)) ?? file.fileId : file.fileId;
     const selected = normalized(profile.keywords);
     const key = `${file.fileId}|${root}|${pass ? passKey(pass) : ""}`;
     const basis = `${selected.join(" ")}\n${directiveOutline(file)}`;
@@ -500,7 +500,7 @@ export class LanguageService {
   async documentSymbols(fileId: string, profile: QueryProfile, current?: () => boolean): Promise<OutlineRow[]> {
     const units = await this.unitsOf(fileId, profile, current);
     const out = new Map<string, OutlineRow>();
-    if (fileId.endsWith(".shader")) {
+    if (isShaderFile(fileId)) {
       const text = await this.analyzer.sourceText(fileId);
       if (text !== null) addShaderStructure(new SourceFile(fileId, text), out);
     }
@@ -514,7 +514,7 @@ export class LanguageService {
     if (!file || !current()) return [];
     const units = await this.unitsOf(fileId, profile, current);
     if (!current() || document !== this.documents.get(fileId)) return [];
-    const shaderLab = fileId.endsWith(".shader") ? parseShaderLab(file).folds : [];
+    const shaderLab = isShaderFile(fileId) ? parseShaderLab(file).folds : [];
     const ranges = [...shaderLab, ...hlslFolds(file, units ?? [])];
     return [...new Map(ranges.map((range) => [range.startLine + ":" + range.endLine, range])).values()]
       .sort((a, b) => a.startLine - b.startLine || b.endLine - a.endLine);
@@ -527,7 +527,7 @@ export class LanguageService {
     const primary = await this.unitAt(fileId, at.line, profile, current);
     const file = primary?.unit.result.files.get(fileId);
     if (!primary || !file || !current()) return null;
-    const units = fileId.endsWith(".shader") ? await this.unitsOf(fileId, profile, current) : [];
+    const units = isShaderFile(fileId) ? await this.unitsOf(fileId, profile, current) : [];
     if (!units || !current() || document !== this.documents.get(fileId)) return null;
     const rename = renameLocations(file, file.offsetOf(at), primary, units, newName);
     if (!rename) return null;
@@ -605,7 +605,7 @@ export class LanguageService {
     const read = includeDependencies ? this.filesReadBy(fileId, units) : undefined;
     if (document) {
       const diagnostics: Diagnostic[] = [];
-      const file = fileId.endsWith(".shader") ? await this.analyzer.sourceFile(fileId) : null;
+      const file = isShaderFile(fileId) ? await this.analyzer.sourceFile(fileId) : null;
       if (!current() || document !== this.documents.get(fileId)) return null;
       if (file) {
         for (const issue of parseShaderLab(file).errors) {
@@ -701,7 +701,7 @@ export class LanguageService {
     return units.flatMap((unit) => {
       const file = unit.unit.result.files.get(fileId);
       if (!file) return [];
-      const pass = fileId.endsWith(".shader") ? unit.unit.pass : null;
+      const pass = isShaderFile(fileId) ? unit.unit.pass : null;
       if (pass) owners ??= shaderLineOwners(parseShaderLab(file), viewOf(fileId, profile));
       const owned = unitLineFilter(pass, owners);
       const groups = parseKeywordGroups(unit.unit.result.pragmas);
@@ -720,7 +720,7 @@ export class LanguageService {
    */
   async analysisHost(fileId: string, profile: QueryProfile): Promise<AnalysisHostAnswer | false> {
     await this.host.ready();
-    if (fileId.toLowerCase().endsWith(".shader")) {
+    if (isShaderFile(fileId)) {
       const file = await this.analyzer.sourceFile(fileId);
       if (!file) return false;
       const { choices, auto, active } = shaderViewPass(file, viewOf(fileId, profile));
@@ -747,7 +747,7 @@ export class LanguageService {
    * file, and for a shader with no program pass.
    */
   async passAt(fileId: string, line: number, profile: QueryProfile): Promise<HostChoice | null> {
-    if (!fileId.toLowerCase().endsWith(".shader")) return null;
+    if (!isShaderFile(fileId)) return null;
     await this.host.ready();
     const file = await this.analyzer.sourceFile(fileId);
     if (!file) return null;
@@ -816,7 +816,7 @@ export class LanguageService {
       if (hosted) return hosted;
       const document = this.documents.get(fileId);
       if (!document) return null;
-      if (!fileId.endsWith(".shader")) return this.packageUnits.analyze(fileId, keywords, undefined, current);
+      if (!isShaderFile(fileId)) return this.packageUnits.analyze(fileId, keywords, undefined, current);
       const owner = lineOwner(new SourceFile(fileId, document.text), line, viewOf(fileId, profile));
       const pass = this.shaderPasses(fileId).find((p) => passKey(p) === owner);
       return pass ? this.packageUnits.analyze(fileId, keywords, pass, current) : null;
@@ -833,7 +833,7 @@ export class LanguageService {
     const hosted = await this.hostedUnit(fileId, profile.host, keywords, current);
     if (hosted) return [hosted];
     if (!this.documents.has(fileId)) return null;
-    const passes = fileId.endsWith(".shader") ? this.shaderPasses(fileId) : [undefined];
+    const passes = isShaderFile(fileId) ? this.shaderPasses(fileId) : [undefined];
     const out: UnitServices[] = [];
     for (const pass of passes) {
       if (!current()) return null;
@@ -849,7 +849,7 @@ export class LanguageService {
    * include the header: it is then analyzed alone.
    */
   private async hostedUnit(fileId: string, host: AnalysisHost | null, keywords: string[], current: () => boolean): Promise<UnitServices | null> {
-    if (!host || fileId.endsWith(".shader")) return null;
+    if (!host || isShaderFile(fileId)) return null;
     const pass = host.pass ?? (isWholeFileProgram(host.shader) ? undefined : (await this.packageUnits.hostPass(fileId, host, current)).active);
     if (pass === null) return null;
     const unit = await this.packageUnits.analyze(host.shader, keywords, pass, current);

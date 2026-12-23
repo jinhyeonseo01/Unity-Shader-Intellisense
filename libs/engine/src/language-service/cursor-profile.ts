@@ -2,7 +2,7 @@ import { fileTokens } from "../lexer/lexer";
 import { collectStaticIncludes, type StaticInclude } from "../index/static-includes";
 import { parseKeywordGroups } from "../profile/build-profile";
 import type { UnitServices } from "../services/services";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { splitProfileKeywords } from "../unit/unity-pass-unit";
 
@@ -163,7 +163,7 @@ export const branchCondition = (branch: Branch | null) => enclosing(branch).flat
 
 /** The .shader the unit's pass is in. */
 export function unitShader({ unit: { pass, result } }: UnitServices): SourceFile | null {
-  return (pass && [...result.files.values()].find((source) => source.fileId.endsWith(".shader"))) ?? null;
+  return (pass && [...result.files.values()].find((source) => isShaderFile(source.fileId))) ?? null;
 }
 
 /** The name of the unit's pass, which some environment keywords depend on. */
@@ -237,7 +237,7 @@ export function directiveOutline(file: SourceFile): string {
     starts.push(start);
     directives.push(file.text.slice(start, tokens[i].end));
   }
-  const passes = !file.fileId.endsWith(".shader") ? [] : parseShaderLab(file).subShaders.flatMap((sub) => sub.passes.map(({ name, program }) =>
+  const passes = !isShaderFile(file.fileId) ? [] : parseShaderLab(file).subShaders.flatMap((sub) => sub.passes.map(({ name, program }) =>
     [sub.index, name, program && starts.findIndex((start) => file.lineOf(start) >= program.startLine)].join(":")));
   return [...passes, ...directives].join("\n");
 }

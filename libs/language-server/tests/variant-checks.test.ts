@@ -12,6 +12,7 @@ import type { VariantQuery } from "../src/indexing/variant-check";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import type { UnityProject, VariantCheck } from "../src/protocol";
 import { VariantChecks, type VariantSetting } from "../src/variant-checks";
+import type { CompiledMessage } from "../src/unity-messages";
 import { testProject, writeFile } from "./fixture-tree";
 
 const SHADER = "Assets/Two.shader";
@@ -58,12 +59,13 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
   const states: VariantCheck[] = [];
   const log: string[] = [];
   const during: { checking?: () => void } = {};
+  const said: CompiledMessage[] = [];
   const analyses = new ProjectAnalyses<unknown>([project], process.platform, undefined, {
     runner: new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))),
     status: ({ state }, previous) => { if (state !== previous) checks.indexChanged(); },
   });
   const checks = new VariantChecks(async () => analyses, {
-    found: (uris) => void views.variantsChanged(uris),
+    found: (uris) => void views.foundElsewhere(uris),
     status: (check) => {
       states.push(check);
       if (check.state !== "checking") return;
@@ -71,7 +73,7 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
       during.checking = undefined;
     },
     log: (line) => log.push(line), error: (message) => assert.fail(message),
-  }, { delayMs: 0, setting: async () => setting });
+  }, { delayMs: 0, setting: async () => setting, unity: () => said });
   const views = new DocumentViews(async () => analyses, { get: (uri) => open.get(uri), all: () => [...open.values()] }, {
     diagnostics: ({ uri, diagnostics }) => published.set(uri, diagnostics), fileView: () => undefined,
     refreshSemanticTokens: () => undefined, error: (message) => assert.fail(message),
@@ -88,7 +90,7 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
   };
   analyses.startIndexing();
   return {
-    checks, states, log, during, write, analyses, uriOf,
+    checks, states, log, during, said, write, analyses, uriOf,
     save: (fileId: string) => {
       writeFile(path.join(project.root, fileId), open.get(uriOf(fileId))!.getText());
       checks.saved(uriOf(fileId));
@@ -271,6 +273,21 @@ test("a report tells the numbers of each pass and which combination has a proble
   assert.deepEqual(ide.diagnostics(SHADER).map(({ data }) => data), [{ variantOf: ide.uriOf(SHADER), shader: SHADER, pass: pass.pass, keywords: ["_A", "_B"] }]);
   // The setting for unresolved names holds for the report too.
   assert.deepEqual(ide.checks.report(ide.uriOf(SHADER), "off")!.passes[0].combinations.flatMap(({ problems }) => problems), []);
+
+  // What Unity says comes with the same result, whose numbers it leaves alone.
+  assert.deepEqual(pass.unity, []);
+  ide.said.push({ uri: ide.uriOf(SHADER), range: { start: { line: 9, character: 0 }, end: { line: 9, character: 1 } }, message: {
+    shader: SHADER, file: SHADER, line: 10, severity: "Error", message: "wrong", platforms: ["D3D12"],
+    variants: ["Compiling Subshader: 0, Pass: Main, Fragment program with _A _B", "Compiling Subshader: 0, Pass: Else, Fragment program with _A _B"],
+  } });
+  ide.states.length = 0;
+  ide.checks.unityChanged();
+  assert.deepEqual(ide.states.map(({ state, report: told }) => [state, told]), [["done", id]]);
+  const told = ide.checks.report(ide.uriOf(SHADER), "warning")!;
+  assert.deepEqual(told.passes[0].unity.map(({ message, variants }) => [message, variants]),
+    [["wrong", [{ stage: "Fragment", keywords: ["_A", "_B"], combination: pass.combinations.indexOf(both) }]]]);
+  assert.deepEqual([told.count, told.problems], [report.count, report.problems]);
+  ide.states.length = 0;
 
   ide.write(SHADER, shader(""));
   await ide.until("cleared");

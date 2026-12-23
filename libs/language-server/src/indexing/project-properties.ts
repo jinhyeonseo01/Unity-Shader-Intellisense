@@ -3,7 +3,7 @@
 // in materials, animations and C# strings, where a rename would lose them.
 import type { ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
 import { propertySites, type PropertySite } from "@clerin/shader-engine/shaderlab/material-properties";
-import { parseShaderLab, type ShaderDocument } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab, type ShaderDocument } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { ProjectFiles } from "../project/project-files";
 import type { ProjectIndex } from "./project-index";
@@ -50,7 +50,7 @@ export async function outsidePropertyUse(index: ProjectIndex, files: ProjectFile
   const changed = new Set(shaders.map(({ file }) => file.fileId));
   const passes = shaders.flatMap(({ doc }) => (doc.name === null ? [] : [`${doc.name}/`.toLowerCase()]));
   for (const [id, text] of inventory) {
-    if (changed.has(id) || !/\.shader$/i.test(id) || !text?.includes("UsePass") || !text.includes(name)) continue;
+    if (changed.has(id) || !isShaderFile(id) || !text?.includes("UsePass") || !text.includes(name)) continue;
     const doc = parseShaderLab(new SourceFile(id, text));
     if (doc.properties.some((property) => property.name === name) && doc.subShaders.some((sub) =>
       sub.passes.some(({ usePass }) => passes.some((shader) => usePass?.toLowerCase().startsWith(shader))))) return id;

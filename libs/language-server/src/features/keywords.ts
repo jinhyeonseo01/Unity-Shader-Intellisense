@@ -6,14 +6,15 @@ import type { SkippedBranch as FoundBranch } from "@clerin/shader-engine/languag
 import type { KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
 import { keywordOwner } from "@clerin/shader-engine/profile/keyword-catalog";
 import { keywordGroupValue } from "@clerin/shader-engine/profile/keyword-layers";
+import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { DocumentContext } from "../project/project-analyses";
 import { keywordChange, keywordsOf, type DocumentKeywords, type KeywordGroupContext, type SkippedBranch } from "../protocol";
 import { lspRange } from "./positions";
 
 /** The .shader whose material and preview the document is analyzed with; only a .shader has them. */
 export function previewOwner({ fileId, profile }: DocumentContext): string | null {
-  const shader = fileId.toLowerCase().endsWith(".shader") ? fileId : profile.host?.shader;
-  return shader?.toLowerCase().endsWith(".shader") ? shader : null;
+  const shader = isShaderFile(fileId) ? fileId : profile.host?.shader;
+  return shader && isShaderFile(shader) ? shader : null;
 }
 
 /** A group with its value in the pass of that name. */
@@ -51,7 +52,7 @@ export async function documentKeywords(context: DocumentContext, current?: () =>
       names.push({ name, range: lspRange({ line, col, length: name.length }), group: list(group) });
     }
   }
-  return { projectRoot: project.root, shader: owner, material: profiles.material(owner), readOnly: files.readOnly(fileId), groups, pragmas, names };
+  return { projectRoot: project.root, shader: owner, material: owner === null ? null : profiles.materials.material(owner), readOnly: files.readOnly(fileId), groups, pragmas, names };
 }
 
 async function skippedBranch(context: DocumentContext, { line, condition, keywords }: FoundBranch, current?: () => boolean): Promise<SkippedBranch> {

@@ -114,6 +114,13 @@ export type ContextParams = {
   line: number;
 };
 
+/**
+ * How the pass a file is analyzed in was picked: by the server, as the place
+ * the user came to the header from, by the user, or by the server because the
+ * pass the user chose no longer includes the header.
+ */
+export type HostSource = "auto" | "entered" | "chosen" | "chosen-unavailable";
+
 export type ShaderContext = {
   /** The document's file id. */
   file: string;
@@ -128,6 +135,8 @@ export type ShaderContext = {
     urpVersion: string | null;
     /** Whether it is a folder outside a Unity project (`StandaloneFolder`). */
     standalone: boolean;
+    /** The versions whose rules from settings to keywords were not measured. */
+    unmeasured: UnmeasuredVersion[];
   };
   /**
    * The program the document is analyzed in, as a file id: the document
@@ -139,13 +148,8 @@ export type ShaderContext = {
   pass: string | null;
   /** The first and last line (0-based) of that pass when the document is the shader itself. */
   passLines: [number, number] | null;
-  /**
-   * How a header's host was picked: by the server, as the place the user came
-   * to the header from, by the user, or by the server because the pass the
-   * user chose no longer includes the header.
-   * Null for a file that is not hosted.
-   */
-  host: "auto" | "entered" | "chosen" | "chosen-unavailable" | null;
+  /** Null for a file that is not hosted. */
+  host: HostSource | null;
   /** The material whose keywords the shader is analyzed with; null without a shader. */
   material: MaterialContext | null;
   /** The keyword groups the pass declares, in source order. */
@@ -165,8 +169,13 @@ export type ShaderContext = {
     quality: string | null;
     pipelineAsset: string | null;
     notice: RenderingNotice | null;
+    /** Whether the project's Unity editor tells the values, also those that are not saved. */
+    connected: boolean;
   };
 };
+
+/** `version`: the project's, `used`: the measured one whose rules it gets, both as a minor version. */
+export type UnmeasuredVersion = { product: "Unity" | "URP"; version: string; used: string };
 
 export type KeywordGroupContext = KeywordGroupValue & {
   directive: string;
@@ -214,6 +223,15 @@ export type MaterialContext = {
   origin: MaterialOrigin | null;
   /** The presets the shader has. */
   presets: UrpPresetId[];
+  /**
+   * How the shader follows Unity's selection; null when it does not. Only
+   * `applied` is a material of the selection. With the others it is the one
+   * chosen before, since the selection has none or several with the shader, or
+   * no editor is connected.
+   */
+  follow: "applied" | "none" | "many" | "disconnected" | null;
+  /** Its file has other keywords than it has in Unity. */
+  unsaved: boolean;
 };
 /**
  * drawers: the default values and keyword drawers of the shader's Properties;
@@ -254,7 +272,8 @@ export type ProjectPreview = {
   /** The host pass chosen for a header; for a .shader, the pass its shared code shows as. */
   hosts: Record<string, HostPass>;
 };
-export type ShaderPreview = { material?: MaterialSlot; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
+/** `follow`: the material selected in Unity goes before `material`. */
+export type ShaderPreview = { material?: MaterialSlot; follow?: true; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
 
 /**
  * Notification from the client: the user moved to the document from the last
@@ -271,7 +290,9 @@ export const SET_PREVIEW_REQUEST = "unityShader/setPreview";
 export type PreviewChange =
   /** `follow`: keywords whose groups go back to their base. */
   | { kind: "keywords"; projectRoot: string; shader: string; selections: KeywordSelection[]; follow: string[] }
+  /** It ends following Unity's selection. */
   | { kind: "material"; projectRoot: string; shader: string; material: MaterialSlot }
+  | { kind: "follow"; projectRoot: string; shader: string; on: boolean }
   | { kind: "environment"; projectRoot: string; shader: string | null; set: EnvironmentChange }
   | { kind: "host"; projectRoot: string; file: string; host: HostPass | null }
   /** Back to the base, by `EnvironmentItem.key`. */
@@ -325,12 +346,20 @@ export type EnvironmentForm = {
 export type QualityLevel = { name: string; summary: QualitySummary | null };
 /** `renderingPath`: Unity's label. `shadowCascades`: 0 when the main light casts no shadows. */
 export type QualitySummary = { renderingPath: string; shadowCascades: number; softShadows: boolean; ssao: boolean };
-/** The value without the preview and with it; `scope` is where it is previewed, null where it is not. */
-export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null };
+/**
+ * The value without the preview and with it; `scope` is where it is previewed,
+ * null where it is not. `saved`: the one in the project's files, where Unity
+ * has another that is not saved.
+ */
+export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null; saved?: string | number | boolean };
 /** Titles and labels are Unity's. Those of the scene assumptions, which Unity has no name for, are null: the client names them by `id` and `key`. */
 export type EnvironmentFormSection = { id: string; title: string | null; fields: EnvironmentFormField[] };
-/** `options`: value and label of each choice; null for a switch. */
-export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null };
+/** `options`: value and label of each choice; null for a switch. `unknown`: the project's URP does not have the setting or its keywords under the names that are read. */
+export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: true };
+
+/** Request: the keywords that change a shader in some pass, those Unity sets without a declaration included. Null for a shader the project does not have. */
+export const SHADER_KEYWORDS_REQUEST = "unityShader/shaderKeywords";
+export type ShaderKeywordsParams = { projectRoot: string; shader: string };
 
 /** Request: the passes that include a header, for the user to pick its host. Empty for a file that is not hosted. */
 export const HOST_CHOICES_REQUEST = "unityShader/hostChoices";
@@ -474,10 +503,17 @@ export type VariantPass = {
   /** Combinations the limit left out. */
   skipped: number;
   combinations: VariantCombination[];
+  /** What Unity's compiler said of the pass. It is no part of what the check did, and none is no word of Unity that the pass compiles. */
+  unity: UnityVariantMessage[];
 };
+
+/** `combination`: the first checked one that gives the stage these keywords, as a place in the pass's `combinations`; null for none. */
+export type UnityVariant = { stage: string; keywords: string[]; combination: number | null };
 
 /** Positions are zero-based, as in LSP. */
 export type VariantProblem = { fileId: string; uri: string | null; line: number; character: number; severity: "error" | "warning" | "info"; code: string; message: string };
+
+export type UnityVariantMessage = Omit<VariantProblem, "code"> & { platforms: string[]; variants: UnityVariant[] };
 
 /** Request: what the last check of a file found, or null. It starts no check. */
 export const VARIANT_REPORT_REQUEST = "unityShader/variantReport";
@@ -536,6 +572,15 @@ export type IndexStatus = ProjectIndexParams & Omit<IndexProgress, "state"> & {
   error?: string;
 };
 
+/** Notification: whether the server hears from the Unity editor of a project, each time the projects are read and after a change. */
+export const UNITY_CONNECTION_NOTIFICATION = "unityShader/unityConnection";
+/**
+ * absent: the project does not have the package (unity-bridge/) that tells of
+ * the editor. closed: it has, and no editor runs or it sends nothing. update:
+ * the package writes files this server does not read.
+ */
+export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update" };
+
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
 
 export type SearchScope = {
@@ -551,6 +596,8 @@ export type ServerInitialization = {
   variantChecks?: boolean;
   /** Asks for `SHADER_FILES_NOTIFICATION`. */
   shaderFiles?: boolean;
+  /** Asks for `UNITY_CONNECTION_NOTIFICATION`. */
+  unityConnection?: boolean;
   /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
   preview?: PreviewState;
 };
@@ -679,12 +726,13 @@ export type ProjectPlatform = {
   /** The engine's platform id: a graphics API and a build target, such as d3d12 or metal-macos. */
   id: string;
   /**
-   * setting: `unityShader.platform` names it. player-settings: the first
+   * setting: `unityShader.platform` names it. unity: the project's running
+   * editor draws with it. player-settings: the first
    * graphics API of the editor's OS in the project's Player settings, with
    * Auto Graphics API off. editor-default: the API the editor picks itself,
    * by its version and OS. preview: the user previews it.
    */
-  source: "setting" | "player-settings" | "editor-default" | "preview";
+  source: "setting" | "unity" | "player-settings" | "editor-default" | "preview";
 };
 
 /** Why a project's URP settings could not be read. */

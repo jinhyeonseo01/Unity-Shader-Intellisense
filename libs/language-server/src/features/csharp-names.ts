@@ -1,6 +1,7 @@
 import { CompletionItemKind, DiagnosticSeverity, type CompletionList, type Diagnostic, type Position } from "vscode-languageserver/node";
 import { formatMessage, message } from "@clerin/shader-engine/text/message";
-import type { IndexScope, ProjectAnalyses } from "../project/project-analyses";
+import type { ProjectAnalyses } from "../project/project-analyses";
+import type { IndexScope } from "../project/project-indexing";
 import { lspRange } from "./positions";
 
 type Context = { scope: IndexScope; fileId: string };

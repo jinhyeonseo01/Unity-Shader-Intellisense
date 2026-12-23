@@ -19,7 +19,8 @@ import type { ContextModel } from "./shader-context";
 import { AUTOMATIC, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml, type StatusLine } from "./shader-panel-html";
 import { SHOW_VARIANT_REPORT, variantLimit } from "./variant-report";
 
-const SOURCE = "unity-shader";
+// The analyzer's diagnostics, and those of Unity's compiler.
+const SOURCES = ["unity-shader", "unity"];
 const ADVANCED_KEY = "unityShader.advancedKeywords";
 
 export class ShaderPanel extends FormView {
@@ -77,12 +78,12 @@ export class ShaderPanel extends FormView {
 
   private redrawPage(): void {
     if (!this.view?.visible) return;
-    const { last, projects, indexes } = this.model;
+    const { last, projects, indexes, connections } = this.model;
     const context = last?.context;
     const shader = context ? previewedShader(context) : null;
     const { environment } = this;
     this.draw(panelHtml({
-      projects, indexes, catalog: this.catalog,
+      projects, indexes, connections, catalog: this.catalog,
       dims: dimsInactiveCode(),
       advanced: this.storage.get<boolean>(ADVANCED_KEY) === true,
       shader: context ? { context, live: this.live, status: [this.problems(context, last.uri), ...this.variants(context, last.uri)] } : null,
@@ -151,6 +152,7 @@ export class ShaderPanel extends FormView {
       const options = keywordsOf(group);
       return valueChange({ projectRoot, shader, material, options, group }, typeof value === "string" ? value || null : value ? options[0] : null);
     }
+    if (shader !== null && key === "follow") return { kind: "follow", projectRoot, shader, on: value === true };
     if (shader !== null && key === "material") {
       const chosen = materialSections(context, this.preview.presets(projectRoot, shader), this.materials.found)
         .flatMap(({ choices }) => choices).find(({ slot }) => materialKey(slot) === value);
@@ -178,8 +180,11 @@ export class ShaderPanel extends FormView {
       case "setting": return void commands.executeCommand("workbench.action.openSettings", key);
       case "retryIndex": return void commands.executeCommand("unityShader.retryIndex", key);
       case "pickUnityVersion": return void commands.executeCommand("unityShader.pickUnityVersion", key);
+      case "connectUnity": return void commands.executeCommand("unityShader.connectUnity");
       case "pickPass": return void commands.executeCommand("unityShader.pickPass");
-      case "savePreset": return void commands.executeCommand("unityShader.savePreset");
+      case "savePreset":
+      case "exportPresets":
+      case "importPresets": return void commands.executeCommand(`unityShader.${action}`);
     }
     const { last } = this.model;
     if (!last) return;
@@ -205,11 +210,11 @@ export class ShaderPanel extends FormView {
       .map((scope) => ({ kind: "revert", projectRoot, shader: scope === "project" ? null : shader, environment: inScope(scope) })));
   }
 
-  /** The analyzer's problems in the pass, only once they are those of the current text. */
+  /** The analyzer's and Unity's problems in the pass, only once they are those of the current text. */
   private problems({ passLines }: ShaderContext, uri: string): StatusLine {
     const action = "problems";
     if (!this.model.checked(uri)) return { action, kind: "busy", label: l10n.t("Checking for problems") };
-    const found = languages.getDiagnostics(Uri.parse(uri)).filter(({ source, range, severity }) => source === SOURCE && severity <= DiagnosticSeverity.Information
+    const found = languages.getDiagnostics(Uri.parse(uri)).filter(({ source = "", range, severity }) => SOURCES.includes(source) && severity <= DiagnosticSeverity.Information
       && (!passLines || (range.start.line >= passLines[0] && range.start.line <= passLines[1])));
     const count = (severity: DiagnosticSeverity) => found.filter((diagnostic) => diagnostic.severity === severity).length;
     const errors = count(DiagnosticSeverity.Error);

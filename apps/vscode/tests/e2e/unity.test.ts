@@ -1,0 +1,149 @@
+// What the files of the Unity package make the editor show. The tests write
+// them as Unity would, with this process as the running editor.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import * as vscode from "vscode";
+import type { VariantReport } from "@clerin/shader-language-server/protocol";
+import { projectFile, workspaceFolder, writeText } from "./extension";
+import { test, waitFor } from "./harness";
+import { openShader, projectOf, rowOf, SHADER_ID, setValue, sidebar, tabOf, waitForSidebar } from "./sidebar";
+
+const root = () => workspaceFolder().uri.fsPath;
+const stateFile = (name: string) => projectFile("Library", "ShaderIntelliSense", `${name}.json`);
+const SESSION = { format: 1, session: "e2e" };
+const EDITOR = { ...SESSION, bridge: "0.0.1", unity: "6000.7.1f1", process: process.pid, graphicsApi: 21, quality: 0, assets: [] };
+const tell = (name: string, content: object) => writeText(stateFile(name), JSON.stringify(content));
+
+async function setInstalled(installed: boolean): Promise<void> {
+  const lockUri = projectFile("Packages", "packages-lock.json");
+  const lock = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(lockUri)));
+  if (installed) lock.dependencies["com.clerin.shader-intellisense"] = { version: "https://example.com/bridge.git", depth: 0, source: "git", dependencies: {}, hash: "0" };
+  else delete lock.dependencies["com.clerin.shader-intellisense"];
+  await writeText(lockUri, JSON.stringify(lock, null, 2));
+}
+
+/** Runs the test with the package installed and the editor running, and quits the editor after it. */
+async function withUnity(run: () => Promise<void>): Promise<void> {
+  await openShader();
+  await setInstalled(true);
+  try {
+    await tell("editor", EDITOR);
+    await waitForSidebar((shown) => /Connected to Unity/.test(projectOf(shown, root())), "the project is connected to Unity");
+    await run();
+  } finally {
+    await vscode.workspace.fs.delete(projectFile("Library", "ShaderIntelliSense"), { recursive: true });
+    await setInstalled(false);
+  }
+}
+
+test("the project tells whether Unity is connected", async () => {
+  await openShader();
+  await waitForSidebar((shown) => /Connect Unity…/.test(projectOf(shown, root())), "the project offers to connect Unity");
+  await withUnity(async () => {
+    await tell("editor", { ...EDITOR, format: 2 });
+    await waitForSidebar((shown) => /has another version/.test(projectOf(shown, root())), "the sidebar asks for the other version");
+    await vscode.workspace.fs.delete(stateFile("editor"));
+    await waitForSidebar((shown) => /Not connected to Unity/.test(projectOf(shown, root())), "the sidebar tells that Unity is closed");
+  });
+  assert.ok((await vscode.commands.getCommands()).includes("unityShader.connectUnity"));
+});
+
+test("a shader that follows Unity's selection is shown with the selected material before it is saved", async () => {
+  const select = (materials: object[]) => tell("selection", { ...SESSION, materials });
+  const material = (keywords: string[], unsaved: boolean) => ({
+    guid: "a".repeat(32), fileId: "2100000", name: "Live", path: "Assets/Live.mat", shader: SHADER_ID, keywords, unsaved,
+  });
+  const notice = (text: RegExp) => (shown: Awaited<ReturnType<typeof sidebar>>) => text.test(shown.shader.html);
+  await withUnity(async () => {
+    await select([]);
+    await setValue("follow", true);
+    await waitForSidebar(notice(/No material selected in Unity uses this shader/), "nothing is selected");
+    const before = Date.now();
+    // A new material has the keyword on.
+    await select([material([], true)]);
+    const shown = await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "Off", "the material's keyword is off");
+    assert.ok(Date.now() - before < 1_000, `it took ${Date.now() - before} ms`);
+    assert.equal(tabOf(shown, "material"), "Live.mat, selected in Unity");
+    assert.match(shown.shader.html, /Assets\/Live\.mat, not saved in Unity/);
+    await select([material(["_RIM"], false)]);
+    await waitForSidebar((now) => rowOf(now, "_RIM")?.value === "On" && !notice(/not saved in Unity/)(now), "the keyword is on, and saved");
+  });
+  await waitForSidebar(notice(/Not connected to Unity\. The material chosen below is used/), "the earlier choice is back");
+  await setValue("follow", false);
+  await waitForSidebar((shown) => !notice(/Follow the selection in Unity/)(shown), "a project without the package has no selection to follow");
+});
+
+test("the environment is the one Unity has, also before it is saved", async () => {
+  await withUnity(async () => {
+    const values = /The values are those Unity has now/;
+    const shown = await waitForSidebar((now) => values.test(now.shader.html), "the values come from Unity");
+    // The number is Vulkan's, which each desktop editor but the one of macOS can draw with.
+    if (process.platform !== "darwin") assert.match(shown.shader.html, /<option value="vulkan-(?:windows|linux)" selected/);
+    const quality = { m_CurrentQuality: 0, m_QualitySettings: [{ name: "Only in memory", customRenderPipeline: { instanceID: 0 } }] };
+    const before = Date.now();
+    await tell("editor", { ...EDITOR, assets: [{
+      path: "ProjectSettings/QualitySettings.asset", guid: "", objects: [{ fileId: "1", script: "", data: JSON.stringify({ QualitySettings: quality }) }],
+    }] });
+    await waitForSidebar((now) => /Only in memory/.test(now.shader.html), "a level that is not saved is listed");
+    assert.ok(Date.now() - before < 1_000, `it took ${Date.now() - before} ms`);
+  });
+  await waitForSidebar((now) => !/Only in memory|The values are those Unity has now/.test(now.shader.html), "the values of the files are back");
+});
+
+test("errors of Unity's compiler are shown in their file, open or not, until it changes", async () => {
+  const file = projectFile("Assets", "Shaders", "Compiled.hlsl");
+  const text = "float compiled()\n{\n    return 1;\n}\n";
+  const ofUnity = () => vscode.languages.getDiagnostics(file).filter(({ source }) => source === "unity");
+  await writeText(file, text);
+  try {
+    await withUnity(async () => {
+      const sha256 = createHash("sha256").update(text).digest("hex");
+      await tell("compile-messages", { ...SESSION, sources: [{ file: "Assets/Shaders/Compiled.hlsl", sha256 }], messages: [{
+        shader: "Assets/Shaders/Features.shader", file: "Assets/Shaders/Compiled.hlsl", line: 3, severity: "Error",
+        message: "'compiled': too simple", variants: ["Pass: Lit"], platforms: ["D3D12"],
+      }] });
+      const [shown] = await waitFor(async () => ofUnity(), (found) => found.length === 1, "the closed file has the error");
+      assert.equal(shown.message, "'compiled': too simple\nAssets/Shaders/Features.shader Pass: Lit (D3D12)");
+      assert.deepEqual([shown.range.start.line, shown.range.start.character, shown.severity], [2, 4, vscode.DiagnosticSeverity.Error]);
+
+      const document = await vscode.workspace.openTextDocument(file);
+      const editor = await vscode.window.showTextDocument(document);
+      await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), "// above\n"));
+      await waitFor(async () => ofUnity(), (found) => found[0]?.range.start.line === 3, "the error moves with its line");
+      await document.save();
+      await waitFor(async () => ofUnity(), (found) => found.length === 0, "the error goes when the file is saved");
+    });
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+    await vscode.workspace.fs.delete(file);
+  }
+});
+
+test("the report of a pass has what Unity said of it, apart from what was checked", async () => {
+  const { uri } = (await openShader()).document;
+  const sha256 = createHash("sha256").update(await vscode.workspace.fs.readFile(uri)).digest("hex");
+  const open = () => vscode.commands.executeCommand("unityShader.showVariantReport", uri.toString(), { line: 5 });
+  const report = async (wanted: (report: VariantReport) => boolean, text: string) => (await waitFor(async () => {
+    const tabs = await vscode.commands.executeCommand<{ report: VariantReport | null; old: boolean; html: string }[]>("unityShader.variantReports");
+    // The files written for the test can still have the shader checked again.
+    if (tabs[0]?.old) await open();
+    return tabs;
+  }, ([tab]) => !!tab?.report && !tab.old && wanted(tab.report), text))[0];
+  try {
+    await withUnity(async () => {
+      await open();
+      await report(({ done }) => done, "the file is checked");
+      await tell("compile-messages", { ...SESSION, sources: [{ file: SHADER_ID, sha256 }], messages: [{
+        shader: SHADER_ID, file: SHADER_ID, line: 16, severity: "Error", message: "too simple", platforms: ["D3D12"],
+        variants: ["Compiling Subshader: 0, Pass: ForwardLit, Fragment program with _DETAIL_B"],
+      }] });
+      const after = await report((now) => now.passes.some(({ unity }) => unity.length > 0), "the open report has the message");
+      assert.deepEqual(after.report!.passes.map(({ unity }) => unity.length), [1]);
+      assert.match(after.html, /What Unity&#39;s compiler said[^]*:16<p>too simple<\/p>[^]*Fragment, D3D12: <code>_DETAIL_B<\/code>[^]*data-action="combination" data-key="[^"]*_DETAIL_B[^]*Checked combinations/);
+      await tell("compile-messages", { ...SESSION, sources: [], messages: [] });
+      await report((now) => now.passes.every(({ unity }) => !unity.length), "the message goes when Unity has none");
+    });
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  }
+});

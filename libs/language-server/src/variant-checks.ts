@@ -11,6 +11,7 @@ import { diagnosticKey, type VariantFinding, type VariantResult } from "./indexi
 import { pathKey } from "./project/path-key";
 import type { DocumentContext, ProjectAnalyses } from "./project/project-analyses";
 import type { VariantCheck, VariantDiagnosticData, VariantReport } from "./protocol";
+import { messagesOfPass, type CompiledMessage } from "./unity-messages";
 
 /** The setting `unityShader.diagnostics.variants`. */
 export type VariantSetting = "off" | "onSave" | "background";
@@ -28,12 +29,16 @@ type Options = {
   setting(uri: string): Promise<VariantSetting>;
   /** How long after the last change a check with the setting `background` starts. */
   delayMs: number;
+  /** What Unity's compiler said of a project (`UnityMessages`). */
+  unity?(projectRoot: string): readonly CompiledMessage[];
 };
 
 type Found = VariantFinding & { uri: string; context: DocumentContext };
 type Result = {
   uri: string; id: number; checkedAt: number; done: boolean; platform: string; context: DocumentContext; result: VariantResult;
   files: ReadonlySet<string>; findings: Found[];
+  /** As it was last told. */
+  status: VariantCheck;
 };
 /** `uri` is null until the document to check is chosen. `changed`: files that changed since, and whether that was on disk. */
 type Running = { uri: string | null; cancel: AbortController; changed: Map<string, boolean>; done: Promise<void> };
@@ -85,13 +90,15 @@ export class VariantChecks {
     const problems = found.problems.map((item) => variantProblem(context, item.fileId, item.found, unresolved));
     // The setting can drop some of them.
     const shown = problems.filter((item) => item !== null);
+    const told = this.options.unity?.(context.project.root) ?? [];
     return {
       uri, id, checkedAt, done, platform, projectRoot: context.project.root, fileId: context.fileId,
       count: { checked, total, passes, totalPasses, limit, materials }, problems: shown,
-      passes: found.checkedPasses.map((pass) => ({
-        ...pass, uri: uriOf(pass.shader), line: pass.line === null ? null : pass.line - 1,
-        groups: pass.groups.map((group) => ({ ...group, uri: uriOf(group.fileId), line: group.line - 1 })),
-        combinations: pass.combinations.map((item) => ({ ...item, problems: item.problems.map((at) => shown.indexOf(problems[at]!)).filter((at) => at >= 0) })),
+      passes: found.checkedPasses.map(({ shader, pass, line, groups, combinations, stages, uncounted, observed, skipped, ...named }) => ({
+        shader, pass, uri: uriOf(shader), line: line === null ? null : line - 1, stages, uncounted, observed, skipped,
+        groups: groups.map(({ directive, options, fileId, line: declared }) => ({ directive, options, fileId, uri: uriOf(fileId), line: declared - 1 })),
+        combinations: combinations.map((item) => ({ ...item, problems: item.problems.map((at) => shown.indexOf(problems[at]!)).filter((at) => at >= 0) })),
+        unity: messagesOfPass({ shader, groups, combinations, ...named }, told),
       })),
     };
   }
@@ -126,6 +133,11 @@ export class VariantChecks {
     const reached = uris === null ? known : known.filter((uri) => uris.includes(uri));
     for (const uri of reached) this.forget(uri);
     this.again(reached);
+  }
+
+  /** Unity's compiler said something else: the reports have another word of it. */
+  unityChanged(): void {
+    for (const { uri, status } of this.results.values()) if (this.running?.uri !== uri) this.sink.status(status);
   }
 
   /** The index of a project changed its state. */
@@ -272,14 +284,15 @@ export class VariantChecks {
         return file ? [{ ...finding, uri: file, context }] : [];
       });
       last = report;
-      this.keep(uri, { uri, id, checkedAt: Date.now(), done: samples, platform, context, result: report, files, findings });
       const { checked, total, passes, totalPasses, limit, materials } = report;
       // The document's own view has the problems of its passes, and a header's those of the first one.
       const own = report.checkedPasses.find(({ combinations }) => combinations.length);
       const inView = (item: Found) => !item.changes.length && item.fileId === context.fileId &&
         (item.shader === context.fileId || (item.shader === own?.shader && item.pass === own.pass));
-      this.sink.status({ uri, state: samples ? "done" : "checking", platform, count: { checked, total, passes, totalPasses, limit, materials },
-        problems: findings.filter((item) => item.found.severity !== "info" && !inView(item)).length, report: id });
+      const status: VariantCheck = { uri, state: samples ? "done" : "checking", platform, count: { checked, total, passes, totalPasses, limit, materials },
+        problems: findings.filter((item) => item.found.severity !== "info" && !inView(item)).length, report: id };
+      this.keep(uri, { uri, id, checkedAt: Date.now(), done: samples, platform, context, result: report, files, findings, status });
+      this.sink.status(status);
     }
     for (const line of reportLines(context.fileId, platform, last!, performance.now() - from)) this.sink.log(line);
   }

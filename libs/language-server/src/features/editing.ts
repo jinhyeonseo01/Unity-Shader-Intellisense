@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { LSPErrorCodes, ResponseError, SymbolKind, type CallHierarchyItem, type Position, type TextEdit, type WorkspaceEdit } from "vscode-languageserver/node";
 import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
 import { formatMessage } from "@clerin/shader-engine/text/message";
-import type { DocumentContext, IndexScope, ProjectAnalyses } from "../project/project-analyses";
+import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
+import type { IndexScope } from "../project/project-indexing";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, type ProjectFiles } from "../project/project-files";
 import { enginePosition, fileUri, lspSpan } from "./positions";
 

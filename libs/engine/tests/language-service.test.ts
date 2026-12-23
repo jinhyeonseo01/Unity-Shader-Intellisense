@@ -48,6 +48,15 @@ function service(packages: Record<string, { text: string; context: PackageContex
 const noProfile = { keywords: [], host: null };
 const at = (text: string, line: number, word: string) => ({ line, col: text.split("\n")[line - 1].indexOf(word) + 1 });
 
+test("a .shader is read as ShaderLab whatever the case of its extension", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Main.Shader";
+  for (const opened of [id, id.toLowerCase()]) ls.setDocument(opened, SHADER, 1);
+  ls.setDocument(LIB_ID, "float4 Tint(float x) { return x; }", 1);
+  assert.equal((await ls.passAt(id, 10, noProfile))?.pass, 0);
+  assert.deepEqual((await ls.documentSymbols(id, noProfile)).map(({ name }) => name), (await ls.documentSymbols(id.toLowerCase(), noProfile)).map(({ name }) => name));
+});
+
 test("project reference targets distinguish overloads and macro definitions at their expansion sites", async () => {
   const { service: ls } = service();
   const id = "Assets/Overloads.hlsl";
