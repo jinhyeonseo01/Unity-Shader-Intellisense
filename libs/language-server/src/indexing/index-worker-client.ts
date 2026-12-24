@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { renameSync, rmSync, statSync } from "node:fs";
 import { Worker } from "node:worker_threads";
+import { currentLanguage } from "../messages";
 import type { IndexUsage, ProjectIndexSummary, ResourceUsage } from "../protocol";
 import { discardIndexCache, indexCacheFile } from "./index-cache";
 import type { BuildUsage, IndexJob, IndexRunner, ReportProgress } from "./index-job";
@@ -128,7 +129,7 @@ export class IndexWorker implements IndexRunner<ProjectIndexSummary> {
   }
 
   private start(): Worker {
-    const worker = new Worker(this.filename, { workerData: { filename: this.filename } });
+    const worker = new Worker(this.filename, { workerData: { filename: this.filename, language: currentLanguage() } });
     this.worker = worker;
     worker.on("message", (reply: FromIndexWorker) => this.receive(worker, reply));
     worker.on("error", (error) => this.fail(worker, error));

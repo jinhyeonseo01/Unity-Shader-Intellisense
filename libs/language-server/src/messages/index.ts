@@ -4,14 +4,18 @@ import { formatMessage, type Message, type MessageKey } from "@clerin/shader-eng
 import { KO } from "./ko";
 import { ZH_CN } from "./zh-cn";
 
-let table: Record<MessageKey, string> | undefined;
+const TABLES: Record<string, Record<MessageKey, string>> = { ko: KO, "zh-cn": ZH_CN };
+let language = "en";
 
 /** `locale`: the editor's, such as `ko` or `zh-cn`. */
 export function setLanguage(locale: string | undefined): void {
-  const [language, ...rest] = (locale ?? "").toLowerCase().split(/[-_]/);
-  // Traditional Chinese is another writing, which has no table.
-  const simplified = language === "zh" && !rest.some((part) => ["tw", "hk", "mo", "hant"].includes(part));
-  table = language === "ko" ? KO : simplified ? ZH_CN : undefined;
+  const [main, ...rest] = (locale ?? "").toLowerCase().split(/[-_]/);
+  // Traditional Chinese is another writing, with texts of its own.
+  const traditional = rest.some((part) => ["tw", "hk", "mo", "hant"].includes(part));
+  language = main === "zh" ? (traditional ? "zh-tw" : "zh-cn") : main || "en";
 }
 
-export const messageText = (message: Message): string => formatMessage(message, table);
+/** The language of what a person reads: `ko`, `zh-cn`, or `en` when the editor told none. */
+export const currentLanguage = (): string => language;
+
+export const messageText = (message: Message): string => formatMessage(message, TABLES[language]);

@@ -56,6 +56,7 @@
     "./unit/workspace-analyzer": "./src/unit/workspace-analyzer.ts",
     "./data/start-files": "./data/start-files.ts",
     "./data/symbol-descriptions.json": "./data/symbol-descriptions.json",
+    "./data/symbol-descriptions.ko.json": "./data/symbol-descriptions.ko.json",
     "./data/unity-language-catalog.json": "./data/unity-language-catalog.json"
   }
 }

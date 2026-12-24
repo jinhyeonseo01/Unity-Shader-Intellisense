@@ -23,7 +23,7 @@ export async function hover(context: DocumentContext, position: Position, { skip
   if (answer.activationKeywords?.length && !skippedShown) parts.unshift("`#if` " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
   // A local variable may share the name of a global one that the descriptions are about.
   const described = answer.kind === "variable" && !answer.global ? undefined : answer.name;
-  const text = answer.doc ?? (described ? reviewedDescription(answer.kind, described, answer.location?.fileId ?? null) : null);
+  const text = answer.doc ?? (described ? reviewedDescription(answer.kind, described, answer.location?.fileId ?? null)?.text : null);
   if (text) parts.push(commentMarkdown(text));
   if (answer.page) parts.push(`[Microsoft HLSL](<${answer.page}>)`);
   if (answer.manualPage) {
