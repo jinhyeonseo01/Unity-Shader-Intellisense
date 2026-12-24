@@ -76,17 +76,25 @@ test("a project that is not read as Unity would says so on top, and a missing pa
 
 test("the settings page and VS Code's settings show each other's changes, where the value is", async () => {
   await open("settings");
-  const row = ({ html }: Shown, label: string) => html.split('<div class="row">').find((part) => part.includes(`<strong>${label}</strong>`)) ?? "";
+  const row = ({ html }: Shown, label: string) => html.split(/<div class="row[^>]*>/).find((part) => part.includes(`<strong>${label}</strong>`)) ?? "";
   const endif = "Condition after #endif";
   await waitForDashboard((now) => row(now, endif).includes("default") && row(now, endif).includes(" checked"), "the default is shown");
   try {
     await set("setting:inlayHints.endif", false);
     await waitForDashboard((now) => row(now, endif).includes("set for the user") && !row(now, endif).includes(" checked"), "the change is shown");
     assert.equal(configuration().inspect("inlayHints.endif")?.globalValue, false);
+    // Other tests leave settings of their own.
+    const listed = ({ html }: Shown) => /data-action="resetSettings"[^>]* title="([^"]*)"/.exec(html)?.[1].includes("unityShader.inlayHints.endif") === true;
+    assert.ok(listed(await dashboard()));
     await configuration().update("inlayHints.endif", true, vscode.ConfigurationTarget.Workspace);
     await waitForDashboard((now) => row(now, endif).includes("set for the workspace") && row(now, endif).includes(" checked"), "VS Code's change is shown");
     await set("setting:inlayHints.endif", false);
     await waitFor(async () => configuration().inspect("inlayHints.endif")?.workspaceValue, (value) => value === false, "the value of the workspace changes");
+    // Both the workspace's and the user's value go.
+    await press("resetSetting", "inlayHints.endif");
+    const reset = await waitForDashboard((now) => row(now, endif).includes("· default") && !row(now, endif).includes("Reset to default"), "the default is back");
+    assert.match(row(reset, endif), / checked/);
+    assert.ok(!listed(reset));
     // The default of a list, and a number.
     await set("setting:analysis.cacheLimit", "768");
     await waitForDashboard((now) => /<option value="768" selected>768 MiB/.test(row(now, "Analysis cache per project")), "the limit is set");

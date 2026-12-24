@@ -15,7 +15,7 @@ import { MAIN_SHADERS_STYLE, MainShaders } from "./main-shaders";
 import { NEW_SHADER } from "./new-shader";
 import { Page, type PageMessage } from "./page";
 import { bytesText, UsageReader } from "./resource-usage";
-import { readSetting, writeSetting } from "./settings";
+import { changedSettings, readSetting, resetSettings, writeSetting } from "./settings";
 import type { ContextModel } from "./shader-context";
 import { shaderStatus } from "./shader-status";
 import { SYMBOLS_STYLE } from "./symbols-html";
@@ -210,15 +210,14 @@ export class Dashboard implements Disposable {
       connection: project ? model.connections.get(project.root) : undefined,
       shader: last && last.context.project.root === project?.root ? { context: last.context, status: shaderStatus(model, last) } : null,
       file: page === "graph" ? this.graph.focus !== null ? { id: this.graph.focus } : null : page === "shaders" ? null : last && { id: last.context.file, line: last.place.line + 1 },
-      usage: this.usage.usage, settings: page === "settings" ? this.settings() : [], freed: this.freed, startOpen: !this.parts.user.get(START_CLOSED, false),
+      usage: this.usage.usage, settings: page === "settings" ? this.settings() : [], changed: page === "settings" ? changedSettings(this.projectRoot) : [], freed: this.freed, startOpen: !this.parts.user.get(START_CLOSED, false),
     });
     this.tab!.page.draw(this.html, { ...this.state, graph: this.graph.state, symbols: this.symbols.state } satisfies Saved);
   }
 
   private settings(): SettingRow[] {
     const setting = (key: string, label: string, about: string, choices?: SettingRow["choices"]): SettingRow => {
-      const { value, place } = readSetting<unknown>(key, this.projectRoot);
-      return { key, label, about, value, place, choices };
+      return { key, label, about, choices, ...readSetting<unknown>(key, this.projectRoot) };
     };
     const cache = setting("analysis.cacheLimit", l10n.t("Analysis cache per project"), l10n.t("more keeps more files ready and takes more memory"));
     const sizes = [...new Set([...CACHE_LIMITS, ...(typeof cache.value === "number" ? [cache.value] : [])])].sort((a, b) => a - b);
@@ -257,7 +256,8 @@ export class Dashboard implements Disposable {
       case "connectUnity":
       case "showLog": return void commands.executeCommand(`unityShader.${action}`);
       case "editorPath": return this.chooseEditor();
-      case "resetSetting": return writeSetting(key, undefined, projectRoot);
+      case "resetSetting": return resetSettings([key], projectRoot);
+      case "resetSettings": return this.resetAll();
       case "restartServer": return this.client.restart();
       case "clearAnalyses":
         this.freed.analyses = await this.client.sendRequest<number>(CLEAR_ANALYSES_REQUEST);
@@ -269,6 +269,17 @@ export class Dashboard implements Disposable {
         return this.draw();
       }
     }
+  }
+
+  private async resetAll(): Promise<void> {
+    const { projectRoot } = this;
+    const changed = changedSettings(projectRoot);
+    const reset = l10n.t("Reset");
+    // Some of them are not on the page, and those of a workspace can be shared with others.
+    const answer = changed.length && await window.showWarningMessage(l10n.t("Reset {0} settings of the extension to their defaults?", changed.length), {
+      modal: true, detail: [...changed.map((key) => `unityShader.${key}`), "", l10n.t("The values set for the user, the workspace and the folder are removed. Saved keywords and previews stay.")].join("\n"),
+    }, reset);
+    if (answer === reset) await resetSettings(changed, projectRoot);
   }
 
   private async chooseEditor(): Promise<void> {
