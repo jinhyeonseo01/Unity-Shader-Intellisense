@@ -41,7 +41,7 @@ pnpm 워크스페이스다. 앱은 `apps/`, 앱들이 함께 쓰는 라이브러
 | 경로 | 내용 |
 |---|---|
 | `Packages/` | Unity 내장 셰이더 패키지(URP, Core, universal-config)와 출처 기록 `UNITY_PACKAGE_SOURCE.json`. 내장 CGIncludes는 `<BUILTIN>` |
-| `libs/engine/` | 엔진 패키지 `@clerin/shader-engine`. `src/`는 분석 코어(`text/` `lexer/` `preprocess/` `hlsl/` `bind/` `types/` `shaderlab/` `profile/` `unit/` `services/` `language-service/` `index-client/`), `tests/`는 단위·골든 테스트(`pnpm test:core`), `data/`는 심볼 설명(`symbol-descriptions.json`, 확장의 hover도 쓴다). 사이트는 `package.json` `exports`에 적힌 모듈만 패키지 이름으로 가져온다. `pnpm typecheck`가 엔진을 DOM·Node 타입 없이 따로 검사한다 |
+| `libs/engine/` | 엔진 패키지 `@clerin/shader-engine`. `src/`는 분석 코어(`text/` `lexer/` `preprocess/` `hlsl/` `bind/` `types/` `shaderlab/` `profile/` `unit/` `services/` `language-service/` `index-client/`), `tests/`는 단위·골든 테스트(`pnpm test:core`), `data/`는 심볼 설명(`symbol-descriptions.json`, 확장의 hover도 쓴다)과 HLSL 내장 함수 설명(`builtin-descriptions.json`), 그 번역(`*.<언어>.json`). 사이트는 `package.json` `exports`에 적힌 모듈만 패키지 이름으로 가져온다. `pnpm typecheck`가 엔진을 DOM·Node 타입 없이 따로 검사한다 |
 | `apps/site/` | 사이트 패키지 `@clerin/shader-site`(Astro). 아래 `src/`, `public/`, `tests/`(사이트 상태 테스트, `pnpm test:site`), `astro.config.mjs` |
 | `apps/site/src/scripts/shader-ide/` | IDE 화면. `bootstrap.ts`(마운트), `bootstrap/`(컨트롤러), `ui/`(DOM), `state/`(상태·저장), `workspace/`(워크스페이스 기능), `viewer/`(진행 표시·메뉴), `language/`(Monarch·카탈로그), `worker/`(분석 워커), `docs/`(도움말) |
 | `libs/include-graph/` | include 그래프 패키지 `@clerin/shader-include-graph`: 모델, 배치, 화면(DOM/SVG), 스타일. 사이트의 Graph 페이지와 확장의 그래프가 함께 쓴다. 데이터·문구·파일 열기는 쓰는 쪽이 넘긴다 |

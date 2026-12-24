@@ -1,14 +1,15 @@
 // The hover of a function the language has: an HLSL intrinsic or a method of
 // a texture, buffer or ray query, with the types of the call it is in.
 import { fileTokens } from "../lexer/lexer";
-import { intrinsicDoc, intrinsicPage, methodDoc } from "../types/builtin-docs";
+import { builtinDescription, intrinsicPage } from "../types/builtin-docs";
 import { intrinsicSignatures, methodSignatures, type BuiltinSignature } from "../types/builtin-signatures";
 import { isNumeric, typeToString, type Type } from "../types/type";
 import type { HoverInfo, UnitServices } from "./services";
 import { argumentTypes, fitsBuiltinParam } from "./signature-help";
 import { symbolTitle, type TitleParam } from "./symbol-title";
 
-export type BuiltinHover = Omit<HoverInfo, "location"> & { location: null; page?: string };
+/** `describedAs`: the name of `doc` in data/builtin-descriptions.json, by which a translation is found. */
+export type BuiltinHover = Omit<HoverInfo, "location"> & { location: null; page?: string; describedAs?: string };
 
 /** How the tables write a type that is not one of its own: `T`, `floatN`, `floatNxM`. */
 const GENERIC = /^(?:T|[a-z]+[NMP](?:x[NMP])?)$/;
@@ -39,12 +40,12 @@ export function builtinHover(services: UnitServices, fileId: string, offset: num
   const value = services.valueTypeAt(fileId, offset);
   const index = Math.max(0, signatures.findIndex((signature) => fits(signature, args, value)));
   const titles = signatures.map((signature, i) => titleOf(signature, name.text, i === index ? args : [], i === index ? value : null));
-  const doc = object ? methodDoc(name.text) : intrinsicDoc(name.text);
+  const described = builtinDescription(name.text);
   const page = object ? null : intrinsicPage(name.text);
   const { text: title, types: titleTypes } = titles[index];
   return {
     title, titleTypes, kind: "function", type: value ? typeToString(value) : null, location: null,
-    ...(doc ? { doc } : {}), ...(page ? { page } : {}),
+    ...(described ? { doc: described.text, describedAs: described.name } : {}), ...(page ? { page } : {}),
     ...(titles.length > 1 ? { overloads: titles.map(({ text, types }) => ({ title: text, titleTypes: types })), overloadIndex: index } : {}),
   };
 }

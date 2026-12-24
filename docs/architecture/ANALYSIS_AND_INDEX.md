@@ -67,7 +67,7 @@ source → lexer → preprocessor → parser → binder/type checker → service
 
 `#if`·`#ifdef`·`#ifndef`·`#elif`가 검사하지만 지금 정의되지 않은 매크로의 호버는 그 `#define`과 감싼 조건을 소스 발췌로 보이고, 정의 이동은 그 `#define`으로 간다. 단위의 파일에서 먼저 찾고, 없으면 단위가 건너뛴 include가 이끄는 파일을 가까운 것부터 64개까지 읽어 찾는다. 그 include를 감싼 조건도 함께 보인다.
 
-HLSL 내장 함수와 텍스처·버퍼·`RayQuery`의 메서드를 부른 자리의 호버(`services/builtin-hover.ts`)는 맞는 오버로드의 시그니처를 보인다. `T`, `floatN` 같은 표기는 바인더가 구한 결과와 인자의 타입으로 바꾸고, 꺼진 줄처럼 타입을 모르는 곳에서는 표기를 그대로 둔다. 설명과 Microsoft 문서 주소는 `types/builtin-docs.ts`에 있다. 설명은 직접 쓴 문장이고 문서에서 옮기지 않는다. 시험이 모든 내장 함수와 메서드에 시그니처와 설명이 있는지 확인한다. 소수만 다루는 함수(`sin`, `pow`, `atan2` 등)는 정수 인자를 `float`로 바꿔 계산하므로 결과 타입도 `float`다.
+HLSL 내장 함수와 텍스처·버퍼·`RayQuery`의 메서드를 부른 자리의 호버(`services/builtin-hover.ts`)는 맞는 오버로드의 시그니처를 보인다. `T`, `floatN` 같은 표기는 바인더가 구한 결과와 인자의 타입으로 바꾸고, 꺼진 줄처럼 타입을 모르는 곳에서는 표기를 그대로 둔다. 설명은 `libs/engine/data/builtin-descriptions.json`(이름 → 영어 문장)에, Microsoft 문서 주소는 `types/builtin-docs.ts`에 있다. 번역은 심볼 설명과 같은 방식으로 `builtin-descriptions.<언어>.json`에 두고(SYMBOLS_AND_SEO.md §2) 지금은 한국어가 모두 있다. 엔진은 영어 문장과 그 이름(`describedAs`)을 답하고, 보이는 쪽이 화면 언어의 번역으로 바꾼다. 사이트에서는 `bootstrap/hover-descriptions.ts`가 그렇게 하고, Unity 심볼의 설명도 붙인다. 설명 파일은 처음 필요한 호버 때 받는다. 설명은 직접 쓴 문장이고 문서에서 옮기지 않는다. 시험이 모든 내장 함수와 메서드에 시그니처와 설명이 있는지 확인한다. 소수만 다루는 함수(`sin`, `pow`, `atan2` 등)는 정수 인자를 `float`로 바꿔 계산하므로 결과 타입도 `float`다.
 
 매크로 호버의 전개 결과(`language-service/macro-expansion.ts`)는 그 호출이 단위에 남긴 토큰을 문장마다 한 줄로 쓴 것이다. `#define`에 적힌 본문과 같으면 보이지 않는다. 다른 매크로의 인자 안에 있는 호출은 바깥 매크로의 결과에서만 보인다. 꺼진 이름의 완성(`language-service/skipped-names.ts`)은 파서가 보지 않는 갈래를 원문 토큰으로 훑어 찾는다.
 

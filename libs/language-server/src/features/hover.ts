@@ -4,7 +4,7 @@ import { MarkupKind, type Hover, type Position } from "vscode-languageserver/nod
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { reviewedDescription } from "../indexing/symbol-description";
+import { reviewedDescription, translatedBuiltin } from "../indexing/symbol-description";
 import type { DocumentContext } from "../project/project-analyses";
 import { codeBlock, commentMarkdown, declaredAt } from "./markdown";
 import { enginePosition, fileUri } from "./positions";
@@ -21,9 +21,7 @@ export async function hover(context: DocumentContext, position: Position, { skip
   const parts = [answer.kind === "shaderlab" || answer.kind === "property" ? shaderLab(answer.title) : codeBlock([answer.title])];
   if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLab(answer.linked));
   if (answer.activationKeywords?.length && !skippedShown) parts.unshift("`#if` " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
-  // A local variable may share the name of a global one that the descriptions are about.
-  const described = answer.kind === "variable" && !answer.global ? undefined : answer.name;
-  const text = answer.doc ?? (described ? reviewedDescription(answer.kind, described, answer.location?.fileId ?? null)?.text : null);
+  const text = (answer.describedAs && translatedBuiltin(answer.describedAs)) ?? answer.doc ?? (answer.name ? reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text : null);
   if (text) parts.push(commentMarkdown(text));
   if (answer.page) parts.push(`[Microsoft HLSL](<${answer.page}>)`);
   if (answer.manualPage) {
