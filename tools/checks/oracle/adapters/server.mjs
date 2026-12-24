@@ -101,7 +101,7 @@ export async function createAdapter({ repoRoot, readSource }) {
         const { context, view } = await analyses.documentView(uri);
         out.set(fileId, await compiledLines(context, view, fileId));
       }
-      return out;
+      return { lines: out };
     },
   };
 }

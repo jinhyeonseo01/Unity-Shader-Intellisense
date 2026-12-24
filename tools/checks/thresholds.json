@@ -4,7 +4,8 @@
     "scope": "--filter platform=d3d,stage=fragment,profile=default",
     "lineAgreementPct": 100,
     "conditionalLineAgreementPct": 100,
-    "fileExactPct": 100
+    "fileExactPct": 100,
+    "programExactPct": 100
   },
   "environmentOracle": {
     "scope": "Rendering environments in tools/checks/oracle/preprocess/environment-oracle.json",

@@ -1,6 +1,6 @@
 // Adapter for the engine's preprocessor: builds the same per-pass
 // translation unit Unity compiles and reports the lines that produced output
-// tokens. Requires running with --import ./tools/_lib/ts-register.mjs.
+// tokens, and the text that the extension shows of it. Requires running with --import ./tools/_lib/ts-register.mjs.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -11,6 +11,7 @@ export async function createAdapter({ repoRoot, readSource, packageDirs }) {
   const { SourceFile } = await core("text/source-file.ts");
   const { createIncludeResolver } = await core("preprocess/include-resolver.ts");
   const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
+  const { preprocessedText } = await core("language-service/preprocessed.ts");
   const { preprocessUnityPass, splitProfileKeywords, unityPlatformDefines } = await core("unit/unity-pass-unit.ts");
 
   const files = new Map();
@@ -48,9 +49,10 @@ export async function createAdapter({ repoRoot, readSource, packageDirs }) {
 
   return {
     async predictCase(entry) {
-      const out = new Map();
+      const lines = new Map();
+      let text = "";
       const target = subShaderChain(entry.shader)[entry.subshader];
-      if (!target) return out;
+      if (!target) return { lines, text };
       const shader = target.shader;
       // Rendering-environment cases carry the viewer's profile tokens: read
       // them the way the workspace analyzer does (platform, settings, keywords
@@ -76,13 +78,14 @@ export async function createAdapter({ repoRoot, readSource, packageDirs }) {
           loadFile,
         });
         if (!unit) continue;
-        for (const [fileId, lines] of unit.result.evidenceLines) {
-          const known = out.get(fileId);
-          if (known) for (const line of lines) known.add(line);
-          else out.set(fileId, new Set(lines));
+        if (entry.program) text = preprocessedText(unit.result).text;
+        for (const [fileId, evidence] of unit.result.evidenceLines) {
+          const known = lines.get(fileId);
+          if (known) for (const line of evidence) known.add(line);
+          else lines.set(fileId, new Set(evidence));
         }
       }
-      return out;
+      return { lines, text };
     },
   };
 }
