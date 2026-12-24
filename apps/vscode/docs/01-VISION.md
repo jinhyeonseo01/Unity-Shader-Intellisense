@@ -66,7 +66,7 @@
 | 정의 이동 정확도 | 정확 ≥ 95%, 오답 ≤ 1% | `pnpm review:server-sample`(사이트 `pnpm review:sample`의 표본 방식을 프로젝트 셰이더로) |
 | 전처리 활성 줄 | 기본·렌더링 환경 실측 표본의 불일치 0줄 | `pnpm check:oracle`, `pnpm check:environment-oracle` |
 | 입력 중 재분석(Lit 규모 Pass 하나) | p95 30ms 이하 | `pnpm check:perf-core`. 파일 끝 주석과 함수 안 편집은 구분해 잰다(06 §3.2) |
-| 자동 완성 응답 | p95 50ms 이하 | `pnpm review:server-sample`의 표본 위치. 2단계 현장 완성과 3단계 색인 준비 후 완성을 구분한다 |
+| 자동 완성 응답 | p95 50ms 이하. include를 넣는 이름은 100ms 이하 | `pnpm review:server-sample`의 표본 위치. 2단계 현장 완성과 3단계 색인 준비 후 완성을 구분한다 |
 | 첫 정의 이동(Lit의 ForwardLit Pass) | 1초 이하 | `pnpm review:server-sample`. 모든 Pass의 첫 뷰 시간은 따로 기록한다 |
 | 프로젝트 참조·편집 | 확인한 범위를 표시하고 잘못된 편집 0건 | 3e·3h의 기대 위치와 편집 거절 시험(11 §3) |
 | 편집과 분석 화면 왕복 | 선택한 정의·그래프 위치 복원, 다른 문맥의 결과 혼입 0건 | 설치한 확장에서 [단계별 사용자 과제](10-UI.md#8-사용성-검증)를 키보드로 재현한다 |

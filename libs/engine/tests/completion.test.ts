@@ -7,7 +7,7 @@ import { preprocess } from "../src/preprocess/preprocessor";
 import { UnitServices } from "../src/services/services";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
-import { completionsAt } from "../src/language-service/completion";
+import { completionsAt, nameFit } from "../src/language-service/completion";
 
 const FILE = "c.hlsl";
 
@@ -150,4 +150,16 @@ half4 frag() : SV_Target {
   const list = completionsAt(analyzed!.services, "<WS>/F.hlsl", 3, source.split("\n")[2].indexOf("|") + 1).map((c) => c.label);
   has(list, "color", "direction", "distanceAttenuation", "shadowAttenuation", "layerMask");
   lacks(list, "GetMainLight");
+});
+
+test("a name fits a typed word best as it is written, then in any case, then from a later word on", () => {
+  const fits = (typed: string, ...names: string[]) => names.map((name) => nameFit(name, typed));
+  assert.deepEqual(fits("GetM", "GetMainLight", "GETMAX", "TryGetMain"), [0, 1, 2]);
+  assert.deepEqual(fits("unity", "unity_ObjectToWorld", "UNITY_SETUP_INSTANCE_ID", "IsUnityPass"), [0, 1, 2]);
+  assert.deepEqual(fits("mainlight", "GetMainLight", "_MainLightPosition", "DomainLight"), [2, 1, null]);
+  assert.deepEqual(fits("hclip", "TransformObjectToHClip"), [2]);
+  assert.deepEqual(fits("sampletex", "SAMPLE_TEXTURE2D"), [1]);
+  assert.deepEqual(fits("sample_t", "SAMPLE_TEXTURE2D", "SampleTexture"), [1, null]);
+  // Two letters begin a word of too many names.
+  assert.deepEqual(fits("li", "Light", "GetMainLight"), [1, null]);
 });

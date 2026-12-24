@@ -9,11 +9,12 @@
 // is checked under other keywords, as after a save.
 // The documents are open buffers; nothing is written to the project.
 //
-//   node --import ./tools/_lib/ts-register.mjs tools/checks/check-server-latency.mjs [--rounds 20] [--limit 50] [--project <Unity project>]
+//   node --import ./tools/_lib/ts-register.mjs tools/checks/check-server-latency.mjs [--rounds 20] [--limit 50] [--includeLimit 100] [--project <Unity project>]
 //
 // The first run builds the index and keeps it in the system's temporary folder
 // for the next ones (--fresh builds it again). Exits with 1 when a p95 is over
-// the limit in milliseconds.
+// its limit in milliseconds. A name that needs an include has a longer one: a
+// header is tried for it, and a shorter time would leave names out of the list.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -24,7 +25,7 @@ import { ProjectAnalyses } from "../../libs/language-server/src/project/project-
 import { readUnityProject } from "../../libs/language-server/src/project/unity-project.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const args = { rounds: 20, limit: 50, project: path.join(repoRoot, "tools", "oracle", "unity-project"), fresh: false };
+const args = { rounds: 20, limit: 50, includeLimit: 100, project: path.join(repoRoot, "tools", "oracle", "unity-project"), fresh: false };
 for (let i = 2; i < process.argv.length; i += 1) {
   const name = process.argv[i].slice(2);
   if (name === "fresh") args.fresh = true;
@@ -143,9 +144,10 @@ analyses.dispose();
 let failed = missing > 0;
 for (const [name, values] of Object.entries(times)) {
   const [p50, p95, max] = [percentile(values, 0.5), percentile(values, 0.95), Math.max(...values)];
-  const over = /^(?:typed|indexing|ready|checking) (?:local|include)$/.test(name) && p95 > args.limit;
+  const limit = name.endsWith("include") ? args.includeLimit : args.limit;
+  const over = /^(?:typed|indexing|ready|checking) (?:local|include)$/.test(name) && p95 > limit;
   failed ||= over;
-  console.log(`  ${name.padEnd(18)} n=${String(values.length).padStart(4)}  p50 ${p50.toFixed(1)}  p95 ${p95.toFixed(1)}  max ${max.toFixed(1)} ms${over ? `  over ${args.limit}` : ""}`);
+  console.log(`  ${name.padEnd(18)} n=${String(values.length).padStart(4)}  p50 ${p50.toFixed(1)}  p95 ${p95.toFixed(1)}  max ${max.toFixed(1)} ms${over ? `  over ${limit}` : ""}`);
 }
 if (missing) console.log(`  ${missing} completions did not have the asked name`);
 process.exit(failed ? 1 : 0);

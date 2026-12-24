@@ -59,9 +59,9 @@ export function includeEditSite(file: SourceFile, at: Position): IncludeEditSite
 
 export type IncludeDeclaration = { fileId: string; kind: string };
 
-/** Require an actual binding for a written usage, and visibility for an unfinished completion. */
+/** The declaration that a name written at `offset` is really bound to. */
 export function includedDeclaration(services: UnitServices, file: SourceFile, offset: number, name: string,
-  declarations: readonly IncludeDeclaration[], completion: boolean,
+  declarations: readonly IncludeDeclaration[],
 ): IncludeDeclaration | null {
   const hit = services.boundNameAt(file.fileId, offset);
   if (hit) {
@@ -69,28 +69,29 @@ export function includedDeclaration(services: UnitServices, file: SourceFile, of
       hit.symbol.kind === kind) ?? null;
   }
   const macro = services.referenceTargetAt(file.fileId, offset);
-  if (macro?.kind === "macro") return declarations.find((d) => d.kind === "macro" && d.fileId === macro.fileId) ?? null;
-  if (!completion) return null;
+  return macro?.kind === "macro" ? declarations.find((d) => d.kind === "macro" && d.fileId === macro.fileId) ?? null : null;
+}
+
+/** The names that completion offers at `offset`, before a word is typed, with where they are declared. */
+export function offeredDeclarations(services: UnitServices, file: SourceFile, offset: number): Map<string, IncludeDeclaration[]> {
   const { line, col } = file.positionOf(offset);
-  if (!completionsAt(services, file.fileId, line, col).some(({ label }) => label === name)) return null;
-  const visible = services.visibleAt(file.fileId, offset).filter((symbol) => symbol.name === name);
-  const matches = declarations.filter(({ fileId, kind }) => visible.some((s) => s.location.fileId === fileId && s.kind === kind));
-  return matches.length === 1 && visible.every((s) => s.location.fileId === matches[0].fileId) ? matches[0] : null;
+  const offered = new Map(completionsAt(services, file.fileId, line, col).map(({ label }) => [label, [] as IncludeDeclaration[]]));
+  for (const { name, kind, location } of services.visibleAt(file.fileId, offset)) offered.get(name)?.push({ fileId: location.fileId, kind });
+  for (const { name, location, predefined, directive } of services.unit.macros.symbols.values()) {
+    if (!predefined && !directive) offered.get(name)?.push({ fileId: location.fileId, kind: "macro" });
+  }
+  return offered;
 }
 
 /** Existing expanded tokens, bindings and errors must survive an insertion. */
-export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, fileId: string, site: IncludeEditSite,
-  nameLength: number, insertionLength: number,
+export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, fileId: string, site: IncludeEditSite, insertionLength: number,
 ): boolean {
   const existing = before.unit.result.files;
   const translated = (at: Location, trial: boolean): number | undefined => {
     if (at.fileId !== fileId) return at.start;
-    const from = site.start + (trial ? insertionLength : 0);
-    const to = trial ? from + nameLength : site.end;
-    if (at.start >= from && at.start < to) return undefined;
     if (trial && at.start >= site.insert && at.start < site.insert + insertionLength) return undefined;
-    return at.start - (trial && at.start >= site.insert ? insertionLength : 0)
-      - (trial && at.start >= to ? nameLength - (site.end - site.start) : 0);
+    const start = at.start - (trial && at.start >= site.insert ? insertionLength : 0);
+    return start >= site.start && start < site.end ? undefined : start;
   };
   const evidence = (services: UnitServices, trial: boolean) => {
     const { result, bound, ast } = services.unit;

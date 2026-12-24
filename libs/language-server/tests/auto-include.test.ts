@@ -14,6 +14,7 @@ import { testProject } from "./fixture-tree";
 const fileId = "Assets/UsesLighting.shader";
 const urp = "com.unity.render-pipelines.universal";
 const lighting = `Packages/${urp}/ShaderLibrary/Lighting.hlsl`;
+const core = `Packages/${urp}/ShaderLibrary/Core.hlsl`;
 const realtime = `Packages/${urp}/ShaderLibrary/RealtimeLights.hlsl`;
 const current = () => true;
 const shader = (body: string) => [
@@ -86,8 +87,46 @@ test("URP GetMainLight really binds after the public lighting include edit", asy
   const found = await service.definition(fileId, source.positionOf(source.text.indexOf("GetMainLight")), profile);
   assert.equal(found[0]?.fileId, realtime);
   assert.deepEqual(await request("GetMainLight", false, edited), []);
-  const completions = await request("GetMainLi", true, text.replace("GetMainLight", "GetMainLi"));
-  assert.equal(completions.find((item) => item.name === "GetMainLight")?.headers.at(-1), lighting);
+  // Letter by letter, as an editor asks: each letter tries a few headers and keeps what the earlier ones found.
+  const headerOf = async (word: string, name: string, body: (typed: string) => string) => {
+    let found: Awaited<ReturnType<typeof request>> = [];
+    for (let end = 2; end <= word.length; end++) found = await request(word.slice(0, end), true, shader(body(word.slice(0, end))));
+    return found.find((item) => item.name === name)?.headers.at(-1);
+  };
+  // Any case, from a later word on, macros with arguments, and names of the Core package, which come with URP's Core.hlsl.
+  const expression = (typed: string) => `float4 frag() : SV_Target { return ${typed}; }`;
+  const member = (typed: string) => `struct Attributes { float4 position : POSITION;\n${typed}\n};\nfloat4 frag() : SV_Target { return 0; }`;
+  assert.equal(await headerOf("GetMainLi", "GetMainLight", expression), lighting);
+  assert.equal(await headerOf("mainlight", "GetMainLight", expression), lighting);
+  assert.equal(await headerOf("hclip", "TransformObjectToHClip", expression), core);
+  assert.equal(await headerOf("sampletex", "SAMPLE_TEXTURE2D", expression), core);
+  assert.equal(await headerOf("unity", "UNITY_VERTEX_INPUT_INSTANCE_ID", member), core);
+});
+
+test("each letter of a word goes on with other headers and keeps what the earlier ones found", async (t) => {
+  const names = ["One", "Two", "Three", "Four", "Five"];
+  const headers = names.map((name) => `Assets/${name}.hlsl`);
+  const project = testProject(t, Object.fromEntries(names.map((name, i) => [`Project/${headers[i]}`, `float Shared${name}() { return 1; }`])));
+  const { request } = await prepare(project, headers, "");
+  const found = async (typed: string) => (await request(typed, true, shader(`float4 frag() : SV_Target { return ${typed}; }`))).length;
+  // How many headers one letter tries depends on the time they take, but it is never none.
+  const counts: number[] = [];
+  for (const typed of ["sh", "sha", "shar", "share", "shared"]) counts.push(await found(typed));
+  assert.ok(counts.every((count, i) => count > i), counts.join());
+});
+
+test("a name typed to its end is offered however many longer names there are", async (t) => {
+  const many = "Assets/Many.hlsl";
+  const one = "Assets/One.hlsl";
+  const project = testProject(t, {
+    [`Project/${many}`]: Array.from({ length: 30 }, (_, i) => `float Lamp${i}() { return 1; }`).join("\n"),
+    [`Project/${one}`]: "struct Lamp { float3 color; };",
+    "Project/Assets/Uses.shader": shader('#include "Many.hlsl"\nfloat4 frag() : SV_Target { return Lamp1(); }'),
+  });
+  const { request } = await prepare(project, [many, one, "Assets/Uses.shader"], "");
+  const found = async (typed: string) => (await request(typed, true, shader(`float4 frag() : SV_Target { ${typed} }`))).map(({ name }) => name);
+  assert.ok(!(await found("Lam")).includes("Lamp"));
+  assert.equal((await found("Lamp"))[0], "Lamp");
 });
 
 test("an included but inactive name and a header that changes existing bindings get no edit", async (t) => {
