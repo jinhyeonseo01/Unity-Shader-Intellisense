@@ -461,6 +461,8 @@ async function mountSingle(root: HTMLElement): Promise<void> {
     scrollBeyondLastLine: false,
     wordWrap: settings.lineWrapEnabled ? "on" : "off",
     automaticLayout: true,
+    // The panels around the editor cut off a hover or a list that is wider than the editor.
+    fixedOverflowWidgets: true,
     mouseWheelZoom: false,
     // Start safe as read-only; effective editability is applied after page state is resolved.
     readOnly: true,
