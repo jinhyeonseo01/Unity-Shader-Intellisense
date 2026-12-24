@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
-import { includeEditSite, includedDeclaration, keepsIncludeBehavior, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
-import { completionsAt } from "@clerin/shader-engine/language-service/completion";
+import { includeEditSite, includedDeclaration, keepsIncludeBehavior, offeredDeclarations, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
+import { completionsAt, nameFit } from "@clerin/shader-engine/language-service/completion";
 import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { Position } from "@clerin/shader-engine/text/source-file";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
@@ -59,29 +59,44 @@ export async function includeCatalog(index: ProjectIndex, current: () => boolean
   return result;
 }
 
+const plansOf = new WeakMap<ProjectIndex, Map<string, string[][]>>();
+
+/** The headers to include for a name of the `declarations`, the likeliest first. Names of the same files share them. */
 function entryPlans(index: ProjectIndex, declarations: readonly IncludeDeclaration[]): string[][] {
-  const origins = new Set(declarations.map((x) => x.fileId));
-  const entries = new Map<string, { users: Set<string>; earlier: Map<string, Set<string>> }>();
+  const known = plansOf.get(index) ?? new Map<string, string[][]>();
+  plansOf.set(index, known);
+  const origins = new Set(declarations.map(({ fileId }) => fileId));
+  const key = [...origins].sort().join("\n");
+  const plans = known.get(key) ?? findPlans(index, origins);
+  known.set(key, plans);
+  return plans;
+}
+
+function findPlans(index: ProjectIndex, origins: ReadonlySet<string>): string[][] {
+  // By pass, not by shader: a header of one special pass must not weigh as much as one that every pass reads.
+  type Users = Set<ProjectIndex["units"][number]>;
+  const entries = new Map<string, { users: Users; earlier: Map<string, Users> }>();
   for (const unit of index.units) {
-    const owner = packageOf(unit.fileId);
-    if (!unit.pass || !owner || ![...origins].some((id) => packageOf(id) === owner && unit.files.has(id))) continue;
+    // Any package's passes: URP's show that the names of Core come with URP's own Core.hlsl.
+    if (!unit.pass || !unit.fileId.startsWith("Packages/") || ![...origins].some((id) => unit.files.has(id))) continue;
     // Follow actual edges in this pass, including imports made by its implementation headers.
     const routes = new Set([...origins].filter((id) => unit.files.has(id)));
-    for (const edge of [...unit.includes].reverse()) {
+    for (let i = unit.includes.length - 1; i >= 0; i--) {
+      const edge = unit.includes[i];
       if (edge.targetFileId && routes.has(edge.targetFileId)) routes.add(edge.fromFileId);
     }
     const earlier = new Set<string>();
     for (const { fromFileId, targetFileId, skippedByGuard } of unit.includes) {
-      if (!targetFileId || skippedByGuard || packageOf(targetFileId) !== owner || !isShaderHeader(targetFileId)) continue;
+      if (!targetFileId || skippedByGuard || !isShaderHeader(targetFileId)) continue;
       const entry = fromFileId === unit.fileId || (publicLibrary(targetFileId) && !publicLibrary(fromFileId));
       if (!entry) continue;
       if (routes.has(targetFileId)) {
-        const fact = entries.get(targetFileId) ?? { users: new Set<string>(), earlier: new Map<string, Set<string>>() };
-        fact.users.add(unit.fileId);
+        const fact = entries.get(targetFileId) ?? { users: new Set(), earlier: new Map<string, Users>() };
+        fact.users.add(unit);
         for (const header of earlier) {
-          if (header === targetFileId || routes.has(header) || !publicLibrary(header)) continue;
-          const users = fact.earlier.get(header) ?? new Set<string>();
-          users.add(unit.fileId);
+          if (header === targetFileId || routes.has(header) || !publicLibrary(header) || packageOf(header) !== packageOf(targetFileId)) continue;
+          const users = fact.earlier.get(header) ?? new Set();
+          users.add(unit);
           fact.earlier.set(header, users);
         }
         entries.set(targetFileId, fact);
@@ -101,11 +116,23 @@ function entryPlans(index: ProjectIndex, declarations: readonly IncludeDeclarati
   return plans;
 }
 
+/** Headers tried for one request. */
 const MAX_TRIALS = 16;
-const MAX_OPTIONS = 8;
+/** A completion list is waited for at each key: after this time it tries no other header, and the next key goes on with them. */
+const COMPLETION_TRIAL_MS = 30;
+/** With this many names, or the one typed to its end, a list is worth no more waiting: further letters make room for the others. */
+const ENOUGH_NAMES = 20;
+/** Names of a completion list, and how many of them may fit only from a later word on. */
+const MAX_NAMES = 200;
+const MAX_INNER_NAMES = 20;
 
 // Only the project whose shader is being typed in needs its trials fast.
 let sources: TrialSources | undefined;
+
+/** The names that including some headers offers, with where they are declared; null when they cannot be included. */
+type Offers = ReadonlyMap<string, readonly IncludeDeclaration[]> | null;
+/** What was tried for the word being typed, by the include lines. It holds while nothing but the word changes. */
+let typing: { fileId: string; around: string; tried: Map<string, Offers> } | undefined;
 let lastTrials: Promise<unknown> = Promise.resolve();
 
 /** A file changed on disk: trials read it again. */
@@ -132,7 +159,12 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
   // Changing a shared header would require validating its other consumers.
   if (isShaderHeader(fileId) && (!query.currentIndex || index.unreadableFiles.length || index.includedBy.has(fileId) || index.unmodeledIncludes.size ||
     [...index.files.values()].some((edges) => edges.some((edge) => edge.targetFileId === fileId)))) return [];
-  if (sources?.project.root !== project.root) sources = new TrialSources(project, platform);
+  if (sources?.project.root !== project.root) {
+    typing = undefined;
+    sources = new TrialSources(project, platform, { changed: (id) => {
+      if (id !== typing?.fileId) typing = undefined;
+    } });
+  }
   const { files, analyzer } = sources;
   if (files.readOnly(fileId)) return [];
   sources.open(openDocuments);
@@ -146,10 +178,11 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     const site = includeEditSite(file, at);
     if (!site || (query.completion && site.prefix.length < 2)) continue;
     const original = file.text.slice(site.start, site.end);
-    const prefix = site.prefix.toLowerCase();
-    const matches = query.completion ? [...known.keys()].filter((name) => name.toLowerCase().startsWith(prefix))
-      : known.has(original) ? [original] : [];
-    if (!matches.length) continue;
+    const fits = query.completion ? [...known.keys()].flatMap((name) => {
+      const fit = nameFit(name, site.prefix);
+      return fit === null ? [] : [{ name, fit }];
+    }) : known.has(original) ? [{ name: original, fit: 0 }] : [];
+    if (!fits.length) continue;
     const options = { keywords: [...profile.keywords], pass: site.pass ?? undefined, cancelled: () => !current() };
     const base = (await analyzer.analyze(fileId, at.line, options))?.services;
     if (!base || !current()) continue;
@@ -157,33 +190,81 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     const written = pp.tokens.findIndex((token) => token.fileId === fileId && token.start === site.start && !token.expansion);
     if (written < 0 || (!query.completion && !base.unit.bound.unresolved.includes(written))) continue;
     const visible = new Set(query.completion ? completionsAt(base, fileId, at.line, at.col).map(({ label }) => label) : []);
-    const names = matches.filter((name) => !visible.has(name))
-      .sort((a, b) => Number(b === original) - Number(a === original) || a.length - b.length || a.localeCompare(b)).slice(0, MAX_OPTIONS);
     const included = new Set([...pp.files.keys(), ...pp.includes.flatMap((edge) => edge.targetFileId ? [edge.targetFileId] : [])]);
-    for (const name of names) {
-      if (!current() || trials >= MAX_TRIALS) break;
-      const declarations = known.get(name)!;
-      if (declarations.some((declaration) => included.has(declaration.fileId))) continue;
-      const plans = entryPlans(index, declarations);
-      for (const plan of plans) {
-        if (!current() || trials >= MAX_TRIALS) break;
+    // Few headers are tried, so those that the project's passes read most go first.
+    const readers = (name: string) => Math.max(...known.get(name)!.map((declared) => index.includedBy.get(declared.fileId)?.size ?? 0));
+    const typed = site.prefix.toLowerCase();
+    const names = fits.filter(({ name }) => !visible.has(name) && !known.get(name)!.some((declared) => included.has(declared.fileId)))
+      .map((entry) => ({ ...entry, whole: entry.name.toLowerCase() === typed, readers: readers(entry.name) }))
+      .sort((a, b) => Number(b.whole) - Number(a.whole) || a.fit - b.fit || b.readers - a.readers || a.name.length - b.name.length || a.name.localeCompare(b.name));
+    const around = JSON.stringify([file.text.slice(0, site.start), file.text.slice(site.end), profile]);
+    if (query.completion && (typing?.fileId !== fileId || typing.around !== around)) typing = { fileId, around, tried: new Map() };
+    const tried = query.completion ? typing!.tried : new Map<string, Offers>();
+    const include = async (headers: readonly string[], text: string): Promise<Offers> => {
+      sources!.set(fileId, file.text.slice(0, site.insert) + text + file.text.slice(site.insert));
+      const trial = (await analyzer.analyze(fileId, at.line + headers.length, options))?.services;
+      sources!.set(fileId, overlay);
+      const edited = trial?.unit.result.files.get(fileId);
+      if (!trial || !edited || headers.some((id) => !trial.unit.result.files.has(id)) || !keepsIncludeBehavior(base, trial, fileId, site, text.length)) return null;
+      const start = site.start + text.length;
+      if (query.completion) return offeredDeclarations(trial, edited, start);
+      const bound = includedDeclaration(trial, edited, start, original, known.get(original)!);
+      return new Map(bound ? [[original, [bound]]] : []);
+    };
+    const edits = new Map<string[][], { headers: string[]; text: string }[]>();
+    const editsFor = (name: string) => {
+      const plans = entryPlans(index, known.get(name)!);
+      const ready = edits.get(plans) ?? plans.flatMap((plan) => {
         const headers = plan.filter((id) => !included.has(id));
-        if (!headers.length || headers.at(-1) !== plan.at(-1) || headers.some((id) => /[\r\n"\\]/.test(id))) continue;
-        const text = headers.map((id) => `${site.indent}#include "${id}"\n`).join("");
-        const edited = file.text.slice(0, site.insert) + text + file.text.slice(site.insert, site.start) +
-          name + file.text.slice(site.end);
-        trials++;
-        sources.set(fileId, edited);
-        const trial = (await analyzer.analyze(fileId, at.line + headers.length, options))?.services;
-        sources.set(fileId, overlay);
-        const editedFile = trial?.unit.result.files.get(fileId);
-        if (!trial || !editedFile || !current() || headers.some((id) => !trial.unit.result.files.has(id))) continue;
-        const bound = includedDeclaration(trial, editedFile, site.start + text.length, name, declarations, query.completion);
-        if (!bound || !keepsIncludeBehavior(base, trial, fileId, site, name.length, text.length)) continue;
-        answers.push({ name, kind: bound.kind, line: at.line, startCol: file.positionOf(site.start).col,
-          endCol: file.positionOf(site.end).col, insert: file.positionOf(site.insert), headers, text });
-        break;
+        if (!headers.length || headers.at(-1) !== plan.at(-1) || headers.some((id) => /[\r\n"\\]/.test(id))) return [];
+        return [{ headers, text: headers.map((id) => `${site.indent}#include "${id}"\n`).join("") }];
+      });
+      edits.set(plans, ready);
+      return ready;
+    };
+    const boundBy = (text: string, name: string) => {
+      const offered = tried.get(text)?.get(name);
+      return known.get(name)!.find(({ fileId: declared, kind }) => offered?.some((one) => one.fileId === declared && one.kind === kind));
+    };
+    // The likeliest edit that was not refused: a later one that is known to work must not take the place of one not tried yet.
+    const editOf = (name: string) => {
+      for (const edit of editsFor(name)) {
+        const bound = boundBy(edit.text, name);
+        if (bound || !tried.has(edit.text)) return { ...edit, bound };
       }
+      return null;
+    };
+    const works = (name: string) => [...tried.keys()].some((text) => boundBy(text, name)) && !!editOf(name)?.bound;
+    const hasEnough = () => {
+      let count = 0;
+      return names.some(({ name }) => works(name) && ++count >= ENOUGH_NAMES);
+    };
+    let enough = hasEnough();
+    const started = performance.now();
+    const mayTry = () => query.completion ? trials === 0 || performance.now() - started < COMPLETION_TRIAL_MS : trials < MAX_TRIALS;
+    let found = 0;
+    let inner = 0;
+    for (const { name, fit, whole } of names) {
+      if (!current() || found >= MAX_NAMES) break;
+      if (fit === 2 && inner >= MAX_INNER_NAMES) break;
+      // Finding the headers of a name takes time too, so only for one that they can still be tried for.
+      const open = () => (whole || !enough) && mayTry();
+      if (!open() && !works(name)) continue;
+      let edit = editOf(name);
+      while (edit && !edit.bound && open()) {
+        trials++;
+        const offers = await include(edit.headers, edit.text);
+        if (!current()) return answers;
+        tried.set(edit.text, offers);
+        if (offers) enough ||= hasEnough();
+        edit = editOf(name);
+      }
+      if (!edit?.bound) continue;
+      if (whole) enough = true;
+      answers.push({ name, kind: edit.bound.kind, line: at.line, startCol: file.positionOf(site.start).col,
+        endCol: file.positionOf(site.end).col, insert: file.positionOf(site.insert), headers: edit.headers, text: edit.text });
+      found++;
+      if (fit === 2) inner++;
     }
   }
   return answers;

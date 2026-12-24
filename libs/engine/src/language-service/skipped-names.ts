@@ -3,6 +3,7 @@
 // read from the source text: the parser never sees those lines.
 import type { UnitServices } from "../services/services";
 import type { SourceFile } from "../text/source-file";
+import { nameFit } from "./completion";
 import { branchAt, lineIsInactive, macroSources, type Branch } from "./cursor-profile";
 import { sourceTokens } from "./source-structure";
 
@@ -55,17 +56,18 @@ function declarations(file: SourceFile): Declaration[] {
   return found;
 }
 
-/** The names that begin with the prefix, whatever its case, and that nothing `visible` has; the shortest first. */
-export function skippedNames(unit: UnitServices, prefix: string, visible: ReadonlySet<string>, limit: number): SkippedName[] {
-  const start = prefix.toLowerCase();
-  const found = new Map<string, SkippedName>();
+/** The names that fit the word typed so far (`nameFit`) and that nothing `visible` has; the best first, then the shortest. */
+export function skippedNames(unit: UnitServices, typed: string, visible: ReadonlySet<string>, limit: number): SkippedName[] {
+  const found = new Map<string, SkippedName & { fit: number }>();
   for (const file of unit.unit.result.files.values()) {
     for (const declaration of declarations(file)) {
       const { name, line } = declaration;
-      if (found.has(name) || visible.has(name) || !name.toLowerCase().startsWith(start) || !lineIsInactive(unit, file.fileId, line)) continue;
+      if (found.has(name) || visible.has(name)) continue;
+      const fit = nameFit(name, typed);
+      if (fit === null || !lineIsInactive(unit, file.fileId, line)) continue;
       const branch = branchAt(file, line);
-      if (branch) found.set(name, { ...declaration, file, branch });
+      if (branch) found.set(name, { ...declaration, file, branch, fit });
     }
   }
-  return [...found.values()].sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, limit);
+  return [...found.values()].sort((a, b) => a.fit - b.fit || a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, limit);
 }

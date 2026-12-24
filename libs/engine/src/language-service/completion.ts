@@ -140,6 +140,26 @@ function matches(label: string, word: string): boolean {
   return true;
 }
 
+// A capital after a small letter or a digit, the last one of several before a small letter, and what follows a `_`.
+const WORD_STARTS = /(?<![A-Za-z0-9])[A-Za-z0-9]|(?<=[a-z0-9])[A-Z]|(?<=[A-Z])[A-Z](?=[a-z])/g;
+
+/**
+ * How well a name fits the word typed so far, for names that are too many to
+ * list them all: 0 when it begins with the word as it is typed, 1 in another
+ * case, 2 when the word begins at a later word of the name (`mainlight` in
+ * `GetMainLight`); null when it does not fit. The `_` of a name may be left out.
+ */
+export function nameFit(name: string, typed: string): 0 | 1 | 2 | null {
+  if (name.startsWith(typed)) return 0;
+  const word = typed.toLowerCase();
+  const plain = (text: string) => word.includes("_") ? text.toLowerCase() : text.toLowerCase().replaceAll("_", "");
+  const whole = plain(name);
+  if (whole.startsWith(word)) return 1;
+  // One or two letters are at the start of some word in most names.
+  if (word.length < 3 || !whole.includes(word)) return null;
+  return [...name.matchAll(WORD_STARTS)].some(({ index }) => plain(name.slice(index)).startsWith(word)) ? 2 : null;
+}
+
 type TypeNames = { user: BoundSymbol[]; macros: Map<string, string>; all: Set<string> };
 
 // Type names usable at the cursor: the builtin ones, the visible structs and
