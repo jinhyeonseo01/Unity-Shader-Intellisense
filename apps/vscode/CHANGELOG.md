@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4
+
+- Hover has a short description for 647 more of Unity's functions, macros, structs and variables, 2,236 in all.
+- With VS Code in Korean, the descriptions of Unity's symbols and of HLSL's own functions and methods are in Korean, in the symbol explorer too.
+- The shader panel has a switch that hides this extension's errors and warnings for a while. `unityShader.diagnostics.enabled` hides them for good.
+- A header that no known shader includes shows unknown names and types as warnings, not errors. The shader panel says why and lets you choose a pass to check it in.
+- A shader opened from a Unity project that is not open in the window offers to open that project.
+
 ## 1.0.3
 
 - Completion offers more names that need an include: in any case, and from a later word on (`mainlight` finds `GetMainLight`).
