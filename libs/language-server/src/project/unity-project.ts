@@ -45,7 +45,8 @@ export function findUnityProjects(workspaceFolders: string[]): string[] {
   return [...projects.values()];
 }
 
-function enclosingProject(folder: string): string | null {
+/** The project that the folder is, or is in. */
+export function enclosingProject(folder: string): string | null {
   for (let current = folder; ; ) {
     if (isUnityProject(current)) return current;
     const parent = path.dirname(current);

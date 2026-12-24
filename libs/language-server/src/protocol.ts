@@ -544,6 +544,15 @@ export type HostChoices = {
 export const SHADER_PASSES_REQUEST = "unityShader/shaderPasses";
 export type ShaderPassesParams = { projectRoot: string; shader: string };
 
+/**
+ * Request: the Unity project on disk that holds a file of no project or folder
+ * of the workspace. Null when the file is in none, or the project is open.
+ */
+export const CLOSED_PROJECT_REQUEST = "unityShader/closedProject";
+
+export type ClosedProjectParams = { uri: string };
+export type ClosedProject = Pick<UnityProject, "root" | "editorVersion">;
+
 /** Request: the Unity projects in the workspace folders, each once. */
 export const PROJECTS_REQUEST = "unityShader/projects";
 

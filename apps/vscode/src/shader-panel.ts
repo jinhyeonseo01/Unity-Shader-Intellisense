@@ -16,6 +16,7 @@ import { FormView } from "./form-view";
 import { dimInactiveCode, dimsInactiveCode } from "./inactive-code";
 import { valueChange } from "./keyword-target";
 import { materialKey, materialSections } from "./material-choices";
+import { OPEN_FILE_PROJECT } from "./open-file";
 import type { PageMessage } from "./page";
 import { environmentChange, environmentScope, previewedShader, type Preview } from "./preview";
 import type { ContextModel } from "./shader-context";
@@ -93,7 +94,7 @@ export class ShaderPanel extends FormView {
     const shader = context ? previewedShader(context) : null;
     const { environment } = this;
     this.draw(panelHtml({
-      projects, indexes, connections, catalog: this.catalog,
+      projects, indexes, connections, elsewhere: this.model.elsewhere, catalog: this.catalog,
       dims: dimsInactiveCode(),
       advanced: this.storage.get<boolean>(ADVANCED_KEY) === true,
       shader: context ? { context, live: this.live, status: shaderStatus(this.model, last) } : null,
@@ -204,6 +205,7 @@ export class ShaderPanel extends FormView {
   private act(action: string, key: string): void {
     switch (action) {
       case "openFolder": return void commands.executeCommand("workbench.action.files.openFolder");
+      case "openFileProject": return void commands.executeCommand(OPEN_FILE_PROJECT);
       case "problems": return void commands.executeCommand("workbench.actions.view.problems");
       case "resources": return void commands.executeCommand("unityShader.openDashboard", "home", "index");
       case "setting": return void commands.executeCommand("workbench.action.openSettings", key);

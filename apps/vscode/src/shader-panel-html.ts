@@ -11,16 +11,20 @@ import { offeredValues, passText, unsetText, valueText } from "./conditions";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
 import {
+  elsewhereText,
   environmentValueText, fileName, followNotice, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
   qualitySource, qualityText, sceneLabel, urpVersion, versionsText,
 } from "./labels";
 import { materialKey, type MaterialSection } from "./material-choices";
 import { escapeHtml as h } from "./page";
 import { previewedShader } from "./preview";
+import type { Elsewhere } from "./shader-context";
 import type { StatusLine } from "./shader-status";
 
 export type Panel = {
   projects: UnityProject[] | null;
+  /** The project of the file last opened, when that is not open here. */
+  elsewhere: Elsewhere | null;
   indexes: ReadonlyMap<string, IndexStatus>;
   connections: ReadonlyMap<string, UnityConnection["state"]>;
   /** `live`: the shader is the one being edited, so its values can be changed. */
@@ -124,6 +128,10 @@ summary { padding: 9px 12px 3px; font-size: 0.92em; font-weight: 600; color: var
 .option:has(:checked) { color: var(--vscode-list-inactiveSelectionForeground, inherit); background: var(--vscode-list-inactiveSelectionBackground); outline: 1px dotted var(--vscode-contrastActiveBorder, transparent); outline-offset: -1px; }
 .option span { overflow-wrap: anywhere; }
 .option .line { grid-column: 2 / -1; overflow-wrap: anywhere; }
+.elsewhere { display: grid; gap: 4px; justify-items: start; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.elsewhere p { margin: 0; overflow-wrap: anywhere; }
+.elsewhere small { color: var(--dim); }
+.elsewhere button { margin-top: 4px; padding: 4px 10px; border-radius: 2px; }
 .actions { padding: 10px 12px; }
 .actions button:not(.link), .output { padding: 4px 10px; border-radius: 2px; }
 .projects { margin-top: 14px; border-top: 1px solid var(--line); }
@@ -201,11 +209,18 @@ root.addEventListener("keydown", (event) => {
 /** A name breaks after an underscore, not in a word. */
 const breakable = (name: string) => h(name).replace(/(?<=[^_])_(?=.)/g, "_<wbr>");
 
+function elsewhereHtml(place: Elsewhere): string {
+  const { title, about } = elsewhereText(place);
+  return `<section class="elsewhere"><p>${h(title)}</p><small>${h(about)}</small><button data-action="openFileProject" title="${h(place.root)}">${h(l10n.t("Open Project in New Window"))}</button></section>`;
+}
+
 export function panelHtml(panel: Panel): string {
   const { projects, shader } = panel;
   const footer = projects?.length ? `<footer class="projects">${projects.map((project) => projectHtml(project, panel.indexes.get(project.root), panel.connections.get(project.root))).join("")}</footer>` : "";
+  const elsewhere = panel.elsewhere ? elsewhereHtml(panel.elsewhere) : "";
   if (!shader) {
     if (!projects) return "";
+    if (elsewhere) return `${elsewhere}${footer}`;
     const text = projects.length ? l10n.t("Open a shader file to see its keywords, environment and material.")
       : l10n.t("Open the folder of a Unity project, or any folder with shader files, to analyze its shaders.");
     return `<p class="note">${h(text)}</p>${projects.length ? "" : `<p class="actions"><button data-action="openFolder">${h(l10n.t("Open Folder"))}</button></p>`}${footer}`;
@@ -217,6 +232,7 @@ export function panelHtml(panel: Panel): string {
   const on = context.keywords.filter(({ applied }) => applied.value !== null).length;
   const { material } = context;
   return [
+    elsewhere,
     `<header class="head">${aboutHtml(shader, panel.dims)}<div class="tabs" role="tablist">`,
     tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0 || context.conditions.some(({ given }) => given !== null)),
     tab("environment", l10n.t("Environment"), context.environment.length ? l10n.t("{0}, changed", qualityText(context)) : qualityText(context), context.environment.length > 0),

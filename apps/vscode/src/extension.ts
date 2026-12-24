@@ -48,6 +48,7 @@ import { IncludeGraphs } from "./include-graphs";
 import { IncludesView } from "./includes-view";
 import { KeywordNames } from "./keyword-names";
 import { NEW_SHADER, NewShader } from "./new-shader";
+import { OPEN_FILE_PROJECT, openFileProject } from "./open-file";
 import type { PageMessage } from "./page";
 import { PreprocessedDocuments } from "./preprocessed";
 import { Preview } from "./preview";
@@ -208,6 +209,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     commands.registerCommand("unityShader.toggleInactiveCode", () => dimInactiveCode(!dimsInactiveCode())),
     commands.registerCommand("unityShader.showShaderPanel", (options?: { preserveFocus: boolean }) => shaderPanel.show(options)),
     commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
+    commands.registerCommand(OPEN_FILE_PROJECT, () => model.elsewhere && openFileProject(model.elsewhere)),
     commands.registerCommand("unityShader.showLog", () => languageClient.outputChannel.show(true)),
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
     commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),

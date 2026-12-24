@@ -13,6 +13,7 @@ import { SHOW_SYMBOL, type SymbolTarget } from "./find-symbol";
 import type { IncludeGraphs } from "./include-graphs";
 import { MAIN_SHADERS_STYLE, MainShaders } from "./main-shaders";
 import { NEW_SHADER } from "./new-shader";
+import { OPEN_FILE_PROJECT } from "./open-file";
 import { Page, type PageMessage } from "./page";
 import { bytesText, UsageReader } from "./resource-usage";
 import { changedSettings, readSetting, resetSettings, writeSetting } from "./settings";
@@ -205,7 +206,7 @@ export class Dashboard implements Disposable {
     const { model, project } = this;
     const { last } = model;
     this.html = dashboardHtml({
-      page, content: page === "graph" ? this.graph.html() : page === "symbols" ? this.symbols.html() : page === "shaders" ? this.shaders.html(project) : "", project, projects: model.projects, chosen: project !== null && project.root === this.state.project,
+      page, content: page === "graph" ? this.graph.html() : page === "symbols" ? this.symbols.html() : page === "shaders" ? this.shaders.html(project) : "", project, projects: model.projects, elsewhere: model.elsewhere, chosen: project !== null && project.root === this.state.project,
       index: project ? model.indexes.get(project.root) : undefined,
       connection: project ? model.connections.get(project.root) : undefined,
       shader: last && last.context.project.root === project?.root ? { context: last.context, status: shaderStatus(model, last) } : null,
@@ -250,6 +251,7 @@ export class Dashboard implements Disposable {
       case "sidebar": return void commands.executeCommand("unityShader.showShaderPanel");
       case "newShader": return void commands.executeCommand(NEW_SHADER);
       case "openFolder": return void commands.executeCommand("workbench.action.files.openFolder");
+      case "openFileProject": return void commands.executeCommand(OPEN_FILE_PROJECT);
       case "setting": return void commands.executeCommand("workbench.action.openSettings", key);
       case "analysisState": return void commands.executeCommand("unityShader.showAnalysisState", last?.uri);
       case "retryIndex":

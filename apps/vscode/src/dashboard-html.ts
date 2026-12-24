@@ -4,10 +4,11 @@ import { l10n } from "vscode";
 import type { IndexStatus, ResourceUsage, ShaderContext, UnityConnection, UnityProject } from "@clerin/shader-language-server/protocol";
 import { button, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml, TAB_STYLE, type StatusKind } from "./controls";
 import { indexLabel } from "./index-status";
-import { fileName, projectName, projectWarnings, urpVersion, versionsText } from "./labels";
+import { elsewhereText, fileName, projectName, projectWarnings, urpVersion, versionsText } from "./labels";
 import { escapeHtml as h } from "./page";
 import { bytesText, USAGE_STYLE, usageHtml } from "./resource-usage";
 import type { SettingPlace } from "./settings";
+import type { Elsewhere } from "./shader-context";
 import type { StatusLine } from "./shader-status";
 import { MARKETPLACE_URL, onWeb, REPOSITORY_URL, webUrl } from "./web-links";
 
@@ -25,6 +26,8 @@ export type DashboardView = {
   projects: UnityProject[] | null;
   /** The one shown; null when the workspace has none. */
   project: UnityProject | null;
+  /** The project of the file last opened, when that is not open here. */
+  elsewhere: Elsewhere | null;
   /** Whether the user chose it. Otherwise it is that of the shader last edited. */
   chosen: boolean;
   index: IndexStatus | undefined;
@@ -56,6 +59,7 @@ nav select + .out { margin-left: 0; }
 .out a:hover { text-decoration: underline; }
 main { box-sizing: border-box; max-width: 980px; padding: 22px 24px 32px; }
 h1 { margin: 0; font-size: 1.65em; font-weight: 600; overflow-wrap: anywhere; }
+.row + h1 { margin-top: 22px; }
 h2 { margin: 26px 0 4px; font-size: 1.05em; font-weight: 600; }
 h2:focus { outline: none; }
 main p { margin: 3px 0; }
@@ -198,7 +202,8 @@ const rowHtml = ({ kind, title, about, actions = "", bar }: Omit<StateRow, "shor
 function homeHtml(view: DashboardView): string {
   const { projects, project, shader, usage } = view;
   if (!projects) return `<p>${h(l10n.t("The server is starting"))}</p>`;
-  if (!project) return `<p>${h(l10n.t("Open the folder of a Unity project, or any folder with shader files, to analyze its shaders."))}</p><p>${button("openFolder", l10n.t("Open Folder"), { className: "primary" })} ${button("walkthrough", l10n.t("Walkthrough"))}</p>`;
+  const elsewhere = view.elsewhere ? rowHtml({ kind: "none", ...elsewhereText(view.elsewhere), actions: button("openFileProject", l10n.t("Open Project in New Window"), { className: "primary", title: view.elsewhere.root }) }) : "";
+  if (!project) return `${elsewhere || `<p>${h(l10n.t("Open the folder of a Unity project, or any folder with shader files, to analyze its shaders."))}</p>`}<p>${button("openFolder", l10n.t("Open Folder"), { className: elsewhere ? "" : "primary" })} ${button("walkthrough", l10n.t("Walkthrough"))}</p>`;
   const rows = stateRows(view).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   const wrong = rows.filter(({ kind }) => kind === "error" || kind === "warning").length;
   const busy = rows.some(({ kind }) => kind === "busy");
@@ -208,7 +213,7 @@ function homeHtml(view: DashboardView): string {
   const state = wrong || busy ? `<h2>${h(l10n.t("Project"))}</h2>${rows.map(rowHtml).join("")}`
     : `<details class="fine" data-key="state"><summary>${rows.map(({ kind, short }) => `<span><i class="${STATUS_CLASSES[kind]}" aria-hidden="true">${STATUS_ICONS[kind]}</i>${h(short)}</span>`).join("")}<u>${
       h(l10n.t("Details"))}</u></summary><div>${rows.map(rowHtml).join("")}</div></details>`;
-  return `<h1 title="${h(root)}">${h(projectName(root))}</h1><p>${h(about)}</p>${state}${startHtml(view.startOpen)}${shader ? shaderHtml(shader) : ""}
+  return `${elsewhere}<h1 title="${h(root)}">${h(projectName(root))}</h1><p>${h(about)}</p>${state}${startHtml(view.startOpen)}${shader ? shaderHtml(shader) : ""}
 <h2 id="index" tabindex="-1">${h(l10n.t("Index and resources"))}</h2>${
     usage ? usageHtml(usage, usage.projects.find(({ projectRoot }) => projectRoot === root)) : `<p>${h(l10n.t("Reading the server's usage"))}</p>`}`;
 }
