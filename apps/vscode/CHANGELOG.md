@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3
+
+- Completion offers more names that need an include: in any case, and from a later word on (`mainlight` finds `GetMainLight`).
+- Fixed: macros with arguments, such as `UNITY_SETUP_INSTANCE_ID`, and names of the Core package, such as `TransformObjectToHClip`, were missing from completion until their header was included.
+- The shader panel is in the Secondary Side Bar while its tab is shown there. `unityShader.shaderPanel.secondarySideBar` turns this off.
+- The shader panel has buttons for the variant report and the preprocessed output.
+- The dashboard resets settings to their defaults, one at a time or all of them.
+- Needs VS Code 1.106 or later.
+
 ## 1.0.2
 
 - Quick fixes for misspelled names, struct members, ShaderLab commands and values, and for removing an unused local variable.
