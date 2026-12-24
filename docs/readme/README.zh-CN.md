@@ -1,3 +1,5 @@
+# Shader IntelliSense for Unity
+
 <img src="../../apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity：在 Visual Studio Code 中编写 ShaderLab、HLSL 和 Cg" width="100%" />
 
 [English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文**

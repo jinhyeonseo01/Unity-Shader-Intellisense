@@ -1,8 +1,8 @@
+# Shader IntelliSense for Unity
+
 <img src="apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity: ShaderLab, HLSL and Cg in Visual Studio Code" width="100%" />
 
 **English** · [한국어](docs/readme/README.ko.md) · [日本語](docs/readme/README.ja.md) · [简体中文](docs/readme/README.zh-CN.md)
-
-# Shader IntelliSense for Unity  
 
 The convenience of [ShaderlabVSCode](https://assetstore.unity.com/packages/tools/utilities/shaderlabvscode-94653), taken to the next generation. The shader preprocessing of [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html), pushed a step further. Both in one extension, free and open source.
 
