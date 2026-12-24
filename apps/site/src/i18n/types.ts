@@ -31,7 +31,6 @@ export type SiteText = {
   introPanel: {
     showLabel: string;
     hideLabel: string;
-    homeLabel: string;
     browserRequirements: string;
     sourceIndexHeading: string;
     sourceIndexLabel: string;

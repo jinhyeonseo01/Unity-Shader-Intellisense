@@ -59,7 +59,6 @@ export const SITE_TEXT: SiteTextTable = {
   introPanel: {
     showLabel: "소개 보기",
     hideLabel: "소개 숨기기",
-    homeLabel: "홈",
     browserRequirements: "JavaScript와 최신 브라우저가 필요합니다.",
     sourceIndexHeading: "전체 셰이더 소스 인덱스",
     sourceIndexLabel: "셰이더 소스 인덱스",

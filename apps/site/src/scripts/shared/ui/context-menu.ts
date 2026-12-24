@@ -1,3 +1,4 @@
+import { clamp } from "../clamp";
 import { ChevronRight } from "lucide";
 import { createLucideIcon, type IconNode } from "./lucide-icon";
 
@@ -243,10 +244,6 @@ function placeAtPoint(panel: HTMLElement, point: { x: number; y: number }): void
   if (top + height > window.innerHeight - VIEWPORT_MARGIN) top -= height;
   panel.style.left = `${clamp(left, VIEWPORT_MARGIN, window.innerWidth - VIEWPORT_MARGIN - width)}px`;
   panel.style.top = `${clamp(top, VIEWPORT_MARGIN, window.innerHeight - VIEWPORT_MARGIN - height)}px`;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(value, max));
 }
 
 function panelOf(el: Element | null): HTMLElement | null {

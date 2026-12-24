@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { IndexClient, rowInProfile } from "../src/index-client/index-client";
-import { unitKey } from "../src/index-client/chunk";
 import { fileViewFromIndexUnit } from "../src/services/file-view";
 import { ensureIndex, INDEX_INPUTS } from "../../../tools/_lib/index-build.mjs";
 import { packageLineWith as lineWith } from "../../../tools/_lib/package-lines";

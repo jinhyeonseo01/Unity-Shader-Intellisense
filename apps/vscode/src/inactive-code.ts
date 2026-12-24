@@ -52,9 +52,7 @@ export class InactiveCode implements Disposable {
     this.views = views;
     client.registerFeature(fileViewCapability);
     this.subscriptions = [
-      // An editor that comes back into view has lost its decorations.
-      window.onDidChangeVisibleTextEditors((editors) => editors.forEach((editor) => this.draw(editor))),
-      views.onDidChange((uri) => window.visibleTextEditors.filter(({ document }) => document.uri.toString() === uri).forEach((editor) => this.draw(editor))),
+      views.drawWith((editor) => this.draw(editor)),
       workspace.onDidCloseTextDocument((document) => this.drawn.delete(document.uri.toString())),
       workspace.onDidChangeConfiguration((event) => {
         if (!event.affectsConfiguration("unityShader.inactiveCode")) return;

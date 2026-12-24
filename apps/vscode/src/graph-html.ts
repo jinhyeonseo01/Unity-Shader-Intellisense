@@ -2,7 +2,7 @@
 // own script draws (webview/graph.ts). It changes nothing.
 import { env, l10n } from "vscode";
 import type { IncludeProgram, ShaderPass } from "@clerin/shader-language-server/protocol";
-import { attribute, buttonsOf, options } from "./controls";
+import { buttonsOf, options } from "./controls";
 import type { GraphTexts } from "./graph-message";
 import { missingId, notCompiledText, type Include, type Includes } from "./include-graphs";
 import { fileName, pathText, projectName } from "./labels";

@@ -154,7 +154,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 
 | 검사 | 보는 것 |
 |---|---|
-| `pnpm check:oracle` | Unity 전처리기 출력(오라클, `tools/checks/oracle/preprocess/oracle.json`)과 전처리 결과 대조. Unity가 처음에 삽입하는 키워드 상수 블록을 원본 줄에서 구별한다. URP에서 Core로 이어지는 Fallback과 내장 CGIncludes를 따라간다 |
+| `pnpm check:oracle` | Unity 전처리기 출력(오라클, `tools/checks/oracle/preprocess/oracle.json`)과 전처리 결과 대조. 살아남은 줄과, 매크로까지 펼친 Pass 전체의 글(사례마다 해시)을 비교한다. 글에서 띄어쓰기·지시문(`#pragma warning`)과 맨 앞의 키워드 선언은 뺀다: Unity는 꺼진 키워드를 덜 선언하고 `dynamic_branch` 키워드는 `cbuffer`에 둔다. Unity가 처음에 삽입하는 키워드 상수 블록을 원본 줄에서 구별한다. URP에서 Core로 이어지는 Fallback과 내장 CGIncludes를 따라간다 |
 | `pnpm check:environment-oracle` | 렌더링 환경 사례를 Unity로 돌린 결과와 대조(`docs/reviews/rendering-environment-oracle-2026-12-02.md`) |
 | `pnpm check:unity-defines` | 주입 define 표 |
 | `pnpm check:index` | 생성된 색인의 형식과 불변식 |

@@ -12,14 +12,6 @@ import { fileURLToPath } from "node:url";
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const here = path.join(repoRoot, "tools", "unity-bridge");
 
-export function unityExecutable() {
-  const index = process.argv.indexOf("--unity");
-  const unity = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env.UNITY_EXE;
-  if (unity && fs.existsSync(unity)) return unity;
-  console.error("give the Unity editor: --unity <path to Unity.exe> or UNITY_EXE");
-  process.exit(2);
-}
-
 /** `--project <folder>` keeps the project there between runs, which saves importing the packages again. */
 export function createProject(steps) {
   const index = process.argv.indexOf("--project");

@@ -3,7 +3,7 @@
 import { tokenLocation } from "../bind/binder";
 import { PUNCTUATORS, type Token } from "../lexer/tokens";
 import type { PreprocessResult } from "../preprocess/preprocessor";
-import type { FileLocation } from "./language-service";
+import type { FileLocation } from "./locations";
 
 export type Preprocessed = {
   text: string;

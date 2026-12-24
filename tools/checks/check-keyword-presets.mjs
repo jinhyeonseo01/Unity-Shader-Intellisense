@@ -14,13 +14,11 @@
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/checks/check-keyword-presets.mjs
 
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
-const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
 const { parseKeywordGroups } = await core("profile/build-profile.ts");
@@ -38,22 +36,12 @@ const MAIN_SHADERS = [
 ];
 
 const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
-const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
+const { load, resolveInclude, list } = createPackageSourceFiles(repoRoot);
 
-const shaders = [];
-for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
-  const walk = (abs, rel) => {
-    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
-      const childRel = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (e.name.endsWith(".shader")) shaders.push(`${root}/${childRel}`);
-    }
-  };
-  walk(path.join(repoRoot, dir), "");
-}
+const shaders = list(/\.shader$/);
 
 const passes = []; // { shader, name, groups }
-for (const shader of shaders.sort()) {
+for (const shader of shaders) {
   const file = load(shader);
   const structure = parseShaderLab(file);
   for (const sub of structure.subShaders) {

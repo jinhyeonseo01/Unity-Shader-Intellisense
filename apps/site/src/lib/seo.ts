@@ -43,7 +43,7 @@ export function normalizeSeoAssetPath(pathname: string): string {
   return `${withoutTrailingSlash || "/"}${suffix}`;
 }
 
-export function normalizeSeoPath(pathname: string): string {
+function normalizeSeoPath(pathname: string): string {
   return normalizeSeoRoutePath(pathname);
 }
 

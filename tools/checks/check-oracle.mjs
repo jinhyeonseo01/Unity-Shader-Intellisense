@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Compares an analyzer's active/inactive line decisions against the Unity
-// preprocess oracle (tools/checks/oracle/preprocess/oracle.json).
+// Compares an analyzer's active/inactive line decisions, and the text of the
+// program with its macros expanded, against the Unity preprocess oracle
+// (tools/checks/oracle/preprocess/oracle.json).
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/checks/check-oracle.mjs --adapter core --thresholds
 //
@@ -20,12 +21,14 @@
 // Comparison domain: per (case, file), source lines that carry code — not
 // blank, not comment-only, not a preprocessor directive (or its `\`
 // continuation). For .shader files only lines inside HLSL program blocks that
-// belong to the case's translation unit are compared.
+// belong to the case's translation unit are compared. The oracle has only a hash
+// of the text: where the two part is told when Unity's own output is on this
+// computer (tools/oracle/unity-project/OracleOutput/raw).
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fromRanges, ORACLE_PACKAGES } from "../oracle/build-preprocess-oracle.mjs";
+import { fromRanges, ORACLE_PACKAGES, programHash, programTokens, rawRoot } from "../oracle/build-preprocess-oracle.mjs";
 import { BUILTIN_INCLUDE_ROOT, PACKAGE_SOURCE_DIRS } from "../../libs/engine/src/preprocess/include-resolver.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -171,6 +174,21 @@ function domainFor(fileId, truth) {
   return domain;
 }
 
+/** Where the text leaves Unity's, when its output for the case is here. */
+function firstDifference(entry, text) {
+  const indexPath = path.join(rawRoot, "index.json");
+  if (!fs.existsSync(indexPath)) return "";
+  const keys = ["shader", "subshader", "pass", "stage", "platform", "profile"];
+  const raw = JSON.parse(fs.readFileSync(indexPath, "utf8")).cases.find((other) => keys.every((key) => other[key] === entry[key]));
+  const code = raw?.success ? fs.readFileSync(path.join(rawRoot, raw.file), "utf8") : "";
+  // Of another export than the oracle.
+  if (programHash(code) !== entry.program) return "";
+  const [ours, unity] = [programTokens(text), programTokens(code)];
+  const at = unity.findIndex((token, index) => token !== ours[index]);
+  const around = (tokens) => tokens.slice(Math.max(0, (at < 0 ? unity.length : at) - 8), (at < 0 ? unity.length : at) + 8).join(" ");
+  return `\n    ours:  ${around(ours)}\n    Unity: ${around(unity)}`;
+}
+
 async function loadAdapter(name) {
   const modulePath = path.join(repoRoot, "tools", "checks", "oracle", "adapters", `${name}.mjs`);
   if (!fs.existsSync(modulePath)) throw new Error(`adapter not found: ${modulePath}`);
@@ -187,7 +205,8 @@ async function main() {
   const adapter = await loadAdapter(args.adapter);
   const startedAt = Date.now();
 
-  const totals = { lines: 0, match: 0, falseActive: 0, falseInactive: 0, fileChecks: 0, fileExact: 0, cases: 0, missingSource: 0, condLines: 0, condMatch: 0 };
+  const totals = { lines: 0, match: 0, falseActive: 0, falseInactive: 0, fileChecks: 0, fileExact: 0, cases: 0, missingSource: 0, condLines: 0, condMatch: 0, programs: 0 };
+  const otherPrograms = [];
   const byFile = new Map();
   const byShader = new Map();
   const byProfile = new Map(); // profile -> fileName -> { lines, falseActive, falseInactive, cases }
@@ -200,11 +219,15 @@ async function main() {
     // Not a case the adapter can set up.
     if (!prediction) continue;
     totals.cases += 1;
+    if (entry.program) {
+      totals.programs += 1;
+      if (programHash(prediction.text) !== entry.program) otherPrograms.push({ entry, text: prediction.text });
+    }
     for (const [fileId, hash] of Object.entries(entry.files)) {
       const truth = fromRanges(oracle.sets[hash].ranges);
       const domain = domainFor(fileId, truth);
       if (!domain) { totals.missingSource += 1; continue; }
-      const predicted = prediction.get(fileId) || new Set();
+      const predicted = prediction.lines.get(fileId) || new Set();
       let match = 0; let falseActive = 0; let falseInactive = 0;
       const conditional = analyzeLines(fileId).conditionalLines;
       for (const line of domain) {
@@ -254,6 +277,8 @@ async function main() {
     conditionalLineAgreementPct: pct(totals.condMatch, totals.condLines),
     conditionalLines: totals.condLines,
     fileExactPct: pct(totals.fileExact, totals.fileChecks),
+    programs: totals.programs,
+    programExactPct: pct(totals.programs - otherPrograms.length, totals.programs),
     falseActiveLines: totals.falseActive,
     falseInactiveLines: totals.falseInactive,
     comparedLines: totals.lines,
@@ -271,6 +296,10 @@ async function main() {
 
   process.stdout.write(`[check-oracle] adapter=${summary.adapter} cases=${summary.cases} fileChecks=${summary.fileChecks}\n`);
   process.stdout.write(`  line agreement ${summary.lineAgreementPct}%  conditional lines ${summary.conditionalLineAgreementPct}% (${summary.conditionalLines})  file exact ${summary.fileExactPct}%  falseActive=${summary.falseActiveLines} falseInactive=${summary.falseInactiveLines}  (${summary.elapsedMs}ms)\n`);
+  if (totals.programs) process.stdout.write(`  program text ${summary.programExactPct}% (${totals.programs})\n`);
+  for (const { entry, text } of otherPrograms.slice(0, args.top)) {
+    process.stdout.write(`  other text: ${entry.shader} › ${entry.passName} ${entry.stage}.${entry.platform}.${entry.profile}${firstDifference(entry, text)}\n`);
+  }
   for (const [shader, value] of Object.entries(summary.byShader)) process.stdout.write(`  ${shader}: ${value}%\n`);
   for (const row of summary.worstFiles) process.stdout.write(`  worst ${row.mismatchPct}% ${row.fileId}\n`);
   for (const [profile, files] of byProfile) {
@@ -295,6 +324,7 @@ async function main() {
     if (summary.lineAgreementPct < (thresholds.lineAgreementPct ?? 0)) failures.push(`line agreement ${summary.lineAgreementPct}% < ${thresholds.lineAgreementPct}%`);
     if (summary.conditionalLineAgreementPct < (thresholds.conditionalLineAgreementPct ?? 0)) failures.push(`conditional line agreement ${summary.conditionalLineAgreementPct}% < ${thresholds.conditionalLineAgreementPct}%`);
     if (summary.fileExactPct < (thresholds.fileExactPct ?? 0)) failures.push(`file exact ${summary.fileExactPct}% < ${thresholds.fileExactPct}%`);
+    if (summary.programExactPct < (thresholds.programExactPct ?? 0)) failures.push(`program text ${summary.programExactPct}% < ${thresholds.programExactPct}%`);
     if (failures.length > 0) {
       process.stderr.write(`[check-oracle] FAIL\n  ${failures.join("\n  ")}\n`);
       process.exitCode = 1;

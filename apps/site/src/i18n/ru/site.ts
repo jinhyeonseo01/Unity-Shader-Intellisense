@@ -59,7 +59,6 @@ export const SITE_TEXT: SiteTextTable = {
   introPanel: {
     showLabel: "Показать описание",
     hideLabel: "Скрыть описание",
-    homeLabel: "Главная",
     browserRequirements: "Нужны JavaScript и современный браузер.",
     sourceIndexHeading: "Полный индекс исходников шейдеров",
     sourceIndexLabel: "Индекс исходников шейдеров",

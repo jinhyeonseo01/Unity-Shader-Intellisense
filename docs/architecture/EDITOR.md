@@ -1,6 +1,6 @@
 # 편집기와 워크벤치
 
-IDE 화면은 `apps/site/src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstrap.ts` `mountShaderIde`가 페이지의 루트에 워크벤치를 세운다. 컨트롤러는 `bootstrap/`, DOM은 `ui/`, 상태와 저장은 `state/`에 있다. 런타임 상태는 하나의 `RuntimeState`(`bootstrap/runtime-state*.ts`)이고 컨트롤러가 그것을 받아 일한다.
+IDE 화면은 `apps/site/src/scripts/shader-ide/`에 있다. `entry-mount.ts` → `bootstrap.ts` `mountShaderIde`가 페이지의 루트에 워크벤치를 세운다. 컨트롤러는 `bootstrap/`, DOM은 `ui/`, 상태와 저장은 `state/`에 있다. 런타임 상태는 하나의 `RuntimeState`(타입은 `bootstrap/runtime-state-types.ts`)이고 컨트롤러가 그것을 받아 일한다. `bootstrap.ts`가 여러 컨트롤러에 함께 넘기는 함수의 타입은 `bootstrap/controller-types.ts`에 있다.
 
 ## 1. 시작 순서
 
@@ -16,6 +16,7 @@ IDE 화면은 `apps/site/src/scripts/shader-ide/`에 있다. `entry-mount.ts` �
 | 위 탭 | `ui/feature-nav.ts`, `bootstrap/workbench-pages-*.ts`, `state/workbench-state.ts` | Shaders · Workspaces · Index · Graph · Documents · Files. 페이지를 다시 로드하지 않고 화면만 바꾼다. Files는 정적 목록 페이지로 가는 링크 |
 | 왼쪽 막대와 사이드 칸 | `ui/side-views.ts`, `ui/panel-resize.ts` | 뷰(파일, 아웃라인, 분석기, 설정, 그래프 계층 ...)가 아이콘과 요소로 등록한다. 한 번에 하나, 같은 버튼을 다시 누르면 접힌다. 새 도구는 `register` 한 번이면 된다. 너비는 끌어서 바꾸고 저장된다 |
 | 편집기 탭 | `ui/top-tabs.ts`, `state/tab-strip-state.ts` | 끌어서 순서 바꾸기, 가운데 클릭 닫기, 좁은 화면의 "열린 탭" 목록 |
+| 화면마다의 내용 | `bootstrap/workbench-index-page.ts`, `workbench-graph-page.ts`, `workbench-docs-page.ts`, `workbench-quick-start-page.ts` | 화면 하나가 파일 하나다. `workbench-pages-surface.ts`가 지금 화면에 맞는 것을 그리고, 단추와 키는 `workbench-pages-actions.ts`, 주소와 세션은 `workbench-pages-session.ts`가 맡는다 |
 | 시작하기 | `bootstrap/quick-start.ts` | 주제별로 고른 파일(`libs/engine/data/start-files.ts`의 `START_TOPICS`, VS Code 확장의 대시보드와 함께 쓴다). 이 URP 버전에 없는 경로는 빠진다. `check:index`는 목록의 파일이 없거나 `*.deprecated.hlsl`로 넘기기만 하는 껍데기이면 실패한다 |
 | 진행 표시 | `viewer/activity.ts`, `viewer/loading-status.ts` | 색인 로드·원문 받기·워커 분석을 도구 막대에 "23/125 · 18%" 같은 양과 막대로 보인다. 금방 끝나는 일은 보이지 않는다. 색인 실패는 다시 시도 버튼이 있는 알림 |
 | 아래 막대 | `ui/layout-markup.ts` `shader-ide-footer` | 왼쪽에 저작권 고지(`SITE_COPYRIGHT`, Unity 소스는 © Unity Technologies와 Unity Companion License 링크, `lib/site-config.ts`), 오른쪽에 편집기 확대. 좁은 화면에서는 고지를 숨긴다(확대가 편집기 위에 떠 있다) |

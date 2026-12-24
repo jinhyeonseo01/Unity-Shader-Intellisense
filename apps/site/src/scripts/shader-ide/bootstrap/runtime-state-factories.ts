@@ -55,7 +55,6 @@ export function createProjectSymbolState() {
     indexKindFilter: "all",
     indexPackageFilter: [],
     indexTypeFilter: [],
-    projectSemanticSnapshotId: null,
   };
 }
 

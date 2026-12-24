@@ -20,6 +20,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { seededRandom } from "../_lib/seeded-random.mjs";
 import { formatMessage } from "../../libs/engine/src/text/message.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -42,15 +43,7 @@ for (let i = 2; i < process.argv.length; i += 1) {
   else if (t === "--project") args.project = path.resolve(process.argv[++i]);
 }
 
-// mulberry32, as build-review-sample.mjs: the same seed picks the same rows.
-let seed = args.seed >>> 0;
-const random = () => {
-  seed = (seed + 0x6d2b79f5) >>> 0;
-  let t = seed;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
+const random = seededRandom(args.seed);
 const percentiles = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   const at = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];

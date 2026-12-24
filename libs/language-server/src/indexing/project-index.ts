@@ -61,6 +61,9 @@ type IndexInput = {
   progress?: (done: number, total: number) => void;
 };
 
+/** `pass`: null for a program without passes. */
+export type IndexedHost = { shader: string; pass: PassId | null };
+
 export function unitKey(fileId: string, pass: PassId | null): string {
   return JSON.stringify([fileId, pass?.subShader ?? null, pass?.pass ?? null]);
 }

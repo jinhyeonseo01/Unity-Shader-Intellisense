@@ -34,15 +34,16 @@ import { confirmWorkspaceDanger, type WorkspaceDialogApi } from "../workspace/fi
 import { setRuntimeTraceEnabled } from "../runtime-trace";
 import {
   createPreprocessAnalysisController,
-  type HighlightPreprocessAnalysisDeps,
+  type PreprocessAnalysisController,
 } from "./preprocess-analysis-controller";
+import type { HighlightPreprocessAnalysisDeps } from "./preprocess-analysis-types";
 import {
   createHighlightPreprocessUi,
-  type HighlightTextFn,
 } from "./highlight-preprocess-ui";
 import { getEnabledHighlightMacroList } from "./highlight-macro-state";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import type { SettingsResetScope } from "../state/settings-reset";
+import type { TextFn } from "./controller-types";
 
 export type HighlightPreprocessControllerDeps = Omit<HighlightPreprocessAnalysisDeps, "syncUi"> & {
   triggerFileDownload: (fileName: string, content: string, mimeType?: string) => void;
@@ -57,21 +58,17 @@ export type HighlightPreprocessControllerDeps = Omit<HighlightPreprocessAnalysis
 export type HighlightPreprocessController = {
   syncUi: () => void;
   registerUiBindings: () => void;
-  handleActiveFileChanged: (
-    fileId: string,
-    options?: { awaitDecorations?: boolean; refreshContextIfOpen?: boolean },
-  ) => Promise<void>;
-  handleDocumentUpdated: (fileId: string) => void;
-  refreshInactiveRangesForActiveFile: (options?: { forceRequest?: boolean }) => Promise<void>;
-  semanticTokensFor: (fileId: string) => Promise<Uint32Array>;
-};
+} & Pick<
+  PreprocessAnalysisController,
+  "handleActiveFileChanged" | "handleDocumentUpdated" | "refreshInactiveRangesForActiveFile" | "semanticTokensFor"
+>;
 
 function getHighlightPresetLabel(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   presetId: HighlightMacroPresetId,
 ): string {
-  return text(state, `layout.highlightSettings.presets.${presetId}.label` as Parameters<HighlightTextFn>[1]);
+  return text(state, `layout.highlightSettings.presets.${presetId}.label` as Parameters<TextFn>[1]);
 }
 
 function inferBridgeHostHighlightPresetId(hostShaderFileId: string | null): Exclude<

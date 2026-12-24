@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import { workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import {
-  changePreview, fieldOf, fileOf, lockedOf, openShader, openSidebar, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
+  changePreview, fileOf, lockedOf, openShader, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
 } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
@@ -148,6 +148,33 @@ test("saved keywords go to another shader through a file", async () => {
   await waitForSidebar((now) => tabOf(now, "material") === "New material", "the material is a new one again");
 });
 
+test("the shader panel is in the secondary side bar while its tab there is shown, unless the setting is off", async () => {
+  await openShader();
+  const run = (command: string) => vscode.commands.executeCommand(command);
+  const setting = (value: boolean | undefined) => vscode.workspace.getConfiguration("unityShader").update("shaderPanel.secondarySideBar", value, vscode.ConfigurationTarget.Global);
+  const at = (view: string, when: string) => waitForSidebar(({ shader }) => shader.place === `unityShader.${view}`, `the panel is seen ${when}`);
+  await run("unityShader.shader.focus");
+  await at("shader", "on the left");
+  try {
+    await run("unityShader.shaderSide.focus");
+    assert.equal(fileOf(await at("shaderSide", "on the right")), "Sidebar.shader");
+    // The status bar's item shows the one that is there.
+    await run("workbench.action.focusActiveEditorGroup");
+    await run("unityShader.showShaderPanel");
+    await pause(200);
+    await at("shaderSide", "on the right still");
+    await run("workbench.action.closeAuxiliaryBar");
+    await at("shader", "on the left again");
+    await run("unityShader.shaderSide.focus");
+    await at("shaderSide", "on the right again");
+    await setting(false);
+    await at("shader", "on the left without the setting");
+  } finally {
+    await setting(undefined);
+    await run("workbench.action.closeAuxiliaryBar");
+  }
+});
+
 test("while a script is edited the sidebar keeps the last shader, locked", async () => {
   await openShader();
   const script = sidebarFile("Script.cs");
@@ -161,6 +188,12 @@ test("while a script is edited the sidebar keeps the last shader, locked", async
   await setValue("group:_ _RIM", false);
   await pause(200);
   assert.equal(rowOf(await sidebar(), "_RIM")?.value, "On");
+  // Opening the output changes nothing, so it still works: at the line the shader was left at.
+  await press("preprocessed");
+  const output = await waitFor(async () => vscode.window.visibleTextEditors.find(({ document }) => document.uri.scheme === "unity-shader-preprocessed"),
+    (editor) => editor !== undefined, "the preprocessed output is shown");
+  assert.match(output!.document.lineAt(output!.selection.active.line).text, /half4 frag\(\)/);
+  await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
   // The project and its index stay in reach.
   assert.match(shown.shader.html, /data-action="resources"/);
   await waitForSidebar((now) => /Shader index ready/.test(projectOf(now, root())), "the project's index is shown");

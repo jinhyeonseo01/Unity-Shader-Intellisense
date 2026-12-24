@@ -206,6 +206,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   // what is shown, and use the sidebar as its page does.
   context.subscriptions.push(
     commands.registerCommand("unityShader.toggleInactiveCode", () => dimInactiveCode(!dimsInactiveCode())),
+    commands.registerCommand("unityShader.showShaderPanel", (options?: { preserveFocus: boolean }) => shaderPanel.show(options)),
     commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
     commands.registerCommand("unityShader.showLog", () => languageClient.outputChannel.show(true)),
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),

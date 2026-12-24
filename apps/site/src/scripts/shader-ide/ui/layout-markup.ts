@@ -305,23 +305,6 @@ export function renderViewerLayoutMarkup(
                 <figcaption class="shader-ide-docs-lightbox-caption" data-ide-docs-lightbox-caption hidden></figcaption>
               </figure>
             </div>
-            <section class="shader-ide-page shader-ide-info-page" data-ide-page-symbols>
-              <h2 class="shader-ide-info-title">${text("layout.symbols.title")}</h2>
-              <p class="shader-ide-info-text" data-ide-symbols-summary>${text("layout.symbols.summary.loading")}</p>
-              <p class="shader-ide-info-text" data-ide-symbols-detail>${text("layout.symbols.detail.loading")}</p>
-            </section>
-            <section class="shader-ide-page shader-ide-info-page" data-ide-page-shortcuts>
-              <h2 class="shader-ide-info-title">${text("layout.shortcuts.title")}</h2>
-              <ul class="shader-ide-shortcut-list">
-                <li><code>${text("layout.shortcuts.definition")}</code></li>
-                <li><code>${text("layout.shortcuts.history")}</code></li>
-                <li><code>${text("layout.shortcuts.completion")}</code></li>
-                <li><code>${text("layout.shortcuts.signature")}</code></li>
-                <li><code>${text("layout.shortcuts.export")}</code></li>
-                <li><code>${text("layout.shortcuts.closeTab")}</code></li>
-                <li><code>${text("layout.shortcuts.zoom")}</code></li>
-              </ul>
-            </section>
           </div>
         </div>
         <footer class="shader-ide-footer">

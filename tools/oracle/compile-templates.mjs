@@ -17,26 +17,12 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { runInOracleProject, unityExecutable } from "../_lib/unity-editor.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const projectDir = path.join(repoRoot, "tools", "oracle", "unity-project");
-const checkDir = path.join(projectDir, "Assets", "TemplateCheck");
-const reportPath = path.join(projectDir, "OracleOutput", "template-compile.json");
-const logPath = path.join(projectDir, "OracleOutput", "template-compile.log");
-const settingsAsset = "tools/oracle/unity-project/Assets/UniversalRenderPipelineGlobalSettings.asset";
 
-function argValue(name) {
-  const index = process.argv.indexOf(name);
-  return index >= 0 ? process.argv[index + 1] : undefined;
-}
-
-const unity = argValue("--unity") ?? process.env.UNITY_EXE;
-if (!unity || !fs.existsSync(unity)) {
-  console.error("[oracle:templates] give the Unity editor: --unity <path to Unity.exe> or UNITY_EXE");
-  process.exit(2);
-}
+const unity = unityExecutable("oracle:templates");
 
 const { buildWorkspaceTemplateFiles, listWorkspaceFileTemplates } = await import(
   pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "shaderlab", "file-templates.ts")).href
@@ -51,7 +37,8 @@ const { PACKAGE_SOURCE_DIRS } = await import(
   pathToFileURL(path.join(repoRoot, "libs", "engine", "src", "preprocess", "include-resolver.ts")).href
 );
 
-const NO_DEPRECATED = "Assets/TemplateCheck/NoDeprecated.hlsl";
+const CHECK_FOLDER = "TemplateCheck";
+const NO_DEPRECATED = "NoDeprecated.hlsl";
 
 // `#define` of the guard (its first #ifndef) of every *.deprecated.hlsl in Packages/.
 function deprecatedGuards() {
@@ -96,18 +83,9 @@ function checkShaderFor(templateId, includeFile) {
 }
 
 function withoutDeprecated(source) {
-  return source.replace(/^([ \t]*)(HLSLPROGRAM|HLSLINCLUDE)[ \t]*$/gm, `$1$2\n$1#include "${NO_DEPRECATED}"`);
+  return source.replace(/^([ \t]*)(HLSLPROGRAM|HLSLINCLUDE)[ \t]*$/gm, `$1$2\n$1#include "Assets/${CHECK_FOLDER}/${NO_DEPRECATED}"`);
 }
 
-function removeCheckFolder() {
-  fs.rmSync(checkDir, { recursive: true, force: true });
-  fs.rmSync(`${checkDir}.meta`, { force: true });
-}
-
-removeCheckFolder();
-fs.mkdirSync(checkDir, { recursive: true });
-const guards = deprecatedGuards();
-fs.writeFileSync(path.join(projectDir, NO_DEPRECATED), `#pragma once\n${guards.map((g) => `#define ${g}\n`).join("")}`);
 let written = 0;
 // The wrapper of the workspaces includes a file that its user writes.
 const workspaceTemplates = listWorkspaceFileTemplates().filter(({ id }) => id !== "urtshader-unified-rt")
@@ -115,34 +93,29 @@ const workspaceTemplates = listWorkspaceFileTemplates().filter(({ id }) => id !=
 const known = new Set(workspaceTemplates.map(({ id }) => id));
 const templates = [...workspaceTemplates, ...SHADER_TEMPLATES.filter(({ id }) => !known.has(id))
   .map(({ id, extension }) => ({ id, extension, files: () => buildShaderTemplateFiles(`${id}.${extension}`, id) }))];
-for (const template of templates) {
-  const included = template.extension === "hlsl" || template.extension === "hlsli";
-  if (!["shader", "compute", "raytrace", "urtshader"].includes(template.extension) && !included) continue;
-  // One folder per template: the files of a split template include each other by name.
-  const dir = path.join(checkDir, template.id);
-  fs.mkdirSync(dir, { recursive: true });
-  const files = template.files();
-  if (included) files.push({ fileName: "Check.shader", source: checkShaderFor(template.id, files[0].fileName) });
-  for (const file of files) {
-    fs.writeFileSync(path.join(dir, file.fileName), file.fileName.endsWith(".shader") ? withoutDeprecated(file.source) : file.source);
-  }
-  written += 1;
-}
-console.log(`[oracle:templates] ${written} templates written, ${guards.length} deprecated headers left out; running Unity (a few minutes)`);
-
-fs.rmSync(reportPath, { force: true });
-const run = spawnSync(unity, [
-  "-batchmode", "-nographics", "-projectPath", projectDir,
-  "-executeMethod", "TemplateCompile.Run", "-quit", "-logFile", logPath,
-], { stdio: "inherit" });
-removeCheckFolder();
-spawnSync("git", ["checkout", "--", settingsAsset], { cwd: repoRoot, stdio: "inherit" });
-
-if (run.status !== 0 || !fs.existsSync(reportPath)) {
-  console.error(`[oracle:templates] Unity failed (exit ${run.status}); see ${path.relative(repoRoot, logPath)}`);
-  process.exit(1);
-}
-const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+const report = runInOracleProject("oracle:templates", unity, {
+  folder: CHECK_FOLDER,
+  method: "TemplateCompile.Run",
+  report: "template-compile",
+  write(folder) {
+    const guards = deprecatedGuards();
+    fs.writeFileSync(path.join(folder, NO_DEPRECATED), `#pragma once\n${guards.map((g) => `#define ${g}\n`).join("")}`);
+    for (const template of templates) {
+      const included = template.extension === "hlsl" || template.extension === "hlsli";
+      if (!["shader", "compute", "raytrace", "urtshader"].includes(template.extension) && !included) continue;
+      // One folder per template: the files of a split template include each other by name.
+      const dir = path.join(folder, template.id);
+      fs.mkdirSync(dir, { recursive: true });
+      const files = template.files();
+      if (included) files.push({ fileName: "Check.shader", source: checkShaderFor(template.id, files[0].fileName) });
+      for (const file of files) {
+        fs.writeFileSync(path.join(dir, file.fileName), file.fileName.endsWith(".shader") ? withoutDeprecated(file.source) : file.source);
+      }
+      written += 1;
+    }
+    return `${written} templates written, ${guards.length} deprecated headers left out`;
+  },
+});
 for (const error of report.importErrors) console.error(`import: ${error}`);
 const seen = new Set();
 for (const failure of report.failures) {

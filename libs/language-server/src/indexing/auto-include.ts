@@ -1,7 +1,8 @@
 import { setImmediate } from "node:timers/promises";
 import { includeEditSite, includedDeclaration, keepsIncludeBehavior, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
 import { completionsAt } from "@clerin/shader-engine/language-service/completion";
-import type { Position, QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import type { Position } from "@clerin/shader-engine/text/source-file";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { isShaderHeader } from "../project/project-files";
 import type { UnityProject } from "../protocol";

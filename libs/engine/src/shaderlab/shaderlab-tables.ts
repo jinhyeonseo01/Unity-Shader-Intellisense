@@ -4,8 +4,6 @@
 // Off`) splits into its commands. Unity reads ShaderLab keywords and values
 // without regard to case (`FallBack`, `Pass replace`, `ZClip false` compile).
 
-import type { CommandArgument } from "./shaderlab-parser";
-
 export type ShaderLabContext =
   | "shader"
   | "category"
@@ -110,7 +108,7 @@ const BLEND_OPS = ["Add", "Sub", "RevSub", "Min", "Max", "LogicalClear", "Logica
 const STENCIL_OPS = ["Keep", "Zero", "Replace", "IncrSat", "DecrSat", "Invert", "IncrWrap", "DecrWrap"];
 
 /** A property can occupy a value slot once the preceding arguments match a form of the command. */
-export function shaderLabAllowsPropertyReference(command: ShaderLabCommand, preceding: readonly CommandArgument[]): boolean {
+export function shaderLabAllowsPropertyReference(command: ShaderLabCommand, preceding: readonly { text: string; property: string | null }[]): boolean {
   return command.propertyArgumentForms?.some((form) => {
     const slot = form[preceding.length];
     if (!slot || slot === "," || slot === "target") return false;

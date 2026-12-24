@@ -1,16 +1,13 @@
-import type { MonacoModel } from "./runtime-state-types";
+import type { MonacoModel, RuntimeState } from "./runtime-state-types";
 import type { ViewerDocumentSnapshot } from "../types";
-import { buildFileStatusMessage } from "../viewer/loading-status";
+import { fileStatusText } from "./file-status";
+import { normalizeNavEntry } from "./navigation-entry";
 import {
   normalizeTabCursor,
   safeSessionStorageGet,
 } from "../state/session-storage";
 import { isVirtualFileId } from "../state/virtual-workspace-state";
 import { traceRuntime } from "../runtime-trace";
-import {
-  type RuntimeState,
-  type ViewerNavigationEntry,
-} from "./runtime-state";
 import type { DocumentSourceController } from "./document-source-controller";
 import {
   getLiveModelForFile,
@@ -26,7 +23,7 @@ export type ModelLifecycleControllerDeps = {
   documentSource: Pick<DocumentSourceController, "loadFilePayload">;
   refreshIncludeTargets: (state: RuntimeState) => void;
   rebuildVirtualIncludeEdgesForFile: (state: RuntimeState, fileId: string) => void;
-  onLiveModelContentChanged: (fileId: string, version: number) => void;
+  onLiveModelContentChanged: (fileId: string) => void;
 };
 
 export type ModelLifecycleController = {
@@ -34,29 +31,6 @@ export type ModelLifecycleController = {
   captureLiveModelSnapshot: (fileId: string) => Promise<ViewerDocumentSnapshot>;
   registerEditorModelListeners: () => void;
 };
-
-function normalizeNavEntry(fileId: string, line: number, col: number): ViewerNavigationEntry {
-  return {
-    fileId,
-    line: Math.max(1, Math.floor(Number(line || 1))),
-    col: Math.max(1, Math.floor(Number(col || 1))),
-  };
-}
-
-function setFileStatus(
-  state: RuntimeState,
-  deps: ModelLifecycleControllerDeps,
-  fileId: string,
-  lineCount: number,
-): void {
-  deps.setStatus(
-    state,
-    buildFileStatusMessage(fileId, lineCount, {
-      projectSymbolsReady: state.projectSymbolsReady,
-      projectSymbolsFailed: state.projectSymbolsFailed,
-    }, state.locale),
-  );
-}
 
 export function createModelLifecycleController(
   state: RuntimeState,
@@ -130,7 +104,7 @@ export function createModelLifecycleController(
         version,
       });
       state.documentState.currentFileId = fileId;
-      setFileStatus(state, deps, fileId, model.getLineCount());
+      deps.setStatus(state, fileStatusText(state, fileId, model.getLineCount()));
     });
 
     state.editor.onDidChangeCursorPosition((event) => {
@@ -160,7 +134,7 @@ export function createModelLifecycleController(
         fileId,
         version,
       });
-      deps.onLiveModelContentChanged(fileId, version);
+      deps.onLiveModelContentChanged(fileId);
     });
   }
 

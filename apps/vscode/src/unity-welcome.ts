@@ -43,7 +43,7 @@ export class UnityWelcome implements Disposable {
     if (last.context.file !== opened.asset || last.context.project.root !== opened.projectRoot) return;
     this.opened = undefined;
     void this.memory.update(WELCOMED, [...this.welcomed, opened.projectRoot]);
-    await commands.executeCommand("unityShader.shader.focus", { preserveFocus: true });
+    await commands.executeCommand("unityShader.showShaderPanel", { preserveFocus: true });
     await this.dashboard.openBehind(editor);
   }
 }

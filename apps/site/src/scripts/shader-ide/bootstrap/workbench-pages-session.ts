@@ -40,10 +40,11 @@ import {
   type ViewerWorkbenchSurfaceMode,
 } from "../state/workbench-state";
 import { tryGetModelFileId } from "./model-registry";
-import { normalizeRoutePath } from "./routing";
+import { normalizeNavEntry } from "./navigation-entry";
+import { normalizeRoutePath } from "./routing-locale";
 import { createLoadedPageSync } from "./loaded-page-sync";
 import { hasIdeFileRoute, parsePackageRoutePath, toIdeFileRoutePath } from "../../../lib/ide-file-routes.mjs";
-import type { RuntimeState, ViewerNavigationEntry } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import { QUICK_START_TAB_ID } from "./quick-start";
 
 export type WorkbenchPagesSessionController = {
@@ -72,14 +73,6 @@ export type WorkbenchPagesSessionController = {
 };
 
 type EditorWorkbenchPageId = Extract<ViewerWorkbenchPageId, "code" | "edit">;
-
-function normalizeNavEntry(fileId: string, line: number, col: number): ViewerNavigationEntry {
-  return {
-    fileId,
-    line: Math.max(1, Math.floor(Number(line || 1))),
-    col: Math.max(1, Math.floor(Number(col || 1))),
-  };
-}
 
 function isWorkbenchTabFileRestorable(
   state: RuntimeState,

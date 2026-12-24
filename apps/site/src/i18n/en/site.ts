@@ -62,7 +62,6 @@ export const SITE_TEXT: SiteText = {
   introPanel: {
     showLabel: "Show intro",
     hideLabel: "Hide intro",
-    homeLabel: "Home",
     browserRequirements: "Requires JavaScript and a modern browser.",
     sourceIndexHeading: "Complete Shader Source Index",
     sourceIndexLabel: "Shader Source Index",

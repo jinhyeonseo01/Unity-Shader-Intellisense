@@ -1,7 +1,9 @@
 // The sidebar's main view: the shader being edited with what decides how it is
 // analyzed, and the projects of the workspace. While another kind of file is
 // edited it keeps the last shader, whose values cannot be changed then. It
-// draws the server's values, not what the page was left with.
+// draws the server's values, not what the page was left with. It is on the
+// left, or in the secondary side bar while its tab there is shown: the
+// conditions of the two views in the manifest see to that.
 import { commands, languages, Range, Uri, window, workspace, type Disposable, type Memento } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
@@ -21,7 +23,10 @@ import { AUTOMATIC, ENTER, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml } from "./s
 import { shaderStatus } from "./shader-status";
 import { SHOW_VARIANT_REPORT } from "./variant-report";
 
+const VIEW = "unityShader.shader";
+const SIDE_VIEW = "unityShader.shaderSide";
 const ADVANCED_KEY = "unityShader.advancedKeywords";
+const SEEN_KEY = "unityShader.shaderPanelSeen";
 
 export class ShaderPanel extends FormView {
   private readonly client: LanguageClient;
@@ -36,7 +41,7 @@ export class ShaderPanel extends FormView {
   private materials: { key: string; found: ProjectShaderMaterials | null } = { key: "", found: null };
 
   constructor(client: LanguageClient, model: ContextModel, preview: Preview, storage: Memento) {
-    super("unityShader.shader", PANEL_STYLE, PANEL_SCRIPT);
+    super([VIEW, SIDE_VIEW], PANEL_STYLE, PANEL_SCRIPT);
     this.client = client;
     this.model = model;
     this.preview = preview;
@@ -56,6 +61,11 @@ export class ShaderPanel extends FormView {
     this.subscriptions.forEach((subscription) => subscription.dispose());
   }
 
+  /** Where it is seen, else on the left. VS Code does nothing for a view whose condition hides it. */
+  async show(options?: { preserveFocus: boolean }): Promise<void> {
+    await commands.executeCommand(`${this.place ?? VIEW}.focus`, options);
+  }
+
   protected visibilityChanged(): void {
     this.refresh();
   }
@@ -66,7 +76,7 @@ export class ShaderPanel extends FormView {
   }
 
   private refresh(): void {
-    if (!this.view?.visible) return;
+    if (!this.place) return;
     const context = this.model.last?.context;
     if (context) {
       this.readEnvironment(context);
@@ -77,7 +87,7 @@ export class ShaderPanel extends FormView {
   }
 
   private redrawPage(): void {
-    if (!this.view?.visible) return;
+    if (!this.place) return;
     const { last, projects, indexes, connections } = this.model;
     const context = last?.context;
     const shader = context ? previewedShader(context) : null;
@@ -90,7 +100,7 @@ export class ShaderPanel extends FormView {
       environment: context && environment?.params.projectRoot === context.project.root && environment.params.shader === shader
         ? { form: environment.form, projectRoot: context.project.root, target: environmentScope(context.project.root, shader) } : null,
       materials: context && shader !== null ? materialSections(context, this.preview.presets(context.project.root, shader), this.materials.found) : [],
-    }));
+    }), this.storage.get(SEEN_KEY, {}));
   }
 
   private readEnvironment(context: ShaderContext): void {
@@ -129,6 +139,8 @@ export class ShaderPanel extends FormView {
     if (message.type === "action") return void this.act(message.action, message.key);
     const { key, value } = message;
     if (key === "advanced") return void this.storage.update(ADVANCED_KEY, value === true).then(() => this.redrawPage());
+    // The tab and the filter stay when the panel comes up in the other sidebar.
+    if (key.startsWith("seen:")) return void this.storage.update(SEEN_KEY, { ...this.storage.get(SEEN_KEY, {}), [key.slice("seen:".length)]: value }).then(() => this.redrawPage());
     if (key === "dims") return void dimInactiveCode(value === true).catch(() => this.redraw());
     if (value === ENTER) return void this.enterValue(key);
     const change = this.live ? this.changeOf(key, value) : null;
@@ -205,9 +217,10 @@ export class ShaderPanel extends FormView {
     }
     const { last } = this.model;
     if (!last) return;
-    const { context, uri } = last;
+    const { context, uri, place } = last;
     const { project: { root: projectRoot }, keywords, selections } = context;
     if (action === "variants") return void commands.executeCommand(SHOW_VARIANT_REPORT, uri);
+    if (action === "preprocessed") return void commands.executeCommand("unityShader.openPreprocessed", place.uri, place.line);
     if (action === "declaration") {
       const declared = keywords.find(({ options }) => options.join(" ") === key)?.declared;
       if (declared?.uri) void window.showTextDocument(Uri.parse(declared.uri), { selection: new Range(declared.line, 0, declared.line, 0) });

@@ -1,16 +1,13 @@
+import { clamp } from "../../shared/clamp";
 import { formatMessage } from "@clerin/shader-engine/text/message";
 import { isPackageFileId } from "@clerin/shader-engine/preprocess/include-resolver";
 import { encodeSemanticTokens } from "@clerin/shader-engine/services/semantic-tokens";
 import { inactiveRegionTokens, kindsOfResolvedNames } from "@clerin/shader-engine/services/file-view";
 import { indexFileView, indexGlobalNameKinds, indexRowsOfAllProfiles, profileKey, resolveProfile, workerFileView } from "./index-v6-bridge";
 import { fileViewMatchesSources, getLiveModelForFile, getTrackedModelFileIds, getTrackedModelVersion, toModelUri } from "./model-registry";
-import type { RuntimeState, ViewerAppliedFileView } from "./runtime-state";
+import type { RuntimeState, ViewerAppliedFileView } from "./runtime-state-types";
 import type { Diagnostic } from "@clerin/shader-engine/language-service/diagnostics";
 import { traceRuntime } from "../runtime-trace";
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
 
 export function isCurrentFileView(state: RuntimeState, fileId: string, applied: ViewerAppliedFileView): boolean {
   return fileViewMatchesSources(state, fileId, applied) && applied.profileKey === profileKey(fileId);

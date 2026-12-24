@@ -1,8 +1,6 @@
-export type TabDropPlacement = "before" | "after";
+import { clamp } from "../../shared/clamp";
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
+export type TabDropPlacement = "before" | "after";
 
 export function ensureTabFileOpen(tabFileIds: string[], fileId: string): void {
   if (!tabFileIds.includes(fileId)) {

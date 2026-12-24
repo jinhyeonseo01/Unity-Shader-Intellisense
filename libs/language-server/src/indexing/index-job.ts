@@ -3,7 +3,6 @@ import { diskProjectHost, isProjectIndexFile, isSourceFile, isUnityAssetInput, P
 import { indexKeywords } from "../project/material-defaults";
 import { buildProjectIndex, type ProjectIndex } from "./project-index";
 import type { IndexQuery, IndexQueryResult } from "./index-search";
-import type { BuildUsage } from "./index-worker-messages";
 
 export type IndexJob = {
   project: UnityProject;
@@ -47,6 +46,9 @@ export async function runIndexJob(
     current, previous, progress,
   });
 }
+
+/** What a finished build tells of itself; the server adds what it published. */
+export type BuildUsage = Omit<IndexUsage, "completedAt" | "file">;
 
 /** What a build took and reused. `restored`: the index it started from came from the cache file. */
 export function buildUsage(index: ProjectIndex, previous: ProjectIndex | null, restored: boolean): BuildUsage {

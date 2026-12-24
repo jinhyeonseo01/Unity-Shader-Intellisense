@@ -7,7 +7,7 @@ import {
 } from "../state/virtual-workspace-state";
 import { traceRuntime } from "../runtime-trace";
 import { indexSourceText } from "./index-v6-bridge";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import { getLiveModelForFile, hasTrackedModelEntry } from "./model-registry";
 
 export type DocumentSourceController = {

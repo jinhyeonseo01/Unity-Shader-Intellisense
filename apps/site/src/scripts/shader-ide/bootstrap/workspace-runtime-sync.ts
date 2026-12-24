@@ -13,10 +13,18 @@ import {
 } from "../state/workspace-selection-state";
 import { safeSessionStorageRemove, type ViewerTabCursor } from "../state/session-storage";
 import { isQuickStartTabId } from "./quick-start";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import { traceRuntime } from "../runtime-trace";
 import { disposeModelForFile, getLiveModelForFile, tryGetModelFileId } from "./model-registry";
-import type { WorkspaceRuntimeSyncOptions } from "./workspace-runtime-controller";
+import type { OpenFileFn } from "./controller-types";
+
+export type WorkspaceRuntimeSyncOptions = {
+  preferredOpenFileId?: string | null;
+  fileRemaps?: VirtualWorkspaceFileRemap[];
+  removedFileIds?: string[];
+  ignoreOpenFileFailure?: boolean;
+  suppressGeneratedFallback?: boolean;
+};
 
 export type WorkspaceRuntimeSyncController = {
   syncVirtualWorkspaceRuntime: (options?: WorkspaceRuntimeSyncOptions) => Promise<void>;
@@ -31,7 +39,7 @@ export type WorkspaceRuntimeSyncController = {
 };
 
 type WorkspaceRuntimeSyncDeps = {
-  openFile: (state: RuntimeState, fileId: string, focusLine?: number, focusCol?: number) => Promise<void>;
+  openFile: OpenFileFn;
   refreshWorkspaceIncludeGraph: () => Promise<void>;
   renderTabStrip: () => void;
   renderFilesList: (activeFileId: string | null) => void;

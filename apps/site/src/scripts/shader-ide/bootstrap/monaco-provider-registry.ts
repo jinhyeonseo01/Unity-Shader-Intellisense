@@ -1,8 +1,7 @@
 import { formatMessage } from "@clerin/shader-engine/text/message";
 import type { ViewerLocation, ViewerOutlineItem } from "../types";
 import type { languages } from "monaco-editor";
-import type { MonacoLike, RuntimeState } from "./runtime-state";
-import type { MonacoModel } from "./runtime-state-types";
+import type { MonacoLike, MonacoModel, RuntimeState } from "./runtime-state-types";
 import type { ModelLifecycleController } from "./model-lifecycle-controller";
 import { getModelFileId } from "./model-registry";
 import { isCurrentFileView } from "./file-view-controller";

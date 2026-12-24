@@ -5,14 +5,12 @@
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/checks/check-core-preprocess-all.mjs
 
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { formatMessage } from "../../libs/engine/src/text/message.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
-const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { preprocessUnityPass, standaloneInput } = await core("unit/unity-pass-unit.ts");
@@ -59,20 +57,9 @@ const parseUnit = (label, tokens, isPassUnit = false) => {
 const SHADER_EXT = /\.(hlsl|shader|compute|cginc|hlsli)$/i;
 
 const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
-const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
+const { load, resolveInclude, list } = createPackageSourceFiles(repoRoot);
 
-const fileIds = [];
-for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
-  const walk = (abs, rel) => {
-    for (const entry of fs.readdirSync(abs, { withFileTypes: true })) {
-      const childAbs = path.join(abs, entry.name);
-      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
-      if (entry.isDirectory()) walk(childAbs, childRel);
-      else if (SHADER_EXT.test(entry.name)) fileIds.push(`${root}/${childRel}`);
-    }
-  };
-  walk(path.join(repoRoot, dir), "");
-}
+const fileIds = list(SHADER_EXT);
 
 const started = Date.now();
 const problems = [];

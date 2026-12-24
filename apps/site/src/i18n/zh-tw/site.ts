@@ -59,7 +59,6 @@ export const SITE_TEXT: SiteTextTable = {
   introPanel: {
     showLabel: "顯示簡介",
     hideLabel: "隱藏簡介",
-    homeLabel: "首頁",
     browserRequirements: "需要 JavaScript 與新式瀏覽器。",
     sourceIndexHeading: "完整著色器原始碼索引",
     sourceIndexLabel: "著色器原始碼索引",

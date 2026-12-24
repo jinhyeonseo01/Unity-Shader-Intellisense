@@ -1,5 +1,5 @@
 import { ANALYSIS_BRIDGE_SETTINGS_STORAGE_KEY_PREFIX } from "./constants";
-import type { AnalysisBridgeSettings } from "./runtime-state";
+import type { AnalysisBridgeSettings } from "./runtime-state-types";
 import {
   isAnalysisBridgeSettingsEmpty,
   normalizeAnalysisBridgeSettings,

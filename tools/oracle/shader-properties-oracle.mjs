@@ -11,21 +11,14 @@
 // compare its diagnostics with. Needs a graphics device.
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createTemporaryProject, packagedUrpVersion, unityExecutable } from "../_lib/unity-editor.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const probe = path.join(repoRoot, "tools", "oracle", "shader-properties", "ShaderPropertiesOracle.cs");
 const oraclePath = path.join(repoRoot, "libs", "engine", "tests", "shader-properties.unity.json");
 
-const index = process.argv.indexOf("--unity");
-const unity = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env.UNITY_EXE;
-if (!unity || !fs.existsSync(unity)) {
-  console.error("[oracle:shader-properties] give the Unity editor: --unity <path to Unity.exe> or UNITY_EXE");
-  process.exit(2);
-}
+const unity = unityExecutable("oracle:shader-properties");
 
 const indent = (text) => text.trim().split("\n").map((line) => `            ${line.trim()}\n`).join("");
 const pass = ({ name = "First", state = "", pragmas = "", declare, read = "0" }) => `        Pass
@@ -144,38 +137,23 @@ rendered("Reordered", buffer("float4 _Color", "float4 _Tint"), buffer("float4 _T
 rendered("Resized", buffer("float4 _Color", "float4 _Tint"), buffer("float4 _Tint"));
 rendered("Outside", buffer("float4 _Color"), `${buffer("float4 _Color")}\nfloat4 _Tint;`);
 
-const urpVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, "Packages", "com.unity.render-pipelines.universal", "package.json"), "utf8")).version;
-const project = fs.mkdtempSync(path.join(os.tmpdir(), "shader-properties-oracle-"));
-const at = (...names) => path.join(project, ...names);
-const write = (file, text) => {
-  fs.mkdirSync(path.dirname(at(file)), { recursive: true });
-  fs.writeFileSync(at(file), text);
-};
-write("Packages/manifest.json", `${JSON.stringify({ dependencies: { "com.unity.render-pipelines.universal": urpVersion } })}\n`);
-for (const [file, text] of Object.entries(files)) write(file, text);
-write("Assets/Editor/ShaderPropertiesOracle.cs", fs.readFileSync(probe, "utf8"));
+const project = createTemporaryProject("oracle:shader-properties", unity);
+project.write("Packages/manifest.json", `${JSON.stringify({ dependencies: { "com.unity.render-pipelines.universal": packagedUrpVersion() } })}\n`);
+for (const [file, text] of Object.entries(files)) project.write(file, text);
+project.addEditorScript("tools/oracle/shader-properties/ShaderPropertiesOracle.cs");
+project.run("ShaderPropertiesOracle.Run");
 
-const logPath = at("unity.log");
-console.log(`[oracle:shader-properties] running Unity on ${project} (a few minutes)`);
-const { status } = spawnSync(unity, ["-batchmode", "-projectPath", project,
-  "-executeMethod", "ShaderPropertiesOracle.Run", "-quit", "-logFile", logPath], { stdio: "inherit" });
-if (status !== 0) {
-  console.error(`[oracle:shader-properties] Unity failed (exit ${status}); see ${logPath}`);
-  process.exit(1);
-}
-
-const output = (name) => JSON.parse(fs.readFileSync(at("OracleOutput", `${name}.json`), "utf8"));
-const editor = output("editor");
+const editor = project.output("editor");
 const rows = (values) => `[\n${values.map((value) => `    ${JSON.stringify(value)}`).join(",\n")}\n  ]`;
 fs.writeFileSync(oraclePath, `{
   "unityVersion": ${JSON.stringify(editor.unityVersion)},
   "graphicsApi": ${JSON.stringify(editor.graphicsApi)},
   "urpVersion": ${JSON.stringify(editor.urpVersion)},
   "shaders": ${JSON.stringify(Object.fromEntries(Object.values(files).map((text) => [text.match(/"(.*?)"/)[1], text])), null, 2).replaceAll("\n", "\n  ")},
-  "values": ${rows(output("values"))},
-  "batcher": ${rows(output("batcher"))},
-  "rendered": ${rows(output("rendered"))}
+  "values": ${rows(project.output("values"))},
+  "batcher": ${rows(project.output("batcher"))},
+  "rendered": ${rows(project.output("rendered"))}
 }
 `);
-fs.rmSync(project, { recursive: true, force: true });
+project.remove();
 console.log(`[oracle:shader-properties] ${path.relative(repoRoot, oraclePath)}`);

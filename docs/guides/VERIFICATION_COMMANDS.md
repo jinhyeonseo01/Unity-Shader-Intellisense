@@ -47,7 +47,7 @@ updated: 2026-12-17
 |---|---|---|
 | `pnpm check:i18n` | 1초 | 번역 검사: 레지스트리와 언어 폴더(`apps/site/src/i18n/<code>/`, 도움말 `content/<code>/`)가 맞는지, 영어에 없는 키·문서, 빈 값, `{자리표시자}` 불일치, 도움말의 section·order·이미지. 빠진 항목(영어로 보이는 것)은 실패가 아니라 언어별 개수로 알린다 |
 | `pnpm check:perf-core` | 3초 | 분석 코어 성능 표본(첫 분석, 편집 후 재분석, 정의·hover 조회) |
-| `pnpm check:oracle` | 2초 | 활성·비활성 줄 판단을 Unity 전처리 정답 데이터와 대조한다 |
+| `pnpm check:oracle` | 3초 | 활성·비활성 줄 판단과 매크로를 펼친 글을 Unity 전처리 정답 데이터와 대조한다. 글이 다르면 사례를 알리고, Unity의 원시 출력(`tools/oracle/unity-project/OracleOutput/raw`)이 이 컴퓨터에 있으면 처음 다른 자리도 보여 준다 |
 | `pnpm check:unity-defines` | 1초 | 분석 코어가 넣는 Unity 주입 define을 Unity 실측(`tools/checks/oracle/unity-defines.json`)과 대조한다 |
 | `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
 | `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |

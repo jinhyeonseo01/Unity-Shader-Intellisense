@@ -66,27 +66,12 @@ export type ViewerLocaleRouteMap = Record<
   Record<ViewerWorkbenchPageId, string>
 >;
 
-export type ProjectSnapshotId = string;
-export type SemanticEnvironmentFlavor = "provisional" | "stable";
 export type ViewerEmbedSurface = "none" | "code";
 export type ViewerEmbedMode = "readonly" | "editable";
 export type ViewerEmbedLineRange = {
   startLine: number;
   endLine: number;
 };
-
-export type DocumentSignature = {
-  fileId: string;
-  docVersion: number;
-};
-
-export type SemanticEnvironmentSignature = DocumentSignature & {
-  analysisKey: string;
-  projectSnapshotId: ProjectSnapshotId | null;
-  flavor: SemanticEnvironmentFlavor;
-  key: string;
-};
-
 
 export type AnalysisBridgeSettings = {
   hostShaderFileId: string | null; // null: the index's host shader
@@ -167,7 +152,6 @@ export type RuntimeState = {
   /** Index package and file type chips; empty = all. */
   indexPackageFilter: string[];
   indexTypeFilter: string[];
-  projectSemanticSnapshotId: ProjectSnapshotId | null;
   semanticTokensDidChange: MonacoEventEmitter<void>;
   runtimeTraceEnabled: boolean;
   /** "Dim inactive code": the symbol colors and the line fade together. */
@@ -219,32 +203,34 @@ export type DefinitionNavigationSource =
   | "editor-context-menu"
   | "hover-link";
 
-export type CreateRuntimeStateArgs = {
-  root: HTMLElement;
-  /** Loaded from browser storage before the runtime starts (`loadVirtualWorkspaceState`). */
-  virtualWorkspace: VirtualWorkspaceState;
-  monaco: MonacoLike;
-  editor: MonacoEditor;
-  locale: ViewerLocale;
-  embedSurface: ViewerEmbedSurface;
-  embedMode: ViewerEmbedMode;
-  embedLineRange: ViewerEmbedLineRange | null;
-  localeRoutes: ViewerLocaleRouteMap;
-  workbenchPageRoutes: Record<ViewerWorkbenchPageId, string>;
-  helpCatalog: ViewerHelpCatalog;
-  helpDocsById: Map<string, ViewerHelpDoc>;
-  activeHelpDocId: string | null;
-  manifest: ViewerManifest;
-  catalog: UnityLanguageCatalog;
-  layout: ReturnType<typeof mountViewerLayout>;
+/** `virtualWorkspace` is loaded from browser storage before the runtime starts (`loadVirtualWorkspaceState`). */
+export type CreateRuntimeStateArgs = Pick<
+  RuntimeState,
+  | "root"
+  | "virtualWorkspace"
+  | "monaco"
+  | "editor"
+  | "locale"
+  | "embedSurface"
+  | "embedMode"
+  | "embedLineRange"
+  | "localeRoutes"
+  | "workbenchPageRoutes"
+  | "helpCatalog"
+  | "helpDocsById"
+  | "activeHelpDocId"
+  | "manifest"
+  | "catalog"
+  | "layout"
+  | "runtimeTraceEnabled"
+  | "inactiveDimmingEnabled"
+  | "inactiveDimStrength"
+  | "lineWrapEnabled"
+  | "quickStartGroups"
+> & {
   routePageId: ViewerWorkbenchPageId;
   storedHighlightMacroSettings: StoredHighlightMacroSettings;
   storedAnalysisBridgeSettings: Map<string, AnalysisBridgeSettings>;
-  runtimeTraceEnabled: boolean;
-  inactiveDimmingEnabled: boolean;
-  inactiveDimStrength: InactiveDimStrength;
-  lineWrapEnabled: boolean;
-  quickStartGroups: StartTopic[];
   initialZoomPercent: number;
 };
 

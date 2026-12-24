@@ -1,7 +1,6 @@
 import { isVirtualFileId } from "../state/virtual-workspace-state";
 import { traceRuntime } from "../runtime-trace";
-import type { MonacoLike, RuntimeState, ViewerAppliedFileView } from "./runtime-state";
-import type { MonacoModel, MonacoUri } from "./runtime-state-types";
+import type { MonacoLike, MonacoModel, MonacoUri, RuntimeState, ViewerAppliedFileView } from "./runtime-state-types";
 
 type TrackModelOptions = {
   reason?: string;

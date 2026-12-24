@@ -12,21 +12,14 @@
 // compare its own reading with. Needs a graphics device.
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createTemporaryProject, unityExecutable } from "../_lib/unity-editor.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const fixture = path.join(repoRoot, "libs", "language-server", "tests", "fixtures", "material-keywords");
-const probe = path.join(repoRoot, "tools", "oracle", "material-keywords", "MaterialKeywordsOracle.cs");
 
-const index = process.argv.indexOf("--unity");
-const unity = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env.UNITY_EXE;
-if (!unity || !fs.existsSync(unity)) {
-  console.error("[oracle:material-keywords] give the Unity editor: --unity <path to Unity.exe> or UNITY_EXE");
-  process.exit(2);
-}
+const unity = unityExecutable("oracle:material-keywords");
 
 // Red, green and blue tell the keywords; alpha tells that this pass drew.
 const shader = (name, keywords) => `Shader "Hidden/MaterialKeywordsOracle/${name}"
@@ -62,31 +55,15 @@ ${keywords.map((keyword) => `            #pragma shader_feature_local ${keyword}
 }
 `;
 
-const project = fs.mkdtempSync(path.join(os.tmpdir(), "material-keywords-oracle-"));
-const at = (...names) => path.join(project, ...names);
-const write = (file, text) => {
-  fs.mkdirSync(path.dirname(at(file)), { recursive: true });
-  fs.writeFileSync(at(file), text);
-};
-write("Packages/manifest.json", '{ "dependencies": {} }\n');
-write("Assets/Pair.shader", shader("Pair", ["ORACLE_A", "ORACLE_B"]));
-write("Assets/Late.shader", shader("Late", ["ORACLE_A", "ORACLE_B"]));
-write("Assets/Lost.shader", shader("Lost", ["ORACLE_A", "ORACLE_B"]));
-write("Assets/Editor/MaterialKeywordsOracle.cs", fs.readFileSync(probe, "utf8"));
+const project = createTemporaryProject("oracle:material-keywords", unity);
+project.write("Packages/manifest.json", '{ "dependencies": {} }\n');
+project.write("Assets/Pair.shader", shader("Pair", ["ORACLE_A", "ORACLE_B"]));
+project.write("Assets/Late.shader", shader("Late", ["ORACLE_A", "ORACLE_B"]));
+project.write("Assets/Lost.shader", shader("Lost", ["ORACLE_A", "ORACLE_B"]));
+project.addEditorScript("tools/oracle/material-keywords/MaterialKeywordsOracle.cs");
 
-function run(method) {
-  const logPath = at(`${method}.log`);
-  console.log(`[oracle:material-keywords] ${method}: running Unity on ${project} (a few minutes)`);
-  const { status } = spawnSync(unity, ["-batchmode", "-projectPath", project,
-    "-executeMethod", `MaterialKeywordsOracle.${method}`, "-quit", "-logFile", logPath], { stdio: "inherit" });
-  if (status === 0) return;
-  console.error(`[oracle:material-keywords] Unity failed (exit ${status}); see ${logPath}`);
-  process.exit(1);
-}
-const output = (name) => JSON.parse(fs.readFileSync(at("OracleOutput", `${name}.json`), "utf8"));
-
-run("Create");
-const cases = at("Assets", "Cases");
+project.run("MaterialKeywordsOracle.Create");
+const cases = project.at("Assets", "Cases");
 for (const name of fs.readdirSync(cases)) {
   const donor = path.join(cases, name, "donor");
   if (!fs.existsSync(donor)) continue;
@@ -94,28 +71,28 @@ for (const name of fs.readdirSync(cases)) {
   fs.rmSync(donor, { recursive: true });
   fs.rmSync(`${donor}.meta`);
 }
-write("Assets/Late.shader", shader("Late", ["ORACLE_A", "ORACLE_B", "ORACLE_C"]));
-write("Assets/Lost.shader", shader("Lost", ["ORACLE_A"]));
-fs.rmSync(at("Library"), { recursive: true, force: true });
+project.write("Assets/Late.shader", shader("Late", ["ORACLE_A", "ORACLE_B", "ORACLE_C"]));
+project.write("Assets/Lost.shader", shader("Lost", ["ORACLE_A"]));
+fs.rmSync(project.at("Library"), { recursive: true, force: true });
 // The files as the new process finds them, before it can write any of them.
 fs.rmSync(fixture, { recursive: true, force: true });
-fs.cpSync(at("Assets"), path.join(fixture, "Assets"), { recursive: true,
-  filter: (file) => !path.relative(at("Assets"), file).startsWith("Editor") });
-run("Read");
+fs.cpSync(project.at("Assets"), path.join(fixture, "Assets"), { recursive: true,
+  filter: (file) => !path.relative(project.at("Assets"), file).startsWith("Editor") });
+project.run("MaterialKeywordsOracle.Read");
 
-const { unityVersion, graphicsApi, serialization } = output("editor");
+const { unityVersion, graphicsApi, serialization } = project.output("editor");
 const row = (value) => `    ${JSON.stringify(value)}`;
 fs.writeFileSync(`${fixture}.unity.json`, `{
   "unityVersion": ${JSON.stringify(unityVersion)},
   "graphicsApi": ${JSON.stringify(graphicsApi)},
   "serialization": ${JSON.stringify(serialization)},
   "created": [
-${output("created").map(row).join(",\n")}
+${project.output("created").map(row).join(",\n")}
   ],
   "read": [
-${output("read").map(row).join(",\n")}
+${project.output("read").map(row).join(",\n")}
   ]
 }
 `);
-fs.rmSync(project, { recursive: true, force: true });
+project.remove();
 console.log(`[oracle:material-keywords] ${path.relative(repoRoot, `${fixture}.unity.json`)}`);

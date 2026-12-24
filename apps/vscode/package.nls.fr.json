@@ -9,6 +9,7 @@
   "unityShader.inactiveCode.enabled.description": "Estompe le code inactif : celui qui n'est pas compilé avec les mots-clés actuels. La vue du shader dans la barre latérale a un interrupteur pour cela.",
   "unityShader.inactiveCode.opacity.description": "Visibilité du code inactif, de 0 (masqué) à 1 (comme le code actif). Le code inactif, ce sont les branches `#if` que le préprocesseur ignore avec les mots-clés actuels et les arguments de macro qu'une expansion abandonne. Les noms de macro qu'une directive teste et que les mots-clés actuels laissent non définis sont estompés de la même façon.",
   "unityShader.inactiveCode.background.description": "Signaler le code inactif par la couleur de fond `unityShader.inactiveCodeBackground` au lieu de l'estomper.",
+  "unityShader.shaderPanel.secondarySideBar.description": "Afficher le panneau du shader dans la barre latérale secondaire tant que son onglet Unity Shader y est visible. Sinon, le panneau est à gauche. Si désactivé, il n'y a pas d'onglet et reste à gauche.",
   "unityShader.inlayHints.keywords.description": "Afficher à la fin de chaque ligne `#pragma multi_compile` et `shader_feature` le mot-clé actuellement activé. L'indication ouvre la liste des mots-clés du groupe.",
   "unityShader.inlayHints.inactiveBranches.description": "Afficher à la fin d'une ligne `#if`, `#elif` ou `#else` dont le code est ignoré les mots-clés qui l'activent. L'indication les active dans l'aperçu.",
   "unityShader.inlayHints.inactiveBranches.project": "Dans les fichiers du projet.",

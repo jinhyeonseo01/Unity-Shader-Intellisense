@@ -26,7 +26,7 @@ import { propertySiteAt, propertySites, propertyTitle, type PropertySite } from 
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { message } from "../text/message";
-import { SourceFile } from "../text/source-file";
+import { SourceFile, type Position } from "../text/source-file";
 import { PackageUnits, autoHostAmong, isWholeFileProgram, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
 import { passKey, shaderLineOwners, splitProfileKeywords, withDefines, type PassId } from "../unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
@@ -51,6 +51,7 @@ import { callHierarchy } from "./call-hierarchy";
 import { entryFunctionAt, projectRenameSelection, propertyRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
 import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
 import { includeTrace, type IncludeTrace } from "./include-trace";
+import type { FileLocation, FileSpan } from "./locations";
 import { preprocessedText, type Preprocessed } from "./preprocessed";
 import { similarNames } from "./similar-names";
 import { addUnusedLocals } from "./unused-locals";
@@ -62,11 +63,6 @@ import { hlslFolds } from "./source-structure";
 export type { ConditionName } from "./condition-names";
 export type { ReferenceTarget } from "../services/services";
 
-/** 1-based line and column (UTF-16 code units), as everywhere in the engine. */
-export type Position = { line: number; col: number };
-/** Where an answer points: a 1-based start and a length on that line. */
-export type FileLocation = { fileId: string; line: number; col: number; length: number };
-export type FileSpan = { fileId: string; line: number; col: number; endLine: number; endCol: number };
 /** The profile a query is answered under: selected keywords, and the host pass of a header (for a .shader: the pass its shared code shows as). */
 export type QueryProfile = { keywords: readonly string[]; host: AnalysisHost | null };
 

@@ -1,7 +1,7 @@
 import { parsePackageRoutePath } from "../../../lib/ide-file-routes.mjs";
 import { SITE_NAME } from "../../../lib/site-config";
 import { sourcePageTitle, type SourceVersions } from "../../../lib/source-page-seo";
-import { normalizeRoutePath } from "./routing";
+import { normalizeRoutePath } from "./routing-locale";
 
 // The document title and the panels under the IDE (page intro, symbol, full
 // source) are built for the page that was loaded. The IDE moves between files

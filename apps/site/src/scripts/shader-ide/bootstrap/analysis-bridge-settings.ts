@@ -1,4 +1,4 @@
-import type { AnalysisBridgeSettings, RuntimeState } from "./runtime-state";
+import type { AnalysisBridgeSettings, RuntimeState } from "./runtime-state-types";
 
 function normalizePassId(value: unknown): AnalysisBridgeSettings["hostPass"] {
   const pass = value as { subShader?: unknown; pass?: unknown } | null | undefined;
