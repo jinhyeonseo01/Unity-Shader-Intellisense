@@ -19,6 +19,7 @@ import { materialKey, materialSections } from "./material-choices";
 import { OPEN_FILE_PROJECT } from "./open-file";
 import type { PageMessage } from "./page";
 import { environmentChange, environmentScope, previewedShader, type Preview } from "./preview";
+import type { Problems } from "./problems";
 import type { ContextModel } from "./shader-context";
 import { AUTOMATIC, ENTER, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml } from "./shader-panel-html";
 import { shaderStatus } from "./shader-status";
@@ -33,6 +34,7 @@ export class ShaderPanel extends FormView {
   private readonly client: LanguageClient;
   private readonly model: ContextModel;
   private readonly preview: Preview;
+  private readonly problems: Problems;
   private readonly storage: Memento;
   private readonly subscriptions: Disposable[];
   private asked = 0;
@@ -41,15 +43,17 @@ export class ShaderPanel extends FormView {
   // The materials of the shader, by project, shader and index.
   private materials: { key: string; found: ProjectShaderMaterials | null } = { key: "", found: null };
 
-  constructor(client: LanguageClient, model: ContextModel, preview: Preview, storage: Memento) {
+  constructor(client: LanguageClient, model: ContextModel, preview: Preview, problems: Problems, storage: Memento) {
     super([VIEW, SIDE_VIEW], PANEL_STYLE, PANEL_SCRIPT);
     this.client = client;
     this.model = model;
     this.preview = preview;
+    this.problems = problems;
     this.storage = storage;
     this.subscriptions = [
       model.onDidChange(() => this.refresh()),
       preview.onDidChange(() => this.refresh()),
+      problems.onDidChange(() => this.redrawPage()),
       workspace.onDidChangeConfiguration((event) => event.affectsConfiguration("unityShader.inactiveCode") && this.redrawPage()),
       languages.onDidChangeDiagnostics(({ uris }) => {
         if (uris.some((uri) => uri.toString() === model.last?.uri)) this.redrawPage();
@@ -96,8 +100,9 @@ export class ShaderPanel extends FormView {
     this.draw(panelHtml({
       projects, indexes, connections, elsewhere: this.model.elsewhere, catalog: this.catalog,
       dims: dimsInactiveCode(),
+      problems: this.problems.shown,
       advanced: this.storage.get<boolean>(ADVANCED_KEY) === true,
-      shader: context ? { context, live: this.live, status: shaderStatus(this.model, last) } : null,
+      shader: context ? { context, live: this.live, status: shaderStatus(this.model, last, this.problems.shown) } : null,
       environment: context && environment?.params.projectRoot === context.project.root && environment.params.shader === shader
         ? { form: environment.form, projectRoot: context.project.root, target: environmentScope(context.project.root, shader) } : null,
       materials: context && shader !== null ? materialSections(context, this.preview.presets(context.project.root, shader), this.materials.found) : [],
@@ -143,6 +148,7 @@ export class ShaderPanel extends FormView {
     // The tab and the filter stay when the panel comes up in the other sidebar.
     if (key.startsWith("seen:")) return void this.storage.update(SEEN_KEY, { ...this.storage.get(SEEN_KEY, {}), [key.slice("seen:".length)]: value }).then(() => this.redrawPage());
     if (key === "dims") return void dimInactiveCode(value === true).catch(() => this.redraw());
+    if (key === "problems") return this.problems.show(value === true);
     if (value === ENTER) return void this.enterValue(key);
     const change = this.live ? this.changeOf(key, value) : null;
     if (change) this.send([change]);
@@ -207,6 +213,7 @@ export class ShaderPanel extends FormView {
       case "openFolder": return void commands.executeCommand("workbench.action.files.openFolder");
       case "openFileProject": return void commands.executeCommand(OPEN_FILE_PROJECT);
       case "problems": return void commands.executeCommand("workbench.actions.view.problems");
+      case "showProblems": return this.problems.show(true);
       case "resources": return void commands.executeCommand("unityShader.openDashboard", "home", "index");
       case "setting": return void commands.executeCommand("workbench.action.openSettings", key);
       case "retryIndex": return void commands.executeCommand("unityShader.retryIndex", key);

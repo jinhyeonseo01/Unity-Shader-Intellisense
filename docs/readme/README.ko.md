@@ -229,6 +229,10 @@ Unity 에디터 설치 폴더. **기본값: 자동으로 찾음**
 
 아직 include하지 않은 이름을 제안하고 include를 넣는다. **기본값: `true`**
 
+### `unityShader.diagnostics.enabled`
+
+이 확장의 오류와 경고를 표시한다. 셰이더 패널의 스위치로 잠시 숨길 수 있다. **기본값: `true`**
+
 ### `unityShader.diagnostics.variants`
 
 다른 키워드 조합을 검사할 때: `onSave`, `background`, `off`. **기본값: `onSave`**

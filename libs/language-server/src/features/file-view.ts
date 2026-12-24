@@ -14,6 +14,7 @@ import { messageText } from "../messages";
 import type { VariantFinding } from "../indexing/variant-check";
 import type { FileViewParams, VariantProblem } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
+import { isShaderHeader } from "../project/project-files";
 import type { IncludeSuggestion } from "../indexing/auto-include";
 import { fileUri, lspRange, lspSpan } from "./positions";
 
@@ -45,6 +46,9 @@ export function unresolvedSeverity(value: unknown): UnresolvedSeverity {
 const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol });
 const tokenRange = (token: SemanticToken): Range => lspSpan({ line: token.line, col: token.col, endLine: token.line, endCol: token.col + token.length });
 
+// What a header without its shader reports for every name and macro the shader declares before it.
+const NEED_SHADER = new Set(["HLSL_UNKNOWN_TYPE", "HLSL_UNRESOLVED", "HLSL_PARSE"]);
+
 /** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. */
 export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity,
   includes: readonly IncludeSuggestion[] = [],
@@ -53,8 +57,9 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
   // Without Unity's packages their names and macros are unknown, so nothing the
   // HLSL parser or binder finds is certain.
   const alone = context.project.standalone !== undefined && !context.project.packages;
+  const hostless = isShaderHeader(context.fileId) && !context.profile.host;
   return view.diagnostics.flatMap((found) => {
-    const severity = !alone ? severityOf(found, unresolved) : found.code.startsWith("HLSL_") ? null
+    const severity = !alone ? weakened(severityOf(found, unresolved), hostless && NEED_SHADER.has(found.code)) : found.code.startsWith("HLSL_") ? null
       : isMissingPackage(found) ? DiagnosticSeverity.Information : severityOf(found, unresolved);
     if (severity === null) return [];
     const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
@@ -71,6 +76,10 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
     }];
   });
 }
+
+/** At most a warning, when the file alone cannot tell whether it is wrong. */
+const weakened = (severity: DiagnosticSeverity | null, uncertain: boolean) =>
+  severity !== null && uncertain && severity < DiagnosticSeverity.Warning ? DiagnosticSeverity.Warning : severity;
 
 // Unity's own includes: a package's file, or a .cginc, which the editor has.
 const isMissingPackage = ({ message: { key, args } }: EngineDiagnostic) =>

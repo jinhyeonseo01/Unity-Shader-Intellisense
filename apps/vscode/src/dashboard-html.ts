@@ -232,7 +232,7 @@ function startHtml(open: boolean): string {
 
 function shaderHtml({ context: { file, shader, pass }, status }: NonNullable<DashboardView["shader"]>): string {
   const where = [file, shader !== null && shader !== file ? shader : null].filter((id) => id !== null).map(fileName).concat(pass ?? []).join(" › ");
-  const actions = { problems: l10n.t("Show problems"), variants: l10n.t("Open the report") };
+  const actions = { problems: l10n.t("Show problems"), showProblems: l10n.t("Show errors and warnings"), variants: l10n.t("Open the report") };
   return `<h2>${h(l10n.t("Last shader edited"))}</h2><p title="${h(file)}">${h(where)}</p>${
     status.map(({ kind, label, description = "", action }) => rowHtml({ kind, title: label, about: description, actions: button(action, actions[action]) })).join("")}`;
 }

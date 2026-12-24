@@ -107,6 +107,24 @@ test("diagnostics follow edits of a header and of the shader that hosts it, and 
   const [unknown] = vscode.languages.getDiagnostics(featuresHeader()).filter((diagnostic) => diagnostic.code === "HLSL_UNKNOWN_TYPE");
   assert.equal(unknown.severity, vscode.DiagnosticSeverity.Error);
   assert.equal(unknown.source, "unity-shader");
+
+  // The switch hides them in this window, and the setting for good.
+  const listed = (count: number, what: string) => waitFor(async () => (await problems(featuresHeader())()).length, (now) => now === count, what);
+  const setting = (value: boolean | undefined) => vscode.workspace.getConfiguration("unityShader.diagnostics").update("enabled", value, vscode.ConfigurationTarget.Global);
+  await vscode.window.showTextDocument(header);
+  await openSidebar();
+  await setValue("problems", false);
+  await listed(0, "the switch hides the problem");
+  await waitForSidebar(({ shader: { html } }) => html.includes("Errors and warnings are hidden"), "the sidebar says so");
+  await vscode.commands.executeCommand("unityShader.toggleProblems");
+  await listed(1, "the command shows it again");
+  try {
+    await setting(false);
+    await listed(0, "the setting hides it");
+  } finally {
+    await setting(undefined);
+  }
+  await listed(1, "it is back with the setting");
   await edit(featuresHeader(), (change, uri) => change.delete(uri, new vscode.Range(20, 0, 21, 0)));
   await waitFor(problems(featuresHeader()), (list) => list.length === 0, "the fixed header reports nothing");
 

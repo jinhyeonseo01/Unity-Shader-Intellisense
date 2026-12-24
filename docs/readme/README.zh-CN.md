@@ -229,6 +229,10 @@ Unity 编辑器的安装文件夹。**默认值：自动查找**
 
 提供尚未 include 的名称，并加入 include。**默认值：`true`**
 
+### `unityShader.diagnostics.enabled`
+
+显示此扩展的错误和警告。着色器面板中的开关可以暂时隐藏它们。**默认值：`true`**
+
 ### `unityShader.diagnostics.variants`
 
 何时检查其他关键字组合：`onSave`、`background` 或 `off`。**默认值：`onSave`**

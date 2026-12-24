@@ -15,6 +15,7 @@ import { MAIN_SHADERS_STYLE, MainShaders } from "./main-shaders";
 import { NEW_SHADER } from "./new-shader";
 import { OPEN_FILE_PROJECT } from "./open-file";
 import { Page, type PageMessage } from "./page";
+import type { Problems } from "./problems";
 import { bytesText, UsageReader } from "./resource-usage";
 import { changedSettings, readSetting, resetSettings, writeSetting } from "./settings";
 import type { ContextModel } from "./shader-context";
@@ -34,7 +35,7 @@ type State = { page: DashboardPage; project: string | null };
 type Saved = State & { graph: GraphState; symbols: SymbolsState };
 
 /** `user`: kept in every workspace. */
-export type DashboardParts = { graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
+export type DashboardParts = { problems: Problems; graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
 
 function stateOf(saved: unknown): State {
   const { page, project } = (saved ?? {}) as Partial<State>;
@@ -97,6 +98,7 @@ export class Dashboard implements Disposable {
         },
       }),
       model.onDidChange(() => this.draw()),
+      parts.problems.onDidChange(() => this.draw()),
       workspace.onDidChangeConfiguration((event) => event.affectsConfiguration("unityShader") && this.draw()),
       languages.onDidChangeDiagnostics(({ uris }) => uris.some((uri) => uri.toString() === model.last?.uri) && this.draw()),
     ];
@@ -209,7 +211,7 @@ export class Dashboard implements Disposable {
       page, content: page === "graph" ? this.graph.html() : page === "symbols" ? this.symbols.html() : page === "shaders" ? this.shaders.html(project) : "", project, projects: model.projects, elsewhere: model.elsewhere, chosen: project !== null && project.root === this.state.project,
       index: project ? model.indexes.get(project.root) : undefined,
       connection: project ? model.connections.get(project.root) : undefined,
-      shader: last && last.context.project.root === project?.root ? { context: last.context, status: shaderStatus(model, last) } : null,
+      shader: last && last.context.project.root === project?.root ? { context: last.context, status: shaderStatus(model, last, this.parts.problems.shown) } : null,
       file: page === "graph" ? this.graph.focus !== null ? { id: this.graph.focus } : null : page === "shaders" ? null : last && { id: last.context.file, line: last.place.line + 1 },
       usage: this.usage.usage, settings: page === "settings" ? this.settings() : [], changed: page === "settings" ? changedSettings(this.projectRoot) : [], freed: this.freed, startOpen: !this.parts.user.get(START_CLOSED, false),
     });
@@ -224,6 +226,7 @@ export class Dashboard implements Disposable {
     const sizes = [...new Set([...CACHE_LIMITS, ...(typeof cache.value === "number" ? [cache.value] : [])])].sort((a, b) => a - b);
     return [
       setting("inactiveCode.enabled", l10n.t("Dim inactive code"), l10n.t("code that is not compiled with these keywords")),
+      setting("diagnostics.enabled", l10n.t("Show errors and warnings"), l10n.t("those of this extension; the shader panel has a switch to hide them for a while")),
       setting("shaderPanel.secondarySideBar", l10n.t("Shader panel in the Secondary Side Bar"), l10n.t("while its tab is shown there; otherwise on the left")),
       setting("inlayHints.keywords", l10n.t("Active keywords after #pragma lines"), "multi_compile, shader_feature"),
       setting("inlayHints.inactiveBranches", l10n.t("Keyword that turns on a skipped branch"), l10n.t("after #if, #elif and #else"),
@@ -243,6 +246,7 @@ export class Dashboard implements Disposable {
     switch (action) {
       case "page": return this.go({ page: PAGES.find((page) => page === key) ?? "home" });
       case "problems": return void commands.executeCommand("workbench.actions.view.problems");
+      case "showProblems": return this.parts.problems.show(true);
       case "variants": return void (last && commands.executeCommand(SHOW_VARIANT_REPORT, last.uri));
       case "start":
         await this.parts.user.update(START_CLOSED, !this.parts.user.get(START_CLOSED, false));

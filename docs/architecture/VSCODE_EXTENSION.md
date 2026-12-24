@@ -50,7 +50,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 - e2e 시험은 명령 팔레트에 없는 `unityShader.serverStatus`, `unityShader.projects`, `unityShader.projectIndex`, `unityShader.documentAnalysis`를 쓴다. `unityShader.inactiveCode`는 문서에 그린 비활성 코드의 범위와 모양을, `unityShader.statusItems`는 상태 항목의 표시 내용을, `unityShader.sidebar`는 사이드바 뷰의 내용을(셰이더 뷰의 페이지가 보내는 메시지를 넘기면 그대로 처리한다), `unityShader.variantReports`는 열린 변형 보고서 탭을 준다. `unityShader.changePreview`는 미리보기를 바꾼다.
 - 확장이 실행 중에 보이는 글(상태 항목, 사이드바, 목록)은 영어 원문을 `l10n.t`에 넘기고, 번역은 `apps/vscode/l10n/bundle.l10n.<언어>.json` 9개에 있다. `scripts/package.mjs`가 번역 파일마다 확장이 쓰는 문구와 키가 같은지, 치환 인자가 영어와 같은지, `package.nls.<언어>.json`에 빠지거나 남은 이름이 없는지 검사한다. 용어는 [I18N_GLOSSARY.md](../guides/I18N_GLOSSARY.md)를 따른다.
-- 명령 팔레트에는 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3), 전처리 결과를 여는 명령(§4.3), 비활성 코드 흐리게 표시 켜기/끄기(§4.4)와 미리보기를 바꾸는 명령(§4.7)이 있다. 한 줄에만 쓰는 동작(이 값 되돌리기, 선언으로 이동, 보기 거르기)은 명령이 아니라 사이드바의 단추다. 제목과 범주는 `package.nls*.json`에 있다.
+- 명령 팔레트에는 "Unity Shader: 분석 상태 보기"(`unityShader.showAnalysisState`, §4.3), 전처리 결과를 여는 명령(§4.3), 비활성 코드 흐리게 표시와 오류·경고 표시 켜기/끄기(§4.4), 미리보기를 바꾸는 명령(§4.7)이 있다. 한 줄에만 쓰는 동작(이 값 되돌리기, 선언으로 이동, 보기 거르기)은 명령이 아니라 사이드바의 단추다. 제목과 범주는 `package.nls*.json`에 있다.
 - 확장은 `contributes.configurationDefaults`로 Unity가 관리하는 파일을 읽기 전용으로 연다(§3.4).
 - 설정 설명은 `apps/vscode/package.nls*.json`에 사이트와 같은 10개 언어로 있다.
   - `unityShader.editorPath`: Unity 에디터 설치 폴더. 비워 두면 자동으로 찾는다. 범위는 `machine-overridable`이다. 서버가 읽는다.
@@ -60,6 +60,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.index.enabled`: 프로젝트 백그라운드 색인. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.completion.autoInclude`는 색인으로 검증한 미포함 심볼의 완성·진단·빠른 수정을 제어한다. 기본값은 `true`이며 범위는 `resource`다.
   - `unityShader.csharp.enabled`는 C# 문자열의 셰이더 이름·키워드·속성 이름 완성과 검사를 제어한다. 기본값은 `true`이며 범위는 `resource`다.
+  - `unityShader.diagnostics.enabled`: 이 확장의 오류와 경고를 표시할지. 기본값은 `true`다. 확장이 읽는다(§4.4).
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.diagnostics.variants`: 다른 키워드로 검사할 때. `onSave`(기본), `background`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.9).
   - `unityShader.preview.scope`: 미리보기한 플랫폼·품질 레벨·환경 값을 적용할 범위. `shader`(기본) 또는 `project`다. 범위는 `resource`다. 확장이 읽는다(§4.7).
@@ -421,6 +422,8 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 엔진 파일 뷰의 진단이다. 토큰, 비활성 코드와 같은 분석·버전·프로필에서 나온다.
   - 심각도 error·warning·info는 Error·Warning·Information, `code`는 엔진의 코드(`HLSL_UNKNOWN_TYPE` 등), `source`는 `unity-shader`다. 관련 위치는 `file://` URI로 바꾸고, 디스크에 없는 파일은 뺀다.
   - `HLSL_UNRESOLVED`의 심각도는 문서의 `unityShader.diagnostics.unresolved` 설정을 따르고, `off`면 보내지 않는다. 서버는 뷰를 만들 때마다 문서 URI로 설정을 묻는다(`workspace/configuration`). 바뀌면 프로젝트를 다시 읽으므로(§2.5) 모든 뷰를 다시 보낸다.
+  - 호스트를 찾지 못해 단독으로 분석한 헤더(`.hlsl`·`.hlsli`·`.cginc`)에서는 `HLSL_UNKNOWN_TYPE`, `HLSL_UNRESOLVED`, `HLSL_PARSE`를 Warning보다 높이지 않는다. 셰이더가 헤더 앞에 선언하는 타입과 매크로를 모르므로 오류라고 할 수 없다. 설정이 `information`, `hint`나 `off`면 그대로 따른다. Pass를 고르거나(가정 포함) 셰이더가 include하면 원래 심각도다. 사이드바가 이유와 Pass를 고르는 단추를 보인다(§4.7).
+  - 확장은 `unityShader.diagnostics.enabled`가 꺼져 있으면 받은 진단을 그리지 않는다(`Problems`). 사이드바의 스위치와 명령 "오류와 경고 표시 켜기/끄기"(`unityShader.toggleProblems`)는 설정을 바꾸지 않고 이 창에서만 켜고 끈다. 창을 다시 불러오거나 설정을 바꾸면 설정값으로 돌아간다. 서버는 계속 분석해 보내고 확장이 마지막 것을 들고 있으므로 다시 켜면 바로 보인다. Unity 컴파일러의 오류(§6.3)와 C#·머티리얼 파일의 진단도 함께 숨긴다.
   - 엔진은 진단과 빠른 수정의 글을 키와 인자로 준다(`text/message.ts`의 `Message`). 보이는 쪽이 `formatMessage`로 글을 만든다. 서버는 초기화 때 받은 편집기 언어(`InitializeParams.locale`)로 표를 고른다(`messages/`): 한국어, 중국어(간체), 그 밖에는 엔진의 영어다. 사이트는 영어 표를 쓴다. 코드·심각도·범위·수정 내용은 언어와 관계없이 같다. 새 문구는 `MESSAGES`와 두 표에 함께 넣는다. 빠진 키는 타입 검사가, 인자는 시험(`messages.test.ts`)이 찾는다.
   - Unity가 관리하는 파일은 진단이 없다(§3.4). 닫힌 문서에는 빈 진단을 보낸다.
 - 비활성 코드
@@ -488,7 +491,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 오른쪽 메뉴는 옆에서 열기, include 그래프에서 보기(§4.12), 시스템 파일 관리자에서 보기, include 경로 복사다. CGIncludes의 파일은 이름만 복사한다. 파일을 만들거나 고치는 동작은 없다. `.meta`까지 다루는 VS Code 탐색기와 Unity의 일이다.
   - 프로젝트 밖의 폴더(§2.6)는 이름만 보이고 파일을 나열하지 않는다. 빈 창에서는 폴더 열기를 안내한다.
   - 처음 열 때의 높이는 매니페스트의 `initialSize`로 정한다(대시보드 1, 파일 20, include 계층 3, 셰이더 27). 대시보드의 몫이 작아야 셰이더 뷰를 다른 사이드바로 옮긴 뒤에도 남는 높이가 파일로 간다. 한 뷰라도 값을 빼면 비율이 달라져서(VS Code 1.91에서 잼) 모든 뷰에 적는다.
-- **머리**: 파일, 지금 Pass의 문제 수, "다른 문제" 줄(§4.9), Pass 고르기 단추, 비활성 코드를 흐리게 표시하는 스위치(§4.4), "전처리 결과 보기" 단추(§4.3), 탭 셋이 있고 스크롤해도 남는다. 문제 수는 편집한 버전의 분석이 끝난 뒤에만 말하고 그 전에는 "확인 중"이다. 단추는 헤더면 Pass 앞에 셰이더 파일 이름을 붙이고, 도움말에 어떻게 정했는지(커서, 고름, 가정, 직전에 보던 셰이더, 자동) 적는다. Pass 목록의 마지막 항목은 다른 셰이더의 Pass를 가정하는 것으로, 셰이더와 Pass를 차례로 고른다. 탭 이름 아래에 켜진 키워드 수, 품질 레벨, 머티리얼이 보인다.
+- **머리**: 파일, 지금 Pass의 문제 수, "다른 문제" 줄(§4.9), Pass 고르기 단추, 비활성 코드를 흐리게 표시하는 스위치와 오류·경고를 표시하는 스위치(§4.4), "전처리 결과 보기" 단추(§4.3), 탭 셋이 있고 스크롤해도 남는다. 문제 수는 편집한 버전의 분석이 끝난 뒤에만 말하고 그 전에는 "확인 중"이다. 숨긴 동안에는 숨겼다고 말하고, 누르면 다시 보인다. 색인이 끝났는데 호스트가 없는 헤더에는 이름을 확인할 수 없다는 안내와 Pass를 고르는 단추를 둔다. 단추는 헤더면 Pass 앞에 셰이더 파일 이름을 붙이고, 도움말에 어떻게 정했는지(커서, 고름, 가정, 직전에 보던 셰이더, 자동) 적는다. Pass 목록의 마지막 항목은 다른 셰이더의 Pass를 가정하는 것으로, 셰이더와 Pass를 차례로 고른다. 탭 이름 아래에 켜진 키워드 수, 품질 레벨, 머티리얼이 보인다.
 - **키워드 탭**: 값을 주로 정하는 쪽(렌더링 환경, 머티리얼, 오브젝트와 장면)으로 묶는다. 키워드가 하나인 그룹은 스위치, 여럿이면 목록이다. 목록의 값은 공통 앞부분을 뺀 이름이다. "꺼짐"은 `_`가 있는 그룹에만 있다. 바꾼 줄에는 원래 값과 되돌리기가 있다. 이름을 누르면 선언으로 가고, 도움말에 `#pragma`와 값의 출처가 있다. 이 Pass가 선언하지 않는 미리보기 키워드는 따로 모은다.
 - **이 파일의 조건**: 키워드 탭의 맨 위에 파일의 조건이 검사하는 이름(§3.5)을 보인다. 셰이더에 연결되지 않은 헤더에도 있다. 켜고 끄는 이름은 스위치, 비교하는 이름은 "정의 안 함"과 값, "직접 입력"이 있는 목록이다. 정의하는 Pass가 있으면 이름 아래에 링크가 있고, 누르면 그 Pass로 본다. 코드가 정의한 이름은 접힌 목록에 값과 함께 모으고, 누르면 `#define`으로 간다.
 - **고급**: 모든 키워드를 이름으로 보인다. 홀로 선언된 키워드는 자동·켜짐·꺼짐을 고르고, 한 그룹의 키워드는 한 묶음에서 자동·꺼짐·키워드 가운데 하나만 고른다. 묶음은 Pass가 선언한 그룹이다. 선언하지 않은 키워드는 Unity 셰이더가 함께 선언하는 것끼리 묶고(`KEYWORD_CHOICES`, `pnpm check:keywords`가 패키지와 비교), Pass가 그 가운데 일부만 선언했으면 나머지도 같은 묶음에 둔다. 셰이더 고유 키워드 다음에 Unity의 키워드(`unityShader/keywordCatalog`)를 사이트의 고급 설정과 같은 구역으로 보이고, Pass가 선언하지 않은 것은 그렇다고 적는다. 고급 여부는 작업 공간 저장소에 남는다.

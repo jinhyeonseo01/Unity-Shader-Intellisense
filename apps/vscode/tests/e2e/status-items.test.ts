@@ -139,6 +139,8 @@ test("a header no pass includes is shown as if the pass picked for it did", asyn
     const problems = async () => vscode.languages.getDiagnostics(uri).length;
     await waitFor(shown, (status) => status.context?.text === "No host shader", "the header is alone");
     await waitFor(problems, (count) => count > 0, "a name of the pass is unknown");
+    assert.deepEqual(vscode.languages.getDiagnostics(uri).map(({ severity }) => severity), [vscode.DiagnosticSeverity.Warning], "which is no error without the shader");
+    await waitForSidebar(({ shader }) => shader.html.includes("No shader is known to include this file"), "the sidebar says why");
     const host = { shader: "Assets/Assumed/Host.shader", subShader: 0, pass: 0, name: "ForwardLit", assumed: true as const };
     assert.ok(await changePreview({ kind: "host", projectRoot: workspaceFolder().uri.fsPath, file: "Assets/Assumed/New.hlsl", host }));
     const status = await waitFor(shown, ({ context }) => context?.text === "Host.shader › ForwardLit (assumed)", "the status bar says what is assumed");

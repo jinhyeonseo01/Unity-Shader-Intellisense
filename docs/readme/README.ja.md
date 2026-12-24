@@ -229,6 +229,10 @@ Unity エディターのインストールフォルダー。**既定値: 自動�
 
 まだ include していない名前を提案し、include を追加する。**既定値: `true`**
 
+### `unityShader.diagnostics.enabled`
+
+この拡張機能のエラーと警告を表示します。シェーダーパネルのスイッチで一時的に隠せます。**既定値: `true`**
+
 ### `unityShader.diagnostics.variants`
 
 別のキーワードの組み合わせをチェックするとき: `onSave`、`background`、`off`。**既定値: `onSave`**

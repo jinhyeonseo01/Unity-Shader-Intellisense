@@ -7,13 +7,13 @@ import type { ContextModel } from "./shader-context";
 import { variantLimit } from "./variant-report";
 
 /** A line about the shader, which opens what it is about. */
-export type StatusLine = { kind: StatusKind; label: string; description?: string; tooltip?: string; action: "problems" | "variants" };
+export type StatusLine = { kind: StatusKind; label: string; description?: string; tooltip?: string; action: "problems" | "showProblems" | "variants" };
 
 // The analyzer's diagnostics, and those of Unity's compiler.
 const SOURCES = ["unity-shader", "unity"];
 
-export const shaderStatus = (model: ContextModel, { context, uri }: { context: ShaderContext; uri: string }): StatusLine[] =>
-  [problems(model, context, uri), ...variants(model, context, uri)];
+export const shaderStatus = (model: ContextModel, { context, uri }: { context: ShaderContext; uri: string }, shown: boolean): StatusLine[] =>
+  [shown ? problems(model, context, uri) : { action: "showProblems", kind: "none", label: l10n.t("Errors and warnings are hidden"), tooltip: l10n.t("Show errors and warnings") }, ...variants(model, context, uri)];
 
 /** The analyzer's and Unity's problems in the pass, only once they are those of the current text. */
 function problems(model: ContextModel, { passLines }: ShaderContext, uri: string): StatusLine {

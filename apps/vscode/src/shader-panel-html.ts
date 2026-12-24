@@ -31,6 +31,8 @@ export type Panel = {
   shader: { context: ShaderContext; live: boolean; status: StatusLine[] } | null;
   /** Whether the editor dims inactive code. */
   dims: boolean;
+  /** Whether the errors and warnings of this extension are shown. */
+  problems: boolean;
   catalog: KeywordCatalog | null;
   /** Lists every keyword by its name, with Unity's that the pass does not declare. */
   advanced: boolean;
@@ -233,7 +235,7 @@ export function panelHtml(panel: Panel): string {
   const { material } = context;
   return [
     elsewhere,
-    `<header class="head">${aboutHtml(shader, panel.dims)}<div class="tabs" role="tablist">`,
+    `<header class="head">${aboutHtml(shader, panel)}<div class="tabs" role="tablist">`,
     tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0 || context.conditions.some(({ given }) => given !== null)),
     tab("environment", l10n.t("Environment"), context.environment.length ? l10n.t("{0}, changed", qualityText(context)) : qualityText(context), context.environment.length > 0),
     tab("material", l10n.t("Material"), !material ? l10n.t("None") : material.follow === "applied" ? l10n.t("{0}, selected in Unity", materialName(material)) : materialName(material)),
@@ -245,7 +247,7 @@ export function panelHtml(panel: Panel): string {
   ].join("");
 }
 
-function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims: boolean): string {
+function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, { dims, problems, indexes }: Panel): string {
   const { file, shader, pass, host, project } = context;
   // Only a pass is chosen: a program without passes hosts a header as a whole.
   const choosable = live && (shader === null || previewedShader(context) !== null) && (host !== null || shader === null || /\.shader$/i.test(file));
@@ -254,15 +256,22 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims
     : host === "entered" ? l10n.t("Pass, of the shader you came from") : host === "auto" ? l10n.t("Pass, picked automatically")
     : l10n.t("Pass, picked automatically: the chosen one no longer includes this file");
   const passText = pass ?? l10n.t("No pass");
+  const index = indexes.get(project.root)?.state;
+  // Until the index is ready, a shader that includes the header can still be found.
+  const alone = shader === null && /\.(?:hlsl|hlsli|cginc)$/i.test(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${STATUS_CLASSES[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${STATUS_ICONS[kind]}</i><span>${h(label)}${
     description ? ` <small>· ${h(description)}</small>` : ""}</span>${action === "variants" ? `<span class="open">${h(l10n.t("Variants"))}</span>` : ""}</button>`).join("")}
 <button class="pick" data-action="pickPass" title="${h(shader === null ? about : `${about}\n${shader}`)}"${attribute("disabled", !choosable)}><span>${
   shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(host === "assumed" ? l10n.t("{0} (assumed)", passText) : passText)}`}</span></button>
+${alone ? `<small>${h(l10n.t("No shader is known to include this file, so names that only the shader declares cannot be checked."))}</small>${
+  choosable && !project.standalone ? link("pickPass", l10n.t("Check it in a pass you choose…")) : ""}` : ""}
 ${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""}
 <label class="dims" title="${h(l10n.t("Show the code that is not compiled with these keywords dimmed. This does not change the analysis."))}">${h(l10n.t("Dim inactive code"))} ${
   switchHtml("dims", l10n.t("Dim inactive code"), dims, false)}</label>
+<label class="dims" title="${h(l10n.t("Off hides the errors and warnings of this extension until this window is reloaded. The setting unityShader.diagnostics.enabled hides them for good."))}">${h(l10n.t("Show errors and warnings"))} ${
+  switchHtml("problems", l10n.t("Show errors and warnings"), problems, false)}</label>
 ${button("preprocessed", l10n.t("Open Preprocessed Output"), { className: "output" })}</div>`;
 }
 

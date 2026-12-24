@@ -218,6 +218,11 @@
           "maximum": 4096,
           "markdownDescription": "%unityShader.analysis.cacheLimit.description%"
         },
+        "unityShader.diagnostics.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%unityShader.diagnostics.enabled.description%"
+        },
         "unityShader.diagnostics.variants": {
           "type": "string",
           "enum": [
@@ -373,6 +378,11 @@
       {
         "command": "unityShader.toggleInactiveCode",
         "title": "%unityShader.toggleInactiveCode.title%",
+        "category": "%unityShader.category%"
+      },
+      {
+        "command": "unityShader.toggleProblems",
+        "title": "%unityShader.toggleProblems.title%",
         "category": "%unityShader.category%"
       },
       {
@@ -584,6 +594,10 @@
         },
         {
           "command": "unityShader.toggleInactiveCode",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.toggleProblems",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
         },
         {
