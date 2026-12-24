@@ -1,6 +1,7 @@
 // Lets Node (>= 22.18, native type stripping) import the repo's TypeScript
 // sources directly: extensionless relative specifiers resolve to `.ts`
-// (or `/index.ts`). Use with:
+// (or `/index.ts`), and JSON needs no import attribute: Vite's dev server
+// serves it as a script, which a browser refuses with one. Use with:
 //
 //   node --import ./tools/_lib/ts-register.mjs <script>
 //
@@ -26,7 +27,8 @@ export async function resolve(specifier, context, nextResolve) {
       }
     }
   }
-  return nextResolve(specifier, context);
+  const resolved = await nextResolve(specifier, context);
+  return resolved.url.endsWith(".json") ? { ...resolved, importAttributes: { type: "json" } } : resolved;
 }
 
 export { pathToFileURL };

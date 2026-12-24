@@ -9,11 +9,11 @@ type Descriptions = Readonly<Record<string, string>>;
 type Load = () => Promise<{ default: Descriptions }>;
 
 // Files of their own, fetched by the first hover that needs one.
-const SYMBOLS: Load = () => import("@clerin/shader-engine/data/symbol-descriptions.json", { with: { type: "json" } });
+const SYMBOLS: Load = () => import("@clerin/shader-engine/data/symbol-descriptions.json");
 const TRANSLATED: Partial<Record<ViewerLocale, { symbols: Load; builtins: Load }>> = {
   ko: {
-    symbols: () => import("@clerin/shader-engine/data/symbol-descriptions.ko.json", { with: { type: "json" } }),
-    builtins: () => import("@clerin/shader-engine/data/builtin-descriptions.ko.json", { with: { type: "json" } }),
+    symbols: () => import("@clerin/shader-engine/data/symbol-descriptions.ko.json"),
+    builtins: () => import("@clerin/shader-engine/data/builtin-descriptions.ko.json"),
   },
 };
 
