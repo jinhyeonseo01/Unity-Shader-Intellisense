@@ -358,7 +358,7 @@ flowchart LR
 
 欢迎提交缺陷报告、想法、翻译和代码，请使用英语或韩语。
 
-- **先提交 Issue**：[缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)或[功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)，并注明是扩展还是网页版。功能建议需等到加上 `accepted` 标签后再提交拉取请求；错别字和翻译可以直接提交拉取请求。
+- **先提交 Issue**：[缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)或[功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)，并注明是扩展还是网页版。功能建议需等到加上 `accepted` 标签后再提交拉取请求；错别字和翻译可以直接提交拉取请求。
 - **拉取请求请提交到默认分支 `main`**。`production` 是已发布的网站，只在部署时更新。
 - **可以使用 AI 工具**：请在拉取请求中说明，只做 Issue 所需的最小修改，并遵循 [AGENTS.md](../../AGENTS.md) 中的约定。
 - 问题和想法请到 [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions)，安全问题见 [SECURITY.md](../../SECURITY.md)。
