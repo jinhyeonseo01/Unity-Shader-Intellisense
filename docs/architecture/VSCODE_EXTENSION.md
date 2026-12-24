@@ -1,6 +1,6 @@
 # VS Code 확장과 언어 서버
 
-VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 문서다. 아직 내지 않았고, 앞으로 할 일의 계획은 `apps/vscode/docs/`(한국어)에 있다. 코드는 `apps/vscode/`(클라이언트)와 `libs/language-server/`(서버)에 있다. 코드와 다르면 코드가 맞고, 이 문서를 고친다.
+VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 문서다. 2026-12-23에 공개했다. 앞으로 할 일의 계획은 `apps/vscode/docs/`(한국어)에 있다. 코드는 `apps/vscode/`(클라이언트)와 `libs/language-server/`(서버)에 있다. 코드와 다르면 코드가 맞고, 이 문서를 고친다.
 
 ## 1. 프로세스와 메시지
 

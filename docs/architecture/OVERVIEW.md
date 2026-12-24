@@ -11,7 +11,7 @@ Unity Shader Web IDE의 현재 구조를 적은 문서다. 화면별 세부는 �
 | [GRAPH.md](GRAPH.md) | include 그래프(이웃 보기, 전체 구조)와 사이트의 Graph 페이지 |
 | [SYMBOLS_AND_SEO.md](SYMBOLS_AND_SEO.md) | Index 탭(심볼 검색), 파일·폴더·심볼 진입 페이지, 검색 노출 |
 | [SITE_COUNTER.md](SITE_COUNTER.md) | Cloudflare Pages Functions + D1 방문자 카운터 |
-| [VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버(개발 중): 프로세스와 메시지, Unity 프로젝트·에디터·패키지·렌더링 환경 읽기, 묶기와 시험 |
+| [VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버: 프로세스와 메시지, Unity 프로젝트·에디터·패키지·렌더링 환경 읽기, 묶기와 시험 |
 
 운영 절차는 `docs/guides/`(배포, 검증 명령, 패키지 갱신, 번역 용어집), 남은 일은 [`docs/BACKLOG.md`](../BACKLOG.md), 근거 조사는 `docs/reviews/`에 있다. 문서 목록과 로컬 실행은 [`docs/README.md`](../README.md). 저장소 첫 화면 `README.md`는 사용자용 소개(영어)이고, 번역이 `docs/readme/`(한국어, 일본어, 중국어 간체)에 있다. 기능이 바뀌면 네 파일을 함께 고친다.
 

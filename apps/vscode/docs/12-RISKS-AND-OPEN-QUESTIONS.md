@@ -13,7 +13,7 @@
 | D5 | 에디터를 못 찾으면 안내만 한다. 내장 CGIncludes 사본을 넣지 않는다 | 2026-12-15 | 04 §2, 13 §7 |
 | D6 | 변형 진단의 기본값은 `onSave` | 2026-12-15 | 03 §5, 05 §4.1 |
 | D7 | 브리지는 Git URL 설치로 시작하고, 쓰는 사람이 늘면 OpenUPM | 2026-12-15 | 05 §5, 13 §6.2 |
-| D8 | 텔레메트리 없음. 1.0 때 다시 본다 | 2026-12-15 | 13 §6.2 |
+| D8 | 텔레메트리를 넣지 않는다. 공개 전 프로젝트를 읽는 도구라 아무것도 보내지 않는 것이 중요하고, README에도 그렇게 약속했다. 설치 수는 스토어 통계로, 오류는 GitHub 이슈로 본다 | 2026-12-15, 확정 2026-12-24 | 13 §6.2 |
 | D9 | 저장소 이름은 `Unity-Shader-Intellisense`(2026-12-16에 `Unity-Shader-Web-IDE`에서 바꿨다. 처음에는 그대로 두기로 했다). 사이트 이름은 Unity Shader Web IDE 그대로다. README가 사이트와 확장을 함께 소개한다 | 2026-12-16 | 13 §2 |
 | D10 | 확장은 `main`의 태그 `vscode-vX.Y.Z`에서 낸다. 브랜치 구조(`dev` → `main` → `production`)는 그대로 | 2026-12-15 | 13 §6 |
 | D11 | 검사용 CI를 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다. GitHub Actions는 확장 태그에서 VSIX를 만들어 GitHub Release와 VS Code Marketplace에 올리는 데만 쓰고, Open VSX에는 그 VSIX를 직접 올린다 | 2026-12-15, 릴리스 자동화 2026-12-23 | 13 §5, §6.2 |
@@ -27,7 +27,7 @@
 | D19 | TextMate 문법은 VS Code가 쓰는 토큰화기(`vscode-textmate`, `vscode-oniguruma`, `engines.vscode`에 든 버전)를 개발 의존성으로 두고 `verify:vscode`에서 상시 검사한다. 꺼진 매크로 이름은 토큰 색이 아니라 비활성 코드와 같은 흐림 데코레이션으로 그린다 | 2026-12-16 | 03 §7, 08 §10 |
 | D20 | 머티리얼 키워드는 셰이더마다 하나인 머티리얼 칸이 정한다. 기본값은 새 머티리얼(Properties 기본값과 키워드 드로어로 계산)이고, 프로젝트 `.mat`, URP 셰이더 내장 프리셋(오라클로 측정), 사용자 프리셋, 브리지가 넘기는 선택한 머티리얼로 바꾼다. 여러 머티리얼을 합치거나 말없이 하나를 고르지 않는다 | 2026-12-17 | 05 §3.4, 11 3~5단계 |
 | D21 | 웹과 언어 서버가 색인 생성 규칙을 공유한다. 저장하지 않은 편집과 현재 환경을 우선하며, 색인은 참조 후보를 찾는 데 쓴다. 변경 범위를 확정하지 못하면 자동 편집을 보류한다 | 2026-12-19 | 03 §3, 09 §5, §6, 08 §5.3 |
-| D22 | 7단계에서 한 번 공개한다. VSIX와 브리지 패키지를 함께 낸다. npm 언어 서버는 그 뒤에 낸다(D46). 서버는 처음부터 독립 실행 구조를 유지하고, npm에 낼 때 다른 편집기 한 개에서 표준 LSP 기능을 실측한다 | 2026-12-22 | 11 공개 순서, 13 §6.2 |
+| D22 | 7단계에서 한 번 공개한다. VSIX와 브리지 패키지를 함께 낸다. npm 언어 서버는 그 뒤에 낸다(D46, D51). 서버는 처음부터 독립 실행 구조를 유지하고, npm에 낼 때 다른 편집기 한 개에서 표준 LSP 기능을 실측한다 | 2026-12-22 | 11 공개 순서, 13 §6.2 |
 | D23 | Unity Shader 전용 사이드바는 셰이더 뷰 하나에 키워드·렌더링 환경·머티리얼 탭을 둔다. 고급 목록에서 모든 키워드를 정하며, 한 그룹은 하나만 고른다. 처음의 문맥·키워드 트리와 환경 폼을 대신한다 | 2026-12-22 | 10 §2 |
 | D24 | 셰이더마다 고른 머티리얼·프리셋과 임시 키워드를 개인 작업 공간에 복원한다. 프리셋 내보내기·가져오기는 5f에서 만든다 | 2026-12-22 | 05 §3.4, 11 §4, §5 |
 | D25 | (보류, D41) 팀 프리셋은 Unity 패키지에서 관리한다. VS Code는 읽기와 개인 복사를 지원한다 | 2026-12-22 | 05 §3.4, 11 §5 |
@@ -56,12 +56,13 @@
 | D48 | 새 인레이 힌트는 `#endif`만 기본으로 켜고 매크로 타입은 끈다. 심볼 설명은 첫 출시에서 영어로 두고 검색창에 그 사실을 적는다. 번역은 셰이더 용어의 검수가 필요해 첫 출시 뒤에 다시 본다 | 2026-12-23 | 08 §6, 10 §4.1, 11 §6 |
 | D49 | 비슷한 확장 둘([UnityShaderNav](https://github.com/YukiagoTpf/UnityShaderNav), [vscode-unitylabshader](https://github.com/yyqrc/vscode-unitylabshader))과 기능을 비교해 다섯 가지를 6단계에 넣는다: 없는 진입 함수, 쓰지 않는 지역 변수, 색 고르기, Pass 위 변형 수, 전처리 결과와 원문 사이 이동. 머티리얼과 C#까지 속성 이름을 함께 바꾸는 기능은 넣지 않고, 지금처럼 이유를 알리고 보류한다. 글자 패턴으로 세는 모바일 점수와 `half` 추천은 거짓 경고가 많고, 변형 수의 고정 경고 한도는 근거가 없어 넣지 않는다. 기능만 참고하고 코드는 가져오지 않는다 | 2026-12-23 | 08 §4~6, §9, 11 §6 |
 | D50 | Unity 도구 [OmniShaderToolsForUnityEditor](https://github.com/OmniShader/OmniShaderToolsForUnityEditor)와 비교해 두 가지를 6단계에 넣는다: 브리지가 전하는 셰이더 이름 목록, 마지막 빌드에 남은 변형 수. 뒤의 것은 Unity가 이미 파일로 만들어 브리지가 필요 없다. Shader Graph의 생성 코드 열기는 Unity 내부 코드에 기대므로 출시 뒤 후보로 둔다. 빌드에서 변형을 빼는 규칙과 키워드를 지운 셰이더 사본은 프로젝트와 빌드 결과를 바꾸므로 넣지 않는다. 전용 창(D42)과 실행 파일 설치도 하지 않는다. 그 저장소에는 라이선스가 없어 생각만 참고하고 코드는 가져오지 않는다 | 2026-12-23 | 05 §4.2, §5, 08 §11, 11 §6 |
+| D51 | npm 언어 서버와 다른 편집기 지원은 요청이 올 때까지 미룬다. 확장은 서버를 묶어 내므로 VS Code 사용자가 얻는 것이 없고, Cursor와 VSCodium은 Open VSX로 닿는다. 다른 편집기에서는 대시보드·그래프·사이드바를 쓸 수 없고 지원할 곳만 는다 | 2026-12-24 | 11 §8, 13 §6.2 |
 
 ## 2. 정할 것
 
 | 항목 | 문서 | 언제까지 |
 |---|---|---|
-| 첫 버전·아이콘과 각 채널의 게시 권한 확인 | 13 §6.2, §7 | 7a 후보 확정 전 |
+| 심볼 설명을 번역할지. 첫 출시 뒤에 다시 보기로 했다(D48) | 10 §4.1 | 정하지 않음 |
 
 ## 3. 위험
 
@@ -76,7 +77,7 @@
 | R7 | 주입 define이 Unity 버전마다 다름 | 6000.7 뒤 버전에서 흐리게가 틀림 | 버전별 실측 표와 측정하지 않은 버전의 표시(04 §6) |
 | R8 | 증분 분석(접두 스냅숏)이 전처리기·파서·바인더 구조를 크게 바꾼다 | 회귀 | 사이트 `check:oracle`, `check:file-view --profiles`, 골든 테스트가 모두 같은 결과인지로 지킨다. 스냅숏 있음/없음 결과 비교 테스트 |
 | R9 | 진단의 거짓 양성(특히 error) | 신뢰를 잃는다 | Unity가 error를 내는 것만 error(06 §5), 패키지 셰이더 전체에서 error 0 검사 |
-| R10 | 상표: 확장 이름 "Shader IntelliSense for Unity"와 아이콘. "Unity"는 Unity의, "IntelliSense"는 Microsoft의 이름이다 | 게시 거절, 이름 변경 요청 | **이름은 검토를 마쳤다(2026-12-23). 그대로 쓴다(D3).** [Unity 상표 지침](https://unity.com/legal/branding-trademarks) v4.2는 "… for Unity software"를 옳은 예로 들고, Unity와 제휴하지 않았다는 문구와 상표 고지를 요구한다. 7a에서 README와 Marketplace 설명에 넣는다. "IntelliSense"는 Microsoft 상표 목록에 있고, [Microsoft 지침](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks)은 자사 이름을 다른 제품의 이름에 쓰지 말라고 한다. 다만 Marketplace에는 제3자가 같은 꼴로 이름을 붙인 확장이 오래 실려 있다. 설치 수 상위 100개 검색 결과에서 28개였고, 1,900만 회 넘게 설치된 Path Intellisense(2016)와 1,500만 회 넘게 설치된 Tailwind CSS IntelliSense(2018)가 들어 있다. "shader intellisense", "unity shader", "for unity"의 검색 결과에 같은 이름은 없었다. 관행이지 허락은 아니므로, 변경 요청이 오면 이름에서 이 단어를 뺀다. 아이콘은 아직 없다. 7a에서 만들며 Unity 로고를 쓰지 않는다 |
+| R10 | 상표: 확장 이름 "Shader IntelliSense for Unity"와 아이콘. "Unity"는 Unity의, "IntelliSense"는 Microsoft의 이름이다 | 게시 거절, 이름 변경 요청 | **이름은 검토를 마쳤다(2026-12-23). 그대로 쓴다(D3).** [Unity 상표 지침](https://unity.com/legal/branding-trademarks) v4.2는 "… for Unity software"를 옳은 예로 들고, Unity와 제휴하지 않았다는 문구와 상표 고지를 요구한다. README와 Marketplace 설명에 넣었다. "IntelliSense"는 Microsoft 상표 목록에 있고, [Microsoft 지침](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks)은 자사 이름을 다른 제품의 이름에 쓰지 말라고 한다. 다만 Marketplace에는 제3자가 같은 꼴로 이름을 붙인 확장이 오래 실려 있다. 설치 수 상위 100개 검색 결과에서 28개였고, 1,900만 회 넘게 설치된 Path Intellisense(2016)와 1,500만 회 넘게 설치된 Tailwind CSS IntelliSense(2018)가 들어 있다. "shader intellisense", "unity shader", "for unity"의 검색 결과에 같은 이름은 없었다. 관행이지 허락은 아니므로, 변경 요청이 오면 이름에서 이 단어를 뺀다. 아이콘은 직접 만들었고 Unity 로고를 쓰지 않는다 |
 | R11 | Unity 소스 재배포 | 라이선스 | 확장에 넣지 않는다(13 §7) |
 | R12 | 사이트와 확장이 같은 코어를 바꾸며 충돌 | 사이트 회귀, 확장 깨짐 | 한 저장소라 코어를 바꾸는 변경이 두 사용처를 함께 고치고, `pnpm verify`가 둘 다 검사한다(13 §4, §5) |
 | R13 | CI가 없어 외부 PR이나 급한 변경에서 검사를 빠뜨린다 | 회귀가 `main`에 들어간다 | 머지 전에 로컬에서 `pnpm verify`(엔진이 바뀌면 전부). 빠뜨림이 잦아지면 CI를 다시 본다(D11) |
@@ -92,14 +93,10 @@
 | 항목 | 어디서 쓰나 | 확인 방법 |
 |---|---|---|
 | Unity 에디터의 로컬 문서(설치했을 때) 위치와 ShaderLab 명령별 페이지 이름 | 08 §8 | 설치본 확인 |
-| Webview 안에서 Web Worker를 쓸 수 있나 | 10 §5 | 작은 시험 확장 |
-| Webview에서 파일 아이콘 테마를 쓸 수 있나 | 10 §5 | 같음 |
 | macOS·Linux에서 Hub의 설정 폴더(`secondaryInstallPath.json`)와 에디터 폴더 구조. Windows는 확인했다 | 04 §2 | macOS·Linux에서 Hub로 설치해 보기 |
 | macOS 에디터의 CGIncludes 경로 | 04 §2 | 설치본 확인 |
-| `ShaderUtil.GetShaderMessages` 계열의 지원 버전과 줄 정보 | 05 §5 | 오라클 프로젝트 |
 | `PackageRequirements`가 맞지 않을 때 Unity가 SubShader·Pass를 빼는 방식, 한 SubShader의 같은 `LightMode` 두 Pass | 07 §2, §4, §5 | 잘못된 입력 묶음을 Unity로 가져오기(07 §6) |
 | 렌더 상태를 공개 API로 읽을 수 있나 | 07 §6 | 오라클 프로젝트 |
 | 값 반환 함수의 return 누락에 대한 FXC/DXC 동작 | 08 §4.1 | 컴파일 메시지 비교 |
 | 심볼 설명을 다른 버전에 그대로 보여도 되는 규칙 | 04 §6 | 버전별 정의 비교 |
 | OpenUPM이 저장소 하위 폴더(`unity-bridge/`)의 패키지를 받나 | 13 §6.2 | OpenUPM 문서, 브리지를 올리기 전 |
-| 하위 폴더(`apps/vscode/`) README의 상대 링크가 Marketplace에서 맞게 바뀌나 | 13 §6.2 | `vsce`의 `--baseContentUrl`, 첫 게시 전 |
