@@ -74,7 +74,7 @@ export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonl
  * declared there. `expansion`: what the macro becomes there (`macroExpansion`).
  * `page`: the URL of what describes a builtin function.
  */
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string; describedAs?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**

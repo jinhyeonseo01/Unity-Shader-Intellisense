@@ -231,6 +231,10 @@ Unity 编辑器的安装文件夹。**默认值：自动查找**
 
 提供尚未 include 的名称，并加入 include。**默认值：`true`**
 
+### `unityShader.diagnostics.enabled`
+
+显示此扩展的错误和警告。着色器面板中的开关可以暂时隐藏它们。**默认值：`true`**
+
 ### `unityShader.diagnostics.variants`
 
 何时检查其他关键字组合：`onSave`、`background` 或 `off`。**默认值：`onSave`**
@@ -382,7 +386,7 @@ pnpm verify         # 全部检查
 pnpm shots:vscode   # 重新截取本 README 的图片
 ```
 
-用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.3.vsix` 安装构建好的扩展。
+用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.4.vsix` 安装构建好的扩展。
 
 | 路径 | 内容 |
 |---|---|

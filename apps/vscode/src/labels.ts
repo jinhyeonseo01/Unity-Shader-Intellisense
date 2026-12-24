@@ -4,6 +4,7 @@ import { l10n } from "vscode";
 import type {
   EnvironmentItem, KeywordSectionId, KeywordValue, MaterialContext, RenderingNotice, ShaderContext, UnityProject, UrpPresetId,
 } from "@clerin/shader-language-server/protocol";
+import type { Elsewhere } from "./shader-context";
 
 export const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
 /** A file id as a path to read: the headers that come with the editor are in its CGIncludes folder. */
@@ -16,6 +17,12 @@ export function versionsText({ editorVersion, urpVersion, standalone }: Omit<Sha
   const versions = [editorVersion && `Unity ${editorVersion}`, urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
   return versions || (standalone ? l10n.t("without Unity's packages") : "Unity");
 }
+
+/** What the pages say of a file whose project is not open here. */
+export const elsewhereText = ({ root, editorVersion, uri }: Elsewhere) => ({
+  title: l10n.t("{0} is in a Unity project that is not open in this window", fileName(decodeURIComponent(uri))),
+  about: [projectName(root), editorVersion && `Unity ${editorVersion}`].filter(Boolean).join(" · "),
+});
 
 /** What keeps the project from being read as Unity would. */
 export function projectWarnings(editorVersion: string | null, editorFound: boolean, notice: RenderingNotice | null, standalone = false): string[] {

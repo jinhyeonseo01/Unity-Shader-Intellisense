@@ -7,6 +7,7 @@ import { completionUri, projectCompletion, resolveCompletion } from "../src/feat
 import { hover } from "../src/features/hover";
 import { inlayHints } from "../src/features/inlay-hints";
 import { ProjectAnalyses } from "../src/project/project-analyses";
+import { setLanguage } from "../src/messages";
 import { testProject } from "./fixture-tree";
 
 const PACKAGE = "Packages/com.unity.render-pipelines.universal";
@@ -45,6 +46,10 @@ test("hover describes intrinsics and Unity's functions, and shows a comment inst
   assert.match(intrinsic, /float atan2\(float y, float x\)/);
   assert.match(intrinsic, /The angle of the point/);
   assert.match(intrinsic, /\[Microsoft HLSL\]\(<https:\/\/learn\.microsoft\.com\//);
+  setLanguage("ko");
+  t.after(() => setLanguage(undefined));
+  assert.match(await shown("atan2("), /사분면/);
+  setLanguage(undefined);
   assert.match(await shown("AdditionalLightShadow("), /Returns the shadow/);
   const commented = await shown("AdditionalLightRealtimeShadow(");
   assert.match(commented, /Written here/);

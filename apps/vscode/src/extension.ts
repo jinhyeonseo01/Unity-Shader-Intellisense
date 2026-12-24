@@ -48,6 +48,7 @@ import { IncludeGraphs } from "./include-graphs";
 import { IncludesView } from "./includes-view";
 import { KeywordNames } from "./keyword-names";
 import { NEW_SHADER, NewShader } from "./new-shader";
+import { OPEN_FILE_PROJECT, openFileProject } from "./open-file";
 import type { PageMessage } from "./page";
 import { PreprocessedDocuments } from "./preprocessed";
 import { Preview } from "./preview";
@@ -56,6 +57,7 @@ import { ContextModel } from "./shader-context";
 import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
 import { symbolTabs } from "./symbols-page";
+import { Problems } from "./problems";
 import { connectUnity } from "./unity-package";
 import { UnityWelcome } from "./unity-welcome";
 import { VariantReports } from "./variant-report";
@@ -81,6 +83,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const clientOptions: LanguageClientOptions = {
     documentSelector: [...SHADER_DOCUMENTS, { scheme: "file", language: "csharp" }, { scheme: "file", pattern: "**/*.mat" }],
     middleware: {
+      handleDiagnostics: (uri, diagnostics, next) => problems.received(uri, diagnostics, next),
       // Asset buffers feed the index. The shader-specific providers must not
       // compete with the language service that owns C# or YAML.
       provideDocumentSemanticTokens: (document, token, next) => shaderDocument(document) ? next(document, token) : undefined,
@@ -110,6 +113,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       preview: preview.state,
     } satisfies ServerInitialization),
   };
+  const problems = new Problems(() => languageClient);
   const languageClient = new LanguageClient("unityShader", "Shader IntelliSense for Unity", serverOptions, clientOptions);
   client = languageClient;
   const preview = new Preview(languageClient, context.workspaceState);
@@ -117,7 +121,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const inactiveCode = new InactiveCode(languageClient, fileViews);
   const model = new ContextModel(languageClient, SHADER_DOCUMENTS);
   const statusItems = new StatusItems(model, SHADER_DOCUMENTS);
-  const shaderPanel = new ShaderPanel(languageClient, model, preview, context.workspaceState);
+  const shaderPanel = new ShaderPanel(languageClient, model, preview, problems, context.workspaceState);
   const fileIcon = fileIcons(context.extensionUri);
   const dashboardView = new DashboardView();
   const filesView = new FilesView(languageClient, fileIcon);
@@ -127,7 +131,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const graphs = graphTabs(includeGraphs, model, context.workspaceState, graphScript);
   const symbols = symbolTabs(languageClient, model, context.workspaceState);
   const dashboard = new Dashboard(languageClient, model, {
-    graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
+    problems, graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
   });
   const unityWelcome = new UnityWelcome(model, dashboard, context.workspaceState);
   const symbolFinder = new SymbolFinder(languageClient, model);
@@ -135,6 +139,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
   context.subscriptions.push(
     fileViews,
+    problems,
     inactiveCode,
     new KeywordNames(fileViews),
     new EditorKeywords(languageClient, fileViews, SHADER_DOCUMENTS),
@@ -157,6 +162,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     languageClient.onDidChangeState(({ newState }) => {
       if (newState === State.Stopped) {
         model.clear();
+        problems.clear();
         includeGraphs.clear();
         filesView.stopped();
         dashboard.clear();
@@ -206,8 +212,10 @@ export async function activate(context: ExtensionContext): Promise<void> {
   // what is shown, and use the sidebar as its page does.
   context.subscriptions.push(
     commands.registerCommand("unityShader.toggleInactiveCode", () => dimInactiveCode(!dimsInactiveCode())),
+    commands.registerCommand("unityShader.toggleProblems", () => problems.show(!problems.shown)),
     commands.registerCommand("unityShader.showShaderPanel", (options?: { preserveFocus: boolean }) => shaderPanel.show(options)),
     commands.registerCommand("unityShader.changePreview", (change: PreviewChange, document?: SetPreviewParams["document"]) => preview.change(change, document)),
+    commands.registerCommand(OPEN_FILE_PROJECT, () => model.elsewhere && openFileProject(model.elsewhere)),
     commands.registerCommand("unityShader.showLog", () => languageClient.outputChannel.show(true)),
     commands.registerCommand("unityShader.serverStatus", () => languageClient.sendRequest<ServerStatus>(SERVER_STATUS_REQUEST)),
     commands.registerCommand("unityShader.projects", () => languageClient.sendRequest<UnityProject[]>(PROJECTS_REQUEST)),

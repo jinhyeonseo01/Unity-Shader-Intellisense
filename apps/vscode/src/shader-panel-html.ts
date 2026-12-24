@@ -11,22 +11,28 @@ import { offeredValues, passText, unsetText, valueText } from "./conditions";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
 import {
+  elsewhereText,
   environmentValueText, fileName, followNotice, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
   qualitySource, qualityText, sceneLabel, urpVersion, versionsText,
 } from "./labels";
 import { materialKey, type MaterialSection } from "./material-choices";
 import { escapeHtml as h } from "./page";
 import { previewedShader } from "./preview";
+import type { Elsewhere } from "./shader-context";
 import type { StatusLine } from "./shader-status";
 
 export type Panel = {
   projects: UnityProject[] | null;
+  /** The project of the file last opened, when that is not open here. */
+  elsewhere: Elsewhere | null;
   indexes: ReadonlyMap<string, IndexStatus>;
   connections: ReadonlyMap<string, UnityConnection["state"]>;
   /** `live`: the shader is the one being edited, so its values can be changed. */
   shader: { context: ShaderContext; live: boolean; status: StatusLine[] } | null;
   /** Whether the editor dims inactive code. */
   dims: boolean;
+  /** Whether the errors and warnings of this extension are shown. */
+  problems: boolean;
   catalog: KeywordCatalog | null;
   /** Lists every keyword by its name, with Unity's that the pass does not declare. */
   advanced: boolean;
@@ -124,6 +130,10 @@ summary { padding: 9px 12px 3px; font-size: 0.92em; font-weight: 600; color: var
 .option:has(:checked) { color: var(--vscode-list-inactiveSelectionForeground, inherit); background: var(--vscode-list-inactiveSelectionBackground); outline: 1px dotted var(--vscode-contrastActiveBorder, transparent); outline-offset: -1px; }
 .option span { overflow-wrap: anywhere; }
 .option .line { grid-column: 2 / -1; overflow-wrap: anywhere; }
+.elsewhere { display: grid; gap: 4px; justify-items: start; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.elsewhere p { margin: 0; overflow-wrap: anywhere; }
+.elsewhere small { color: var(--dim); }
+.elsewhere button { margin-top: 4px; padding: 4px 10px; border-radius: 2px; }
 .actions { padding: 10px 12px; }
 .actions button:not(.link), .output { padding: 4px 10px; border-radius: 2px; }
 .projects { margin-top: 14px; border-top: 1px solid var(--line); }
@@ -201,11 +211,18 @@ root.addEventListener("keydown", (event) => {
 /** A name breaks after an underscore, not in a word. */
 const breakable = (name: string) => h(name).replace(/(?<=[^_])_(?=.)/g, "_<wbr>");
 
+function elsewhereHtml(place: Elsewhere): string {
+  const { title, about } = elsewhereText(place);
+  return `<section class="elsewhere"><p>${h(title)}</p><small>${h(about)}</small><button data-action="openFileProject" title="${h(place.root)}">${h(l10n.t("Open Project in New Window"))}</button></section>`;
+}
+
 export function panelHtml(panel: Panel): string {
   const { projects, shader } = panel;
   const footer = projects?.length ? `<footer class="projects">${projects.map((project) => projectHtml(project, panel.indexes.get(project.root), panel.connections.get(project.root))).join("")}</footer>` : "";
+  const elsewhere = panel.elsewhere ? elsewhereHtml(panel.elsewhere) : "";
   if (!shader) {
     if (!projects) return "";
+    if (elsewhere) return `${elsewhere}${footer}`;
     const text = projects.length ? l10n.t("Open a shader file to see its keywords, environment and material.")
       : l10n.t("Open the folder of a Unity project, or any folder with shader files, to analyze its shaders.");
     return `<p class="note">${h(text)}</p>${projects.length ? "" : `<p class="actions"><button data-action="openFolder">${h(l10n.t("Open Folder"))}</button></p>`}${footer}`;
@@ -217,7 +234,8 @@ export function panelHtml(panel: Panel): string {
   const on = context.keywords.filter(({ applied }) => applied.value !== null).length;
   const { material } = context;
   return [
-    `<header class="head">${aboutHtml(shader, panel.dims)}<div class="tabs" role="tablist">`,
+    elsewhere,
+    `<header class="head">${aboutHtml(shader, panel)}<div class="tabs" role="tablist">`,
     tab("keywords", l10n.t("Keywords"), l10n.t("{0} on", on), context.selections.length > 0 || context.conditions.some(({ given }) => given !== null)),
     tab("environment", l10n.t("Environment"), context.environment.length ? l10n.t("{0}, changed", qualityText(context)) : qualityText(context), context.environment.length > 0),
     tab("material", l10n.t("Material"), !material ? l10n.t("None") : material.follow === "applied" ? l10n.t("{0}, selected in Unity", materialName(material)) : materialName(material)),
@@ -229,7 +247,7 @@ export function panelHtml(panel: Panel): string {
   ].join("");
 }
 
-function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims: boolean): string {
+function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, { dims, problems, indexes }: Panel): string {
   const { file, shader, pass, host, project } = context;
   // Only a pass is chosen: a program without passes hosts a header as a whole.
   const choosable = live && (shader === null || previewedShader(context) !== null) && (host !== null || shader === null || /\.shader$/i.test(file));
@@ -238,15 +256,22 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims
     : host === "entered" ? l10n.t("Pass, of the shader you came from") : host === "auto" ? l10n.t("Pass, picked automatically")
     : l10n.t("Pass, picked automatically: the chosen one no longer includes this file");
   const passText = pass ?? l10n.t("No pass");
+  const index = indexes.get(project.root)?.state;
+  // Until the index is ready, a shader that includes the header can still be found.
+  const alone = shader === null && /\.(?:hlsl|hlsli|cginc)$/i.test(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${STATUS_CLASSES[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${STATUS_ICONS[kind]}</i><span>${h(label)}${
     description ? ` <small>· ${h(description)}</small>` : ""}</span>${action === "variants" ? `<span class="open">${h(l10n.t("Variants"))}</span>` : ""}</button>`).join("")}
 <button class="pick" data-action="pickPass" title="${h(shader === null ? about : `${about}\n${shader}`)}"${attribute("disabled", !choosable)}><span>${
   shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(host === "assumed" ? l10n.t("{0} (assumed)", passText) : passText)}`}</span></button>
+${alone ? `<small>${h(l10n.t("No shader is known to include this file, so names that only the shader declares cannot be checked."))}</small>${
+  choosable && !project.standalone ? link("pickPass", l10n.t("Check it in a pass you choose…")) : ""}` : ""}
 ${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""}
 <label class="dims" title="${h(l10n.t("Show the code that is not compiled with these keywords dimmed. This does not change the analysis."))}">${h(l10n.t("Dim inactive code"))} ${
   switchHtml("dims", l10n.t("Dim inactive code"), dims, false)}</label>
+<label class="dims" title="${h(l10n.t("Off hides the errors and warnings of this extension until this window is reloaded. The setting unityShader.diagnostics.enabled hides them for good."))}">${h(l10n.t("Show errors and warnings"))} ${
+  switchHtml("problems", l10n.t("Show errors and warnings"), problems, false)}</label>
 ${button("preprocessed", l10n.t("Open Preprocessed Output"), { className: "output" })}</div>`;
 }
 

@@ -196,6 +196,10 @@ Preview an environment in one shader, or in the whole project. **Default: `shade
 
 Offer names that are not included yet, and add the include. **Default: `true`**
 
+### `unityShader.diagnostics.enabled`
+
+Show this extension's errors and warnings. The shader panel has a switch that hides them for a while. **Default: `true`**
+
 ### `unityShader.diagnostics.variants`
 
 Check other keyword combinations: `onSave`, `background` or `off`. **Default: `onSave`**

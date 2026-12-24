@@ -190,17 +190,17 @@ export class IndexClient {
   }
 
   /** `off`: a macro name the profile does not define (role `off`). `unexpanded`: a name in a macro body the unit never expands (role `unexpanded`). */
-  async hover(fileId: string, pos: Position1, selection: RowSelection = []): Promise<{ title: string; titleTypes: TitleSpan[]; kind: string; location: IndexLocation; off?: boolean; unexpanded?: boolean } | null> {
+  async hover(fileId: string, pos: Position1, selection: RowSelection = []): Promise<{ name: string; global?: boolean; title: string; titleTypes: TitleSpan[]; kind: string; location: IndexLocation; off?: boolean; unexpanded?: boolean } | null> {
     const hit = await this.occurrenceAt(fileId, pos, selection);
     if (!hit) return null;
     const s = await this.symbol(hit.id, selection);
     let kind = symbolKindFromId(hit.id) ?? "symbol";
     if (!s) return null;
-    const [, , name, , , , type, sig] = s.row;
+    const [, , name, , , , type, sig, container] = s.row;
     const title = symbolTitle(kind, name, type, sig);
     if (kind === "keyword") kind = "macro"; // a shader keyword is a macro when enabled
     return {
-      title: title.text, titleTypes: title.types, kind, location: nameOf(s),
+      name, ...(container === null ? { global: true } : {}), title: title.text, titleTypes: title.types, kind, location: nameOf(s),
       ...(hit.role === ROLE_CODE.off ? { off: true } : {}),
       ...(hit.role === ROLE_CODE.unexpanded ? { unexpanded: true } : {}),
     };

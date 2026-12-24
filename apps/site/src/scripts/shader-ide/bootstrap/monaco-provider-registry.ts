@@ -11,6 +11,7 @@ import { HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
 import { getViewerText } from "../i18n";
 import { inactiveSpanAt, SEMANTIC_LEGEND, type InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { hoverAt, outlineOf, workspaceCompletions, workspaceSignatureHelp, type CoreHover } from "./index-v6-bridge"; // definition/references: strict-navigation-controller
+import { hoverDescription } from "./hover-descriptions";
 import { HOVER_CODE_LANGUAGE, setHoverCodeTypes } from "../language/monaco-languages";
 
 // A source comment shown as markdown: its punctuation literal, its line breaks kept.
@@ -101,6 +102,7 @@ export function createMonacoProviderRegistry(
           const fileId = tryGetModelFileId(model);
           if (!fileId) return null;
           const indexedHover = await hoverAt(fileId, String(model?.getValue?.() ?? ""), position.lineNumber, position.column);
+          const description = indexedHover && await hoverDescription(indexedHover, state.locale);
           // An argument that does not survive the macro's expansion in the current
           // view's profile, with the definition in effect.
           const applied = state.fileViewByFileId.get(fileId);
@@ -121,7 +123,7 @@ export function createMonacoProviderRegistry(
                 ...(activation.length ? [{ value: activation.map((keyword) => `\`+${keyword}\``).join(" ") }] : []),
                 code([indexedHover]),
                 ...(indexedHover.linked ? [code([{ title: indexedHover.linked }])] : []),
-                ...(indexedHover.doc ? [{ value: commentMarkdown(indexedHover.doc) }] : []),
+                ...(description ? [{ value: commentMarkdown(description) }] : []),
                 ...(indexedHover.page ? [{ value: `[Microsoft HLSL](${indexedHover.page})` }] : []),
                 ...(indexedHover.kind === "condition" ? [] : [indexedHover.location && !activation.length
                   ? {

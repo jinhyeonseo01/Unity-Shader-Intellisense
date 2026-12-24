@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import * as vscode from "vscode";
 import type { UnityProject } from "@clerin/shader-language-server/protocol";
-import { activateExtension, workspaceFolder } from "./extension";
+import { activateExtension, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import { changePreview, childrenOf, fieldOf, fileOf, openFiles, openShader, openSidebar, projectOf, SHADER_ID, statusItems, statusOf, tabOf, waitForSidebar } from "./sidebar";
 
@@ -59,5 +59,25 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "folders") {
     assert.match(projectOf(alone, loose().fsPath), /analyzed alone/);
     const found = await waitFor(async () => problems(document.uri), (severities) => severities.length > 0, "the include that is not found is told");
     assert.deepEqual(found, [vscode.DiagnosticSeverity.Information]);
+  });
+
+  test("a file of a project that is not open names the project, until another shader is edited", async () => {
+    await activateExtension();
+    const other = vscode.Uri.joinPath(loose(), "..", "Other Game");
+    const file = vscode.Uri.joinPath(other, "Assets", "Far.hlsl");
+    await writeText(vscode.Uri.joinPath(other, "ProjectSettings", "ProjectVersion.txt"), "m_EditorVersion: 6000.7.3f1\n");
+    await writeText(vscode.Uri.joinPath(other, "Packages", "manifest.json"), "{}");
+    await writeText(file, "float far;\n");
+    await openSidebar();
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+    const { shader } = await waitForSidebar((now) => now.shader.html.includes('class="elsewhere"'), "the sidebar names the project");
+    assert.match(shader.html, /Far\.hlsl is in a Unity project that is not open in this window[^]*Other Game · Unity 6000\.7\.3f1[^]*data-action="openFileProject"/);
+    assert.equal((await statusItems()).project?.text, "Not open here: Other Game");
+    // The dashboard is no editor: the file stays the one it is about.
+    await vscode.commands.executeCommand("unityShader.openDashboard", "home");
+    const home = () => vscode.commands.executeCommand<{ html: string }>("unityShader.dashboard");
+    await waitFor(home, ({ html }) => /Other Game · Unity 6000\.7\.3f1[^]*data-action="openFileProject"[^]*<h1/.test(html), "the home names the project");
+    await openShader();
+    await waitForSidebar((now) => fileOf(now) === "Sidebar.shader" && !now.shader.html.includes('class="elsewhere"'), "the project's own shader ends it");
   });
 }

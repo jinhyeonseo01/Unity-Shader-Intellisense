@@ -28,6 +28,7 @@ import { KEYWORD_CHOICES, KEYWORD_SECTIONS, UNDECLARED_KEYWORDS } from "@clerin/
 import {
   CHECK_VARIANTS_NOTIFICATION,
   CLEAR_ANALYSES_REQUEST,
+  CLOSED_PROJECT_REQUEST,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
@@ -63,6 +64,8 @@ import {
   UNITY_CONNECTION_NOTIFICATION,
   VARIANT_CHECK_NOTIFICATION,
   VARIANT_REPORT_REQUEST,
+  type ClosedProject,
+  type ClosedProjectParams,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -136,6 +139,7 @@ import { IndexWorker } from "./indexing/index-worker-client";
 import { isBuildVariantsFile } from "./project/build-variants";
 import { PROJECT_CACHE_BYTES, ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
 import { isProjectIndexFile, isSourceFile, normalizedSource, withoutByteOrderMark } from "./project/project-files";
+import { pathKey } from "./project/path-key";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
@@ -143,7 +147,7 @@ import { completeShaderName, prepareShaderName, queryShaderName, renameShaderNam
 import { shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
 import { UnityBridge } from "./project/unity-bridge";
-import { findUnityProjects, readUnityProject, type ProjectOptions } from "./project/unity-project";
+import { enclosingProject, findUnityProjects, readEditorVersion, readUnityProject, type ProjectOptions } from "./project/unity-project";
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
 const connection = createConnection(ProposedFeatures.all);
@@ -684,6 +688,11 @@ connection.languages.callHierarchy.onOutgoingCalls(async ({ item }, token) =>
 connection.languages.semanticTokens.on(aboutDocument((context, _params, current) => semanticTokens(context, current), { data: [] }));
 
 connection.onRequest(PROJECTS_REQUEST, currentProjects);
+connection.onRequest(CLOSED_PROJECT_REQUEST, async ({ uri }: ClosedProjectParams): Promise<ClosedProject | null> => {
+  const root = uri.startsWith("file:") ? enclosingProject(path.dirname(fileURLToPath(uri))) : null;
+  if (root === null || (await currentProjects()).some((project) => pathKey(project.root) === pathKey(root))) return null;
+  return { root, editorVersion: readEditorVersion(root) };
+});
 connection.onRequest(SHADER_FILES_REQUEST, async (): Promise<ShaderFileList[]> =>
   Promise.all((await currentProjects()).map((project) => shaderFiles(project, process.platform))));
 connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, token) =>

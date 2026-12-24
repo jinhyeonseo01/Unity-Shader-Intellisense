@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { setImmediate } from "node:timers/promises";
 import { getHeapStatistics } from "node:v8";
 import { parentPort, workerData } from "node:worker_threads";
+import { setLanguage } from "../messages";
 import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
 import { includeCatalog, trialSourceChanged } from "./auto-include";
 import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
@@ -16,8 +17,11 @@ import type { UnityProject } from "../protocol";
 const port = parentPort;
 if (!port) throw new Error("The index worker needs a parent port.");
 const send = (message: FromIndexWorker) => port.postMessage(message);
+const { filename, language } = workerData as { filename: string; language: string };
+// A thread has modules of its own, so it is told the language too.
+setLanguage(language);
 // The packaged worker is one bundle, so a change to any analysis code changes the identity.
-const engine = readFile((workerData as { filename: string }).filename)
+const engine = readFile(filename)
   .then((bytes) => createHash("sha256").update(bytes).digest("hex"));
 const completed = new Map<string, { id: string; identity: string; index: ProjectIndex; usage: BuildUsage; project: UnityProject; platform: NodeJS.Platform }>();
 // Snapshots whose content is already the project's cache file.
