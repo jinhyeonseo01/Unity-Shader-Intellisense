@@ -10,12 +10,10 @@ import type { ViewerManifest } from "./types";
 import { loadUnityLanguageCatalog } from "./language/catalog";
 import { registerShaderLanguages } from "./language/monaco-languages";
 import {
-  buildFileStatusMessage,
 } from "./viewer/loading-status";
 import { getViewerText } from "./i18n";
 import { loadUiText } from "../../i18n/ui";
 import { parseViewerLocale } from "./bootstrap/routing-locale";
-import type { ViewerTextParams } from "./i18n-types";
 import {
   resolveViewerWorkbenchPageMode,
 } from "./state/workbench-state";
@@ -33,6 +31,9 @@ import {
 } from "./state/virtual-workspace-state";
 import { collectWorkspaceIncludeEdges } from "./state/workspace-include-edges";
 import { createRuntimeIncludeResolver } from "./bootstrap/runtime-include-resolver";
+import { normalizeIdeEmbedMode, normalizeIdeEmbedSurface } from "../../lib/ide-page-config";
+import type { TextFn } from "./bootstrap/controller-types";
+import { fileStatusText } from "./bootstrap/file-status";
 import { traceRuntime, traceRuntimeError } from "./runtime-trace";
 import { clearLegacyStorage } from "./state/legacy-storage-cleanup";
 import { startTopics } from "@clerin/shader-engine/data/start-files";
@@ -41,10 +42,8 @@ import {
   MAX_EDITOR_ZOOM_PERCENT,
   WORKSPACE_EDITOR_TAB_SIZE,
 } from "./bootstrap/constants";
-import {
-  createRuntimeState,
-  type RuntimeState,
-} from "./bootstrap/runtime-state";
+import { createRuntimeState } from "./bootstrap/runtime-state";
+import type { RuntimeState } from "./bootstrap/runtime-state-types";
 import {
   resolveBootstrapRouting,
 } from "./bootstrap/routing";
@@ -86,7 +85,7 @@ import {
   createProjectSymbolHydrationController,
 } from "./bootstrap/project-symbol-hydration-controller";
 import { getLiveModelForFile } from "./bootstrap/model-registry";
-import { runBootstrapStartupFlow } from "./bootstrap/startup-flow";
+import { decodeFileIdDatasetValue, runBootstrapStartupFlow } from "./bootstrap/startup-flow";
 const workbenchControllerByState = new WeakMap<RuntimeState, WorkbenchController>();
 
 function requireWorkbenchController(state: RuntimeState): WorkbenchController {
@@ -138,27 +137,7 @@ function setStatus(state: RuntimeState, text: string): void {
   state.layout.toolbarStatusEl.textContent = text;
 }
 
-function text(
-  state: RuntimeState,
-  key: string,
-  params?: Record<string, unknown>,
-): string {
-  const normalizedParams: ViewerTextParams | undefined = params
-    ? Object.fromEntries(
-        Object.entries(params)
-          .filter(([, value]) => value !== undefined && value !== null)
-          .map(([token, value]) => [
-            token,
-            typeof value === "number" || typeof value === "string" ? value : String(value),
-          ]),
-      ) as ViewerTextParams
-    : undefined;
-  return getViewerText(
-    state.locale,
-    key as Parameters<typeof getViewerText>[1],
-    normalizedParams,
-  );
-}
+const text: TextFn = (state, key, params) => getViewerText(state.locale, key, params);
 
 function composeIncludeGraph(state: RuntimeState): ViewerManifest["includeGraph"] {
   const merged = [...state.baseIncludeGraph];
@@ -298,10 +277,7 @@ function refreshActiveFileStatus(state: RuntimeState): void {
   if (!fileId) return;
   const model = getLiveModelForFile(state, fileId);
   if (!model) return;
-  setStatus(state, buildFileStatusMessage(fileId, model.getLineCount(), {
-    projectSymbolsReady: state.projectSymbolsReady,
-    projectSymbolsFailed: state.projectSymbolsFailed,
-  }, state.locale));
+  setStatus(state, fileStatusText(state, fileId, model.getLineCount()));
 }
 
 function scheduleActiveFileStatusRefresh(state: RuntimeState, delayMs: number): void {
@@ -393,24 +369,8 @@ function resolveInitialFileId(state: RuntimeState, preferredFileId: string | nul
   return first;
 }
 
-function decodeFileIdDatasetValue(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
 function syncProjectSymbolUiState(state: RuntimeState): void {
   requireWorkbenchController(state).syncProjectSymbolUiState();
-}
-
-function parseEmbedSurfaceDataset(value: string | undefined): "none" | "code" {
-  return value === "code" ? "code" : "none";
-}
-
-function parseEmbedModeDataset(value: string | undefined): "readonly" | "editable" {
-  return value === "editable" ? "editable" : "readonly";
 }
 
 async function mountSingle(root: HTMLElement): Promise<void> {
@@ -421,8 +381,8 @@ async function mountSingle(root: HTMLElement): Promise<void> {
     throw new Error("Missing data-viewer-version on the IDE root.");
   }
   const routing = await resolveBootstrapRouting(root);
-  const embedSurface = parseEmbedSurfaceDataset(root.dataset.ideEmbedSurface);
-  const embedMode = parseEmbedModeDataset(root.dataset.ideEmbedMode);
+  const embedSurface = normalizeIdeEmbedSurface(root.dataset.ideEmbedSurface);
+  const embedMode = normalizeIdeEmbedMode(root.dataset.ideEmbedMode);
   traceRuntime("bootstrap", "routing-resolved", {
     locale: routing.locale,
     routePageId: routing.routePageId,
@@ -666,8 +626,7 @@ async function mountSingle(root: HTMLElement): Promise<void> {
     documentSource: documentSourceController,
     refreshIncludeTargets,
     rebuildVirtualIncludeEdgesForFile,
-    onLiveModelContentChanged: (fileId, version) =>
-      requireMountedEditorDocumentController().handleLiveModelContentChanged(fileId, version),
+    onLiveModelContentChanged: (fileId) => requireMountedEditorDocumentController().handleLiveModelContentChanged(fileId),
   });
   traceRuntime("bootstrap", "controller-created", {
     controller: "model-lifecycle",

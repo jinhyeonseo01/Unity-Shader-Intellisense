@@ -1,20 +1,17 @@
 import { isEditorWorkbenchPageId } from "../state/workbench-state";
+import type { ViewerTextKey } from "../i18n-types";
 import { traceRuntime } from "../runtime-trace";
 import { SHARE_WORKSPACE_QUERY_PARAM } from "../workspace/share-link";
 import type { EditorDocumentController } from "./editor-document-controller";
 import type { HighlightPreprocessController } from "./highlight-preprocess-controller";
 import type { BootstrapRouting } from "./routing";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import type { WorkbenchController } from "./workbench-controller";
-
-type TextFn = (
-  key: string,
-  params?: Record<string, string | number>,
-) => string;
+import { parsePositiveInt } from "../../../lib/ide-page-config";
 
 export type BootstrapStartupFlowDeps = {
   routing: BootstrapRouting;
-  text: TextFn;
+  text: (key: ViewerTextKey, params?: Record<string, string | number>) => string;
   workbenchController: WorkbenchController;
   highlightController: HighlightPreprocessController;
   editorDocumentController: EditorDocumentController;
@@ -165,10 +162,10 @@ export async function runBootstrapStartupFlow(
       && hasDatasetInitialFileRequest
       && initialFileId === datasetInitialFileId;
     const initialLine = routing.deepLink.line
-      || (useDatasetPosition ? parsePositiveIntDatasetValue(state.root.dataset.initialLine) : null);
+      || (useDatasetPosition ? parsePositiveInt(state.root.dataset.initialLine) : null);
     const initialCol = routing.deepLink.line
       ? routing.deepLink.col
-      : (useDatasetPosition ? parsePositiveIntDatasetValue(state.root.dataset.initialCol) : null);
+      : (useDatasetPosition ? parsePositiveInt(state.root.dataset.initialCol) : null);
     traceRuntime("bootstrap", "initial-open-dispatch", {
       initialFileId,
       deepLinkLine: routing.deepLink.line,
@@ -193,12 +190,7 @@ export async function runBootstrapStartupFlow(
   });
 }
 
-function parsePositiveIntDatasetValue(value: string | undefined): number | null {
-  const parsed = Number.parseInt(String(value || ""), 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-function decodeFileIdDatasetValue(value: string): string {
+export function decodeFileIdDatasetValue(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {

@@ -51,13 +51,8 @@ export async function scenes(take: (name: string, hover?: string, widget?: strin
   await waitFor(statusItems, ({ index }) => index?.state === "ready", "the index is ready", 120_000);
   await waitForSidebar(({ shader: { html } }) => html.includes("Crystal.shader"), "the sidebar shows the shader");
 
-  // The shader's panel on the right, beside the code: "Move View" and its third place, the secondary side bar.
-  const moved = run("workbench.action.moveFocusedView", "unityShader.shader");
-  await pause(600);
-  await run("workbench.action.quickOpenSelectNext");
-  await run("workbench.action.quickOpenSelectNext");
-  await run("workbench.action.acceptSelectedQuickOpenItem");
-  await moved;
+  // The shader's panel on the right, beside the code.
+  await run("unityShader.shaderSide.focus");
   await pause(800);
 
   // What a macro becomes, code that is not compiled and the pass's keywords.

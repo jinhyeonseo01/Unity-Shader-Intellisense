@@ -1,32 +1,25 @@
-name: Bug report
-description: Something on the site is wrong, broken or misleading.
+name: Bug in the VS Code extension
+description: Something in Shader IntelliSense for Unity, or in its Unity package, is wrong, broken or misleading.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Security problems go to [a private report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/security/advisories/new), not here.
+        Thanks for reporting. For the site uslearn.clerindev.com, use [the web version's form](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report_web.yml). Security problems go to [a private report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/security/advisories/new), not here.
         English or Korean is fine.
-  - type: input
-    id: link
-    attributes:
-      label: Link
-      description: Use **Copy link** in the editor toolbar; it holds the file and line. Otherwise, the page address.
-      placeholder: https://uslearn.clerindev.com/urp/ShaderLibrary/Lighting.hlsl/?line=120
-    validations:
-      required: true
   - type: dropdown
     id: area
     attributes:
       label: Where
       options:
-        - Go to definition / hover / outline
+        - Hover, completion, go to definition, references or rename
+        - Errors and warnings in the editor
         - Dimmed code, keywords or rendering environment
-        - Include graph
-        - Symbol index or symbol pages
-        - Workspaces (editing, saving, ZIP)
-        - Layout, phone screens or zoom
-        - Translation or help pages
+        - Shader panel or dashboard
+        - Finding the project, the Unity editor or its packages
+        - Speed or memory
+        - Unity package (unity-bridge)
+        - Translation or documentation
         - Other
     validations:
       required: true
@@ -34,27 +27,55 @@ body:
     id: what
     attributes:
       label: What happened, and what did you expect?
-      description: For analysis bugs, say which definition, type or `#if` block is wrong and what Unity does instead.
+      description: For analysis bugs, say which name, type, error or `#if` block is wrong and what Unity does instead.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Include the preset, keywords and host shader or pass you chose in the Analyzer, if any.
+      description: Include the pass, the keywords and the platform in the **Shader** panel, if they matter.
       placeholder: |
         1. Open ...
-        2. In the Analyzer, pick ...
+        2. In the Shader panel, pick ...
         3. Hover ...
     validations:
       required: true
-  - type: input
-    id: browser
+  - type: textarea
+    id: code
     attributes:
-      label: Browser and OS
-      placeholder: Chrome 140 on Windows 11
+      label: Shader code
+      description: Optional. The smallest piece that shows the problem, or the name of a file of URP or Core and the line. This is public, so leave out code you may not share.
+      render: hlsl
+  - type: input
+    id: extension
+    attributes:
+      label: Extension version
+      description: On the extension's page in the Extensions view.
+      placeholder: 1.0.2
     validations:
       required: true
+  - type: input
+    id: vscode
+    attributes:
+      label: Editor and OS
+      placeholder: VS Code 1.120 on Windows 11
+    validations:
+      required: true
+  - type: input
+    id: unity
+    attributes:
+      label: Unity version and render pipeline
+      description: Unity 6000.7 and later are supported.
+      placeholder: 6000.7.0f1, URP
+    validations:
+      required: true
+  - type: textarea
+    id: state
+    attributes:
+      label: Analysis state or log
+      description: Optional, but it helps with analysis bugs. The dashboard's **Settings** page opens both. They hold names and paths of your files, so remove what you do not want to be public.
+      render: text
   - type: textarea
     id: screenshots
     attributes:
@@ -65,7 +86,7 @@ body:
     attributes:
       label: Checks
       options:
-        - label: I reproduced this myself on the live site (not only reported by an AI tool).
+        - label: I reproduced this myself with the latest version of the extension (not only reported by an AI tool).
           required: true
         - label: I searched the existing issues for the same problem.
           required: true

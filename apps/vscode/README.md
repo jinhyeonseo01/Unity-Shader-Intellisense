@@ -31,12 +31,12 @@ It connects the running Unity editor: shaders open in VS Code with a double-clic
 
 ## Requirements
 
-- VS Code 1.91 or later
+- VS Code 1.106 or later
 - Unity 6000.7 or later, also for the Unity package. Older projects open too, but are analyzed as Unity 6000.7
 
 ## Features
 
-> **Tip**: the images below have the **Shader** panel on the right. Drag its title from the sidebar to the Secondary Side Bar (`Ctrl+Alt+B`), and it stays beside your code.
+> **Tip**: the images below have the **Shader** panel on the right. Open the Secondary Side Bar (`Ctrl+Alt+B`) and choose its **Unity Shader** tab. Close it, and the panel is back on the left.
 
 ### Autocomplete
 
@@ -196,6 +196,10 @@ Preview an environment in one shader, or in the whole project. **Default: `shade
 
 Offer names that are not included yet, and add the include. **Default: `true`**
 
+### `unityShader.diagnostics.enabled`
+
+Show this extension's errors and warnings. The shader panel has a switch that hides them for a while. **Default: `true`**
+
 ### `unityShader.diagnostics.variants`
 
 Check other keyword combinations: `onSave`, `background` or `off`. **Default: `onSave`**
@@ -215,6 +219,10 @@ How visible inactive code stays. **Default: `0.5`**
 ### `unityShader.inactiveCode.background`
 
 Mark inactive code with a background color instead. **Default: `false`**
+
+### `unityShader.shaderPanel.secondarySideBar`
+
+The shader panel in the Secondary Side Bar while its tab is shown there. **Default: `true`**
 
 ### `unityShader.inlayHints.keywords`
 

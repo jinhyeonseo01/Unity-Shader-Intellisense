@@ -1,4 +1,4 @@
-import type { AnalysisBridgeSettings, StoredHighlightMacroSettings } from "./runtime-state";
+import type { AnalysisBridgeSettings, StoredHighlightMacroSettings } from "./runtime-state-types";
 import {
   clearStoredEditorZoomPercents,
   defaultEditorZoomPercent,

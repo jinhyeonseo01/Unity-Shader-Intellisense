@@ -9,13 +9,11 @@ import {
 import { syncHighlightMacroPresetId } from "./highlight-macro-state";
 import { KEYWORD_SECTIONS } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordContextGroup } from "@clerin/shader-engine/language-service/language-service";
-import type { RuntimeState } from "./runtime-state";
-import type {
-  HighlightPreprocessUiCallbacks,
-  HighlightTextFn,
-} from "./highlight-preprocess-ui";
+import type { RuntimeState } from "./runtime-state-types";
+import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
+import type { TextFn } from "./controller-types";
 
-const HIGHLIGHT_PRESET_LABEL_KEY_BY_ID: Record<HighlightMacroPresetId, Parameters<HighlightTextFn>[1]> = {
+const HIGHLIGHT_PRESET_LABEL_KEY_BY_ID: Record<HighlightMacroPresetId, Parameters<TextFn>[1]> = {
   "baseline-none": "layout.highlightSettings.presets.baseline-none.label",
   "lit-default": "layout.highlightSettings.presets.lit-default.label",
   "complexlit-default": "layout.highlightSettings.presets.complexlit-default.label",
@@ -35,7 +33,7 @@ const HIGHLIGHT_PRESET_LABEL_KEY_BY_ID: Record<HighlightMacroPresetId, Parameter
 
 const HIGHLIGHT_SECTION_TITLE_KEY_BY_ID: Record<
   typeof HIGHLIGHT_MACRO_SECTION_ORDER[number],
-  Parameters<HighlightTextFn>[1]
+  Parameters<TextFn>[1]
 > = {
   "current-context": "layout.highlightSettings.sections.currentContext.title",
   "urp-lighting": "layout.highlightSettings.sections.urpLighting.title",
@@ -52,7 +50,7 @@ const HIGHLIGHT_SECTION_TITLE_KEY_BY_ID: Record<
 
 const HIGHLIGHT_SECTION_EMPTY_KEY_BY_ID: Record<
   "current-context" | "saved-custom",
-  Parameters<HighlightTextFn>[1]
+  Parameters<TextFn>[1]
 > = {
   "current-context": "layout.highlightSettings.sections.currentContext.empty",
   "saved-custom": "layout.highlightSettings.sections.savedCustom.empty",
@@ -60,7 +58,7 @@ const HIGHLIGHT_SECTION_EMPTY_KEY_BY_ID: Record<
 
 const HIGHLIGHT_MACRO_ROW_DESCRIPTION_KEY_BY_SECTION_ID: Record<
   typeof HIGHLIGHT_MACRO_SECTION_ORDER[number],
-  Parameters<HighlightTextFn>[1]
+  Parameters<TextFn>[1]
 > = {
   "current-context": "layout.highlightSettings.macroDescription.currentContext",
   "urp-lighting": "layout.highlightSettings.macroDescription.urpLighting",
@@ -77,7 +75,7 @@ const HIGHLIGHT_MACRO_ROW_DESCRIPTION_KEY_BY_SECTION_ID: Record<
 
 export function createHighlightSettingsSwitch(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   enabled: boolean,
   disabled: boolean,
   ariaLabel: string,
@@ -119,7 +117,7 @@ const sectionOpenOverride = new Map<HighlightSectionId, boolean>();
 
 function createMacroSection(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   sectionId: HighlightSectionId,
   count: number,
   forceOpen: boolean,
@@ -155,7 +153,7 @@ function createMacroSection(
 // itself allows one option per group.
 function createKeywordGroupRow(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
   group: KeywordContextGroup,
   sources: ReadonlyMap<string, KeywordSource[]>,
@@ -221,7 +219,7 @@ function createKeywordGroupRow(
 // A group of two or more keywords is a selector row (highlight-selector-row.ts).
 function createKeywordChoiceRow(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
   group: KeywordContextGroup,
   keywords: readonly string[],
@@ -257,7 +255,7 @@ function createKeywordChoiceRow(
 
 function getHighlightPresetLabel(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   presetId: HighlightMacroPresetId,
 ): string {
   return text(state, HIGHLIGHT_PRESET_LABEL_KEY_BY_ID[presetId]);
@@ -265,7 +263,7 @@ function getHighlightPresetLabel(
 
 function renderSavedCustomHighlightMacroSection(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
   container: HTMLElement,
 ): void {
@@ -386,7 +384,7 @@ function renderSavedCustomHighlightMacroSection(
 
 export function renderHighlightMacroControls(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
 ): void {
   syncHighlightMacroPresetId(state);

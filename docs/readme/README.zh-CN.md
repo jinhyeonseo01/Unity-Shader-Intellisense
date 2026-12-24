@@ -1,3 +1,5 @@
+# Shader IntelliSense for Unity
+
 <img src="../../apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity：在 Visual Studio Code 中编写 ShaderLab、HLSL 和 Cg" width="100%" />
 
 [English](../../README.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · **简体中文**
@@ -37,13 +39,13 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 
 ## 系统要求
 
-- VS Code 1.91 及以上
+- VS Code 1.106 及以上
 - Unity 6000.7 及以上，Unity 包也一样。更早的项目也能打开，但会按 Unity 6000.7 分析
 
 ## 功能
 
 > [!TIP]
-> 下面的图片把**着色器**面板放在了右侧。把侧边栏中该面板的标题拖到辅助侧边栏（`Ctrl+Alt+B`），它就会一直在代码旁边。
+> 下面的图片把**着色器**面板放在了右侧。打开辅助侧边栏（`Ctrl+Alt+B`）并选择 **Unity Shader** 选项卡，面板就会显示在那里；关闭后，面板会回到左侧。
 
 ### 自动补全
 
@@ -69,7 +71,7 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 
 <img src="../../apps/vscode/images/preprocessed.webp" alt="左边是 Crystal.shader，右边是预处理后的 ForwardLit Pass" width="100%" />
 
-### 变体检查
+### 变体（Variants）检查
 
 找出屏幕上看不到的错误。保存时会检查你的材质所用的关键字组合，以及逐个切换关键字的抽样，只在某个组合中出现的错误会连同该组合一起报告。变体报告列出检查过的组合，以及每个 Pass 编译的变体数量。
 
@@ -193,7 +195,7 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 
 预处理后的 Pass，显示在源码旁边。
 
-### `显示变体报告`
+### `显示变体（Variants）报告`
 
 检查过的组合和变体数量。
 
@@ -229,6 +231,10 @@ Unity 编辑器的安装文件夹。**默认值：自动查找**
 
 提供尚未 include 的名称，并加入 include。**默认值：`true`**
 
+### `unityShader.diagnostics.enabled`
+
+显示此扩展的错误和警告。着色器面板中的开关可以暂时隐藏它们。**默认值：`true`**
+
 ### `unityShader.diagnostics.variants`
 
 何时检查其他关键字组合：`onSave`、`background` 或 `off`。**默认值：`onSave`**
@@ -248,6 +254,10 @@ Unity 编辑器的安装文件夹。**默认值：自动查找**
 ### `unityShader.inactiveCode.background`
 
 改用背景色标记未激活代码。**默认值：`false`**
+
+### `unityShader.shaderPanel.secondarySideBar`
+
+辅助侧边栏中显示其选项卡时，在那里显示着色器面板。**默认值：`true`**
 
 ### `unityShader.inlayHints.keywords`
 
@@ -354,7 +364,7 @@ flowchart LR
 
 欢迎提交缺陷报告、想法、翻译和代码，请使用英语或韩语。
 
-- **先提交 Issue**：[缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)或[功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)，并注明是扩展还是网页版。功能建议需等到加上 `accepted` 标签后再提交拉取请求；错别字和翻译可以直接提交拉取请求。
+- **先提交 Issue**：[缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)或[功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)，并注明是扩展还是网页版。功能建议需等到加上 `accepted` 标签后再提交拉取请求；错别字和翻译可以直接提交拉取请求。
 - **拉取请求请提交到默认分支 `main`**。`production` 是已发布的网站，只在部署时更新。
 - **可以使用 AI 工具**：请在拉取请求中说明，只做 Issue 所需的最小修改，并遵循 [AGENTS.md](../../AGENTS.md) 中的约定。
 - 问题和想法请到 [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions)，安全问题见 [SECURITY.md](../../SECURITY.md)。
@@ -376,7 +386,7 @@ pnpm verify         # 全部检查
 pnpm shots:vscode   # 重新截取本 README 的图片
 ```
 
-用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix` 安装构建好的扩展。
+用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.4.vsix` 安装构建好的扩展。
 
 | 路径 | 内容 |
 |---|---|

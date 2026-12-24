@@ -1,3 +1,4 @@
+import { clamp } from "../../shared/clamp";
 import {
   DEFAULT_EDITOR_FONT_SIZE_PX,
   DEFAULT_EDITOR_ZOOM_PERCENT,
@@ -14,10 +15,6 @@ import {
   NARROW_MIN_EDITOR_ZOOM_PERCENT,
 } from "./constants";
 import { isNarrowLayout } from "../ui/narrow-layout";
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
 
 /** The zoom this screen starts with and returns to on reset: 50% on narrow screens, else 100%. */
 export function defaultEditorZoomPercent(): number {

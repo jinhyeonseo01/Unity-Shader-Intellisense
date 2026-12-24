@@ -1,4 +1,4 @@
-import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
+import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { isShaderFile, parseShaderLab, type ShaderLabString } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { scanShaderFind, type ShaderFindScan } from "./csharp-shader-find";

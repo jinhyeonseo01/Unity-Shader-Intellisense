@@ -1,5 +1,5 @@
-import type { IndexProgress, IndexUsage, MemoryUse, ProjectIndexSummary } from "../protocol";
-import type { IndexJob } from "./index-job";
+import type { IndexProgress, MemoryUse, ProjectIndexSummary } from "../protocol";
+import type { BuildUsage, IndexJob } from "./index-job";
 import type { IndexQuery, IndexQueryResult } from "./index-search";
 
 export type IndexBuild = {
@@ -28,8 +28,6 @@ export const outlivesSnapshot = (query: IndexQuery) => query.kind === "autoInclu
 
 export type ToIndexWorker = IndexBuild | IndexSearch | { type: "fileChanged"; root: string; fileId: string } | { type: "settled"; id: string; accepted: boolean; stored: boolean };
 
-/** What a finished build tells of itself; the server adds what it published. */
-export type BuildUsage = Omit<IndexUsage, "completedAt" | "file">;
 /** The size of a cache file, and when it was written. */
 export type CacheFile = { bytes: number; savedAt: number };
 

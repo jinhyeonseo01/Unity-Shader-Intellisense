@@ -4,7 +4,7 @@
 // assumptions and the frame are this tool's own words, so they are translated.
 // Rules: rendering-environment.ts; evidence: docs/reviews/urp-settings-keywords-2026-12-01.md.
 import { UNITY_PLATFORM_IDS, unityPlatformSource } from "@clerin/shader-engine/unit/unity-pass-unit";
-import type { HighlightPreprocessUiCallbacks, HighlightTextFn } from "./highlight-preprocess-ui";
+import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
 import { createHighlightSettingsSwitch } from "./highlight-preprocess-ui-macros";
 import { createSelectorRow } from "./highlight-selector-row";
 import {
@@ -19,12 +19,13 @@ import {
   detectRenderingQualityPresetId,
   environmentKeywords,
 } from "./rendering-environment-state";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
+import type { TextFn } from "./controller-types";
 
 // Every group starts folded: the preset row above covers the usual case.
 const sectionOpen = new Map<string, boolean>();
 
-function createSwitchRow(state: RuntimeState, text: HighlightTextFn, label: string, on: boolean, onToggle: () => void): HTMLElement {
+function createSwitchRow(state: RuntimeState, text: TextFn, label: string, on: boolean, onToggle: () => void): HTMLElement {
   const rowEl = document.createElement("div");
   rowEl.className = "shader-ide-highlight-settings-macro-row";
   rowEl.classList.toggle("is-on", on);
@@ -43,7 +44,7 @@ function createSwitchRow(state: RuntimeState, text: HighlightTextFn, label: stri
   return rowEl;
 }
 
-function createControlRow(state: RuntimeState, text: HighlightTextFn, callbacks: HighlightPreprocessUiCallbacks, control: Control): HTMLElement {
+function createControlRow(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks, control: Control): HTMLElement {
   const env = state.renderingEnvironment;
   const label = control.labelKey ? text(state, control.label as never) : control.label;
   const current = valuesOf(env, control.group)[control.key];
@@ -64,7 +65,7 @@ function createControlRow(state: RuntimeState, text: HighlightTextFn, callbacks:
   });
 }
 
-function createSection(state: RuntimeState, text: HighlightTextFn, section: Section): { sectionEl: HTMLElement; bodyEl: HTMLElement } {
+function createSection(state: RuntimeState, text: TextFn, section: Section): { sectionEl: HTMLElement; bodyEl: HTMLElement } {
   const sectionEl = document.createElement("details");
   sectionEl.className = "shader-ide-highlight-settings-macro-group";
   sectionEl.open = sectionOpen.get(section.id) ?? false;
@@ -84,7 +85,7 @@ function createSection(state: RuntimeState, text: HighlightTextFn, section: Sect
 // The keyword line of the analyzer summary: how many keywords the rendering
 // environment turns on and how many of them the user changed by hand, with a
 // way back to the environment's values.
-function renderKeywordSummary(state: RuntimeState, text: HighlightTextFn, callbacks: HighlightPreprocessUiCallbacks): void {
+function renderKeywordSummary(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks): void {
   const env = state.renderingEnvironment;
   const hostEl = state.layout.analyzerKeywordSummaryEl;
   const fromEnvironment = [...environmentKeywords(env, "forward")].filter((name) => env.overrides[name] !== true).length;
@@ -109,7 +110,7 @@ function renderKeywordSummary(state: RuntimeState, text: HighlightTextFn, callba
 
 export function renderRenderingEnvironmentControls(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
 ): void {
   const hostEl = state.layout.highlightSettingsEnvironmentEl;

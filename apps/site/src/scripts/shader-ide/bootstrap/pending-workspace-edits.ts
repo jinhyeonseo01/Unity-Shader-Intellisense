@@ -5,7 +5,7 @@ import {
   updateVirtualFileSource,
 } from "../state/virtual-workspace-state";
 import { getLiveModelForFile } from "./model-registry";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 
 // An edit reaches the workspace 160 ms after the last
 // keystroke (editor-document-controller `debounceUpdateDocument`). Anything

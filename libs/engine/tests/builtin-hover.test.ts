@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LanguageService } from "../src/language-service/language-service";
-import { intrinsicDoc, methodDoc } from "../src/types/builtin-docs";
+import { builtinDescription } from "../src/types/builtin-docs";
 import { intrinsicSignatures, methodNames } from "../src/types/builtin-signatures";
 import { intrinsicNames } from "../src/types/builtins";
 import { T, type Type } from "../src/types/type";
@@ -70,9 +70,9 @@ test("an intrinsic is told from a name the source declares or only mentions, and
 });
 
 test("every intrinsic and method the language service knows has a signature and a description", () => {
-  const undescribed = intrinsicNames(true).filter((name) => !intrinsicDoc(name) || !intrinsicSignatures(name, true).length);
+  const undescribed = intrinsicNames(true).filter((name) => !builtinDescription(name) || !intrinsicSignatures(name, true).length);
   const object = (name: string): Type => ({ ...T.unknown, k: "object", name, args: [] } as unknown as Type);
   const objects = ["Texture2D", "Texture2DMS", "ByteAddressBuffer", "RWByteAddressBuffer", "AppendStructuredBuffer", "ConsumeStructuredBuffer", "RWStructuredBuffer", "RayQuery"];
-  const methods = objects.flatMap((name) => methodNames(object(name)).map((method) => method.name)).filter((name) => !methodDoc(name));
+  const methods = objects.flatMap((name) => methodNames(object(name)).map((method) => method.name)).filter((name) => !builtinDescription(name));
   assert.deepEqual([...undescribed, ...new Set(methods)], []);
 });

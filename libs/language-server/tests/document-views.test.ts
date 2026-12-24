@@ -264,11 +264,12 @@ test("native ray tracing and unified compute sources are analyzed", async (t) =>
 });
 
 test("a name with no declaration is reported as the setting says", async (t) => {
+  const NAMED = 'Shader "Test/Named" { SubShader { Pass {\nHLSLPROGRAM\nfloat Read() { return MISSING; }\nENDHLSL\n} } }';
   for (const [setting, severity] of [["error", DiagnosticSeverity.Error], ["hint", DiagnosticSeverity.Hint], ["off", undefined]] as const) {
-    const at = editor(testProject(t, { "Project/Assets/Lib.hlsl": LIB }), true, setting);
-    at.open("Assets/Lib.hlsl", LIB);
+    const at = editor(testProject(t, { "Project/Assets/Named.shader": NAMED }), true, setting);
+    at.open("Assets/Named.shader", NAMED);
     await at.sent();
-    assert.deepEqual(at.diagnostics("Assets/Lib.hlsl")!.map((d) => [d.code, d.severity]), severity ? [["HLSL_UNRESOLVED", severity]] : [], setting);
+    assert.deepEqual(at.diagnostics("Assets/Named.shader")!.map((d) => [d.code, d.severity]), severity ? [["HLSL_UNRESOLVED", severity]] : [], setting);
   }
 });
 
@@ -322,4 +323,21 @@ test("Unity's URP shaders, open as files of a package the user edits, have no er
     assert.deepEqual(codes(errors), [], file);
   }
   assert.ok(at.fileView(opened[1])!.inactiveLines.length > 0, "the header is analyzed: some of its branches are off");
+});
+
+test("a header reports a name it does not know as an error only in a shader that includes it", async (t) => {
+  const header = "Varyings Pack(float2 uv);\nfloat Read() { return MISSING; }";
+  const shader = 'Shader "Test/Main" { SubShader { Pass {\nHLSLPROGRAM\n#include "Alone.hlsl"\nENDHLSL\n} } }';
+  for (const unresolved of ["warning", "hint"] as const) {
+    const at = editor(testProject(t, { "Project/Assets/Alone.hlsl": header }), true, unresolved);
+    const named = unresolved === "hint" ? DiagnosticSeverity.Hint : DiagnosticSeverity.Warning;
+    const severities = async () => {
+      await at.sent();
+      return Object.fromEntries(at.diagnostics("Assets/Alone.hlsl")!.map(({ code, severity }) => [code, severity]));
+    };
+    at.open("Assets/Alone.hlsl", header);
+    assert.deepEqual(await severities(), { HLSL_UNKNOWN_TYPE: DiagnosticSeverity.Warning, HLSL_UNRESOLVED: named });
+    at.open("Assets/Main.shader", shader);
+    assert.deepEqual(await severities(), { HLSL_UNKNOWN_TYPE: DiagnosticSeverity.Error, HLSL_UNRESOLVED: named });
+  }
 });

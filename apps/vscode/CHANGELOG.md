@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.0.4
+
+- Hover has a short description for 647 more of Unity's functions, macros, structs and variables, 2,236 in all.
+- With VS Code in Korean, the descriptions of Unity's symbols and of HLSL's own functions and methods are in Korean, in the symbol explorer too.
+- The shader panel has a switch that hides this extension's errors and warnings for a while. `unityShader.diagnostics.enabled` hides them for good.
+- A header that no known shader includes shows unknown names and types as warnings, not errors. The shader panel says why and lets you choose a pass to check it in.
+- A shader opened from a Unity project that is not open in the window offers to open that project.
+
+## 1.0.3
+
+- Completion offers more names that need an include: in any case, and from a later word on (`mainlight` finds `GetMainLight`).
+- Fixed: macros with arguments, such as `UNITY_SETUP_INSTANCE_ID`, and names of the Core package, such as `TransformObjectToHClip`, were missing from completion until their header was included.
+- The shader panel is in the Secondary Side Bar while its tab is shown there. `unityShader.shaderPanel.secondarySideBar` turns this off.
+- The shader panel has buttons for the variant report and the preprocessed output.
+- The dashboard resets settings to their defaults, one at a time or all of them.
+- Needs VS Code 1.106 or later.
+
 ## 1.0.2
 
 - Quick fixes for misspelled names, struct members, ShaderLab commands and values, and for removing an unused local variable.

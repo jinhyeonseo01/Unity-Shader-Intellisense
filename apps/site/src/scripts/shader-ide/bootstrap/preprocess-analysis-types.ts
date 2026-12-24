@@ -1,16 +1,15 @@
-import type { ViewerFilePayload } from "../types";
-import type { RuntimeState } from "./runtime-state";
-import type { HighlightTextFn } from "./highlight-preprocess-ui";
+import type { RuntimeState } from "./runtime-state-types";
+import type { LoadFilePayloadFn, TextFn } from "./controller-types";
 
 export type HighlightAnalysisBusyUiOptions = {
   statusText?: string;
 };
 
 export type HighlightPreprocessAnalysisDeps = {
-  text: HighlightTextFn;
+  text: TextFn;
   setStatus: (state: RuntimeState, text: string) => void;
   flushPendingDocumentUpdate: (state: RuntimeState, fileId: string) => Promise<void>;
-  loadFilePayload: (state: RuntimeState, fileId: string) => Promise<ViewerFilePayload>;
+  loadFilePayload: LoadFilePayloadFn;
   refreshSemanticTokensForActiveModel: (state: RuntimeState) => void;
   registerShaderLanguages: (
     monaco: RuntimeState["monaco"],

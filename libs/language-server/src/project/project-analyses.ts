@@ -9,7 +9,8 @@ import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin
 import { UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { withDefines } from "@clerin/shader-engine/unit/unity-pass-unit";
-import type { IndexedHost, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { IndexedHost } from "../indexing/project-index";
 import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
 import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostSource, IncludeProgram, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, ShaderPass, UnityProject } from "../protocol";

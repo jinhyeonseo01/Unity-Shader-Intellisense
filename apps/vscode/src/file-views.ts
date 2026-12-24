@@ -1,6 +1,6 @@
 // The last view the server sent of each open document (`unityShader/fileView`),
 // for what the editor shows over it: inactive code, keywords and passes.
-import { EventEmitter, workspace, type CancellationToken, type Disposable, type TextDocument } from "vscode";
+import { Disposable, EventEmitter, window, workspace, type CancellationToken, type TextDocument, type TextEditor } from "vscode";
 import type { FileViewParams } from "@clerin/shader-language-server/protocol";
 
 export class FileViews implements Disposable {
@@ -40,6 +40,17 @@ export class FileViews implements Disposable {
       });
       const cancelling = token.onCancellationRequested(() => finish(null));
     });
+  }
+
+  /**
+   * Draws over an editor that comes into view, which has lost its decorations,
+   * and over those of a document that got a view.
+   */
+  drawWith(draw: (editor: TextEditor) => void): Disposable {
+    return Disposable.from(
+      window.onDidChangeVisibleTextEditors((editors) => editors.forEach(draw)),
+      this.onDidChange((uri) => window.visibleTextEditors.filter(({ document }) => document.uri.toString() === uri).forEach(draw)),
+    );
   }
 
   dispose(): void {

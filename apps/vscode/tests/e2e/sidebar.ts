@@ -9,7 +9,8 @@ import type { ShownStatus } from "../../src/status-items";
 import { activateExtension, projectFile, writeText } from "./extension";
 import { waitFor } from "./harness";
 
-type Shown = { visible: boolean; html: string; description: string };
+/** `place`: the ID of the view that is seen. */
+type Shown = { place: string | null; html: string };
 export type Sidebar = { dashboard: ReturnType<DashboardView["shown"]>; files: ReturnType<FilesView["shown"]>; shader: Shown; includes: ReturnType<IncludesView["shown"]> };
 
 /** What the sidebar shows, after what a control of its shader view sends if one is given. */

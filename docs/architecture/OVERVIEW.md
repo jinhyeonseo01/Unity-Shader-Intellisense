@@ -11,7 +11,7 @@ Unity Shader Web IDE의 현재 구조를 적은 문서다. 화면별 세부는 �
 | [GRAPH.md](GRAPH.md) | include 그래프(이웃 보기, 전체 구조)와 사이트의 Graph 페이지 |
 | [SYMBOLS_AND_SEO.md](SYMBOLS_AND_SEO.md) | Index 탭(심볼 검색), 파일·폴더·심볼 진입 페이지, 검색 노출 |
 | [SITE_COUNTER.md](SITE_COUNTER.md) | Cloudflare Pages Functions + D1 방문자 카운터 |
-| [VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버(개발 중): 프로세스와 메시지, Unity 프로젝트·에디터·패키지·렌더링 환경 읽기, 묶기와 시험 |
+| [VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버: 프로세스와 메시지, Unity 프로젝트·에디터·패키지·렌더링 환경 읽기, 묶기와 시험 |
 
 운영 절차는 `docs/guides/`(배포, 검증 명령, 패키지 갱신, 번역 용어집), 남은 일은 [`docs/BACKLOG.md`](../BACKLOG.md), 근거 조사는 `docs/reviews/`에 있다. 문서 목록과 로컬 실행은 [`docs/README.md`](../README.md). 저장소 첫 화면 `README.md`는 사용자용 소개(영어)이고, 번역이 `docs/readme/`(한국어, 일본어, 중국어 간체)에 있다. 기능이 바뀌면 네 파일을 함께 고친다.
 
@@ -41,7 +41,7 @@ pnpm 워크스페이스다. 앱은 `apps/`, 앱들이 함께 쓰는 라이브러
 | 경로 | 내용 |
 |---|---|
 | `Packages/` | Unity 내장 셰이더 패키지(URP, Core, universal-config)와 출처 기록 `UNITY_PACKAGE_SOURCE.json`. 내장 CGIncludes는 `<BUILTIN>` |
-| `libs/engine/` | 엔진 패키지 `@clerin/shader-engine`. `src/`는 분석 코어(`text/` `lexer/` `preprocess/` `hlsl/` `bind/` `types/` `shaderlab/` `profile/` `unit/` `services/` `language-service/` `index-client/`), `tests/`는 단위·골든 테스트(`pnpm test:core`), `data/`는 심볼 설명(`symbol-descriptions.json`, 확장의 hover도 쓴다). 사이트는 `package.json` `exports`에 적힌 모듈만 패키지 이름으로 가져온다. `pnpm typecheck`가 엔진을 DOM·Node 타입 없이 따로 검사한다 |
+| `libs/engine/` | 엔진 패키지 `@clerin/shader-engine`. `src/`는 분석 코어(`text/` `lexer/` `preprocess/` `hlsl/` `bind/` `types/` `shaderlab/` `profile/` `unit/` `services/` `language-service/` `index-client/`), `tests/`는 단위·골든 테스트(`pnpm test:core`), `data/`는 심볼 설명(`symbol-descriptions.json`, 확장의 hover도 쓴다)과 HLSL 내장 함수 설명(`builtin-descriptions.json`), 그 번역(`*.<언어>.json`). 사이트는 `package.json` `exports`에 적힌 모듈만 패키지 이름으로 가져온다. `pnpm typecheck`가 엔진을 DOM·Node 타입 없이 따로 검사한다 |
 | `apps/site/` | 사이트 패키지 `@clerin/shader-site`(Astro). 아래 `src/`, `public/`, `tests/`(사이트 상태 테스트, `pnpm test:site`), `astro.config.mjs` |
 | `apps/site/src/scripts/shader-ide/` | IDE 화면. `bootstrap.ts`(마운트), `bootstrap/`(컨트롤러), `ui/`(DOM), `state/`(상태·저장), `workspace/`(워크스페이스 기능), `viewer/`(진행 표시·메뉴), `language/`(Monarch·카탈로그), `worker/`(분석 워커), `docs/`(도움말) |
 | `libs/include-graph/` | include 그래프 패키지 `@clerin/shader-include-graph`: 모델, 배치, 화면(DOM/SVG), 스타일. 사이트의 Graph 페이지와 확장의 그래프가 함께 쓴다. 데이터·문구·파일 열기는 쓰는 쪽이 넘긴다 |
@@ -55,7 +55,7 @@ pnpm 워크스페이스다. 앱은 `apps/`, 앱들이 함께 쓰는 라이브러
 | `libs/language-server/` | 언어 서버 패키지 `@clerin/shader-language-server`. VS Code 확장이나 다른 에디터가 띄우는 Node 프로세스다. `src/server.ts`(진입점: 연결, 열린 문서 동기화), `src/protocol.ts`(LSP 밖 메시지의 이름과 타입, 확장도 가져다 쓴다), `src/project/`(Unity 프로젝트·에디터·패키지·렌더링 환경 읽기), `tests/`(단위 테스트) |
 | `apps/vscode/` | VS Code 확장 "Shader IntelliSense for Unity". `src/extension.ts`(클라이언트: `hlsl`·`shaderlab` 파일에서 서버를 띄운다), `scripts/`(esbuild 번들, VSIX 묶기), `tests/e2e/`(VSIX를 설치한 VS Code에서 도는 시험), `fixtures/`(시험용 작은 Unity 프로젝트), `docs/`(개발 계획, 한국어) |
 | `functions/` | Cloudflare Pages Functions(방문자 카운터) |
-| `tools/` | 색인 생성·배포(`build-index.mjs`, `ensure-index.mjs`, `release-index.mjs`), 검사(`checks/`), Unity 오라클(`oracle/`), 패키지 동기화, 스크린샷. `tools/_lib/`의 `package-source-files.mjs`·`package-lines.ts`는 저장소의 `Packages/`를 디스크에서 읽는다 |
+| `tools/` | 색인 생성·배포(`build-index.mjs`, `ensure-index.mjs`, `release-index.mjs`), 검사(`checks/`), Unity 오라클(`oracle/`), 패키지 동기화, 스크린샷. `tools/_lib/`의 `package-source-files.mjs`·`package-lines.ts`는 저장소의 `Packages/`를 디스크에서 읽고, `unity-editor.mjs`는 오라클과 브리지 검사가 쓰는 Unity 실행을 맡는다 |
 | `release/index-v6/` | 배포용 색인 사본(git). 개발 중에는 낡아 있어도 된다 |
 | `dist/` | 사이트 빌드 결과(git에 없음). Cloudflare Pages가 저장소 루트에서 찾는다 |
 

@@ -1,3 +1,5 @@
+# Shader IntelliSense for Unity
+
 <img src="apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity: ShaderLab, HLSL and Cg in Visual Studio Code" width="100%" />
 
 **English** · [한국어](docs/readme/README.ko.md) · [日本語](docs/readme/README.ja.md) · [简体中文](docs/readme/README.zh-CN.md)
@@ -37,13 +39,13 @@ It connects the running Unity editor: shaders open in VS Code with a double-clic
 
 ## Requirements
 
-- VS Code 1.91 or later
+- VS Code 1.106 or later
 - Unity 6000.7 or later, also for the Unity package. Older projects open too, but are analyzed as Unity 6000.7
 
 ## Features
 
 > [!TIP]
-> The images below have the **Shader** panel on the right. Drag its title from the sidebar to the Secondary Side Bar (`Ctrl+Alt+B`), and it stays beside your code.
+> The images below have the **Shader** panel on the right. Open the Secondary Side Bar (`Ctrl+Alt+B`) and choose its **Unity Shader** tab. Close it, and the panel is back on the left.
 
 ### Autocomplete
 
@@ -249,6 +251,10 @@ How visible inactive code stays. **Default: `0.5`**
 
 Mark inactive code with a background color instead. **Default: `false`**
 
+### `unityShader.shaderPanel.secondarySideBar`
+
+The shader panel in the Secondary Side Bar while its tab is shown there. **Default: `true`**
+
 ### `unityShader.inlayHints.keywords`
 
 The keyword that is on, at the end of its `#pragma` line. **Default: `true`**
@@ -354,7 +360,7 @@ One engine drives both: lexer → preprocessor (macro expansion, Unity's pass ru
 
 Bug reports, ideas, translations and code are welcome, in English or Korean.
 
-- **Start with an issue**: a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml) or a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml), saying whether it is about the extension or the web version. Features wait for the `accepted` label before a pull request; typos and translations can go straight to a pull request.
+- **Start with an issue**: a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose) or a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml), saying whether it is about the extension or the web version. Features wait for the `accepted` label before a pull request; typos and translations can go straight to a pull request.
 - **Pull requests go to `main`**, the default branch. `production` is the published site and only changes on deploys.
 - **AI tools are fine**: say so in the pull request, keep the change as small as the issue needs, and follow the conventions in [AGENTS.md](AGENTS.md).
 - Questions and ideas: [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions). Security problems: [SECURITY.md](SECURITY.md).
@@ -376,7 +382,7 @@ pnpm verify         # all checks
 pnpm shots:vscode   # take the images of this README again (needs a packed extension and pnpm preview --port 4323)
 ```
 
-Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix`.
+Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.4.vsix`.
 
 | Path | What it is |
 |---|---|

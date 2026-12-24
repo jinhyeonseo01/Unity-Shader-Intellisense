@@ -1,3 +1,5 @@
+# Shader IntelliSense for Unity
+
 <img src="../../apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity: Visual Studio Code で使う ShaderLab、HLSL、Cg" width="100%" />
 
 [English](../../README.md) · [한국어](README.ko.md) · **日本語** · [简体中文](README.zh-CN.md)
@@ -37,13 +39,13 @@ VS Code の **ファイル > フォルダーを開く** で、`Assets/` と `Pac
 
 ## 必要な環境
 
-- VS Code 1.91 以降
+- VS Code 1.106 以降
 - Unity 6000.7 以降。Unity パッケージも同じです。それより古いプロジェクトも開けますが、Unity 6000.7 として解析します
 
 ## 機能
 
 > [!TIP]
-> 下の画像は**シェーダー**パネルを右に置いた配置です。サイドバーのパネルのタイトルをセカンダリサイドバー(`Ctrl+Alt+B`)へドラッグすると、コードのすぐ横に置いたままにできます。
+> 下の画像は**シェーダー**パネルを右に置いた配置です。セカンダリサイドバー(`Ctrl+Alt+B`)を開いて **Unity Shader** タブを選ぶと、パネルがそこに表示されます。閉じると左に戻ります。
 
 ### 自動補完
 
@@ -69,7 +71,7 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 
 <img src="../../apps/vscode/images/preprocessed.webp" alt="左が Crystal.shader、右がプリプロセス後の ForwardLit Pass" width="100%" />
 
-### バリアント検査
+### バリアント (Variants) 検査
 
 画面に見えていないエラーを見つけます。保存すると、マテリアルのキーワードの組み合わせと、キーワードを 1 つずつ変えたサンプルを検査し、その 1 つでだけ起きるエラーを組み合わせと一緒に知らせます。バリアントレポートには、検査した組み合わせと Pass ごとのバリアント数が載ります。
 
@@ -193,7 +195,7 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 
 プリプロセス後の Pass をソースの横に。
 
-### `バリアントレポートを表示`
+### `バリアント (Variants) レポートを表示`
 
 チェックした組み合わせとバリアントの数。
 
@@ -229,6 +231,10 @@ Unity エディターのインストールフォルダー。**既定値: 自動�
 
 まだ include していない名前を提案し、include を追加する。**既定値: `true`**
 
+### `unityShader.diagnostics.enabled`
+
+この拡張機能のエラーと警告を表示します。シェーダーパネルのスイッチで一時的に隠せます。**既定値: `true`**
+
 ### `unityShader.diagnostics.variants`
 
 別のキーワードの組み合わせをチェックするとき: `onSave`、`background`、`off`。**既定値: `onSave`**
@@ -248,6 +254,10 @@ Unity エディターのインストールフォルダー。**既定値: 自動�
 ### `unityShader.inactiveCode.background`
 
 暗くする代わりに背景色で示す。**既定値: `false`**
+
+### `unityShader.shaderPanel.secondarySideBar`
+
+セカンダリサイドバーにタブが表示されている間、シェーダーパネルをそこに表示。**既定値: `true`**
 
 ### `unityShader.inlayHints.keywords`
 
@@ -354,7 +364,7 @@ flowchart LR
 
 バグ報告、アイデア、翻訳、コードを歓迎します。英語か韓国語で書いてください。
 
-- **まず Issue を作成します**: [バグ報告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)または[機能の提案](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)。拡張機能と Web 版のどちらかを書いてください。機能は `accepted` ラベルが付いてからプルリクエストを送ってください。誤字や翻訳は直接プルリクエストを送って構いません。
+- **まず Issue を作成します**: [バグ報告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)または[機能の提案](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)。拡張機能と Web 版のどちらかを書いてください。機能は `accepted` ラベルが付いてからプルリクエストを送ってください。誤字や翻訳は直接プルリクエストを送って構いません。
 - **プルリクエストはデフォルトブランチの `main` へ**。`production` は公開中のサイトで、デプロイ時にのみ更新されます。
 - **AI ツールの利用は可能です**: プルリクエストで利用を明記し、Issue に必要な最小限の変更にとどめ、[AGENTS.md](../../AGENTS.md) の規約に従ってください。
 - 質問やアイデアは [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions)、セキュリティの問題は [SECURITY.md](../../SECURITY.md) へ。
@@ -376,7 +386,7 @@ pnpm verify         # すべてのチェック
 pnpm shots:vscode   # この README の画像を撮り直す
 ```
 
-ビルドした拡張機能は `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix` でインストールします。
+ビルドした拡張機能は `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.4.vsix` でインストールします。
 
 | パス | 内容 |
 |---|---|

@@ -1,12 +1,8 @@
-import type { MonacoModel } from "./runtime-state-types";
+import type { DefinitionNavigationSource, MonacoModel, RuntimeState } from "./runtime-state-types";
 import { definitionAt, referencesAt } from "./index-v6-bridge";
 import { traceRuntime } from "../runtime-trace";
 import type { ViewerLocation } from "../types";
 import { getModelFileId } from "./model-registry";
-import type {
-  DefinitionNavigationSource,
-  RuntimeState,
-} from "./runtime-state";
 
 // Definitions and references from the analysis engine: the Index v6 for
 // package files, the v6 workspace worker for workspace files.

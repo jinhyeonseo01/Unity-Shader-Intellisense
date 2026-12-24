@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { LSPErrorCodes, ResponseError, SymbolKind, type CallHierarchyItem, type Position, type TextEdit, type WorkspaceEdit } from "vscode-languageserver/node";
-import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
+import type { FileSpan } from "@clerin/shader-engine/language-service/locations";
 import { messageText } from "../messages";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
 import type { IndexScope } from "../project/project-indexing";

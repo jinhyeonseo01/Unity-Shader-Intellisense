@@ -4,18 +4,19 @@ import { l10n } from "vscode";
 import type { IndexStatus, ResourceUsage, ShaderContext, UnityConnection, UnityProject } from "@clerin/shader-language-server/protocol";
 import { button, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml, TAB_STYLE, type StatusKind } from "./controls";
 import { indexLabel } from "./index-status";
-import { fileName, projectName, projectWarnings, urpVersion, versionsText } from "./labels";
+import { elsewhereText, fileName, projectName, projectWarnings, urpVersion, versionsText } from "./labels";
 import { escapeHtml as h } from "./page";
 import { bytesText, USAGE_STYLE, usageHtml } from "./resource-usage";
 import type { SettingPlace } from "./settings";
+import type { Elsewhere } from "./shader-context";
 import type { StatusLine } from "./shader-status";
 import { MARKETPLACE_URL, onWeb, REPOSITORY_URL, webUrl } from "./web-links";
 
 export const PAGES = ["home", "shaders", "graph", "symbols", "settings"] as const;
 export type DashboardPage = typeof PAGES[number];
 
-/** A setting as the page shows it: a switch, a list, or a folder to choose. */
-export type SettingRow = { key: string; label: string; about: string; value: unknown; place: SettingPlace | null; choices?: (readonly [string | number, string])[]; folder?: boolean };
+/** A setting as the page shows it: a switch, a list, or a folder to choose. `standard` is its default. */
+export type SettingRow = { key: string; label: string; about: string; value: unknown; standard: unknown; place: SettingPlace | null; choices?: (readonly [string | number, string])[]; folder?: boolean };
 
 export type DashboardView = {
   page: DashboardPage;
@@ -25,6 +26,8 @@ export type DashboardView = {
   projects: UnityProject[] | null;
   /** The one shown; null when the workspace has none. */
   project: UnityProject | null;
+  /** The project of the file last opened, when that is not open here. */
+  elsewhere: Elsewhere | null;
   /** Whether the user chose it. Otherwise it is that of the shader last edited. */
   chosen: boolean;
   index: IndexStatus | undefined;
@@ -32,6 +35,8 @@ export type DashboardView = {
   shader: { context: ShaderContext; status: StatusLine[] } | null;
   usage: ResourceUsage | null;
   settings: SettingRow[];
+  /** Every setting that is not at its default, also those the page does not show. */
+  changed: string[];
   /** The bytes that the actions freed, once they ran. */
   freed: { index?: number; analyses?: number };
   /** The file that the page is about, which the web version can have too. */
@@ -54,12 +59,15 @@ nav select + .out { margin-left: 0; }
 .out a:hover { text-decoration: underline; }
 main { box-sizing: border-box; max-width: 980px; padding: 22px 24px 32px; }
 h1 { margin: 0; font-size: 1.65em; font-weight: 600; overflow-wrap: anywhere; }
+.row + h1 { margin-top: 22px; }
 h2 { margin: 26px 0 4px; font-size: 1.05em; font-weight: 600; }
 h2:focus { outline: none; }
 main p { margin: 3px 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .row > i { flex: none; width: 1.1em; font-style: normal; text-align: center; }
 .row > div { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.row.changed { margin-left: -12px; padding-left: 10px; border-left: 2px solid var(--vscode-settings-modifiedItemIndicator, var(--vscode-focusBorder)); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; margin-top: -5px; }
 .row strong { display: block; font-weight: 600; color: var(--vscode-foreground); }
 .row small { color: var(--dim); font-size: 0.94em; }
 .row small.ok { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
@@ -194,7 +202,8 @@ const rowHtml = ({ kind, title, about, actions = "", bar }: Omit<StateRow, "shor
 function homeHtml(view: DashboardView): string {
   const { projects, project, shader, usage } = view;
   if (!projects) return `<p>${h(l10n.t("The server is starting"))}</p>`;
-  if (!project) return `<p>${h(l10n.t("Open the folder of a Unity project, or any folder with shader files, to analyze its shaders."))}</p><p>${button("openFolder", l10n.t("Open Folder"), { className: "primary" })} ${button("walkthrough", l10n.t("Walkthrough"))}</p>`;
+  const elsewhere = view.elsewhere ? rowHtml({ kind: "none", ...elsewhereText(view.elsewhere), actions: button("openFileProject", l10n.t("Open Project in New Window"), { className: "primary", title: view.elsewhere.root }) }) : "";
+  if (!project) return `${elsewhere || `<p>${h(l10n.t("Open the folder of a Unity project, or any folder with shader files, to analyze its shaders."))}</p>`}<p>${button("openFolder", l10n.t("Open Folder"), { className: elsewhere ? "" : "primary" })} ${button("walkthrough", l10n.t("Walkthrough"))}</p>`;
   const rows = stateRows(view).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   const wrong = rows.filter(({ kind }) => kind === "error" || kind === "warning").length;
   const busy = rows.some(({ kind }) => kind === "busy");
@@ -204,7 +213,7 @@ function homeHtml(view: DashboardView): string {
   const state = wrong || busy ? `<h2>${h(l10n.t("Project"))}</h2>${rows.map(rowHtml).join("")}`
     : `<details class="fine" data-key="state"><summary>${rows.map(({ kind, short }) => `<span><i class="${STATUS_CLASSES[kind]}" aria-hidden="true">${STATUS_ICONS[kind]}</i>${h(short)}</span>`).join("")}<u>${
       h(l10n.t("Details"))}</u></summary><div>${rows.map(rowHtml).join("")}</div></details>`;
-  return `<h1 title="${h(root)}">${h(projectName(root))}</h1><p>${h(about)}</p>${state}${startHtml(view.startOpen)}${shader ? shaderHtml(shader) : ""}
+  return `${elsewhere}<h1 title="${h(root)}">${h(projectName(root))}</h1><p>${h(about)}</p>${state}${startHtml(view.startOpen)}${shader ? shaderHtml(shader) : ""}
 <h2 id="index" tabindex="-1">${h(l10n.t("Index and resources"))}</h2>${
     usage ? usageHtml(usage, usage.projects.find(({ projectRoot }) => projectRoot === root)) : `<p>${h(l10n.t("Reading the server's usage"))}</p>`}`;
 }
@@ -223,7 +232,7 @@ function startHtml(open: boolean): string {
 
 function shaderHtml({ context: { file, shader, pass }, status }: NonNullable<DashboardView["shader"]>): string {
   const where = [file, shader !== null && shader !== file ? shader : null].filter((id) => id !== null).map(fileName).concat(pass ?? []).join(" › ");
-  const actions = { problems: l10n.t("Show problems"), variants: l10n.t("Open the report") };
+  const actions = { problems: l10n.t("Show problems"), showProblems: l10n.t("Show errors and warnings"), variants: l10n.t("Open the report") };
   return `<h2>${h(l10n.t("Last shader edited"))}</h2><p title="${h(file)}">${h(where)}</p>${
     status.map(({ kind, label, description = "", action }) => rowHtml({ kind, title: label, about: description, actions: button(action, actions[action]) })).join("")}`;
 }
@@ -237,16 +246,18 @@ function placeText(place: SettingPlace | null): string {
   }
 }
 
-function settingsHtml({ project, index, settings, freed }: DashboardView): string {
+function settingsHtml({ project, index, settings, changed, freed }: DashboardView): string {
   const indexed = project !== null && !project.standalone && project.indexEnabled !== false;
   const busy = index !== undefined && (index.state === "indexing" || index.state === "recovering");
   const done = (bytes: number | undefined, text: (size: string) => string) => (bytes === undefined ? "" : `<br><small class="ok" role="status">${h(text(bytesText(bytes)))}</small>`);
   const action = (title: string, about: string, result: string, actions: string) => `<div class="row"><div><strong>${h(title)}</strong><small>${h(about)}</small>${result}</div>${actions}</div>`;
-  const row = ({ key, label, about, value, place, choices, folder }: SettingRow) => {
+  const row = ({ key, label, about, value, standard, place, choices, folder }: SettingRow) => {
     const id = `setting:${key}`;
-    const control = folder ? `${value ? button("resetSetting", l10n.t("Reset"), { key }) : ""}${button(key, l10n.t("Choose folder…"))}`
+    const control = folder ? button(key, l10n.t("Choose folder…"))
       : choices ? `<select data-key="${id}" aria-label="${h(label)}">${options(choices, value as string | number)}</select>` : switchHtml(id, label, value === true, false);
-    return `<div class="row"><div><strong>${h(label)}</strong><small>${h(folder && value ? String(value) : about)} · ${h(placeText(place))}</small></div>${control}</div>`;
+    const before = folder ? "" : l10n.t("Default: {0}", choices ? choices.find(([choice]) => choice === standard)?.[1] ?? String(standard) : standard === true ? l10n.t("On") : l10n.t("Off"));
+    const reset = place === null ? "" : ` · ${link("resetSetting", l10n.t("Reset to default"), { key, title: before })}`;
+    return `<div class="row${place === null ? "" : " changed"}"><div><strong>${h(label)}</strong><small>${h(folder && value ? String(value) : about)} · ${h(placeText(place))}${reset}</small></div>${control}</div>`;
   };
   return `<div class="columns"><section><h2>${h(l10n.t("Index and memory"))}</h2>${
     action(l10n.t("Build the index again"), project ? l10n.t("Deletes the index cache of {0} and indexes its files from the start. The indexes of other projects stay.", projectName(project.root)) : "",
@@ -256,5 +267,6 @@ function settingsHtml({ project, index, settings, freed }: DashboardView): strin
     action(l10n.t("Restart the server"), l10n.t("Gives back all the memory it used. The index comes back from its cache."), "", button("restartServer", l10n.t("Restart")))}
 <p>${h(l10n.t("None of these deletes files, saved keywords or settings."))}</p><h2 style="margin-top:26px">${h(l10n.t("Looking into a problem"))}</h2><div class="links">${
     link("showLog", l10n.t("Open the log"))}${link("analysisState", l10n.t("Show the state of the last shader's analysis"))}</div></section>
-<section><h2>${h(l10n.t("Common settings"))}</h2>${settings.map(row).join("")}<p>${h(l10n.t("They are kept in VS Code's settings."))} ${link("setting", l10n.t("Show all in VS Code's settings"), { key: "@ext:clerin.shader-intellisense-for-unity" })}</p></section></div>`;
+<section><div class="head"><h2>${h(l10n.t("Common settings"))}</h2>${
+    button("resetSettings", changed.length ? l10n.t("Reset all to default ({0})", changed.length) : l10n.t("Reset all to default"), { disabled: !changed.length, title: changed.map((key) => `unityShader.${key}`).join("\n") })}</div>${settings.map(row).join("")}<p>${h(l10n.t("They are kept in VS Code's settings."))} ${link("setting", l10n.t("Show all in VS Code's settings"), { key: "@ext:clerin.shader-intellisense-for-unity" })}</p></section></div>`;
 }

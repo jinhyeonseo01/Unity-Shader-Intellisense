@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { IndexClient, rowInProfile } from "../src/index-client/index-client";
-import { unitKey } from "../src/index-client/chunk";
 import { fileViewFromIndexUnit } from "../src/services/file-view";
 import { ensureIndex, INDEX_INPUTS } from "../../../tools/_lib/index-build.mjs";
 import { packageLineWith as lineWith } from "../../../tools/_lib/package-lines";
@@ -86,6 +85,8 @@ test("hover and semantic tokens from the index", async () => {
   const h = await client.hover(lighting, pos(lighting, lineWith(lighting, "= GetMainLight(inputData, shadowMask, aoFactor,"), "GetMainLight"));
   // The same title as hover from a unit: parameters with their names.
   assert.equal(h?.title, "Light GetMainLight(InputData inputData, half4 shadowMask, AmbientOcclusionFactor aoFactor, bool receiveShadows, bool isSurfaceTypeTransparent)");
+  // What tells it from a local of the same name.
+  assert.deepEqual([h?.name, h?.global], ["GetMainLight", true]);
   // The same types marked as hover from a unit marks them.
   assert.deepEqual(h?.titleTypes.map(([start, length]) => h.title.slice(start, start + length)), ["Light", "InputData", "half4", "AmbientOcclusionFactor", "bool", "bool"]);
   const unit = await client.unit("Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl");

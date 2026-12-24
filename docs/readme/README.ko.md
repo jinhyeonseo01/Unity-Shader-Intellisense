@@ -1,3 +1,5 @@
+# Shader IntelliSense for Unity
+
 <img src="../../apps/vscode/images/banner.webp" alt="Shader IntelliSense for Unity: Visual Studio Code에서 쓰는 ShaderLab, HLSL, Cg" width="100%" />
 
 [English](../../README.md) · **한국어** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
@@ -37,13 +39,13 @@ VS Code에서 **파일 > 폴더 열기**로 `Assets/`와 `Packages/`가 있는 �
 
 ## 요구 사항
 
-- VS Code 1.91 이상
+- VS Code 1.106 이상
 - Unity 6000.7 이상. Unity 패키지도 같습니다. 더 오래된 프로젝트도 열리지만 Unity 6000.7로 분석합니다
 
 ## 기능
 
 > [!TIP]
-> 아래 그림은 **셰이더** 패널을 오른쪽에 둔 모습입니다. 사이드바에서 패널 제목을 끌어 보조 사이드바(`Ctrl+Alt+B`)에 놓으면 코드 바로 옆에 계속 둘 수 있습니다.
+> 아래 그림은 **셰이더** 패널을 오른쪽에 둔 모습입니다. 보조 사이드바(`Ctrl+Alt+B`)를 열고 **Unity Shader** 탭을 고르면 패널이 그곳에 보입니다. 보조 사이드바를 닫으면 왼쪽으로 돌아옵니다.
 
 ### 자동 완성
 
@@ -69,7 +71,7 @@ URP, Core, 내 헤더의 모든 함수·매크로·타입을 제안합니다. �
 
 <img src="../../apps/vscode/images/preprocessed.webp" alt="왼쪽은 Crystal.shader, 오른쪽은 전처리된 ForwardLit Pass" width="100%" />
 
-### 변형 검사
+### 변형(Variants) 검사
 
 화면에 보이지 않는 오류를 찾습니다. 저장하면 내 머티리얼의 키워드 조합과 키워드를 하나씩 바꾼 표본을 검사하고, 그중 하나에서만 나는 오류를 그 조합과 함께 알려 줍니다. 변형 보고서에는 검사한 조합과 Pass마다 컴파일되는 변형 수가 나옵니다.
 
@@ -189,11 +191,11 @@ URP, Core, 내 헤더의 모든 함수·매크로·타입을 제안합니다. �
 
 미리보기를 남기거나 다른 사람에게 주기.
 
-### `전처리 결과 열기`
+### `전처리 결과 보기`
 
 전처리한 Pass를 원문 옆에.
 
-### `변형 보고서 보기`
+### `변형(Variants) 보고서 보기`
 
 검사한 조합과 변형 수.
 
@@ -229,6 +231,10 @@ Unity 에디터 설치 폴더. **기본값: 자동으로 찾음**
 
 아직 include하지 않은 이름을 제안하고 include를 넣는다. **기본값: `true`**
 
+### `unityShader.diagnostics.enabled`
+
+이 확장의 오류와 경고를 표시한다. 셰이더 패널의 스위치로 잠시 숨길 수 있다. **기본값: `true`**
+
 ### `unityShader.diagnostics.variants`
 
 다른 키워드 조합을 검사할 때: `onSave`, `background`, `off`. **기본값: `onSave`**
@@ -248,6 +254,10 @@ Unity 에디터 설치 폴더. **기본값: 자동으로 찾음**
 ### `unityShader.inactiveCode.background`
 
 흐리게 하는 대신 배경색으로 표시. **기본값: `false`**
+
+### `unityShader.shaderPanel.secondarySideBar`
+
+보조 사이드바에 탭이 보이는 동안 셰이더 패널을 그곳에 표시. **기본값: `true`**
 
 ### `unityShader.inlayHints.keywords`
 
@@ -354,7 +364,7 @@ flowchart LR
 
 버그 신고, 아이디어, 번역, 코드 모두 환영합니다. 영어나 한국어로 쓰면 됩니다.
 
-- **이슈부터 엽니다**: [버그 신고](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml) 또는 [기능 제안](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml). 확장인지 웹 버전인지 적어 주세요. 기능은 `accepted` 라벨이 붙은 뒤에 PR을 보내 주세요. 오타와 번역은 바로 PR을 보내도 됩니다.
+- **이슈부터 엽니다**: [버그 신고](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose) 또는 [기능 제안](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml). 확장인지 웹 버전인지 적어 주세요. 기능은 `accepted` 라벨이 붙은 뒤에 PR을 보내 주세요. 오타와 번역은 바로 PR을 보내도 됩니다.
 - **PR은 기본 브랜치인 `main`으로** 보냅니다. `production`은 배포된 사이트라 배포할 때만 바뀝니다.
 - **AI 도구를 써도 됩니다**: PR에 사용 여부를 밝히고, 이슈에 필요한 만큼만 작게 고치고, [AGENTS.md](../../AGENTS.md)의 컨벤션을 따라 주세요.
 - 질문과 아이디어는 [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions), 보안 문제는 [SECURITY.md](../../SECURITY.md)를 봐 주세요.
@@ -376,7 +386,7 @@ pnpm verify         # 전체 검사
 pnpm shots:vscode   # 이 README의 이미지를 다시 찍는다
 ```
 
-빌드한 확장은 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix`로 설치합니다.
+빌드한 확장은 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.4.vsix`로 설치합니다.
 
 | 경로 | 내용 |
 |---|---|

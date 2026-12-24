@@ -13,8 +13,7 @@ import { shaderViewPass } from "@clerin/shader-engine/unit/package-units";
 import { effectiveKeywords, splitProfileKeywords, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { BuiltPass } from "../project/build-variants";
 import type { UnityProject, VariantCombination, VariantCount, VariantGroup, VariantLimit, VariantPass } from "../protocol";
-import type { IndexedHost } from "./index-search";
-import type { ProjectIndex } from "./project-index";
+import type { IndexedHost, ProjectIndex } from "./project-index";
 import { materialChain, shaderMaterials } from "./project-materials";
 import { TrialSources } from "./trial-sources";
 

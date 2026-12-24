@@ -231,11 +231,11 @@ async function inactiveCodeAnswer<T>(fileId: string, ask: (client: IndexClient) 
 // `off`: a macro or keyword use with no definition in the current profile,
 // shown at its declaration site. `unexpanded`: a name in a macro body the
 // unit never expands, linked to the declaration the end of the unit sees.
-/** `titleTypes`: where the types are in `title`; `doc`: the comment above the declaration; `overloads`/`overloadIndex`: a function's overloads in the unit (worker only); `page`: the URL of what describes an HLSL function. */
+/** `titleTypes`: where the types are in `title`; `doc`: the comment above the declaration; `overloads`/`overloadIndex`: a function's overloads in the unit (worker only); `page`: the URL of what describes an HLSL function; `describedAs`: the name `doc` is under in builtin-descriptions.json; `global`: declared outside of functions and structs. */
 export type CoreHover = {
-  title: string; titleTypes: TitleSpan[]; kind: string; location: IndexLocation | null; off?: boolean; unexpanded?: boolean; doc?: string;
+  name?: string; global?: boolean; title: string; titleTypes: TitleSpan[]; kind: string; location: IndexLocation | null; off?: boolean; unexpanded?: boolean; doc?: string;
   overloads?: Array<{ title: string; titleTypes: TitleSpan[] }>; overloadIndex?: number;
-  activationKeywords?: string[]; linked?: string; page?: string;
+  activationKeywords?: string[]; linked?: string; page?: string; describedAs?: string;
 };
 
 export async function hoverAt(fileId: string, text: string, line: number, col: number): Promise<CoreHover | null> {

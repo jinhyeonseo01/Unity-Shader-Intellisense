@@ -16,6 +16,7 @@
     "./language-service/language-service": "./src/language-service/language-service.ts",
     "./language-service/include-completion": "./src/language-service/include-completion.ts",
     "./language-service/include-trial": "./src/language-service/include-trial.ts",
+    "./language-service/locations": "./src/language-service/locations.ts",
     "./language-service/profile": "./src/language-service/profile.ts",
     "./language-service/rename": "./src/language-service/rename.ts",
     "./preprocess/include-resolver": "./src/preprocess/include-resolver.ts",
@@ -29,6 +30,7 @@
     "./profile/rendering-environment": "./src/profile/rendering-environment.ts",
     "./profile/urp-presets": "./src/profile/urp-presets.ts",
     "./profile/variant-count": "./src/profile/variant-count.ts",
+    "./services/described-symbols": "./src/services/described-symbols.ts",
     "./services/file-view": "./src/services/file-view.ts",
     "./services/semantic-tokens": "./src/services/semantic-tokens.ts",
     "./services/signature-help": "./src/services/signature-help.ts",
@@ -53,8 +55,10 @@
     "./unit/unity-pass-unit": "./src/unit/unity-pass-unit.ts",
     "./unit/unified-ray-tracing": "./src/unit/unified-ray-tracing.ts",
     "./unit/workspace-analyzer": "./src/unit/workspace-analyzer.ts",
+    "./data/builtin-descriptions.ko.json": "./data/builtin-descriptions.ko.json",
     "./data/start-files": "./data/start-files.ts",
     "./data/symbol-descriptions.json": "./data/symbol-descriptions.json",
+    "./data/symbol-descriptions.ko.json": "./data/symbol-descriptions.ko.json",
     "./data/unity-language-catalog.json": "./data/unity-language-catalog.json"
   }
 }

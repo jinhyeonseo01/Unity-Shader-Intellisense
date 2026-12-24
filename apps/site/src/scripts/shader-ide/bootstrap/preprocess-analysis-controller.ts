@@ -8,11 +8,7 @@ import {
   normalizeAnalysisBridgeSettings,
   resolveAnalysisBridgeSettings,
 } from "./analysis-bridge-settings";
-import type { AnalysisBridgeSettings } from "./runtime-state";
-import {
-  PREPROCESS_TASK_PRIORITY_BACKGROUND,
-  PREPROCESS_TASK_PRIORITY_USER_VISIBLE,
-} from "./constants";
+import type { AnalysisBridgeSettings, RuntimeState } from "./runtime-state-types";
 import {
   normalizeHighlightMacroSet,
   persistHighlightMacroSettings,
@@ -22,7 +18,6 @@ import {
 import { removeLoadingPopupTask, upsertLoadingPopupTask } from "../viewer/loading-status";
 import { formatActivityAmount } from "../viewer/activity";
 import { isBuiltInHighlightMacro } from "../highlight-macro-controls";
-import type { RuntimeState } from "./runtime-state";
 import {
   persistAnalysisBridgeSettings,
   persistInactiveDimmingEnabled,
@@ -50,10 +45,7 @@ function delay(ms: number): Promise<void> {
   });
 }
 
-export function createPreprocessAnalysisController(
-  state: RuntimeState,
-  deps: HighlightPreprocessAnalysisDeps,
-): {
+export type PreprocessAnalysisController = {
   runWithBusyUi: <T>(task: () => Promise<T>, options?: HighlightAnalysisBusyUiOptions) => Promise<T>;
   refreshHighlightMacroContextCatalog: () => Promise<void>;
   handleActiveFileChanged: (
@@ -75,7 +67,12 @@ export function createPreprocessAnalysisController(
     fileId: string,
     nextSettings: AnalysisBridgeSettings,
   ) => Promise<void>;
-} {
+};
+
+export function createPreprocessAnalysisController(
+  state: RuntimeState,
+  deps: HighlightPreprocessAnalysisDeps,
+): PreprocessAnalysisController {
   // The settings controls are disabled only while a selection is applied;
   // the analysis it starts runs on (its card follows it, `trackReanalysis`).
   async function runWithBusyUi<T>(
@@ -277,7 +274,7 @@ export function createPreprocessAnalysisController(
     persistAnalysisBridgeSettings(state.manifest.versionDir, state.analysisBridgeSettingsByFileId);
   }
 
-  async function invalidateAnalysisBridgeOwnerFile(fileId: string, priority: number): Promise<void> {
+  async function invalidateAnalysisBridgeOwnerFile(fileId: string): Promise<void> {
     state.fileViewByFileId.delete(fileId);
     // The host is part of the file's profile: re-present it.
     if (state.documentState.currentFileId === fileId) deps.refreshSemanticTokensForActiveModel(state);
@@ -306,7 +303,7 @@ export function createPreprocessAnalysisController(
     }
     persistAnalysisBridgeSettingsState();
     await refreshAnalysisBridgeStateForFile(normalizedFileId);
-    await invalidateAnalysisBridgeOwnerFile(normalizedFileId, PREPROCESS_TASK_PRIORITY_USER_VISIBLE);
+    await invalidateAnalysisBridgeOwnerFile(normalizedFileId);
   }
 
   async function handleActiveFileChanged(
@@ -348,7 +345,7 @@ export function createPreprocessAnalysisController(
       void refreshAnalysisBridgeStateForFile(currentFileId).then(async () => {
         const nextSignature = analysisBridgeContextKey(state, currentFileId);
         if (currentFileId === fileId || currentBridgeDependsOnUpdatedFile || previousSignature !== nextSignature) {
-          await invalidateAnalysisBridgeOwnerFile(currentFileId, PREPROCESS_TASK_PRIORITY_BACKGROUND);
+          await invalidateAnalysisBridgeOwnerFile(currentFileId);
         }
       }).catch((error) => {
         console.warn("[shader-ide] analysis bridge refresh after document update failed", {
@@ -378,8 +375,3 @@ export function createPreprocessAnalysisController(
     applyAnalysisBridgeSettingsForFile,
   };
 }
-
-export type {
-  HighlightAnalysisBusyUiOptions,
-  HighlightPreprocessAnalysisDeps,
-} from "./preprocess-analysis-types";

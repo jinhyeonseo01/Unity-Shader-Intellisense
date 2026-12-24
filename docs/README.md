@@ -14,14 +14,14 @@
 | [architecture/GRAPH.md](architecture/GRAPH.md) | include 그래프 화면 |
 | [architecture/SYMBOLS_AND_SEO.md](architecture/SYMBOLS_AND_SEO.md) | 심볼 검색, 진입 페이지, 검색 노출 |
 | [architecture/SITE_COUNTER.md](architecture/SITE_COUNTER.md) | Cloudflare Pages + D1 방문자 카운터 |
-| [architecture/VSCODE_EXTENSION.md](architecture/VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버(개발 중) |
+| [architecture/VSCODE_EXTENSION.md](architecture/VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버 |
 | [guides/DEPLOYMENT.md](guides/DEPLOYMENT.md) | 브랜치와 배포 |
 | [guides/VERIFICATION_COMMANDS.md](guides/VERIFICATION_COMMANDS.md) | 검증·빌드 명령(상황별 조합) |
 | [guides/UNITY_PACKAGE_UPDATE.md](guides/UNITY_PACKAGE_UPDATE.md) | Unity 셰이더 패키지 갱신 |
 | [guides/I18N_GLOSSARY.md](guides/I18N_GLOSSARY.md) | 번역 용어집 |
 | [BACKLOG.md](BACKLOG.md) | 남은 일, 사람 작업, 알려진 한계 |
 | [reviews/](reviews/) | 코드가 근거로 가리키는 조사 기록(Unity 주입 define, URP 설정 → 키워드, 오라클, 심볼 설명 검수) |
-| [../apps/vscode/docs/](../apps/vscode/docs/README.md) | VS Code 확장 개발 계획(목표, 구조, 코어 변경, ShaderLab 파서, 언어 기능, UI, 로드맵, 저장소 구조). 확장은 이 저장소에 패키지로 들어온다 |
+| [../apps/vscode/docs/](../apps/vscode/docs/README.md) | VS Code 확장 개발 계획(목표, 구조, 코어 변경, ShaderLab 파서, 언어 기능, UI, 로드맵, 저장소 구조)과 출시 뒤 할 일 |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md), [../AGENTS.md](../AGENTS.md) | 외부 기여 절차(이슈 먼저, PR은 `main`으로, AI 사용 공개)와 코드 규칙(영어). `CLAUDE.md`는 `AGENTS.md`를 불러온다. 컨벤션이 바뀌면 `AGENTS.md`를 고친다 |
 | [readme/](readme/) | 저장소 README의 번역(한국어, 일본어, 중국어 간체). 영어 README를 고치면 같이 고친다. 마켓플레이스 소개인 `apps/vscode/README.md`에도 같은 내용이 있다 |
 

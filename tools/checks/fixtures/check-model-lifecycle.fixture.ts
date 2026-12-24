@@ -8,8 +8,7 @@ import {
   toModelUri,
   tryGetModelFileId,
 } from "../../../apps/site/src/scripts/shader-ide/bootstrap/model-registry";
-import type { RuntimeState } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state";
-import type { MonacoModel, ViewerAppliedFileView } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state-types";
+import type { MonacoModel, RuntimeState, ViewerAppliedFileView } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state-types";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {

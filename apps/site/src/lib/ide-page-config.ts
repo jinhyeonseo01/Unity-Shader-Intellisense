@@ -1,7 +1,6 @@
 import {
   getHtmlLangByLocale,
   getOgLocaleByLocale,
-  normalizeSeoPath as normalizeSeoPathBase,
   toAbsoluteSeoUrl as toAbsoluteSeoUrlBase,
   type SeoPathKind,
 } from "./seo";
@@ -73,7 +72,7 @@ export function normalizeIdeEmbedMode(value: string | null | undefined): IdeEmbe
   return value === "editable" ? "editable" : "readonly";
 }
 
-function parsePositiveInt(value: string | null | undefined): number | null {
+export function parsePositiveInt(value: string | null | undefined): number | null {
   const parsed = Number.parseInt(String(value || "").trim(), 10);
   if (!Number.isFinite(parsed) || parsed < 1) return null;
   return parsed;
@@ -122,10 +121,6 @@ export function buildIdeRootDataset(
     embedMode: embedState.mode,
     localeRoutes: JSON.stringify(IDE_PAGE_ROUTES),
   };
-}
-
-export function normalizeSeoPath(pathname: string): string {
-  return normalizeSeoPathBase(pathname);
 }
 
 export function toAbsoluteSeoUrl(

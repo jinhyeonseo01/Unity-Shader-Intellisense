@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import type { FileSpan } from "@clerin/shader-engine/language-service/language-service";
+import type { FileSpan } from "@clerin/shader-engine/language-service/locations";
 import {
   classifyRenameUnit, dependsOnShaderStage, keepsRenameBindings, overloadDependencies, renameLocationKey, renameSpellings, validRenameName,
   type ProjectRenameTarget,

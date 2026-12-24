@@ -7,18 +7,29 @@ body:
       value: |
         Please wait for the `accepted` label before you start a pull request: a change nobody agreed on may be closed.
         For open-ended ideas or questions, [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) may fit better. English or Korean is fine.
+  - type: dropdown
+    id: product
+    attributes:
+      label: What is it for?
+      options:
+        - VS Code extension
+        - Unity package (unity-bridge)
+        - Web version
+        - More than one of them
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:
       label: What are you trying to do?
-      description: The task or question you have while reading Unity shaders, and what gets in the way today.
+      description: The task or question you have while reading or writing Unity shaders, and what gets in the way today.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
       label: What would help?
-      description: How it could work on the site. Screens, examples or a sketch are welcome.
+      description: How it could work. Screens, examples or a sketch are welcome.
     validations:
       required: true
   - type: textarea

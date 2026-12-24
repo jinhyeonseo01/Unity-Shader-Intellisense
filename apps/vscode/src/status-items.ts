@@ -8,6 +8,7 @@ import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, ty
 import type { IndexStatus, SearchScope, ShaderContext } from "@clerin/shader-language-server/protocol";
 import { indexDisplay } from "./index-status";
 import { fileName, materialName, materialOrigin, platformSource, projectName, projectWarnings, qualitySource, qualityText, versionsText } from "./labels";
+import { OPEN_FILE_PROJECT } from "./open-file";
 import type { ContextModel } from "./shader-context";
 
 /** What the items show, for the e2e tests: they ask through a command. */
@@ -34,7 +35,7 @@ export class StatusItems implements Disposable {
     this.model = model;
     this.project = languages.createLanguageStatusItem("unityShader.project", selector);
     this.context.name = l10n.t("Unity Shader Context");
-    this.context.command = "unityShader.shader.focus";
+    this.context.command = "unityShader.showShaderPanel";
     this.index.name = l10n.t("Unity Shader Index");
     this.index.command = { title: "", command: "unityShader.openDashboard", arguments: ["home", "index"] };
     this.project.name = l10n.t("Unity Project");
@@ -81,9 +82,10 @@ export class StatusItems implements Disposable {
     this.showIndex();
     if (!answer) {
       if (state !== "outside") return;
-      this.project.text = l10n.t("Not in a Unity project");
+      const { elsewhere } = this.model;
+      this.project.text = elsewhere ? l10n.t("Not open here: {0}", projectName(elsewhere.root)) : l10n.t("Not in a Unity project");
       this.project.detail = "";
-      this.project.command = undefined;
+      this.project.command = elsewhere ? { title: l10n.t("Open Project in New Window"), command: OPEN_FILE_PROJECT } : undefined;
       this.project.severity = LanguageStatusSeverity.Information;
       return;
     }

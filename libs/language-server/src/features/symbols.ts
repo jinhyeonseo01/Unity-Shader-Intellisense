@@ -1,6 +1,6 @@
 // The symbol explorer's questions: a search over a project's index, and what
 // one name is in all its files and in the pass the editor shows.
-import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
+import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import type { IndexedDefinition } from "../indexing/symbol-search";
 import type { ProjectAnalyses } from "../project/project-analyses";
 import type { ProjectFiles } from "../project/project-files";

@@ -27,18 +27,13 @@ import {
   type VirtualWorkspaceDragEntry,
   type WorkspaceInlineEditTexts,
 } from "../ui/virtual-workspace-panel";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import { traceRuntime } from "../runtime-trace";
-
-type TextFn = (
-  state: RuntimeState,
-  key: string,
-  params?: Record<string, string | number>,
-) => string;
+import type { OpenFileFn, TextFn } from "./controller-types";
 
 type WorkspaceRuntimeSelectionContextDeps = {
   text: TextFn;
-  openFile: (state: RuntimeState, fileId: string, focusLine?: number, focusCol?: number) => Promise<void>;
+  openFile: OpenFileFn;
   renderFilesList: (activeFileId: string | null) => void;
   isEditWorkspacePageActive: () => boolean;
   onRunWorkspaceContextAction: (actionId: WorkspaceContextActionId, target: VirtualWorkspaceContextTarget) => Promise<void>;

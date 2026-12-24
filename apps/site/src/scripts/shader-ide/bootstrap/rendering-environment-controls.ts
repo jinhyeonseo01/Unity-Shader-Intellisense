@@ -5,9 +5,9 @@
 import { DEFAULT_UNITY_PLATFORM, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { ENVIRONMENT_SECTIONS, type EnvironmentField } from "@clerin/shader-engine/profile/environment-fields";
 import type { RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
-import type { HighlightTextFn } from "./highlight-preprocess-ui";
 import { environmentKeywords, type RenderingEnvironmentState } from "./rendering-environment-state";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
+import type { TextFn } from "./controller-types";
 
 type Values = Record<string, string | number | boolean>;
 export type Group = EnvironmentField["group"];
@@ -79,7 +79,7 @@ export function environmentKeywordSources(env: RenderingEnvironmentState): Map<s
 }
 
 /** "Rendering Path, Main Light: Cast Shadows" for a keyword's sources ("" when none). */
-export function keywordSourceText(state: RuntimeState, text: HighlightTextFn, sources: readonly KeywordSource[] | undefined): string {
+export function keywordSourceText(state: RuntimeState, text: TextFn, sources: readonly KeywordSource[] | undefined): string {
   return (sources ?? []).map((source) => {
     if (source.kind === "override") return text(state, "layout.highlightSettings.environment.source.override");
     if (source.kind === "platform") return `${text(state, "layout.highlightSettings.environment.platform")}: ${source.platform}`;

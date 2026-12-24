@@ -13,9 +13,11 @@ import { SHOW_SYMBOL, type SymbolTarget } from "./find-symbol";
 import type { IncludeGraphs } from "./include-graphs";
 import { MAIN_SHADERS_STYLE, MainShaders } from "./main-shaders";
 import { NEW_SHADER } from "./new-shader";
+import { OPEN_FILE_PROJECT } from "./open-file";
 import { Page, type PageMessage } from "./page";
+import type { Problems } from "./problems";
 import { bytesText, UsageReader } from "./resource-usage";
-import { readSetting, writeSetting } from "./settings";
+import { changedSettings, readSetting, resetSettings, writeSetting } from "./settings";
 import type { ContextModel } from "./shader-context";
 import { shaderStatus } from "./shader-status";
 import { SYMBOLS_STYLE } from "./symbols-html";
@@ -33,7 +35,7 @@ type State = { page: DashboardPage; project: string | null };
 type Saved = State & { graph: GraphState; symbols: SymbolsState };
 
 /** `user`: kept in every workspace. */
-export type DashboardParts = { graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
+export type DashboardParts = { problems: Problems; graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
 
 function stateOf(saved: unknown): State {
   const { page, project } = (saved ?? {}) as Partial<State>;
@@ -96,6 +98,7 @@ export class Dashboard implements Disposable {
         },
       }),
       model.onDidChange(() => this.draw()),
+      parts.problems.onDidChange(() => this.draw()),
       workspace.onDidChangeConfiguration((event) => event.affectsConfiguration("unityShader") && this.draw()),
       languages.onDidChangeDiagnostics(({ uris }) => uris.some((uri) => uri.toString() === model.last?.uri) && this.draw()),
     ];
@@ -205,25 +208,26 @@ export class Dashboard implements Disposable {
     const { model, project } = this;
     const { last } = model;
     this.html = dashboardHtml({
-      page, content: page === "graph" ? this.graph.html() : page === "symbols" ? this.symbols.html() : page === "shaders" ? this.shaders.html(project) : "", project, projects: model.projects, chosen: project !== null && project.root === this.state.project,
+      page, content: page === "graph" ? this.graph.html() : page === "symbols" ? this.symbols.html() : page === "shaders" ? this.shaders.html(project) : "", project, projects: model.projects, elsewhere: model.elsewhere, chosen: project !== null && project.root === this.state.project,
       index: project ? model.indexes.get(project.root) : undefined,
       connection: project ? model.connections.get(project.root) : undefined,
-      shader: last && last.context.project.root === project?.root ? { context: last.context, status: shaderStatus(model, last) } : null,
+      shader: last && last.context.project.root === project?.root ? { context: last.context, status: shaderStatus(model, last, this.parts.problems.shown) } : null,
       file: page === "graph" ? this.graph.focus !== null ? { id: this.graph.focus } : null : page === "shaders" ? null : last && { id: last.context.file, line: last.place.line + 1 },
-      usage: this.usage.usage, settings: page === "settings" ? this.settings() : [], freed: this.freed, startOpen: !this.parts.user.get(START_CLOSED, false),
+      usage: this.usage.usage, settings: page === "settings" ? this.settings() : [], changed: page === "settings" ? changedSettings(this.projectRoot) : [], freed: this.freed, startOpen: !this.parts.user.get(START_CLOSED, false),
     });
     this.tab!.page.draw(this.html, { ...this.state, graph: this.graph.state, symbols: this.symbols.state } satisfies Saved);
   }
 
   private settings(): SettingRow[] {
     const setting = (key: string, label: string, about: string, choices?: SettingRow["choices"]): SettingRow => {
-      const { value, place } = readSetting<unknown>(key, this.projectRoot);
-      return { key, label, about, value, place, choices };
+      return { key, label, about, choices, ...readSetting<unknown>(key, this.projectRoot) };
     };
     const cache = setting("analysis.cacheLimit", l10n.t("Analysis cache per project"), l10n.t("more keeps more files ready and takes more memory"));
     const sizes = [...new Set([...CACHE_LIMITS, ...(typeof cache.value === "number" ? [cache.value] : [])])].sort((a, b) => a - b);
     return [
       setting("inactiveCode.enabled", l10n.t("Dim inactive code"), l10n.t("code that is not compiled with these keywords")),
+      setting("diagnostics.enabled", l10n.t("Show errors and warnings"), l10n.t("those of this extension; the shader panel has a switch to hide them for a while")),
+      setting("shaderPanel.secondarySideBar", l10n.t("Shader panel in the Secondary Side Bar"), l10n.t("while its tab is shown there; otherwise on the left")),
       setting("inlayHints.keywords", l10n.t("Active keywords after #pragma lines"), "multi_compile, shader_feature"),
       setting("inlayHints.inactiveBranches", l10n.t("Keyword that turns on a skipped branch"), l10n.t("after #if, #elif and #else"),
         [["project", l10n.t("Project files")], ["all", l10n.t("All files")], ["off", l10n.t("Off")]]),
@@ -242,14 +246,16 @@ export class Dashboard implements Disposable {
     switch (action) {
       case "page": return this.go({ page: PAGES.find((page) => page === key) ?? "home" });
       case "problems": return void commands.executeCommand("workbench.actions.view.problems");
+      case "showProblems": return this.parts.problems.show(true);
       case "variants": return void (last && commands.executeCommand(SHOW_VARIANT_REPORT, last.uri));
       case "start":
         await this.parts.user.update(START_CLOSED, !this.parts.user.get(START_CLOSED, false));
         return this.draw();
       case "walkthrough": return void commands.executeCommand("workbench.action.openWalkthrough", WALKTHROUGH);
-      case "sidebar": return void commands.executeCommand("unityShader.shader.focus");
+      case "sidebar": return void commands.executeCommand("unityShader.showShaderPanel");
       case "newShader": return void commands.executeCommand(NEW_SHADER);
       case "openFolder": return void commands.executeCommand("workbench.action.files.openFolder");
+      case "openFileProject": return void commands.executeCommand(OPEN_FILE_PROJECT);
       case "setting": return void commands.executeCommand("workbench.action.openSettings", key);
       case "analysisState": return void commands.executeCommand("unityShader.showAnalysisState", last?.uri);
       case "retryIndex":
@@ -257,7 +263,8 @@ export class Dashboard implements Disposable {
       case "connectUnity":
       case "showLog": return void commands.executeCommand(`unityShader.${action}`);
       case "editorPath": return this.chooseEditor();
-      case "resetSetting": return writeSetting(key, undefined, projectRoot);
+      case "resetSetting": return resetSettings([key], projectRoot);
+      case "resetSettings": return this.resetAll();
       case "restartServer": return this.client.restart();
       case "clearAnalyses":
         this.freed.analyses = await this.client.sendRequest<number>(CLEAR_ANALYSES_REQUEST);
@@ -269,6 +276,17 @@ export class Dashboard implements Disposable {
         return this.draw();
       }
     }
+  }
+
+  private async resetAll(): Promise<void> {
+    const { projectRoot } = this;
+    const changed = changedSettings(projectRoot);
+    const reset = l10n.t("Reset");
+    // Some of them are not on the page, and those of a workspace can be shared with others.
+    const answer = changed.length && await window.showWarningMessage(l10n.t("Reset {0} settings of the extension to their defaults?", changed.length), {
+      modal: true, detail: [...changed.map((key) => `unityShader.${key}`), "", l10n.t("The values set for the user, the workspace and the folder are removed. Saved keywords and previews stay.")].join("\n"),
+    }, reset);
+    if (answer === reset) await resetSettings(changed, projectRoot);
   }
 
   private async chooseEditor(): Promise<void> {

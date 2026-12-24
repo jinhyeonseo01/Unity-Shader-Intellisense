@@ -17,7 +17,7 @@ import type {
   AnalysisBridgeOption,
   AnalysisBridgeResolvedState,
   RuntimeState,
-} from "./runtime-state";
+} from "./runtime-state-types";
 
 const ANALYSIS_BRIDGE_HLSL_EXTENSIONS = [".hlsl", ".hlsli", ".cginc"];
 

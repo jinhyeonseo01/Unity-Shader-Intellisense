@@ -6,7 +6,8 @@
 - 3단계에서 프로젝트 증분 색인과 검색, 닫힌 셰이더의 호스트 자동 선택, 미포함 심볼 완성, 파일 간 이름 변경, 셰이더·Pass 이름 표와 머티리얼 색인과 첫 색인·복구 진행 표시를 완료했다. [3단계 통합 검토](../../../docs/reviews/stage-3-integration.md)
 - 4단계에서 미리보기와 변형 진단·보고서, 머티리얼 칸, 단독 모드, 사이드바의 파일 탐색기를 완료했다. 
 - 5단계 Unity 연결을 구현했다(2026-12-23). Unity 패키지 `unity-bridge/`가 셰이더를 VS Code로 열고, 저장하지 않은 환경과 선택한 머티리얼, 컴파일 오류를 보낸다. 개인 프리셋의 내보내기·가져오기도 있다. [5단계 세부 계획](15-STAGE-5-UNITY-BRIDGE.md), [구조](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)
-- 6단계를 완료했다(2026-12-23). 호버 설명과 매크로 전개, 인레이 힌트, 전처리 출력, 추가 진단, 대시보드(홈·include 그래프·심볼 탐색기·설정), 새 셰이더와 둘러보기, 진단 번역이 들어 있다. 다음은 7단계 배포다. 공개는 거기서 한 번 한다. [6단계 완성 검증](../../../docs/reviews/vscode-stage-6-2026-12-23.md)
+- 6단계를 완료했다(2026-12-23). 호버 설명과 매크로 전개, 인레이 힌트, 전처리 출력, 추가 진단, 대시보드(홈·include 그래프·심볼 탐색기·설정), 새 셰이더와 둘러보기, 진단 번역이 들어 있다. [6단계 완성 검증](../../../docs/reviews/vscode-stage-6-2026-12-23.md)
+- 2026-12-23에 GitHub Release와 VS Code Marketplace에 공개했다(7단계). Open VSX 게시와 macOS·Linux 확인이 남았다. npm 언어 서버는 요청이 오면 한다. [남은 것](11-ROADMAP.md#7-배포-준비와-공개), [출시 뒤](11-ROADMAP.md#8-출시-뒤)
 - 지원하는 Unity는 6000.7과 그 뒤 버전이다(01 §5).
 - 문서에서 "사이트 저장소"는 이 저장소를 말한다. 이 폴더 안의 문서끼리는 상대 링크로 잇는다.
 
@@ -27,8 +28,8 @@
 | [docs/08-LANGUAGE-FEATURES.md](08-LANGUAGE-FEATURES.md) | LSP 기능 대응, 자동 완성 문맥, include 자동 추가, 진단 목록, 코드 액션, 정의와 선언, 호버, 편집기 안 키워드 표시, 비활성 흐리게, C# 문자열의 셰이더 이름·키워드 |
 | [docs/09-PROJECT-INDEX.md](09-PROJECT-INDEX.md) | 프로젝트 색인 생성·갱신, 참조 후보 검증, 버퍼 우선순위와 복구 |
 | [docs/10-UI.md](10-UI.md) | 작업별 화면 배치, 심볼·그래프·보고서의 연속 탐색과 복귀, 단계별 [사용성 검증](10-UI.md#8-사용성-검증) |
-| [docs/11-ROADMAP.md](11-ROADMAP.md) | [공개 순서](11-ROADMAP.md#공개-순서)와 4a~4l 미리보기·변형·파일 탐색기, 5a~5g Unity 연결, 6a~6f 편집기 보강·시각화, 7a~7b 배포의 완료 기준 |
-| [docs/12-RISKS-AND-OPEN-QUESTIONS.md](12-RISKS-AND-OPEN-QUESTIONS.md) | 정한 것, 정할 것(전역 키워드·세션 만료·배포), 위험, 확인 필요 목록 |
+| [docs/11-ROADMAP.md](11-ROADMAP.md) | [공개 순서](11-ROADMAP.md#공개-순서)와 4a~4l 미리보기·변형·파일 탐색기, 5a~5g Unity 연결, 6a~6f 편집기 보강·시각화, 7a~7b 배포의 완료 기준, [출시 뒤](11-ROADMAP.md#8-출시-뒤)의 계획 |
+| [docs/12-RISKS-AND-OPEN-QUESTIONS.md](12-RISKS-AND-OPEN-QUESTIONS.md) | 정한 것, 정할 것, 위험, 확인 필요 목록 |
 | [docs/13-REPO-LAYOUT.md](13-REPO-LAYOUT.md) | 저장소 구조: 한 저장소 안의 패키지, 경계 규칙, 검사, 사이트·확장 배포 |
 | [docs/14-STAGE-4-MATERIAL-CONTEXT.md](14-STAGE-4-MATERIAL-CONTEXT.md) | 4a 프로젝트 머티리얼 키워드의 Unity 오라클과 서버 조회 |
 | [docs/15-STAGE-5-UNITY-BRIDGE.md](15-STAGE-5-UNITY-BRIDGE.md) | 5단계 세부 계획: 브리지의 역할, 셰이더 열기, 저장하지 않은 변경의 동기화, 잴 것, 파일 형식 초안, 작업별 단계 |

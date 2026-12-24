@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Converts Unity's raw preprocessed output (OracleExport.cs) into compact,
 // committed oracle data: for every case, the set of source lines that survive
-// preprocessing, per source file.
+// preprocessing, per source file, and a hash of the program's text.
 //
-//   node tools/oracle/build-preprocess-oracle.mjs [--raw <dir under OracleOutput>] [--out <path>]
+//   pnpm oracle:build [--raw <dir under OracleOutput>] [--out <path>]
 //
 // Input : tools/oracle/unity-project/OracleOutput/raw/{index.json, **/*.hlsl}
 // Output: tools/checks/oracle/preprocess/oracle.json
@@ -19,6 +19,8 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { lex } from "../../libs/engine/src/lexer/lexer.ts";
+import { SourceFile } from "../../libs/engine/src/text/source-file.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const outputRoot = path.join(repoRoot, "tools", "oracle", "unity-project", "OracleOutput");
@@ -26,7 +28,7 @@ function argValue(name, fallback) {
   const index = process.argv.indexOf(name);
   return index >= 0 && process.argv[index + 1] ? process.argv[index + 1] : fallback;
 }
-const rawRoot = path.join(outputRoot, argValue("--raw", "raw"));
+export const rawRoot = path.join(outputRoot, argValue("--raw", "raw"));
 const outPath = path.resolve(repoRoot, argValue("--out", path.join("tools", "checks", "oracle", "preprocess", "oracle.json")));
 
 // The packages Unity reports in oracle output; their file ids are
@@ -93,6 +95,22 @@ export function extractActiveLines(code) {
   return byFile;
 }
 
+const hashOf = (text) => crypto.createHash("sha1").update(text).digest("hex").slice(0, 12);
+
+/**
+ * What the compiler gets of a preprocessed text, without its layout: spaces,
+ * directives and the declarations of the keywords in front. Unity keeps
+ * `#pragma warning`, which the analyzer drops, and declares fewer keywords that
+ * are off, in another order, and dynamic ones in a cbuffer.
+ */
+export function programTokens(text) {
+  const code = text.replace(/^[ \t]*#.*$/gm, "")
+    .replace(/^(?:\s|\/\/.*|static const int \w+ = [01];|cbuffer UnityDynamicKeywords\s*\{[^}]*\};?)+/, "");
+  return lex(new SourceFile("program", code)).filter(({ kind }) => kind !== "eof").map(({ text }) => text);
+}
+
+export const programHash = (text) => hashOf(programTokens(text).join("\n"));
+
 export function toRanges(lineSet) {
   const sorted = [...lineSet].sort((a, b) => a - b);
   const out = [];
@@ -146,11 +164,12 @@ function main() {
         continue;
       }
       const ranges = toRanges(lineSet);
-      const hash = crypto.createHash("sha1").update(`${fileId}\n${ranges}`).digest("hex").slice(0, 12);
+      const hash = hashOf(`${fileId}\n${ranges}`);
       sets[hash] = { fileId, ranges };
       files[fileId] = hash;
     }
-    cases.push({ ...pick(entry), success: true, files });
+    // Rendering environments are only compared by line: a vertex program for Vulkan has the fragment program in it.
+    cases.push({ ...pick(entry), success: true, ...(entry.profileTokens ? {} : { program: programHash(code) }), files });
   }
   const output = {
     schema: 1,

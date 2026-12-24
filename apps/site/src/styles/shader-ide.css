@@ -18,17 +18,14 @@
     --ide-docs-muted: #9d9d9d;
     --ide-docs-heading: #f3f3f3;
     --ide-docs-accent: #3794ff;
-    --ide-docs-accent-soft: rgba(55, 148, 255, 0.16);
     --ide-docs-link: #4fa6ff;
     --ide-docs-link-hover: #7abfff;
-    --ide-docs-code-bg: #2d2d30;
     --ide-docs-code: #dcdcaa;
     --ide-docs-pre-bg: #1f1f1f;
     --ide-loading-bg: #252526;
     --ide-loading-header: #2d2d30;
     --ide-loading-border: #3c3c3c;
     --ide-loading-accent: #3794ff;
-    --ide-loading-info: #d7ba7d;
     --ide-loading-danger: #d16969;
     --ide-loading-shadow: rgba(0, 0, 0, 0.42);
     --ide-dialog-backdrop: rgba(14, 14, 16, 0.72);
@@ -39,7 +36,6 @@
     --ide-ui-font: "Noto Sans Variable", "Noto Sans KR Variable", sans-serif;
     --ide-scrollbar-size: 0.46rem;
     --ide-scrollbar-track: rgba(255, 255, 255, 0.035);
-    --ide-scrollbar-track-strong: rgba(255, 255, 255, 0.055);
     --ide-scrollbar-thumb: rgba(125, 133, 149, 0.54);
     --ide-scrollbar-thumb-hover: rgba(162, 174, 195, 0.72);
     --ide-scrollbar-thumb-active: rgba(208, 222, 247, 0.82);
@@ -420,16 +416,6 @@
     .shader-code-viewer-root--ide[data-ide-embed-surface="code"],
     html[data-ide-auto-embed-surface="code"] .shader-code-viewer-root--ide[data-workbench-page="code"],
     html[data-ide-auto-embed-surface="code"] .shader-code-viewer-root--ide[data-workbench-page="edit"]
-  ) .shader-ide-code-page,
-  :is(
-    .shader-code-viewer-root--ide[data-ide-embed-surface="code"],
-    html[data-ide-auto-embed-surface="code"] .shader-code-viewer-root--ide[data-workbench-page="code"],
-    html[data-ide-auto-embed-surface="code"] .shader-code-viewer-root--ide[data-workbench-page="edit"]
-  ) .shader-ide-editor-wrap,
-  :is(
-    .shader-code-viewer-root--ide[data-ide-embed-surface="code"],
-    html[data-ide-auto-embed-surface="code"] .shader-code-viewer-root--ide[data-workbench-page="code"],
-    html[data-ide-auto-embed-surface="code"] .shader-code-viewer-root--ide[data-workbench-page="edit"]
   ) .shader-ide-editor {
     min-height: 0;
     height: 100%;
@@ -627,29 +613,6 @@
     background: var(--ide-active);
   }
 
-  .shader-code-viewer-root--ide .shader-ide-quickstart-list {
-    display: grid;
-    gap: 0.24rem;
-    padding: 0.16rem 0.18rem 0.3rem;
-    margin: 0 0 0.22rem;
-    border-bottom: 1px solid rgba(122, 138, 162, 0.24);
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-quickstart-list-title {
-    margin: 0;
-    color: #92aacf;
-    font-family: var(--ide-ui-font);
-    font-size: 0.58rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    padding: 0 0.14rem;
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-quickstart-list-items {
-    display: grid;
-    gap: 0.08rem;
-  }
-
   .shader-code-viewer-root--ide .shader-ide-item--quickstart {
     background: rgba(50, 78, 112, 0.28);
     border: 1px solid rgba(88, 122, 166, 0.35);
@@ -742,18 +705,6 @@
     }
   }
 
-  .shader-code-viewer-root--ide .shader-ide-icon-slot--inline {
-    width: 0.78rem;
-    height: 0.78rem;
-    color: #9cdcfe;
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-icon-slot--inline .shader-ide-action-icon {
-    width: 0.78rem;
-    height: 0.78rem;
-    stroke-width: 2;
-  }
-
   .shader-code-viewer-root--ide .shader-ide-highlight-settings-row-description {
     margin: 0;
     color: #9d9d9d;
@@ -803,10 +754,6 @@
   }
 
 
-
-  .shader-code-viewer-root--ide .shader-ide-highlight-settings-row--action {
-    align-items: start;
-  }
 
   /* Settings panel: titled sections split by a hairline; each row keeps its
      control on the right, on narrow screens too. */
@@ -934,12 +881,6 @@
     align-items: center;
     gap: 0.4rem;
     flex-wrap: wrap;
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-highlight-settings-action-row--stacked {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.4rem;
   }
 
   .shader-code-viewer-root--ide .shader-ide-highlight-settings-action-row--macro-input {
@@ -1518,22 +1459,6 @@
     transform: translateX(0.86rem);
   }
 
-  .shader-code-viewer-root--ide .shader-ide-highlight-settings-placeholder {
-    min-height: 3.7rem;
-    border: 1px dashed #3f3f46;
-    border-radius: 0.3rem;
-    background: #1f1f1f;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.78rem;
-    color: #858585;
-    font-size: 0.66rem;
-    letter-spacing: 0.01em;
-    text-transform: none;
-    text-align: center;
-  }
-
   .shader-code-viewer-root--ide .shader-ide-feature-nav {
     display: inline-flex;
     align-items: center;
@@ -1940,7 +1865,6 @@
   }
 
   .shader-code-viewer-root--ide .shader-ide-highlight-settings-row[hidden],
-  .shader-code-viewer-root--ide .shader-ide-highlight-settings-group[hidden],
   .shader-code-viewer-root--ide .shader-ide-highlight-settings-divider[hidden],
   .shader-code-viewer-root--ide .shader-ide-files-filters[hidden] {
     display: none;
@@ -2618,16 +2542,6 @@
     justify-content: center;
     color: transparent;
     pointer-events: none;
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-tree-folder {
-    color: #d4d4d4;
-    font-weight: 500;
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-tree-folder.is-selected {
-    background: #264f78;
-    color: #ffffff;
   }
 
   .shader-code-viewer-root--ide .shader-ide-tree-file {
@@ -3370,13 +3284,6 @@
     font-size: 0.86rem;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-info-page {
-    overflow: auto;
-    padding: 0.9rem 1rem;
-    background: #1d2128;
-    font-family: var(--ide-ui-font);
-  }
-
   .shader-code-viewer-root--ide .shader-ide-index-page {
     overflow: auto;
     padding: clamp(0.76rem, 1.6vw, 1.14rem) clamp(0.9rem, 2vw, 1.45rem) clamp(1.14rem, 2.4vw, 1.84rem);
@@ -3488,21 +3395,6 @@
     display: grid;
     gap: 0.5rem;
     min-height: 0;
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-index-kind {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid rgba(55, 148, 255, 0.45);
-    border-radius: 999px;
-    padding: 0.11rem 0.42rem;
-    background: rgba(55, 148, 255, 0.16);
-    color: #d6e9ff;
-    font-size: 0.6rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    font-weight: 600;
   }
 
   .shader-code-viewer-root--ide .shader-ide-index-empty {
@@ -4206,21 +4098,6 @@
     line-height: 1.5;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-shortcut-list {
-    margin: 0;
-    padding: 0 0 0 1rem;
-    display: grid;
-    gap: 0.32rem;
-    color: var(--ide-docs-text);
-    font-size: 0.7rem;
-    line-height: 1.45;
-  }
-
-  .shader-code-viewer-root--ide .shader-ide-shortcut-list code {
-    font-size: 0.68rem;
-    color: var(--ide-docs-heading);
-  }
-
   /* Footer: a thin status bar under the editor; zoom sits on its right
      (2026-12-01). On narrow screens it floats over the editor instead. */
   .shader-code-viewer-root--ide .shader-ide-footer {
@@ -4649,15 +4526,12 @@
     padding: 0 0.92rem 0.9rem;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-workspace-dialog[data-tone="danger"] .shader-ide-workspace-dialog-submit,
   .shader-code-viewer-root--ide .shader-ide-workspace-dialog[data-tone="danger"] [data-ide-workspace-dialog-submit] {
     border-color: #7e3a3a;
     background: #5a1d1d;
     color: #ffd9d9;
   }
 
-  .shader-code-viewer-root--ide .shader-ide-workspace-dialog[data-tone="danger"] .shader-ide-workspace-dialog-submit:hover,
-  .shader-code-viewer-root--ide .shader-ide-workspace-dialog[data-tone="danger"] .shader-ide-workspace-dialog-submit:focus-visible,
   .shader-code-viewer-root--ide .shader-ide-workspace-dialog[data-tone="danger"] [data-ide-workspace-dialog-submit]:hover,
   .shader-code-viewer-root--ide .shader-ide-workspace-dialog[data-tone="danger"] [data-ide-workspace-dialog-submit]:focus-visible {
     border-color: #9d4747;

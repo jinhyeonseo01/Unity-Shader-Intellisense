@@ -1,3 +1,5 @@
+import type { ViewerTextKey } from "../i18n-types";
+
 export type WorkspaceImportExtensionCandidate = {
   extension: string;
 };
@@ -168,7 +170,7 @@ export async function promptWorkspaceReplace(
     dialog: WorkspaceDialogApi;
     names: readonly string[];
     folderName: string;
-    text: (key: string, params?: Record<string, string | number>) => string;
+    text: (key: ViewerTextKey, params?: Record<string, string | number>) => string;
   },
 ): Promise<"replace" | "keep-both" | null> {
   const { names, folderName: folder, text } = options;

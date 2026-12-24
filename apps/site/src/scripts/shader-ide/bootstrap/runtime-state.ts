@@ -16,29 +16,6 @@ import type {
   RuntimeState,
 } from "./runtime-state-types";
 
-export type {
-  AnalysisBridgeOption,
-  AnalysisBridgePassOption,
-  AnalysisBridgeResolvedState,
-  AnalysisBridgeSettings,
-  CreateRuntimeStateArgs,
-  DocumentSignature,
-  DefinitionNavigationSource,
-  MonacoCommandService,
-  MonacoEventEmitter,
-  MonacoLike,
-  RuntimeModelState,
-  RuntimeState,
-  StoredHighlightMacroSettings,
-  ProjectSnapshotId,
-  SemanticEnvironmentFlavor,
-  SemanticEnvironmentSignature,
-  ViewerEmbedLineRange,
-  ViewerLocaleRouteMap,
-  ViewerAppliedFileView,
-  ViewerNavigationEntry,
-} from "./runtime-state-types";
-
 export function createRuntimeState(args: CreateRuntimeStateArgs): RuntimeState {
   const documentState = createDocumentState(args.manifest);
   const workbenchState = createInitialWorkbenchState();

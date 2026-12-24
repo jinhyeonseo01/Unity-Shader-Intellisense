@@ -4,12 +4,15 @@
 import { CancellationTokenSource, EventEmitter, languages, window, workspace, type Disposable, type DocumentSelector } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  CONTEXT_REQUEST, ENTERED_NOTIFICATION, PROJECTS_REQUEST, type ContextParams, type DocumentPlace, type EnteredParams, type IndexStatus, type ShaderContext,
+  CLOSED_PROJECT_REQUEST, CONTEXT_REQUEST, ENTERED_NOTIFICATION, PROJECTS_REQUEST, type ClosedProject, type ClosedProjectParams, type ContextParams, type DocumentPlace, type EnteredParams, type IndexStatus, type ShaderContext,
   type UnityConnection, type UnityProject, type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
 
-/** `ask`: the answer has not come; `outside`: the file is in no Unity project; `none`: no shader file is active. */
+/** `ask`: the answer has not come; `outside`: the file is in no project or folder of the workspace; `none`: no shader file is active. */
 export type ContextState = "ask" | "known" | "outside" | "none";
+
+/** A Unity project that no folder of the workspace leads to, and the file of it that was opened. */
+export type Elsewhere = ClosedProject & { uri: string };
 
 const ANSWER_LIMIT_MS = 5000;
 
@@ -25,6 +28,8 @@ export class ContextModel implements Disposable {
   active: ShaderContext | null = null;
   /** The last shader file's, with the place it was asked for; it stays while another kind of file is edited. */
   last: { context: ShaderContext; uri: string; place: DocumentPlace } | null = null;
+  /** That of the last shader file, if it is in one; it stays while a page is in front, which is no editor. */
+  elsewhere: Elsewhere | null = null;
   /** Null until the server answered. */
   projects: UnityProject[] | null = null;
   readonly indexes = new Map<string, IndexStatus>();
@@ -69,6 +74,7 @@ export class ContextModel implements Disposable {
       workspace.onDidCloseTextDocument((document) => {
         this.viewedVersions.delete(document.uri.toString());
         this.variantChecks.delete(document.uri.toString());
+        if (this.elsewhere?.uri === document.uri.toString()) this.set(this.state, this.active, null);
       }),
     ];
   }
@@ -142,6 +148,7 @@ export class ContextModel implements Disposable {
     this.variantChecks.clear();
     this.projects = null;
     this.last = null;
+    this.elsewhere = null;
     this.state = "none";
     this.active = null;
     this.changed.fire();
@@ -176,13 +183,18 @@ export class ContextModel implements Disposable {
       this.request = undefined;
       request.dispose();
     };
-    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params, request.token).then(
-      (answer) => {
+    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params, request.token).then(async (answer) => {
+      const project = answer ? null : await this.client.sendRequest<ClosedProject | null>(CLOSED_PROJECT_REQUEST, { uri: params.uri } satisfies ClosedProjectParams, request.token);
+      return { answer, elsewhere: project && { ...project, uri: params.uri } };
+    }).then(
+      ({ answer, elsewhere }) => {
         finish();
         if (ask !== this.asked) return;
         if (answer) this.last = { context: answer, uri: params.uri, place: params };
-        if (this.askedUri === undefined) this.changed.fire();
-        else this.set(answer ? "known" : "outside", answer);
+        if (this.askedUri === undefined) {
+          this.elsewhere = elsewhere;
+          this.changed.fire();
+        } else this.set(answer ? "known" : "outside", answer, elsewhere);
       },
       // The server stopped or is restarting; the next view it sends asks again.
       finish,
@@ -196,6 +208,7 @@ export class ContextModel implements Disposable {
       this.projects = projects;
       for (const root of this.indexes.keys()) if (!projects.some((project) => project.root === root)) this.indexes.delete(root);
       if (this.last && !projects.some(({ root }) => root === this.last?.context.project.root)) this.last = null;
+      if (projects.some(({ root }) => root === this.elsewhere?.root)) this.elsewhere = null;
       this.changed.fire();
     }, () => undefined);
   }
@@ -218,11 +231,12 @@ export class ContextModel implements Disposable {
     if (this.active?.cursorKeywords?.length) this.set("known", { ...this.active, cursorKeywords: [] });
   }
 
-  private set(state: ContextState, active: ShaderContext | null): void {
+  private set(state: ContextState, active: ShaderContext | null, elsewhere = this.elsewhere): void {
     // Moving the cursor inside a pass changes nothing that is shown.
-    if (state === this.state && JSON.stringify(active) === JSON.stringify(this.active)) return;
+    if (state === this.state && JSON.stringify([active, elsewhere]) === JSON.stringify([this.active, this.elsewhere])) return;
     this.state = state;
     this.active = active;
+    this.elsewhere = elsewhere;
     this.changed.fire();
   }
 }

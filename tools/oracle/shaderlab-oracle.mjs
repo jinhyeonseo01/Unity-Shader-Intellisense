@@ -12,48 +12,25 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { runInOracleProject, unityExecutable } from "../_lib/unity-editor.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const projectDir = path.join(repoRoot, "tools", "oracle", "unity-project");
-const checkDir = path.join(projectDir, "Assets", "ShaderLabCheck");
 const probesDir = path.join(repoRoot, "tools", "checks", "oracle", "shaderlab", "probes");
-const reportPath = path.join(projectDir, "OracleOutput", "shaderlab.json");
-const logPath = path.join(projectDir, "OracleOutput", "shaderlab.log");
 const oraclePath = path.join(repoRoot, "tools", "checks", "oracle", "shaderlab", "oracle.json");
-const settingsAsset = "tools/oracle/unity-project/Assets/UniversalRenderPipelineGlobalSettings.asset";
 
-const index = process.argv.indexOf("--unity");
-const unity = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env.UNITY_EXE;
-if (!unity || !fs.existsSync(unity)) {
-  console.error("[oracle:shaderlab] give the Unity editor: --unity <path to Unity.exe> or UNITY_EXE");
-  process.exit(2);
-}
+const unity = unityExecutable("oracle:shaderlab");
 
-function removeCheckFolder() {
-  fs.rmSync(checkDir, { recursive: true, force: true });
-  fs.rmSync(`${checkDir}.meta`, { force: true });
-}
-
-removeCheckFolder();
-fs.mkdirSync(checkDir, { recursive: true });
-const probes = fs.readdirSync(probesDir).filter((name) => name.endsWith(".shader"));
-for (const name of probes) fs.copyFileSync(path.join(probesDir, name), path.join(checkDir, name));
-console.log(`[oracle:shaderlab] ${probes.length} probes written; running Unity (a few minutes)`);
-
-fs.rmSync(reportPath, { force: true });
-const run = spawnSync(unity, [
-  "-batchmode", "-nographics", "-projectPath", projectDir,
-  "-executeMethod", "ShaderLabOracle.Run", "-quit", "-logFile", logPath,
-], { stdio: "inherit" });
-removeCheckFolder();
-spawnSync("git", ["checkout", "--", settingsAsset], { cwd: repoRoot, stdio: "inherit" });
-
-if (run.status !== 0 || !fs.existsSync(reportPath)) {
-  console.error(`[oracle:shaderlab] Unity failed (exit ${run.status}); see ${path.relative(repoRoot, logPath)}`);
-  process.exit(1);
-}
+const report = runInOracleProject("oracle:shaderlab", unity, {
+  folder: "ShaderLabCheck",
+  method: "ShaderLabOracle.Run",
+  report: "shaderlab",
+  write(folder) {
+    const probes = fs.readdirSync(probesDir).filter((name) => name.endsWith(".shader"));
+    for (const name of probes) fs.copyFileSync(path.join(probesDir, name), path.join(folder, name));
+    return `${probes.length} probes written`;
+  },
+});
 
 // Unity's asset paths, as repository paths: package files are in Packages/
 // under the same names, probes in the probes folder.
@@ -61,7 +38,6 @@ const repoPath = (assetPath) =>
   assetPath.startsWith("Assets/ShaderLabCheck/")
     ? path.posix.join("tools/checks/oracle/shaderlab/probes", assetPath.slice("Assets/ShaderLabCheck/".length))
     : assetPath;
-const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
 // Packages/ keeps the shader sources of the packages, not their Editor and Tests folders.
 const shaders = report.shaders
   .map(({ path: assetPath, ...shader }) => ({ file: repoPath(assetPath), ...shader }))

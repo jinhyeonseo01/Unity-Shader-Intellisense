@@ -13,9 +13,10 @@ import { BRIDGE_PACKAGE, UnityBridge } from "../../libs/language-server/src/proj
 import { readProjectRendering, readQualityLevel } from "../../libs/language-server/src/project/rendering-settings.ts";
 import { readPackages } from "../../libs/language-server/src/project/unity-packages.ts";
 import { messagesOfPass } from "../../libs/language-server/src/unity-messages.ts";
-import { createProject, repoRoot, unityExecutable, UnitySession, until } from "./unity-session.mjs";
+import { unityExecutable } from "../_lib/unity-editor.mjs";
+import { createProject, repoRoot, UnitySession, until } from "./unity-session.mjs";
 
-const unity = unityExecutable();
+const unity = unityExecutable("check:unity-bridge");
 const { project, temporary } = createProject("BridgeSteps.cs");
 let failures = 0;
 function check(name, actual, expected) {

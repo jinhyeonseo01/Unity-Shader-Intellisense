@@ -3,45 +3,15 @@ import { ScanSearch, SlidersHorizontal } from "lucide";
 import { getViewerText } from "../i18n";
 import { replaceLayoutIcon } from "../ui/layout-icons";
 import { settingsResetScopesOf, type SettingsResetScope } from "../state/settings-reset";
-import type { AnalysisBridgeResolvedState, RuntimeState } from "./runtime-state";
+import type { AnalysisBridgeResolvedState, RuntimeState } from "./runtime-state-types";
 import { renderAnalysisBridgeControls } from "./highlight-preprocess-ui-analyzer";
 import { parsePassOptionValue } from "./analysis-context-bridge";
 import type { PassId } from "./index-v6-bridge";
 import { renderHighlightMacroControls } from "./highlight-preprocess-ui-macros";
 import type { RenderingEnvironmentState } from "./rendering-environment-state";
 import { renderRenderingEnvironmentControls } from "./highlight-preprocess-ui-environment";
-
-export type HighlightTextFn = (
-  state: RuntimeState,
-  key: Parameters<typeof getViewerText>[1],
-  params?: Record<string, unknown>,
-) => string;
-
-export type HighlightPreprocessUiCallbacks = {
-  onRefreshContextCatalog: () => void;
-  onRefreshAnalyzer: () => void;
-  onToggleInactiveDimming: () => void | Promise<void>;
-  onToggleLineWrap: () => void | Promise<void>;
-  onChangeInactiveDimStrength: (strength: InactiveDimStrength) => void;
-  onToggleRuntimeTrace: () => void | Promise<void>;
-  onClearRecentHistory: () => void | Promise<void>;
-  /** `confirm`: ask first ("reset all" touches every group at once). */
-  onResetSettings: (scopes: SettingsResetScope[], options: { confirm: boolean }) => void | Promise<void>;
-  onResetWorkspaceData: () => void | Promise<void>;
-  onApplyHighlightMacroPreset: (presetId: Exclude<import("../highlight-macro-controls").HighlightMacroPresetId, "custom">) => void | Promise<void>;
-  onToggleHighlightMacro: (macroName: string) => void | Promise<void>;
-  onSelectKeywordGroupOption: (options: readonly string[], selected: string) => void | Promise<void>;
-  onChangeRenderingEnvironment: (next: RenderingEnvironmentState) => void | Promise<void>;
-  onAddCustomHighlightMacro: (macroName: string) => void | Promise<void>;
-  onRemoveCustomHighlightMacro: (macroName: string) => void | Promise<void>;
-  onExportHighlightMacroSettings: () => void | Promise<void>;
-  onImportHighlightMacroSettings: (file: File | null | undefined) => void | Promise<void>;
-  onSelectBridgeHost: (hostShaderFileId: string | null) => void | Promise<void>;
-  /** null: the auto pass. */
-  onSelectBridgePass: (pass: PassId | null) => void | Promise<void>;
-  onResetBridge: () => void | Promise<void>;
-  getResolvedBridgeState: () => AnalysisBridgeResolvedState | null;
-};
+import type { TextFn } from "./controller-types";
+import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
 
 // The analyzer guide, in the page's language: the panel's section titles link
 // to it instead of explaining themselves.
@@ -49,7 +19,7 @@ const ANALYZER_HELP_DOC_ID = "analyzer-keywords";
 
 export function createHighlightPreprocessUi(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
 ): {
   syncUi: () => void;
