@@ -3,7 +3,10 @@ contact_links:
   - name: Question or idea
     url: https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions
     about: Ask how something works or share an idea in Discussions.
-  - name: User Guide
+  - name: Guide to the VS Code extension
+    url: https://github.com/jinhyeonseo01/Unity-Shader-Intellisense#readme
+    about: Setup, features, settings and troubleshooting.
+  - name: Guide to the web version
     url: https://uslearn.clerindev.com/en/ide/docs/
     about: How each screen works, shortcuts and troubleshooting.
   - name: Security problem

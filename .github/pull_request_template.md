@@ -14,13 +14,15 @@ Closes #
 
 ## How I checked it
 
-<!-- Commands you ran and what you looked at on the page (file, keywords, browser). -->
+<!-- Commands you ran and what you looked at in the extension or on the page (file, keywords, VS Code or browser). -->
 
 - [ ] `pnpm typecheck`
 - [ ] `pnpm test:core` (analyzer or index generator changed)
 - [ ] `pnpm test:site` (IDE state code changed)
-- [ ] `pnpm check:i18n` (UI text changed)
+- [ ] `pnpm check:i18n` (UI text of the site changed)
 - [ ] `pnpm build` (pages, styles or the site changed)
+- [ ] `pnpm verify:vscode` (the extension or the language server changed)
+- [ ] `pnpm check:unity-bridge` (the Unity package changed)
 
 ## AI assistance
 
@@ -31,6 +33,6 @@ Closes #
 
 - [ ] This pull request does one thing: the issue above, and nothing unrelated.
 - [ ] It follows the conventions in AGENTS.md (style of the surrounding code, no compatibility layers, UI text in all locales).
-- [ ] It does not touch `Packages/`, `apps/site/public/generated/`, `release/` or `dist/`.
+- [ ] It does not touch `Packages/`, `apps/site/public/generated/`, `release/`, `dist/` or `apps/vscode/dist/`.
 - [ ] Docs in `docs/architecture/` or the help pages are updated if behavior changed.
 - [ ] I have read every line of this diff and can explain it.

@@ -358,7 +358,7 @@ One engine drives both: lexer → preprocessor (macro expansion, Unity's pass ru
 
 Bug reports, ideas, translations and code are welcome, in English or Korean.
 
-- **Start with an issue**: a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml) or a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml), saying whether it is about the extension or the web version. Features wait for the `accepted` label before a pull request; typos and translations can go straight to a pull request.
+- **Start with an issue**: a [bug report](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose) or a [feature request](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml), saying whether it is about the extension or the web version. Features wait for the `accepted` label before a pull request; typos and translations can go straight to a pull request.
 - **Pull requests go to `main`**, the default branch. `production` is the published site and only changes on deploys.
 - **AI tools are fine**: say so in the pull request, keep the change as small as the issue needs, and follow the conventions in [AGENTS.md](AGENTS.md).
 - Questions and ideas: [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions). Security problems: [SECURITY.md](SECURITY.md).
