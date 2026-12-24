@@ -36,7 +36,7 @@
   "unityShader.exportPresets.title": "保存したキーワードを書き出す...",
   "unityShader.importPresets.title": "保存したキーワードを読み込む...",
   "unityShader.resetPreview.title": "プレビューを元に戻す...",
-  "unityShader.showVariantReport.title": "バリアントレポートを表示",
+  "unityShader.showVariantReport.title": "バリアント (Variants) レポートを表示",
   "unityShader.openPreprocessed.title": "プリプロセス結果を開く",
   "unityShader.goToPreprocessedLine.title": "プリプロセス結果のこの行へ移動",
   "unityShader.pickUnityVersion.title": "シェーダーフォルダーの Unity バージョンを選択",

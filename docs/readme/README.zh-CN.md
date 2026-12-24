@@ -69,7 +69,7 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 
 <img src="../../apps/vscode/images/preprocessed.webp" alt="左边是 Crystal.shader，右边是预处理后的 ForwardLit Pass" width="100%" />
 
-### 变体检查
+### 变体（Variants）检查
 
 找出屏幕上看不到的错误。保存时会检查你的材质所用的关键字组合，以及逐个切换关键字的抽样，只在某个组合中出现的错误会连同该组合一起报告。变体报告列出检查过的组合，以及每个 Pass 编译的变体数量。
 
@@ -193,7 +193,7 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 
 预处理后的 Pass，显示在源码旁边。
 
-### `显示变体报告`
+### `显示变体（Variants）报告`
 
 检查过的组合和变体数量。
 

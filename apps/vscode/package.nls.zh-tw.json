@@ -36,7 +36,7 @@
   "unityShader.exportPresets.title": "匯出儲存的關鍵字...",
   "unityShader.importPresets.title": "匯入儲存的關鍵字...",
   "unityShader.resetPreview.title": "重設預覽...",
-  "unityShader.showVariantReport.title": "顯示變體報告",
+  "unityShader.showVariantReport.title": "顯示變體（Variants）報告",
   "unityShader.openPreprocessed.title": "開啟前置處理結果",
   "unityShader.goToPreprocessedLine.title": "前往此行的前置處理結果",
   "unityShader.pickUnityVersion.title": "選擇著色器資料夾的 Unity 版本",

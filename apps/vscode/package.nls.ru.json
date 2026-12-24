@@ -36,7 +36,7 @@
   "unityShader.exportPresets.title": "Экспортировать сохранённые ключевые слова...",
   "unityShader.importPresets.title": "Импортировать сохранённые ключевые слова...",
   "unityShader.resetPreview.title": "Сбросить предпросмотр...",
-  "unityShader.showVariantReport.title": "Показать отчёт о вариантах",
+  "unityShader.showVariantReport.title": "Показать отчёт о вариантах (Variants)",
   "unityShader.openPreprocessed.title": "Открыть результат препроцессора",
   "unityShader.goToPreprocessedLine.title": "Перейти к этой строке в результате препроцессора",
   "unityShader.pickUnityVersion.title": "Выбрать версию Unity для папки с шейдерами",

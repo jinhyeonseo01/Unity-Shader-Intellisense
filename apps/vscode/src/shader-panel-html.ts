@@ -6,7 +6,7 @@ import {
   keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
-import { attribute, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
+import { attribute, button, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
 import { offeredValues, passText, unsetText, valueText } from "./conditions";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
@@ -54,6 +54,11 @@ input:focus-visible, summary:focus-visible { outline: 1px solid var(--vscode-foc
 .link.mine { color: var(--mine); }
 .state { display: flex; gap: 6px; align-items: baseline; color: inherit; }
 .state i { flex: none; width: 1em; font-style: normal; text-align: center; }
+.state .open { flex: none; align-self: center; margin-left: auto; padding: 2px 8px; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: 1px solid var(--vscode-button-border, transparent); border-radius: 2px; }
+.state:has(.open) { flex-wrap: wrap; }
+.state:has(.open) i + span { flex: 1 1 9em; overflow-wrap: anywhere; }
+.state:has(.open):hover { text-decoration: none; }
+.state:hover .open { background: var(--vscode-button-secondaryHoverBackground); }
 .pick { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 3px 7px; text-align: left; overflow-wrap: anywhere; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--edge); border-radius: 2px; }
 .pick:not(:disabled)::after { content: ""; flex: none; width: 5px; height: 5px; margin: 5px 2px 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 .dims, .follow { display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer; }
@@ -120,7 +125,7 @@ summary { padding: 9px 12px 3px; font-size: 0.92em; font-weight: 600; color: var
 .option span { overflow-wrap: anywhere; }
 .option .line { grid-column: 2 / -1; overflow-wrap: anywhere; }
 .actions { padding: 10px 12px; }
-.actions button:not(.link) { padding: 4px 10px; border-radius: 2px; }
+.actions button:not(.link), .output { padding: 4px 10px; border-radius: 2px; }
 .projects { margin-top: 14px; border-top: 1px solid var(--line); }
 .project { display: grid; gap: 3px; padding: 9px 12px; overflow-wrap: anywhere; }
 `;
@@ -233,12 +238,13 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, dims
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${STATUS_CLASSES[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${STATUS_ICONS[kind]}</i><span>${h(label)}${
-    description ? ` <small>· ${h(description)}</small>` : ""}</span></button>`).join("")}
+    description ? ` <small>· ${h(description)}</small>` : ""}</span>${action === "variants" ? `<span class="open">${h(l10n.t("Variants"))}</span>` : ""}</button>`).join("")}
 <button class="pick" data-action="pickPass" title="${h(shader === null ? about : `${about}\n${shader}`)}"${attribute("disabled", !choosable)}><span>${
   shader === null ? h(l10n.t("No host shader")) : `${shader === file ? "" : `<small>${h(fileName(shader))} ›</small> `}${h(host === "assumed" ? l10n.t("{0} (assumed)", passText) : passText)}`}</span></button>
 ${host === "chosen-unavailable" ? `<small class="warn">${h(about)}</small>` : ""}
 <label class="dims" title="${h(l10n.t("Show the code that is not compiled with these keywords dimmed. This does not change the analysis."))}">${h(l10n.t("Dim inactive code"))} ${
-  switchHtml("dims", l10n.t("Dim inactive code"), dims, false)}</label></div>`;
+  switchHtml("dims", l10n.t("Dim inactive code"), dims, false)}</label>
+${button("preprocessed", l10n.t("Open Preprocessed Output"), { className: "output" })}</div>`;
 }
 
 /** What the names of a group start with, up to an underscore, when it says anything. */

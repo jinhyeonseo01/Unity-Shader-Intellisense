@@ -8,6 +8,7 @@
   "No pass": "Kein Pass",
   "Pass at the cursor": "Pass am Cursor",
   "Dim inactive code": "Inaktiven Code abblenden",
+  "Open Preprocessed Output": "Präprozessorausgabe öffnen",
   "Show the code that is not compiled with these keywords dimmed. This does not change the analysis.": "Code, der mit diesen Schlüsselwörtern nicht kompiliert wird, abgeblendet anzeigen. Die Analyse ändert sich dadurch nicht.",
   "Pass, chosen": "Pass, ausgewählt",
   "Pass, assumed to include this file": "Pass, bindet diese Datei angenommen ein",

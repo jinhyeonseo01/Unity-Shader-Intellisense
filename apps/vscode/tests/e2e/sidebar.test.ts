@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import { workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import {
-  changePreview, fieldOf, fileOf, lockedOf, openShader, openSidebar, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
+  changePreview, fileOf, lockedOf, openShader, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
 } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
@@ -161,6 +161,12 @@ test("while a script is edited the sidebar keeps the last shader, locked", async
   await setValue("group:_ _RIM", false);
   await pause(200);
   assert.equal(rowOf(await sidebar(), "_RIM")?.value, "On");
+  // Opening the output changes nothing, so it still works: at the line the shader was left at.
+  await press("preprocessed");
+  const output = await waitFor(async () => vscode.window.visibleTextEditors.find(({ document }) => document.uri.scheme === "unity-shader-preprocessed"),
+    (editor) => editor !== undefined, "the preprocessed output is shown");
+  assert.match(output!.document.lineAt(output!.selection.active.line).text, /half4 frag\(\)/);
+  await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
   // The project and its index stay in reach.
   assert.match(shown.shader.html, /data-action="resources"/);
   await waitForSidebar((now) => /Shader index ready/.test(projectOf(now, root())), "the project's index is shown");

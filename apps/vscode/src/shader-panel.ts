@@ -205,9 +205,10 @@ export class ShaderPanel extends FormView {
     }
     const { last } = this.model;
     if (!last) return;
-    const { context, uri } = last;
+    const { context, uri, place } = last;
     const { project: { root: projectRoot }, keywords, selections } = context;
     if (action === "variants") return void commands.executeCommand(SHOW_VARIANT_REPORT, uri);
+    if (action === "preprocessed") return void commands.executeCommand("unityShader.openPreprocessed", place.uri, place.line);
     if (action === "declaration") {
       const declared = keywords.find(({ options }) => options.join(" ") === key)?.declared;
       if (declared?.uri) void window.showTextDocument(Uri.parse(declared.uri), { selection: new Range(declared.line, 0, declared.line, 0) });
