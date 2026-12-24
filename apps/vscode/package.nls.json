@@ -9,6 +9,7 @@
   "unityShader.inactiveCode.enabled.description": "Dim inactive code: the code that is not compiled with the current keywords. The shader view of the sidebar has a switch for it.",
   "unityShader.inactiveCode.opacity.description": "How visible inactive code stays, from 0 (hidden) to 1 (like active code). Inactive code is the `#if` branches the preprocessor skips under the current keywords and the macro arguments an expansion drops. Macro names that a directive tests and the current keywords leave undefined are dimmed the same way.",
   "unityShader.inactiveCode.background.description": "Mark inactive code with the background color `unityShader.inactiveCodeBackground` instead of dimming it.",
+  "unityShader.shaderPanel.secondarySideBar.description": "Show the shader panel in the Secondary Side Bar while its Unity Shader tab is shown there. Otherwise the panel is on the left. When off, it has no tab there and stays on the left.",
   "unityShader.inlayHints.keywords.description": "Show at the end of each `#pragma multi_compile` and `shader_feature` line the keyword that is on now. The hint opens the list of the group's keywords.",
   "unityShader.inlayHints.inactiveBranches.description": "Show at the end of an `#if`, `#elif` or `#else` line whose code is skipped the keywords that turn it on. The hint turns them on in the preview.",
   "unityShader.inlayHints.inactiveBranches.project": "In the project's own files.",

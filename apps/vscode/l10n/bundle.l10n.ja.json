@@ -448,6 +448,8 @@
   "Analysis cache per project": "プロジェクトごとの解析キャッシュ",
   "more keeps more files ready and takes more memory": "大きいほど多くのファイルを保持し、メモリも多く使います",
   "code that is not compiled with these keywords": "今のキーワードではコンパイルされないコード",
+  "Shader panel in the Secondary Side Bar": "シェーダーパネルをセカンダリサイドバーに表示",
+  "while its tab is shown there; otherwise on the left": "そのタブが表示されている間。それ以外は左",
   "Active keywords after #pragma lines": "#pragma 行の後に有効なキーワード",
   "Keyword that turns on a skipped branch": "スキップされた分岐を有効にするキーワード",
   "after #if, #elif and #else": "#if、#elif、#else の後",

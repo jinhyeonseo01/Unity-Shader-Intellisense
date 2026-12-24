@@ -133,7 +133,11 @@ summary { padding: 9px 12px 3px; font-size: 0.92em; font-weight: 600; color: var
 // The tab, the filter and the search are the page's own: they change what is
 // seen, not what is previewed.
 export const PANEL_SCRIPT = `
-const seen = kept.seen ??= { tab: "keywords", show: "all" };
+const seen = { tab: "keywords", show: "all" };
+function see(key, value) {
+  seen[key] = value;
+  vscode.postMessage({ type: "set", key: "seen:" + key, value });
+}
 // Not kept: a search from an earlier window would hide keywords.
 let sought = "";
 function filter() {
@@ -161,6 +165,7 @@ function show() {
   }
 }
 drawn = () => {
+  Object.assign(seen, kept.state);
   const find = root.querySelector("[data-find]");
   if (find) find.value = sought;
   for (const choice of root.querySelectorAll("[data-show]")) choice.checked = choice.value === seen.show;
@@ -169,14 +174,12 @@ drawn = () => {
 };
 root.addEventListener("input", ({ target }) => {
   if ("find" in target.dataset) sought = target.value;
-  else if ("show" in target.dataset) seen.show = target.value;
+  else if ("show" in target.dataset) see("show", target.value);
   else return;
-  keep();
   filter();
 });
 function choose(tab) {
-  seen.tab = tab.id.slice(4);
-  keep();
+  see("tab", tab.id.slice(4));
   show();
   document.scrollingElement.scrollTop = 0;
 }

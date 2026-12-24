@@ -448,6 +448,8 @@
   "Analysis cache per project": "프로젝트마다 쓰는 분석 캐시",
   "more keeps more files ready and takes more memory": "크면 더 많은 파일을 바로 열고 메모리를 더 씁니다",
   "code that is not compiled with these keywords": "지금 키워드로 컴파일되지 않는 코드",
+  "Shader panel in the Secondary Side Bar": "셰이더 패널을 보조 사이드바에 표시",
+  "while its tab is shown there; otherwise on the left": "그곳에 탭이 보이는 동안. 그 밖에는 왼쪽",
   "Active keywords after #pragma lines": "#pragma 줄 끝에 켜진 키워드",
   "Keyword that turns on a skipped branch": "건너뛴 갈래를 켜는 키워드",
   "after #if, #elif and #else": "#if, #elif, #else 줄 끝",

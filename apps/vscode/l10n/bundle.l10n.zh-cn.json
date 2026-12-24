@@ -448,6 +448,8 @@
   "Analysis cache per project": "每个项目的分析缓存",
   "more keeps more files ready and takes more memory": "越大则可保留越多文件,占用内存也越多",
   "code that is not compiled with these keywords": "使用当前关键字时不编译的代码",
+  "Shader panel in the Secondary Side Bar": "在辅助侧边栏显示着色器面板",
+  "while its tab is shown there; otherwise on the left": "当其选项卡在那里显示时；否则在左侧",
   "Active keywords after #pragma lines": "在 #pragma 行后显示启用的关键字",
   "Keyword that turns on a skipped branch": "启用被跳过分支的关键字",
   "after #if, #elif and #else": "在 #if、#elif 和 #else 之后",

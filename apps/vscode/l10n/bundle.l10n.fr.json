@@ -448,6 +448,8 @@
   "Analysis cache per project": "Cache d'analyse par projet",
   "more keeps more files ready and takes more memory": "plus il est grand, plus de fichiers restent prêts et plus la mémoire est utilisée",
   "code that is not compiled with these keywords": "code non compilé avec ces mots-clés",
+  "Shader panel in the Secondary Side Bar": "Panneau du shader dans la barre latérale secondaire",
+  "while its tab is shown there; otherwise on the left": "tant que son onglet y est visible, sinon à gauche",
   "Active keywords after #pragma lines": "Mots-clés actifs après les lignes #pragma",
   "Keyword that turns on a skipped branch": "Mot-clé qui active une branche ignorée",
   "after #if, #elif and #else": "après #if, #elif et #else",

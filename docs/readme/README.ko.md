@@ -37,13 +37,13 @@ VS Code에서 **파일 > 폴더 열기**로 `Assets/`와 `Packages/`가 있는 �
 
 ## 요구 사항
 
-- VS Code 1.91 이상
+- VS Code 1.106 이상
 - Unity 6000.7 이상. Unity 패키지도 같습니다. 더 오래된 프로젝트도 열리지만 Unity 6000.7로 분석합니다
 
 ## 기능
 
 > [!TIP]
-> 아래 그림은 **셰이더** 패널을 오른쪽에 둔 모습입니다. 사이드바에서 패널 제목을 끌어 보조 사이드바(`Ctrl+Alt+B`)에 놓으면 코드 바로 옆에 계속 둘 수 있습니다.
+> 아래 그림은 **셰이더** 패널을 오른쪽에 둔 모습입니다. 보조 사이드바(`Ctrl+Alt+B`)를 열고 **Unity Shader** 탭을 고르면 패널이 그곳에 보입니다. 보조 사이드바를 닫으면 왼쪽으로 돌아옵니다.
 
 ### 자동 완성
 
@@ -248,6 +248,10 @@ Unity 에디터 설치 폴더. **기본값: 자동으로 찾음**
 ### `unityShader.inactiveCode.background`
 
 흐리게 하는 대신 배경색으로 표시. **기본값: `false`**
+
+### `unityShader.shaderPanel.secondarySideBar`
+
+보조 사이드바에 탭이 보이는 동안 셰이더 패널을 그곳에 표시. **기본값: `true`**
 
 ### `unityShader.inlayHints.keywords`
 

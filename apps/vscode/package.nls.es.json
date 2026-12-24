@@ -9,6 +9,7 @@
   "unityShader.inactiveCode.enabled.description": "Atenúa el código inactivo: el que no se compila con las palabras clave actuales. La vista del shader en la barra lateral tiene un interruptor para esto.",
   "unityShader.inactiveCode.opacity.description": "Cuánto se ve el código inactivo, de 0 (oculto) a 1 (como el código activo). El código inactivo son las ramas `#if` que el preprocesador omite con las palabras clave actuales y los argumentos de macro que una expansión descarta. Los nombres de macro que una directiva comprueba y que las palabras clave actuales dejan sin definir se atenúan igual.",
   "unityShader.inactiveCode.background.description": "Marcar el código inactivo con el color de fondo `unityShader.inactiveCodeBackground` en lugar de atenuarlo.",
+  "unityShader.shaderPanel.secondarySideBar.description": "Mostrar el panel del shader en la barra lateral secundaria mientras se ve allí su pestaña Unity Shader. Si no, el panel está a la izquierda. Si se desactiva, no tiene pestaña allí y se queda a la izquierda.",
   "unityShader.inlayHints.keywords.description": "Mostrar al final de cada línea `#pragma multi_compile` y `shader_feature` la palabra clave que está activada ahora. La indicación abre la lista de palabras clave del grupo.",
   "unityShader.inlayHints.inactiveBranches.description": "Mostrar al final de una línea `#if`, `#elif` o `#else` cuyo código se omite las palabras clave que lo activan. La indicación las activa en la vista previa.",
   "unityShader.inlayHints.inactiveBranches.project": "En los archivos propios del proyecto.",

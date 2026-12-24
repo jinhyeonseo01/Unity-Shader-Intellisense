@@ -223,6 +223,7 @@ export class Dashboard implements Disposable {
     const sizes = [...new Set([...CACHE_LIMITS, ...(typeof cache.value === "number" ? [cache.value] : [])])].sort((a, b) => a - b);
     return [
       setting("inactiveCode.enabled", l10n.t("Dim inactive code"), l10n.t("code that is not compiled with these keywords")),
+      setting("shaderPanel.secondarySideBar", l10n.t("Shader panel in the Secondary Side Bar"), l10n.t("while its tab is shown there; otherwise on the left")),
       setting("inlayHints.keywords", l10n.t("Active keywords after #pragma lines"), "multi_compile, shader_feature"),
       setting("inlayHints.inactiveBranches", l10n.t("Keyword that turns on a skipped branch"), l10n.t("after #if, #elif and #else"),
         [["project", l10n.t("Project files")], ["all", l10n.t("All files")], ["off", l10n.t("Off")]]),
@@ -246,7 +247,7 @@ export class Dashboard implements Disposable {
         await this.parts.user.update(START_CLOSED, !this.parts.user.get(START_CLOSED, false));
         return this.draw();
       case "walkthrough": return void commands.executeCommand("workbench.action.openWalkthrough", WALKTHROUGH);
-      case "sidebar": return void commands.executeCommand("unityShader.shader.focus");
+      case "sidebar": return void commands.executeCommand("unityShader.showShaderPanel");
       case "newShader": return void commands.executeCommand(NEW_SHADER);
       case "openFolder": return void commands.executeCommand("workbench.action.files.openFolder");
       case "setting": return void commands.executeCommand("workbench.action.openSettings", key);

@@ -9,6 +9,7 @@
   "unityShader.inactiveCode.enabled.description": "비활성 코드, 곧 지금 키워드로 컴파일되지 않는 코드를 흐리게 표시합니다. 사이드바의 셰이더 뷰에 있는 스위치로도 바꿀 수 있습니다.",
   "unityShader.inactiveCode.opacity.description": "비활성 코드가 보이는 정도입니다. 0은 숨김, 1은 활성 코드와 같습니다. 비활성 코드는 지금 키워드에서 전처리기가 건너뛰는 `#if` 갈래와 매크로 전개가 버리는 인자입니다. 지시문이 검사하는데 지금 키워드로는 정의되지 않은 매크로 이름도 같은 모양으로 흐리게 그립니다.",
   "unityShader.inactiveCode.background.description": "비활성 코드를 흐리게 하지 않고 배경색 `unityShader.inactiveCodeBackground`로 표시합니다.",
+  "unityShader.shaderPanel.secondarySideBar.description": "보조 사이드바에 Unity Shader 탭이 보이는 동안 셰이더 패널을 그곳에 표시합니다. 그 밖에는 왼쪽에 표시합니다. 끄면 그 탭이 없어지고 패널은 늘 왼쪽에 있습니다.",
   "unityShader.inlayHints.keywords.description": "`#pragma multi_compile`과 `shader_feature` 줄 끝에 지금 켜진 키워드를 보입니다. 힌트를 누르면 그 그룹의 키워드 목록이 열립니다.",
   "unityShader.inlayHints.inactiveBranches.description": "코드를 건너뛰는 `#if`, `#elif`, `#else` 줄 끝에 그 코드를 켜는 키워드를 보입니다. 힌트를 누르면 미리보기에서 켭니다.",
   "unityShader.inlayHints.inactiveBranches.project": "프로젝트 자체의 파일에서만.",

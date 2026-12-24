@@ -9,6 +9,7 @@
   "unityShader.inactiveCode.enabled.description": "現在のキーワードではコンパイルされない、非アクティブなコードを薄く表示します。サイドバーのシェーダービューにあるスイッチでも切り替えられます。",
   "unityShader.inactiveCode.opacity.description": "非アクティブなコードの見え方。0 で非表示、1 でアクティブなコードと同じになります。非アクティブなコードとは、現在のキーワードでプリプロセッサーがスキップする `#if` の分岐と、マクロ展開で捨てられる引数です。ディレクティブが判定し、現在のキーワードでは未定義のマクロ名も同じように薄く表示します。",
   "unityShader.inactiveCode.background.description": "非アクティブなコードを薄く表示する代わりに、背景色 `unityShader.inactiveCodeBackground` で示します。",
+  "unityShader.shaderPanel.secondarySideBar.description": "セカンダリサイドバーに Unity Shader タブが表示されている間は、シェーダーパネルをそこに表示します。それ以外のときは左に表示します。オフにするとそのタブはなくなり、パネルは常に左にあります。",
   "unityShader.inlayHints.keywords.description": "`#pragma multi_compile` と `shader_feature` の各行の末尾に、現在オンのキーワードを表示します。ヒントからグループのキーワード一覧を開けます。",
   "unityShader.inlayHints.inactiveBranches.description": "コードがスキップされる `#if`、`#elif`、`#else` の行の末尾に、それをオンにするキーワードを表示します。ヒントからプレビューでオンにできます。",
   "unityShader.inlayHints.inactiveBranches.project": "プロジェクト自身のファイルのみ。",

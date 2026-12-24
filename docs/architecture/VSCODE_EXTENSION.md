@@ -65,6 +65,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.inlayHints.keywords`: `#pragma` 줄 끝의 키워드 값 힌트. 기본값은 `true`다. 확장이 읽는다(§4.8).
   - `unityShader.inlayHints.inactiveBranches`: 건너뛴 갈래를 켜는 키워드 힌트. `project`(기본, Unity가 관리하는 파일은 뺌), `all`, `off`다. 확장이 읽는다(§4.8).
   - `unityShader.inlayHints.endif`(기본 `true`), `unityShader.inlayHints.macroTypes`(기본 `false`): `#endif`가 닫는 조건과 매크로 타입의 실제 타입 힌트. 서버가 읽는다(§4.2).
+  - `unityShader.shaderPanel.secondarySideBar`: 셰이더 뷰를 보조 사이드바에도 둘지. 기본값은 `true`다. 매니페스트의 표시 조건이 읽는다(§4.7).
   - `unityShader.inactiveCode.enabled`: 비활성 코드를 흐리게 그릴지. 기본값은 `true`다. 사이드바의 스위치와 명령이 이 값을 바꾼다(§4.4).
   - `unityShader.inactiveCode.opacity`, `unityShader.inactiveCode.background`: 비활성 코드의 모양(§4.4). 확장이 읽는다.
 - 테마 색 `unityShader.inactiveCodeBackground`를 정의한다(§4.4).
@@ -470,6 +471,12 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 활동 표시줄의 "Unity Shader"에 뷰가 넷 있다. 트리 뷰 "대시보드"와 "파일"(`files-view.ts`), 웹뷰 "셰이더"(`shader-panel.ts`), 접힌 채 시작하는 트리 뷰 "include 계층"(`includes-view.ts`, §4.12)이다. 맨 위의 트리 뷰 "대시보드"(`dashboard-view.ts`)는 펼친 채 시작하고, 대시보드(§4.11)와 그 그래프·심볼·설정 페이지, 새 셰이더를 여는 줄이 있다. VS Code는 펼친 뷰의 본문을 120픽셀 이상으로 잡는데, 다섯 줄이 그 높이를 채운다. 컨테이너의 제목 줄에 단추를 두는 메뉴(`viewContainer/title`)는 제안 단계의 API라서 공개하는 확장이 쓸 수 없다. 셰이더 뷰의 제목 줄에도 대시보드를 여는 단추가 있다. 셰이더 뷰의 HTML과 스타일, 페이지 스크립트는 `shader-panel-html.ts`에, 대시보드와 함께 쓰는 컨트롤은 `controls.ts`에, 문제 수와 "다른 문제" 줄은 `shader-status.ts`에 있다. 색은 모두 테마 변수다.
 
+- **셰이더 뷰의 자리**: 왼쪽(`unityShader.shader`)과 보조 사이드바(`unityShader.shaderSide`, 컨테이너 `unityShaderSide`)에 하나씩 있고 한쪽만 보인다. VS Code에는 뷰 하나를 저절로 옮기는 기능이 없어서 둘로 두었다.
+  - 어디에 보일지는 코드가 아니라 매니페스트의 `when`이 정한다. 보조 사이드바에 보이는 탭(`activeAuxiliary`)이 우리 것이면 왼쪽을 숨긴다. 보조 사이드바를 닫거나 다른 탭으로 바꾸면 왼쪽으로 돌아온다. 보조 사이드바가 열린 것만으로 왼쪽을 숨기지 않는 까닭은, 그곳에 채팅을 띄운 사람에게 패널이 어디에도 없게 되기 때문이다.
+  - 설정 `unityShader.shaderPanel.secondarySideBar`를 끄면 보조 사이드바의 탭이 없어지고 늘 왼쪽에 있다.
+  - 두 뷰를 `ShaderPanel` 하나가 그린다(`form-view.ts`). 고른 탭과 키워드 필터는 작업 공간 저장소에 두어 자리가 바뀌어도 이어진다.
+  - `when`으로 숨긴 뷰의 `focus` 명령은 아무 일도 하지 않는다. 그래서 상태 표시줄과 대시보드는 보이는 쪽을 여는 `unityShader.showShaderPanel`을 쓴다.
+  - 사용자가 VS Code의 뷰 옮기기로 왼쪽 뷰를 옮겨 두었으면 그 자리에 남고, 보조 사이드바에 우리 탭이 보이는 동안만 숨는다.
 - 문맥 모델(`shader-context.ts`)이 활성 셰이더의 `unityShader/context`, 프로젝트 목록, 색인 상태를 한 번씩만 받아 들고 상태 항목과 뷰가 그것을 그린다. 셰이더가 아닌 파일로 옮기면 마지막 셰이더를 남기되 값을 바꾸는 컨트롤을 끈다(잠금). 서버가 멈추면 모두 비운다.
 - **파일**: 색인이 읽는 셰이더 파일과 그것이 든 폴더만 보인다. 프로젝트가 여럿이면 프로젝트가 최상위다.
   - 최상위는 `Assets`, `Packages`(embedded와 local), `PackageCache`(Unity가 관리하는 패키지, 읽기 전용), `CGIncludes`(에디터 내장 헤더, 읽기 전용)이고, 셰이더 파일이 없는 것은 뺀다. 패키지 이름 옆에 `package.json`의 버전을 적고, 프로젝트 밖의 local 패키지와 에디터의 사본을 읽는 패키지는 그렇다고 적는다. lock에 없는 PackageCache 폴더는 나오지 않는다.
@@ -605,7 +612,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 소개 그림은 `pnpm shots:vscode`(`scripts/capture-images.mjs`)가 영어 화면으로 찍는다. 묶은 VSIX를 설치한 VS Code에서 오라클의 Unity 프로젝트와 `scripts/images/project`의 셰이더를 열고, 장면은 `scripts/images/scenes.ts`가 만든다. 아이콘과 배너는 `scripts/images/*.html`을 그린 것이다.
 - 단위 시험은 `libs/language-server/tests/`에 있고 `pnpm test:server`로 돌린다. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다. 진단 시험 하나는 저장소의 `Packages/`에 있는 URP를 읽는다. 렌더링 환경 시험은 `tests/fixtures/urp-settings`와 Unity가 읽은 값을 쓴다(§2.4).
 - e2e 시험은 `apps/vscode/tests/e2e/`에 있다. `run.mjs`에 파일 이름을 주면 그 파일의 시험만, 필요한 창에서만 돌린다.
-  - VSIX를 VS Code 1.91의 새 프로필에 설치한다. 모든 창에 셰이더 확장자를 `UnityShader`로 등록하는 확장을 함께 둔다. Microsoft의 Unity 확장과 같은 등록이다.
+  - VSIX를 VS Code 1.106(최소 지원 버전)의 새 프로필에 설치한다. 모든 창에 셰이더 확장자를 `UnityShader`로 등록하는 확장을 함께 둔다. Microsoft의 Unity 확장과 같은 등록이다.
   - `fixtures/basic`의 복사본을 연다. 시험이 파일을 고칠 수 있기 때문이다. 언어 기능 시험은 Pass 둘이 include하는 `Features.shader`와 `Features.hlsl`을 쓴다.
   - 확인하는 것:
     - 문서 동기화, 프로젝트 찾기, lock이 바뀌면 다시 읽기, `unityShader.editorPath`를 바꾸면 그 에디터 폴더 쓰기

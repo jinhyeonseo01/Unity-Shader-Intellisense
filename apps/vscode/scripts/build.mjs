@@ -15,9 +15,9 @@ const common = {
   bundle: true,
   platform: "node",
   format: "cjs",
-  // VS Code 1.91, the oldest the extension supports (engines.vscode), runs
-  // extensions and their servers on Node 20.
-  target: "node20",
+  // VS Code 1.106, the oldest the extension supports (engines.vscode), runs
+  // extensions and their servers on Node 22, and pages on Chromium 138.
+  target: "node22",
   logLevel: "warning",
 };
 
@@ -41,7 +41,7 @@ await Promise.all([
 // The include graph's page. Its layout runs in a worker, which a page of VS
 // Code can only start from text it holds: the worker is bundled into the page.
 async function buildGraph() {
-  const page = { ...common, platform: "browser", format: "iife", target: "chrome122", minify: true };
+  const page = { ...common, platform: "browser", format: "iife", target: "chrome138", minify: true };
   const { outputFiles } = await esbuild.build({
     ...page, stdin: { contents: 'import "@clerin/shader-include-graph/structure-layout.worker";', resolveDir: appDir }, write: false,
   });

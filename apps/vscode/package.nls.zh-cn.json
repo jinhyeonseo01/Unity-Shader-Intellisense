@@ -9,6 +9,7 @@
   "unityShader.inactiveCode.enabled.description": "将未激活代码（在当前关键字下不编译的代码）变暗显示。侧边栏的着色器视图中也有此开关。",
   "unityShader.inactiveCode.opacity.description": "未激活代码的可见程度，0 为隐藏，1 与活动代码相同。未激活代码是指在当前关键字下预处理器跳过的 `#if` 分支，以及宏展开丢弃的参数。指令检查且当前关键字下未定义的宏名称也会以同样方式变暗。",
   "unityShader.inactiveCode.background.description": "用背景色 `unityShader.inactiveCodeBackground` 标记未激活代码，而不是将其变暗。",
+  "unityShader.shaderPanel.secondarySideBar.description": "当辅助侧边栏中显示 Unity Shader 选项卡时，在那里显示着色器面板；否则面板在左侧。关闭后，那里没有该选项卡，面板始终在左侧。",
   "unityShader.inlayHints.keywords.description": "在每个 `#pragma multi_compile` 和 `shader_feature` 行的末尾显示当前开启的关键字。通过提示可打开该组的关键字列表。",
   "unityShader.inlayHints.inactiveBranches.description": "在代码被跳过的 `#if`、`#elif` 或 `#else` 行的末尾显示能开启它的关键字。通过提示可在预览中开启。",
   "unityShader.inlayHints.inactiveBranches.project": "仅在项目自身的文件中。",

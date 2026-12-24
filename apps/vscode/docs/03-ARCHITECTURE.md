@@ -137,6 +137,7 @@ interface LanguageService {
 | `unityShader.inactiveCode.enabled` | `true` | 비활성 코드를 흐리게 표시. 사이드바 머리의 스위치가 바꾼다 |
 | `unityShader.inactiveCode.opacity` | `0.5` | 비활성 코드 흐림 정도(사이트의 약하게·보통·강하게에 대응) |
 | `unityShader.inactiveCode.background` | `false` | 흐리게 대신 배경색. 색은 테마 색 `unityShader.inactiveCodeBackground`(08 §10) |
+| `unityShader.shaderPanel.secondarySideBar` | `true` | 셰이더 뷰를 보조 사이드바의 탭에도 둔다. 그 탭이 보이는 동안 왼쪽의 것은 숨는다 |
 | `unityShader.inlayHints.keywords` | `true` | `#pragma` 줄 끝에 그 그룹의 지금 키워드 값(08 §9) |
 | `unityShader.inlayHints.inactiveBranches` | `project` | 꺼진 갈래 줄 끝에 켜는 키워드: `project`(프로젝트 파일만), `all`, `off`(08 §9) |
 | `unityShader.inlayHints.endif` | `true` | `#endif` 뒤에 그것이 닫는 `#if` 조건(08 §6) |

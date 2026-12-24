@@ -12,7 +12,7 @@
     "directory": "apps/vscode"
   },
   "engines": {
-    "vscode": "^1.91.0"
+    "vscode": "^1.106.0"
   },
   "homepage": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense#readme",
   "bugs": {
@@ -176,6 +176,11 @@
           "default": false,
           "markdownDescription": "%unityShader.inactiveCode.background.description%"
         },
+        "unityShader.shaderPanel.secondarySideBar": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%unityShader.shaderPanel.secondarySideBar.description%"
+        },
         "unityShader.inlayHints.keywords": {
           "type": "boolean",
           "default": true,
@@ -300,7 +305,7 @@
             "title": "%unityShader.walkthrough.keywords.title%",
             "description": "%unityShader.walkthrough.keywords.description%",
             "media": { "svg": "media/walkthrough-keywords.svg", "altText": "%unityShader.walkthrough.keywords.title%" },
-            "completionEvents": ["onCommand:unityShader.pickKeyword", "onView:unityShader.shader"]
+            "completionEvents": ["onCommand:unityShader.pickKeyword", "onView:unityShader.shader", "onView:unityShader.shaderSide"]
           },
           {
             "id": "explore",
@@ -509,6 +514,13 @@
           "title": "Unity Shader",
           "icon": "media/view-container.svg"
         }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "unityShaderSide",
+          "title": "Unity Shader",
+          "icon": "media/view-container.svg"
+        }
       ]
     },
     "views": {
@@ -537,7 +549,17 @@
           "name": "%unityShader.views.shader%",
           "contextualTitle": "Unity Shader",
           "type": "webview",
-          "initialSize": 27
+          "initialSize": 27,
+          "when": "!config.unityShader.shaderPanel.secondarySideBar || activeAuxiliary != workbench.view.extension.unityShaderSide"
+        }
+      ],
+      "unityShaderSide": [
+        {
+          "id": "unityShader.shaderSide",
+          "name": "%unityShader.views.shader%",
+          "contextualTitle": "Unity Shader",
+          "type": "webview",
+          "when": "config.unityShader.shaderPanel.secondarySideBar"
         }
       ]
     },
@@ -685,17 +707,17 @@
         },
         {
           "command": "unityShader.openDashboard",
-          "when": "view == unityShader.shader",
+          "when": "view =~ /^unityShader\\.shader(Side)?$/",
           "group": "navigation@0"
         },
         {
           "command": "unityShader.savePreset",
-          "when": "view == unityShader.shader",
+          "when": "view =~ /^unityShader\\.shader(Side)?$/",
           "group": "navigation@1"
         },
         {
           "command": "unityShader.resetPreview",
-          "when": "view == unityShader.shader",
+          "when": "view =~ /^unityShader\\.shader(Side)?$/",
           "group": "navigation@2"
         }
       ]
@@ -728,7 +750,7 @@
     "@clerin/shader-include-graph": "workspace:*",
     "@clerin/shader-language-server": "workspace:*",
     "@types/node": "^22.19.11",
-    "@types/vscode": "1.91.0",
+    "@types/vscode": "1.106.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.27.3",

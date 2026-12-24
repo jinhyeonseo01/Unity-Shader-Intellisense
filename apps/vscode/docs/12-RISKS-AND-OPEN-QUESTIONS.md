@@ -19,7 +19,7 @@
 | D11 | 검사용 CI를 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다. GitHub Actions는 확장 태그에서 VSIX를 만들어 GitHub Release와 VS Code Marketplace에 올리는 데만 쓰고, Open VSX에는 그 VSIX를 직접 올린다 | 2026-12-15, 릴리스 자동화 2026-12-23 | 13 §5, §6.2 |
 | D12 | 라이브러리 패키지는 `libs/`에 둔다(`packages/` 아님: 대소문자를 가리지 않는 Windows·macOS에서 Unity의 `Packages/`와 같은 폴더다). 패키지 이름은 `@clerin/shader-*` | 2026-12-16 | 13 §3, 03 §6 |
 | D13 | 1단계 의존성: `vscode-languageserver` 11, `vscode-languageserver-textdocument`, `vscode-languageclient` 12, esbuild 0.27(사이트와 같은 줄), `@vscode/test-electron`, `@vscode/vsce`, `@types/vscode`. mocha는 쓰지 않는다(e2e 실행기는 작게 직접). `ovsx`는 첫 게시 때 | 2026-12-16 | 03 §6 |
-| D14 | 최소 VS Code는 1.91(`vscode-languageclient` 12가 요구하는 버전). `engines.vscode`, `@types/vscode`, e2e 시험의 VS Code 버전을 함께 올린다 | 2026-12-16 | `apps/vscode/AGENTS.md` |
+| D14 | 최소 VS Code는 1.106(확장이 보조 사이드바에 뷰를 둘 수 있는 첫 버전. 2026-12-24에 1.91에서 올림). `engines.vscode`, `@types/vscode`, e2e 시험의 VS Code 버전을 함께 올린다 | 2026-12-16 | `apps/vscode/AGENTS.md` |
 | D15 | 언어 ID는 VS Code 내장 `hlsl`과 `shaderlab`을 쓴다. 문법은 카탈로그에서 만들어 같은 scopeName으로 제공한다. `.raytrace`와 `.urtshader`도 `hlsl`로 열리며 서버는 2h부터 해당 Unity 임포트 방식으로 분석한다 | 2026-12-20 | 03 §7 |
 | D16 | VS Code e2e 시험은 `pnpm verify`에 들어간다(`verify:vscode`). 묶은 VSIX를 새 프로필에 설치하고, 지원하는 가장 오래된 VS Code에서 돈다 | 2026-12-16 | 13 §5 |
 | D17 | 편집기 동작: F12는 지금 프로필의 정의 하나, "선언으로 이동"은 꺼진 갈래까지 전부. `#pragma` 줄의 키워드 값은 CodeLens가 아니라 인레이 힌트. 비활성 흐리게는 전용 알림 + 데코레이션이고, 알림을 모르는 클라이언트에는 `Unnecessary` 진단. 패키지 파일은 실제 파일로 열고 `files.readonlyInclude`로 읽기 전용 | 2026-12-16 | 08 §7~§10, 04 §4 |

@@ -34,7 +34,7 @@ export class StatusItems implements Disposable {
     this.model = model;
     this.project = languages.createLanguageStatusItem("unityShader.project", selector);
     this.context.name = l10n.t("Unity Shader Context");
-    this.context.command = "unityShader.shader.focus";
+    this.context.command = "unityShader.showShaderPanel";
     this.index.name = l10n.t("Unity Shader Index");
     this.index.command = { title: "", command: "unityShader.openDashboard", arguments: ["home", "index"] };
     this.project.name = l10n.t("Unity Project");

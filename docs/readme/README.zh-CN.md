@@ -37,13 +37,13 @@ VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/j
 
 ## 系统要求
 
-- VS Code 1.91 及以上
+- VS Code 1.106 及以上
 - Unity 6000.7 及以上，Unity 包也一样。更早的项目也能打开，但会按 Unity 6000.7 分析
 
 ## 功能
 
 > [!TIP]
-> 下面的图片把**着色器**面板放在了右侧。把侧边栏中该面板的标题拖到辅助侧边栏（`Ctrl+Alt+B`），它就会一直在代码旁边。
+> 下面的图片把**着色器**面板放在了右侧。打开辅助侧边栏（`Ctrl+Alt+B`）并选择 **Unity Shader** 选项卡，面板就会显示在那里；关闭后，面板会回到左侧。
 
 ### 自动补全
 
@@ -248,6 +248,10 @@ Unity 编辑器的安装文件夹。**默认值：自动查找**
 ### `unityShader.inactiveCode.background`
 
 改用背景色标记未激活代码。**默认值：`false`**
+
+### `unityShader.shaderPanel.secondarySideBar`
+
+辅助侧边栏中显示其选项卡时，在那里显示着色器面板。**默认值：`true`**
 
 ### `unityShader.inlayHints.keywords`
 

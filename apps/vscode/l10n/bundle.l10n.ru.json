@@ -448,6 +448,8 @@
   "Analysis cache per project": "Кэш анализа на проект",
   "more keeps more files ready and takes more memory": "чем больше, тем больше файлов наготове и больше расход памяти",
   "code that is not compiled with these keywords": "код, который не компилируется с этими ключевыми словами",
+  "Shader panel in the Secondary Side Bar": "Панель шейдера на дополнительной боковой панели",
+  "while its tab is shown there; otherwise on the left": "пока там видна её вкладка, иначе слева",
   "Active keywords after #pragma lines": "Активные ключевые слова после строк #pragma",
   "Keyword that turns on a skipped branch": "Ключевое слово, включающее пропущенную ветвь",
   "after #if, #elif and #else": "после #if, #elif и #else",

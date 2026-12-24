@@ -448,6 +448,8 @@
   "Analysis cache per project": "每個專案的分析快取",
   "more keeps more files ready and takes more memory": "越大則可保留越多檔案,占用記憶體也越多",
   "code that is not compiled with these keywords": "使用目前關鍵字時不編譯的程式碼",
+  "Shader panel in the Secondary Side Bar": "在次要側邊欄顯示著色器面板",
+  "while its tab is shown there; otherwise on the left": "當其索引標籤在該處顯示時；否則在左側",
   "Active keywords after #pragma lines": "在 #pragma 行後顯示啟用的關鍵字",
   "Keyword that turns on a skipped branch": "啟用被略過分支的關鍵字",
   "after #if, #elif and #else": "在 #if、#elif 和 #else 之後",

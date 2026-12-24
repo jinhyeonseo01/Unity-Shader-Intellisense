@@ -61,7 +61,7 @@ test("the first shader opened from Unity shows the sidebar and the dashboard beh
     // VS Code gets the file after Unity told of it: until then another one is in front.
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(other));
     await vscode.commands.executeCommand("workbench.view.explorer");
-    await waitFor(sidebar, ({ shader }) => !shader.visible, "the sidebar shows something else");
+    await waitFor(sidebar, ({ shader }) => shader.place === null, "the sidebar shows something else");
     await tell("opened", { ...SESSION, asset: SHADER_ID });
     await new Promise((resolve) => setTimeout(resolve, 500));
     assert.equal(dashboards().length, 0);
@@ -69,7 +69,7 @@ test("the first shader opened from Unity shows the sidebar and the dashboard beh
     const document = await vscode.workspace.openTextDocument(projectFile(...SHADER_ID.split("/")));
     await vscode.window.showTextDocument(document, { selection: new vscode.Range(4, 0, 4, 0) });
     await waitFor(async () => dashboards().length, (count) => count === 1, "the dashboard has a tab");
-    await waitFor(sidebar, ({ shader }) => shader.visible, "the sidebar shows the shader");
+    await waitFor(sidebar, ({ shader }) => shader.place !== null, "the sidebar shows the shader");
     await waitFor(async () => inFront(), (input) => input instanceof vscode.TabInputText && input.uri.toString() === document.uri.toString(), "the shader is in front");
     assert.equal(vscode.window.activeTextEditor?.selection.active.line, 4);
     assert.equal(dashboards()[0].isActive, false);
