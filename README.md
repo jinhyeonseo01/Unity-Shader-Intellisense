@@ -380,7 +380,7 @@ pnpm verify         # all checks
 pnpm shots:vscode   # take the images of this README again (needs a packed extension and pnpm preview --port 4323)
 ```
 
-Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.2.vsix`.
+Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.3.vsix`.
 
 | Path | What it is |
 |---|---|
