@@ -7,7 +7,7 @@ import {
   type HighlightMacroPresetId,
   type PersistedHighlightMacroSettings,
 } from "../highlight-macro-controls";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 
 export function normalizeHighlightMacroSet(values: Iterable<unknown> | null | undefined): Set<string> {
   return new Set<string>(normalizeMacroTokenList(values));

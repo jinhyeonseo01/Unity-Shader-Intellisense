@@ -1,6 +1,7 @@
 import { outlineOf } from "./index-v6-bridge";
 import { applyDiagnosticMarkers } from "./file-view-controller";
-import { buildFileStatusMessage } from "../viewer/loading-status";
+import { fileStatusText } from "./file-status";
+import { normalizeNavEntry } from "./navigation-entry";
 import { renderOutlinePanel } from "../ui/outline-panel";
 import {
   normalizeTabCursor,
@@ -12,10 +13,7 @@ import {
   updateVirtualFileSource,
 } from "../state/virtual-workspace-state";
 import { traceRuntime } from "../runtime-trace";
-import {
-  type RuntimeState,
-  type ViewerNavigationEntry,
-} from "./runtime-state";
+import type { RuntimeState, ViewerNavigationEntry } from "./runtime-state-types";
 import type { ModelLifecycleController } from "./model-lifecycle-controller";
 import {
   getLiveModelForFile,
@@ -23,12 +21,7 @@ import {
   getTrackedModelFileIds,
   getTrackedModelVersion,
 } from "./model-registry";
-
-type TextFn = (
-  state: RuntimeState,
-  key: string,
-  params?: Record<string, string | number>,
-) => string;
+import type { TextFn } from "./controller-types";
 
 export type EditorDocumentControllerDeps = {
   text: TextFn;
@@ -54,7 +47,7 @@ export type EditorDocumentControllerDeps = {
 
 export type EditorDocumentController = {
   flushPendingDocumentUpdate: (fileId: string) => Promise<void>;
-  handleLiveModelContentChanged: (fileId: string, version: number) => void;
+  handleLiveModelContentChanged: (fileId: string) => void;
   applyDiagnosticsForFile: (fileId: string) => void;
   applyAllKnownDiagnostics: () => void;
   refreshSemanticTokensForActiveModel: () => void;
@@ -66,29 +59,6 @@ export type EditorDocumentController = {
   navigateHistory: (direction: "back" | "forward") => Promise<void>;
   updateNavigationButtons: () => void;
 };
-
-function setFileStatus(
-  state: RuntimeState,
-  deps: EditorDocumentControllerDeps,
-  fileId: string,
-  lineCount: number,
-): void {
-  deps.setStatus(
-    state,
-    buildFileStatusMessage(fileId, lineCount, {
-      projectSymbolsReady: state.projectSymbolsReady,
-      projectSymbolsFailed: state.projectSymbolsFailed,
-    }, state.locale),
-  );
-}
-
-function normalizeNavEntry(fileId: string, line: number, col: number): ViewerNavigationEntry {
-  return {
-    fileId,
-    line: Math.max(1, Math.floor(Number(line || 1))),
-    col: Math.max(1, Math.floor(Number(col || 1))),
-  };
-}
 
 function isSameNavEntry(a: ViewerNavigationEntry | null, b: ViewerNavigationEntry | null): boolean {
   if (!a || !b) return false;
@@ -186,7 +156,7 @@ export function createEditorDocumentController(
     state.updateTimers.set(fileId, timer);
   }
 
-  function handleLiveModelContentChanged(fileId: string, version: number): void {
+  function handleLiveModelContentChanged(fileId: string): void {
     state.fileViewByFileId.delete(fileId);
     if (isVirtualFileId(fileId)) {
       const model = getLiveModelForFile(state, fileId);
@@ -435,32 +405,9 @@ export function createEditorDocumentController(
           endColumn: model.getLineMaxColumn(embedLineRange.endLine),
         }
       : null;
-    if (embedRangeSelection && typeof state.editor.revealRangeInCenter === "function") {
-      state.editor.revealRangeInCenter(embedRangeSelection);
-    } else if (embedLineRange && typeof state.editor.revealLinesInCenter === "function") {
-      state.editor.revealLinesInCenter(embedLineRange.startLine, embedLineRange.endLine);
-    } else {
-      state.editor.revealPositionInCenter(target);
-    }
-    state.editor.setPosition(target);
-    state.editor.setSelection(embedRangeSelection || {
-      startLineNumber: target.lineNumber,
-      startColumn: target.column,
-      endLineNumber: target.lineNumber,
-      endColumn: target.column,
-    });
-    state.editor.focus();
-
-    window.requestAnimationFrame(() => {
-      const currentModel = state.editor.getModel();
-      if (!currentModel || currentModel !== model) return;
-      if (embedRangeSelection && typeof state.editor.revealRangeInCenter === "function") {
-        state.editor.revealRangeInCenter(embedRangeSelection);
-      } else if (embedLineRange && typeof state.editor.revealLinesInCenter === "function") {
-        state.editor.revealLinesInCenter(embedLineRange.startLine, embedLineRange.endLine);
-      } else {
-        state.editor.revealPositionInCenter(target);
-      }
+    const showTarget = (): void => {
+      if (embedRangeSelection) state.editor.revealRangeInCenter(embedRangeSelection);
+      else state.editor.revealPositionInCenter(target);
       state.editor.setPosition(target);
       state.editor.setSelection(embedRangeSelection || {
         startLineNumber: target.lineNumber,
@@ -468,6 +415,12 @@ export function createEditorDocumentController(
         endLineNumber: target.lineNumber,
         endColumn: target.column,
       });
+    };
+    showTarget();
+    state.editor.focus();
+
+    window.requestAnimationFrame(() => {
+      if (state.editor.getModel() === model) showTarget();
     });
 
     return { line: target.lineNumber, col: target.column };
@@ -505,7 +458,7 @@ export function createEditorDocumentController(
     refreshOutlineForCurrentFile();
     deps.workbench.handleFileOpened(fileId);
 
-    setFileStatus(state, deps, fileId, model.getLineCount());
+    deps.setStatus(state, fileStatusText(state, fileId, model.getLineCount()));
     applyDiagnosticsForFile(fileId);
     await deps.highlight.handleActiveFileChanged(fileId, {
       awaitDecorations: true,

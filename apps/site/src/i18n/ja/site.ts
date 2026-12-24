@@ -59,7 +59,6 @@ export const SITE_TEXT: SiteTextTable = {
   introPanel: {
     showLabel: "紹介を表示",
     hideLabel: "紹介を隠す",
-    homeLabel: "ホーム",
     browserRequirements: "JavaScript と最新ブラウザが必要です。",
     sourceIndexHeading: "完全なシェーダーソース索引",
     sourceIndexLabel: "シェーダーソース索引",

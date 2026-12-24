@@ -1,9 +1,7 @@
 import { isAnalysisBridgeSettingsEmpty } from "./analysis-bridge-settings";
-import type { AnalysisBridgeResolvedState, RuntimeState } from "./runtime-state";
-import type {
-  HighlightPreprocessUiCallbacks,
-  HighlightTextFn,
-} from "./highlight-preprocess-ui";
+import type { AnalysisBridgeResolvedState, RuntimeState } from "./runtime-state-types";
+import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
+import type { TextFn } from "./controller-types";
 
 function replaceSelectOptions(
   selectEl: HTMLSelectElement,
@@ -29,7 +27,7 @@ const passLabel = (resolved: AnalysisBridgeResolvedState, value: string | null):
 
 function buildBridgeSummaryText(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   resolved: AnalysisBridgeResolvedState | null,
 ): string {
   if (!state.documentState.currentFileId) {
@@ -65,7 +63,7 @@ function buildBridgeSummaryText(
 
 export function renderAnalysisBridgeControls(
   state: RuntimeState,
-  text: HighlightTextFn,
+  text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
 ): void {
   const resolved = callbacks.getResolvedBridgeState();

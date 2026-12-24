@@ -6,7 +6,7 @@ import {
 } from "../../../apps/site/src/scripts/shader-ide/state/recent-history-storage";
 import { toWorkbenchSessionStorageKey } from "../../../apps/site/src/scripts/shader-ide/state/session-storage";
 import { createWorkbenchPagesSessionController } from "../../../apps/site/src/scripts/shader-ide/bootstrap/workbench-pages-session";
-import type { RuntimeState } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state";
+import type { RuntimeState } from "../../../apps/site/src/scripts/shader-ide/bootstrap/runtime-state-types";
 import type { ViewerWorkbenchPageId } from "../../../apps/site/src/scripts/shader-ide/state/workbench-state";
 
 function assert(condition: unknown, message: string): asserts condition {

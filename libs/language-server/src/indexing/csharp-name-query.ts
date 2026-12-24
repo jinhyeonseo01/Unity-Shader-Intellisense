@@ -1,7 +1,7 @@
 // What the property and keyword strings of a C# file can name in the
 // project's shaders. A missing name is said only for a shader the file shows
 // the material to have, after everything that could declare it was read.
-import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
+import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { parseShaderLab, type PropertyDecl } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { TEXTURE_HELPERS } from "@clerin/shader-engine/shaderlab/material-properties";
 import { propertyKeywords } from "@clerin/shader-engine/shaderlab/property-keywords";

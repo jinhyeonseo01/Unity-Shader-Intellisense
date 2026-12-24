@@ -5,13 +5,11 @@
 //
 //   node --import ./tools/_lib/ts-register.mjs tools/checks/check-host-bridge.mjs
 
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
-const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, standaloneDefines } = await core("unit/unity-pass-unit.ts");
 const { buildHostIndex, defaultHost } = await core("unit/host-bridge.ts");
@@ -20,24 +18,13 @@ const { parseHlsl } = await core("hlsl/parser.ts");
 const { bindUnit } = await core("bind/binder.ts");
 
 const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
-const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
+const { load, resolveInclude, list } = createPackageSourceFiles(repoRoot);
 
-const shaders = [];
-const headers = [];
-for (const [root, dir] of Object.entries(PACKAGE_SOURCE_DIRS)) {
-  const walk = (abs, rel) => {
-    for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
-      const childRel = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (e.name.endsWith(".shader")) shaders.push(`${root}/${childRel}`);
-      else if (/\.(hlsl|cginc|hlsli)$/.test(e.name)) headers.push(`${root}/${childRel}`);
-    }
-  };
-  walk(path.join(repoRoot, dir), "");
-}
+const shaders = list(/\.shader$/);
+const headers = list(/\.(hlsl|cginc|hlsli)$/);
 
 const started = Date.now();
-const index = buildHostIndex({ shaderFileIds: [...shaders.sort(), ...ANALYSIS_HOST_FILE_IDS], loadFile: load, resolveInclude });
+const index = buildHostIndex({ shaderFileIds: [...shaders, ...ANALYSIS_HOST_FILE_IDS], loadFile: load, resolveInclude });
 const indexMs = Date.now() - started;
 
 const count = (tokens, bound, fileId) => {

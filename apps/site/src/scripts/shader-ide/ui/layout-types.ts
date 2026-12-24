@@ -33,10 +33,6 @@ export type ViewerLayout = {
   docsLightboxImageEl: HTMLImageElement;
   docsLightboxCaptionEl: HTMLElement;
   docsLightboxCloseEl: HTMLButtonElement;
-  symbolsPageEl: HTMLElement;
-  shortcutsPageEl: HTMLElement;
-  symbolsSummaryEl: HTMLElement;
-  symbolsDetailEl: HTMLElement;
   filesTitleEl: HTMLElement;
   filesSubtitleEl: HTMLElement;
   filesSelectionSummaryEl: HTMLElement;

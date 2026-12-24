@@ -1,5 +1,6 @@
 import { setImmediate } from "node:timers/promises";
-import type { FileLocation, ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
+import type { ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
+import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { renameLocationKey } from "@clerin/shader-engine/language-service/rename";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
@@ -8,7 +9,7 @@ import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, ProjectShaderMaterialsParams, UnityProject } from "../protocol";
-import { unitKey, type ProjectIndex } from "./project-index";
+import { unitKey, type IndexedHost, type ProjectIndex } from "./project-index";
 import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
 import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 import { projectRename, type ProjectRename, type ProjectRenameQuery } from "./project-rename";
@@ -36,8 +37,6 @@ export type IndexQuery =
 type IndexedSymbol = FileLocation & { name: string; kind: string };
 /** The includes a file writes, whatever their conditions: the line (1-based), the path and the file it finds. */
 export type IndexedIncludes = { fileId: string; includes: [line: number, literal: string, target: string | null][] };
-/** `pass`: null for a program without passes. */
-export type IndexedHost = { shader: string; pass: PassId | null };
 /** `possible`: other shaders with an include, in any branch, that leads to the header. */
 export type IndexedHosts = { candidates: IndexedHost[]; possible: string[] };
 

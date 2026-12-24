@@ -1,11 +1,12 @@
 import { DEFINITION_NAV_COMMAND_IDS, HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
 import { installEditorTouchGestures } from "./editor-touch-gestures";
 import { defaultEditorZoomPercent, stepEditorZoomPercent } from "./settings-editor";
+import type { TextFn } from "./controller-types";
 import type {
   DefinitionNavigationSource,
   MonacoCommandService,
   RuntimeState,
-} from "./runtime-state";
+} from "./runtime-state-types";
 
 export function createMonacoEditorActions(
   state: RuntimeState,
@@ -23,11 +24,7 @@ export function createMonacoEditorActions(
     strictNavigation: {
       runGoToDefinitionFromEditor: (source: DefinitionNavigationSource) => Promise<void>;
     };
-    text: (
-      state: RuntimeState,
-      key: string,
-      params?: Record<string, string | number>,
-    ) => string;
+    text: TextFn;
     setStatus: (state: RuntimeState, text: string) => void;
     scheduleActiveFileStatusRefresh: (delayMs: number) => void;
     setEditorZoomPercent: (nextPercent: number, options: { persist: boolean }) => void;

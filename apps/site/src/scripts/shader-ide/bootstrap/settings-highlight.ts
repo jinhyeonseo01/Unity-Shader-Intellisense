@@ -20,7 +20,7 @@ import {
   type PersistedHighlightMacroSettings,
 } from "../highlight-macro-controls";
 import { parseCollapsedDataset } from "../state/ui-state";
-import type { StoredHighlightMacroSettings } from "./runtime-state";
+import type { StoredHighlightMacroSettings } from "./runtime-state-types";
 import { normalizeHighlightMacroSet } from "./highlight-macro-state";
 
 function createDefaultHighlightMacroSettings(): StoredHighlightMacroSettings {

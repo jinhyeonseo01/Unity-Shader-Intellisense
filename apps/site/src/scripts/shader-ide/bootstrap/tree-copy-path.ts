@@ -5,7 +5,8 @@
 
 import { copyText } from "../../shared/clipboard";
 import { toWorkspaceRelativePath } from "../workspace/share-link";
-import type { RuntimeState } from "./runtime-state";
+import type { TextFn } from "./controller-types";
+import type { RuntimeState } from "./runtime-state-types";
 
 export function treeRelativePath(path: string): string {
   return toWorkspaceRelativePath(path) || path;
@@ -14,7 +15,7 @@ export function treeRelativePath(path: string): string {
 export async function copyTreeRelativePath(
   state: RuntimeState,
   deps: {
-    text: (state: RuntimeState, key: string, vars?: Record<string, string | number>) => string;
+    text: TextFn;
     setStatus: (state: RuntimeState, message: string) => void;
   },
   path: string,

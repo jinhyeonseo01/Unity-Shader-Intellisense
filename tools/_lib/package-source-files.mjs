@@ -1,7 +1,8 @@
 // Package shader sources on disk (`Packages/`) as engine SourceFiles,
 // for the build tools, checks and build-time pages: `load(fileId)` (cached,
-// null when the file is missing; also serves the built-in analysis hosts) and
-// the include resolver over the same files.
+// null when the file is missing; also serves the built-in analysis hosts),
+// the include resolver over the same files, and `list(pattern)`, the sorted ids
+// of the files whose name matches.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -21,5 +22,9 @@ export function createPackageSourceFiles(repoRoot = path.resolve(".")) {
     return file;
   };
   const resolveInclude = createIncludeResolver({ exists: (id) => load(id) !== null });
-  return { load, resolveInclude };
+  const list = (pattern) => Object.entries(PACKAGE_SOURCE_DIRS).flatMap(([root, dir]) =>
+    fs.readdirSync(path.join(repoRoot, dir), { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && pattern.test(entry.name))
+      .map((entry) => `${root}/${path.relative(path.join(repoRoot, dir), path.join(entry.parentPath, entry.name)).replaceAll("\\", "/")}`)).sort();
+  return { load, resolveInclude, list };
 }

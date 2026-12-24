@@ -3,7 +3,8 @@
 // worker (`IndexRunner`).
 import type { LanguageService } from "@clerin/shader-engine/language-service/language-service";
 import type { IndexRunner } from "../indexing/index-job";
-import type { IndexedHost, IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
+import type { IndexedHost } from "../indexing/project-index";
 import type { IndexStatus, UnityProject } from "../protocol";
 import type { ProjectFiles } from "./project-files";
 

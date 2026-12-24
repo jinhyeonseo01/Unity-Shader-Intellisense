@@ -173,13 +173,15 @@ class Parser {
     return this.doc;
   }
 
+  /** A program block outside of a pass, where only the shared kind can stand. */
+  private sharedProgram(opener: ShaderLabToken): void {
+    const block = this.program();
+    if (block.kind === "include") this.doc.includes.push(block);
+    else this.error(opener, message("sl.programOutsidePass"));
+  }
+
   private shaderItem(t: ShaderLabToken): void {
-    if (this.isProgramOpener(t)) {
-      const block = this.program();
-      if (block.kind === "include") this.doc.includes.push(block);
-      else this.error(t, message("sl.programOutsidePass"));
-      return;
-    }
+    if (this.isProgramOpener(t)) return this.sharedProgram(t);
     switch (this.commandName("shader", t)) {
       case "Properties":
         this.next();
@@ -232,12 +234,7 @@ class Parser {
     const keyword = this.next();
     const settings: CategorySettings = { tags: [], lod: null, commands: [] };
     this.block(keyword, (t) => {
-      if (this.isProgramOpener(t)) {
-        const block = this.program();
-        if (block.kind === "include") this.doc.includes.push(block);
-        else this.error(t, message("sl.programOutsidePass"));
-        return;
-      }
+      if (this.isProgramOpener(t)) return this.sharedProgram(t);
       switch (this.commandName("category", t)) {
         case "SubShader":
           this.subShader(settings);

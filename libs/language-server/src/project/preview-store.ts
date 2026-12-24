@@ -10,6 +10,7 @@ import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type {
   DroppedMaterial, EnvironmentChange, HostPass, KeywordSelection, MaterialContext, MaterialSlot, PreviewChange, PreviewState, ProjectPreview, ShaderPreview,
 } from "../protocol";
+import { isRecord } from "./files";
 import { isUnityFileId, unityGuid } from "./unity-yaml";
 import { pathKey } from "./path-key";
 
@@ -24,7 +25,6 @@ export type PreviewReach = { projectRoot: string; file: string | null } | null;
 
 type Change = Exclude<PreviewChange, { kind: "resetAll" }>;
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isName = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z_][A-Za-z0-9_]*$/.test(value) && !/^_+$/.test(value);
 const isFileId = (value: unknown): value is string => typeof value === "string" && /^(?:Assets|Packages)\/./.test(value);
 const isShaderId = (value: unknown): value is string => isFileId(value) && isShaderFile(value);

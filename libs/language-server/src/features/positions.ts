@@ -2,7 +2,8 @@
 // units; file ids become the file:// URIs of the disk paths they stand for.
 import { pathToFileURL } from "node:url";
 import type { Location, Position, Range } from "vscode-languageserver/node";
-import type { FileLocation, Position as EnginePosition } from "@clerin/shader-engine/language-service/language-service";
+import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
+import type { Position as EnginePosition } from "@clerin/shader-engine/text/source-file";
 import type { ProjectFiles } from "../project/project-files";
 
 export const enginePosition = (position: Position): EnginePosition => ({ line: position.line + 1, col: position.character + 1 });

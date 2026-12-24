@@ -1,5 +1,5 @@
 import { realpath } from "node:fs/promises";
-import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
+import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { UnityProject } from "../protocol";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, ProjectFiles } from "../project/project-files";

@@ -1,7 +1,7 @@
 import type { ViewerLocale } from "../i18n";
 import { SUPPORTED_LOCALE_CODES, normalizeLocaleCode } from "../../../lib/locale-core";
 import { IDE_PAGE_ROUTES } from "../../../lib/ide-route-config.mjs";
-import type { ViewerLocaleRouteMap } from "./runtime-state";
+import type { ViewerLocaleRouteMap } from "./runtime-state-types";
 import type { ViewerWorkbenchPageId } from "../state/workbench-state";
 
 export function normalizeRoutePath(pathname: string): string {

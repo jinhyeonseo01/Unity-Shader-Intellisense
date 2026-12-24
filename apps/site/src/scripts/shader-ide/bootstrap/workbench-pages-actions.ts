@@ -18,20 +18,16 @@ import { tryGetModelFileId } from "./model-registry";
 import { SITE_NAME } from "../../../lib/site-config";
 import { writePreferredLocale } from "../state/locale-preference";
 import { getVirtualFileById, listVirtualWorkspaceFiles } from "../state/virtual-workspace-state";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import type { WorkbenchPagesSessionController } from "./workbench-pages-session";
 import type { WorkbenchPagesSurfaceController } from "./workbench-pages-surface";
-
-type TextFn = (
-  state: RuntimeState,
-  key: string,
-  params?: Record<string, string | number>,
-) => string;
+import type { WorkspaceShareSnapshot } from "./workspace-runtime-transfer";
+import type { OpenFileFn, TextFn } from "./controller-types";
 
 export type WorkbenchPagesActionsDeps = {
   text: TextFn;
   setStatus: (state: RuntimeState, text: string) => void;
-  openFile: (state: RuntimeState, fileId: string, focusLine?: number, focusCol?: number) => Promise<void>;
+  openFile: OpenFileFn;
   triggerFileDownload: (fileName: string, content: string, mimeType?: string) => void;
   syncHighlightUi: () => void;
   refreshHighlightInactiveRanges: () => Promise<void>;
@@ -40,13 +36,7 @@ export type WorkbenchPagesActionsDeps = {
   applyAllKnownDiagnostics: (state: RuntimeState) => void;
   workspace: {
     hideContextMenu: () => void;
-    buildWorkspaceShareSnapshot: () => {
-      encodedPayload: string;
-      preferredFileId: string | null;
-      fileCount: number;
-      rawBytes: number;
-      compressedBytes: number;
-    };
+    buildWorkspaceShareSnapshot: () => WorkspaceShareSnapshot;
     isEditorEditableContext: () => boolean;
   };
   session: WorkbenchPagesSessionController;
@@ -190,12 +180,7 @@ export function createWorkbenchPagesActionsController(
 
   function buildShareUrl(options?: BuildShareUrlOptions): {
     url: string;
-    workspaceMeta: {
-      fileCount: number;
-      rawBytes: number;
-      compressedBytes: number;
-      preferredFileId: string | null;
-    } | null;
+    workspaceMeta: Omit<WorkspaceShareSnapshot, "encodedPayload"> | null;
   } {
     const pageId = state.workbenchState.activePageId;
     const url = new URL(state.workbenchPageRoutes[pageId], window.location.origin);
@@ -211,18 +196,21 @@ export function createWorkbenchPagesActionsController(
       ? Math.max(1, Math.floor(options.col))
       : defaultCol;
 
+    // The position and the line range are those of the open file: a link to another one starts at its top.
+    const addFileParams = (fileId: string | null): void => {
+      const isCurrentFile = fileId !== null && currentModelFileId === fileId;
+      if (fileId) {
+        url.searchParams.set("file", fileId);
+        url.searchParams.set("line", String(isCurrentFile ? currentLine : 1));
+        url.searchParams.set("col", String(isCurrentFile ? currentCol : 1));
+      }
+      applyEmbedParams(url, isCurrentFile ? options : { ...options, embedLineRange: null });
+    };
+
     if (deps.session.isEditWorkspacePageActive()) {
       const share = deps.workspace.buildWorkspaceShareSnapshot();
       url.searchParams.set(SHARE_WORKSPACE_QUERY_PARAM, share.encodedPayload);
-      if (share.preferredFileId) {
-        url.searchParams.set("file", share.preferredFileId);
-        const isCurrentFile = currentModelFileId === share.preferredFileId;
-        url.searchParams.set("line", String(isCurrentFile ? currentLine : 1));
-        url.searchParams.set("col", String(isCurrentFile ? currentCol : 1));
-        applyEmbedParams(url, isCurrentFile ? options : { ...options, embedLineRange: null });
-      } else {
-        applyEmbedParams(url, { ...options, embedLineRange: null });
-      }
+      addFileParams(share.preferredFileId);
       return {
         url: url.toString(),
         workspaceMeta: {
@@ -247,16 +235,7 @@ export function createWorkbenchPagesActionsController(
       return { url: url.toString(), workspaceMeta: null };
     }
 
-    const shareFileId = resolveShareFallbackFileId(currentModelFileId);
-    if (shareFileId) {
-      const isCurrentFile = currentModelFileId === shareFileId;
-      url.searchParams.set("file", shareFileId);
-      url.searchParams.set("line", String(isCurrentFile ? currentLine : 1));
-      url.searchParams.set("col", String(isCurrentFile ? currentCol : 1));
-      applyEmbedParams(url, isCurrentFile ? options : { ...options, embedLineRange: null });
-    } else {
-      applyEmbedParams(url, { ...options, embedLineRange: null });
-    }
+    addFileParams(resolveShareFallbackFileId(currentModelFileId));
     return { url: url.toString(), workspaceMeta: null };
   }
 

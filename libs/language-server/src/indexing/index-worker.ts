@@ -6,10 +6,10 @@ import { parentPort, workerData } from "node:worker_threads";
 import { diskProjectHost, normalizedSource, ProjectFiles } from "../project/project-files";
 import { includeCatalog, trialSourceChanged } from "./auto-include";
 import { discardIndexCache, indexCacheIdentity, readIndexCache, stageIndexCache } from "./index-cache";
-import { buildUsage, indexSummary, runIndexJob } from "./index-job";
+import { buildUsage, indexSummary, runIndexJob, type BuildUsage } from "./index-job";
 import { searchIndex } from "./index-search";
 import { variantSourceChanged } from "./variant-check";
-import { outlivesSnapshot, type BuildUsage, type CacheFile, type FromIndexWorker, type IndexBuild, type IndexSearch, type ToIndexWorker } from "./index-worker-messages";
+import { outlivesSnapshot, type CacheFile, type FromIndexWorker, type IndexBuild, type IndexSearch, type ToIndexWorker } from "./index-worker-messages";
 import type { ProjectIndex } from "./project-index";
 import type { UnityProject } from "../protocol";
 

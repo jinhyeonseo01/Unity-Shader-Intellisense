@@ -29,8 +29,7 @@ export class KeywordNames implements Disposable {
     this.views = views;
     this.subscriptions = [
       ...this.looks.map(({ decoration }) => decoration),
-      window.onDidChangeVisibleTextEditors((editors) => editors.forEach((editor) => this.draw(editor))),
-      views.onDidChange((uri) => window.visibleTextEditors.filter(({ document }) => document.uri.toString() === uri).forEach((editor) => this.draw(editor))),
+      views.drawWith((editor) => this.draw(editor)),
     ];
   }
 

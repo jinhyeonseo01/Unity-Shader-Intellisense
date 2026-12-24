@@ -1,5 +1,4 @@
 import { copyTreeRelativePath } from "./tree-copy-path";
-import type { ViewerFilePayload } from "../types";
 import {
   applyWorkspaceSharePayload as applyWorkspaceSharePayloadCore,
   buildWorkspaceSharePayload as buildWorkspaceSharePayloadCore,
@@ -17,7 +16,6 @@ import {
 import {
   promptWorkspaceImportExtensions as promptWorkspaceImportExtensionsCore,
   promptWorkspaceReplace,
-  type PartialWorkspacePromptTexts,
   type WorkspaceDialogApi,
 } from "../workspace/file-prompts";
 import {
@@ -36,7 +34,6 @@ import {
   isVirtualFileId,
   listVirtualWorkspaceFiles,
   persistVirtualWorkspaceState,
-  type VirtualWorkspaceFileRemap,
   updateVirtualFileSource,
 } from "../state/virtual-workspace-state";
 import {
@@ -45,39 +42,33 @@ import {
   type VirtualWorkspaceEntryKey,
 } from "../state/workspace-selection-state";
 import { WORKSPACE_IMPORT_EXTENSIONS } from "./constants";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import { commitPendingWorkspaceEdits } from "./pending-workspace-edits";
 import { traceRuntime } from "../runtime-trace";
 import { getLiveModelForFile } from "./model-registry";
-import type { WorkspaceShareSnapshot } from "./workspace-runtime-controller";
 import type { ViewerContextActionId } from "../viewer/context-menu";
+import type { LoadFilePayloadFn, OpenFileFn, TextFn } from "./controller-types";
+import { workspacePromptTexts } from "./workspace-prompt-texts";
+import type { WorkspaceRuntimeSyncController } from "./workspace-runtime-sync";
 
-type TextFn = (
-  state: RuntimeState,
-  key: string,
-  params?: Record<string, string | number>,
-) => string;
+export type WorkspaceShareSnapshot = {
+  encodedPayload: string;
+  preferredFileId: string | null;
+  fileCount: number;
+  rawBytes: number;
+  compressedBytes: number;
+};
 
 type WorkspaceRuntimeTransferDeps = {
   text: TextFn;
   dialogApi: WorkspaceDialogApi;
   setStatus: (state: RuntimeState, text: string) => void;
-  openFile: (state: RuntimeState, fileId: string, focusLine?: number, focusCol?: number) => Promise<void>;
-  loadFilePayload: (state: RuntimeState, fileId: string) => Promise<ViewerFilePayload>;
+  openFile: OpenFileFn;
+  loadFilePayload: LoadFilePayloadFn;
   triggerFileDownload: (fileName: string, content: string, mimeType?: string) => void;
   activateWorkspacePageForEditing: (fileId?: string) => boolean;
   showFileInGraph: (fileId: string) => void;
-  finalizeWorkspaceMutation: (
-    options: {
-      statusText?: string;
-      syncOptions?: {
-        preferredOpenFileId?: string | null;
-        fileRemaps?: VirtualWorkspaceFileRemap[];
-        removedFileIds?: string[];
-      };
-      refreshFilesListOnly?: boolean;
-    },
-  ) => Promise<void>;
+  finalizeWorkspaceMutation: WorkspaceRuntimeSyncController["finalizeWorkspaceMutation"];
 };
 
 export type WorkspaceRuntimeTransferController = {
@@ -96,17 +87,6 @@ export function createWorkspaceRuntimeTransferController(
   state: RuntimeState,
   deps: WorkspaceRuntimeTransferDeps,
 ): WorkspaceRuntimeTransferController {
-  function buildWorkspacePromptTexts(): PartialWorkspacePromptTexts {
-    return {
-      importExtensionTitle: deps.text(state, "layout.workspaceDialog.importExtensions.title"),
-      importExtensionPrompt: (summary: string, total: number) =>
-        deps.text(state, "prompt.workspace.importExtensions", { summary, entries: total }),
-      actionImport: deps.text(state, "layout.workspaceDialog.action.import"),
-      actionCancel: deps.text(state, "layout.workspaceDialog.action.cancel"),
-      importSelectionRequired: deps.text(state, "layout.workspaceDialog.validation.importSelectionRequired"),
-    };
-  }
-
   function toLocalizedWorkspacePath(fileId: string): string {
     const normalized = String(fileId || "").trim().replace(/\\/g, "/").replace(/^\/+/, "");
     // A copy goes under its package name (Localized/com.unity.render-pipelines.universal/...,
@@ -288,7 +268,7 @@ export function createWorkspaceRuntimeTransferController(
     const importExtensions = await promptWorkspaceImportExtensionsCore(
       readableCandidates,
       deps.dialogApi,
-      buildWorkspacePromptTexts(),
+      workspacePromptTexts(state, deps.text),
     );
     if (!importExtensions || importExtensions.size === 0) {
       deps.setStatus(state, deps.text(state, "status.workspace.import.canceled"));

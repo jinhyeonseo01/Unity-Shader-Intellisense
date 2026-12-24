@@ -59,7 +59,6 @@ export const SITE_TEXT: SiteTextTable = {
   introPanel: {
     showLabel: "Einführung anzeigen",
     hideLabel: "Einführung ausblenden",
-    homeLabel: "Start",
     browserRequirements: "Erfordert JavaScript und einen modernen Browser.",
     sourceIndexHeading: "Vollständiger Index des Shader-Quellcodes",
     sourceIndexLabel: "Index des Shader-Quellcodes",

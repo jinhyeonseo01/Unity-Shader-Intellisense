@@ -16,7 +16,7 @@
 ## 2. Files 패널 `ui/files-panel.ts`
 
 - 패키지 → 폴더 → 파일 트리. 패키지 루트(`Packages/<패키지>`, `<BUILTIN>`)가 맨 위 폴더이고, 순서는 URP → URP 설정 → CORE → BUILTIN(`libs/engine/src/index/package-order.ts`).
-- 필터 칩(패키지, 파일 종류), 검색어를 치면 순위를 매긴 평평한 결과 목록(이름 같음 > 이름 시작 > 이름 포함 > 경로 포함). 지금 파일을 트리에서 보여 준다.
+- 필터 칩(패키지, 파일 종류. 이름과 종류는 Index 페이지와 함께 쓰는 `ui/source-filters.ts`), 검색어를 치면 순위를 매긴 평평한 결과 목록(이름 같음 > 이름 시작 > 이름 포함 > 경로 포함). 지금 파일을 트리에서 보여 준다.
 - 파일 우클릭(`viewer/context-menu.ts`): 열기(Graph 페이지 밖에서), 그래프에서 보기, 상대 경로 복사. 폴더 우클릭: 상대 경로 복사, 모두 접기, 이 폴더 모두 펼치기.
 - 펼친 폴더와 필터는 브라우저 세션 동안 저장된다(`shader-ide.files.*`).
 - Graph 페이지에서는 워크스페이스 파일도 `Assets` 루트로 패키지 위에 보인다(Unity Project 창처럼). 패키지 필터는 그것을 뺀다.
@@ -25,7 +25,7 @@
 
 브라우저 안의 가상 Unity 프로젝트 `Assets`다. 파일 ID는 그 경로 `Assets/...`(Unity의 논리 경로)이고, include는 상대 경로, `Assets/...`, `Packages/<패키지>/...`로 패키지 파일을 가리킬 수 있다(`state/workspace-include-edges.ts`, 이름만 같은 파일로 짐작하지 않는다).
 
-**탐색기**(`ui/virtual-workspace-panel.ts`, 동작은 `bootstrap/workspace-runtime-*.ts`):
+**탐색기**(`ui/virtual-workspace-panel.ts`, 동작은 `bootstrap/workspace-runtime-*.ts`, 워크스페이스 전환 메뉴는 `bootstrap/workspace-switcher-controller.ts`):
 
 - 루트 줄은 지금 워크스페이스 이름과 전환 버튼(만들기·이름 바꾸기·삭제 메뉴). 트리 밖에 있어 `role=tree` 안에는 treeitem만 있다.
 - 새 파일·새 폴더·이름 바꾸기는 트리 안에서 바로 입력한다(모달 없음). 새 파일은 템플릿에서 고를 수 있다(엔진의 `shaderlab/file-templates.ts`. 확장의 "새 셰이더"도 URP 템플릿에 쓴다: URP Unlit, Lit(PBR), 둘의 Pass 분리 판, Simple Lit, 풀스크린 블릿, UGUI 이미지, 파티클, Shader Graph 사용자 함수, include 헤더, compute, Unified RT, `.hlsli`, `.cginc`, 빈 파일). 빈 워크스페이스 안내의 **New Template** 버튼도 같은 목록(`getWorkspaceTemplateActions`)을 버튼 아래에 열고 루트에 만든다.

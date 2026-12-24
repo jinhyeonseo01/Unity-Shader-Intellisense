@@ -4,7 +4,7 @@ import type { LanguageService, QueryProfile } from "@clerin/shader-engine/langua
 import { BUILTIN_INCLUDE_ROOT } from "@clerin/shader-engine/preprocess/include-resolver";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { isWholeFileProgram, type AnalysisHost } from "@clerin/shader-engine/unit/package-units";
-import type { IndexedHost } from "../indexing/index-search";
+import type { IndexedHost } from "../indexing/project-index";
 import type { HostChoices, HostPass, HostSource, ShaderPass } from "../protocol";
 import type { EnteredPass, PreviewStore } from "./preview-store";
 import { isShaderHeader } from "./project-files";

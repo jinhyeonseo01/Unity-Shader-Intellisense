@@ -7,12 +7,12 @@ import {
   normalizeIdeEmbedLineRange,
   normalizeIdeEmbedMode,
   normalizeIdeEmbedSurface,
+  parsePositiveInt,
   type IdeEmbedLineRange,
   type IdeEmbedMode,
   type IdeEmbedSurface,
 } from "../../../lib/ide-page-config";
 import { parseViewerWorkbenchPageId, type ViewerWorkbenchPageId } from "../state/workbench-state";
-import { resolveConfiguredSiteOrigin as resolveConfiguredSiteOriginCore } from "../../shared/url/site-origin";
 import {
   createVirtualFile,
   createVirtualFolder,
@@ -107,12 +107,6 @@ function fromBase64UrlToBytes(value: string): Uint8Array | null {
   }
 }
 
-function parsePositiveInt(value: string | null | undefined): number | null {
-  const parsed = Number.parseInt(String(value || "").trim(), 10);
-  if (!Number.isFinite(parsed) || parsed < 1) return null;
-  return parsed;
-}
-
 function dedupeSorted(values: string[]): string[] {
   return [...new Set(values.filter((value) => value.length > 0))].sort((a, b) => a.localeCompare(b));
 }
@@ -192,10 +186,6 @@ export function parseDeepLinkStateFromUrl(url: URL = new URL(window.location.hre
       url.searchParams.get(IDE_EMBED_END_LINE_QUERY_PARAM),
     ),
   };
-}
-
-export function resolveConfiguredSiteOrigin(doc: Document = document, fallbackOrigin = window.location.origin): string {
-  return resolveConfiguredSiteOriginCore(doc, fallbackOrigin);
 }
 
 export function buildWorkspaceSharePayload(input: WorkspaceShareBuildInput): WorkspaceSharePayloadV1 {

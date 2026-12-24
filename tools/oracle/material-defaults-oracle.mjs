@@ -13,22 +13,15 @@
 // own entry. Needs a graphics device.
 
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { createTemporaryProject, packagedUrpVersion, unityExecutable } from "../_lib/unity-editor.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const probe = path.join(repoRoot, "tools", "oracle", "material-defaults", "MaterialDefaultsOracle.cs");
 const oraclePath = path.join(repoRoot, "libs", "engine", "tests", "material-defaults.unity.json");
 const presetsPath = path.join(repoRoot, "libs", "engine", "data", "urp-material-presets.json");
 
-const index = process.argv.indexOf("--unity");
-const unity = (index >= 0 ? process.argv[index + 1] : undefined) ?? process.env.UNITY_EXE;
-if (!unity || !fs.existsSync(unity)) {
-  console.error("[oracle:material-defaults] give the Unity editor: --unity <path to Unity.exe> or UNITY_EXE");
-  process.exit(2);
-}
+const unity = unityExecutable("oracle:material-defaults");
 
 // Red, green and blue tell the keywords; alpha tells that this pass drew.
 const shader = (name, { properties = ['_Number ("Number", Float) = 1'], pragmas = [], end = "" }) => `Shader "Hidden/MaterialDefaultsOracle/${name}"
@@ -129,33 +122,18 @@ const files = {
   "Assets/Groups/Global.shader": shader("Global", { pragmas: ["multi_compile _ ORACLE_B ORACLE_A ORACLE_C"] }),
 };
 
-const urpVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, "Packages", "com.unity.render-pipelines.universal", "package.json"), "utf8")).version;
-const project = fs.mkdtempSync(path.join(os.tmpdir(), "material-defaults-oracle-"));
-const at = (...names) => path.join(project, ...names);
-const write = (file, text) => {
-  fs.mkdirSync(path.dirname(at(file)), { recursive: true });
-  fs.writeFileSync(at(file), text);
-};
-write("Packages/manifest.json", `${JSON.stringify({ dependencies: { "com.unity.render-pipelines.universal": urpVersion } })}\n`);
-for (const [file, text] of Object.entries(files)) write(file, text);
-write("Assets/Editor/MaterialDefaultsOracle.cs", fs.readFileSync(probe, "utf8"));
-
-const logPath = at("unity.log");
-console.log(`[oracle:material-defaults] running Unity on ${project} (a few minutes)`);
-const { status } = spawnSync(unity, ["-batchmode", "-projectPath", project,
-  "-executeMethod", "MaterialDefaultsOracle.Run", "-quit", "-logFile", logPath], { stdio: "inherit" });
-if (status !== 0) {
-  console.error(`[oracle:material-defaults] Unity failed (exit ${status}); see ${logPath}`);
-  process.exit(1);
-}
+const project = createTemporaryProject("oracle:material-defaults", unity);
+project.write("Packages/manifest.json", `${JSON.stringify({ dependencies: { "com.unity.render-pipelines.universal": packagedUrpVersion() } })}\n`);
+for (const [file, text] of Object.entries(files)) project.write(file, text);
+project.addEditorScript("tools/oracle/material-defaults/MaterialDefaultsOracle.cs");
+const logPath = project.run("MaterialDefaultsOracle.Run");
 
 const errors = fs.readFileSync(logPath, "utf8").split(/\r?\n/).filter((line) => /^(?:Shader error|Parse error)|MaterialDefaultsOracle.*(?:error|Exception)/.test(line));
 for (const error of new Set(errors)) console.log(`[oracle:material-defaults] ${error}`);
-const output = (name) => JSON.parse(fs.readFileSync(at("OracleOutput", `${name}.json`), "utf8"));
-const editor = output("editor");
+const editor = project.output("editor");
 // The ways that gave one shader the same keywords are one row.
 const created = new Map();
-for (const { shader: name, way, keywords } of [...output("created"), ...output("surface-created")]) {
+for (const { shader: name, way, keywords } of [...project.output("created"), ...project.output("surface-created")]) {
   const key = JSON.stringify([name, keywords]);
   const same = created.get(key) ?? { shader: name, keywords, ways: [] };
   created.set(key, same);
@@ -168,18 +146,18 @@ fs.writeFileSync(oraclePath, `{
   "urpVersion": ${JSON.stringify(editor.urpVersion)},
   "shaders": ${JSON.stringify(Object.fromEntries(Object.values(files).map((text) => [text.match(/"(.*?)"/)[1], text])), null, 2).replaceAll("\n", "\n  ")},
   "created": ${rows([...created.values()])},
-  "groups": ${rows(output("groups"))}
+  "groups": ${rows(project.output("groups"))}
 }
 `);
 
 const versions = fs.existsSync(presetsPath) ? JSON.parse(fs.readFileSync(presetsPath, "utf8")) : {};
 const measured = {};
-for (const { path: file, preset, keywords } of output("presets")) (measured[file] ??= {})[preset] = keywords;
+for (const { path: file, preset, keywords } of project.output("presets")) (measured[file] ??= {})[preset] = keywords;
 versions[editor.urpVersion] = { unityVersion: editor.unityVersion, shaders: measured };
 const preset = ([name, keywords]) => `        ${JSON.stringify(name)}: ${JSON.stringify(keywords)}`;
 const shaderRow = ([file, presets]) => `      ${JSON.stringify(file)}: {\n${Object.entries(presets).map(preset).join(",\n")}\n      }`;
 const version = ([name, { unityVersion, shaders }]) =>
   `  ${JSON.stringify(name)}: {\n    "unityVersion": ${JSON.stringify(unityVersion)},\n    "shaders": {\n${Object.entries(shaders).map(shaderRow).join(",\n")}\n    }\n  }`;
 fs.writeFileSync(presetsPath, `{\n${Object.entries(versions).map(version).join(",\n")}\n}\n`);
-fs.rmSync(project, { recursive: true, force: true });
+project.remove();
 for (const file of [oraclePath, presetsPath]) console.log(`[oracle:material-defaults] ${path.relative(repoRoot, file)}`);

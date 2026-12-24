@@ -2,18 +2,13 @@ import type {
   DefinitionNavigationSource,
   MonacoLike,
   RuntimeState,
-} from "./runtime-state";
+} from "./runtime-state-types";
 import type { EditorDocumentController } from "./editor-document-controller";
 import type { ModelLifecycleController } from "./model-lifecycle-controller";
 import { createStrictNavigationController } from "./strict-navigation-controller";
 import { createMonacoProviderRegistry } from "./monaco-provider-registry";
 import { createMonacoEditorActions } from "./monaco-editor-actions";
-
-type TextFn = (
-  state: RuntimeState,
-  key: string,
-  params?: Record<string, string | number>,
-) => string;
+import type { TextFn } from "./controller-types";
 
 export type MonacoRegistrationControllerDeps = {
   text: TextFn;

@@ -9,8 +9,9 @@
 // Unity's Project window. The package filter leaves them out.
 
 import type { ViewerFileEntry } from "../types";
-import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
+import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import { PACKAGE_SCOPE_ORDER } from "@clerin/shader-engine/index/package-order";
+import { SOURCE_FILE_TYPES, SOURCE_ROOT_LABELS, sourceFileType } from "./source-filters";
 import { buildTreeItemContent, createTreeRow, fileGlyphKind, folderGlyphKind } from "./tree/tree-item";
 import { bindTreeKeyboard } from "./tree/tree-keyboard";
 import { buildPathTree, flattenPathTree, listPathTreeFolders, pathBaseName, pathParent, type PathTreeFolder } from "./tree/path-tree";
@@ -39,13 +40,6 @@ export type RenderFilesPanelOptions = {
   };
 };
 
-const FILE_TYPES = [".shader", ".hlsl", ".cginc", ".compute"];
-const SCOPE_LABELS: Record<string, string> = {
-  "Packages/com.unity.render-pipelines.universal": "URP",
-  "Packages/com.unity.render-pipelines.universal-config": "URP Config",
-  "Packages/com.unity.render-pipelines.core": "Core",
-  [BUILTIN_INCLUDE_ROOT]: "Built-in",
-};
 const EXPANDED_KEY = "shader-ide.files.expanded.v1";
 const FILTERS_KEY = "shader-ide.files.filters.v1";
 const FILTERS_OPEN_KEY = "shader-ide.files.filters-open.v1";
@@ -73,16 +67,12 @@ let revealedFileId: string | null = null;
 let lastOptions: RenderFilesPanelOptions | null = null;
 
 const scopeOf = fileIdRoot;
-const typeOf = (fileId: string) => {
-  const ext = /\.[a-z]+$/i.exec(fileId)?.[0].toLowerCase() ?? "";
-  return ext === ".hlsli" ? ".hlsl" : ext;
-};
 const baseName = pathBaseName;
 const parentOf = pathParent;
 
 function passesFilters(fileId: string): boolean {
   return (filters.scopes.length === 0 || filters.scopes.includes(scopeOf(fileId)))
-    && (filters.types.length === 0 || filters.types.includes(typeOf(fileId)));
+    && (filters.types.length === 0 || filters.types.includes(sourceFileType(fileId)));
 }
 
 const fileIdOf = (file: ViewerFileEntry) => file.fileId;
@@ -145,7 +135,7 @@ function fileRow(file: ViewerFileEntry, depth: number, options: RenderFilesPanel
 
 function folderLabel(folder: PathTreeFolder<ViewerFileEntry>, depth: number): string {
   if (depth !== 0) return folder.name;
-  return SCOPE_LABELS[folder.path] ?? folder.name;
+  return SOURCE_ROOT_LABELS[folder.path] ?? folder.name;
 }
 
 function folderRow(folder: PathTreeFolder<ViewerFileEntry>, depth: number, isOpen: boolean, options: RenderFilesPanelOptions): HTMLElement {
@@ -253,8 +243,8 @@ function renderFilters(options: RenderFilesPanelOptions): void {
     return section;
   };
   const sections: HTMLElement[] = [
-    group(options.filterLabels.packages, PACKAGE_SCOPE_ORDER, filters.scopes, (v) => SCOPE_LABELS[v] ?? v, "scopes"),
-    group(options.filterLabels.types, FILE_TYPES, filters.types, (v) => v, "types"),
+    group(options.filterLabels.packages, PACKAGE_SCOPE_ORDER, filters.scopes, (v) => SOURCE_ROOT_LABELS[v] ?? v, "scopes"),
+    group(options.filterLabels.types, SOURCE_FILE_TYPES, filters.types, (v) => v, "types"),
   ];
   if (activeCount > 0) {
     const reset = document.createElement("button");

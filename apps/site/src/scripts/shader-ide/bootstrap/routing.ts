@@ -1,7 +1,6 @@
 import type { ViewerHelpCatalog, ViewerHelpDoc } from "../docs/help-doc-types";
 import {
-  parseDeepLinkStateFromUrl as parseDeepLinkStateFromUrlCore,
-  resolveConfiguredSiteOrigin as resolveConfiguredSiteOriginCore,
+  parseDeepLinkStateFromUrl,
   type ParsedDeepLinkState,
 } from "../workspace/share-link";
 import {
@@ -9,7 +8,7 @@ import {
   type ViewerWorkbenchPageId,
 } from "../state/workbench-state";
 import type { ViewerLocale } from "../i18n";
-import type { ViewerLocaleRouteMap } from "./runtime-state";
+import type { ViewerLocaleRouteMap } from "./runtime-state-types";
 import {
   buildHelpDocsById,
   loadHelpCatalog,
@@ -18,7 +17,6 @@ import {
   resolveInitialActiveHelpDocId,
 } from "./routing-help-docs";
 import {
-  normalizeRoutePath,
   parseViewerLocale,
   resolveLocaleRouteMap,
 } from "./routing-locale";
@@ -34,22 +32,6 @@ export type BootstrapRouting = {
   helpDocsById: Map<string, ViewerHelpDoc>;
   activeHelpDocId: string | null;
 };
-
-export {
-  normalizeRoutePath,
-  parseHelpDocIdFromUrl,
-  parsePreloadedHelpCatalog,
-  parseViewerLocale,
-  resolveLocaleRouteMap,
-};
-
-export function parseDeepLinkStateFromUrl(): ParsedDeepLinkState {
-  return parseDeepLinkStateFromUrlCore();
-}
-
-export function resolveConfiguredSiteOrigin(): string {
-  return resolveConfiguredSiteOriginCore();
-}
 
 export async function resolveBootstrapRouting(root: HTMLElement): Promise<BootstrapRouting> {
   const locale = parseViewerLocale(root.dataset.locale);

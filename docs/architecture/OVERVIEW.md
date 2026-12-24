@@ -55,7 +55,7 @@ pnpm 워크스페이스다. 앱은 `apps/`, 앱들이 함께 쓰는 라이브러
 | `libs/language-server/` | 언어 서버 패키지 `@clerin/shader-language-server`. VS Code 확장이나 다른 에디터가 띄우는 Node 프로세스다. `src/server.ts`(진입점: 연결, 열린 문서 동기화), `src/protocol.ts`(LSP 밖 메시지의 이름과 타입, 확장도 가져다 쓴다), `src/project/`(Unity 프로젝트·에디터·패키지·렌더링 환경 읽기), `tests/`(단위 테스트) |
 | `apps/vscode/` | VS Code 확장 "Shader IntelliSense for Unity". `src/extension.ts`(클라이언트: `hlsl`·`shaderlab` 파일에서 서버를 띄운다), `scripts/`(esbuild 번들, VSIX 묶기), `tests/e2e/`(VSIX를 설치한 VS Code에서 도는 시험), `fixtures/`(시험용 작은 Unity 프로젝트), `docs/`(개발 계획, 한국어) |
 | `functions/` | Cloudflare Pages Functions(방문자 카운터) |
-| `tools/` | 색인 생성·배포(`build-index.mjs`, `ensure-index.mjs`, `release-index.mjs`), 검사(`checks/`), Unity 오라클(`oracle/`), 패키지 동기화, 스크린샷. `tools/_lib/`의 `package-source-files.mjs`·`package-lines.ts`는 저장소의 `Packages/`를 디스크에서 읽는다 |
+| `tools/` | 색인 생성·배포(`build-index.mjs`, `ensure-index.mjs`, `release-index.mjs`), 검사(`checks/`), Unity 오라클(`oracle/`), 패키지 동기화, 스크린샷. `tools/_lib/`의 `package-source-files.mjs`·`package-lines.ts`는 저장소의 `Packages/`를 디스크에서 읽고, `unity-editor.mjs`는 오라클과 브리지 검사가 쓰는 Unity 실행을 맡는다 |
 | `release/index-v6/` | 배포용 색인 사본(git). 개발 중에는 낡아 있어도 된다 |
 | `dist/` | 사이트 빌드 결과(git에 없음). Cloudflare Pages가 저장소 루트에서 찾는다 |
 

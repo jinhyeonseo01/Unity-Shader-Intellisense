@@ -2,7 +2,7 @@
 // from the rows of its index: a row for each name of a kind, and all the
 // definitions of one name.
 import { comparePackageOrder } from "@clerin/shader-engine/index/package-order";
-import type { FileLocation } from "@clerin/shader-engine/language-service/language-service";
+import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import { docCommentAbove, MAX_DOC_LINES } from "@clerin/shader-engine/text/doc-comment";
 import { SYMBOL_KINDS, type SymbolKind, type SymbolSearch, type SymbolSearchParams, type UnityProject } from "../protocol";

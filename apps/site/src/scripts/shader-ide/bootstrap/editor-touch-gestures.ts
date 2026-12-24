@@ -1,5 +1,5 @@
 import { isNarrowLayout } from "../ui/narrow-layout";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import { normalizeEditorZoomPercent } from "./settings-editor";
 
 // Touch on the code in the narrow (phone) layout. Monaco picks its touch

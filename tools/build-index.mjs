@@ -48,7 +48,6 @@ import { isTaskWorker, runTasksInWorkers, serveTasks } from "./_lib/parallel-tas
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
-const { PACKAGE_SOURCE_DIRS } = await core("preprocess/include-resolver.ts");
 const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { shaderStructureOutline } = await core("shaderlab/shaderlab-outline.ts");
@@ -81,23 +80,11 @@ for (let i = 2; i < process.argv.length; i += 1) {
 }
 const listParseErrors = process.argv.includes("--parse-errors");
 
-const DIRS = PACKAGE_SOURCE_DIRS;
 const SHADER_RE = /\.(hlsl|hlsli|cginc|shader|compute)$/i;
 const { createPackageSourceFiles } = await import(pathToFileURL(path.join(repoRoot, "tools", "_lib", "package-source-files.mjs")).href);
-const { load, resolveInclude } = createPackageSourceFiles(repoRoot);
+const { load, resolveInclude, list } = createPackageSourceFiles(repoRoot);
 
-const fileIds = [];
-for (const [root, dir] of Object.entries(DIRS)) {
-  const walk = (abs, rel) => {
-    for (const e of fs.readdirSync(abs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const childRel = rel ? `${rel}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(path.join(abs, e.name), childRel);
-      else if (SHADER_RE.test(e.name)) fileIds.push(`${root}/${childRel}`);
-    }
-  };
-  walk(path.join(repoRoot, dir), "");
-}
-fileIds.sort();
+const fileIds = list(SHADER_RE);
 const fileIndex = new Map(fileIds.map((id, i) => [id, i]));
 const keyOwners = new Map();
 for (const id of fileIds) {

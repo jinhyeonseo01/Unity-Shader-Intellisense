@@ -1,4 +1,5 @@
 import { copyTreeRelativePath } from "./tree-copy-path";
+import type { ViewerTextKey } from "../i18n-types";
 import {
   copyVirtualFile,
   copyVirtualFolder,
@@ -23,7 +24,6 @@ import { toWorkspaceRelativePath } from "../workspace/share-link";
 import {
   confirmWorkspaceDanger,
   promptWorkspaceReplace,
-  type PartialWorkspacePromptTexts,
   type WorkspaceDialogApi,
 } from "../workspace/file-prompts";
 import {
@@ -47,7 +47,7 @@ import {
   templateIdOfAction,
   type WorkspaceContextActionId,
 } from "../workspace/context-menu";
-import type { RuntimeState } from "./runtime-state";
+import type { RuntimeState } from "./runtime-state-types";
 import { commitPendingWorkspaceEdits } from "./pending-workspace-edits";
 import {
   captureDeletedFolder,
@@ -56,12 +56,9 @@ import {
   type ExplorerUndoStep,
 } from "../workspace/explorer-undo";
 import { clearActivityNotice, setActivityNotice, type ActivityNotice } from "../viewer/activity";
-
-type TextFn = (
-  state: RuntimeState,
-  key: string,
-  params?: Record<string, string | number>,
-) => string;
+import type { TextFn } from "./controller-types";
+import { workspacePromptTexts } from "./workspace-prompt-texts";
+import type { WorkspaceRuntimeSyncController } from "./workspace-runtime-sync";
 
 type WorkspaceRuntimeMutationsDeps = {
   text: TextFn;
@@ -71,17 +68,7 @@ type WorkspaceRuntimeMutationsDeps = {
   getTargetFolderPath: (target: VirtualWorkspaceContextTarget) => string;
   setAllWorkspaceFoldersCollapsed: (collapsed: boolean) => void;
   renderFilesList: (activeFileId: string | null) => void;
-  finalizeWorkspaceMutation: (
-    options: {
-      statusText?: string;
-      syncOptions?: {
-        preferredOpenFileId?: string | null;
-        fileRemaps?: VirtualWorkspaceFileRemap[];
-        removedFileIds?: string[];
-      };
-      refreshFilesListOnly?: boolean;
-    },
-  ) => Promise<void>;
+  finalizeWorkspaceMutation: WorkspaceRuntimeSyncController["finalizeWorkspaceMutation"];
   resolveWorkspaceClipboardFileSource: () => VirtualWorkspaceFile | null;
   focusWorkspaceEntry: (key: VirtualWorkspaceEntryKey) => void;
   // Everything selected (no root, nothing inside a selected folder).
@@ -115,17 +102,6 @@ export function createWorkspaceRuntimeMutationsController(
   state: RuntimeState,
   deps: WorkspaceRuntimeMutationsDeps,
 ): WorkspaceRuntimeMutationsController {
-  function buildWorkspacePromptTexts(): PartialWorkspacePromptTexts {
-    return {
-      importExtensionTitle: deps.text(state, "layout.workspaceDialog.importExtensions.title"),
-      importExtensionPrompt: (summary: string, total: number) =>
-        deps.text(state, "prompt.workspace.importExtensions", { summary, entries: total }),
-      actionImport: deps.text(state, "layout.workspaceDialog.action.import"),
-      actionCancel: deps.text(state, "layout.workspaceDialog.action.cancel"),
-      importSelectionRequired: deps.text(state, "layout.workspaceDialog.validation.importSelectionRequired"),
-    };
-  }
-
   // Explorer undo: one step per move, rename or delete, newest last.
   const UNDO_LIMIT = 50;
   const UNDO_NOTICE_MS = 10_000;
@@ -242,7 +218,7 @@ export function createWorkspaceRuntimeMutationsController(
     const edit = state.workspaceInlineEdit;
     if (!edit) return;
     state.workspaceInlineEdit = null;
-    const failed = (key: string, reason: string): void => {
+    const failed = (key: ViewerTextKey, reason: string): void => {
       deps.renderFilesList(state.documentState.currentFileId);
       deps.setStatus(state, deps.text(state, key, { reason }));
       if (refocus) deps.focusWorkspaceEntry(inlineEditEntryKey(edit));
@@ -543,7 +519,7 @@ export function createWorkspaceRuntimeMutationsController(
           }),
           submitLabel: deps.text(state, "context.workspace.delete"),
           dialog: deps.dialogApi,
-          texts: buildWorkspacePromptTexts(),
+          texts: workspacePromptTexts(state, deps.text),
         });
         if (!yes) return;
       }
