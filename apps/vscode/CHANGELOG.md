@@ -10,6 +10,7 @@
 - More snippets: `Attributes` and `Varyings` structs, URP's light and shadow keywords, and a loop over URP's additional lights.
 - The file list's right-click menu has more: show in VS Code's Explorer, copy the path, compare two files, find in a folder, and a new shader in a folder.
 - `.hlslinc` files are read as shader headers.
+- Fixed: closing the tab of a Shader Graph's code while another shader was open stopped the language server, and after a few times graphs could not be opened until VS Code was restarted.
 - Fixed: a header that the code of a Shader Graph includes had the graph's passes only while the graph's tab was open.
 
 ## 1.1.0

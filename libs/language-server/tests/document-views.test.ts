@@ -7,6 +7,7 @@ import { DiagnosticSeverity, DiagnosticTag, type Diagnostic } from "vscode-langu
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { DocumentViews } from "../src/document-views";
 import type { UnresolvedSeverity } from "../src/features/file-view";
+import { graphUri } from "../src/project/graph-shaders";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import type { FileViewParams, UnityProject } from "../src/protocol";
 import { MAIN_SHADER, testProject } from "./fixture-tree";
@@ -54,6 +55,8 @@ function editor(project: UnityProject, fileView: boolean, unresolved: Unresolved
       analyses.closeDocument(uri);
       views.closed(uri);
     },
+    /** The shader Unity makes of a graph, which is in no file. */
+    closeGraph: (graph: string) => views.closed(graphUri(path.join(project.root, `${graph}.shader`))),
     changedOnDisk: (fileId: string, text: string) => {
       fs.writeFileSync(path.join(project.root, ...fileId.split("/")), text);
       analyses.fileChanged(uriOf(fileId));
@@ -340,4 +343,12 @@ test("a header reports a name it does not know as an error only in a shader that
     at.open("Assets/Main.shader", shader);
     assert.deepEqual(await severities(), { HLSL_UNKNOWN_TYPE: DiagnosticSeverity.Error, HLSL_UNRESOLVED: named });
   }
+});
+
+test("the code of a Shader Graph can be closed while a file is open", async (t) => {
+  const shown = editor(testProject(t, { "Assets/Shaders/Main.shader": MAIN_SHADER, "Assets/Shaders/Lib.hlsl": LIB }), true);
+  shown.open("Assets/Shaders/Lib.hlsl", LIB);
+  await shown.sent();
+  shown.closeGraph("Assets/Ripple.shadergraph");
+  await shown.sent();
 });

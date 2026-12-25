@@ -5,7 +5,6 @@
 // moment, since an analysis can take a second and typing changes the file
 // at every key.
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
@@ -17,6 +16,7 @@ import { graphFunctionDiagnostics } from "./features/graph-functions";
 import { passSummaries } from "./features/pass-summaries";
 import { shaderNameDiagnostics } from "./features/shader-names";
 import { isUnityAssetInput } from "./project/project-files";
+import { documentPath } from "./project/graph-shaders";
 import type { ProjectAnalyses } from "./project/project-analyses";
 import type { FileViewParams } from "./protocol";
 
@@ -44,7 +44,11 @@ export type ViewOptions = {
   unity?(uri: string, diagnostics: Diagnostic[], text: string | null): Diagnostic[];
 };
 
-const samePath = (a: string, b: string) => path.relative(fileURLToPath(a), fileURLToPath(b)) === "";
+/** Whether two URIs are of one document. */
+function samePath(a: string, b: string): boolean {
+  const [one, other] = [documentPath(a), documentPath(b)];
+  return one !== null && other !== null && path.relative(one, other) === "";
+}
 
 type OpenDocuments = { get(uri: string): TextDocument | undefined; all(): TextDocument[] };
 
@@ -110,7 +114,7 @@ export class DocumentViews {
   async foundElsewhere(uris: readonly string[]): Promise<void> {
     for (const uri of uris) {
       // The editor can write the URI of an open document in another way.
-      const document = this.documents.get(uri) ?? this.documents.all().find((open) => open.uri.startsWith("file:") && samePath(open.uri, uri));
+      const document = this.documents.get(uri) ?? this.documents.all().find((open) => samePath(open.uri, uri));
       if (document) {
         // A view on its way brings them itself.
         if (this.published.get(document.uri)?.version === document.version) this.publish(document.uri);
