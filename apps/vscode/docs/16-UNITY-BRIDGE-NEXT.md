@@ -1,6 +1,6 @@
 # 16. Unity 브리지 확장 계획
 
-출시한 브리지([15](15-STAGE-5-UNITY-BRIDGE.md))의 다음 구조와 작업을 적는다. 방향은 2026-12-25에 정했다(12 D52~D54). 8a~8e를 마쳤다(브랜치 `vscode/stage-8`). 지금 동작은 [구조 문서 §6](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)에 있다.
+출시한 브리지([15](15-STAGE-5-UNITY-BRIDGE.md))의 다음 구조와 작업을 적는다. 방향은 2026-12-25에 정했다(12 D52~D54). 8a~8e를 마치고 같은 날 1.1.0으로 냈다. 지금 동작은 [구조 문서 §6](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)에 있다.
 
 ## 1. 원칙
 

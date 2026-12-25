@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0
+
+**If you use the Unity package, update it too.** An older package cannot connect to this version, and Unity does not update it by itself: install it again from `https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge`. The dashboard tells you when it is needed. The package is still optional.
+
+- Shader Graph: the file list has the graphs of the project. A graph shows its properties, keywords and functions, and with the Unity package the code Unity makes of it, read as any other shader. Nothing is written to your project.
+- An HLSL file of a Custom Function node is analyzed in the graph that uses it. There is a warning when the file does not have the function the node calls.
+- With the Unity package, the variant report compiles a combination of keywords in Unity and shows its errors, constant buffers and bindings.
+- **Compare Preprocessed Output with Unity** shows the code of a pass as this extension and as Unity preprocess it. Needs the Unity package.
+- **Select in Unity** in the sidebar's material list selects the material in the editor.
+- The Unity package has a window, **Window > Shader IntelliSense**, with the selected material's keywords, a compile test of its passes and the compiler's messages, each of which opens at its line in VS Code.
+- The inspector of materials, shader files and Shader Graphs has an **Open in VS Code** button.
+- Structs, control blocks, constant buffers and `//#region` fold, also in branches that no pass compiles.
+- Completion in `Properties` offers a declaration of each common type.
+- Fixed: the semantic `BLENDWEIGHTS` was missing.
+
 ## 1.0.4
 
 - Hover has a short description for 647 more of Unity's functions, macros, structs and variables, 2,236 in all.

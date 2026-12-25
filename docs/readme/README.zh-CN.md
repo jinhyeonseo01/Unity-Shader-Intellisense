@@ -386,7 +386,7 @@ pnpm verify         # 全部检查
 pnpm shots:vscode   # 重新截取本 README 的图片
 ```
 
-用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.4.vsix` 安装构建好的扩展。
+用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.1.0.vsix` 安装构建好的扩展。
 
 | 路径 | 内容 |
 |---|---|
