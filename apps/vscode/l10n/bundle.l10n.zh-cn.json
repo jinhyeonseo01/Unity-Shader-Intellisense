@@ -686,5 +686,7 @@
   "Slot": "插槽",
   "Sampler": "采样器",
   "Unity's compiler": "Unity 编译器",
-  "Not compiled in Unity": "未在 Unity 中编译"
+  "Not compiled in Unity": "未在 Unity 中编译",
+  "Format generated code": "格式化生成的代码",
+  "the preprocessed output and the code of Shader Graphs": "预处理结果和 Shader Graph 的代码"
 }

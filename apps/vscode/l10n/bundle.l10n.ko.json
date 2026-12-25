@@ -686,5 +686,7 @@
   "Slot": "슬롯",
   "Sampler": "샘플러",
   "Unity's compiler": "Unity 컴파일러",
-  "Not compiled in Unity": "Unity에서 컴파일하지 않음"
+  "Not compiled in Unity": "Unity에서 컴파일하지 않음",
+  "Format generated code": "생성된 코드 정리해서 보기",
+  "the preprocessed output and the code of Shader Graphs": "전처리 결과와 Shader Graph의 코드"
 }

@@ -1,6 +1,8 @@
 {
   "unityShader.completion.autoInclude.description": "検証済みのインクルードを追加して解決できるシェーダーシンボルを、診断とクイックフィックスとともに提案します。",
   "unityShader.csharp.enabled.description": "C# ファイルの文字列に書かれたシェーダー名、キーワード、マテリアルプロパティ名を補完、確認し、ホバーで説明します。例: `material.SetFloat(\"_Smoothness\", …)`",
+  "unityShader.format.enabled.description": "エディターの**ドキュメントのフォーマット**と**選択範囲のフォーマット**でシェーダーファイルを整形します。インデント、演算子の前後とカンマの後の空白、行末、連続する空行を整えます。波かっこの位置、改行、桁揃えは書かれたままです。ほかのフォーマッターを使う場合はオフにしてください。",
+  "unityShader.format.generatedCode.description": "プリプロセス結果と、Unity が Shader Graph から作るコードを整形して表示します。オフにすると、元のソースと Unity が書いた行のまま表示します。開いているプリプロセス結果は、開き直したときに変わります。",
   "unityShader.index.enabled.description": "Unity プロジェクトのシェーダーインデックスをバックグラウンドで作成します。",
   "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。",
   "unityShader.standalone.unityVersion.description": "Unity プロジェクトではないフォルダーの解析に使うパッケージ（URP、Core など）の Unity バージョン。このコンピューターにインストールしたバージョン（例: `6000.7.1f1`）、最新のものを使う `auto`、ファイルを 1 つずつ単独で解析する `none` を指定できます。Unity プロジェクトではプロジェクトのバージョンを使います。",

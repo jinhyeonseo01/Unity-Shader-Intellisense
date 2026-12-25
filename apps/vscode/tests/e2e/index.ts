@@ -22,6 +22,7 @@ const FILES: Record<string, () => Promise<unknown>> = {
   "editor-keywords": () => import("./editor-keywords.test"),
   conditions: () => import("./conditions.test"),
   preprocessed: () => import("./preprocessed.test"),
+  formatting: () => import("./formatting.test"),
   "editor-hints": () => import("./editor-hints.test"),
   "variant-checks": () => import("./variant-checks.test"),
   unity: () => import("./unity.test"),

@@ -4,8 +4,10 @@
 // document. Without a connected editor the document has what the graph's own
 // file says of the shader.
 import { fileURLToPath } from "node:url";
+import { formattedText } from "@clerin/shader-engine/language-service/format";
 import type { LanguageService } from "@clerin/shader-engine/language-service/language-service";
 import { message, type Message } from "@clerin/shader-engine/text/message";
+import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { messageText } from "../messages";
 import { GRAPH_SCHEME, type UnityRefusal } from "../protocol";
 import { isRecord } from "./files";
@@ -58,10 +60,11 @@ const quoted = (value: string) => `"${value.replace(/"/g, "'")}"`;
 const block = (head: string, lines: string[]) => lines.length ? [head, "{", ...lines.map((line) => line && `    ${line}`), "}"] : [];
 const tagLine = (tags: Tags) => tags.length ? [`Tags { ${tags.map(({ name, value }) => `${quoted(name)} = ${quoted(value)}`).join(" ")} }`] : [];
 
-function shaderText(notes: string[], { name, properties, subShaders }: Generated): string {
+function shaderText(notes: string[], { name, properties, subShaders }: Generated, format = false): string {
   const passes = (list: GeneratedPass[]) => list.flatMap((pass) => {
-    const source = (pass.source.split(START).at(-1) ?? "").replace(/\r\n?/g, "\n").trim();
-    // The code keeps the columns Unity gave it.
+    const code = (pass.source.split(START).at(-1) ?? "").replace(/\r\n?/g, "\n").trim();
+    // Formatting keeps a directive that is written at the left edge there, but Unity writes all of the code so.
+    const source = format ? code.replace(/^(?=.)/gm, " ".repeat(12)) : code;
     return ["Pass", "{", ...(pass.name ? [`    Name ${quoted(pass.name)}`] : []), ...tagLine(pass.tags).map((line) => `    ${line}`),
       "    HLSLPROGRAM", source, "    ENDHLSL", "}"];
   });
@@ -83,6 +86,8 @@ type Input = {
   files: ProjectFiles;
   service: LanguageService;
   unity: Pick<UnityBridge, "ask" | "state" | "importedGraphs"> | undefined;
+  /** Whether to format the code; else it keeps the columns Unity gave it. */
+  format: boolean;
   /** The document of the graph's shader is another one now. */
   changed(graph: string): void;
 };
@@ -142,7 +147,7 @@ export class GraphShaders {
   }
 
   private async answer(graph: string, entry: Entry): Promise<void> {
-    const { unity, root, files, service } = this.input;
+    const { unity, root, files, service, format } = this.input;
     const { signal } = this.closing;
     const before = { ...entry };
     while (entry.wanted) {
@@ -152,7 +157,10 @@ export class GraphShaders {
         .catch((error: unknown) => ({ content: null, error: String(error) }));
       if (signal.aborted) return;
       entry.refusal = answer ? answer.error : "closed";
-      if (answer?.content) entry.text = shaderText([messageText(message("graph.generated", { graph }))], generatedOf(answer.content));
+      if (answer?.content) {
+        const text = shaderText([messageText(message("graph.generated", { graph }))], generatedOf(answer.content), format);
+        entry.text = format ? formattedText(new SourceFile(shaderOfGraph(graph), text)) : text;
+      }
       // What Unity said before stays right while no editor runs.
       else if (entry.refusal === "missing") entry.text = null;
     }

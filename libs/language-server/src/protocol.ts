@@ -919,6 +919,8 @@ export type UnityProject = {
   autoInclude?: boolean;
   /** Whether to complete and check the names in the strings of C# files. Defaults to true. */
   csharp?: boolean;
+  /** Whether to show the preprocessed output and the code of Shader Graphs formatted. Defaults to true. */
+  formatGenerated?: boolean;
   /** Set for a workspace folder that is in no Unity project; `root` is then the folder itself. */
   standalone?: StandaloneFolder;
 };

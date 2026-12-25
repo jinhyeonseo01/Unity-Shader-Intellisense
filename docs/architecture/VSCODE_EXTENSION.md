@@ -348,7 +348,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 **Unity가 연결돼 있으면** 생성 코드를 받는다(`project/graph-shaders.ts`, 작업 `source` §6.7).
 
-- 받은 Pass마다의 HLSL에 `Properties`와 태그를 붙여 ShaderLab 하나로 만든다. Unity가 앞에 넣은 define은 뺀다. 렌더 상태는 공개 API가 주지 않아 없다.
+- 받은 Pass마다의 HLSL에 `Properties`와 태그를 붙여 ShaderLab 하나로 만든다. Unity가 앞에 넣은 define은 뺀다. Unity는 이 코드를 거의 들여 쓰지 않으므로 기본으로 포맷한다(`unityShader.format.generatedCode`). 문서와 분석이 같은 글을 쓴다. 렌더 상태는 공개 API가 주지 않아 없다.
 - 프로젝트에 파일을 만들지 않는다. 서버의 메모리에만 있고(`ProjectFiles.generated`), 파일 ID는 `Assets/X.shadergraph.shader`다. 정의 이동, 호버, 키워드 미리보기, include 그래프는 다른 셰이더와 같다. 읽기 전용이라 진단은 보내지 않고(§3.4), 색인과 프로젝트 전체 검색에도 들지 않는다.
 - 그래프를 열거나, 그래프가 쓰는 HLSL 파일을 열 때 묻는다. 프로젝트의 모든 그래프를 미리 묻지 않고, HLSL 파일 하나에 네 개까지만 묻는다. 헤더의 분석은 답을 기다리지 않는다. 답이 오면 다시 분석한다.
 - 다시 받는 때는 Unity가 그 그래프를 다시 임포트했을 때다. `shaders.json`의 해시(§6.6)로 안다. Unity 밖에서 파일을 바꾸면 Unity로 돌아갈 때까지 앞의 코드가 남는다.
@@ -386,6 +386,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 | `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 주석이 없는 Unity 쪽 함수·구조체·매크로·전역 변수에는 검토한 설명이 대신 붙는다. 영어(`libs/engine/data/symbol-descriptions.json`)가 원본이고, 편집기 언어의 번역(`symbol-descriptions.<언어>.json`)에 그 이름이 있으면 번역을 보인다(`indexing/symbol-description.ts`). 심볼 탐색기도 같은 설명을 쓰고 두 언어의 글로 모두 찾는다. 색인 작업 스레드는 시작할 때 언어를 받는다. 사용자의 Assets와 Unity 것이 아닌 패키지에 있는 같은 이름, 이름이 같은 지역 변수에는 붙이지 않는다. HLSL 내장 함수와 텍스처·버퍼의 메서드는 그 호출의 타입으로 쓴 시그니처, 설명(편집기 언어의 번역이 있으면 번역), Microsoft 문서 링크를 보인다(ANALYSIS_AND_INDEX.md §2). 매크로 호출에는 구분선 아래에 지금 프로필의 전개 결과를 10줄까지 보이고, 잘리면 전처리 결과로 가는 링크를 붙인다. 파일 전역의 이름에는 심볼 탐색기로 가는 "자세히" 링크가 있다(§4.13). 링크의 글은 확장이 초기화 때 준다(`preprocessedLink`, `symbolLink`). 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름과 버전, 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
 | `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. `labelDetails`를 지원하는 클라이언트에는 자료형을 줄 오른쪽에(`description`), 함수의 매개변수를 이름 옆에(`detail`) 두어 고르지 않은 줄에도 보이게 한다. 이때 항목의 `detail`은 줄에서 잘릴 수 있는 함수 시그니처와, 자료형이 없는 매크로에만 남긴다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2). 단위가 읽은 파일에 있지만 지금 조건에서 꺼진 함수·구조체·매크로는 두 글자 이상 치면 자동 include 후보와 같은 규칙(엔진 `nameFit`)으로 최대 8개를 끝에 덧붙이고 줄 오른쪽에 자료형 대신 그 갈래의 지시문(`#if defined(_ADDITIONAL_LIGHTS)`)을 적는다. 켜는 키워드는 전처리를 여러 번 해 봐야 알므로 항목을 고를 때(`completionItem/resolve`) 찾아 선언 위치와 함께 보인다. 찾지 못하면 키워드를 적지 않는다 |
 | `textDocument/inlayHint` | `#if`와 10줄 이상 떨어지고 뒤에 주석이 없는 `#endif`에 그 `#if` 지시문을, 타입 하나로 펼쳐지는 매크로(`real3`)에 실제 타입을 보인다(`features/inlay-hints.ts`). 종류마다 설정으로 끈다. 키워드 힌트는 확장이 만든다(§4.8) |
+| `textDocument/formatting`, `textDocument/rangeFormatting` | 엔진의 포매터([ANALYSIS_AND_INDEX.md](ANALYSIS_AND_INDEX.md))를 열린 문서의 글에 쓴다. 프로젝트가 없어도 된다. 범위는 고른 줄의 편집만 준다. `unityShader.format.enabled`가 켜진 동안만, 언어가 `hlsl`·`shaderlab`인 `file:` 문서에 동적으로 등록한다. 서버의 문서에는 C#과 `.mat`도 있어 정적으로 알리면 VS Code가 C#의 포매터로도 여기기 때문이다. 우클릭 메뉴의 항목은 VS Code가 붙인다. 저장할 때 정리하는 것도 VS Code의 `editor.formatOnSave`에 맡긴다 |
 | `textDocument/codeAction` | 엔진 진단이 가진 수정(`fixes`)을 지금 문서의 분석에서 다시 찾아 준다(`quick-fixes.ts`). `HLSL_NOT_INCLUDED`는 진입 헤더를 다시 검증한다. 편집에는 문서 버전을 붙인다. 다른 키워드로 찾은 진단에는 수정이 없다 |
 | `textDocument/foldingRange` | ShaderLab CST의 닫힌 블록, 원본 HLSL 토큰의 중괄호 블록(함수, 구조체, 제어문)과 `..._START`~`..._END` 매크로 사이, 조건부 분기, `//#region`·`//region`·`#pragma region` 구간(`kind: region`). 분석 결과를 쓰지 않으므로 꺼진 분기의 코드도 접힌다. 중괄호가 다음 줄에 있으면 이름이 있는 머리 줄에서 접는다. |
 | `textDocument/documentColor`, `textDocument/colorPresentation` | `Color` 속성의 기본값(`features/colors.ts`). 분석하지 않고 지금 글에서 찾으므로 컴파일할 Pass가 없어도 된다. 색을 고르면 괄호 안의 수만 소수 셋째 자리까지 고친다. 알파 없이 적은 색은 불투명한 동안 그대로 셋만 적는다. 색 고르기는 1보다 밝은 값을 담지 못하므로 `[HDR]` 속성과 0~1을 벗어난 값에는 붙이지 않는다 |
@@ -430,6 +431,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 **전처리 결과**(`preprocessed.ts`): "전처리 결과 보기"(`unityShader.openPreprocessed`, 명령 팔레트, 편집기 제목 단추, 셰이더 뷰 머리의 단추)는 커서의 줄을 컴파일하는 Pass의 전처리 결과를 옆에 읽기 전용 문서(`unity-shader-preprocessed:`)로 연다. "이 줄의 전처리 결과로 이동"(`unityShader.goToPreprocessedLine`)은 그 줄의 결과가 있을 때만 열고, 없으면 이유를 알린다. 두 명령 모두 `unityShader/preprocessed`로 묻고, 답에는 글과 줄마다의 원문 자리가 있다.
 
 - 앞의 두 줄에 셰이더와 Pass, 플랫폼과 켜진 키워드를 적는다.
+- 기본으로 포맷해서 보인다. `unityShader.format.generatedCode`를 끄면 원문의 줄과 들여쓰기 그대로다. 같은 설정이 Shader Graph의 코드(§3.7)에도 쓰인다.
 - 문서는 바뀌지 않는다. 결과가 이미 연 문서와 같으면 그 문서를 보이고, 다르면 새로 연다. 그래서 두 Pass나 두 키워드의 결과를 비교할 수 있다.
 - 결과 문서에서 F12를 누르면 그 줄이 나온 원문으로 간다. 디스크에 없는 파일(Unity가 넣는 줄)에서 나온 줄은 갈 곳이 없다.
 - "전처리 결과를 Unity와 비교"(`unityShader.comparePreprocessed`)는 Unity 패키지가 있을 때 같은 Pass를 Unity에도 전처리하게 해(§6.7 `preprocess`) 비교 편집기로 연다. Unity는 줄과 공백을 다시 쓰므로 양쪽 모두 토큰에서 한 문장에 한 줄로 새로 적는다(`features/preprocessed-comparison.ts`). 꺼진 키워드의 `static const int` 줄은 순서에 뜻이 없어 정렬하고, 남은 `#pragma`와 `dynamic_branch` 키워드의 선언은 뺀다. 확장은 Pass를 프래그먼트 스테이지로 읽으므로 그 스테이지를 비교한다. Unity가 글을 주지 않는 플랫폼(Vulkan, OpenGL, WebGPU)에서는 그렇게 알린다.
