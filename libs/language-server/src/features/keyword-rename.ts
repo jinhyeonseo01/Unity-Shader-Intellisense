@@ -4,7 +4,7 @@ import type { KeywordEditGroup } from "../indexing/keyword-rename";
 import { hasCompletePackages } from "../indexing/shader-name-query";
 import { messageText } from "../messages";
 import type { ProjectAnalyses } from "../project/project-analyses";
-import { captureEditBuffers, versionedProjectEdit, type RenameDocuments } from "./editing";
+import { captureEditBuffers, indexMissing, refuse, versionedProjectEdit, type RenameDocuments } from "./editing";
 import { enginePosition, lspRange } from "./positions";
 
 /** A client without a preview of the groups gets only those that are sure. */
@@ -21,8 +21,6 @@ const GROUPS: Record<KeywordEditGroup, { label: Message; description?: Message; 
   materials: { label: message("rename.groupMaterials"), description: LOSES_UNSAVED, ask: true },
   embedded: { label: message("rename.groupEmbedded"), description: LOSES_UNSAVED, ask: true },
 };
-
-const refuse = (reason: Message) => new ResponseError(LSPErrorCodes.RequestFailed, messageText(reason));
 
 /** Whether the line names a keyword at the column by itself, for a project whose shaders are not known yet. */
 function writesKeyword(line: string, character: number): boolean {
@@ -43,7 +41,7 @@ async function keywordAt(analyses: ProjectAnalyses, uri: string, position: Posit
   const line = documents.get(uri)?.getText().split(/\r?\n/)[position.line] ?? "";
   if (!scope?.signal) {
     if (!writesKeyword(line, position.character)) return undefined;
-    throw refuse(message(project.standalone ? "rename.needsProject" : !scope || scope.status === "off" || scope.status === "failed" ? "rename.noIndex" : "rename.needsIndex"));
+    throw refuse(indexMissing(project, scope));
   }
   const answer = await analyses.searchIndex(scope, { kind: "keywordRename", fileId, ...enginePosition(position), newName }, signal);
   if (!current() || scope.signal.aborted || answer?.kind !== "keywordRename" || !answer.found.site) return undefined;

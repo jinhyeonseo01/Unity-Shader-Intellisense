@@ -24,7 +24,7 @@ import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { builtinHover } from "../services/builtin-hover";
 import { propertySiteAt, propertySites, propertyTitle, type PropertySite } from "../shaderlab/material-properties";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
-import { message } from "../text/message";
+import { message, type Message } from "../text/message";
 import { SourceFile, type Position } from "../text/source-file";
 import { PackageUnits, autoHostAmong, isWholeFileProgram, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
 import { passKey, shaderLineOwners, splitProfileKeywords, withDefines, type PassId } from "../unit/unity-pass-unit";
@@ -587,16 +587,18 @@ export class LanguageService {
   }
 
   async rename(fileId: string, at: Position, profile: QueryProfile, newName?: string, current = () => true):
-    Promise<{ name: string; selection: FileSpan; locations: FileSpan[] } | null> {
+    Promise<{ name: string; selection: FileSpan; locations: FileSpan[] } | { refused: Message } | null> {
     const document = this.documents.get(fileId);
-    if (!document || !fileId.startsWith("Assets/")) return null;
+    if (!document) return null;
     const primary = await this.unitAt(fileId, at.line, profile, current);
     const file = primary?.unit.result.files.get(fileId);
     if (!primary || !file || !current()) return null;
     const units = isShaderFile(fileId) ? await this.unitsOf(fileId, profile, current) : [];
+    const read = new Map([primary, ...units ?? []].flatMap((unit) => [...unit.unit.result.files]));
+    const reachable = await this.withSkippedFiles(primary, [...read.values()].map((each) => ({ file: each, gates: [] })), current);
     if (!units || !current() || document !== this.documents.get(fileId)) return null;
-    const rename = renameLocations(file, file.offsetOf(at), primary, units, newName);
-    if (!rename) return null;
+    const rename = renameLocations(file, file.offsetOf(at), primary, units, reachable.map((each) => each.file), newName);
+    if (!rename || "refused" in rename) return rename;
     const span = (loc: Location): FileSpan => {
       const start = file.positionOf(loc.start);
       const end = file.positionOf(loc.end);

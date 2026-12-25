@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Rename (F2) works on local variables and parameters in packages inside the project's `Packages/` folder, not only under `Assets/`.
+- Renaming a local variable includes its uses in `#if` branches that are off now and in macro arguments, a declaration of it in each branch, and functions that start with a macro such as `fixed4` or `real`. It is refused, with the line, where the name could be another variable.
+- A rename that is refused says why, instead of "The element can't be renamed".
+
 ## 1.1.1
 
 - Shader files can be formatted with **Format Document** and **Format Selection**, also on right-click: indentation, spaces around operators and after commas, line ends and runs of empty lines. Braces, line breaks, alignment, directives and macros stay as they are written, and the code compiles to the same thing. Turn it off with `unityShader.format.enabled`.
