@@ -20,7 +20,7 @@
 
 ターミナルからは `code --install-extension clerin.shader-intellisense-for-unity`。
 
-VSCodium、Cursor などのビルドでは、[最新リリース](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest)の `.vsix` ファイルをダウンロードし、コマンドパレット(`Ctrl+Shift+P`)の **拡張機能: VSIX からのインストール...** でインストールします。
+VSCodium、Cursor などのビルドでは [Open VSX](https://open-vsx.org/extension/clerin/shader-intellisense-for-unity) で公開しているので、拡張機能ビューで検索してインストールします。ファイルからインストールする場合は、[最新リリース](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest)の `.vsix` ファイルをダウンロードし、コマンドパレット(`Ctrl+Shift+P`)の **拡張機能: VSIX からのインストール...** でインストールします。
 
 ### 2. Unity プロジェクトを開く
 

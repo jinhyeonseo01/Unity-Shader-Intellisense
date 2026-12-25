@@ -20,7 +20,7 @@
 
 在终端中：`code --install-extension clerin.shader-intellisense-for-unity`。
 
-VSCodium、Cursor 等其他版本请下载[最新发布版](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest)中的 `.vsix` 文件，然后在命令面板（`Ctrl+Shift+P`）中运行 **扩展: 从 VSIX 安装...**。
+VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extension/clerin/shader-intellisense-for-unity) 获取：在扩展视图中搜索并安装。如需用文件安装，请下载[最新发布版](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest)中的 `.vsix` 文件，然后在命令面板（`Ctrl+Shift+P`）中运行 **扩展: 从 VSIX 安装...**。
 
 ### 2. 打开 Unity 项目
 

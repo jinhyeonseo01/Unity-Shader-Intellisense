@@ -7,7 +7,7 @@
 - 4단계에서 미리보기와 변형 진단·보고서, 머티리얼 칸, 단독 모드, 사이드바의 파일 탐색기를 완료했다. 
 - 5단계 Unity 연결을 구현했다(2026-12-23). Unity 패키지 `unity-bridge/`가 셰이더를 VS Code로 열고, 저장하지 않은 환경과 선택한 머티리얼, 컴파일 오류를 보낸다. 개인 프리셋의 내보내기·가져오기도 있다. [5단계 세부 계획](15-STAGE-5-UNITY-BRIDGE.md), [구조](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)
 - 6단계를 완료했다(2026-12-23). 호버 설명과 매크로 전개, 인레이 힌트, 전처리 출력, 추가 진단, 대시보드(홈·include 그래프·심볼 탐색기·설정), 새 셰이더와 둘러보기, 진단 번역이 들어 있다. [6단계 완성 검증](../../../docs/reviews/vscode-stage-6-2026-12-23.md)
-- 2026-12-23에 GitHub Release와 VS Code Marketplace에 공개했다(7단계). Open VSX 게시와 macOS·Linux 확인이 남았다. npm 언어 서버는 요청이 오면 한다. [남은 것](11-ROADMAP.md#7-배포-준비와-공개), [출시 뒤](11-ROADMAP.md#8-출시-뒤)
+- 2026-12-23에 GitHub Release와 VS Code Marketplace에 공개했고(7단계), 2026-12-25에 Open VSX에도 올렸다. macOS·Linux 확인이 남았다. npm 언어 서버는 요청이 오면 한다. [남은 것](11-ROADMAP.md#7-배포-준비와-공개), [출시 뒤](11-ROADMAP.md#8-출시-뒤)
 - 지원하는 Unity는 6000.7과 그 뒤 버전이다(01 §5).
 - 문서에서 "사이트 저장소"는 이 저장소를 말한다. 이 폴더 안의 문서끼리는 상대 링크로 잇는다.
 

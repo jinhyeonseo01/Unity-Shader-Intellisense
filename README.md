@@ -20,7 +20,7 @@ It knows your project's Unity version, packages, URP assets and materials, so th
 
 From a terminal: `code --install-extension clerin.shader-intellisense-for-unity`.
 
-For VSCodium, Cursor and other builds, download the `.vsix` file of the [latest release](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest) and run **Extensions: Install from VSIX...** from the Command Palette (`Ctrl+Shift+P`).
+VSCodium, Cursor and other builds have it from [Open VSX](https://open-vsx.org/extension/clerin/shader-intellisense-for-unity): search for it in their Extensions view. To install a file instead, download the `.vsix` of the [latest release](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest) and run **Extensions: Install from VSIX...** from the Command Palette (`Ctrl+Shift+P`).
 
 ### 2. Open your Unity project
 

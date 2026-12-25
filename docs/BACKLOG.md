@@ -33,7 +33,7 @@ VS Code 확장의 다음 개발 후보와 요청이 오면 할 일(npm 언어 �
 ## 2. 사람 작업
 
 - 검색엔진에 `sitemap-index.xml` 다시 제출. Google Search Console·Bing·네이버에는 2026-12-09에 제출했다. 2026-12-10 배포에서 영어가 루트로, 한국어가 `/ko/`로 옮겨졌으므로 세 곳 모두 다시 제출한다.
-- VS Code 확장: Open VSX에 게시자를 만들고 VSIX를 올린다. macOS·Linux에서 확장과 브리지를 확인한다([로드맵 §7](../apps/vscode/docs/11-ROADMAP.md#7-배포-준비와-공개)).
+- VS Code 확장: macOS·Linux에서 확장과 브리지를 확인한다([로드맵 §7](../apps/vscode/docs/11-ROADMAP.md#7-배포-준비와-공개)).
 - VS Code 확장: Unity의 External Script Editor가 VS Code인 프로젝트에서 셰이더를 처음 열 때 셰이더 뷰와 대시보드가 열리는지 확인한다. 다른 편집기로 둔 경우만 확인했다(2026-12-23).
 - `docs/reviews/definition-sample-2026-11-21.md`의 판정 열 채우기(정의 이동 정확도 표본: 목표 정확 ≥ 95%, 오답 ≤ 1%).
 
