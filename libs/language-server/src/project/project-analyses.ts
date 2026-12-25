@@ -12,12 +12,15 @@ import type { IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { IndexedHost } from "../indexing/project-index";
 import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
-import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostSource, IncludeProgram, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, ShaderPass, UnityProject } from "../protocol";
+import {
+  isShaderHeader, type DocumentAnalysis, type DocumentPlace, type EnvironmentForm, type HostChoices, type HostSource, type IncludeProgram, type IndexStatus,
+  type MaterialSlot, type ProjectUsage, type ResourceUsage, type ShaderPass, type UnityProject,
+} from "../protocol";
 import { environmentForm } from "./environment-form";
 import { fileUri } from "../features/positions";
 import { documentPath, graphOfShader, GraphShaders, shaderOfGraph } from "./graph-shaders";
 import { PreviewStore, type EnteredPass, type PreviewReach } from "./preview-store";
-import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
+import { diskProjectHost, isProjectIndexFile, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
 import { ProjectIndexing, type IndexingOptions, type IndexScope } from "./project-indexing";
 import { canUseHost, isProgram, sameHost, ShaderHosts } from "./shader-hosts";
 import { isShaderGraph, isSubGraph } from "./shader-graph";

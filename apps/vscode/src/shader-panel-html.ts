@@ -3,7 +3,7 @@
 // makes text from the values it is given and changes nothing.
 import { l10n } from "vscode";
 import {
-  keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
+  isShaderHeader, keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { attribute, button, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
@@ -258,7 +258,7 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, { di
   const passText = pass ?? l10n.t("No pass");
   const index = indexes.get(project.root)?.state;
   // Until the index is ready, a shader that includes the header can still be found.
-  const alone = shader === null && /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
+  const alone = shader === null && isShaderHeader(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${STATUS_CLASSES[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${STATUS_ICONS[kind]}</i><span>${h(label)}${

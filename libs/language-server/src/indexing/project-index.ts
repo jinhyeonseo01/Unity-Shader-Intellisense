@@ -8,7 +8,8 @@ import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/sh
 import type { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
-import { isShaderHeader, normalizedSource } from "../project/project-files";
+import { normalizedSource } from "../project/project-files";
+import { isShaderHeader } from "../protocol";
 import { indexGraphs, isGraphFile, type GraphLinks } from "./graph-links";
 import { indexMaterials, type MaterialIndex } from "./project-materials";
 import { indexShaderLinks, type ShaderLinks } from "./shader-links";

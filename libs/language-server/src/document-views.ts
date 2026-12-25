@@ -15,7 +15,7 @@ import { csharpNameDiagnostics } from "./features/csharp-names";
 import { graphFunctionDiagnostics } from "./features/graph-functions";
 import { passSummaries } from "./features/pass-summaries";
 import { shaderNameDiagnostics } from "./features/shader-names";
-import { isUnityAssetInput } from "./project/project-files";
+import { isCSharpFile, isUnityAssetInput } from "./project/project-files";
 import { documentPath } from "./project/graph-shaders";
 import type { ProjectAnalyses } from "./project/project-analyses";
 import type { FileViewParams } from "./protocol";
@@ -215,7 +215,7 @@ export class DocumentViews {
     const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes) : [];
     if (found && unresolved !== "off") diagnostics.push(...await graphFunctionDiagnostics(analyses, found.context, current));
     const namesContext = unresolved !== "off" ? analyses.nameContext(uri) : null;
-    const script = /\.cs$/i.test(uri);
+    const script = isCSharpFile(uri);
     if (namesContext && (!script || namesContext.scope.csharp)) {
       diagnostics.push(...await shaderNameDiagnostics(analyses, namesContext, current));
       if (script) diagnostics.push(...await csharpNameDiagnostics(analyses, namesContext, current));

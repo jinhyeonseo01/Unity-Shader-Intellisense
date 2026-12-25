@@ -11,7 +11,8 @@ import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 
 const COMMENTS = /\/\/(?:\\\n|[^\n])*|\/\*[\s\S]*?(?:\*\/|$)/g;
-const HEADS = new Set(["if", "for", "while", "switch"]);
+/** The words that stand before a condition in parentheses and the statement it is for. */
+export const HEADS: ReadonlySet<string> = new Set(["if", "for", "while", "switch"]);
 
 /** A line as written. `follows`: the line whose comment or `\` it goes on with. */
 type Line = { first: number; column: number; follows: number | null; blank: boolean };
@@ -278,11 +279,12 @@ function indentHlsl(file: SourceFile, lines: Line[], columns: (number | null)[],
   const endOf = (index: number) => index + 1 < lines.length ? file.lineStartOffset(index + 2) : end;
 
   let next = 0;
+  const readLine = (index: number) => { while (next < tokens.length && tokens[next].start < endOf(index)) next += 1; };
   for (let index = firstLine; index <= lastLine; index += 1) {
     const line = lines[index];
     if (line.blank && line.follows === null) continue;
     const from = next;
-    while (next < tokens.length && tokens[next].start < endOf(index)) next += 1;
+    readLine(index);
     const token = from < next ? tokens[from] : undefined;
     if (line.follows !== null) {
       columns[index] = null;
@@ -311,7 +313,7 @@ function indentHlsl(file: SourceFile, lines: Line[], columns: (number | null)[],
       const directiveLine = index;
       // The directive goes on to the last line that a `\` joins to it.
       while (lines[index + 1]?.follows === directiveLine) index += 1;
-      while (next < tokens.length && tokens[next].start < endOf(index)) next += 1;
+      readLine(index);
       noteComment(directiveLine, endOf(index));
       continue;
     }

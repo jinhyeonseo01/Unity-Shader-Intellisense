@@ -20,10 +20,10 @@ export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "hlslinc
 
 /** Whether a path or URI names a shader source (`SOURCE_EXTENSIONS`). */
 export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());
+export const isCSharpFile = (uriOrPath: string) => /\.cs$/i.test(uriOrPath);
 export const isUnityAssetInput = (uriOrPath: string) => /\.(?:cs|mat|shader(?:sub)?graph|(?:mat|shader|shader(?:sub)?graph|hlsl|cginc)\.meta)$/i.test(uriOrPath);
 export const isProjectIndexFile = (uriOrPath: string) => isSourceFile(uriOrPath) || isUnityAssetInput(uriOrPath);
 
-export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(fileId);
 export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
 
 // The editor shows a file without its byte order mark; positions must agree.

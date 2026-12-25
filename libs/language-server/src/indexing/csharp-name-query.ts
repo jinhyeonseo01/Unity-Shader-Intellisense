@@ -1,9 +1,10 @@
 // What the property and keyword strings of a C# file can name in the
 // project's shaders. A missing name is said only for a shader the file shows
 // the material to have, after everything that could declare it was read.
-import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
+import { locationIn, type FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { TEXTURE_HELPERS } from "@clerin/shader-engine/shaderlab/material-properties";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
+import { isCSharpFile } from "../project/project-files";
 import type { UnityProject } from "../protocol";
 import { declaresUnityName, hiddenTypes, readTypeRows, scanMaterialNames, type CSharpTypeRows, type MaterialNameUse } from "./csharp-material-names";
 import type { ProjectIndex } from "./project-index";
@@ -30,7 +31,7 @@ const typesOf = new WeakMap<ProjectIndex, [string, CSharpTypeRows][]>();
 /** The names in the strings of a C# file, as the types of the project's other files leave them. */
 export function usesOf(index: ProjectIndex, fileId: string, text: string): MaterialNameUse[] {
   const others = typesOf.get(index) ?? [...index.observations.assets].flatMap(([id, source]): [string, CSharpTypeRows][] =>
-    /\.cs$/i.test(id) && source && declaresUnityName(source) ? [[id, readTypeRows(source)]] : []);
+    isCSharpFile(id) && source && declaresUnityName(source) ? [[id, readTypeRows(source)]] : []);
   typesOf.set(index, others);
   const rows = readTypeRows(text);
   return scanMaterialNames(text, rows, hiddenTypes(rows, others.flatMap(([id, other]) => (id === fileId ? [] : [other]))));
@@ -54,7 +55,7 @@ function missingNames(index: ProjectIndex, project: UnityProject, fileId: string
     if (!use.shader || !/^[A-Za-z_]\w*$/.test(use.name) || use.name.startsWith("unity_")) return [];
     const chain = shaderChain(index, use.shader);
     if (!chain || chain.some((names) => takes(index, names, use))) return [];
-    return [{ at: { fileId, ...file.positionOf(use.start), length: use.end - use.start }, kind: use.kind === "property" ? "property" as const : "keyword" as const,
+    return [{ at: locationIn(file, use.start, use.end), kind: use.kind === "property" ? "property" as const : "keyword" as const,
       name: use.name, shader: use.shader }];
   });
 }
@@ -85,6 +86,6 @@ export function csharpNameQuery(index: ProjectIndex, project: UnityProject, quer
   const matching = candidatesFor(index, use).filter(({ name }) => name.toLowerCase().includes(typed));
   const candidates = matching.map((candidate, i) => ({ candidate, i }))
     .sort((a, b) => Number(b.candidate.fits) - Number(a.candidate.fits) || a.i - b.i).map(({ candidate }) => candidate);
-  return { kind: "csharpNames", site: { fileId: query.fileId, ...file.positionOf(use.start), length: use.end - use.start },
+  return { kind: "csharpNames", site: locationIn(file, use.start, use.end),
     candidates: candidates.slice(0, MAX_CANDIDATES), incomplete: candidates.length > MAX_CANDIDATES };
 }

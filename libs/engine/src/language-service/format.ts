@@ -8,13 +8,12 @@ import type { Token } from "../lexer/tokens";
 import { lexShaderLab } from "../shaderlab/shaderlab-lexer";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SourceFile } from "../text/source-file";
-import { lineColumns } from "./indentation";
+import { HEADS, lineColumns } from "./indentation";
 
 export type FormatOptions = { tabSize: number; insertSpaces: boolean };
 /** Replaces the text from `start` to `end`, offsets of the file. */
 export type FormatEdit = { start: number; end: number; text: string };
 
-const KEYWORDS_BEFORE_PARENTHESIS = new Set(["if", "for", "while", "switch"]);
 const SPACED = new Set(["=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", "==", "!=", "<=", ">=", "&&", "||", "+", "-", "*", "/", "%"]);
 const SIGNS = new Set(["+", "-"]);
 // After these an operator is a sign, not a subtraction.
@@ -41,7 +40,7 @@ function missingSpaces(file: SourceFile, { start, end }: { start: number; end: n
       const from = opened.pop();
       cast = from !== undefined && index - from === 2 && tokens[from + 1].kind === "identifier" && !/^(?:\w+|[)\]])$/.test(tokens[from - 1]?.text ?? "");
     }
-    if (joined && KEYWORDS_BEFORE_PARENTHESIS.has(token.text) && after.text === "(") result.push(token.end);
+    if (joined && HEADS.has(token.text) && after.text === "(") result.push(token.end);
     else if (joined && token.text === "," && !/^[,)]$/.test(after.text)) result.push(token.end);
     else if (SPACED.has(token.text) && before) {
       const operand = before.kind === "identifier" ? !NOT_OPERANDS.has(before.text)

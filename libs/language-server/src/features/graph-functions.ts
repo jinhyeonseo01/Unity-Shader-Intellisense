@@ -1,7 +1,7 @@
 import { DiagnosticSeverity, type Diagnostic } from "vscode-languageserver/node";
 import { messageText } from "../messages";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
-import { isShaderHeader } from "../project/project-files";
+import { isShaderHeader } from "../protocol";
 import { lspRange } from "./positions";
 
 /** The Custom Function nodes of Shader Graphs that call a function the header does not have as they expect it. */
