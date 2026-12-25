@@ -16,7 +16,7 @@ namespace Clerin.ShaderIntelliSense
         const string LastFailureKey = "Clerin.ShaderIntelliSense.LastFailure";
 
         /// <summary>The file types the extension analyzes (SOURCE_EXTENSIONS of the language server).</summary>
-        static readonly string[] SourceExtensions = { ".shader", ".compute", ".hlsl", ".hlsli", ".cginc", ".urtshader", ".raytrace" };
+        static readonly string[] SourceExtensions = { ".shader", ".compute", ".hlsl", ".hlsli", ".hlslinc", ".cginc", ".urtshader", ".raytrace" };
 
         /// <summary>What the last attempts came to, for the diagnostics report. Kept until Unity quits.</summary>
         public static string LastOpen => SessionState.GetString(LastOpenKey, "");

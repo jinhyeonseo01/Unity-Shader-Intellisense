@@ -13,12 +13,17 @@ import {
   FileChangeType,
   ProposedFeatures,
   CodeActionKind,
+  MessageType,
+  ShowMessageNotification,
   type FileEvent,
   TextDocuments,
   TextDocumentSyncKind,
   type CancellationToken,
   type CallHierarchyItem,
   type ClientCapabilities,
+  type Hover,
+  type HoverParams,
+  type Position,
   type TextDocumentIdentifier,
   type WorkspaceFolder,
 } from "vscode-languageserver/node";
@@ -154,6 +159,9 @@ import { pathKey } from "./project/path-key";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
+import { prepareKeyword, renameKeyword } from "./features/keyword-rename";
+import { nameDefinition, nameHover, nameReferences } from "./features/name-uses";
+import { inCSharpString } from "./indexing/csharp-lexer";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { isListedFile, shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
@@ -618,18 +626,34 @@ documents.onDidSave(({ document }) => {
   if (!watchesFiles()) compiledFileChanged(document.uri);
 });
 
+const isCSharp = (uri: string) => /\.cs$/i.test(uri);
+
+/**
+ * Whether the place can only be the C# extension's. The editor shows no
+ * definition before every extension answered, so a name of C# code must not
+ * wait for the index.
+ */
+function outsideCSharpString({ uri }: TextDocumentIdentifier, position: Position): boolean {
+  const document = isCSharp(uri) && documents.get(uri);
+  return !!document && !inCSharpString(document.getText(), document.offsetAt(position));
+}
+
 connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return [];
   const names = built.nameContext(textDocument.uri);
   const named = names && await queryShaderName(built, names, position, "definition", signal, current);
   if (names && named) return shaderNameLocations(names, named, true);
+  if (names && isCSharp(textDocument.uri)) return nameDefinition(built, names, position, signal, current);
   const context = await built.documentContext(textDocument.uri, current);
   return context && current() ? definition(context, position, current) : [];
 }));
 connection.onDeclaration(aboutDocument((context, { position }, current) => declaration(context, position, current), []));
 connection.onReferences(({ textDocument, position, context }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return [];
   const names = built.nameContext(textDocument.uri);
   const named = names && await queryShaderName(built, names, position, "references", signal, current);
   if (names && named) return shaderNameLocations(names, named, context.includeDeclaration);
+  if (names && isCSharp(textDocument.uri)) return nameReferences(built, names, position, context.includeDeclaration, signal, current);
   const { locations, scope } = await projectReferences(built, textDocument.uri, position, context.includeDeclaration, signal, current);
   if (scope && current()) reportSearchScope(scope);
   return locations;
@@ -639,9 +663,14 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
   if (current()) reportSearchScope(scope);
   return symbols;
 }));
-connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, { skippedShown: drawsSkipped, ...links }, current), null));
+connection.onHover((params, token) => isCSharp(params.textDocument.uri)
+  ? answerSearch(token, async (built, signal, current) => {
+    const names = outsideCSharpString(params.textDocument, params.position) ? null : built.nameContext(params.textDocument.uri);
+    return names?.scope.csharp ? nameHover(built, names, params.position, signal, current) : null;
+  })
+  : aboutDocument<HoverParams, Hover | null>((context, { position }, current) => hover(context, position, { skippedShown: drawsSkipped, ...links }, current), null)(params, token));
 connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
-  if (/\.cs$/i.test(textDocument.uri)) {
+  if (isCSharp(textDocument.uri)) {
     const names = built.nameContext(textDocument.uri, "completion");
     const text = documents.get(textDocument.uri)?.getText();
     if (!names?.scope.csharp || !text?.includes("UnityEngine")) return { items: [], isIncomplete: false };
@@ -684,22 +713,33 @@ connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
   (await context.service.foldingRanges(context.fileId, current)).map(({ startLine, endLine, kind }) =>
     ({ startLine: startLine - 1, endLine: endLine - 1, kind })), []));
 connection.onPrepareRename(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return null;
   const versioned = capabilities.workspace?.workspaceEdit?.documentChanges === true;
   const names = built.nameContext(textDocument.uri);
   if (names) {
     const named = await prepareShaderName(built, names, position, versioned, signal, current);
     if (named !== undefined) return named;
   }
+  if (isCSharp(textDocument.uri)) return null;
+  const keyword = await prepareKeyword(built, textDocument.uri, position, documents, versioned, signal, current);
+  if (keyword) return keyword;
   const context = await built.documentContext(textDocument.uri, current);
   return context && current() ? prepareRename(built, context, position, versioned, current) : null;
 }));
 connection.onRenameRequest(({ textDocument, position, newName }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return null;
   const versioned = capabilities.workspace?.workspaceEdit?.documentChanges === true;
   const names = built.nameContext(textDocument.uri);
   if (names) {
     const named = await renameShaderName(built, names, position, newName, documents, versioned, signal, current);
     if (named !== undefined) return named;
   }
+  if (isCSharp(textDocument.uri)) return null;
+  const keyword = await renameKeyword(built, textDocument.uri, position, newName, documents, {
+    versioned, annotations: !!capabilities.workspace?.workspaceEdit?.changeAnnotationSupport && capabilities.textDocument?.rename?.honorsChangeAnnotations === true,
+    warn: (text) => void connection.sendNotification(ShowMessageNotification.type, { type: MessageType.Warning, message: text }),
+  }, signal, current);
+  if (keyword !== undefined) return keyword;
   const context = await built.documentContext(textDocument.uri, current);
   return context && current() ? renameAcrossFiles(built, context, textDocument.uri, position, newName, documents,
     versioned, signal, current) : null;

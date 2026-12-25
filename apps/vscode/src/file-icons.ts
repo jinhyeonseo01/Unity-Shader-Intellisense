@@ -3,7 +3,7 @@
 import { ThemeIcon, Uri } from "vscode";
 
 const KINDS: Record<string, string> = {
-  shader: "shader", hlsl: "hlsl", hlsli: "hlsl", compute: "compute", cginc: "cginc", raytrace: "raytrace", urtshader: "raytrace",
+  shader: "shader", hlsl: "hlsl", hlsli: "hlsl", hlslinc: "hlsl", compute: "compute", cginc: "cginc", raytrace: "raytrace", urtshader: "raytrace",
   shadergraph: "shadergraph",
 };
 

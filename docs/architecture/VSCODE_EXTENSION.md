@@ -5,7 +5,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 ## 1. 프로세스와 메시지
 
 - 확장(`apps/vscode/src/extension.ts`)은 작업 공간에 `ProjectSettings/ProjectVersion.txt`가 있거나 `hlsl`이나 `shaderlab` 파일이 열리면 켜진다. 번들한 서버 `dist/server.js`를 Node 프로세스로 띄우고 IPC로 잇는다.
-- 확장은 VS Code 내장 언어 ID를 사용한다. `.hlsl`, `.hlsli`, `.cginc`, `.compute`, `.urtshader`와 `.raytrace`는 HLSL, `.shader`는 ShaderLab과 HLSL을 분석한다(§3.3).
+- 확장은 VS Code 내장 언어 ID를 사용한다. `.hlsl`, `.hlsli`, `.hlslinc`, `.cginc`, `.compute`, `.urtshader`와 `.raytrace`는 HLSL, `.shader`는 ShaderLab과 HLSL을 분석한다(§3.3).
 - Microsoft의 Unity 확장 등은 같은 확장자를 `UnityShader`라는 자기 언어로 등록하고, VS Code는 그 등록을 내장 언어보다 앞에 둔다. 그래서 확장은 매니페스트의 `configurationDefaults`로 `files.associations`의 기본값을 내어 위 언어로 열리게 한다. 사용자가 이 설정에 적은 값이 기본값보다 앞선다.
 - 서버(`libs/language-server/src/server.ts`)는 열린 문서를 증분 동기화로 받아, 문서가 든 Unity 프로젝트의 분석 엔진 언어 서비스(`LanguageService`)에 넘긴다(§3). 정의·선언 이동, 호버, 완성, 시그니처 도움말, 아웃라인, 시맨틱 토큰을 답하고, 열린 문서의 진단과 비활성 코드를 보낸다(§4).
 - LSP 밖 메시지는 `src/protocol.ts`에 있다. 이름과 타입만 있고, 확장도 이 모듈을 가져다 쓴다.
@@ -238,7 +238,10 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 - `csharp-lexer.ts`는 C#을 토큰으로 나눈다. `Shader.Find` 스캐너와 함께 쓴다.
 - `csharp-material-names.ts`는 한 파일에서 유니티 호출의 문자열과, 파일이 보여 주는 셰이더 이름을 찾는다. 수신자의 타입이나 셰이더를 확정하지 못하면 비워 둔다. 다른 파일이 유니티와 같은 이름의 타입을 선언하면 네임스페이스와 `using`으로 가려지는지 판단한다.
-- `csharp-name-query.ts`는 그 이름을 색인과 맞춘다. 셰이더별 Properties와 읽을 수 있는 파일의 키워드 pragma는 색인 하나에 한 번만 모은다. 완성은 열린 버퍼와 마지막 승인된 색인을, 진단(`CS_PROPERTY_NOT_FOUND`·`CS_KEYWORD_NOT_FOUND`)은 현재 색인을 쓴다. 진단은 셰이더와 `Fallback`·`UsePass` 대상을 빠짐없이 읽은 경우에만 낸다.
+- `shader-reach.ts`는 셰이더마다 어떤 변형에서든 읽을 수 있는 파일과 거기서 선언한 키워드, Properties를 색인 하나에 한 번만 모은다. 조건과 관계없이 적힌 include를 따라간다.
+- `csharp-name-query.ts`는 그 이름을 색인과 맞춘다. 완성은 열린 버퍼와 마지막 승인된 색인을, 진단(`CS_PROPERTY_NOT_FOUND`·`CS_KEYWORD_NOT_FOUND`)은 현재 색인을 쓴다. 진단은 셰이더와 `Fallback`·`UsePass` 대상을 빠짐없이 읽은 경우에만 낸다.
+- `name-uses.ts`는 속성·키워드 이름이 쓰인 곳을 셰이더, C# 문자열, 머티리얼에서 찾는다. C# 문자열의 정의로 이동·참조·호버와 셰이더에서 시작한 참조가 쓴다. 파일이 셰이더를 보여 주지 않으면 그 이름을 가진 모든 셰이더를 답하고, 사용자의 셰이더를 먼저 둔다. 셰이더가 드러나지 않는 패키지의 C# 문자열은 참조에 넣지 않는다.
+- VS Code는 모든 확장의 답을 기다린 뒤 정의를 보인다. 그래서 C#에서 커서가 문자열 안이 아니면 서버는 색인에 묻지 않고 바로 빈 답을 준다(`inCSharpString`).
 
 `project-materials.ts`는 Unity YAML `m_Shader`와 `m_Parent`의 GUID·`fileID`를 프로젝트별 `.meta` 표에 연결한다. `unityShader/projectMaterial`은 확인된 부모 체인과 조회 상태를, `unityShader/projectShaderMaterials`는 확인된 머티리얼 목록과 색인 범위를 제공한다. 다른 에셋의 `.meta`나 YAML을 읽을 수 없어도 해당 요청에서 확인한 항목은 유지한다. 유지하는 원시값은 `m_ValidKeywords`와 `m_InvalidKeywords`다. `.meta`가 없는 파일은 Unity가 아직 가져오지 않은 새 파일로 본다. 가리키는 머티리얼이 있을 수 없으므로 목록이 불완전하다고 알리지 않는다. GUID가 없는 `.mat`만 셰이더와 이을 수 없어 불완전으로 센다.
 
@@ -261,7 +264,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 열린 문서는 디스크 대신 편집기의 버퍼로 분석한다. 저장하지 않은 헤더 수정도 그 헤더를 include하는 셰이더의 분석에 들어간다.
 - 열린 C#과 `.mat` 버퍼는 프로젝트 색인에 전달한다. 감시하는 C#·머티리얼·Shader Graph·관련 `.meta`가 디스크에서 바뀌면 프로젝트 색인을 갱신한다.
 - 문서를 닫으면 다음 분석부터 디스크의 파일을 읽는다.
-- 셰이더 소스 `**/*.{shader,compute,hlsl,hlsli,cginc}`를 감시한다. 디스크에서 바뀌거나 생기거나 지워지면 언어 서비스의 `hostFileChanged`를 부른다.
+- 셰이더 소스 `**/*.{shader,compute,hlsl,hlsli,hlslinc,cginc}`를 감시한다. 디스크에서 바뀌거나 생기거나 지워지면 언어 서비스의 `hostFileChanged`를 부른다.
   - 그 파일을 다시 읽고, 찾지 못했던 include는 다시 찾는다.
   - 열린 문서면 버퍼가 우선이므로 아무것도 하지 않는다.
   - 엔진은 바뀐 파일에 의존하는 분석과 호스트 후보 목록만 버린다. 이미 읽은 파일과 include를 찾을 때 확인한 경로를 함께 추적한다.
@@ -360,7 +363,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 질문은 문서가 든 첫 프로젝트의 언어 서비스가 답한다(`ProjectAnalyses.documentContext`). 프로젝트 밖 문서에는 답이 없다.
 - 편집 알림과 질문은 같은 분석 객체를 순서대로 기다린다. 그래서 질문은 앞선 편집이 들어간 분석에 답한다.
 - 위치는 LSP가 0부터, 엔진이 1부터 센다. 둘 다 UTF-16 단위다(`positions.ts`). 답의 파일 ID는 디스크 경로의 `file://` URI로 바꾼다. 디스크에 없는 파일(Unity가 모든 Pass에 넣는 `<unity>/...`)을 가리키는 답은 뺀다.
-- 헤더(`.hlsl`·`.hlsli`·`.cginc`)는 프로젝트의 호스트 Pass에서 분석한다. 사용자가 고른 Pass(§3.5, 가정한 Pass 포함), 직전에 보던 셰이더, 아래의 순위 순으로 정한다.
+- 헤더(`.hlsl`·`.hlsli`·`.hlslinc`·`.cginc`)는 프로젝트의 호스트 Pass에서 분석한다. 사용자가 고른 Pass(§3.5, 가정한 Pass 포함), 직전에 보던 셰이더, 아래의 순위 순으로 정한다.
   - 셰이더 파일에서 헤더로 옮기면 클라이언트가 `unityShader/entered`로 떠난 문서와 줄을 알린다. 떠난 곳이 `.shader`면 그 줄의 Pass, 헤더면 그 헤더의 호스트(고른 것도)를 이어받는다. 그 Pass가 include하지 않으면 같은 셰이더의 다른 Pass를 쓰고, 셰이더가 include하지 않으면 순위로 정한다.
   - 헤더의 탭에 들어올 때만 바뀐다. 옆에 보이는 헤더는 다른 셰이더를 눌러도 그대로다. 서버가 기억하고 창을 닫으면 잊는다. 셰이더가 아닌 파일을 거쳐도 마지막 셰이더 파일에서 온 것으로 본다.
   - 이어받을 곳을 구하는 동안 온 질문은 그 답을 기다린다(`ProjectAnalyses.enter`).
@@ -378,7 +381,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 |---|---|
 | `textDocument/definition` | 지금 프로필에서 그 자리가 쓰는 정의 하나: 호출이 고른 오버로드, 효과 있는 `#define`, include 대상 파일, `#pragma vertex` 같은 진입 pragma가 적은 함수. 꺼진 줄에서는 커서 프로필(§3.3)로 찾는다 |
 | `textDocument/declaration` | 그 이름의 선언 전부(엔진 `declarations`): 단위가 읽은 파일의 `#define` 줄(꺼진 갈래 포함), 같은 이름의 함수(오버로드와 프로토타입). 꺼진 갈래 안의 함수는 파싱하지 않아 빠진다 |
-| `textDocument/references` | 커서의 선언으로 바인딩된 참조. 작업 스레드가 최신 색인의 include 경로와 키워드 조합을 확인한다. 색인이 준비되지 않으면 현재 단위에서 확인한 위치를 반환한다 |
+| `textDocument/references` | 커서의 선언으로 바인딩된 참조. 작업 스레드가 최신 색인의 include 경로와 키워드 조합을 확인한다. 색인이 준비되지 않으면 현재 단위에서 확인한 위치를 반환한다. 속성과 키워드에는 그 이름을 쓰는 C# 문자열이, 키워드에는 `.mat`의 키워드 목록과 드로어(`[Toggle(_RIM)]`)도 들어간다 |
 | `workspace/symbol` | 준비된 프로젝트의 기본 프로필에서 최상위 선언과 매크로 이름을 검색한다. 이름과 원문 위치를 반환한다 |
 | `textDocument/hover` | 마크다운. 선언 한 줄(` ```hlsl ` 코드 블록), 선언 위 주석, `종류 · 파일:줄`. 주석이 없는 Unity 쪽 함수·구조체·매크로·전역 변수에는 검토한 설명이 대신 붙는다. 영어(`libs/engine/data/symbol-descriptions.json`)가 원본이고, 편집기 언어의 번역(`symbol-descriptions.<언어>.json`)에 그 이름이 있으면 번역을 보인다(`indexing/symbol-description.ts`). 심볼 탐색기도 같은 설명을 쓰고 두 언어의 글로 모두 찾는다. 색인 작업 스레드는 시작할 때 언어를 받는다. 사용자의 Assets와 Unity 것이 아닌 패키지에 있는 같은 이름, 이름이 같은 지역 변수에는 붙이지 않는다. HLSL 내장 함수와 텍스처·버퍼의 메서드는 그 호출의 타입으로 쓴 시그니처, 설명(편집기 언어의 번역이 있으면 번역), Microsoft 문서 링크를 보인다(ANALYSIS_AND_INDEX.md §2). 매크로 호출에는 구분선 아래에 지금 프로필의 전개 결과를 10줄까지 보이고, 잘리면 전처리 결과로 가는 링크를 붙인다. 파일 전역의 이름에는 심볼 탐색기로 가는 "자세히" 링크가 있다(§4.13). 링크의 글은 확장이 초기화 때 준다(`preprocessedLink`, `symbolLink`). 파일:줄은 그 줄로 가는 `file://…#L줄` 링크다. 패키지 파일이면 패키지 이름과 버전, 에디터 파일이면 `Unity <버전>`이 붙는다. 함수의 다른 오버로드는 두 번째 코드 블록에 있다 |
 | `textDocument/completion` | 엔진이 위치에 맞는 후보와 `sortText`를 돌려준다. 지시문·시맨틱·ShaderLab 값과 include 경로의 교체 범위는 `textEdit`로 전달하고, 스니펫을 지원하는 클라이언트에는 스니펫 형식을 보낸다. `labelDetails`를 지원하는 클라이언트에는 자료형을 줄 오른쪽에(`description`), 함수의 매개변수를 이름 옆에(`detail`) 두어 고르지 않은 줄에도 보이게 한다. 이때 항목의 `detail`은 줄에서 잘릴 수 있는 함수 시그니처와, 자료형이 없는 매크로에만 남긴다. 서버가 include 폴더를 읽을 때는 Unity가 해석한 프로젝트·패키지·내장 헤더 경로를 쓴다(ANALYSIS_AND_INDEX.md §2). 단위가 읽은 파일에 있지만 지금 조건에서 꺼진 함수·구조체·매크로는 두 글자 이상 치면 자동 include 후보와 같은 규칙(엔진 `nameFit`)으로 최대 8개를 끝에 덧붙이고 줄 오른쪽에 자료형 대신 그 갈래의 지시문(`#if defined(_ADDITIONAL_LIGHTS)`)을 적는다. 켜는 키워드는 전처리를 여러 번 해 봐야 알므로 항목을 고를 때(`completionItem/resolve`) 찾아 선언 위치와 함께 보인다. 찾지 못하면 키워드를 적지 않는다 |
@@ -388,7 +391,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 | `textDocument/documentColor`, `textDocument/colorPresentation` | `Color` 속성의 기본값(`features/colors.ts`). 분석하지 않고 지금 글에서 찾으므로 컴파일할 Pass가 없어도 된다. 색을 고르면 괄호 안의 수만 소수 셋째 자리까지 고친다. 알파 없이 적은 색은 불투명한 동안 그대로 셋만 적는다. 색 고르기는 1보다 밝은 값을 담지 못하므로 `[HDR]` 속성과 0~1을 벗어난 값에는 붙이지 않는다 |
 | `textDocument/prepareRename`, `textDocument/rename` | 지역 이름은 현장 분석에서 확인하고 최상위 HLSL 이름은 최신 프로젝트 색인으로 파일과 키워드 조합을 확인한다. 가상 편집으로 기존 바인딩을 대조하고, 범위가 불완전하거나 읽기 전용 파일·이름 충돌·입력 변경이 있으면 편집하지 않고 이유를 오류로 알린다. 확인할 조합은 아래. 열린 파일은 문서 버전을 붙이고 닫힌 파일은 반환 직전 원문을 확인한다. 머티리얼 속성은 아래 |
 | `callHierarchy/*` | 같은 분석 단위의 바인더가 해석한 호출에서 들어오는 방향과 나가는 방향을 계산한다. 두 방향을 탐색할 때 최초 요청의 문서·Pass를 유지한다. |
-| ShaderLab 호버와 진단 | 명령 설명과 Unity 매뉴얼 링크, 알 수 없는 명령·열거 값·기본값 모양. 컴파일할 Pass가 없는 문서에도 적용한다. |
+| ShaderLab 호버와 진단 | 명령, 태그와 값, 상태 값(`Cull Back`, `Blend SrcAlpha …`), 속성 드로어의 설명과 Unity 매뉴얼 링크, 알 수 없는 명령·열거 값·기본값 모양. 컴파일할 Pass가 없는 문서에도 적용한다. |
 | `textDocument/signatureHelp` | 둘러싼 호출의 오버로드, 고른 오버로드와 지금 인자. 오버로드마다 선언 위 주석과 위치. 트리거 문자는 `(`, `,` |
 | `textDocument/documentSymbol` | `.shader`의 SubShader·Pass와 파일이 분석되는 모든 단위의 최상위 선언·매크로. 선언은 그 자리를 품은 SubShader나 Pass 아래에 놓여 빵부스러기가 `SubShader 0 › ForwardLit › frag`가 된다. SubShader·Pass의 범위는 블록 전체(엔진 아웃라인 행의 `end`), 선언의 범위는 이름이다 |
 | `textDocument/semanticTokens/full` | 엔진 파일 뷰의 토큰([HIGHLIGHTING.md](HIGHLIGHTING.md)). 범례는 엔진 `SEMANTIC_LEGEND` 그대로다. 확장이 수정자 `inactive`·`disabled`를 등록하지 않아서 테마는 이 둘을 모른다 |
@@ -399,6 +402,12 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 다른 셰이더가 `UsePass`로 이 셰이더의 Pass를 쓰면서 같은 속성을 가졌다.
   - 속성 이름에서 키워드 이름이 나온다(`[Toggle] _Rim` → `_RIM_ON`). 새 이름의 속성이 이미 있다.
   - HLSL 변수가 없는 속성은 확인할 사용처가 없어 이름을 바꿀 수 없다.
+- 키워드(`indexing/keyword-rename.ts`, `features/keyword-rename.ts`): 셰이더 파일의 `#pragma`, `#if`, 드로어에서 시작한다. 이름을 글자로 나눠 쓰는 것이라 키워드 조합을 분석하지 않고, 셰이더가 읽는 파일을 따라 바꾼다.
+  - 함께 바뀌는 셰이더: 공유 헤더에 그 이름이 있으면 그 헤더를 읽는 모든 프로그램, `Fallback`·`UsePass`로 이어진 셰이더. 이어지지 않은 셰이더의 같은 이름은 건드리지 않는다.
+  - 시작하지 않는 경우: Unity 프로젝트 폴더가 아니다. 디스크에 없는 패키지가 있다. 색인이 준비되지 않았다. 셰이더가 읽는 패키지 파일이 옛 이름이나 새 이름을 쓴다. `CustomEditor`가 패키지의 것이고(상속 포함) 그 패키지가 이름을 문자열로 쓴다. Unity나 URP가 이름으로 켜는 키워드다(`KEYWORD_SECTIONS`, 단축 pragma). 새 이름이 이미 쓰인다. 프로젝트의 `Packages/`에 들어 있는 패키지는 고칠 수 있으므로 사용자 코드로 본다.
+  - 속성 이름에서 나온 키워드: `[Toggle] _Rim`은 `[Toggle(_NEW)] _Rim`으로 적는다. `[KeywordEnum]`은 목록의 항목을 바꾸고, 속성 이름에서 온 앞부분은 바꾸지 못한다.
+  - 편집은 묶음(`KeywordEditGroup`)으로 나눠 LSP의 변경 주석으로 보낸다. 셰이더 코드, 이 셰이더로 확인한 C# 문자열, `.shadervariants`는 선택된 채로, 셰이더를 모르는 C# 문자열, `.mat`, 씬·프리팹·`.asset` 안의 머티리얼은 선택하지 않은 채로 미리보기에 나온다. 디스크의 머티리얼이 바뀌면 Unity가 저장하지 않은 변경을 버리므로(2026-12-25 실측) 먼저 저장하라고 적는다.
+  - 찾지 못한 include, 코드를 모두 찾지 못한 인스펙터, 바뀐 헤더를 쓰는 Shader Graph, 읽기 전용이라 남긴 파일은 경고 알림으로 알린다. 변경 주석을 모르는 클라이언트에는 선택된 묶음만 보내고 나머지 파일 이름을 알린다.
 - 최상위 HLSL 이름의 이름 변경(`indexing/project-rename.ts`, `reference-profiles.ts`)은 결과를 바꿀 수 있는 조합만 확인한다.
   - 그 이름이나 `##`로 그 이름을 만들 수 있는 매크로를 쓰는 줄의 조건에 든 키워드만 조합한다.
   - 오버로드가 둘 이상이면 호출이 고르는 오버로드를 바꿀 수 있는 조건도 더한다. 오버로드의 매개변수와 호출 인자의 타입을 정하는 이름들이다(엔진 `overloadDependencies`).
@@ -445,7 +454,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 엔진 파일 뷰의 진단이다. 토큰, 비활성 코드와 같은 분석·버전·프로필에서 나온다.
   - 심각도 error·warning·info는 Error·Warning·Information, `code`는 엔진의 코드(`HLSL_UNKNOWN_TYPE` 등), `source`는 `unity-shader`다. 관련 위치는 `file://` URI로 바꾸고, 디스크에 없는 파일은 뺀다.
   - `HLSL_UNRESOLVED`의 심각도는 문서의 `unityShader.diagnostics.unresolved` 설정을 따르고, `off`면 보내지 않는다. 서버는 뷰를 만들 때마다 문서 URI로 설정을 묻는다(`workspace/configuration`). 바뀌면 프로젝트를 다시 읽으므로(§2.5) 모든 뷰를 다시 보낸다.
-  - 호스트를 찾지 못해 단독으로 분석한 헤더(`.hlsl`·`.hlsli`·`.cginc`)에서는 `HLSL_UNKNOWN_TYPE`, `HLSL_UNRESOLVED`, `HLSL_PARSE`를 Warning보다 높이지 않는다. 셰이더가 헤더 앞에 선언하는 타입과 매크로를 모르므로 오류라고 할 수 없다. 설정이 `information`, `hint`나 `off`면 그대로 따른다. Pass를 고르거나(가정 포함) 셰이더가 include하면 원래 심각도다. 사이드바가 이유와 Pass를 고르는 단추를 보인다(§4.7).
+  - 호스트를 찾지 못해 단독으로 분석한 헤더(`.hlsl`·`.hlsli`·`.hlslinc`·`.cginc`)에서는 `HLSL_UNKNOWN_TYPE`, `HLSL_UNRESOLVED`, `HLSL_PARSE`를 Warning보다 높이지 않는다. 셰이더가 헤더 앞에 선언하는 타입과 매크로를 모르므로 오류라고 할 수 없다. 설정이 `information`, `hint`나 `off`면 그대로 따른다. Pass를 고르거나(가정 포함) 셰이더가 include하면 원래 심각도다. 사이드바가 이유와 Pass를 고르는 단추를 보인다(§4.7).
   - 확장은 `unityShader.diagnostics.enabled`가 꺼져 있으면 받은 진단을 그리지 않는다(`Problems`). 사이드바의 스위치와 명령 "오류와 경고 표시 켜기/끄기"(`unityShader.toggleProblems`)는 설정을 바꾸지 않고 이 창에서만 켜고 끈다. 창을 다시 불러오거나 설정을 바꾸면 설정값으로 돌아간다. 서버는 계속 분석해 보내고 확장이 마지막 것을 들고 있으므로 다시 켜면 바로 보인다. Unity 컴파일러의 오류(§6.3)와 C#·머티리얼 파일의 진단도 함께 숨긴다.
   - 엔진은 진단과 빠른 수정의 글을 키와 인자로 준다(`text/message.ts`의 `Message`). 보이는 쪽이 `formatMessage`로 글을 만든다. 서버는 초기화 때 받은 편집기 언어(`InitializeParams.locale`)로 표를 고른다(`messages/`): 한국어, 중국어(간체), 그 밖에는 엔진의 영어다. 사이트는 영어 표를 쓴다. 코드·심각도·범위·수정 내용은 언어와 관계없이 같다. 새 문구는 `MESSAGES`와 두 표에 함께 넣는다. 빠진 키는 타입 검사가, 인자는 시험(`messages.test.ts`)이 찾는다.
   - Unity가 관리하는 파일은 진단이 없다(§3.4). 닫힌 문서에는 빈 진단을 보낸다.

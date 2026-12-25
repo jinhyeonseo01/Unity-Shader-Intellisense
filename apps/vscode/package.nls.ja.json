@@ -1,6 +1,6 @@
 {
   "unityShader.completion.autoInclude.description": "検証済みのインクルードを追加して解決できるシェーダーシンボルを、診断とクイックフィックスとともに提案します。",
-  "unityShader.csharp.enabled.description": "C# ファイルの文字列に書かれたシェーダー名、キーワード、マテリアルプロパティ名を補完し、確認します。例: `material.SetFloat(\"_Smoothness\", …)`",
+  "unityShader.csharp.enabled.description": "C# ファイルの文字列に書かれたシェーダー名、キーワード、マテリアルプロパティ名を補完、確認し、ホバーで説明します。例: `material.SetFloat(\"_Smoothness\", …)`",
   "unityShader.index.enabled.description": "Unity プロジェクトのシェーダーインデックスをバックグラウンドで作成します。",
   "unityShader.editorPath.description": "Unity エディターのインストールフォルダー。`Editor`（Windows、Linux）または `Unity.app`（macOS）を含むフォルダーを指定します。空のままにすると、Unity Hub のインストールフォルダーから各プロジェクトのバージョンのエディターを探します。",
   "unityShader.standalone.unityVersion.description": "Unity プロジェクトではないフォルダーの解析に使うパッケージ（URP、Core など）の Unity バージョン。このコンピューターにインストールしたバージョン（例: `6000.7.1f1`）、最新のものを使う `auto`、ファイルを 1 つずつ単独で解析する `none` を指定できます。Unity プロジェクトではプロジェクトのバージョンを使います。",

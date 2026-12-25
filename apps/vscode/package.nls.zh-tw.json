@@ -1,6 +1,6 @@
 {
   "unityShader.completion.autoInclude.description": "建議可透過加入已驗證的 include 解析的著色器符號，並提供對應的診斷和快速修正。",
-  "unityShader.csharp.enabled.description": "補全並檢查 C# 檔案字串中的著色器名稱、關鍵字和材質屬性名稱，例如 `material.SetFloat(\"_Smoothness\", …)`。",
+  "unityShader.csharp.enabled.description": "補全、檢查並在游標停留時說明 C# 檔案字串中的著色器名稱、關鍵字和材質屬性名稱，例如 `material.SetFloat(\"_Smoothness\", …)`。",
   "unityShader.index.enabled.description": "在背景建立 Unity 專案的著色器索引。",
   "unityShader.editorPath.description": "Unity 編輯器的安裝資料夾，也就是包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的資料夾。留空時，會在 Unity Hub 的安裝資料夾中尋找與各專案版本相符的編輯器。",
   "unityShader.standalone.unityVersion.description": "分析 Unity 專案以外的資料夾時使用哪個 Unity 版本的套件（URP、Core 等）：這部電腦已安裝的版本（例如 `6000.7.1f1`）、使用最新版本的 `auto`，或單獨分析每個檔案的 `none`。Unity 專案使用專案自身的版本。",

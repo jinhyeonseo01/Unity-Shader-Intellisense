@@ -1,7 +1,9 @@
 import catalog from "../../data/unity-language-catalog.json" with { type: "json" };
 import { scopeAt } from "../bind/binder";
 import { fileTokens } from "../lexer/lexer";
+import { parseKeywordGroups } from "../profile/build-profile";
 import type { UnitServices } from "../services/services";
+import { isShaderFile } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { prefixItems, type CompletionItem } from "./completion";
 
@@ -40,17 +42,64 @@ export function semanticCompletions(services: UnitServices, file: SourceFile, li
     (name) => (fragmentReturn && /^sv_target/i.test(name)) ? 0 : preferred.test(name) ? 1 : 2);
 }
 
-export function snippet(label: string, text: string, col: number): CompletionItem {
+export function snippet(label: string, text: string, col: number, endCol = col): CompletionItem {
   return { label, kind: "snippet", detail: "", sortText: "9" + label, snippet: true,
-    edit: { startCol: col, endCol: col, text } };
+    edit: { startCol: col, endCol, text } };
 }
 
-export function hlslSnippets(services: UnitServices, file: SourceFile, line: number, col: number): CompletionItem[] {
-  if (file.lineText(line).trim()) return [];
+const MAIN_LIGHT_KEYWORDS = `#pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+$0`;
+const ADDITIONAL_LIGHT_KEYWORDS = `#pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX
+#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+$0`;
+const VERTEX_STRUCTS = `struct Attributes
+{
+    float4 positionOS : POSITION;
+    float3 normalOS : NORMAL;
+    float2 uv : TEXCOORD0;
+};
+
+struct Varyings
+{
+    float4 positionCS : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    float3 positionWS : TEXCOORD1;
+    float3 normalWS : TEXCOORD2;
+};
+$0`;
+// URP's loop macro reads `inputData` by that name when lights are clustered,
+// where the directional lights beyond the main one are not in the clusters.
+const INPUT_DATA = `InputData inputData = (InputData)0;
+inputData.positionWS = \${1:input.positionWS};
+inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(\${2:input.positionCS});
+`;
+const ADDITIONAL_LIGHTS = `#if defined(_ADDITIONAL_LIGHTS)
+#if USE_CLUSTER_LIGHT_LOOP
+[loop] for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
+{
+    Light light = GetAdditionalLight(lightIndex, inputData.positionWS, half4(1, 1, 1, 1), true);
+    \${3:color += light.color * light.distanceAttenuation * light.shadowAttenuation;}
+}
+#endif
+uint lightCount = GetAdditionalLightsCount();
+LIGHT_LOOP_BEGIN(lightCount)
+    Light light = GetAdditionalLight(lightIndex, inputData.positionWS, half4(1, 1, 1, 1), true);
+    $3
+LIGHT_LOOP_END
+#endif
+$0`;
+
+export function hlslSnippets(services: UnitServices, file: SourceFile, line: number, cursorCol: number): CompletionItem[] {
+  // On a line of their own, with at most the start of a name before the cursor.
+  const typed = /^(\s*)\w*$/.exec(file.lineText(line));
+  if (!typed || cursorCol <= typed[1].length && typed[0].length > typed[1].length) return [];
+  const col = Math.min(cursorCol, typed[1].length + 1);
   const offset = file.offsetOf({ line, col });
   const before = services.tokenBefore(file.fileId, offset);
-  if (scopeAt(services.unit.bound, before) !== 0) return [];
-  const { result } = services.unit;
+  const { result, bound, ast } = services.unit;
   let priorEnd = 0;
   for (const token of fileTokens(file)) {
     if (token.kind === "eof" || token.end > offset) break;
@@ -59,11 +108,28 @@ export function hlslSnippets(services: UnitServices, file: SourceFile, line: num
   const trivia = file.text.slice(priorEnd, offset);
   if (/\/\*(?:(?!\*\/)[\s\S])*$/.test(trivia)) return [];
   const snippets: CompletionItem[] = [];
+  const add = (label: string, text: string) => snippets.push(snippet(label, text, col, cursorCol));
+  const calls = (name: string) => bound.globals.get(name)?.some(({ kind }) => kind === "function") === true;
+  if (scopeAt(bound, before) !== 0) {
+    const inBody = ast.decls.some((decl) => decl.kind === "FunctionDecl" && decl.body && decl.body.first <= before && before < decl.body.last);
+    if (inBody && result.finalMacros.has("LIGHT_LOOP_BEGIN") && calls("GetAdditionalLightsCount") && calls("GetNormalizedScreenSpaceUV")) {
+      const known = services.visibleAt(file.fileId, offset).some(({ name, kind }) => name === "inputData" && kind !== "function");
+      add("URP additional lights", (known ? "" : INPUT_DATA) + ADDITIONAL_LIGHTS);
+    }
+    return snippets;
+  }
   if (result.finalMacros.has("CBUFFER_START") && result.finalMacros.has("CBUFFER_END")) {
-    snippets.push(snippet("CBUFFER_START(UnityPerMaterial)", "CBUFFER_START(UnityPerMaterial)\n    $0\nCBUFFER_END", col));
+    add("CBUFFER_START(UnityPerMaterial)", "CBUFFER_START(UnityPerMaterial)\n    $0\nCBUFFER_END");
   }
   if (result.finalMacros.has("TEXTURE2D") && result.finalMacros.has("SAMPLER")) {
-    snippets.push(snippet("TEXTURE2D / SAMPLER", "TEXTURE2D(\${1:_BaseMap});\nSAMPLER(sampler$1);\n$0", col));
+    add("TEXTURE2D / SAMPLER", "TEXTURE2D(\${1:_BaseMap});\nSAMPLER(sampler$1);\n$0");
+  }
+  if (calls("TransformObjectToHClip") && !bound.globals.has("Attributes") && !bound.globals.has("Varyings")) add("struct Attributes / Varyings", VERTEX_STRUCTS);
+  // Unity reads the #pragma lines of a header only through #include_with_pragmas.
+  if (isShaderFile(file.fileId) && calls("GetMainLight")) {
+    const declared = new Set(parseKeywordGroups(result.pragmas.filter(({ honored }) => honored)).flatMap(({ options }) => options));
+    if (!declared.has("_MAIN_LIGHT_SHADOWS")) add("#pragma URP main light shadows", MAIN_LIGHT_KEYWORDS);
+    if (!declared.has("_ADDITIONAL_LIGHTS")) add("#pragma URP additional lights", ADDITIONAL_LIGHT_KEYWORDS);
   }
   return snippets;
 }
