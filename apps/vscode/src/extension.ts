@@ -64,7 +64,7 @@ import { UnityWelcome } from "./unity-welcome";
 import { VariantReports } from "./variant-report";
 
 // Shader files on disk and the shaders Unity makes of graphs, in the languages VS Code gives them: `hlsl` (.hlsl,
-// .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
+// .hlsli, .hlslinc, .cginc, .compute, and files the server leaves alone, such as .fx
 // and the ray tracing shaders this extension adds) and `shaderlab` (.shader).
 // Other Unity extensions, Microsoft's too, give the files a language of their
 // own: the manifest's `files.associations` go before those.
@@ -94,7 +94,8 @@ export async function activate(context: ExtensionContext): Promise<void> {
       provideSignatureHelp: (document, position, options, token, next) =>
         shaderDocument(document) ? next(document, position, options, token) : undefined,
       provideInlayHints: (document, range, token, next) => shaderDocument(document) ? next(document, range, token) : undefined,
-      provideHover: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
+      provideHover: (document, position, token, next) =>
+        shaderDocument(document) || document.languageId === "csharp" ? next(document, position, token) : undefined,
       provideDeclaration: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
       prepareCallHierarchy: (document, position, token, next) =>
         shaderDocument(document) ? next(document, position, token) : undefined,

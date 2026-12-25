@@ -62,6 +62,7 @@
         "*.shader": "shaderlab",
         "*.hlsl": "hlsl",
         "*.hlsli": "hlsl",
+        "*.hlslinc": "hlsl",
         "*.cginc": "hlsl",
         "*.compute": "hlsl",
         "*.raytrace": "hlsl",
@@ -252,7 +253,7 @@
     "languages": [
       {
         "id": "hlsl",
-        "extensions": [".raytrace", ".urtshader"]
+        "extensions": [".raytrace", ".urtshader", ".hlslinc"]
       }
     ],
     "grammars": [

@@ -292,6 +292,8 @@ const DEFAULT_PRAGMA_DIRECTIVES = [
   "enable_cbuffer",
   "warning",
   "never_use_dxc",
+  "use_dxc",
+  "enable_debug_symbols",
 ];
 
 const DEFAULT_SEMANTICS = [

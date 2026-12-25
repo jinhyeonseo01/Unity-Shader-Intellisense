@@ -381,6 +381,7 @@
       "editor_sync_compilation",
       "enable_cbuffer",
       "enable_d3d11_debug_symbols",
+      "enable_debug_symbols",
       "exclude_renderers",
       "extended_structured_buffer_bindings",
       "fragment",
@@ -423,6 +424,7 @@
       "skip_variants",
       "surface",
       "target",
+      "use_dxc",
       "vertex",
       "warning"
     ],
