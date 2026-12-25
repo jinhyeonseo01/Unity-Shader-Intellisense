@@ -50,7 +50,7 @@ import { callHierarchy } from "./call-hierarchy";
 import { entryFunctionAt, projectRenameSelection, propertyRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
 import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
 import { includeTrace, type IncludeTrace } from "./include-trace";
-import type { FileLocation, FileSpan } from "./locations";
+import { locationIn, type FileLocation, type FileSpan } from "./locations";
 import { preprocessedText, type Preprocessed } from "./preprocessed";
 import { similarNames } from "./similar-names";
 import { addUnusedLocals } from "./unused-locals";
@@ -232,7 +232,7 @@ export class LanguageService {
 
   private definedAt({ file, start }: MacroDefinition): FileLocation {
     const name = /^\w+/.exec(file.text.slice(start))?.[0] ?? "";
-    return { fileId: file.fileId, ...file.positionOf(start), length: name.length };
+    return locationIn(file, start, start + name.length);
   }
 
   private includeResolver() {
@@ -289,7 +289,7 @@ export class LanguageService {
 
   private propertyEntry(file: SourceFile, name: string): FileLocation[] {
     const found = propertySites(parseShaderLab(file)).find((site) => site.name === name && site.declaration);
-    return found ? [{ fileId: file.fileId, ...file.positionOf(found.start), length: name.length }] : [];
+    return found ? [locationIn(file, found.start, found.start + name.length)] : [];
   }
 
   /** The Properties entry that sets the variable at the position. */
@@ -328,7 +328,7 @@ export class LanguageService {
       const target = units.length ? units[0].boundReferenceTarget(uniformNamed(units[0], name)!) : null;
       if (target) return { target: { ...target, property: true }, locations: units.flatMap((unit) => this.referencesOf(unit, target, includeDeclaration)) };
       return { target, locations: propertySites(parseShaderLab(file)).filter((site) => site.name === name && (includeDeclaration || !site.declaration))
-        .map(({ start }) => ({ fileId, ...file.positionOf(start), length: name.length })) };
+        .map(({ start }) => locationIn(file, start, start + name.length)) };
     }
     const { unit } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
@@ -347,10 +347,10 @@ export class LanguageService {
   async hover(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {
     const file = await this.analyzer.sourceFile(fileId);
     if (!file || !current()) return null;
-    const directive = directiveHover(file, file.offsetOf(at));
+    const offset = file.offsetOf(at);
+    const directive = directiveHover(file, offset);
     if (directive) return directive;
     if (isShaderFile(fileId)) {
-      const offset = file.offsetOf(at);
       const doc = parseShaderLab(file);
       const site = propertySiteAt(doc, offset);
       const entry = site && doc.properties.find((property) => property.name === site.name);
@@ -367,9 +367,8 @@ export class LanguageService {
       if (word) return word;
     }
     const { unit, condition, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
-    const offset = unit && this.offsetOf(unit, fileId, at);
     if (!current()) return null;
-    if (!unit || offset === null) return hlslWordHover(file, file.offsetOf(at));
+    if (!unit?.unit.result.files.has(fileId)) return hlslWordHover(file, offset);
     const h = unit.hover(fileId, offset);
     const builtin = !h || h.kind === "expression" ? builtinHover(unit, fileId, offset) : null;
     if (builtin) return { ...builtin, ...(keywords?.length ? { activationKeywords: keywords } : {}) };

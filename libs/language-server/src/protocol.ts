@@ -1,5 +1,6 @@
-// Messages of this server beyond LSP. Only names and types: the VS Code client
-// imports this module too, and must not bundle the server's code with it.
+// Messages of this server beyond LSP. Only names, types and small rules both
+// sides apply: the VS Code client imports this module too, and must not bundle
+// the server's code with it.
 import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profile";
 import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
@@ -474,6 +475,9 @@ export type PreviewChange =
   | { kind: "resetShader"; projectRoot: string; shader: string }
   /** Every keyword, environment and condition value of the workspace; materials stay. */
   | { kind: "resetAll" };
+
+/** Whether shaders include the file, which is not compiled alone. */
+export const isShaderHeader = (fileId: string): boolean => /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(fileId);
 
 /** A group's keywords, without the option for none. */
 export const keywordsOf = ({ options }: Pick<KeywordGroupContext, "options">): string[] => options.filter((option) => option !== "_");

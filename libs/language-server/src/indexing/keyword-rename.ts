@@ -2,7 +2,7 @@
 // shaders, materials and scripts share as text, so the rename follows the
 // name through the files the shaders read. It stops where the name reaches
 // code of a package or of Unity, which would keep the old one.
-import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
+import { locationIn, type FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { validRenameName } from "@clerin/shader-engine/language-service/rename";
 import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import { KEYWORD_SECTIONS } from "@clerin/shader-engine/profile/keyword-catalog";
@@ -10,7 +10,8 @@ import type { PropertyDecl } from "@clerin/shader-engine/shaderlab/shaderlab-par
 import { message, type Message } from "@clerin/shader-engine/text/message";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { UNITY_IMPLICIT_KEYWORDS, UNITY_SHORTCUT_PRAGMA_KEYWORDS } from "@clerin/shader-engine/unit/unity-pass-unit";
-import { isShaderHeader, normalizedSource, withoutByteOrderMark, type ProjectFiles } from "../project/project-files";
+import { isCSharpFile, normalizedSource, withoutByteOrderMark, type ProjectFiles } from "../project/project-files";
+import { isShaderHeader } from "../protocol";
 import { graphsUsing } from "./graph-links";
 import { csharpPlaces, keywordDrawer, materialPlaces, nameInShader, nameSpellings, savedKeywords, shaderGuids } from "./name-uses";
 import type { ProjectIndex } from "./project-index";
@@ -93,7 +94,7 @@ function inspectorFiles(index: ProjectIndex, className: string): { files: string
     const declared: RegExp = new RegExp(`\\bclass\\s+${name}\\b(?:\\s*:\\s*(?:global::)?([\\w.]+))?`);
     let base: string | undefined;
     for (const [id, text] of index.observations.assets) {
-      const match = /\.cs$/i.test(id) && text?.includes(name) ? declared.exec(text) : null;
+      const match = isCSharpFile(id) && text?.includes(name) ? declared.exec(text) : null;
       if (!match) continue;
       found.add(id);
       base ??= match[1];
@@ -114,7 +115,7 @@ function inspectors(index: ProjectIndex, files: ProjectFiles, name: string, newN
       if (!complete) warnings.push(message("rename.inspectorUnknown", { editor, shader, name }));
       const roots = new Set(sources.filter((id) => files.readOnly(id)).map((id) => `${fileIdRoot(id)}/`));
       for (const [id, text] of roots.size ? index.observations.assets : []) {
-        if (!/\.cs$/i.test(id) || !text || ![...roots].some((root) => id.startsWith(root))) continue;
+        if (!isCSharpFile(id) || !text || ![...roots].some((root) => id.startsWith(root))) continue;
         const word = [name, newName].find((word) => word !== undefined && text.includes(`"${word}"`));
         if (word) return { heldBy: message("rename.keywordInspector", { name: word, editor, shader }) };
       }
@@ -138,7 +139,7 @@ function drawerEdit(file: SourceFile, property: PropertyDecl, name: string, newN
   if (!drawer || drawer.written) return null;
   const { attribute: { start, end, name: attribute, args } } = drawer;
   const open = file.text.indexOf(attribute, start) + attribute.length;
-  const edit = (from: number, to: number, newText: string) => ({ at: { fileId: file.fileId, ...file.positionOf(from), length: to - from }, newText });
+  const edit = (from: number, to: number, newText: string) => ({ at: locationIn(file, from, to), newText });
   if (attribute !== "KeywordEnum") return edit(open, end - "]".length, `(${newName})`);
   const prefix = `${property.name}_`.toUpperCase();
   if (!newName.startsWith(prefix) || newName === prefix || newName !== newName.toUpperCase()) {
@@ -163,7 +164,7 @@ function variantPlaces(fileId: string, text: string, guids: readonly string[], n
     [...body.matchAll(/keywords:([^:]*?)\s+passType:/g)].flatMap((list) =>
       [...list[1].matchAll(/\S+/g)].filter(([word]) => word === name).map((word) => {
         const start = index + block.length - body.length + list.index + "keywords:".length + word.index;
-        return { fileId, ...file.positionOf(start), length: name.length };
+        return locationIn(file, start, start + name.length);
       })));
 }
 
@@ -210,8 +211,8 @@ export async function keywordRename(index: ProjectIndex, files: ProjectFiles, { 
     file.edits.push({ at, newText, group });
     edits.set(at.fileId, file);
   };
-  for (const [id, file] of written) for (const { start, end } of nameSpellings(file, "keyword", name)) {
-    add({ fileId: id, ...file.positionOf(start), length: end - start }, "shaders", file.text);
+  for (const file of written.values()) for (const { start, end } of nameSpellings(file, "keyword", name)) {
+    add(locationIn(file, start, end), "shaders", file.text);
   }
   for (const program of programs) {
     const names = namesOf(index, program);

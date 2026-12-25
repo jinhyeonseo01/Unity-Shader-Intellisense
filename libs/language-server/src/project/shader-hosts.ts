@@ -5,10 +5,9 @@ import { BUILTIN_INCLUDE_ROOT } from "@clerin/shader-engine/preprocess/include-r
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { isWholeFileProgram, type AnalysisHost } from "@clerin/shader-engine/unit/package-units";
 import type { IndexedHost } from "../indexing/project-index";
-import type { HostChoices, HostPass, HostSource, ShaderPass } from "../protocol";
+import { isShaderHeader, type HostChoices, type HostPass, type HostSource, type ShaderPass } from "../protocol";
 import { graphOfShader, type GraphShaders } from "./graph-shaders";
 import type { EnteredPass, PreviewStore } from "./preview-store";
-import { isShaderHeader } from "./project-files";
 import type { ProjectIndexing } from "./project-indexing";
 import type { ShaderProfiles } from "./shader-profiles";
 

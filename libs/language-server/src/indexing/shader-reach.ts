@@ -4,7 +4,7 @@
 import { parseShaderLab, type PropertyDecl } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { propertyKeywords } from "@clerin/shader-engine/shaderlab/property-keywords";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
-import { UNITY_SHORTCUT_PRAGMA_KEYWORDS } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { declaresKeywords, UNITY_SHORTCUT_PRAGMA_KEYWORDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectIndex } from "./project-index";
 import { nameKey } from "./shader-links";
 
@@ -43,7 +43,7 @@ function pragmaKeywords(text: string): Keyword[] {
     const end = index + line.length - rest.length;
     const shortcut = UNITY_SHORTCUT_PRAGMA_KEYWORDS[directive];
     if (shortcut) return shortcut.map((name) => ({ name, local: false, start: end - directive.length, end }));
-    if (!/^(?:multi_compile|shader_feature|dynamic_branch)(?:_|$)/.test(directive)) return [];
+    if (!declaresKeywords(directive)) return [];
     const words = rest.replace(/\/\/.*|\\\r?\n/g, (left) => " ".repeat(left.length)).matchAll(/\S+/g);
     return [...words].filter(([word]) => /^\w*[A-Za-z]\w*$/.test(word))
       .map(({ 0: name, index: at }) => ({ name, local: directive.includes("_local"), start: end + at, end: end + at + name.length }));

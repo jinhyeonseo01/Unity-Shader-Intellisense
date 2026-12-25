@@ -12,9 +12,8 @@ import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-eng
 import { message, type Message } from "@clerin/shader-engine/text/message";
 import { messageText } from "../messages";
 import type { VariantFinding } from "../indexing/variant-check";
-import type { FileViewParams, VariantProblem } from "../protocol";
+import { isShaderHeader, type FileViewParams, type VariantProblem } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
-import { isShaderHeader } from "../project/project-files";
 import type { IncludeSuggestion } from "../indexing/auto-include";
 import { fileUri, lspRange, lspSpan } from "./positions";
 
