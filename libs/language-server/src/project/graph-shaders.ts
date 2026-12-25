@@ -116,6 +116,11 @@ export class GraphShaders {
     });
   }
 
+  /** The shaders Unity has given, those of the graphs asked for last first. */
+  given(): string[] {
+    return [...this.entries].flatMap(([graph, { text }]) => text ? [shaderOfGraph(graph)] : []).reverse();
+  }
+
   /** Graphs changed on disk, which Unity reads in its own time. What their files tell changes at once. */
   saved(): void {
     for (const [graph, { text }] of this.entries) if (text === null) this.input.changed(graph);

@@ -370,7 +370,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 작업 스레드는 승인된 색인의 `includedBy`에서 현재 렌더링 프로필로 헤더를 실제로 읽은 Pass 목록을 가져온다. 서버의 현장 언어 서비스가 후보의 Pass 위치와 실제 include를 확인한다.
   - 순위는 웹 색인과 같은 엔진 함수(`rankHosts`, ANALYSIS_AND_INDEX.md §2)를 쓴다. 내장 헤더의 분석 호스트, Lit의 ForwardLit, 이름에 Forward가 든 Pass, 단위 파일이 적은 Pass, 셰이더 경로와 Pass 번호 순이다.
   - 헤더를 읽는 `.shader` Pass가 없으면 그 헤더를 읽는 `.compute`·`.raytrace`·`.urtshader`를 파일 전체 단위의 호스트로 쓴다(엔진 `isWholeFileProgram`). 이런 호스트에는 머티리얼, 미리볼 키워드와 고를 Pass가 없다.
-  - 이런 파일도 없으면 헤더를 Custom Function으로 쓰는 Shader Graph의 Pass에서 분석한다. Unity에서 코드를 받은 그래프만이다(§3.7).
+  - 이런 파일도 없으면 Shader Graph의 Pass에서 분석한다. Unity에서 코드를 받은 그래프만이다(§3.7). 헤더를 Custom Function으로 쓰는 그래프가 먼저고, 다음은 창에서 코드를 받은 적이 있는 그래프를 최근 것부터 네 개까지 본다. 그래프의 코드가 그 밖에 무엇을 include하는지는 색인에 없기 때문이다. 문서를 닫아도 후보로 남는다.
   - Pass 안에서 분석하면 셰이더가 include 앞에 둔 `#define`과 그 Pass의 주입 define이 헤더에도 보인다.
   - 색인이 준비되기 전에는 열린 셰이더(없으면 열린 파일 전체 단위 프로그램)에서 같은 현재 프로필과 순위를 사용한다. 유효한 호스트가 없으면 헤더를 단독 분석한다.
   - 후보 목록은 승인된 스냅숏 동안 공유한다. 실제 include 확인은 현장 언어 서비스의 Pass와 프로필별 전처리 캐시를 쓰며, 입력이 바뀌면 해당 경로의 캐시를 무효화한다.
