@@ -8,6 +8,7 @@
 - Property and keyword names in C# strings, such as `SetFloat("_Rim")`, have go to definition, find references and a hover. The references of a property or a keyword in a shader include C# and, for a keyword, materials.
 - Hover explains `#pragma` directives, semantics, HLSL attributes, property attributes such as `[Toggle]`, tags and their values, and render states.
 - More snippets: `Attributes` and `Varyings` structs, URP's light and shadow keywords, and a loop over URP's additional lights.
+- The file list's right-click menu has more: show in VS Code's Explorer, copy the path, compare two files, find in a folder, and a new shader in a folder.
 - `.hlslinc` files are read as shader headers.
 - Fixed: a header that the code of a Shader Graph includes had the graph's passes only while the graph's tab was open.
 
