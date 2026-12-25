@@ -143,6 +143,7 @@ import { documentFormatting } from "./features/formatting";
 import { hover } from "./features/hover";
 import { inlayHints } from "./features/inlay-hints";
 import { skippedBranchAt, skippedBranches } from "./features/keywords";
+import { candidateHover, candidateLocations } from "./features/name-candidates";
 import { declaration, definition } from "./features/navigation";
 import { includeGraph, includeTrace } from "./features/include-graph";
 import { preprocessedOutput } from "./features/preprocessed";
@@ -200,7 +201,7 @@ let reportsShaderFiles = false;
 let reportsUnityConnection = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
-let links: { preprocessedLink?: string; symbolLink?: string } = {};
+let hoverTexts: Pick<ServerInitialization, "preprocessedLink" | "symbolLink" | "candidatesNote"> = {};
 // It outlives the analyses: reading the projects again keeps what the user previews.
 const preview = new PreviewStore(process.platform, (reach, dropped) => {
   analysisGeneration++;
@@ -511,7 +512,7 @@ connection.onInitialize((params) => {
   reportsVariantChecks = initialization?.variantChecks === true;
   reportsShaderFiles = initialization?.shaderFiles === true;
   reportsUnityConnection = initialization?.unityConnection === true;
-  links = { preprocessedLink: initialization?.preprocessedLink, symbolLink: initialization?.symbolLink };
+  hoverTexts = { preprocessedLink: initialization?.preprocessedLink, symbolLink: initialization?.symbolLink, candidatesNote: initialization?.candidatesNote };
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -679,7 +680,9 @@ connection.onDefinition(({ textDocument, position }, token) => answerSearch(toke
   if (names && named) return shaderNameLocations(names, named, true);
   if (names && isCSharpFile(textDocument.uri)) return nameDefinition(built, names, position, signal, current);
   const context = await built.documentContext(textDocument.uri, current);
-  return context && current() ? definition(context, position, current) : [];
+  if (!context || !current()) return [];
+  const found = await definition(context, position, current);
+  return found.length || !current() ? found : candidateLocations(built, context, position, signal, current);
 }));
 connection.onDeclaration(aboutDocument((context, { position }, current) => declaration(context, position, current), []));
 connection.onReferences(({ textDocument, position, context }, token) => answerSearch(token, async (built, signal, current) => {
@@ -697,8 +700,13 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
   if (current()) reportSearchScope(scope);
   return symbols;
 }));
-const shaderHover = aboutDocument<HoverParams, Hover | null>((context, { position }, current) =>
-  hover(context, position, { skippedShown: drawsSkipped, ...links }, current), null);
+const shaderHover = ({ textDocument, position }: HoverParams, token: CancellationToken) => answerSearch(token, async (built, signal, current) => {
+  const context = await built.documentContext(textDocument.uri, current);
+  if (!context || !current()) return null;
+  const known = await hover(context, position, { skippedShown: drawsSkipped, ...hoverTexts }, current);
+  // Without a client that says itself what a skipped line depends on, that is all a hover there may have.
+  return known && drawsSkipped || !current() ? known : await candidateHover(built, context, position, hoverTexts, signal, current) ?? known;
+});
 const csharpHover = ({ textDocument, position }: HoverParams, token: CancellationToken) => answerSearch(token, async (built, signal, current) => {
   const names = outsideCSharpString(textDocument, position) ? null : built.nameContext(textDocument.uri);
   return names?.scope.csharp ? nameHover(built, names, position, signal, current) : null;

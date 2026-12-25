@@ -419,6 +419,7 @@
   "Getting ready": "正在準備",
   "Ready": "就緒",
   "Details": "詳細資料",
+  "Not declared in what this file reads here. The project has these with the same name:": "此檔案在此處讀取的內容中沒有宣告。專案中同名的宣告：",
   "Index and resources": "索引與資源",
   "Show problems": "顯示問題",
   "Open the report": "開啟報告",

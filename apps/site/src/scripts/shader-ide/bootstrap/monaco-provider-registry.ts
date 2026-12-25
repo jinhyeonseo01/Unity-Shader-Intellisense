@@ -114,13 +114,14 @@ export function createMonacoProviderRegistry(
             const defined = indexedHover.location ? `${indexedHover.location.fileId}:${indexedHover.location.line}` : "";
             const overloads = indexedHover.overloads ?? [];
             const many = overloads.length > 1;
-            const activation = indexedHover.activationKeywords ?? [];
+            const activation = [...(indexedHover.activationKeywords ?? []).map((keyword) => `+${keyword}`),
+              ...Object.entries(indexedHover.activationDefines ?? {}).map(([name, value]) => (value === null ? `!${name}` : `${name} = ${value}`))];
             // The title and the overloads in the hover code language, which colors the analyzer's type spans as types.
             setHoverCodeTypes([indexedHover, ...overloads].map((l) => ({ text: l.title, types: l.titleTypes })));
             const code = (lines: Array<Pick<CoreHover, "title">>) => ({ value: `\`\`\`${HOVER_CODE_LANGUAGE}\n${lines.map((l) => l.title).join("\n")}\n\`\`\`` });
             const hover: languages.Hover = {
               contents: [
-                ...(activation.length ? [{ value: activation.map((keyword) => `\`+${keyword}\``).join(" ") }] : []),
+                ...(activation.length ? [{ value: activation.map((each) => `\`${each}\``).join(" ") }] : []),
                 code([indexedHover]),
                 ...(indexedHover.linked ? [code([{ title: indexedHover.linked }])] : []),
                 ...(description ? [{ value: commentMarkdown(description) }] : []),

@@ -419,6 +419,7 @@
   "Getting ready": "Wird vorbereitet",
   "Ready": "Bereit",
   "Details": "Details",
+  "Not declared in what this file reads here. The project has these with the same name:": "Hier in dem, was diese Datei liest, nicht deklariert. Im Projekt gibt es diese mit demselben Namen:",
   "Index and resources": "Index und Ressourcen",
   "Show problems": "Probleme anzeigen",
   "Open the report": "Bericht öffnen",

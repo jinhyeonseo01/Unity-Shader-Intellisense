@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { reviewedDescription, translatedBuiltin } from "../indexing/symbol-description";
 import type { DocumentContext } from "../project/project-analyses";
-import { codeBlock, commentMarkdown, declaredAt, shaderLabBlock } from "./markdown";
+import { codeBlock, commentMarkdown, declaredAt, shaderLabBlock, symbolDetails } from "./markdown";
 import { enginePosition, fileUri } from "./positions";
 
 /** More would push what else the hover says out of sight. */
@@ -21,7 +21,9 @@ export async function hover(context: DocumentContext, position: Position, { skip
   if (!answer || (skippedShown && answer.kind === "condition")) return null;
   const parts = [SHADERLAB_KINDS.has(answer.kind) ? shaderLabBlock(answer.title) : codeBlock([answer.title])];
   if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLabBlock(answer.linked));
-  if (answer.activationKeywords?.length && !skippedShown) parts.unshift("`#if` " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
+  const activation = [...(answer.activationKeywords ?? []).map((keyword) => `+${keyword}`),
+    ...Object.entries(answer.activationDefines ?? {}).map(([name, value]) => (value === null ? `!${name}` : `${name} = ${value}`))];
+  if (activation.length && !skippedShown) parts.unshift("`#if` " + activation.map((each) => `\`${each}\``).join(" "));
   const text = (answer.describedAs && translatedBuiltin(answer.describedAs)) ?? answer.doc ?? (answer.name ? reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text : null);
   if (text) parts.push(commentMarkdown(text));
   if (answer.page) parts.push(`[Microsoft HLSL](<${answer.page}>)`);
@@ -36,8 +38,7 @@ export async function hover(context: DocumentContext, position: Position, { skip
   }
   if (answer.location) {
     const kind = answer.title.startsWith("#pragma") ? "keyword" : answer.kind;
-    const target = answer.global && context.project.indexEnabled !== false && { projectRoot: context.project.root, name: answer.name, kind };
-    const details = symbolLink && target ? ` · [${symbolLink}](command:unityShader.showSymbol?${encodeURIComponent(JSON.stringify([target]))})` : "";
+    const details = answer.global && answer.name && context.project.indexEnabled !== false ? symbolDetails(symbolLink, context.project.root, answer.name, kind) : "";
     parts.push(`${answer.kind} · ${declaredAt(context, answer.location.fileId, answer.location.line)}${details}`);
   }
   // VS Code has no API to expand a hover, so the other overloads are listed below the one the call uses.

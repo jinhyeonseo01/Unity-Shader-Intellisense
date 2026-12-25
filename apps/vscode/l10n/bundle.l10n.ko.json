@@ -419,6 +419,7 @@
   "Getting ready": "준비하는 중",
   "Ready": "준비됨",
   "Details": "자세히",
+  "Not declared in what this file reads here. The project has these with the same name:": "이 파일이 여기서 읽는 범위에는 선언이 없습니다. 프로젝트에 있는 같은 이름의 선언:",
   "Index and resources": "색인과 리소스",
   "Show problems": "문제 보기",
   "Open the report": "보고서 열기",

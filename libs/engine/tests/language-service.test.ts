@@ -559,6 +559,46 @@ test("cursor queries confirm the smallest declared keyword combination without c
   assert.equal((await ls.hover(SHADER_ID, never, noProfile))?.title, "#if defined(UNDECLARED)");
 });
 
+test("a skipped line whose keywords no pass declares is read with the names it tests given values", async () => {
+  const { service: ls } = service();
+  const header = "Assets/Alone.hlsl";
+  const text = [
+    "float Fog(float x) { return x; }",
+    "float frag(float color) {",
+    "    float glow = 1;",
+    "#if defined(_TRANSPARENT) && defined(_FOG)",
+    "    float mixed = Fog(glow);",
+    "    #if !defined(_FAST) && QUALITY > 1",
+    "    mixed = Missing(mixed) + color.gone;",
+    "    #endif",
+    "#endif",
+    "#if 0",
+    "    float never = Lost(glow, color);",
+    "#endif",
+    "    return Missing(glow) + color;",
+    "}",
+  ].join("\n");
+  ls.setDocument(header, text, 1);
+  const view = await ls.fileView(header, noProfile);
+  const defined = { _TRANSPARENT: "1", _FOG: "1" };
+  const hovered = await ls.hover(header, at(text, 5, "Fog("), noProfile);
+  assert.deepEqual([hovered?.title, hovered?.activationDefines, hovered?.activationKeywords], ["float Fog(float x)", defined, undefined]);
+  assert.deepEqual((await ls.definition(header, at(text, 5, "glow"), noProfile)).map(({ line }) => line), [3]);
+  // The conditions around a nested branch need their names too.
+  assert.deepEqual((await ls.definition(header, at(text, 7, "mixed)"), noProfile)).map(({ line }) => line), [5]);
+  assert.deepEqual((await ls.skippedBranchAt(header, 7, noProfile))?.defines, { ...defined, QUALITY: "2" });
+  assert.ok((await ls.completion(header, { ...at(text, 5, "glow"), col: at(text, 5, "glow").col + 3 }, noProfile)).some(({ label }) => label === "glow"));
+  assert.ok((await ls.signatureHelp(header, at(text, 5, "glow"), noProfile))?.signatures.length);
+  assert.deepEqual(await ls.fileView(header, noProfile), view);
+
+  // What is left for a search by name: not a member, not a variable of the file, not a name that is known.
+  const unresolved = (line: number, name: string) => ls.unresolvedName(header, at(text, line, name), noProfile);
+  assert.deepEqual(await unresolved(7, "Missing"), { name: "Missing", called: true });
+  assert.deepEqual(await unresolved(13, "Missing"), { name: "Missing", called: true });
+  assert.deepEqual(await unresolved(11, "Lost"), { name: "Lost", called: true });
+  for (const [line, name] of [[7, "gone"], [11, "glow"], [11, "color"], [5, "Fog("], [4, "_FOG"]] as const) assert.equal(await unresolved(line, name), null, name);
+});
+
 test("a macro that a skipped include defines names its conditions and the two keywords it needs", async () => {
   const probes = [
     "#ifndef PROBES_INCLUDED",

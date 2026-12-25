@@ -113,6 +113,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       unityConnection: true,
       preprocessedLink: l10n.t("Show in the preprocessed output"),
       symbolLink: l10n.t("Details"),
+      candidatesNote: l10n.t("Not declared in what this file reads here. The project has these with the same name:"),
       preview: preview.state,
     } satisfies ServerInitialization),
   };

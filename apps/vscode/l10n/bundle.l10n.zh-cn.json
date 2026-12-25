@@ -419,6 +419,7 @@
   "Getting ready": "正在准备",
   "Ready": "就绪",
   "Details": "详细信息",
+  "Not declared in what this file reads here. The project has these with the same name:": "此文件在此处读取的内容中没有声明。项目中同名的声明：",
   "Index and resources": "索引与资源",
   "Show problems": "显示问题",
   "Open the report": "打开报告",
