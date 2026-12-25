@@ -160,9 +160,13 @@ Keep a preview, or hand it to someone.
 
 The pass after preprocessing, beside the source.
 
+### `Compare Preprocessed Output with Unity`
+
+The same pass as Unity preprocesses it, side by side. Needs the Unity package.
+
 ### `Show Variant Report`
 
-The combinations that were checked, and the number of variants.
+The combinations that were checked, and the number of variants. With the Unity package, Unity compiles a combination when you ask for it.
 
 ### `Show Include Graph`, `Open Symbol Explorer`, `Find Symbol`
 

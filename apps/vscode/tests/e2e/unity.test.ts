@@ -267,7 +267,29 @@ test("the report of a pass has what Unity said of it, apart from what was checke
       assert.deepEqual(after.report!.passes.map(({ unity }) => unity.length), [1]);
       assert.match(after.html, /What Unity&#39;s compiler said[^]*:16<p>too simple<\/p>[^]*Fragment, D3D12: <code>_DETAIL_B<\/code>[^]*data-action="combination" data-key="[^"]*_DETAIL_B[^]*Checked combinations/);
       await tell("compile-messages", { ...SESSION, sources: [], messages: [] });
-      await report((now) => now.passes.every(({ unity }) => !unity.length), "the message goes when Unity has none");
+      const quiet = await report((now) => now.passes.every(({ unity }) => !unity.length), "the message goes when Unity has none");
+
+      const key = quiet.report!.passes[0].combinations.at(-1)!.keywords.join(" ");
+      for (const action of ["select", "compile"]) await vscode.commands.executeCommand("unityShader.variantReports", { type: "action", action, key });
+      const requests = projectFile("Library", "ShaderIntelliSense", "requests");
+      const stages: string[] = [];
+      await waitFor(async () => {
+        for (const [name] of (await Promise.resolve(vscode.workspace.fs.readDirectory(requests)).catch(() => [])).filter(([file]) => file.endsWith(".json"))) {
+          const request = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(requests, name))));
+          // A graph of an earlier test is asked for again.
+          if (request.operation !== "compile") continue;
+          assert.deepEqual([request.asset, request.passName, request.keywords.join(" ")], [SHADER_ID, "ForwardLit", key]);
+          const fails = request.stage === "fragment";
+          await tell(`results/${name.replace(".json", "")}`, { ...SESSION, error: "", success: !fails, size: fails ? 0 : 570, bindings: [],
+            constantBuffers: fails ? [] : [{ name: "UnityPerDraw", size: 736, constants: [{ type: "float4x4", name: "unity_ObjectToWorld", offset: 0, count: 0 }] }],
+            messages: fails ? [{ shader: SHADER_ID, file: SHADER_ID, line: 16, severity: "Error", message: "not drawn yet", variants: [], platforms: ["D3D12"] }] : [] });
+          await vscode.workspace.fs.delete(vscode.Uri.joinPath(requests, name));
+          stages.push(request.stage);
+        }
+        return stages;
+      }, (answered) => answered.length === 2, "Unity is asked for both stages");
+      const compiled = await report((now) => now.passes[0].combinations.at(-1)!.compiled !== null, "the report has what Unity compiled");
+      assert.match(compiled.html, /Compiled<\/span> vertex · 570 bytes[^]*UnityPerDraw[^]*float4x4 unity_ObjectToWorld[^]*Did not compile<\/span> fragment[^]*:16<\/button> not drawn yet/);
     });
     // A build needs no package in the project.
     const variantName = "ForwardLit (ScriptableRenderPipeline) (SubShader: 0) (ShaderType: Fragment)";

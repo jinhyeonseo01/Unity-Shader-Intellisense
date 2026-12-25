@@ -139,7 +139,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const unityWelcome = new UnityWelcome(model, dashboard, context.workspaceState);
   const symbolFinder = new SymbolFinder(languageClient, model);
   const newShader = new NewShader(languageClient, model);
-  const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
+  const variantReports = new VariantReports(languageClient, model, SHADER_DOCUMENTS);
   context.subscriptions.push(
     fileViews,
     problems,
@@ -192,6 +192,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       unityWelcome.connected(connection);
       graphShaders.connected(connection);
       model.unityConnected(connection);
+      variantReports.redraw();
     }),
     languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
       model.variantChecked(check);
@@ -232,7 +233,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     ),
     commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
     commands.registerCommand("unityShader.statusItems", () => statusItems.shown()),
-    commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
+    commands.registerCommand("unityShader.variantReports", (message?: PageMessage) => variantReports.shown(message)),
     commands.registerCommand("unityShader.sidebar", (message?: PageMessage) => {
       if (message) shaderPanel.received(message);
       return { dashboard: dashboardView.shown(), files: filesView.shown(), shader: shaderPanel.shown(), includes: includesView.shown() };

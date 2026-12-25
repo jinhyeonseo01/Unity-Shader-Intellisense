@@ -6,9 +6,11 @@ import { CodeAction, CodeActionKind, commands, env, l10n, languages, Range, Uri,
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
   CHECK_VARIANTS_NOTIFICATION, VARIANT_REPORT_REQUEST,
-  type VariantCheck, type VariantCombination, type VariantDiagnosticData, type VariantLimit, type VariantPass, type VariantProblem, type VariantReport, type VariantReportParams,
+  type CompileVariantParams, type VariantCheck, type VariantCombination, type VariantDiagnosticData, type VariantLimit, type VariantPass, type VariantProblem, type VariantReport, type VariantReportParams,
 } from "@clerin/shader-language-server/protocol";
 import { button, link } from "./controls";
+import type { ContextModel } from "./shader-context";
+import { compileInUnity } from "./unity-requests";
 import { fileName, projectName } from "./labels";
 import { escapeHtml as h, Page, type PageMessage } from "./page";
 
@@ -46,12 +48,15 @@ button, select { font: inherit; }
 .list small { display: block; margin-top: 2px; font-size: 0.9em; opacity: 0.8; }
 .error { color: var(--vscode-editorError-foreground); }
 .warning { color: var(--vscode-editorWarning-foreground); }
+.ok { color: var(--vscode-testing-iconPassed, var(--vscode-charts-green)); }
 [aria-current] .error, [aria-current] .warning { color: inherit; }
 .link { padding: 0 !important; color: var(--vscode-textLink-foreground); background: none; border: 0; text-align: left; overflow-wrap: anywhere; }
 .link:hover { background: none; text-decoration: underline; }
 .said code { margin-right: 6px; }
 .problem { margin: 10px 0; }
 .problem p { margin: 2px 0 4px; color: inherit; overflow-wrap: anywhere; }
+.numbers { margin: 4px 0; }
+.numbers td { font-family: var(--vscode-editor-font-family); }
 .back { display: none; }
 @media (max-width: 620px) {
   .split { display: block; }
@@ -74,6 +79,8 @@ type Tab = {
   pass: number;
   combination: string | null;
   problemsOnly: boolean;
+  /** Unity is asked to compile a combination. */
+  compiling: boolean;
   /** In a narrow tab the chosen combination takes the place of the list. */
   detail: boolean;
   /** The control that gets the focus when it is drawn. */
@@ -83,14 +90,13 @@ type Tab = {
 
 export class VariantReports implements Disposable {
   private readonly client: LanguageClient;
-  private readonly checks: ReadonlyMap<string, VariantCheck>;
+  private readonly model: Pick<ContextModel, "variantChecks" | "connections">;
   private readonly tabs = new Map<string, Tab>();
   private readonly subscriptions: Disposable[];
 
-  /** `checks`: the last state of each file's check. */
-  constructor(client: LanguageClient, checks: ReadonlyMap<string, VariantCheck>, selector: DocumentFilter[]) {
+  constructor(client: LanguageClient, model: VariantReports["model"], selector: DocumentFilter[]) {
     this.client = client;
-    this.checks = checks;
+    this.model = model;
     this.subscriptions = [
       commands.registerCommand(SHOW_VARIANT_REPORT, (uri?: string, target?: VariantTarget) => {
         const file = uri ?? window.activeTextEditor?.document.uri.toString();
@@ -111,6 +117,11 @@ export class VariantReports implements Disposable {
     this.draw(tab);
   }
 
+  /** What Unity can be asked changed. */
+  redraw(): void {
+    for (const tab of this.tabs.values()) this.draw(tab);
+  }
+
   /** The server stopped, and its results with it. */
   clear(): void {
     for (const tab of this.tabs.values()) {
@@ -119,7 +130,10 @@ export class VariantReports implements Disposable {
     }
   }
 
-  shown() {
+  /** `message`: what the page of the first tab sends before. */
+  shown(message?: PageMessage) {
+    const [first] = this.tabs.values();
+    if (message && first) this.received(first, message);
     return [...this.tabs.values()].map(({ uri, panel, html, report, old, combination }) => ({ uri, title: panel.title, active: panel.active, html, report, old, combination }));
   }
 
@@ -140,7 +154,7 @@ export class VariantReports implements Disposable {
   private create(uri: string): Tab {
     const panel = window.createWebviewPanel("unityShader.variantReport", l10n.t("Variants: {0}", fileName(Uri.parse(uri).path)), ViewColumn.Active);
     const page = new Page(panel.webview, STYLE, (message) => this.received(tab, message));
-    const tab: Tab = { uri, panel, page, report: null, old: false, follow: true, target: null, pass: 0, combination: null, problemsOnly: false, detail: false, focus: null, html: "" };
+    const tab: Tab = { uri, panel, page, report: null, old: false, follow: true, target: null, pass: 0, combination: null, problemsOnly: false, compiling: false, detail: false, focus: null, html: "" };
     this.tabs.set(uri, tab);
     panel.onDidDispose(() => this.tabs.delete(uri));
     panel.onDidChangeViewState(() => !panel.visible && page.hidden());
@@ -188,6 +202,17 @@ export class VariantReports implements Disposable {
     else await this.client.sendNotification(CHECK_VARIANTS_NOTIFICATION, { uri: tab.uri } satisfies VariantReportParams);
   }
 
+  private async compile(tab: Tab, params: CompileVariantParams): Promise<void> {
+    tab.compiling = true;
+    this.draw(tab);
+    try {
+      await compileInUnity(this.client, params);
+    } finally {
+      tab.compiling = false;
+      if (this.tabs.get(tab.uri) === tab) this.draw(tab);
+    }
+  }
+
   private received(tab: Tab, message: PageMessage): void {
     if (message.type === "set") {
       if (message.key === "pass") {
@@ -217,6 +242,15 @@ export class VariantReports implements Disposable {
         tab.detail = false;
         tab.focus = "row";
         break;
+      case "compile": {
+        const combination = pass?.combinations.findIndex((item) => keyOf(item) === key) ?? -1;
+        return report && combination >= 0 ? void this.compile(tab, { uri: tab.uri, report: report.id, pass: tab.pass, combination }) : undefined;
+      }
+      case "openCompiled": {
+        const [stage, at] = key.split(".").map(Number);
+        const said = pass?.combinations.find((item) => keyOf(item) === tab.combination)?.compiled?.[stage]?.messages[at];
+        return void openAt(said?.uri, said?.line ?? 0, 0, false);
+      }
       case "openPass": return void openAt(pass?.uri, pass?.line ?? 0, 0, false);
       case "openGroup": return void openAt(pass?.groups[Number(key)]?.uri, pass?.groups[Number(key)]?.line ?? 0, 0, false);
       case "openProblem":
@@ -242,7 +276,7 @@ export class VariantReports implements Disposable {
 
   private html(tab: Tab): string {
     const { report, uri } = tab;
-    const check = this.checks.get(uri);
+    const check = this.model.variantChecks.get(uri);
     const title = `<h1>${h(l10n.t("Variants of {0}", fileName(report?.fileId ?? Uri.parse(uri).path)))}</h1>`;
     if (!report) return `${title}${waiting(check)}`;
     const { projectRoot, platform, checkedAt, done, count } = report;
@@ -265,7 +299,18 @@ ${pass?.uri ? button("openPass", l10n.t("Open the pass")) : ""}</div>`,
     ].join("\n");
   }
 
-  private combinations(tab: Tab, pass: VariantPass, { problems }: VariantReport): string {
+  /** The button that has Unity compile the combination, or why there is none. */
+  private compileControl(tab: Tab, item: VariantCombination, { projectRoot, done }: VariantReport): string {
+    switch (this.model.connections.get(projectRoot) ?? "absent") {
+      case "connected": return button("compile", tab.compiling ? l10n.t("Unity is compiling…") : l10n.t("Compile in Unity"), { key: keyOf(item), disabled: tab.compiling || tab.old || !done });
+      case "closed": return `<p>${h(l10n.t("Not connected to Unity"))}</p>`;
+      case "update": return `<p>${h(l10n.t("The package in Unity has another version than this extension"))}</p>`;
+      default: return "";
+    }
+  }
+
+  private combinations(tab: Tab, pass: VariantPass, report: VariantReport): string {
+    const { problems } = report;
     const listed = pass.combinations.filter((item) => !tab.problemsOnly || item.problems.length);
     const chosen = listed.find((item) => keyOf(item) === tab.combination) ?? null;
     const shown = pass.combinations.find(({ source }) => source === "shown");
@@ -277,7 +322,7 @@ ${pass?.uri ? button("openPass", l10n.t("Open the pass")) : ""}</div>`,
     });
     return `<h2>${h(l10n.t("Checked combinations"))}</h2><div class="split${chosen && tab.detail ? " chosen" : ""}">
 <div class="list" data-list data-scroll="list">${rows.join("") || `<p>${h(l10n.t("No combination with problems"))}</p>`}</div>
-<div class="detail" data-scroll="detail">${chosen ? `<button class="back" data-action="back" data-key="back"${focus("back")}>${h(l10n.t("Back to the list"))}</button>${detail(chosen, problems)}`
+<div class="detail" data-scroll="detail">${chosen ? `<button class="back" data-action="back" data-key="back"${focus("back")}>${h(l10n.t("Back to the list"))}</button>${detail(chosen, problems)}${pass.compilable ? ofCompiler(chosen, this.compileControl(tab, chosen, report)) : ""}`
         : `<p>${h(l10n.t("Choose a combination to see its materials and problems."))}</p>`}</div></div>`;
   }
 }
@@ -374,6 +419,22 @@ function detail(item: VariantCombination, problems: VariantProblem[]): string {
     return `<div class="problem"><span class="${problems[at].severity}">${h(severityText(problems[at]))}</span> ${h(`${fileName(fileId)}:${line + 1}`)}<p>${h(message)}</p>${uri
       ? `${button("openProblem", l10n.t("Open the source"), { key: String(at) })} ${button("openBeside", l10n.t("Open to the side"), { key: String(at) })}` : ""}</div>`;
   }).join("") || `<p>${h(l10n.t("No problems found"))}</p>`}`;
+}
+
+/** What Unity's compiler made of the combination. Without the package in Unity there is nothing to say. */
+function ofCompiler({ compiled }: VariantPass["combinations"][number], control: string): string {
+  if (!control && !compiled) return "";
+  const results = (compiled ?? []).map(({ stages, success, size, constantBuffers, bindings, messages }, stage) => {
+    const buffers = constantBuffers.map(({ name, size: bytes, constants }) => `<details data-key="buffer.${stage}.${h(name)}"><summary><code>${h(name)}</code> ${h(l10n.t("{0} bytes", bytes.toLocaleString(env.language)))}</summary>
+<table class="numbers"><thead><tr><th scope="col">${h(l10n.t("Offset"))}</th><th scope="col">${h(l10n.t("Constant"))}</th></tr></thead><tbody>${constants.map(({ type, name: constant, offset, count }) =>
+      `<tr><td class="number">${offset}</td><td>${h(`${type} ${constant}${count ? `[${count}]` : ""}`)}</td></tr>`).join("")}</tbody></table></details>`).join("");
+    const bound = bindings.map(({ kind, name, slot, sampler, writable }) =>
+      `<tr><td>${h(writable ? `RW ${kind}` : kind)}</td><td>${h(name)}</td><td class="number">${slot ?? ""}</td><td class="number">${sampler ?? ""}</td></tr>`).join("");
+    return `<div class="problem"><span class="${success ? "ok" : "error"}">${h(success ? l10n.t("Compiled") : l10n.t("Did not compile"))}</span> ${h([stages.join(", "), size ? l10n.t("{0} bytes", size.toLocaleString(env.language)) : ""].filter(Boolean).join(" · "))}${messages.map(({ fileId, uri, line, severity, message }, at) =>
+      `<p><span class="${severity}">${h(severityText({ severity }))}</span> ${uri ? link("openCompiled", `${fileName(fileId)}:${line + 1}`, { key: `${stage}.${at}` }) : h(`${fileName(fileId)}:${line + 1}`)} ${h(message)}</p>`).join("")}${buffers}${
+      bound ? `<details data-key="bindings.${stage}"><summary>${h(l10n.t("Bindings: {0}", bindings.length))}</summary><table class="numbers"><thead><tr><th scope="col">${h(l10n.t("Kind"))}</th><th scope="col">${h(l10n.t("Name"))}</th><th scope="col">${h(l10n.t("Slot"))}</th><th scope="col">${h(l10n.t("Sampler"))}</th></tr></thead><tbody>${bound}</tbody></table></details>` : ""}</div>`;
+  });
+  return `<h2>${h(l10n.t("Unity's compiler"))}</h2>${results.join("") || `<p>${h(l10n.t("Not compiled in Unity"))}</p>`}${control}`;
 }
 
 async function openAt(uri: string | null | undefined, line: number, character: number, beside: boolean): Promise<void> {

@@ -19,6 +19,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/shaderFilesChanged` | 초기화 옵션 `shaderFiles: true`를 보낸 클라이언트에 보내는 알림. 셰이더 파일이 생기거나 지워졌거나 프로젝트를 다시 읽어 위 목록이 낡았다 |
 | `unityShader/graphShader` | 그래프의 셰이더를 보이는 읽기 전용 문서(`unity-shader-graph:<그래프 경로>.shader`)의 글(§3.7). 연결된 Unity가 바쁘면 답이 올 때까지 기다린다 |
 | `unityShader/graphShaderChanged` | 위의 열린 문서의 글이 바뀌었다는 알림. 클라이언트가 다시 묻는다 |
+| `unityShader/compileVariant` | 변형 보고서의 조합 하나를 Unity에서 컴파일하게 한다(§4.10). 보고서의 `id`와 그 안의 자리로 조합을 가리킨다. 결과는 보고서에 담기고, 못 하면 이유(`UnityRefusal`)를 돌려준다 |
+| `unityShader/comparePreprocessed` | 문서의 한 줄을 컴파일하는 Pass의 전처리 결과를 확장과 Unity가 만든 것으로 나란히 준다(§4.3) |
 | `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
 | `unityShader/projectMaterial` | 프로젝트 절대 루트·GUID와 선택적 객체 ID로 찾은 저장값과 부모 체인, 해석 상태. 체인을 모두 확인하면 머티리얼이 켜는 키워드 집합(빈 집합 포함)을 함께 준다 |
 | `unityShader/projectShaderMaterials` | 프로젝트 절대 루트·셰이더 파일 ID에 대응하는 머티리얼 목록과 색인 범위의 완전성 |
@@ -421,6 +423,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 앞의 두 줄에 셰이더와 Pass, 플랫폼과 켜진 키워드를 적는다.
 - 문서는 바뀌지 않는다. 결과가 이미 연 문서와 같으면 그 문서를 보이고, 다르면 새로 연다. 그래서 두 Pass나 두 키워드의 결과를 비교할 수 있다.
 - 결과 문서에서 F12를 누르면 그 줄이 나온 원문으로 간다. 디스크에 없는 파일(Unity가 넣는 줄)에서 나온 줄은 갈 곳이 없다.
+- "전처리 결과를 Unity와 비교"(`unityShader.comparePreprocessed`)는 Unity 패키지가 있을 때 같은 Pass를 Unity에도 전처리하게 해(§6.7 `preprocess`) 비교 편집기로 연다. Unity는 줄과 공백을 다시 쓰므로 양쪽 모두 토큰에서 한 문장에 한 줄로 새로 적는다(`features/preprocessed-comparison.ts`). 꺼진 키워드의 `static const int` 줄은 순서에 뜻이 없어 정렬하고, 남은 `#pragma`와 `dynamic_branch` 키워드의 선언은 뺀다. 확장은 Pass를 프래그먼트 스테이지로 읽으므로 그 스테이지를 비교한다. Unity가 글을 주지 않는 플랫폼(Vulkan, OpenGL, WebGPU)에서는 그렇게 알린다.
 - 결과는 창이 떠 있는 동안만 있다. 닫은 문서는 최근 10개까지 남긴다. 다시 연 창의 탭에는 셰이더에서 다시 열라는 안내가 보인다.
 
 ### 4.4 진단과 비활성 코드
@@ -577,6 +580,10 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **목록과 상세**: 목록은 화면에 적용한 조합과 다른 키워드만 `+`와 `−`로 적는다. 상세에는 전체 키워드, 머티리얼, 문제가 있고 문제마다 원문을 열거나 옆에서 연다. 탭 안의 선택은 미리보기를 바꾸지 않는다. 폭이 좁으면 목록과 상세를 번갈아 보인다.
 - **마지막 빌드**: Unity의 렌더 파이프라인이 플레이어를 빌드할 때 `Temp/shader-stripping.json`에 쓴 수를 이 Pass의 스테이지마다 제거 전과 후로 보인다(`build-variants.ts`). 추정치에는 쓰지 않는다. 그래픽 API마다 나온 수는 더한다. 프로젝트의 빌드 스크립트가 그 뒤에 지운 변형은 빠지지 않은 수다. 검사가 읽은 파일 중 하나라도 빌드보다 새것이면 이전 빌드의 수라고 적는다. 한 SubShader에 이름이 같은 Pass가 둘이면 가를 수 없어 비운다. 파일이 없으면 만드는 방법(`Export Shader Variants`)을, 형식을 모르면 읽을 수 없다고 적는다. 브리지는 필요 없다.
 - **Unity가 알려 준 내용**: Unity의 컴파일 메시지(§6.3) 중 이 Pass의 것을 따로 보인다. 메시지의 변형 글에서 셰이더, SubShader 번호, Pass 이름이 모두 맞을 때만 이 Pass의 것으로 본다(`messagesOfPass`). 키워드는 스테이지마다 다르므로, 검사한 조합에서 그 스테이지의 키워드만 남겨 똑같으면 그 조합으로 가는 링크를 붙인다. 검사한 수와 문제 수에는 넣지 않는다. 메시지가 바뀌면 서버가 마지막 상태를 다시 알려 열린 탭이 갱신된다.
+- **Unity에서 컴파일**: Unity 패키지가 있으면 조합의 상세에 "Unity에서 컴파일" 단추가 있다. 사용자가 누를 때만 그 조합의 스테이지마다 요청 하나씩(§6.7 `compile`) 보낸다. 상태는 셋이다: 컴파일하지 않음, 컴파일됨, 컴파일되지 않음. 결과에는 스테이지의 크기, 상수 버퍼와 상수의 오프셋, 바인딩, 메시지가 있다. Vulkan·OpenGL·WebGPU의 컴파일러는 모든 스테이지를 첫 스테이지와 함께 컴파일하므로 한 줄로 묶는다.
+  - 결과는 검사 결과(`VariantChecks`)에 붙어 있어, 파일이나 문맥이 바뀌면 함께 사라진다. 기다리는 동안 바뀌면 답을 버린다.
+  - 저장하지 않은 파일이 있으면 묻지 않고 알린다. 저장했지만 Unity가 아직 읽지 않은 파일이 있으면 Unity가 `unread`로 답한다. Unity로 돌아가면 읽는다.
+  - 표면 셰이더(`#pragma surface`)와 컴퓨트 셰이더에는 단추가 없다. 앞의 것은 Pass를 Unity가 만들고, 뒤의 것은 이 API가 다루지 않는다.
 - **이전 결과**: 파일이나 문맥이 바뀌면 탭은 보이던 결과를 두고 이전 결과라고 알린다. 사용자가 최신 결과를 고르거나 다시 검사할 때 바꾼다.
 - 확인: `pnpm oracle:variant-counts --unity <Unity.exe>`가 작은 셰이더를 머티리얼과 함께 빌드해 스테이지마다 Unity가 만든 키워드 집합을 적는다. `libs/engine/tests/variant-count.test.ts`가 그 수와 비교한다. 프로젝트 설정이 제거하는 안개·인스턴싱·`multi_compile_fwdbase` 사례는 수가 달라 비교하지 않는다.
 
@@ -755,6 +762,14 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 |---|---|
 | `select` | 머티리얼을 Unity에서 선택하고 자리를 보인다. 머티리얼 탭에서 고른 프로젝트 머티리얼의 `Select in Unity`가 쓴다 |
 | `source` | 셰이더의 `Properties`와 Pass마다의 태그와 HLSL을 준다. `ShaderUtil.GetShaderData`의 공개 API만 쓴다. 셰이더가 아니면 `missing`이다 |
+| `compile` | Pass의 스테이지 하나를 받은 키워드와 플랫폼으로 컴파일해 성공 여부, 크기, 상수 버퍼, 바인딩, 메시지를 준다(`ShaderData.Pass.CompileVariant`). 메시지는 `compile-messages.json`(§6.3)에도 나가 문제 목록에 보인다 |
+| `preprocess` | 같은 입력을 전처리한 글을 준다(`PreprocessVariant`) |
+
+`compile`과 `preprocess`는 할 수 없는 이유를 구별한다(`Variant.cs`).
+
+- `unread`: 셰이더나 그것이 include하는 파일의 수정 시각이 Unity가 마지막으로 읽은 때와 다르다. Unity는 임포트할 때 읽은 글을 컴파일하므로, 그대로 하면 옛 글의 결과를 새 글의 것처럼 보이게 된다. 임포트를 대신 시키지는 않는다.
+- `pass`: 그 번호의 Pass 이름이 파일과 다르다.
+- `platform`: 에디터에 그 플랫폼의 모듈이 없다. 플랫폼 이름은 서버의 `unity-platforms.ts`가 Unity의 이름으로 바꾼다.
 
 ### 6.8 시험
 

@@ -42,6 +42,7 @@
   "unityShader.showVariantReport.title": "Показать отчёт о вариантах (Variants)",
   "unityShader.openPreprocessed.title": "Открыть результат препроцессора",
   "unityShader.goToPreprocessedLine.title": "Перейти к этой строке в результате препроцессора",
+  "unityShader.comparePreprocessed.title": "Сравнить результат препроцессора с Unity",
   "unityShader.pickUnityVersion.title": "Выбрать версию Unity для папки с шейдерами",
   "unityShader.retryIndex.title": "Повторить индексацию",
   "unityShader.connectUnity.title": "Подключить Unity",

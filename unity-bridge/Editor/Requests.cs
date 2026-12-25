@@ -16,6 +16,14 @@ namespace Clerin.ShaderIntelliSense
         public string guid, fileId;
         /// <summary>The path of an asset.</summary>
         public string asset;
+        /// <summary>A pass of a shader by its places, a stage of it as Unity's ShaderType names it, and the keywords that are on.</summary>
+        public int subShader, pass;
+        /// <summary>The name the pass must have; empty for one without.</summary>
+        public string passName;
+        public string stage;
+        public string[] keywords;
+        /// <summary>What it is compiled for: a ShaderCompilerPlatform and a BuildTarget.</summary>
+        public string platform, target;
     }
 
     [Serializable]
@@ -42,6 +50,8 @@ namespace Clerin.ShaderIntelliSense
         {
             ["select"] = Materials.Select,
             ["source"] = GeneratedSource.Read,
+            ["compile"] = CompiledVariant.Compile,
+            ["preprocess"] = PreprocessedVariant.Preprocess,
         };
 
         /// <summary>Those of an earlier run of the editor have nobody who waits.</summary>

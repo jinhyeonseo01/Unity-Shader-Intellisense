@@ -249,6 +249,15 @@ export type PreprocessedOutput = {
 };
 
 /**
+ * Request: the same program as Unity's preprocessor makes it too. Both texts
+ * are laid out the same way, so that only what differs in them is a
+ * difference. Null when no pass compiles the line. `unity` is empty where
+ * Unity does not give the text for the platform.
+ */
+export const COMPARE_PREPROCESSED_REQUEST = "unityShader/comparePreprocessed";
+export type PreprocessedComparison = { shader: string; pass: string | null; own: string; unity: string } | { refusal: UnityRefusal };
+
+/**
  * Request: the includes the files of a project write, whatever their
  * conditions. Null while the project has no index.
  */
@@ -656,6 +665,19 @@ export type VariantCombination = {
   problems: number[];
 };
 
+/** What Unity's compiler made of stages of a combination. More than one: the platform's compiler takes them together. */
+export type CompiledStage = {
+  stages: string[];
+  success: boolean;
+  /** Of the program, in bytes. */
+  size: number;
+  /** `count`: 0 for a constant that is no array. */
+  constantBuffers: { name: string; size: number; constants: { type: string; name: string; offset: number; count: number }[] }[];
+  /** `slot` and `sampler` are null for none, and where the platform does not number them so. */
+  bindings: { kind: string; name: string; slot: number | null; sampler: number | null; writable: boolean }[];
+  messages: Omit<VariantProblem, "character" | "code">[];
+};
+
 /** How many variants the pragmas allow for a stage, as decimal digits: the numbers can be larger than a number holds. */
 export type VariantStage = {
   stage: string;
@@ -684,7 +706,10 @@ export type VariantPass = {
   observed: number;
   /** Combinations the limit left out. */
   skipped: number;
-  combinations: VariantCombination[];
+  /** `compiled`: what Unity made of it when the user asked; null until then. */
+  combinations: (VariantCombination & { compiled: CompiledStage[] | null })[];
+  /** Whether Unity can be asked to compile a combination: it can not where it makes the passes itself, as of a surface shader. */
+  compilable: boolean;
   /** Of the last build. None when it had no variant of the pass, or its file does not tell the pass from another. */
   built: BuiltStage[];
   /** What Unity's compiler said of the pass. It is no part of what the check did, and none is no word of Unity that the pass compiles. */
@@ -698,6 +723,15 @@ export type UnityVariant = { stage: string; keywords: string[]; combination: num
 export type VariantProblem = { fileId: string; uri: string | null; line: number; character: number; severity: "error" | "warning" | "info"; code: string; message: string };
 
 export type UnityVariantMessage = Omit<VariantProblem, "code"> & { platforms: string[]; variants: UnityVariant[] };
+
+/**
+ * Request: have Unity compile the stages of a checked combination, named by
+ * the `id` of its report and the places in it. Null when the report has what
+ * came of it, which the state of the check tells again, or is no longer the
+ * last one. Waits while Unity is busy, until it is cancelled.
+ */
+export const COMPILE_VARIANT_REQUEST = "unityShader/compileVariant";
+export type CompileVariantParams = { uri: string; report: number; pass: number; combination: number };
 
 /** Request: what the last check of a file found, or null. It starts no check. */
 export const VARIANT_REPORT_REQUEST = "unityShader/variantReport";
@@ -773,9 +807,12 @@ export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" 
 /**
  * Why the Unity editor did not do what it was asked. closed: none is
  * connected, or it quit. missing: it has no such asset. unknown: the package
- * cannot do that. Else what Unity said.
+ * cannot do that. unread: it has not read a file as it is on the disk now.
+ * unsaved: nor can it, as the file has unsaved changes. pass: it counts the
+ * passes of the shader in another way. platform: it cannot compile for the
+ * platform. Else what Unity said.
  */
-export type UnityRefusal = "closed" | "missing" | "unknown" | (string & {});
+export type UnityRefusal = "closed" | "missing" | "unknown" | "unread" | "unsaved" | "pass" | "platform" | (string & {});
 
 /** Request: select a material in the Unity editor that has the project open. Null once it is selected. Waits while Unity is busy, until it is cancelled. */
 export const SELECT_IN_UNITY_REQUEST = "unityShader/selectInUnity";

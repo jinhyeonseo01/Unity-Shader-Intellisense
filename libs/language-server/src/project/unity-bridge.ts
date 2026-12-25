@@ -6,7 +6,8 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { UnityConnection, UnityProject, UnityRefusal } from "../protocol";
+import type { UnityPlatform } from "./unity-platforms";
+import type { CompiledStage, UnityConnection, UnityProject, UnityRefusal } from "../protocol";
 import { isRecord } from "./files";
 import { pathKey } from "./path-key";
 import { isUnityFileId, parseUnityJson, unityGuid, type UnityObject } from "./unity-yaml";
@@ -40,8 +41,11 @@ export type CompileMessages = { messages: CompileMessage[]; sources: { file: str
 /** A material selected in Unity. `shader`: its asset. `keywords`: those it has in memory; `unsaved`: its file has others. */
 export type SelectedMaterial = { guid: string; fileId: string; name: string; path: string; shader: string; keywords: string[]; unsaved: boolean };
 
+/** One stage of a pass of the shader asset, under all the keywords that are on. The places are Unity's. */
+export type UnityVariantRequest = UnityPlatform & { asset: string; subShader: number; pass: number; passName: string; stage: string; keywords: string[] };
 /** What the server can ask of the editor, as in the package's Requests.cs, with the fields of each. */
-export type UnityOperation = { operation: "select"; guid: string; fileId: string } | { operation: "source"; asset: string };
+export type UnityOperation = { operation: "select"; guid: string; fileId: string } | { operation: "source"; asset: string }
+  | { operation: "compile" | "preprocess" } & UnityVariantRequest;
 /** `error`: `closed` when no editor is connected or it quit before the answer, else as `UnityRefusal`. */
 export type UnityAnswer = { content: Record<string, unknown>; error: null } | { content: null; error: UnityRefusal };
 type Asked = { root: string; session: string; answered: (answer: UnityAnswer) => void };
@@ -87,13 +91,32 @@ function editorOf(content: unknown): UnityEditor | null {
 const areStrings = (values: unknown[]): values is string[] => values.every((value) => typeof value === "string");
 const recordsIn = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
 
+const messageList = (value: unknown): CompileMessage[] => recordsIn(value).flatMap(({ shader, file, line, severity, message, variants, platforms }) =>
+  typeof shader === "string" && typeof file === "string" && typeof line === "number" && (severity === "Error" || severity === "Warning")
+    && typeof message === "string" && Array.isArray(variants) && areStrings(variants) && Array.isArray(platforms) && areStrings(platforms)
+    ? [{ shader, file, line, severity, message, variants, platforms }] : []);
+
 function messagesOf(content: Record<string, unknown>): CompileMessages {
   return {
-    messages: recordsIn(content.messages).flatMap(({ shader, file, line, severity, message, variants, platforms }) =>
-      typeof shader === "string" && typeof file === "string" && typeof line === "number" && (severity === "Error" || severity === "Warning")
-        && typeof message === "string" && Array.isArray(variants) && areStrings(variants) && Array.isArray(platforms) && areStrings(platforms)
-        ? [{ shader, file, line, severity, message, variants, platforms }] : []),
+    messages: messageList(content.messages),
     sources: recordsIn(content.sources).flatMap(({ file, sha256 }) => (typeof file === "string" && typeof sha256 === "string" ? [{ file, sha256 }] : [])),
+  };
+}
+
+/** The answer to `compile`. */
+export type CompiledVariant = Pick<CompiledStage, "success" | "size" | "constantBuffers" | "bindings"> & { messages: CompileMessage[] };
+export function compiledVariant(content: Record<string, unknown>): CompiledVariant {
+  const number = (value: unknown) => (typeof value === "number" ? value : 0);
+  return {
+    success: content.success === true, size: number(content.size), messages: messageList(content.messages),
+    constantBuffers: recordsIn(content.constantBuffers).map(({ name, size, constants }) => ({
+      name: String(name), size: number(size),
+      constants: recordsIn(constants).map(({ type, name: constant, offset, count }) => ({ type: String(type), name: String(constant), offset: number(offset), count: number(count) })),
+    })),
+    bindings: recordsIn(content.bindings).map(({ kind, name, slot, sampler, writable }) => {
+      const at = (value: unknown) => (typeof value === "number" && value >= 0 ? value : null);
+      return { kind: String(kind), name: String(name), slot: at(slot), sampler: at(sampler), writable: writable === true };
+    }),
   };
 }
 

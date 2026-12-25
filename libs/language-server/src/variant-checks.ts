@@ -10,8 +10,12 @@ import { fileUri } from "./features/positions";
 import { diagnosticKey, type VariantFinding, type VariantResult } from "./indexing/variant-check";
 import { changedSince, readBuildVariants, stagesOf } from "./project/build-variants";
 import { pathKey } from "./project/path-key";
+import type { ProjectFiles } from "./project/project-files";
 import type { DocumentContext, ProjectAnalyses } from "./project/project-analyses";
-import type { VariantCheck, VariantDiagnosticData, VariantReport } from "./protocol";
+import { assetOfShader } from "./project/graph-shaders";
+import { compiledVariant, type CompiledVariant, type UnityAnswer, type UnityVariantRequest } from "./project/unity-bridge";
+import { unityPlatform } from "./project/unity-platforms";
+import type { CompiledStage, CompileVariantParams, UnityRefusal, VariantCheck, VariantDiagnosticData, VariantReport } from "./protocol";
 import { messagesOfPass, type CompiledMessage } from "./unity-messages";
 
 /** The setting `unityShader.diagnostics.variants`. */
@@ -32,17 +36,23 @@ type Options = {
   delayMs: number;
   /** What Unity's compiler said of a project (`UnityMessages`). */
   unity?(projectRoot: string): readonly CompiledMessage[];
+  /** The open documents that are not as on the disk. */
+  unsaved?(): readonly string[];
 };
 
 type Found = VariantFinding & { uri: string; context: DocumentContext };
 type Result = {
   uri: string; id: number; checkedAt: number; done: boolean; platform: string; context: DocumentContext; result: VariantResult;
   files: ReadonlySet<string>; findings: Found[];
+  /** What Unity made of combinations, by their places. */
+  compiled: Map<string, CompiledStage[]>;
   /** As it was last told. */
   status: VariantCheck;
 };
 /** `uri` is null until the document to check is chosen. `changed`: files that changed since, and whether that was on disk. */
 type Running = { uri: string | null; cancel: AbortController; changed: Map<string, boolean>; done: Promise<void> };
+
+const placeKey = (pass: number, combination: number) => `${pass}.${combination}`;
 
 /** Names a file whatever way its URI is written. A document without a file has only its URI. */
 const fileKey = (uri: string): string => uri.startsWith("file:") ? pathKey(fileURLToPath(uri)) : uri;
@@ -97,14 +107,38 @@ export class VariantChecks {
       uri, id, checkedAt, done, platform, projectRoot: context.project.root, fileId: context.fileId,
       count: { checked, total, passes, totalPasses, limit, materials }, problems: shown,
       build: build && { builtAt: build.builtAt, readable: build.passes !== null, changed: changedSince(build.builtAt, kept.files) },
-      passes: found.checkedPasses.map(({ shader, pass, line, groups, combinations, stages, uncounted, observed, skipped, buildName, ...named }) => ({
+      passes: found.checkedPasses.map(({ shader, pass, line, groups, combinations, stages, uncounted, observed, skipped, buildName, ...named }, passAt) => ({
         shader, pass, uri: uriOf(shader), line: line === null ? null : line - 1, stages, uncounted, observed, skipped,
         groups: groups.map(({ directive, options, fileId, line: declared }) => ({ directive, options, fileId, uri: uriOf(fileId), line: declared - 1 })),
-        combinations: combinations.map((item) => ({ ...item, problems: item.problems.map((at) => shown.indexOf(problems[at]!)).filter((at) => at >= 0) })),
+        combinations: combinations.map((item, at) => ({
+          ...item, problems: item.problems.map((at) => shown.indexOf(problems[at]!)).filter((at) => at >= 0), compiled: kept.compiled.get(placeKey(passAt, at)) ?? null,
+        })),
+        compilable: named.id !== null && stages.length > 0 && !uncounted.includes("surface"),
         built: build && buildName ? stagesOf(build, buildName) : [],
         unity: messagesOfPass({ shader, groups, combinations, ...named }, told),
       })),
     };
+  }
+
+  /** Has Unity compile the stages of a checked combination, which the report tells of as long as it holds. */
+  async compile({ uri, report, pass, combination }: CompileVariantParams, ask: (projectRoot: string, stage: UnityVariantRequest) => Promise<UnityAnswer>): Promise<UnityRefusal | null> {
+    const kept = this.results.get(uri);
+    const { id, shader, name, stages, combinations } = kept?.id === report ? kept.result.checkedPasses[pass] ?? {} : {} as Partial<VariantResult["checkedPasses"][number]>;
+    const chosen = combinations?.[combination];
+    if (!kept || !id || !chosen) return null;
+    const platform = unityPlatform(kept.platform);
+    if (!platform) return "platform";
+    if (this.options.unsaved?.().some((open) => kept.files.has(fileKey(open)))) return "unsaved";
+    const { files, project } = kept.context;
+    const answers = await Promise.all(stages!.map(({ stage }) =>
+      ask(project.root, { asset: assetOfShader(shader!), ...id, passName: name ?? "", stage, keywords: chosen.keywords, ...platform })));
+    const refused = answers.find(({ error }) => error !== null);
+    if (refused) return refused.error;
+    // What Unity compiled is not what a later result is about.
+    if (this.results.get(uri) !== kept) return null;
+    kept.compiled.set(placeKey(pass, combination), compiledStages(stages!.map(({ stage }, at) => ({ stage, ...compiledVariant(answers[at].content!) })), files));
+    if (this.running?.uri !== uri) this.sink.status(kept.status);
+    return null;
   }
 
   /** The text of an open document changed. */
@@ -295,11 +329,26 @@ export class VariantChecks {
         (item.shader === context.fileId || (item.shader === own?.shader && item.pass === own.pass));
       const status: VariantCheck = { uri, state: samples ? "done" : "checking", platform, count: { checked, total, passes, totalPasses, limit, materials },
         problems: findings.filter((item) => item.found.severity !== "info" && !inView(item)).length, report: id };
-      this.keep(uri, { uri, id, checkedAt: Date.now(), done: samples, platform, context, result: report, files, findings, status });
+      this.keep(uri, { uri, id, checkedAt: Date.now(), done: samples, platform, context, result: report, files, findings, compiled: new Map(), status });
       this.sink.status(status);
     }
     for (const line of reportLines(context.fileId, platform, last!, performance.now() - from)) this.sink.log(line);
   }
+}
+
+/** The compilers of some platforms take all stages with the first one, and give nothing for the others. */
+function compiledStages(made: (CompiledVariant & { stage: string })[], files: ProjectFiles): CompiledStage[] {
+  const results: CompiledStage[] = [];
+  for (const { stage, messages, ...result } of made) {
+    if (results.length && result.success && result.size === 0) {
+      results[0].stages.push(stage);
+      continue;
+    }
+    results.push({ stages: [stage], ...result, messages: messages.flatMap(({ file, line, severity, message }) =>
+      // As for the diagnostics: a warning about a file that Unity keeps is none its user can act on.
+      files.readOnly(file) && severity !== "Error" ? [] : [{ fileId: file, uri: fileUri(files, file), line: Math.max(0, line - 1), severity: severity === "Error" ? "error" : "warning", message }]) });
+  }
+  return results;
 }
 
 const LIMITS = { time: "the time limit", analyses: "the limit of analyses", memory: "the memory limit" };

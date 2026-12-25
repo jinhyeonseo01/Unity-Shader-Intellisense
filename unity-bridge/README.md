@@ -11,6 +11,8 @@ An optional, editor-only package for the VS Code extension [Shader IntelliSense 
 - The code of a Shader Graph is read as any other shader in VS Code, and an HLSL file of a Custom Function node is analyzed in the graph that uses it.
 - Unity's built-in shaders and those of Shader Graph are completed and known by name in `Shader.Find`, `Fallback` and `UsePass`.
 - Errors of Unity's shader compiler are listed in VS Code's Problems.
+- **Compile in Unity** in the extension's variant report compiles a combination of keywords that nothing has drawn yet, and shows its errors, constant buffers and bindings.
+- **Compare Preprocessed Output with Unity** shows the code of a pass as the extension and as Unity preprocess it.
 - **Preferences > Shader IntelliSense** turns opening or sending off, chooses another VS Code, copies a diagnostics report, and opens this project on GitHub or the extension's page in the Marketplace.
 
 What goes between Unity and VS Code are files in the project's `Library/ShaderIntelliSense` folder. They are deleted when Unity quits.

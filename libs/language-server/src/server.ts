@@ -29,6 +29,8 @@ import {
   CHECK_VARIANTS_NOTIFICATION,
   CLEAR_ANALYSES_REQUEST,
   CLOSED_PROJECT_REQUEST,
+  COMPARE_PREPROCESSED_REQUEST,
+  COMPILE_VARIANT_REQUEST,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
@@ -69,6 +71,7 @@ import {
   VARIANT_REPORT_REQUEST,
   type ClosedProject,
   type ClosedProjectParams,
+  type CompileVariantParams,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -85,6 +88,7 @@ import {
   type IncludeTraceParams,
   type IndexStatus,
   type KeywordCatalog,
+  type PreprocessedComparison,
   type PreprocessedOutput,
   type PreprocessedParams,
   type PreviewNotification,
@@ -132,6 +136,7 @@ import { skippedBranchAt, skippedBranches } from "./features/keywords";
 import { declaration, definition } from "./features/navigation";
 import { includeGraph, includeTrace } from "./features/include-graph";
 import { preprocessedOutput } from "./features/preprocessed";
+import { preprocessedComparison } from "./features/preprocessed-comparison";
 import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
@@ -234,6 +239,7 @@ const variantChecks = new VariantChecks(currentAnalyses, {
 }, {
   delayMs: VARIANT_DELAY_MS,
   unity: (projectRoot) => unityMessages.compiled(projectRoot),
+  unsaved: unsavedFiles,
   setting: async (uri) => variantSetting(capabilities.workspace?.configuration
     ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.variants" }) : undefined),
 });
@@ -580,6 +586,11 @@ function sameAsDisk(document: TextDocument): boolean {
   }
 }
 
+/** The open shader files Unity would not compile as they are shown. */
+function unsavedFiles(): string[] {
+  return documents.all().filter((document) => document.uri.startsWith("file:") && isSourceFile(document.uri) && !sameAsDisk(document)).map(({ uri }) => uri);
+}
+
 const justOpened = new Set<string>();
 documents.onDidOpen(({ document }) => {
   justOpened.add(document.uri);
@@ -728,6 +739,8 @@ connection.onRequest(SELECT_IN_UNITY_REQUEST, async ({ projectRoot, guid, fileId
 connection.onRequest(GRAPH_SHADER_REQUEST, async ({ uri }: GraphShaderParams): Promise<string | null> => (await currentAnalyses()).graphDocument(uri));
 connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
   variantChecks.report(uri, await unresolvedSetting(uri)));
+connection.onRequest(COMPILE_VARIANT_REQUEST, (params: CompileVariantParams, token): Promise<UnityRefusal | null> =>
+  variantChecks.compile(params, (projectRoot, stage) => askUnity(token, projectRoot, { operation: "compile", ...stage })));
 
 connection.onNotification(ENTERED_NOTIFICATION, ({ uri, from }: EnteredParams) => {
   currentAnalyses().then((built) => built.enter(uri, from)).catch((error: unknown) => connection.console.error(String(error)));
@@ -747,6 +760,10 @@ connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Pro
   whereAnalyzed<ShaderContext | null>(uri, token, (context, current) => shaderContext(context, line, current), null));
 connection.onRequest(PREPROCESSED_REQUEST, ({ uri, line }: PreprocessedParams, token): Promise<PreprocessedOutput | null> =>
   whereAnalyzed<PreprocessedOutput | null>(uri, token, (context, current) => preprocessedOutput(context, line, current), null));
+connection.onRequest(COMPARE_PREPROCESSED_REQUEST, ({ uri, line }: PreprocessedParams, token): Promise<PreprocessedComparison | null> =>
+  whereAnalyzed<PreprocessedComparison | null>(uri, token, (context, current) => preprocessedComparison(context, line, {
+    unsaved: unsavedFiles(), ask: (projectRoot, stage) => askUnity(token, projectRoot, { operation: "preprocess", ...stage }),
+  }, current), null));
 connection.onRequest(INCLUDE_GRAPH_REQUEST, ({ projectRoot }: IncludeGraphParams, token): Promise<IncludeGraph | null> =>
   answerSearch(token, (built, signal) => includeGraph(built, projectRoot, signal)));
 connection.onRequest(INCLUDE_TRACE_REQUEST, (params: IncludeTraceParams, token): Promise<IncludeTrace | null> =>

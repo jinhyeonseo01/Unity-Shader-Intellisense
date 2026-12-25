@@ -42,6 +42,7 @@
   "unityShader.showVariantReport.title": "Variantenbericht anzeigen",
   "unityShader.openPreprocessed.title": "Präprozessorausgabe öffnen",
   "unityShader.goToPreprocessedLine.title": "Zu dieser Zeile in der Präprozessorausgabe",
+  "unityShader.comparePreprocessed.title": "Präprozessorausgabe mit Unity vergleichen",
   "unityShader.pickUnityVersion.title": "Unity-Version für den Shader-Ordner wählen",
   "unityShader.retryIndex.title": "Indizierung erneut versuchen",
   "unityShader.connectUnity.title": "Unity verbinden",

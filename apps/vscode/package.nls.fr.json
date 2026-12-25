@@ -42,6 +42,7 @@
   "unityShader.showVariantReport.title": "Afficher le rapport des variantes",
   "unityShader.openPreprocessed.title": "Ouvrir la sortie du préprocesseur",
   "unityShader.goToPreprocessedLine.title": "Aller à cette ligne dans la sortie du préprocesseur",
+  "unityShader.comparePreprocessed.title": "Comparer la sortie du préprocesseur avec Unity",
   "unityShader.pickUnityVersion.title": "Choisir la version d'Unity du dossier de shaders",
   "unityShader.retryIndex.title": "Relancer l'indexation",
   "unityShader.connectUnity.title": "Connecter Unity",

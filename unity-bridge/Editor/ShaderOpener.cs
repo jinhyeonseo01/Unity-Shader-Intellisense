@@ -50,9 +50,9 @@ namespace Clerin.ShaderIntelliSense
             return IsShaderSource(asset) || IsShaderGraph(asset) ? asset : null;
         }
 
-        static bool IsShaderGraph(string asset) => asset != null && asset.EndsWith(".shadergraph", StringComparison.OrdinalIgnoreCase);
+        public static bool IsShaderGraph(string asset) => asset != null && asset.EndsWith(".shadergraph", StringComparison.OrdinalIgnoreCase);
 
-        static bool IsShaderSource(string asset) =>
+        public static bool IsShaderSource(string asset) =>
             !string.IsNullOrEmpty(asset) && SourceExtensions.Contains(Path.GetExtension(asset).ToLowerInvariant());
 
         static bool Open(string asset, int line, int column)

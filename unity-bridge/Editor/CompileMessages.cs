@@ -30,7 +30,7 @@ namespace Clerin.ShaderIntelliSense
         }
 
         [Serializable]
-        class Message
+        public class Message
         {
             /// <summary>The asset of the shader that was compiled, and the asset the message is about.</summary>
             public string shader, file;
@@ -48,7 +48,7 @@ namespace Clerin.ShaderIntelliSense
             public string file, sha256;
         }
 
-        int reports;
+        static int reports;
         /// <summary>By shader asset. A shader that was unloaded keeps its messages until it is imported again.</summary>
         static readonly Dictionary<string, Message[]> Known = new();
         static readonly List<Object> Reported = new();
@@ -61,6 +61,9 @@ namespace Clerin.ShaderIntelliSense
                 if (text.StartsWith("Shader error in", StringComparison.Ordinal) || text.StartsWith("Shader warning in", StringComparison.Ordinal)) reports++;
             };
         }
+
+        /// <summary>A variant was compiled without being drawn, which Unity tells nobody of.</summary>
+        public static void Compiled() => reports++;
 
         class Imports : AssetPostprocessor
         {
@@ -129,8 +132,12 @@ namespace Clerin.ShaderIntelliSense
                 RayTracingShader rays => ShaderUtil.GetRayTracingShaderMessages(rays),
                 _ => Array.Empty<ShaderMessage>(),
             };
-            // One mistake comes again with every variant, stage and platform.
-            Known[asset] = messages.GroupBy(message => (file: CompiledFiles.AssetOf(message, asset), message.line, message.severity, message.message)).Select(same => new Message
+            Known[asset] = Grouped(messages, asset);
+        }
+
+        /// <summary>One mistake comes again with every variant, stage and platform.</summary>
+        public static Message[] Grouped(IEnumerable<ShaderMessage> messages, string asset) =>
+            messages.GroupBy(message => (file: CompiledFiles.AssetOf(message, asset), message.line, message.severity, message.message)).Select(same => new Message
             {
                 shader = asset,
                 file = same.Key.file,
@@ -140,6 +147,5 @@ namespace Clerin.ShaderIntelliSense
                 variants = same.Select(message => message.messageDetails.Split('\n')[0]).Where(details => details != "").Distinct().Take(VariantLimit).ToArray(),
                 platforms = same.Select(message => message.platform.ToString()).Where(platform => !int.TryParse(platform, out _)).Distinct().ToArray(),
             }).ToArray();
-        }
     }
 }

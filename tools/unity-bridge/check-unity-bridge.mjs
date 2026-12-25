@@ -12,6 +12,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { graphUri } from "../../libs/language-server/src/project/graph-shaders.ts";
 import { ProjectAnalyses } from "../../libs/language-server/src/project/project-analyses.ts";
+import { unityPlatform } from "../../libs/language-server/src/project/unity-platforms.ts";
 import { readShaderGraph } from "../../libs/language-server/src/project/shader-graph.ts";
 import { readUnityProject } from "../../libs/language-server/src/project/unity-project.ts";
 import { BRIDGE_PACKAGE, UnityBridge } from "../../libs/language-server/src/project/unity-bridge.ts";
@@ -63,6 +64,7 @@ try {
   await checkRequests();
   await checkShaderNames();
   await checkGraphSource();
+  await checkCompiling();
   await checkEnvironment();
   await checkSession();
 } finally {
@@ -293,6 +295,58 @@ async function checkGraphSource() {
   check("the extension is told of the graph", await until(() => lastOpened === "Assets/Decal.shadergraph"), true);
   await session.step("SetVsCode", "");
   for (const made of [file, `${file}.meta`]) fs.rmSync(made);
+  await session.step("Refresh");
+}
+
+async function checkCompiling() {
+  const header = path.join(shaders, "Tint.hlsl");
+  fs.writeFileSync(header, "float4 Tint() { return 1; }\n");
+  fs.writeFileSync(path.join(shaders, "Compiled.shader"), `Shader "Compiled" { SubShader { Pass { Name "Main"
+HLSLPROGRAM
+#pragma vertex vert
+#pragma fragment frag
+#pragma multi_compile_local _ BROKEN
+#include "Tint.hlsl"
+cbuffer Own { float2 _Size; float4 _Colors[2]; };
+Texture2D _Tex; SamplerState sampler_Tex;
+float4 vert(float4 p : POSITION) : SV_Position { return p; }
+float4 frag() : SV_Target {
+#ifdef BROKEN
+  return missingName;
+#endif
+  return Tint() * _Colors[1] * _Size.x * _Tex.Sample(sampler_Tex, 0);
+}
+ENDHLSL
+} } }\n`);
+  await session.step("Refresh");
+  const asset = "Assets/셰이더 폴더/Compiled.shader";
+  const ask = (operation, platform, more = {}) => bridge.ask(project, {
+    operation, asset, subShader: 0, pass: 0, passName: "Main", stage: "fragment", keywords: [], ...unityPlatform(platform), ...more,
+  }, new AbortController().signal);
+
+  const { content: made } = await ask("compile", "d3d11");
+  check("a variant nothing draws is compiled", [made.success, made.size > 0, made.messages], [true, true, []]);
+  check("its constants have their places", made.constantBuffers.map(({ name, constants }) => [name, constants.map(({ type, name, offset, count }) => [type, name, offset, count])]),
+    [["Own", [["float2", "_Size", 0, 0], ["float4", "_Colors", 16, 2]]]]);
+  check("so have its textures", made.bindings.filter(({ kind }) => kind === "Texture").map(({ name, slot, sampler }) => [name, slot, sampler]), [["_Tex", 0, 0]]);
+  const { content: broken } = await ask("compile", "d3d11", { keywords: ["BROKEN"] });
+  const undeclared = ({ file, line, message }) => file === asset && line === 12 && /missingName/.test(message);
+  check("its errors come with it", [broken.success, broken.messages.some(undeclared)], [false, true]);
+  check("and are told as those Unity finds itself", await until(() => bridge.compileMessages(project)?.messages.some(undeclared)), true);
+  check("Vulkan compiles all stages with the first", [(await ask("compile", "vulkan-windows", { stage: "vertex", keywords: ["BROKEN"] })).content.success,
+    (await ask("compile", "vulkan-windows", { keywords: ["BROKEN"] })).content.success], [false, true]);
+  check("what Unity cannot compile is told", [(await ask("compile", "d3d11", { asset: "Assets/Gone.shader" })).error, (await ask("compile", "d3d11", { passName: "Else" })).error,
+    (await ask("compile", "d3d11", { target: "NoTarget" })).error], ["missing", "pass", "platform"]);
+
+  const { content: { text } } = await ask("preprocess", "d3d11", { keywords: ["BROKEN"] });
+  check("the preprocessor gives the code of the variant", [/return missingName/.test(text), /#(?:if|include)/.test(text)], [true, false]);
+
+  // The bridge must not say that a text compiles which Unity has not read.
+  fs.writeFileSync(header, "float4 Tint() { return alsoMissing; }\n");
+  check("a changed include is not compiled as it was", (await ask("compile", "d3d11")).error, "unread");
+  await session.step("Refresh");
+  check("it is compiled once Unity has read it", (await ask("compile", "d3d11")).content.messages.some(({ message }) => /alsoMissing/.test(message)), true);
+  for (const name of ["Tint.hlsl", "Compiled.shader"]) for (const made of [name, `${name}.meta`]) fs.rmSync(path.join(shaders, made));
   await session.step("Refresh");
 }
 

@@ -402,6 +402,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.comparePreprocessed",
+        "title": "%unityShader.comparePreprocessed.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.showVariantReport",
         "title": "%unityShader.showVariantReport.title%",
         "category": "%unityShader.category%"
@@ -607,6 +612,10 @@
         {
           "command": "unityShader.goToPreprocessedLine",
           "when": "resourceScheme == file && (editorLangId == hlsl || editorLangId == shaderlab)"
+        },
+        {
+          "command": "unityShader.comparePreprocessed",
+          "when": "resourceScheme =~ /^(file|unity-shader-graph)$/ && (editorLangId == hlsl || editorLangId == shaderlab)"
         },
         {
           "command": "unityShader.showVariantReport",
