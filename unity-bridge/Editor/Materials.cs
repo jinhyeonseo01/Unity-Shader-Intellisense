@@ -17,7 +17,7 @@ namespace Clerin.ShaderIntelliSense
         }
 
         /// <summary>A file can hold several.</summary>
-        static Material Find(string guid, string fileId) => AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath(guid)).OfType<Material>()
+        public static Material Find(string guid, string fileId) => AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath(guid)).OfType<Material>()
             .FirstOrDefault(material => AssetDatabase.TryGetGUIDAndLocalFileIdentifier(material, out _, out long id) && id.ToString() == fileId);
     }
 }

@@ -3,6 +3,7 @@
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 public static class BridgeSteps
 {
@@ -157,6 +158,24 @@ public static class BridgeSteps
         var watch = System.Diagnostics.Stopwatch.StartNew();
         for (var i = 0; i < Times; i++) send.Invoke(null, argument);
         return ((int)(watch.Elapsed.TotalMilliseconds * 1000 / Times)).ToString();
+    }
+
+    static EditorWindow Window() => Resources.FindObjectsOfTypeAll<EditorWindow>().Single(window => window.GetType().Name == "ShaderWindow");
+
+    public static string OpenWindow() => EditorApplication.ExecuteMenuItem("Window/Shader IntelliSense").ToString();
+    public static string CloseWindow() { Window().Close(); return ""; }
+
+    /// <summary>Every text of the window, one on each line.</summary>
+    public static string WindowText() => string.Join("\n", Window().rootVisualElement.Query<TextElement>().ToList().Select(element => element.text).Where(text => !string.IsNullOrEmpty(text)));
+
+    /// <summary>Presses the button of the window that has a text in it.</summary>
+    public static string PressInWindow(string text)
+    {
+        var button = Window().rootVisualElement.Query<Button>().ToList().First(button => button.Query<TextElement>().ToList().Any(element => element.text.Contains(text)));
+        using var press = NavigationSubmitEvent.GetPooled();
+        press.target = button;
+        button.SendEvent(press);
+        return "";
     }
 
     public static string DiagnosticsReport() => (string)TypeCache.GetMethodsWithAttribute<SettingsProviderAttribute>()

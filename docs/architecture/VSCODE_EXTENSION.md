@@ -771,6 +771,15 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - `pass`: 그 번호의 Pass 이름이 파일과 다르다.
 - `platform`: 에디터에 그 플랫폼의 모듈이 없다. 플랫폼 이름은 서버의 `unity-platforms.ts`가 Unity의 이름으로 바꾼다.
 
-### 6.8 시험
+### 6.8 Unity 안의 창과 단추 (`ShaderWindow.cs`, `MaterialCheck.cs`)
+
+- `Window > Shader IntelliSense`는 Unity에서 머티리얼을 만지는 사람이 볼 것만 보인다. 위에서부터 상태를 보내는지와 설정 단추, 선택한 머티리얼(미리보기, 셰이더, 켜진 키워드), 컴파일러의 메시지, 맨 아래 줄에 환경(품질 레벨, 파이프라인, 그래픽 API, 색 공간)이다. 글은 영어만 쓴다. 모양은 `ShaderWindow.uss`에 있고, 색은 두 테마에 맞도록 Unity의 스타일 변수를 쓴다.
+- 창이 보이는 것은 §6.3의 파일로 이미 보내는 내용이다(`StateFile.Latest`). 창이 따로 모으지 않는다. 그래서 보내기를 끄면 머티리얼과 메시지 대신 그렇게 알린다.
+- 파일의 내용을 새로 읽은 횟수(`StateFile.Reads`)가 바뀔 때만 다시 그린다. 이 비교는 창의 일정(`schedule`)이 하므로, 창을 닫거나 다른 탭 뒤로 보내면 돌지 않는다.
+- 메시지는 고른 셰이더의 것, 오류, 나머지 차례이고 100개까지다. 오류, 경고, 고른 셰이더로 거를 수 있다. 누르면 VS Code의 그 줄을 연다. Unity가 관리하는 패키지 파일의 경고는 사용자가 고칠 수 없어 보이지 않는다(§3.4와 같은 기준, `CompiledFiles.IsEditable`). 그런 파일의 오류는 그것을 쓰는 셰이더 때문일 수 있어 보인다.
+- `Compile Test`는 지금 쓰는 SubShader의 Pass마다 버텍스와 프래그먼트 스테이지를 머티리얼의 키워드와 지금 켜진 전역 키워드로, 에디터의 그래픽 API용으로 컴파일한다. §6.7의 `compile`과 같은 함수(`CompiledVariant.Compile`)를 스테이지 하나씩 부르므로 그 사이에 에디터가 움직인다. 진행과 Pass마다의 결과를 보인다. 머티리얼, 품질 레벨, 에셋이 바뀌면 결과를 버린다. 변형 보고서가 없는 읽기 전용 셰이더와 그래프도 여기서 컴파일할 수 있다.
+- 머티리얼, 셰이더 파일(§6.1의 확장자), Shader Graph의 인스펙터 머리 오른쪽에 작은 `Open in VS Code` 단추가 있다(`Editor.finishedDefaultHeaderGUI`). Unity의 단추는 그래프를 Shader Graph로 열고, `.hlsl` 같은 include 파일에는 없다. 우클릭 메뉴와 같은 일을 한다. 내장 셰이더처럼 파일이 없으면 나오지 않는다.
+
+### 6.9 시험
 
 `pnpm check:unity-bridge --unity <Unity.exe>`가 임시 프로젝트에 패키지를 설치하고 Unity를 띄워 확인한다. 시험 코드는 파일로 요청을 받는 `tools/unity-bridge/BridgeDriver.cs`로 에디터 안에서 돌고, VS Code 대신 받은 인자를 적는 대역을 쓴다. 상태는 서버의 `UnityBridge`로 읽어 재컴파일, 강제 종료와 재시작, 패키지 제거와 재설치까지 확인한다. Unity가 있어야 하므로 `pnpm verify`에는 들지 않는다. `--project <폴더>`를 주면 프로젝트를 남겨 다시 쓴다.

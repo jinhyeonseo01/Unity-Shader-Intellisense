@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
+using UnityEditor.PackageManager;
 using UnityEditor.Rendering;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
@@ -49,6 +50,10 @@ namespace Clerin.ShaderIntelliSense
         }
 
         public static bool IsAsset(string path) => path.StartsWith("Assets/", StringComparison.Ordinal) || path.StartsWith("Packages/", StringComparison.Ordinal);
+
+        /// <summary>Whether the user can change it: not so in a package that Unity manages.</summary>
+        public static bool IsEditable(string asset) =>
+            !asset.StartsWith("Packages/", StringComparison.Ordinal) || PackageInfo.FindForAssetPath(asset)?.source is PackageSource.Embedded or PackageSource.Local;
 
         /// <summary>The asset, or the name of a file that is none or cannot be told.</summary>
         public static string AssetOf(ShaderMessage message, string shader)

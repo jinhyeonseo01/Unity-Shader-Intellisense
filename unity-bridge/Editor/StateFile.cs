@@ -25,7 +25,13 @@ namespace Clerin.ShaderIntelliSense
         }
 
         /// <summary>Differs after each import, which can change, add or remove any asset.</summary>
-        protected static int ImportCount { get; private set; }
+        public static int ImportCount { get; private set; }
+
+        /// <summary>Differs after each time one of the files was read anew.</summary>
+        public static int Reads { get; private set; }
+
+        /// <summary>What was read last; null before that, and when it cannot be read.</summary>
+        protected Content Latest { get; private set; }
 
         class Imports : AssetPostprocessor
         {
@@ -52,10 +58,11 @@ namespace Clerin.ShaderIntelliSense
             if (!pending) return false;
             // Read before: a content that cannot be read is not tried again until something changes.
             pending = false;
-            Content content;
+            Latest = null;
+            Reads++;
             try
             {
-                content = Read();
+                Latest = Read();
             }
             catch
             {
@@ -63,7 +70,7 @@ namespace Clerin.ShaderIntelliSense
                 Remove();
                 throw;
             }
-            var text = BridgeFolder.Text(content, session);
+            var text = BridgeFolder.Text(Latest, session);
             // After scripts were compiled the file is there already.
             if (text == (written ??= File.Exists(path) ? File.ReadAllText(path) : "")) return false;
             try

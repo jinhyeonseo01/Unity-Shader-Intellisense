@@ -6,11 +6,12 @@ namespace Clerin.ShaderIntelliSense
     /// <summary>Preferences > Shader IntelliSense.</summary>
     internal static class BridgeSettingsPage
     {
+        public const string Path = "Preferences/Shader IntelliSense";
         const string Repository = "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense";
         const string Extension = "https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity";
 
         [SettingsProvider]
-        static SettingsProvider Create() => new SettingsProvider("Preferences/Shader IntelliSense", SettingsScope.User)
+        static SettingsProvider Create() => new SettingsProvider(Path, SettingsScope.User)
         {
             guiHandler = _ => Draw(),
             keywords = new[] { "shader", "VS Code", "HLSL", "GitHub" },

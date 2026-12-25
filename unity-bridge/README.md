@@ -4,7 +4,8 @@ An optional, editor-only package for the VS Code extension [Shader IntelliSense 
 
 - Double-click a shader in Unity to open it in VS Code. Scripts still open in Unity's External Script Editor.
 - The first shader you open this way also shows the extension's sidebar, and its dashboard in a tab behind the shader. That happens once per project.
-- **Assets > Open Shader in VS Code** opens the selected shader or Shader Graph, or the one of the selected material. Of a graph it shows the code Unity makes of it.
+- **Assets > Open Shader in VS Code** opens the selected shader or Shader Graph, or the one of the selected material. Of a graph it shows the code Unity makes of it. **Open in VS Code** in the inspector of each of them does the same.
+- **Window > Shader IntelliSense** shows the selected material's shader and keywords, the environment, and the messages of the shader compiler, each of which opens at its line in VS Code. Warnings in Unity's own packages are left out. **Compile Test** tries whether the passes the material is drawn with compile, and shows which of them fail.
 - The extension follows the quality level, the graphics API and the URP settings as they are in Unity, also before you save them.
 - A shader can follow the material selected in Unity, with the keywords it has now. Turn it on in the extension's sidebar.
 - **Select in Unity** in the sidebar's material list selects the material in the editor.

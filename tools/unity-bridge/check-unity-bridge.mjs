@@ -65,6 +65,7 @@ try {
   await checkShaderNames();
   await checkGraphSource();
   await checkCompiling();
+  await checkWindow();
   await checkEnvironment();
   await checkSession();
 } finally {
@@ -348,6 +349,47 @@ ENDHLSL
   check("it is compiled once Unity has read it", (await ask("compile", "d3d11")).content.messages.some(({ message }) => /alsoMissing/.test(message)), true);
   for (const name of ["Tint.hlsl", "Compiled.shader"]) for (const made of [name, `${name}.meta`]) fs.rmSync(path.join(shaders, made));
   await session.step("Refresh");
+}
+
+async function checkWindow() {
+  const material = "Assets/셰이더 폴더/Window.mat";
+  fs.writeFileSync(path.join(shaders, "Window.shader"), `Shader "In the window" { SubShader { Pass { Name "Main"
+HLSLPROGRAM
+#pragma vertex vert
+#pragma fragment frag
+#pragma multi_compile_local _ BROKEN
+float4 vert(float4 p : POSITION) : SV_Position { return p; }
+#ifdef BROKEN
+float4 frag() : SV_Target { return missingHere; }
+#else
+float4 frag() : SV_Target { return 1; }
+#endif
+ENDHLSL
+} } }\n`);
+  await session.step("Refresh");
+  await session.step("SetVsCode", editor);
+  await session.step("CreateMaterial", `${material}|In the window`);
+  check("the window opens from the menu", await session.step("OpenWindow"), "True");
+  const shows = (text) => until(async () => (await session.step("WindowText")).includes(text));
+  await session.step("Select", material);
+  check("the window follows the selected material", [await shows("In the window"), await shows("No keywords are on")], [true, true]);
+  await session.step("SetKeyword", `${material}|BROKEN|on`);
+  check("the window shows a keyword that is not saved", [await shows("BROKEN"), await shows("Not saved")], [true, true]);
+  await session.step("PressInWindow", "Compile Test");
+  check("the window compiles the material's passes", await shows("1 of 1 passes failed"), true);
+  check("the window lists the error", await shows("missingHere"), true);
+  fs.rmSync(started, { force: true });
+  await session.step("PressInWindow", "missingHere");
+  check("an error of the window opens its line", await until(() => fs.existsSync(started)) && JSON.parse(fs.readFileSync(started, "utf8")).at(-1), `${path.join(shaders, "Window.shader")}:8:1`);
+  await session.step("SetKeyword", `${material}|BROKEN|off`);
+  check("a result does not outlive the keywords it is of", await until(async () => !(await session.step("WindowText")).includes("1 of 1 passes failed")), true);
+  await session.step("PressInWindow", "Compile Test");
+  check("the window tells that nothing is wrong", await shows("1 pass compiled for"), true);
+  const ofUnity = bridge.compileMessages(project).messages.filter(({ file, severity }) => severity === "Warning" && file.startsWith("Packages/com.unity."));
+  const listed = await session.step("WindowText");
+  check("the window leaves out the warnings in Unity's packages", [ofUnity.length > 0, ofUnity.some(({ message }) => listed.includes(message))], [true, false]);
+  await session.step("CloseWindow");
+  await session.step("SetVsCode", "");
 }
 
 async function checkEnvironment() {
