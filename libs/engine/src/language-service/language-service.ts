@@ -24,7 +24,6 @@ import { signatureHelp, type SignatureHelp } from "../services/signature-help";
 import { builtinHover } from "../services/builtin-hover";
 import { propertySiteAt, propertySites, propertyTitle, type PropertySite } from "../shaderlab/material-properties";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
-import { SHADERLAB_HELP } from "../shaderlab/shaderlab-tables";
 import { message } from "../text/message";
 import { SourceFile, type Position } from "../text/source-file";
 import { PackageUnits, autoHostAmong, isWholeFileProgram, lineOwner, shaderViewPass, type AnalysisHost, type HostPassChoice, type PackageContext, type ViewPassChoice } from "../unit/package-units";
@@ -56,6 +55,7 @@ import { preprocessedText, type Preprocessed } from "./preprocessed";
 import { similarNames } from "./similar-names";
 import { addUnusedLocals } from "./unused-locals";
 import { endifHints, macroTypeHints, type InlayHint } from "./inlay-hints";
+import { directiveHover, hlslWordHover, shaderLabHover } from "./language-hover";
 import { macroExpansion } from "./macro-expansion";
 import { skippedNames } from "./skipped-names";
 import { hlslFolds, regionFolds, type Fold } from "./source-structure";
@@ -345,16 +345,13 @@ export class LanguageService {
   }
 
   async hover(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {
+    const file = await this.analyzer.sourceFile(fileId);
+    if (!file || !current()) return null;
+    const directive = directiveHover(file, file.offsetOf(at));
+    if (directive) return directive;
     if (isShaderFile(fileId)) {
-      const file = await this.analyzer.sourceFile(fileId);
-      if (!file || !current()) return null;
       const offset = file.offsetOf(at);
       const doc = parseShaderLab(file);
-      const token = doc.tokens.find((entry) => entry.start <= offset && offset < entry.end);
-      const name = token && doc.keywords.get(token.start);
-      const help = name && SHADERLAB_HELP[name];
-      if (name && help) return { title: name, titleTypes: [], kind: "shaderlab", type: null,
-        doc: help[0], manualPage: help[1], location: null };
       const site = propertySiteAt(doc, offset);
       const entry = site && doc.properties.find((property) => property.name === site.name);
       if (site) {
@@ -366,10 +363,13 @@ export class LanguageService {
         const [location = null] = site.declaration ? unit ? this.positions(unit, [unit.nameLocation(symbol!.declToken)]) : [] : this.propertyEntry(file, site.name);
         return { title: propertyTitle(file, entry), titleTypes: [], kind: "property", type: null, location, ...(linked ? { linked } : {}) };
       }
+      const word = shaderLabHover(doc, offset);
+      if (word) return word;
     }
     const { unit, condition, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
-    if (!unit || offset === null || !current()) return null;
+    if (!current()) return null;
+    if (!unit || offset === null) return hlslWordHover(file, file.offsetOf(at));
     const h = unit.hover(fileId, offset);
     const builtin = !h || h.kind === "expression" ? builtinHover(unit, fileId, offset) : null;
     if (builtin) return { ...builtin, ...(keywords?.length ? { activationKeywords: keywords } : {}) };
@@ -382,6 +382,8 @@ export class LanguageService {
       ...(expansion ? { expansion } : {}),
       ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}),
       ...(keywords?.length ? { activationKeywords: keywords } : {}) };
+    const word = hlslWordHover(file, offset);
+    if (word) return word;
     const definitions = await this.skippedDefinitions(unit, fileId, offset, current);
     if (definitions.length) return { title: definitionExcerpt(definitions), titleTypes: [], kind: "macro", type: null, location: this.definedAt(definitions[0]) };
     return condition ? { title: condition, titleTypes: [], kind: "condition", location: null, type: null } : null;

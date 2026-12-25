@@ -16,14 +16,14 @@ import { builtInIncludesFolder } from "./unity-editor";
  * The shader sources Unity compiles and includes, the files the server
  * analyzes. Effect files (`.fx`) have only editor grammar support.
  */
-export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc", "urtshader", "raytrace"];
+export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "hlslinc", "cginc", "urtshader", "raytrace"];
 
 /** Whether a path or URI names a shader source (`SOURCE_EXTENSIONS`). */
 export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());
 export const isUnityAssetInput = (uriOrPath: string) => /\.(?:cs|mat|shader(?:sub)?graph|(?:mat|shader|shader(?:sub)?graph|hlsl|cginc)\.meta)$/i.test(uriOrPath);
 export const isProjectIndexFile = (uriOrPath: string) => isSourceFile(uriOrPath) || isUnityAssetInput(uriOrPath);
 
-export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.test(fileId);
+export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(fileId);
 export const normalizedSource = (text: string | null) => text?.replace(/\r\n?/g, "\n") ?? null;
 
 // The editor shows a file without its byte order mark; positions must agree.

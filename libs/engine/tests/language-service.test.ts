@@ -440,6 +440,25 @@ test("HLSL snippets are offered on blank declaration lines with the correspondin
   assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "|\nfloat value;")),
     ["CBUFFER_START(UnityPerMaterial)", "TEXTURE2D / SAMPLER"]);
   assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "float f() {\n    |\n    return 0;\n}", 2)), []);
+  const typed = (await markedCompletion(ls, LIB_ID, macros + "  CBUF|", 3)).find(({ label }) => label === "CBUFFER_START(UnityPerMaterial)");
+  assert.deepEqual([typed?.edit?.startCol, typed?.edit?.endCol], [3, 7]);
+  assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "float CBUF|", 4)), []);
+});
+
+test("snippets for URP's lights are offered where they compile and are not written yet", async () => {
+  const { service: ls } = service();
+  const lights = "#define LIGHT_LOOP_BEGIN(n) for (uint lightIndex = 0; lightIndex < n; lightIndex++) {\n#define LIGHT_LOOP_END }\n"
+    + "struct InputData { float3 positionWS; };\nfloat4 TransformObjectToHClip(float3 p) { return float4(p, 1); }\n"
+    + "float GetMainLight() { return 1; }\nint GetAdditionalLightsCount() { return 1; }\nfloat2 GetNormalizedScreenSpaceUV(float4 p) { return p.xy; }\n";
+  const shader = (code: string) => `Shader "Test/Lights" { SubShader { Pass {\nHLSLPROGRAM\n#pragma vertex vert\n#pragma fragment frag\n${lights}${code}\nENDHLSL\n} } }`;
+  let version = 0;
+  const offered = async (code: string) => (await markedCompletion(ls, "Assets/Lights.shader", shader(code), ++version)).filter((item) => item.snippet);
+  const labels = async (code: string) => (await offered(code)).map(({ label }) => label);
+  assert.deepEqual(await labels("|\nfloat4 frag() : SV_Target { return 1; }"), ["struct Attributes / Varyings", "#pragma URP main light shadows", "#pragma URP additional lights"]);
+  assert.deepEqual(await labels("#pragma multi_compile _ _MAIN_LIGHT_SHADOWS\nstruct Varyings { float4 a : SV_POSITION; };\n|\n"), ["#pragma URP additional lights"]);
+  const body = (before: string) => `float4 frag() : SV_Target {\n${before}    |\n    return 1;\n}`;
+  assert.match((await offered(body("")))[0].edit!.text, /^InputData inputData/);
+  assert.match((await offered(body("    InputData inputData = (InputData)0;\n")))[0].edit!.text, /^#if defined/);
 });
 
 test("cursor queries confirm the smallest declared keyword combination without changing the view", async () => {

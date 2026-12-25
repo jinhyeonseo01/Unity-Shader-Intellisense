@@ -258,7 +258,7 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, { di
   const passText = pass ?? l10n.t("No pass");
   const index = indexes.get(project.root)?.state;
   // Until the index is ready, a shader that includes the header can still be found.
-  const alone = shader === null && /\.(?:hlsl|hlsli|cginc)$/i.test(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
+  const alone = shader === null && /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${STATUS_CLASSES[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${STATUS_ICONS[kind]}</i><span>${h(label)}${

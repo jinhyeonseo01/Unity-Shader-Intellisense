@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Rename a keyword (F2 on it in a `#pragma`, an `#if` or a `[Toggle]`): in every shader that shares it, their materials, shader variant collections and C# strings. What is not certain is listed in the preview for you to choose. It is refused when a package or Unity uses the keyword by name.
+- Property and keyword names in C# strings, such as `SetFloat("_Rim")`, have go to definition, find references and a hover. The references of a property or a keyword in a shader include C# and, for a keyword, materials.
+- Hover explains `#pragma` directives, semantics, HLSL attributes, property attributes such as `[Toggle]`, tags and their values, and render states.
+- More snippets: `Attributes` and `Varyings` structs, URP's light and shadow keywords, and a loop over URP's additional lights.
+- `.hlslinc` files are read as shader headers.
+
 ## 1.1.0
 
 **If you use the Unity package, update it too.** An older package cannot connect to this version, and Unity does not update it by itself: install it again from `https://github.com/jinhyeonseo01/Unity-Shader-Intellisense.git?path=/unity-bridge`. The dashboard tells you when it is needed. The package is still optional.

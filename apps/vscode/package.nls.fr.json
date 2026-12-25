@@ -1,6 +1,6 @@
 {
   "unityShader.completion.autoInclude.description": "Propose les symboles de shader résolus en ajoutant une inclusion vérifiée, ainsi que le diagnostic et le correctif rapide associés.",
-  "unityShader.csharp.enabled.description": "Complète et vérifie les noms de shaders, de mots-clés et de propriétés de matériau dans les chaînes des fichiers C#, par exemple `material.SetFloat(\"_Smoothness\", …)`.",
+  "unityShader.csharp.enabled.description": "Complète, vérifie et explique au survol les noms de shaders, de mots-clés et de propriétés de matériau dans les chaînes des fichiers C#, par exemple `material.SetFloat(\"_Smoothness\", …)`.",
   "unityShader.index.enabled.description": "Crée l’index des shaders du projet Unity en arrière-plan.",
   "unityShader.editorPath.description": "Le dossier d'installation de l'éditeur Unity, celui qui contient `Editor` (Windows, Linux) ou `Unity.app` (macOS). Laissez vide pour chercher l'éditeur de la version de chaque projet dans les dossiers d'installation d'Unity Hub.",
   "unityShader.standalone.unityVersion.description": "La version d'Unity dont les packages (URP, Core et autres) servent à analyser un dossier hors d'un projet Unity : une version installée sur cet ordinateur, comme `6000.7.1f1`, `auto` pour la plus récente ou `none` pour analyser chaque fichier seul. Un projet Unity définit sa propre version.",

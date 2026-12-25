@@ -6,20 +6,21 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { reviewedDescription, translatedBuiltin } from "../indexing/symbol-description";
 import type { DocumentContext } from "../project/project-analyses";
-import { codeBlock, commentMarkdown, declaredAt } from "./markdown";
+import { codeBlock, commentMarkdown, declaredAt, shaderLabBlock } from "./markdown";
 import { enginePosition, fileUri } from "./positions";
 
 /** More would push what else the hover says out of sight. */
 const MAX_EXPANSION_LINES = 10;
+
+const SHADERLAB_KINDS = new Set(["shaderlab", "property", "drawer", "tag"]);
 
 /** `skippedShown`: the client itself says what turns on a skipped line. `preprocessedLink`, `symbolLink`: the titles of links to the preprocessed output and to all the definitions of a name. */
 export async function hover(context: DocumentContext, position: Position, { skippedShown = false, preprocessedLink, symbolLink }: { skippedShown?: boolean; preprocessedLink?: string; symbolLink?: string } = {},
   current?: () => boolean): Promise<Hover | null> {
   const answer = await context.service.hover(context.fileId, enginePosition(position), context.profile, current);
   if (!answer || (skippedShown && answer.kind === "condition")) return null;
-  const shaderLab = (text: string) => "```shaderlab\n" + text + "\n```";
-  const parts = [answer.kind === "shaderlab" || answer.kind === "property" ? shaderLab(answer.title) : codeBlock([answer.title])];
-  if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLab(answer.linked));
+  const parts = [SHADERLAB_KINDS.has(answer.kind) ? shaderLabBlock(answer.title) : codeBlock([answer.title])];
+  if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLabBlock(answer.linked));
   if (answer.activationKeywords?.length && !skippedShown) parts.unshift("`#if` " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
   const text = (answer.describedAs && translatedBuiltin(answer.describedAs)) ?? answer.doc ?? (answer.name ? reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text : null);
   if (text) parts.push(commentMarkdown(text));

@@ -242,7 +242,7 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   /** `unityNames`: the shaders the project's Unity editor knows without a source file. */
-  nameContext(uri: string, purpose?: "completion"): { scope: IndexScope; fileId: string; unityNames: readonly string[] } | null {
+  nameContext(uri: string, purpose?: "completion"): { scope: IndexScope; project: UnityProject; fileId: string; unityNames: readonly string[] } | null {
     if (!/\.(?:shader|cs)$/i.test(uri)) return null;
     const [located] = this.locate(uri, isProjectIndexFile);
     if (!located) return null;
@@ -251,7 +251,7 @@ export class ProjectAnalyses<T = unknown> {
       // Only completion can use the last approved catalog with a live buffer.
       scope.signal = located.index.inputSignal;
     }
-    return { scope, fileId: located.fileId, unityNames: this.unity?.shaderNames(scope.root) ?? [] };
+    return { scope, project: located.project, fileId: located.fileId, unityNames: this.unity?.shaderNames(scope.root) ?? [] };
   }
 
   /** Name diagnostics need a current snapshot. A lost worker also drops indexed hosts and include suggestions. */

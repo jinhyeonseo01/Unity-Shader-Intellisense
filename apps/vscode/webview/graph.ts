@@ -46,7 +46,7 @@ document.addEventListener("visibilitychange", tell);
 
 // ---- rows and menu ----
 const FILE_ICONS: [RegExp, IconNode, string][] = [
-  [/\.shader$/i, FileBox, "shader"], [/\.hlsli?$/i, FileCode, "hlsl"], [/\.compute$/i, FileCog, "compute"], [/\.(?:cginc|cg)$/i, FileText, "cginc"],
+  [/\.shader$/i, FileBox, "shader"], [/\.hlsl(?:i|inc)?$/i, FileCode, "hlsl"], [/\.compute$/i, FileCog, "compute"], [/\.(?:cginc|cg)$/i, FileText, "cginc"],
 ];
 
 const rowContent: GraphHost["rowContent"] = (name, kind, count) => {

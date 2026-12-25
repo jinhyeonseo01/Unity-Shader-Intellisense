@@ -85,7 +85,7 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 ### 代码导航
 
-转到定义、查找引用、重命名和调用层次结构可以穿过宏，一直进入 URP 和 Core。`UsePass`、`Fallback` 和 C# 的 `Shader.Find` 字符串也能跳转到对应的着色器。
+转到定义、查找引用、重命名和调用层次结构可以穿过宏，一直进入 URP 和 Core。`UsePass`、`Fallback` 以及 C# 字符串中的着色器、属性和关键字名称也能跳转到对应的着色器。重命名关键字时，会先显示将要更改的位置，并同时修改材质和 C# 字符串。
 
 ### Include 图
 
@@ -120,7 +120,7 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 | 你熟悉的功能 | 在这里 |
 |---|---|
 | ShaderLab 和 HLSL 的补全与悬停 | 答案来自对 Pass 的分析：按参数类型选择重载，按真实类型列出成员，名称来自项目真正使用的包 |
-| 转到定义 | 可以穿过宏，也可以从 `UsePass`、`Fallback` 和 C# 的 `Shader.Find` 字符串跳转 |
+| 转到定义 | 可以穿过宏，也可以从 `UsePass`、`Fallback` 和 C# 字符串中的名称跳转 |
 | 选择用哪个着色器来读头文件 | 任何着色器的任何 Pass 都可以作为 `.hlsl` 文件的上下文，即使它还没有 include 该文件 |
 | 开启关键字 | 从项目的 URP 设置和材质开始。预览不会改动项目，并且可以保存、分享和重置 |
 | 未激活代码变灰 | 每个被跳过的分支都会说明由哪些关键字开启，在其中仍然可以悬停、补全和转到定义 |
