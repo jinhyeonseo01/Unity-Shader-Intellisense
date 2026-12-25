@@ -175,6 +175,8 @@ import { enclosingProject, findUnityProjects, readEditorVersion, readUnityProjec
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
 const connection = createConnection(ProposedFeatures.all);
+// Node ends the process otherwise, and with it every feature, for one piece of work in the background.
+process.on("unhandledRejection", (error) => connection.console.error(error instanceof Error ? error.stack ?? error.message : String(error)));
 // The open documents, kept equal to the editor's buffers by incremental edits.
 const documents = new TextDocuments(TextDocument);
 
