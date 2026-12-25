@@ -25,6 +25,8 @@ export const sameHost = (a: IndexedHost, b: IndexedHost | null | undefined) =>
 const MAX_POSSIBLE_HOSTS = 32;
 // Unity has to be asked for the code of each.
 const MAX_GRAPHS = 4;
+// Each has many passes to preprocess.
+const MAX_GIVEN_GRAPHS = 4;
 
 type HostInput = {
   root: string;
@@ -32,7 +34,7 @@ type HostInput = {
   profiles: ShaderProfiles;
   index: Pick<ProjectIndexing<unknown>, "hosts" | "confirmedHost">;
   preview: PreviewStore;
-  graphs: Pick<GraphShaders, "ready">;
+  graphs: Pick<GraphShaders, "ready" | "given">;
   /** The open programs, which can host a header while the index is unavailable. */
   open: ReadonlySet<string>;
 };
@@ -49,7 +51,7 @@ export class ShaderHosts {
    * user chose, while it includes the header or is assumed to, else the one the header was
    * entered from, else one the last snapshot found (also while a change is
    * being indexed), else one of the programs that are open, previewed, or
-   * under a previewed environment, else one of a Shader Graph that calls it.
+   * under a previewed environment, else one of a Shader Graph.
    */
   async hostOf(fileId: string, current: () => boolean): Promise<{ host: AnalysisHost | null; source: HostSource }> {
     const { service, index, open } = this.input;
@@ -116,7 +118,8 @@ export class ShaderHosts {
     const found = new Map<string, ShaderPass[]>();
     const indexed = isShaderHeader(fileId) && names.length ? await index.hosts(fileId) : null;
     const shaders = isShaderFile(fileId) ? [fileId]
-      : !names.length || !canUseHost(fileId) ? [] : new Set([...(indexed?.candidates ?? []).map(({ shader }) => shader), ...this.input.open, ...await this.previewedShaders(fileId)]);
+      : !names.length || !canUseHost(fileId) ? [] : new Set([...(indexed?.candidates ?? []).map(({ shader }) => shader), ...this.input.open, ...await this.previewedShaders(fileId),
+        ...await this.graphShaders(fileId)]);
     for (const shader of shaders) {
       if (!isShaderFile(shader)) continue;
       const defining = (await service.passDefines(shader)).map(({ pass, names: defined }) => ({ pass, names: names.filter((name) => defined.includes(name)) }))
@@ -158,10 +161,15 @@ export class ShaderHosts {
     return [...Object.keys(shaders), ...open, ...(indexed?.possible.slice(0, MAX_POSSIBLE_HOSTS) ?? [])];
   }
 
-  /** The shaders of the Shader Graphs whose nodes call the header, of those the Unity editor has given. */
+  /**
+   * The shaders of Shader Graphs that can include the header, of those the Unity editor has given: first the graphs
+   * whose nodes call it. No index knows what else the code of a graph includes, so any other can.
+   */
   private async graphShaders(fileId: string): Promise<string[]> {
-    const indexed = isShaderHeader(fileId) ? await this.input.index.hosts(fileId) : null;
-    return this.input.graphs.ready(indexed?.graphs.slice(0, MAX_GRAPHS) ?? []);
+    if (!isShaderHeader(fileId)) return [];
+    const { index, graphs } = this.input;
+    const calling = graphs.ready((await index.hosts(fileId))?.graphs.slice(0, MAX_GRAPHS) ?? []);
+    return [...new Set([...calling, ...graphs.given().slice(0, MAX_GIVEN_GRAPHS)])];
   }
 
   /** The pass the header was entered from, else another pass of that shader; null when none includes it. */

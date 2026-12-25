@@ -212,6 +212,19 @@ test("the code Unity makes of a graph is a shader of the project, which hosts th
   assert.equal(changed.length, 2);
 });
 
+test("a header that only the code of a graph includes is analyzed in it once the graph was opened, also when its document is closed", async (t) => {
+  const { analyses, uri, document } = await indexed(t, { "Ripple.shadergraph": graph([]) }, async () => answer("Ripple_float(p, _Tex, o);"));
+  const shown = async () => [(await analyses.documentContext(uri("Functions.hlsl")))!.profile.host?.shader, (await analyses.hostChoices(uri("Functions.hlsl")))!.choices.map(({ name }) => name)];
+  analyses.setDocument(uri("Functions.hlsl"), HEADER, 1);
+  assert.deepEqual(await shown(), [undefined, []]);
+  const found = ["Assets/Ripple.shadergraph.shader", ["Universal Forward"]];
+  const at = document("Ripple.shadergraph");
+  analyses.setDocument(at, (await analyses.graphDocument(at))!, 1);
+  assert.deepEqual(await shown(), found);
+  analyses.closeDocument(at);
+  assert.deepEqual(await shown(), found);
+});
+
 test("without Unity a graph's document has what its file says, and why there is no code", async (t) => {
   const { project, analyses, changed, uri, document } = await indexed(t, { "Own.shadergraph": graph([RIPPLE], {
     properties: [{ type: "Boolean", m_Name: "On", m_DefaultReferenceName: "_On", m_Value: true }], keywords: [{ m_DefaultReferenceName: "_FAST" }],

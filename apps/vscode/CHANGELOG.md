@@ -9,6 +9,7 @@
 - Hover explains `#pragma` directives, semantics, HLSL attributes, property attributes such as `[Toggle]`, tags and their values, and render states.
 - More snippets: `Attributes` and `Varyings` structs, URP's light and shadow keywords, and a loop over URP's additional lights.
 - `.hlslinc` files are read as shader headers.
+- Fixed: a header that the code of a Shader Graph includes had the graph's passes only while the graph's tab was open.
 
 ## 1.1.0
 
