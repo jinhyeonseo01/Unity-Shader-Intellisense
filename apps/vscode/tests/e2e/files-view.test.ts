@@ -108,10 +108,12 @@ test("the menu of the tree copies paths, compares files, and finds a node in the
     await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 
     await run("revealInExplorer", shader);
+    // It opens what is selected there, also while another program's window is in front.
     await waitFor(async () => {
-      await vscode.commands.executeCommand("copyFilePath");
-      return copied();
-    }, (text) => text.toLowerCase() === shader.fsPath.replaceAll("\\", "/").toLowerCase(), "the Explorer has it selected");
+      await vscode.commands.executeCommand("filesExplorer.openFilePreserveFocus");
+      return vscode.window.activeTextEditor?.document.uri.fsPath;
+    }, (opened) => opened === shader.fsPath, "the Explorer has it selected");
+    await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
 
     await writeText(ignore, "/Library/");
     for (const place of places) await writeText(vscode.Uri.joinPath(place, "Found.hlsl"), "float onlyFoundHere;");
