@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
 
 - Shader files can be formatted with **Format Document** and **Format Selection**, also on right-click: indentation, spaces around operators and after commas, line ends and runs of empty lines. Braces, line breaks, alignment, directives and macros stay as they are written, and the code compiles to the same thing. Turn it off with `unityShader.format.enabled`.
 - The preprocessed output and the code Unity makes of a Shader Graph open formatted, with the statements of a macro on lines of their own. Turn it off with `unityShader.format.generatedCode`.
