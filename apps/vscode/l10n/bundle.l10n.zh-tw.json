@@ -662,5 +662,9 @@
   "Compute": "計算著色器",
   "Compute shaders such as the depth and color pyramids and the STP upscaler.": "深度/色彩金字塔、STP 超解析度等計算著色器。",
   "Legacy Built-in (.cginc)": "舊版 Built-in（.cginc）",
-  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Built-in 管線的 CG include，移轉舊著色器時可作為對照。"
+  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Built-in 管線的 CG include，移轉舊著色器時可作為對照。",
+  "Waiting for Unity…": "正在等待 Unity…",
+  "Unity does not have this file yet. Go back to Unity and try again.": "Unity 尚未讀取此檔案。請回到 Unity 後再試。",
+  "Select in Unity": "在 Unity 中選取",
+  "Select this material in the Unity editor": "在 Unity 編輯器中選取此材質"
 }

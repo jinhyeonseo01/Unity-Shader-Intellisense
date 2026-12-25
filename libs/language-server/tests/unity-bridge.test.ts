@@ -8,7 +8,7 @@ import type { UnityConnection, UnityPackage } from "../src/protocol";
 import { testProject, writeFile } from "./fixture-tree";
 
 const PACKAGE: UnityPackage = { name: BRIDGE_PACKAGE, version: "0.0.1", source: "git", path: null, readOnly: true };
-const EDITOR = { format: 1, session: "one", bridge: "0.0.1", unity: "6000.7.1f1", process: 42, graphicsApi: 18, quality: 0, assets: [] };
+const EDITOR = { format: 2, session: "one", bridge: "0.0.1", unity: "6000.7.1f1", process: 42, graphicsApi: 18, quality: 0, assets: [] };
 
 function bridged(t: TestContext, packages = [PACKAGE]) {
   const project = testProject(t, {}, packages);
@@ -88,11 +88,11 @@ test("a file that is being replaced leaves what it said", async (t) => {
 test("the shader that was opened from Unity is told with the connection, while the editor runs", async (t) => {
   const { project, bridge, opened, write } = bridged(t);
   write("editor", EDITOR);
-  write("opened", { format: 1, session: "earlier", asset: "Assets/Old.shader" });
+  write("opened", { format: 2, session: "earlier", asset: "Assets/Old.shader" });
   await bridge.follow([project]);
-  write("opened", { format: 1, session: "one", asset: "" });
+  write("opened", { format: 2, session: "one", asset: "" });
   await bridge.update();
-  write("opened", { format: 1, session: "one", asset: "Assets/New.shader" });
+  write("opened", { format: 2, session: "one", asset: "Assets/New.shader" });
   await bridge.update();
   await bridge.follow([project]);
   assert.deepEqual(opened, [null, null, "Assets/New.shader", "Assets/New.shader"]);
@@ -103,23 +103,66 @@ test("the names of shaders without a source file hold while the editor runs", as
   write("editor", EDITOR);
   await bridge.follow([project]);
   assert.equal(bridge.shaderNames(project.root), null);
-  write("shaders", { format: 1, session: "one", names: ["Standard", "Shader Graphs/Water"] });
+  write("shaders", { format: 2, session: "one", names: ["Standard", "Shader Graphs/Water"] });
   await bridge.update();
   assert.deepEqual(bridge.shaderNames(project.root), ["Standard", "Shader Graphs/Water"]);
   assert.deepEqual(changes, [["shaders"]]);
-  write("shaders", { format: 1, session: "one", names: [1] });
+  write("shaders", { format: 2, session: "one", names: [1] });
   await bridge.update();
   assert.equal(bridge.shaderNames(project.root), null);
-  write("shaders", { format: 1, session: "one", names: ["Standard"] });
+  write("shaders", { format: 2, session: "one", names: ["Standard"] });
   remove("editor");
   await bridge.update();
   await bridge.update();
   assert.equal(bridge.shaderNames(project.root), null);
 });
 
+test("the editor is asked with a file and answers with one, and neither stays", async (t) => {
+  const { project, bridge, write, remove } = bridged(t);
+  const folder = (name: string) => path.join(project.root, "Library", "ShaderIntelliSense", name);
+  const filesIn = (name: string) => (fs.existsSync(folder(name)) ? fs.readdirSync(folder(name)) : []);
+  const asked = async () => {
+    while (!filesIn("requests").some((name) => name.endsWith(".json"))) await new Promise((resolve) => setTimeout(resolve, 5));
+    return filesIn("requests")[0];
+  };
+  const select = (signal = new AbortController().signal) => bridge.ask(project.root, { operation: "select", guid: "a", fileId: "1" }, signal);
+  /** As the editor does: the result, then the request goes. */
+  const answer = async (content: object) => {
+    const name = await asked();
+    const request = JSON.parse(fs.readFileSync(path.join(folder("requests"), name), "utf8"));
+    writeFile(path.join(folder("results"), name), JSON.stringify({ format: 2, session: "one", ...content }));
+    fs.rmSync(path.join(folder("requests"), name));
+    return request;
+  };
+  await bridge.follow([project]);
+  assert.deepEqual(await select(), { content: null, error: "closed" });
+
+  write("editor", EDITOR);
+  await bridge.update();
+  const done = select();
+  assert.deepEqual(await answer({ error: "" }), { format: 2, session: "one", operation: "select", guid: "a", fileId: "1" });
+  assert.equal((await done).error, null);
+  const refused = select();
+  await answer({ error: "missing" });
+  assert.deepEqual(await refused, { content: null, error: "missing" });
+  assert.deepEqual([filesIn("requests"), filesIn("results")], [[], []]);
+
+  const cancel = new AbortController();
+  const cancelled = select(cancel.signal);
+  await asked();
+  cancel.abort();
+  assert.equal((await cancelled).error, "closed");
+  while (filesIn("requests").length) await new Promise((resolve) => setTimeout(resolve, 5));
+
+  const left = select();
+  await asked();
+  remove("editor");
+  assert.equal((await left).error, "closed");
+});
+
 test("files of another format, or from before the computer started, are not used", async (t) => {
   const { project, bridge, write } = bridged(t);
-  write("editor", { ...EDITOR, format: 2 });
+  write("editor", { ...EDITOR, format: 1 });
   await bridge.follow([project]);
   assert.equal(bridge.state(project.root), "update");
   const late = new UnityBridge(process.platform, { changed: () => undefined, connected: () => undefined }, { isRunning: () => true, startedAt: () => Date.now() });

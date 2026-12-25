@@ -769,6 +769,17 @@ export const UNITY_CONNECTION_NOTIFICATION = "unityShader/unityConnection";
  */
 export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update"; opened: string | null };
 
+/**
+ * Why the Unity editor did not do what it was asked. closed: none is
+ * connected, or it quit. missing: it has no such asset. unknown: the package
+ * cannot do that. Else what Unity said.
+ */
+export type UnityRefusal = "closed" | "missing" | "unknown" | (string & {});
+
+/** Request: select a material in the Unity editor that has the project open. Null once it is selected. Waits while Unity is busy, until it is cancelled. */
+export const SELECT_IN_UNITY_REQUEST = "unityShader/selectInUnity";
+export type SelectInUnityParams = ProjectIndexParams & { guid: string; fileId: string };
+
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
 
 export type SearchScope = {

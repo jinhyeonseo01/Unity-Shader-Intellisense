@@ -55,6 +55,7 @@ try {
   await checkOpening();
   await checkCompileMessages();
   await checkSelection();
+  await checkRequests();
   await checkShaderNames();
   await checkEnvironment();
   await checkSession();
@@ -202,6 +203,25 @@ async function checkSelection() {
   await arrives("several selected materials are told", () => selected()?.map(([asset]) => asset), ["Assets/Lit.mat", "Assets/Other.mat"]);
   await session.step("Select", "Assets/Settings");
   await arrives("no material is told", selected, []);
+}
+
+async function checkRequests() {
+  const material = path.join(project, "Assets", "Asked.mat");
+  await session.step("CreateMaterial", "Assets/Asked.mat|Own");
+  const guid = /guid: (\w+)/.exec(fs.readFileSync(`${material}.meta`, "utf8"))[1];
+  const ask = (operation) => bridge.ask(project, operation, new AbortController().signal);
+  const select = { operation: "select", guid, fileId: "2100000" };
+  const before = Date.now();
+  check("a material is selected when it is asked for", (await ask(select)).error, null);
+  console.log(`     answered in ${Date.now() - before} ms`);
+  await arrives("the selection is that material", () => bridge.selectedMaterials(project)?.map(({ path: file }) => file), ["Assets/Asked.mat"]);
+  check("one that is not there is told", (await ask({ ...select, fileId: "1" })).error, "missing");
+  check("what the package cannot do is told", (await ask({ operation: "other" })).error, "unknown");
+  const requests = path.join(state, "requests");
+  fs.writeFileSync(path.join(requests, "0.json"), "{ half");
+  fs.writeFileSync(path.join(requests, "1.json"), JSON.stringify({ format: 2, session: "earlier", ...select }));
+  check("what is no request holds up no other", (await ask(select)).error, null);
+  check("requests and answers do not stay", await until(() => !fs.readdirSync(requests).length && !fs.readdirSync(path.join(state, "results")).length), true);
 }
 
 async function checkShaderNames() {

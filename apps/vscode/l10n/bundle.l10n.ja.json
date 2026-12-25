@@ -662,5 +662,9 @@
   "Compute": "コンピュート",
   "Compute shaders such as the depth and color pyramids and the STP upscaler.": "深度・カラーピラミッド、STP アップスケーラーなどのコンピュートシェーダーです。",
   "Legacy Built-in (.cginc)": "レガシー Built-in（.cginc）",
-  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Built-in パイプラインの CG インクルードです。古いシェーダーを移植するときの比較用です。"
+  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Built-in パイプラインの CG インクルードです。古いシェーダーを移植するときの比較用です。",
+  "Waiting for Unity…": "Unity の応答を待っています…",
+  "Unity does not have this file yet. Go back to Unity and try again.": "Unity はまだこのファイルを読み込んでいません。Unity に戻ってから、もう一度お試しください。",
+  "Select in Unity": "Unity で選択",
+  "Select this material in the Unity editor": "Unity エディターでこのマテリアルを選択します"
 }

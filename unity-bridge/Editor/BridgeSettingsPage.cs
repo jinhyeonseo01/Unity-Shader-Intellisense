@@ -37,7 +37,7 @@ namespace Clerin.ShaderIntelliSense
         static void DrawState()
         {
             var send = EditorGUILayout.Toggle(
-                new GUIContent("Send state to VS Code", "Rendering settings, the selected material and compile errors go to Library/ShaderIntelliSense, where the extension reads them."),
+                new GUIContent("Send state to VS Code", "Rendering settings, the selected material and compile errors go to Library/ShaderIntelliSense, where the extension reads them and leaves what it asks of Unity."),
                 BridgeSettings.SendState);
             if (send != BridgeSettings.SendState) BridgeSettings.SendState = send;
             using (new EditorGUI.DisabledScope(!send)) EditorGUILayout.LabelField("Last sent", send && EditorSession.LastSent != "" ? EditorSession.LastSent : "Never");

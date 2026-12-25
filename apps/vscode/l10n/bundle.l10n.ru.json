@@ -662,5 +662,9 @@
   "Compute": "Compute",
   "Compute shaders such as the depth and color pyramids and the STP upscaler.": "Вычислительные шейдеры, например пирамиды глубины и цвета и апскейлер STP.",
   "Legacy Built-in (.cginc)": "Устаревший Built-in (.cginc)",
-  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "CG include конвейера Built-in — удобно для сравнения при переносе старых шейдеров."
+  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "CG include конвейера Built-in — удобно для сравнения при переносе старых шейдеров.",
+  "Waiting for Unity…": "Ожидание Unity…",
+  "Unity does not have this file yet. Go back to Unity and try again.": "Unity ещё не прочитал этот файл. Вернитесь в Unity и повторите попытку.",
+  "Select in Unity": "Выбрать в Unity",
+  "Select this material in the Unity editor": "Выбрать этот материал в редакторе Unity"
 }

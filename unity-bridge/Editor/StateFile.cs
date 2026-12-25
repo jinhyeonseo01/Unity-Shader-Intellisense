@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
-using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace Clerin.ShaderIntelliSense
@@ -15,18 +14,6 @@ namespace Clerin.ShaderIntelliSense
     [NoAutoStaticsCleanup]
     internal abstract class StateFile
     {
-        /// <summary>The server reads a file only when it knows its format. Raised with every change of a file's fields.</summary>
-        const int Format = 1;
-        const string Folder = "Library/ShaderIntelliSense";
-
-        [Serializable]
-        public class Content
-        {
-            public int format;
-            /// <summary>Tells the files of this run of the editor from those an earlier one left.</summary>
-            public string session;
-        }
-
         readonly string path;
         int seen;
         bool pending = true;
@@ -34,7 +21,7 @@ namespace Clerin.ShaderIntelliSense
 
         protected StateFile(string name)
         {
-            path = $"{Folder}/{name}.json";
+            path = $"{BridgeFolder.Path}/{name}.json";
         }
 
         /// <summary>Differs after each import, which can change, add or remove any asset.</summary>
@@ -76,14 +63,12 @@ namespace Clerin.ShaderIntelliSense
                 Remove();
                 throw;
             }
-            content.format = Format;
-            content.session = session;
-            var text = JsonUtility.ToJson(content);
+            var text = BridgeFolder.Text(content, session);
             // After scripts were compiled the file is there already.
             if (text == (written ??= File.Exists(path) ? File.ReadAllText(path) : "")) return false;
             try
             {
-                Write(text);
+                BridgeFolder.Write(path, text);
             }
             catch (IOException)
             {
@@ -106,16 +91,6 @@ namespace Clerin.ShaderIntelliSense
             // Deleting a file of a folder that is not there fails.
             if (File.Exists(path)) File.Delete(path);
             written = null;
-        }
-
-        // The reader never sees half a file.
-        void Write(string text)
-        {
-            Directory.CreateDirectory(Folder);
-            var temporary = path + ".tmp";
-            File.WriteAllText(temporary, text);
-            if (File.Exists(path)) File.Replace(temporary, path, null);
-            else File.Move(temporary, path);
         }
     }
 }

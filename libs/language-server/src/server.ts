@@ -50,6 +50,7 @@ import {
   REBUILD_INDEX_REQUEST,
   RESOURCE_USAGE_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
+  SELECT_IN_UNITY_REQUEST,
   SERVER_STATUS_REQUEST,
   SET_PREVIEW_REQUEST,
   SHADER_FILES_NOTIFICATION,
@@ -90,6 +91,7 @@ import {
   type ProjectShaderMaterialsParams,
   type ResourceUsage,
   type SearchScope,
+  type SelectInUnityParams,
   type ServerInitialization,
   type ServerStatus,
   type SetPreviewParams,
@@ -109,6 +111,7 @@ import {
   type TemplateFile,
   type TemplateFilesParams,
   type UnityProject,
+  type UnityRefusal,
   type VariantReport,
   type VariantReportParams,
 } from "./protocol";
@@ -146,7 +149,7 @@ import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
 import { shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
-import { UnityBridge } from "./project/unity-bridge";
+import { UnityBridge, type UnityAnswer, type UnityOperation } from "./project/unity-bridge";
 import { enclosingProject, findUnityProjects, readEditorVersion, readUnityProject, type ProjectOptions } from "./project/unity-project";
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
@@ -431,6 +434,16 @@ async function answerSearch<R>(token: CancellationToken,
   }
 }
 
+async function askUnity(token: CancellationToken, projectRoot: string, operation: UnityOperation): Promise<UnityAnswer> {
+  const cancel = new AbortController();
+  const subscription = token.onCancellationRequested(() => cancel.abort());
+  try {
+    return await unity.ask(projectRoot, operation, cancel.signal);
+  } finally {
+    subscription.dispose();
+  }
+}
+
 connection.onInitialize((params) => {
   const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
   connection.console.info(`Started for ${client} on Node ${process.version}.`);
@@ -700,6 +713,8 @@ connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, t
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
   answerSearch(token, (built, signal, current) => projectShaderMaterials(built, params, signal, current)));
 
+connection.onRequest(SELECT_IN_UNITY_REQUEST, async ({ projectRoot, guid, fileId }: SelectInUnityParams, token): Promise<UnityRefusal | null> =>
+  (await askUnity(token, projectRoot, { operation: "select", guid, fileId })).error);
 connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
   variantChecks.report(uri, await unresolvedSetting(uri)));
 

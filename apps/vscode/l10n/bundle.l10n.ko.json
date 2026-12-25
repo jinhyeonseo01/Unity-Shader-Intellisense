@@ -662,5 +662,9 @@
   "Compute": "컴퓨트",
   "Compute shaders such as the depth and color pyramids and the STP upscaler.": "깊이·색 피라미드, STP 업스케일러 같은 컴퓨트 셰이더입니다.",
   "Legacy Built-in (.cginc)": "레거시 Built-in(.cginc)",
-  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Built-in 파이프라인의 CG include입니다. 옛 셰이더를 옮길 때 비교용으로 봅니다."
+  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Built-in 파이프라인의 CG include입니다. 옛 셰이더를 옮길 때 비교용으로 봅니다.",
+  "Waiting for Unity…": "Unity의 답을 기다리는 중…",
+  "Unity does not have this file yet. Go back to Unity and try again.": "Unity가 아직 이 파일을 읽지 않았습니다. Unity로 돌아갔다가 다시 시도하세요.",
+  "Select in Unity": "Unity에서 선택",
+  "Select this material in the Unity editor": "Unity 에디터에서 이 머티리얼을 선택합니다"
 }

@@ -662,5 +662,9 @@
   "Compute": "Compute",
   "Compute shaders such as the depth and color pyramids and the STP upscaler.": "Compute shaders comme les pyramides de profondeur et de couleur et l'upscaler STP.",
   "Legacy Built-in (.cginc)": "Built-in hérité (.cginc)",
-  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Includes CG du pipeline Built-in, utiles pour comparer lors du portage d'anciens shaders."
+  "CG includes of the Built-in pipeline, handy for comparison when porting old shaders.": "Includes CG du pipeline Built-in, utiles pour comparer lors du portage d'anciens shaders.",
+  "Waiting for Unity…": "En attente d’Unity…",
+  "Unity does not have this file yet. Go back to Unity and try again.": "Unity n’a pas encore lu ce fichier. Revenez dans Unity, puis réessayez.",
+  "Select in Unity": "Sélectionner dans Unity",
+  "Select this material in the Unity editor": "Sélectionner ce matériau dans l’éditeur Unity"
 }

@@ -6,11 +6,11 @@ import * as vscode from "vscode";
 import type { VariantReport } from "@clerin/shader-language-server/protocol";
 import { projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
-import { openShader, projectOf, rowOf, SHADER_ID, setValue, sidebar, tabOf, waitForSidebar } from "./sidebar";
+import { changePreview, openShader, press, projectOf, ROCK, rowOf, SHADER_ID, setValue, sidebar, tabOf, waitForSidebar } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
 const stateFile = (name: string) => projectFile("Library", "ShaderIntelliSense", `${name}.json`);
-const SESSION = { format: 1, session: "e2e" };
+const SESSION = { format: 2, session: "e2e" };
 const EDITOR = { ...SESSION, bridge: "0.0.1", unity: "6000.7.1f1", process: process.pid, graphicsApi: 21, quality: 0, assets: [] };
 const tell = (name: string, content: object) => writeText(stateFile(name), JSON.stringify(content));
 
@@ -43,7 +43,7 @@ test("the project tells whether Unity is connected", async () => {
   await openShader();
   await waitForSidebar((shown) => /Connect Unity…/.test(projectOf(shown, root())), "the project offers to connect Unity");
   await withUnity(async () => {
-    await tell("editor", { ...EDITOR, format: 2 });
+    await tell("editor", { ...EDITOR, format: 1 });
     await waitForSidebar((shown) => /has another version/.test(projectOf(shown, root())), "the sidebar asks for the other version");
     await vscode.workspace.fs.delete(stateFile("editor"));
     await waitForSidebar((shown) => /Not connected to Unity/.test(projectOf(shown, root())), "the sidebar tells that Unity is closed");
@@ -105,6 +105,26 @@ test("a shader that follows Unity's selection is shown with the selected materia
   await waitForSidebar(notice(/Not connected to Unity\. The material chosen below is used/), "the earlier choice is back");
   await setValue("follow", false);
   await waitForSidebar((shown) => !notice(/Follow the selection in Unity/)(shown), "a project without the package has no selection to follow");
+});
+
+test("the material a shader is shown with is selected in Unity, while it is connected", async () => {
+  const offered = ({ shader }: Awaited<ReturnType<typeof sidebar>>) => shader.html.includes('data-action="selectInUnity"');
+  const requests = stateFile("editor").with({ path: stateFile("editor").path.replace("editor.json", "requests") });
+  try {
+    await withUnity(async () => {
+      await changePreview({ kind: "material", projectRoot: root(), shader: SHADER_ID, material: ROCK });
+      await waitForSidebar(offered, "the material can be selected in Unity");
+      await press("selectInUnity");
+      const [[name]] = await waitFor(async () => (await vscode.workspace.fs.readDirectory(requests)).filter(([file]) => file.endsWith(".json")), (found) => found.length === 1, "Unity is asked");
+      const asked = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(requests, name))));
+      assert.deepEqual(asked, { ...SESSION, operation: "select", guid: ROCK.kind === "project" && ROCK.guid, fileId: "2100000" });
+      await tell(`results/${name.replace(".json", "")}`, { ...SESSION, error: "" });
+      await waitFor(async () => (await vscode.workspace.fs.readDirectory(vscode.Uri.joinPath(requests, "..", "results"))).length, (left) => left === 0, "the answer is read");
+    });
+    await waitForSidebar((shown) => !offered(shown), "nothing can be selected without Unity");
+  } finally {
+    await changePreview({ kind: "material", projectRoot: root(), shader: SHADER_ID, material: { kind: "new" } });
+  }
 });
 
 test("the environment is the one Unity has, also before it is saved", async () => {
