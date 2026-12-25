@@ -43,7 +43,7 @@
 | 하지 않을 것 | 이유 |
 |---|---|
 | Unity 셰이더 소스를 확장에 넣어 배포 | 사용자 PC의 사본(PackageCache)을 읽으면 된다. 재배포 문제도 피한다(13) |
-| Shader Graph 편집, `.shadergraph` 분석 | 디스크에 HLSL이 없다. "View Generated Shader"가 `Temp/`에 쓴 파일만 분석한다(04) |
+| Shader Graph를 그리거나 고치는 화면 | 편집은 Unity의 Shader Graph 창이 한다. 지금은 "View Generated Shader"가 `Temp/`에 쓴 파일만 분석한다(04). 그래프의 정보와 생성 코드를 읽는 것은 [16 §6](16-UNITY-BRIDGE-NEXT.md#6-shader-graph8c)에서 더한다 |
 | HLSL 코드 포매터 | 전처리 우선 모델에서는 손실 없는 HLSL 트리를 만들기 어렵다. ShaderLab 쪽 정렬은 07의 CST로 나중에 검토한다 |
 | 자체 셰이더 컴파일러, 실제 GPU 미리보기 | Unity의 컴파일 결과는 에디터 브리지로 받는다(05) |
 | RenderDoc 캡처 보기, 셰이더 디버깅(Rider의 Frame Viewer) | Windows·RenderDoc 연동이 크고 분석기와 별개의 일이다 |

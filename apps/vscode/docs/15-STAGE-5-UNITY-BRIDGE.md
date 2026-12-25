@@ -1,6 +1,6 @@
 # 15. 5단계 Unity 연결의 세부 계획
 
-[로드맵 5단계](11-ROADMAP.md#5-unity-연결)를 어떤 순서로, 무엇을 재고 만들지 적는다. 작업별 완료 기준은 로드맵의 표를, 데이터와 연결 규칙은 [05 §5](05-ENVIRONMENT-AND-VARIANTS.md#5-에디터-브리지-정확-선택)를 따른다. 2026-12-23에 구현했다. 지금 동작은 [구조 문서 §6](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)에 있다.
+[로드맵 5단계](11-ROADMAP.md#5-unity-연결)를 어떤 순서로, 무엇을 재고 만들지 적는다. 작업별 완료 기준은 로드맵의 표를, 데이터와 연결 규칙은 [05 §5](05-ENVIRONMENT-AND-VARIANTS.md#5-에디터-브리지-정확-선택)를 따른다. 2026-12-23에 구현했다. 그다음에 바꿀 구조와 더할 작업은 [16](16-UNITY-BRIDGE-NEXT.md)에 있다. 지금 동작은 [구조 문서 §6](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)에 있다.
 
 ## 1. 브리지의 역할
 
