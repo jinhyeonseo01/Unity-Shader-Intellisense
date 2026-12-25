@@ -228,6 +228,7 @@ export class Dashboard implements Disposable {
       setting("inactiveCode.enabled", l10n.t("Dim inactive code"), l10n.t("code that is not compiled with these keywords")),
       setting("diagnostics.enabled", l10n.t("Show errors and warnings"), l10n.t("those of this extension; the shader panel has a switch to hide them for a while")),
       setting("shaderPanel.secondarySideBar", l10n.t("Shader panel in the Secondary Side Bar"), l10n.t("while its tab is shown there; otherwise on the left")),
+      setting("format.generatedCode", l10n.t("Format generated code"), l10n.t("the preprocessed output and the code of Shader Graphs")),
       setting("inlayHints.keywords", l10n.t("Active keywords after #pragma lines"), "multi_compile, shader_feature"),
       setting("inlayHints.inactiveBranches", l10n.t("Keyword that turns on a skipped branch"), l10n.t("after #if, #elif and #else"),
         [["project", l10n.t("Project files")], ["all", l10n.t("All files")], ["off", l10n.t("Off")]]),

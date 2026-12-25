@@ -2,7 +2,9 @@
 // the source line each line of it came from.
 import { tokenLocation } from "../bind/binder";
 import { PUNCTUATORS, type Token } from "../lexer/tokens";
-import type { PreprocessResult } from "../preprocess/preprocessor";
+import type { PPToken, PreprocessResult } from "../preprocess/preprocessor";
+import { SourceFile } from "../text/source-file";
+import { formattedText } from "./format";
 import type { FileLocation } from "./locations";
 
 export type Preprocessed = {
@@ -29,8 +31,37 @@ function wouldJoin(before: Token, after: Token): boolean {
 /** What stands between two tokens that follow each other on a line. */
 export const spaceBetween = (before: Token, after: Token): string => (after.leadingSpace || after.atLineStart || wouldJoin(before, after) ? " " : "");
 
-/** What the compiler reads: no directives, comments or skipped code, and every macro expanded. */
-export function preprocessedText({ tokens, files }: Pick<PreprocessResult, "tokens" | "files">): Preprocessed {
+/** The tokens that get a line of their own when formatted: where a macro writes several statements after each other. */
+function statementStarts(tokens: readonly PPToken[]): Set<PPToken> {
+  const result = new Set<PPToken>();
+  type Open = { text: string; first: PPToken | undefined; ends: boolean; starts: PPToken[] };
+  const opened: Open[] = [];
+  let ended = false;
+  for (const [index, token] of tokens.entries()) {
+    const { text, expansion } = token;
+    const scope = opened.at(-1);
+    if (ended && !/^(?:[;}]|else|while)$/.test(text)) {
+      if (scope) scope.starts.push(token);
+      else result.add(token);
+    }
+    ended = text === ";" && expansion !== null && (!scope || scope.text === "{");
+    if (/^[{([]$/.test(text)) {
+      // After a name there is a type or a buffer, which goes on behind its brace.
+      opened.push({ text, first: tokens[index + 1], ends: /^(?:[){};]|else|do)?$/.test(tokens[index - 1]?.text ?? ""), starts: [] });
+    } else if (/^[})\]]$/.test(text)) {
+      const closed = opened.pop();
+      if (text !== "}" || !closed) continue;
+      ended = closed.ends && expansion !== null;
+      // A block with one statement reads well on one line.
+      if (closed.starts.length) for (const start of [closed.first!, ...closed.starts, token]) result.add(start);
+    }
+  }
+  return result;
+}
+
+/** What the compiler reads: no directives, comments or skipped code, and every macro expanded. `format`: in the formatter's
+ *  layout, with the statements of a macro on lines of their own; else each line as its source has it. */
+export function preprocessedText({ tokens, files }: Pick<PreprocessResult, "tokens" | "files">, format = false): Preprocessed {
   const text: string[] = [];
   const sources: Preprocessed["sources"] = [];
   const first: Preprocessed["first"] = new Map();
@@ -40,14 +71,18 @@ export function preprocessedText({ tokens, files }: Pick<PreprocessResult, "toke
   };
   let current = null as Preprocessed["sources"][number];
   let previous: Token | null = null;
+  const starts = format ? statementStarts(tokens) : null;
   for (const token of tokens) {
     if (token.kind === "eof") continue;
     const at = tokenLocation(token);
     const file = files.get(at.fileId);
     const { line, col } = file?.positionOf(at.start) ?? { line: 1, col: 1 };
     const above: Preprocessed["sources"][number] = current?.fileId === at.fileId ? current : null;
-    if (above?.line === line) {
+    if (above?.line === line && !starts?.has(token)) {
       text[text.length - 1] += spaceBetween(previous!, token) + token.text;
+    } else if (above?.line === line) {
+      text.push(token.text);
+      sources.push(above);
     } else {
       const gap = above ? line - above.line - 1 : -1;
       const between = gap < 0 || gap > MAX_BLANK_LINES ? [`#line ${line} "${at.fileId}"`] : Array<string>(gap).fill("");
@@ -60,5 +95,23 @@ export function preprocessedText({ tokens, files }: Pick<PreprocessResult, "toke
     if (written) made(token.fileId, written.positionOf(token.start).line);
     previous = token;
   }
-  return { text: text.join("\n"), sources, first };
+  const output = { text: text.join("\n"), sources, first };
+  return format ? formatted(output) : output;
+}
+
+/** The same lines formatted, without the empty ones beside a brace that directives and comments leave. */
+function formatted({ text, sources, first }: Preprocessed): Preprocessed {
+  const result: Preprocessed = { text: "", sources: [], first: new Map() };
+  const written = text.split("\n").flatMap((line, index) => (line.trim() ? [index] : []));
+  const lines = formattedText(new SourceFile("", text)).trimEnd().split("\n");
+  const kept = lines.filter((line, index) => line || !(lines[index - 1]?.endsWith("{") || lines[index + 1]?.trimStart().startsWith("}")));
+  // Formatting only takes out empty lines, so the others are still in their order.
+  const moved = new Map<number, number>();
+  for (const [index, line] of kept.entries()) {
+    const from = line ? written[moved.size] : undefined;
+    if (from !== undefined) moved.set(from, index);
+    result.sources.push(from === undefined ? null : sources[from]);
+  }
+  for (const [fileId, places] of first) result.first.set(fileId, new Map([...places].map(([line, index]) => [line, moved.get(index)!])));
+  return { ...result, text: kept.join("\n") };
 }

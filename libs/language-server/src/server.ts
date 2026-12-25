@@ -7,14 +7,18 @@ import path from "node:path";
 import { getHeapStatistics } from "node:v8";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  BulkRegistration,
   createConnection,
   DidChangeConfigurationNotification,
   DidChangeWatchedFilesNotification,
+  DocumentFormattingRequest,
+  DocumentRangeFormattingRequest,
   FileChangeType,
   ProposedFeatures,
   CodeActionKind,
   MessageType,
   ShowMessageNotification,
+  type BulkUnregistration,
   type FileEvent,
   TextDocuments,
   TextDocumentSyncKind,
@@ -135,6 +139,7 @@ import { documentSymbols } from "./features/document-symbols";
 import { callEdges, callOrigin, prepareCalls, prepareRename, renameAcrossFiles } from "./features/editing";
 import { colorPresentations, documentColors } from "./features/colors";
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
+import { documentFormatting } from "./features/formatting";
 import { hover } from "./features/hover";
 import { inlayHints } from "./features/inlay-hints";
 import { skippedBranchAt, skippedBranches } from "./features/keywords";
@@ -260,7 +265,7 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
 async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
   const scopeUri = pathToFileURL(projectRoot).href;
-  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp, unityVersion]: unknown[] = await connection.workspace.getConfiguration([
+  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp, unityVersion, formatGenerated]: unknown[] = await connection.workspace.getConfiguration([
     { scopeUri, section: "unityShader.editorPath" },
     { scopeUri, section: "unityShader.platform" },
     { scopeUri, section: "unityShader.unifiedRayTracingBackend" },
@@ -268,6 +273,7 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
     { scopeUri, section: "unityShader.completion.autoInclude" },
     { scopeUri, section: "unityShader.csharp.enabled" },
     { scopeUri, section: "unityShader.standalone.unityVersion" },
+    { scopeUri, section: "unityShader.format.generatedCode" },
   ]);
   return {
     editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
@@ -277,7 +283,28 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
     autoInclude: autoInclude !== false,
     csharp: csharp !== false,
     unityVersion: typeof unityVersion === "string" && unityVersion.trim() !== "" ? unityVersion.trim() : "auto",
+    formatGenerated: formatGenerated !== false,
   };
+}
+
+const registersFormatting = () => capabilities.textDocument?.formatting?.dynamicRegistration === true;
+let formatting: Promise<BulkUnregistration> | null = null;
+
+/** Offers formatting while its setting is on, for shader files alone: an editor asks the user to choose between two formatters of a language. */
+async function offerFormatting(): Promise<void> {
+  if (!registersFormatting()) return;
+  const on = !capabilities.workspace?.configuration || await connection.workspace.getConfiguration("unityShader.format.enabled") !== false;
+  if (on === (formatting !== null)) return;
+  if (!on) {
+    void formatting!.then((registered) => registered.dispose());
+    formatting = null;
+    return;
+  }
+  const registration = BulkRegistration.create();
+  const documentSelector = ["hlsl", "shaderlab"].map((language) => ({ scheme: "file", language }));
+  registration.add(DocumentFormattingRequest.type, { documentSelector });
+  registration.add(DocumentRangeFormattingRequest.type, { documentSelector });
+  formatting = connection.client.register(registration);
 }
 
 /** The most memory the analyses of a project may take. */
@@ -521,6 +548,8 @@ connection.onInitialize((params) => {
       colorProvider: true,
       renameProvider: { prepareProvider: true },
       callHierarchyProvider: true,
+      documentFormattingProvider: !registersFormatting(),
+      documentRangeFormattingProvider: !registersFormatting(),
       semanticTokensProvider: { legend: SEMANTIC_TOKENS_LEGEND, full: true },
       workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
     },
@@ -533,7 +562,8 @@ connection.onInitialized(() => {
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
       "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled", "unityShader.standalone.unityVersion",
-      "unityShader.inlayHints.endif", "unityShader.inlayHints.macroTypes", "unityShader.analysis.cacheLimit"];
+      "unityShader.inlayHints.endif", "unityShader.inlayHints.macroTypes", "unityShader.analysis.cacheLimit",
+      "unityShader.format.enabled", "unityShader.format.generatedCode"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -542,6 +572,7 @@ connection.onInitialized(() => {
       projectsChanged();
     });
   }
+  void offerFormatting();
   startBackgroundIndex();
 });
 connection.onShutdown(() => {
@@ -583,7 +614,10 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
   await Promise.all([filesChanged([...files.values()]), watchedFolders.filesOf(changes).then(filesChanged)]);
 });
 // Whichever setting changed: the projects are read again, and every view is sent again.
-connection.onDidChangeConfiguration(projectsChanged);
+connection.onDidChangeConfiguration(() => {
+  void offerFormatting();
+  projectsChanged();
+});
 
 // Whether a document has the text of its file: opening or closing it then changes nothing that was read.
 function sameAsDisk(document: TextDocument): boolean {
@@ -687,6 +721,8 @@ connection.onCompletion(({ textDocument, position, context: request }, token) =>
   return context && current() ? projectCompletion(built, context, position, linePrefix, current, signal, request?.triggerCharacter,
     capabilities.textDocument?.completion?.completionItem) : { items: [], isIncomplete: false };
 }));
+connection.onDocumentFormatting(({ textDocument, options }) => documentFormatting(documents.get(textDocument.uri), options));
+connection.onDocumentRangeFormatting(({ textDocument, options, range }) => documentFormatting(documents.get(textDocument.uri), options, range));
 connection.onCompletionResolve((item, token) => {
   const uri = completionUri(item);
   return uri === null ? item : whereAnalyzed(uri, token, (context, current) => resolveCompletion(context, item, current), item);

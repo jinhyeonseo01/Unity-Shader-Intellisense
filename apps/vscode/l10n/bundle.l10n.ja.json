@@ -686,5 +686,7 @@
   "Slot": "スロット",
   "Sampler": "サンプラー",
   "Unity's compiler": "Unity のコンパイラ",
-  "Not compiled in Unity": "Unity でコンパイルしていません"
+  "Not compiled in Unity": "Unity でコンパイルしていません",
+  "Format generated code": "生成されたコードを整形して表示",
+  "the preprocessed output and the code of Shader Graphs": "プリプロセス結果と Shader Graph のコード"
 }

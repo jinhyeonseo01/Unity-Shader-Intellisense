@@ -91,6 +91,7 @@ export type ProjectOptions = {
   indexEnabled?: boolean;
   autoInclude?: boolean;
   csharp?: boolean;
+  formatGenerated?: boolean;
   /** `unityShader.standalone.unityVersion`: whose packages a folder outside a project uses. */
   unityVersion?: string;
 };
@@ -104,5 +105,6 @@ export function readUnityProject(root: string, options: ProjectOptions, host: Ho
     ...(options.unifiedRayTracingBackend === "hardware" ? { unifiedRayTracingBackend: "hardware" } : {}),
     ...(options.indexEnabled === false ? { indexEnabled: false } : {}),
     ...(options.autoInclude === false ? { autoInclude: false } : {}),
-    ...(options.csharp === false ? { csharp: false } : {}) };
+    ...(options.csharp === false ? { csharp: false } : {}),
+    ...(options.formatGenerated === false ? { formatGenerated: false } : {}) };
 }

@@ -160,6 +160,10 @@ Keep a preview, or hand it to someone.
 
 The pass after preprocessing, beside the source.
 
+### `Format Document`, `Format Selection`
+
+The editor's own commands, also on right-click: indentation, spaces around operators, line ends and runs of empty lines. Alignment, braces and macros stay as you wrote them.
+
 ### `Compare Preprocessed Output with Unity`
 
 The same pass as Unity preprocesses it, side by side. Needs the Unity package.
@@ -244,6 +248,14 @@ The condition a distant `#endif` closes. **Default: `true`**
 
 The type a macro such as `real3` stands for. **Default: `false`**
 
+### `unityShader.format.enabled`
+
+Format shader files with **Format Document** and **Format Selection**. **Default: `true`**
+
+### `unityShader.format.generatedCode`
+
+Show the preprocessed output and the code of Shader Graphs formatted. **Default: `true`**
+
 ### `unityShader.csharp.enabled`
 
 Shader, keyword and property names in C# strings. **Default: `true`**
@@ -281,7 +293,7 @@ If something does not look right, there are a few things you can check:
 - Shader Graph: the code Unity makes of a graph is shown while the project is open in Unity with the Unity package. Without it a graph shows its properties, keywords and functions.
 - HDRP files get definition, hover and completion, but no rendering environment.
 - Surface shaders are not expanded.
-- There is no HLSL formatter.
+- The formatter changes whitespace only: it does not move braces, break long lines or align code.
 - Problems are written in English, Korean and Simplified Chinese; with another display language, in English. The rest of the extension is in 10 languages.
 
 ## Privacy

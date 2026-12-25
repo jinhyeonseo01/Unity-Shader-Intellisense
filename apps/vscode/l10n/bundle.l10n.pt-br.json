@@ -686,5 +686,7 @@
   "Slot": "Slot",
   "Sampler": "Sampler",
   "Unity's compiler": "Compilador do Unity",
-  "Not compiled in Unity": "Não compilado no Unity"
+  "Not compiled in Unity": "Não compilado no Unity",
+  "Format generated code": "Formatar código gerado",
+  "the preprocessed output and the code of Shader Graphs": "a saída do pré-processador e o código de Shader Graphs"
 }

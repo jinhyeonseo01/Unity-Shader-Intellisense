@@ -1360,3 +1360,19 @@ test("the preprocessed program has the layout of its sources, and each line know
     ["float first; float second", "float first; float second", "; first = - -v;", undefined]);
   assert.match((await ls.preprocessed(SHADER_ID, 14, { keywords: ["_ON"], host: null }))!.text, /^float on;$/m);
 });
+
+test("the formatted preprocessed program has each statement of a macro on a line, and its lines still know their sources", async () => {
+  const { service: ls } = service();
+  const text = programOf("#define BOTH(name) float name(float v) { return v; } half name(half v) { return v; }", "#define DECLARE(a, b) float a; float b;",
+    "#define ADD(a, b) { a += b; if (a > 1) { a = 1; } b = a; }", "BOTH(Same)", "float Late(float v)", "{", "#if defined(_ON)", "    v = 0;", "#endif", "  DECLARE(first, second);", "v = 1; v = 2;", "ADD(first, v)", "", "", "for (int i=0; i < 2; i++) { v++; }", "    return v;", "    // a comment", "}");
+  ls.setDocument(SHADER_ID, text, 1);
+  const line = text.split("\n").indexOf("float Late(float v)") + 1;
+  const { text: output, sources, first } = (await ls.preprocessed(SHADER_ID, line, noProfile, undefined, true))!;
+  const rows = output.split("\n");
+  const from = rows.findIndex((row) => row.startsWith("float Same"));
+  assert.deepEqual(rows.slice(from), ["float Same(float v) { return v; }", "half Same(half v) { return v; }", "float Late(float v)", "{",
+    "    float first;", "    float second;;", "    v = 1; v = 2;", "    {", "        first += v;", "        if (first > 1) { first = 1; }", "        v = first;", "    }", "", "    for (int i = 0; i < 2; i++) { v++; }", "    return v;", "}"]);
+  assert.equal(rows.length, sources.length);
+  assert.deepEqual(sources.slice(from).map((source) => source && source.line - line), [-1, -1, 0, 1, 5, 5, 6, 7, 7, 7, 7, 7, null, 10, 11, 13]);
+  assert.deepEqual([-1, 5, 11].map((offset) => rows[first.get(SHADER_ID)!.get(line + offset)!]), [rows[from], "    float first;", "    return v;"]);
+});

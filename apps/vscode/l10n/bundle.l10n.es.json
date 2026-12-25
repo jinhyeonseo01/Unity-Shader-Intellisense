@@ -686,5 +686,7 @@
   "Slot": "Ranura",
   "Sampler": "Sampler",
   "Unity's compiler": "Compilador de Unity",
-  "Not compiled in Unity": "No compilado en Unity"
+  "Not compiled in Unity": "No compilado en Unity",
+  "Format generated code": "Dar formato al código generado",
+  "the preprocessed output and the code of Shader Graphs": "la salida del preprocesador y el código de Shader Graphs"
 }

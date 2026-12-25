@@ -51,6 +51,7 @@ export function readStandaloneFolder(root: string, options: ProjectOptions, host
     ...(options.unifiedRayTracingBackend === "hardware" ? { unifiedRayTracingBackend: "hardware" } : {}),
     indexEnabled: false,
     csharp: false,
+    ...(options.formatGenerated === false ? { formatGenerated: false } : {}),
   };
 }
 
