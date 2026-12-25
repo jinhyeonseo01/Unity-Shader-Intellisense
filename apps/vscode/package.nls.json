@@ -1,6 +1,8 @@
 {
   "unityShader.completion.autoInclude.description": "Suggest shader symbols that can be resolved by adding a verified include, with a matching diagnostic and quick fix.",
   "unityShader.csharp.enabled.description": "Complete, check and explain on hover shader names, keywords and material property names in the strings of C# files, such as `material.SetFloat(\"_Smoothness\", …)`.",
+  "unityShader.format.enabled.description": "Format shader files with the editor's **Format Document** and **Format Selection**: indentation, the spaces around operators and after commas, line ends and runs of empty lines. Braces, line breaks and alignment stay as they are written. Turn it off to use another formatter.",
+  "unityShader.format.generatedCode.description": "Show the preprocessed output and the code Unity makes of a Shader Graph formatted. Turned off, the lines stay as their sources and Unity wrote them. An open preprocessed output changes when it is opened again.",
   "unityShader.index.enabled.description": "Build the Unity project's shader index in the background.",
   "unityShader.editorPath.description": "The Unity editor's install folder: the one that holds `Editor` (Windows, Linux) or `Unity.app` (macOS). Leave it empty to find the editor of each project's version in Unity Hub's install folders.",
   "unityShader.standalone.unityVersion.description": "The Unity version whose packages (URP, Core and others) a folder outside a Unity project is analyzed with: a version installed on this computer, such as `6000.7.1f1`, `auto` for the newest one, or `none` to analyze each file alone. A Unity project sets its own version.",

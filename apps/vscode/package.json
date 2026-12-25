@@ -160,6 +160,17 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.csharp.enabled.description%"
         },
+        "unityShader.format.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%unityShader.format.enabled.description%"
+        },
+        "unityShader.format.generatedCode": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.format.generatedCode.description%"
+        },
         "unityShader.inactiveCode.enabled": {
           "type": "boolean",
           "default": true,

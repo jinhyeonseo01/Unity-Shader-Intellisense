@@ -686,5 +686,7 @@
   "Slot": "Слот",
   "Sampler": "Сэмплер",
   "Unity's compiler": "Компилятор Unity",
-  "Not compiled in Unity": "Не скомпилировано в Unity"
+  "Not compiled in Unity": "Не скомпилировано в Unity",
+  "Format generated code": "Форматировать созданный код",
+  "the preprocessed output and the code of Shader Graphs": "результат препроцессора и код Shader Graph"
 }

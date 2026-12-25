@@ -12,6 +12,7 @@
     "./language-service/completion": "./src/language-service/completion.ts",
     "./language-service/diagnostics": "./src/language-service/diagnostics.ts",
     "./language-service/document-symbols": "./src/language-service/document-symbols.ts",
+    "./language-service/format": "./src/language-service/format.ts",
     "./language-service/include-trace": "./src/language-service/include-trace.ts",
     "./language-service/language-service": "./src/language-service/language-service.ts",
     "./language-service/include-completion": "./src/language-service/include-completion.ts",

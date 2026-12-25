@@ -783,9 +783,9 @@ export class LanguageService {
   }
 
   /** The program that answers for `line`, preprocessed, and the pass it is of; null for a program without passes. */
-  async preprocessed(fileId: string, line: number, profile: QueryProfile, current = () => true): Promise<(Preprocessed & { pass: PassId | null }) | null> {
+  async preprocessed(fileId: string, line: number, profile: QueryProfile, current = () => true, format = false): Promise<(Preprocessed & { pass: PassId | null }) | null> {
     const unit = await this.unitAt(fileId, line, profile, current);
-    return unit && current() ? { ...preprocessedText(unit.unit.result), pass: unit.unit.pass } : null;
+    return unit && current() ? { ...preprocessedText(unit.unit.result, format), pass: unit.unit.pass } : null;
   }
 
   /** The hints for lines of the file: the #if of each #endif, and the types that macros stand for. */

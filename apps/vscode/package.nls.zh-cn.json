@@ -1,6 +1,8 @@
 {
   "unityShader.completion.autoInclude.description": "建议可通过添加已验证的 include 解析的着色器符号，并提供对应的诊断和快速修复。",
   "unityShader.csharp.enabled.description": "补全、检查并在悬停时说明 C# 文件字符串中的着色器名称、关键字和材质属性名称，例如 `material.SetFloat(\"_Smoothness\", …)`。",
+  "unityShader.format.enabled.description": "用编辑器的**格式化文档**和**格式化选定内容**整理着色器文件：缩进、运算符两侧和逗号后的空格、行尾以及连续空行。大括号位置、换行和对齐保持原样。要使用其他格式化程序，请将其关闭。",
+  "unityShader.format.generatedCode.description": "将预处理结果和 Unity 由 Shader Graph 生成的代码格式化后显示。关闭后，各行保持源文件和 Unity 写出的样子。已打开的预处理结果在重新打开时更新。",
   "unityShader.index.enabled.description": "在后台构建 Unity 项目的着色器索引。",
   "unityShader.editorPath.description": "Unity 编辑器的安装文件夹，即包含 `Editor`（Windows、Linux）或 `Unity.app`（macOS）的文件夹。留空时，会在 Unity Hub 的安装文件夹中查找与各项目版本对应的编辑器。",
   "unityShader.standalone.unityVersion.description": "分析 Unity 项目之外的文件夹时使用哪个 Unity 版本的包（URP、Core 等）：本机已安装的版本（例如 `6000.7.1f1`）、使用最新版本的 `auto`，或单独分析每个文件的 `none`。Unity 项目使用项目自身的版本。",

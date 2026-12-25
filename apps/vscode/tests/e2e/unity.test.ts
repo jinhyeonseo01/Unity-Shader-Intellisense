@@ -115,7 +115,9 @@ test("the material a shader is shown with is selected in Unity, while it is conn
       await changePreview({ kind: "material", projectRoot: root(), shader: SHADER_ID, material: ROCK });
       await waitForSidebar(offered, "the material can be selected in Unity");
       await press("selectInUnity");
-      const [[name]] = await waitFor(async () => (await vscode.workspace.fs.readDirectory(requests)).filter(([file]) => file.endsWith(".json")), (found) => found.length === 1, "Unity is asked");
+      // The folder comes with the first request.
+      const [[name]] = await waitFor(async () => (await Promise.resolve(vscode.workspace.fs.readDirectory(requests)).catch(() => [])).filter(([file]) => file.endsWith(".json")),
+        (found) => found.length === 1, "Unity is asked");
       const asked = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(requests, name))));
       assert.deepEqual(asked, { ...SESSION, operation: "select", guid: ROCK.kind === "project" && ROCK.guid, fileId: "2100000" });
       await tell(`results/${name.replace(".json", "")}`, { ...SESSION, error: "" });

@@ -91,7 +91,7 @@ export class ProjectAnalyses<T = unknown> {
       const programs = new Set<string>();
       const assets = new Map<string, string>();
       const index = new ProjectIndexing({ project, files, service, assets }, platform, indexing, () => void this.refreshMaterials(built));
-      const graphs = new GraphShaders({ root: project.root, files, service, unity, changed: (graph) => {
+      const graphs = new GraphShaders({ root: project.root, files, service, unity, format: project.formatGenerated !== false, changed: (graph) => {
         profiles.materials.fileChanged(shaderOfGraph(graph));
         graphChanged?.(project.root, graph);
       } });

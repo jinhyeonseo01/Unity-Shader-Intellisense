@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shader files can be formatted with **Format Document** and **Format Selection**, also on right-click: indentation, spaces around operators and after commas, line ends and runs of empty lines. Braces, line breaks, alignment, directives and macros stay as they are written, and the code compiles to the same thing. Turn it off with `unityShader.format.enabled`.
+- The preprocessed output and the code Unity makes of a Shader Graph open formatted, with the statements of a macro on lines of their own. Turn it off with `unityShader.format.generatedCode`.
 - Rename a keyword (F2 on it in a `#pragma`, an `#if` or a `[Toggle]`): in every shader that shares it, their materials, shader variant collections and C# strings. What is not certain is listed in the preview for you to choose. It is refused when a package or Unity uses the keyword by name.
 - Property and keyword names in C# strings, such as `SetFloat("_Rim")`, have go to definition, find references and a hover. The references of a property or a keyword in a shader include C# and, for a keyword, materials.
 - Hover explains `#pragma` directives, semantics, HLSL attributes, property attributes such as `[Toggle]`, tags and their values, and render states.

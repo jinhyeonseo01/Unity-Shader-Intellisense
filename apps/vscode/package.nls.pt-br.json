@@ -1,6 +1,8 @@
 {
   "unityShader.completion.autoInclude.description": "Sugere símbolos de shader que podem ser resolvidos adicionando uma inclusão verificada, com diagnóstico e correção rápida.",
   "unityShader.csharp.enabled.description": "Completa, verifica e explica ao passar o mouse os nomes de shaders, palavras-chave e propriedades de material nas strings de arquivos C#, como `material.SetFloat(\"_Smoothness\", …)`.",
+  "unityShader.format.enabled.description": "Formata arquivos de shader com **Formatar Documento** e **Formatar Seleção** do editor: recuo, espaços ao redor de operadores e depois de vírgulas, fins de linha e linhas vazias repetidas. Chaves, quebras de linha e alinhamento ficam como foram escritos. Desative para usar outro formatador.",
+  "unityShader.format.generatedCode.description": "Mostra formatados a saída do pré-processador e o código que o Unity gera de um Shader Graph. Desativado, as linhas ficam como as fontes e o Unity as escreveram. Uma saída do pré-processador já aberta muda quando for aberta de novo.",
   "unityShader.index.enabled.description": "Cria o índice de shaders do projeto Unity em segundo plano.",
   "unityShader.editorPath.description": "A pasta de instalação do editor do Unity, a que contém `Editor` (Windows, Linux) ou `Unity.app` (macOS). Deixe vazio para procurar o editor da versão de cada projeto nas pastas de instalação do Unity Hub.",
   "unityShader.standalone.unityVersion.description": "A versão do Unity cujos pacotes (URP, Core e outros) são usados para analisar uma pasta fora de um projeto Unity: uma versão instalada neste computador, como `6000.7.1f1`, `auto` para a mais recente ou `none` para analisar cada arquivo sozinho. Um projeto Unity define a própria versão.",
