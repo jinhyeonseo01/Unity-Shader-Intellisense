@@ -152,16 +152,71 @@ test("ShaderLab accepts a fixed-function Pass color and completes its material p
     .map(({ label }) => label), ["_Color"]);
 });
 
-test("rename respects shadowing, refuses captures and leaves unproven branches alone", async () => {
+type Renamed = Awaited<ReturnType<LanguageService["rename"]>>;
+const linesOf = (answer: Renamed) => (answer && "locations" in answer ? answer.locations.map(({ line }) => line) : answer?.refused.key);
+
+test("rename respects shadowing and refuses captures", async () => {
   const { service: ls } = service();
   const text = "float Test(float value) {\n    { float value = 1; value += 2; }\n    return value;\n}";
   ls.setDocument(LIB_ID, text, 1);
   const query = (name: string) => ls.rename(LIB_ID, at(text, 1, "value"), noProfile, name);
-  assert.deepEqual((await query("inputValue"))?.locations.map(({ line }) => line), [1, 3]);
-  assert.equal(await query("return"), null);
-  assert.equal(await query("Test"), null);
-  ls.setDocument(LIB_ID, text.replace("    return value;", "#if UNKNOWN\n    value += 3;\n#endif\n    return value;"), 2);
-  assert.equal(await query("inputValue"), null);
+  assert.deepEqual(linesOf(await query("inputValue")), [1, 3]);
+  assert.equal(linesOf(await query("return")), "rename.invalidName");
+  assert.equal(linesOf(await query("Test")), "rename.nameInUse");
+});
+
+test("renaming a local follows it into macro arguments and code no variant compiles, and stops where it could be another name", async () => {
+  const { service: ls } = service();
+  const id = "Packages/com.mine.shaders/Lib.hlsl";
+  let version = 0;
+  const rename = async (body: string, before = "", name = "value") => {
+    const text = `${before}float Test(float2 value) {\n${body}\n}`;
+    ls.setDocument(id, text, ++version);
+    const line = text.split("\n").findIndex((each) => !each.startsWith("#") && new RegExp(String.raw`\b${name}\b`).test(each)) + 1;
+    return linesOf(await ls.rename(id, at(text, line, name), noProfile, "renamed"));
+  };
+  // Lines count from the function: it is on line 1 when nothing is before it.
+  assert.deepEqual(await rename("#if UNKNOWN\n    value += 3;\n    Data.value = Use(value);\n#endif\n    return value;"), [1, 3, 4, 6]);
+  assert.deepEqual(await rename("    SETUP(value);\n    return TILE(value, _Map);", "#define SETUP(v)\n#define TILE(uv, map) (uv.xy * map##_ST.xy)\nfloat4 _Map_ST;\n"), [4, 5, 6]);
+  // What a macro does with the spelling is only right for the old name.
+  assert.equal(await rename("    return FIELD(o, value);", "#define FIELD(o, f) 1.0\n#if UNKNOWN\n#undef FIELD\n#define FIELD(o, f) o.f\n#endif\n"), "rename.macroUse");
+  assert.equal(await rename("    PASS(value);\n    return value;", "#define PASTE(a) a##_ST\n#define PASS(a) PASTE(a)\n#undef PASS\n#define PASS(a)\n"), "rename.macroUse");
+  assert.equal(await rename("#if UNKNOWN\n    ADD;\n#endif\n    return value;", "#define INNER value += 1\n#define ADD INNER\n"), "rename.macroUse");
+  // Another variable of the name, a call, and a place outside the block.
+  for (const line of ["float value = 1;", "float a, value;", "Buffer<float> value;", "value(1);"]) {
+    assert.equal(await rename(`#if UNKNOWN\n    ${line}\n#endif\n    return value;`), "rename.skippedUse", line);
+  }
+  assert.equal(await rename("    { float inner = 1; inner += 1; }\n#if UNKNOWN\n    inner = 2;\n#endif", "", "inner"), "rename.skippedUse");
+  assert.equal(await rename("    for (int k = 0; k < 2; k++) {\n#if UNKNOWN\n    k++;\n#endif\n    }", "", "k").then((lines) => String(lines)), "2,2,2,4");
+
+  // The function starts with a macro, or each branch has a head for the one body.
+  ls.setDocument(id, "#define fixed float\nfixed Test(fixed value) { return value; }", ++version);
+  assert.deepEqual(linesOf(await ls.rename(id, { line: 2, col: 18 }, noProfile, "renamed")), [2, 2]);
+  ls.setDocument(id, "#if UNKNOWN\nfloat Test(float value, float more)\n#else\nfloat Test(float value)\n#endif\n{ return value; }", ++version);
+  assert.equal(linesOf(await ls.rename(id, { line: 4, col: 18 }, noProfile, "renamed")), "rename.skippedUse");
+
+  // The same variable, declared once in each branch.
+  const branches = (other: string) => `#if UNKNOWN\n    ${other}\n#else\n    float alpha = 1;\n#endif\n#if MORE\n    alpha *= 2;\n#endif\n    return alpha;`;
+  const pick = async (body: string, before = "") => {
+    const text = `${before}float Test() {\n${body}\n}`;
+    ls.setDocument(id, text, ++version);
+    const line = text.split("\n").indexOf("    float alpha = 1;") + 1;
+    return linesOf(await ls.rename(id, at(text, line, "alpha"), noProfile, "renamed"));
+  };
+  assert.deepEqual(await pick(branches("float alpha = 2; alpha += 1;")), [3, 3, 5, 8, 10]);
+  assert.equal(await pick(branches("alpha += 1;")), "rename.skippedUse");
+  assert.equal(await pick(branches("{ float alpha = 2; }")), "rename.skippedUse");
+  assert.equal(await pick(branches(""), "float alpha;\n"), "rename.skippedUse");
+});
+
+test("a refused rename says what the name is", async () => {
+  const { service: ls } = service();
+  const text = ["#define SCALE 2", "struct Data { float size; };", "float Test(Data data) {", "#if UNKNOWN", "    data.size = off;", "#endif",
+    "    return saturate(data.size * SCALE);", "}"].join("\n");
+  ls.setDocument(LIB_ID, text, 1);
+  const why = async (line: number, word: string) => linesOf(await ls.rename(LIB_ID, at(text, line, word), noProfile));
+  assert.deepEqual([await why(7, "SCALE"), await why(7, "size"), await why(7, "saturate"), await why(5, "off"), await why(5, "=")],
+    ["rename.macro", "rename.member", "rename.language", "rename.skippedCode", undefined]);
 });
 
 test("rename includes a shader's entry pragma and leaves distinct overloads alone", async () => {
@@ -171,9 +226,9 @@ test("rename includes a shader's entry pragma and leaves distinct overloads alon
     "float4 Shade() : SV_Target { return Scale(1.0); }", "ENDHLSL", "} } }"].join("\n");
   ls.setDocument(SHADER_ID, text, 1);
   const entry = await ls.rename(SHADER_ID, at(text, 3, "Shade"), noProfile, "Render");
-  assert.deepEqual(entry?.locations.map(({ line }) => line), [3, 6]);
+  assert.deepEqual(linesOf(entry), [3, 6]);
   const overload = await ls.rename(SHADER_ID, at(text, 4, "Scale"), noProfile, "ScaleScalar");
-  assert.deepEqual(overload?.locations.map(({ line }) => line), [4, 6]);
+  assert.deepEqual(linesOf(overload), [4, 6]);
 });
 
 test("a project rename target at a call names its original global declaration", async () => {
@@ -202,7 +257,7 @@ test("rename rejects an overload whose call can bind to a different declaration 
   const call = at(text, 11, "Scale");
   assert.equal((await ls.definition(SHADER_ID, call, noProfile))[0]?.line, 9);
   assert.equal((await ls.definition(SHADER_ID, call, { ...noProfile, keywords: ["WIDE"] }))[0]?.line, 10);
-  assert.equal(await ls.rename(SHADER_ID, at(text, 9, "Scale"), noProfile, "ScaleScalar"), null);
+  assert.equal(linesOf(await ls.rename(SHADER_ID, at(text, 9, "Scale"), noProfile, "ScaleScalar")), "rename.unconfirmed");
 });
 
 test("call hierarchy groups resolved calls and folds nested conditionals in source order", async () => {

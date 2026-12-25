@@ -7,10 +7,14 @@ import type { Location } from "../preprocess/preprocessor";
 import type { ReferenceTarget, UnitServices } from "../services/services";
 import type { PropertySite } from "../shaderlab/material-properties";
 import { isShaderFile } from "../shaderlab/shaderlab-parser";
+import { message, type Message } from "../text/message";
 import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
+import { lineIsInactive, macroSources } from "./cursor-profile";
+import { codeTokens, heldByMacro, uncompiledUses } from "./local-uses";
 import { uniformNamed } from "./shader-properties";
 import { directLocation, ENTRY_PRAGMAS, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
+
 
 const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),
@@ -256,9 +260,19 @@ export function keepsRenameBindings(before: UnitServices, after: UnitServices, e
     next.bound.calls.every(({ token, ambiguous }) => !ambiguous || calls.get(token) === true);
 }
 
-export function renameLocations(file: SourceFile, offset: number, primary: UnitServices, units: readonly UnitServices[], newName?: string):
-  { selection: Location; locations: Location[]; name: string } | null {
-  if (!file.fileId.startsWith("Assets/")) return null;
+/** Why the name at the token is none that a rename can follow; null when nothing more is known about it. */
+function otherName(unit: UnitServices, file: SourceFile, { text: name, start }: Token, symbol: BoundSymbol | undefined): Message | null {
+  if (RESERVED.has(name) || isBuiltinTypeName(name)) return message("rename.language", { name });
+  if (lineIsInactive(unit, file.fileId, file.lineOf(start))) return message("rename.skippedCode", { name });
+  if (symbol?.kind === "field") return message("rename.member", { name });
+  if (!symbol && (unit.unit.result.finalMacros.has(name) || macroSources(file).has(name))) return message("rename.macro", { name });
+  const declared = symbol && unit.nameLocation(symbol.declToken).fileId;
+  return declared && declared !== file.fileId ? message("rename.declaredElsewhere", { name, file: declared }) : null;
+}
+
+/** The places of a name that only this file uses, or why it cannot be renamed. `reachable`: the files that some variant of the unit reads. */
+export function renameLocations(file: SourceFile, offset: number, primary: UnitServices, units: readonly UnitServices[],
+  reachable: readonly SourceFile[], newName?: string): { selection: Location; locations: Location[]; name: string } | { refused: Message } | null {
   const raw = sourceTokens(file);
   const index = raw.findIndex((token) => token.kind === "identifier" && token.start <= offset && offset < token.end);
   if (index < 0) return null;
@@ -266,21 +280,28 @@ export function renameLocations(file: SourceFile, offset: number, primary: UnitS
   const stage = pragmaEntry(raw, index);
   const selectedBinding = primary.boundNameAt(file.fileId, offset);
   const symbol = stage ? entrySymbol(primary, file, selected, stage) : selectedBinding?.symbol;
+  const reason = otherName(primary, file, selected, symbol);
+  if (reason) return { refused: reason };
   if (!symbol || symbol.name !== selected.text || symbol.prototype) return null;
-  const decl = directLocation(primary, symbol.declToken);
-  if (decl?.fileId !== file.fileId) return null;
   const local = symbol.kind === "parameter" || (symbol.kind === "variable" && !!symbol.container);
   const privateGlobal = (symbol.kind === "function" || symbol.kind === "struct") && !symbol.container && isShaderFile(file.fileId);
   if (!local && !privateGlobal) return null;
-  if (newName !== undefined && !validRenameName(newName)) return null;
+  const unconfirmed = { refused: message("rename.unconfirmed", { name: symbol.name }) };
+  const decl = directLocation(primary, symbol.declToken);
+  if (decl?.fileId !== file.fileId) return unconfirmed;
+  if (newName !== undefined && !validRenameName(newName)) return { refused: message("rename.invalidName", { name: newName }) };
+  const taken = { refused: message("rename.nameInUse", { name: newName ?? "" }) };
 
   const enclosing = local ? primary.unit.bound.symbols.get(symbol.container!) : undefined;
   const scope = enclosing && functionDeclarations(primary).find((fn) => fn.nameToken === enclosing.declToken && fn.body);
-  const first = scope && directLocation(primary, scope.first);
+  // The type a function starts with can be a macro, as `fixed4` and `real` are.
+  const first = scope && (primary.unit.result.tokens[scope.first].expansion ?? directLocation(primary, scope.first));
   const last = scope && directLocation(primary, scope.last);
   if (local && (first?.fileId !== file.fileId || last?.fileId !== file.fileId
-    || primary.unit.result.tokens[scope!.last]?.text !== "}")) return null;
+    || primary.unit.result.tokens[scope!.last]?.text !== "}")) return unconfirmed;
   const inside = (token: Token) => !local || (token.start >= first!.start && token.end <= last!.end);
+  // A local is also written in the arguments of macros: the unit has those tokens as part of the expansion.
+  const written = new Set(local ? codeTokens(raw).filter((token) => token.text === symbol.name && inside(token)).map(({ start }) => start) : []);
   const changed = new Map<number, Location>();
   const other = new Set<number>();
   const unproven = new Set<number>();
@@ -290,24 +311,25 @@ export function renameLocations(file: SourceFile, offset: number, primary: UnitS
     if (owner?.kind === "function") {
       const key = functionKey(owner);
       const overloads = unit.unit.bound.globals.get(owner.name)?.filter((item) => item.kind === "function") ?? [];
-      if (overloads.some((item) => item.prototype && functionKey(item) === key)) return null;
+      if (overloads.some((item) => item.prototype && functionKey(item) === key)) return unconfirmed;
       const hasAnotherOverload = overloads.some((item) => functionKey(item) !== key);
       // A variant can change an argument's type while leaving the call and
       // both overload declarations at the same source positions.
       if (hasAnotherOverload && [...unit.unit.result.files.values()].some((source) => fileTokens(source)
-        .some((token, i, tokens) => token.kind === "hash" && CONDITIONAL_DIRECTIVES.has(tokens[i + 1]?.text ?? "")))) return null;
+        .some((token, i, tokens) => token.kind === "hash" && CONDITIONAL_DIRECTIVES.has(tokens[i + 1]?.text ?? "")))) return unconfirmed;
     }
     if (newName !== undefined && newName !== symbol.name && (unit.unit.result.finalMacros.has(newName)
       || unit.unit.result.macroDefinitions.some((macro) => macro.name === newName)
-      || [...unit.unit.bound.symbols.values()].some((item) => item.name === newName))) return null;
-    if (owner && unit.unit.bodyNames.some((occurrence) => occurrence.symbolId === owner.id)) return null;
+      || [...unit.unit.bound.symbols.values()].some((item) => item.name === newName))) return taken;
+    if (owner && unit.unit.bodyNames.some((occurrence) => occurrence.symbolId === owner.id)) return unconfirmed;
     const failed = new Set(unit.unit.bound.calls.filter((call) => call.ambiguous).map((call) => call.token));
     for (const issue of unit.unit.bound.issues) if (issue.kind === "noOverload") failed.add(issue.token);
     for (const occurrence of unit.unit.bound.occurrences) {
       const token = unit.unit.result.tokens[occurrence.token];
-      const loc = directLocation(unit, occurrence.token);
+      const loc = directLocation(unit, occurrence.token)
+        ?? (token.fileId === file.fileId && written.has(token.start) ? { fileId: token.fileId, start: token.start, end: token.end } : null);
       if (owner?.id === occurrence.symbolId) {
-        if (loc?.fileId !== file.fileId || token.text !== symbol.name || failed.has(occurrence.token)) return null;
+        if (loc?.fileId !== file.fileId || token.text !== symbol.name || failed.has(occurrence.token)) return unconfirmed;
         changed.set(loc.start, loc);
       } else if (loc?.fileId === file.fileId && token.text === symbol.name) {
         other.add(loc.start);
@@ -326,10 +348,22 @@ export function renameLocations(file: SourceFile, offset: number, primary: UnitS
       if (token.fileId === file.fileId && token.text === symbol.name) unproven.add(token.start);
     }
   }
-  if (newName !== undefined && newName !== symbol.name && raw.some((token) => token.kind === "identifier" && token.text === newName)) return null;
-  if (raw.some((token) => token.kind === "identifier" && inside(token) && token.text === symbol.name && !changed.has(token.start)
-    && !other.has(token.start))) return null;
-  if (!changed.has(selected.start) || [...changed.keys()].some((start) => other.has(start) || unproven.has(start))) return null;
-  if (privateGlobal && candidates.some((unit) => unit.unit.result.includes.some((include) => !include.targetFileId))) return null;
+  if (newName !== undefined && newName !== symbol.name && raw.some((token) => token.kind === "identifier" && token.text === newName)) return taken;
+  if (!changed.has(selected.start) || [...changed.keys()].some((start) => other.has(start) || unproven.has(start))) return unconfirmed;
+  const open = raw.filter((token, i) => token.kind === "identifier" && token.text === symbol.name && inside(token)
+    && !changed.has(token.start) && !other.has(token.start) && !(local && raw[i - 1]?.text === "."));
+  if (local) {
+    const compiled = new Set(candidates.flatMap((unit) => unit.unit.result.tokens.flatMap(({ fileId, start }) => (fileId === file.fileId ? [start] : []))));
+    if (open.some(({ start }) => !written.has(start) || compiled.has(start))) return unconfirmed;
+    const range = { start: first!.start, end: last!.end };
+    const uses = uncompiledUses(primary, reachable, file, symbol, { range, body: scope!.body! }, open);
+    if ("refused" in uses) return uses;
+    for (const use of uses) changed.set(use.start, use);
+    const macro = heldByMacro(reachable, file, symbol.name, range, changed);
+    if (macro) return { refused: macro };
+  } else if (open.length) {
+    return unconfirmed;
+  }
+  if (privateGlobal && candidates.some((unit) => unit.unit.result.includes.some((include) => !include.targetFileId))) return unconfirmed;
   return { selection: selected, name: symbol.name, locations: [...changed.values()].sort((a, b) => a.start - b.start) };
 }
