@@ -16,7 +16,7 @@
 | D8 | 텔레메트리를 넣지 않는다. 공개 전 프로젝트를 읽는 도구라 아무것도 보내지 않는 것이 중요하고, README에도 그렇게 약속했다. 설치 수는 스토어 통계로, 오류는 GitHub 이슈로 본다 | 2026-12-15, 확정 2026-12-24 | 13 §6.2 |
 | D9 | 저장소 이름은 `Unity-Shader-Intellisense`(2026-12-16에 `Unity-Shader-Web-IDE`에서 바꿨다. 처음에는 그대로 두기로 했다). 사이트 이름은 Unity Shader Web IDE 그대로다. README가 사이트와 확장을 함께 소개한다 | 2026-12-16 | 13 §2 |
 | D10 | 확장은 `main`의 태그 `vscode-vX.Y.Z`에서 낸다. 브랜치 구조(`dev` → `main` → `production`)는 그대로 | 2026-12-15 | 13 §6 |
-| D11 | 검사용 CI를 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다. GitHub Actions는 확장 태그에서 VSIX를 만들어 GitHub Release와 VS Code Marketplace에 올리는 데만 쓰고, Open VSX에는 그 VSIX를 직접 올린다 | 2026-12-15, 릴리스 자동화 2026-12-23 | 13 §5, §6.2 |
+| D11 | 검사용 CI를 두지 않는다. 지금처럼 push 전에 로컬에서 검사한다. GitHub Actions는 확장 태그에서 VSIX를 만들어 GitHub Release, VS Code Marketplace, Open VSX에 올리는 데만 쓴다 | 2026-12-15, 릴리스 자동화 2026-12-23, Open VSX 2026-12-25 | 13 §5, §6.2 |
 | D12 | 라이브러리 패키지는 `libs/`에 둔다(`packages/` 아님: 대소문자를 가리지 않는 Windows·macOS에서 Unity의 `Packages/`와 같은 폴더다). 패키지 이름은 `@clerin/shader-*` | 2026-12-16 | 13 §3, 03 §6 |
 | D13 | 1단계 의존성: `vscode-languageserver` 11, `vscode-languageserver-textdocument`, `vscode-languageclient` 12, esbuild 0.27(사이트와 같은 줄), `@vscode/test-electron`, `@vscode/vsce`, `@types/vscode`. mocha는 쓰지 않는다(e2e 실행기는 작게 직접). `ovsx`는 첫 게시 때 | 2026-12-16 | 03 §6 |
 | D14 | 최소 VS Code는 1.106(확장이 보조 사이드바에 뷰를 둘 수 있는 첫 버전. 2026-12-24에 1.91에서 올림). `engines.vscode`, `@types/vscode`, e2e 시험의 VS Code 버전을 함께 올린다 | 2026-12-16 | `apps/vscode/AGENTS.md` |

@@ -769,6 +769,7 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.27.3",
     "lucide": "^1.84.0",
+    "ovsx": "^1.5.0",
     "vscode-oniguruma": "1.7.0",
     "vscode-textmate": "9.0.0"
   }

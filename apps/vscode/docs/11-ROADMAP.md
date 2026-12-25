@@ -9,7 +9,7 @@
 | 완료 | 4a~4l | 머티리얼·키워드 미리보기, 저장 시 변형 진단, ShaderLab·C# 연결, 변형 보고서, 단독 모드, 사이드바의 파일 탐색기 |
 | 완료 | 5a~5g | Unity에서 셰이더를 VS Code로 열기, Unity 브리지, 버전 대응 표시, 프리셋 교환 |
 | 완료 | 6a~6f | 호버 설명·매크로 전개·타입 힌트, 전처리 결과, 진입 함수·쓰지 않는 변수 진단, 색 고르기, 빌드에 남은 변형 수, 대시보드(홈·include 그래프·심볼 탐색기·설정), 첫 사용 안내 |
-| 완료 | 7a, 7b | 배포 준비와 공개: VSIX와 브리지 패키지를 같은 태그로 낸다. Open VSX 게시와 macOS·Linux 확인은 남았다 |
+| 완료 | 7a, 7b | 배포 준비와 공개: VSIX와 브리지 패키지를 같은 태그로 낸다. macOS·Linux 확인은 남았다 |
 | 다음 | [Unity 브리지 확장](16-UNITY-BRIDGE-NEXT.md)(8a~8e) | Shader Graph 인식, Unity로 컴파일 검사, Unity의 셰이더 창. 브리지는 계속 선택이다 |
 | 요청이 오면 | [출시 뒤](#8-출시-뒤) | npm 언어 서버와 다른 편집기 지원 |
 
@@ -162,11 +162,10 @@
 
 ## 7. 배포 준비와 공개
 
-**2026-12-23에 `vscode-v1.0.0`으로 공개했다.** GitHub Release와 VS Code Marketplace에 있고, 그 뒤 버전은 태그를 달면 두 곳에 올라간다. 내는 방법은 [`DEPLOYMENT.md` §8](../../../docs/guides/DEPLOYMENT.md#8-vs-code-확장-릴리스)에 있다.
+**2026-12-23에 `vscode-v1.0.0`으로 공개했다.** GitHub Release와 VS Code Marketplace에 있고, 2026-12-25에 1.0.4를 Open VSX에도 올렸다. 그 뒤 버전은 태그를 달면 세 곳에 올라간다. 내는 방법은 [`DEPLOYMENT.md` §8](../../../docs/guides/DEPLOYMENT.md#8-vs-code-확장-릴리스)에 있다.
 
 아래 완료 기준 가운데 남은 것:
 
-- **Open VSX**: 아직 올리지 않았다. 게시자를 만든 뒤 Release의 VSIX를 올린다.
 - **macOS·Linux**: 에디터 탐색, include 경로, 브리지를 Windows에서만 확인했다(12 §4).
 - **최신 VS Code**: 자동 시험은 지원하는 가장 오래된 버전에서만 돈다. 그보다 새 버전에서는 일부 화면만 손으로 봤다.
 - **브리지의 첫 설치 시간**: 저장소가 커서 Git URL 설치가 느릴 수 있는데 잰 기록이 없다(13 §6.2).

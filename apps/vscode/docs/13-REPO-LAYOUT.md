@@ -95,15 +95,15 @@ docs/                저장소 전체 문서(아키텍처, 배포, 기여)
 
 ### 6.2 확장
 
-- **공개**: 2026-12-23에 `vscode-v1.0.0`으로 GitHub Release와 VS Code Marketplace에 냈다. Open VSX에는 아직 없다([로드맵 §7](11-ROADMAP.md#7-배포-준비와-공개)).
+- **공개**: 2026-12-23에 `vscode-v1.0.0`으로 GitHub Release와 VS Code Marketplace에 냈고, 2026-12-25에 1.0.4부터 Open VSX에도 있다([로드맵 §7](11-ROADMAP.md#7-배포-준비와-공개)).
 - **이름**: 표시 이름 "Shader IntelliSense for Unity", 게시자 `clerin`, 확장 ID `clerin.shader-intellisense-for-unity`(12 §1 D3). 상표 검토를 마쳤다(2026-12-23, 12 R10). ID를 바꾸면 새 확장이 되어 설치 수와 평점이 이어지지 않으므로 바꾸지 않는다. Marketplace 설명과 확장 README에 두 회사와 제휴하지 않았다는 문구와 상표 고지가 있다.
-- `main`에 태그 `vscode-vX.Y.Z`를 붙이면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고 VS Code Marketplace(`@vscode/vsce`)에 게시한다. Open VSX(`ovsx`, VSCodium·Cursor 등)에는 그 VSIX를 받아 직접 올린다(12 §1 D10, D11). 버전 기준과 순서는 [`docs/guides/DEPLOYMENT.md`](../../../docs/guides/DEPLOYMENT.md) §8. `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
+- `main`에 태그 `vscode-vX.Y.Z`를 붙이면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고 VS Code Marketplace(`@vscode/vsce`)와 Open VSX(`ovsx`, VSCodium·Cursor 등)에 게시한다(12 §1 D10, D11). 버전 기준과 순서는 [`docs/guides/DEPLOYMENT.md`](../../../docs/guides/DEPLOYMENT.md) §8. `production`은 사이트 배포에만 쓰므로 확장만 낼 때 사이트가 다시 배포되지 않는다.
 - 확장은 esbuild로 번들한 뒤 `vsce package --no-dependencies`로 묶는다. pnpm workspace의 `node_modules`를 VSIX에 넣지 않기 위해서다. README의 상대 링크와 그림은 `scripts/package.mjs`가 넘기는 `baseContentUrl`·`baseImagesUrl`로 GitHub의 주소가 된다.
 - 언어 서버는 VSIX에 묶는다. 독립 실행 패키지는 요청이 오면 npm에 낸다(11 §8, 12 §1 D51). 그때 Neovim에서 배포 후보를 실행해 확인한 기능·버전과 Zed·Helix용 설정 예시를 README에 구별해 적는다. 그 시험은 전용 메시지가 없는 표준 LSP 경로로 한다.
 - **브리지**: `unity-bridge/`를 Package Manager의 Git URL로 설치한다. README의 주소(`...?path=/unity-bridge`)는 `main`의 최신 커밋을, 확장이 안내하는 주소(`#vscode-vX.Y.Z`)는 그 확장과 함께 나온 것을 가리킨다. 이 저장소가 커서 첫 설치가 느릴 수 있다. 아직 재지 않았다. 너무 느리면 브리지만 담은 저장소나 OpenUPM으로 옮긴다. 쓰는 사람이 늘면 OpenUPM에 올린다(12 §1 D7). OpenUPM이 저장소 하위 폴더의 패키지를 받는지는 **확인 필요**.
 - **텔레메트리 없음**. 아무것도 보내지 않는다(12 §1 D8).
 - 플랫폼별 VSIX는 필요 없다(네이티브 모듈 없음).
-- **README의 설치 안내**: 저장소 README(영어와 번역 3개)는 Marketplace를 가리키고, VSCodium 같은 다른 빌드에는 최신 GitHub Release의 VSIX를 안내한다(2026-12-23). Open VSX에 올라가면 그쪽 링크로 바꾼다.
+- **README의 설치 안내**: 저장소 README(영어와 번역 3개)는 Marketplace를 가리키고, VSCodium 같은 다른 빌드에는 Open VSX와 최신 GitHub Release의 VSIX를 안내한다(2026-12-25).
 
 ## 7. 라이선스와 배포물
 

@@ -105,7 +105,7 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 
 ## 8. VS Code 확장 릴리스
 
-확장과 Unity 브리지는 사이트와 따로, 같은 버전과 같은 태그 `vscode-vX.Y.Z`로 낸다. 태그를 push하면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고, 같은 파일을 VS Code Marketplace에 게시한다. Release 목록의 Latest는 언제나 확장이다. 내려받을 파일이 있는 쪽이고, 사이트의 Release는 무엇이 바뀌었는지 알리는 글이다. 그래서 사이트의 Release는 `--latest=false`로 만든다.
+확장과 Unity 브리지는 사이트와 따로, 같은 버전과 같은 태그 `vscode-vX.Y.Z`로 낸다. 태그를 push하면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고, 같은 파일을 VS Code Marketplace와 Open VSX에 게시한다. Release 목록의 Latest는 언제나 확장이다. 내려받을 파일이 있는 쪽이고, 사이트의 Release는 무엇이 바뀌었는지 알리는 글이다. 그래서 사이트의 Release는 `--latest=false`로 만든다.
 
 ### 8.1 버전을 올리는 기준
 
@@ -133,8 +133,8 @@ git push origin vscode-vX.Y.Z
 - README의 브리지 주소는 `main`의 최신 커밋을 받는다. 그래서 브리지와 확장이 주고받는 형식(`StateFile.cs`의 `Format`)을 바꾸는 변경은 그 확장을 릴리스할 때 `main`에 머지한다. 먼저 머지하면 새로 설치한 브리지가 나와 있는 확장과 맞지 않는다.
 - 태그 없이 VSIX만 만들어 보려면 Actions 화면에서 직접 실행한다. VSIX는 그 실행에 3일 동안 남는다.
 - Release가 생기기 전에 실패했으면 태그를 지우고 다시 단다. 생긴 뒤에는 태그를 옮기지 않고 PATCH를 올린다.
-- Marketplace 게시만 실패했으면 Actions 화면에서 **Re-run failed jobs**로 그 작업만 다시 돌린다. 저장소에 토큰은 없다. [게시자 `clerin`](https://marketplace.visualstudio.com/manage/publishers/clerin)의 Trusted Publishing 정책이 이 저장소의 `release-vscode.yml`을 이름으로 허용하므로, 파일 이름을 바꾸면 정책도 고친다.
-- Open VSX에는 Release의 VSIX를 받아 그대로 올린다.
+- Marketplace나 Open VSX 게시만 실패했으면 Actions 화면에서 **Re-run failed jobs**로 그 작업만 다시 돌린다. 저장소에 토큰은 없다. [게시자 `clerin`](https://marketplace.visualstudio.com/manage/publishers/clerin)의 Trusted Publishing 정책과 [Open VSX 확장 설정](https://open-vsx.org/user-settings/extensions/clerin/shader-intellisense-for-unity)의 Trusted Publishers가 이 저장소의 `release-vscode.yml`을 이름으로 허용하므로, 파일 이름을 바꾸면 두 곳도 고친다.
+- Open VSX는 올린 파일을 검사한 뒤에 공개한다. 1.0.4는 30초쯤 걸렸다. 올라간 버전이 하나도 없으면 Trusted Publishers가 동작하지 않으므로 모든 버전을 지우지 않는다.
 
 ### 8.3 릴리스 노트
 

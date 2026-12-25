@@ -1,7 +1,7 @@
 # Releases the VS Code extension: a pushed tag vscode-vX.Y.Z builds the VSIX and
 # puts it in a GitHub Release with the tag's message as its notes, then publishes
-# the same file to the VS Code Marketplace. Run by hand it only builds, and keeps
-# the VSIX with the run for a few days.
+# the same file to the VS Code Marketplace and Open VSX. Run by hand it only
+# builds, and keeps the VSIX with the run for a few days.
 #
 # It is kept light on purpose. The tests run on the maintainer's machine before
 # the tag (pnpm verify:vscode); here only what decides whether the release is
@@ -157,3 +157,40 @@ jobs:
           corepack enable
           pnpm install --frozen-lockfile --filter shader-intellisense-for-unity...
           pnpm --filter shader-intellisense-for-unity exec vsce publish --oidc --packagePath "$RUNNER_TEMP/extension.vsix"
+
+  # Apart from the Marketplace, so that one of them failing does not hold back the
+  # other. Open VSX trusts this workflow file by its name too (Trusted Publishers
+  # of the extension there).
+  open-vsx:
+    needs: release
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # For the version of ovsx in the lockfile.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/vscode
+            libs
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      - name: Publish the VSIX of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern "*.vsix" --output "$RUNNER_TEMP/extension.vsix"
+          corepack enable
+          pnpm install --frozen-lockfile --filter shader-intellisense-for-unity...
+          pnpm --filter shader-intellisense-for-unity exec ovsx publish "$RUNNER_TEMP/extension.vsix" --trusted-publishing
