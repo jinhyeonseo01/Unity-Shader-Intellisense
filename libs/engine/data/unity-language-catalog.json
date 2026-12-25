@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0",
-  "generatedAt": "2026-12-18T23:49:38.573Z",
+  "generatedAt": "2026-12-24T17:10:34.796Z",
   "versionDir": "",
   "sources": [
     "URP/Core package scan",
@@ -432,6 +432,7 @@
       "BLENDINDICES0",
       "BLENDWEIGHT",
       "BLENDWEIGHT0",
+      "BLENDWEIGHTS",
       "COLOR",
       "COLOR0",
       "DEPTH",

@@ -647,8 +647,8 @@ connection.onColorPresentation(({ textDocument, color, range }) => colorPresenta
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
 connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
-  (await context.service.foldingRanges(context.fileId, context.profile, current)).map(({ startLine, endLine }) =>
-    ({ startLine: startLine - 1, endLine: endLine - 1 })), []));
+  (await context.service.foldingRanges(context.fileId, current)).map(({ startLine, endLine, kind }) =>
+    ({ startLine: startLine - 1, endLine: endLine - 1, kind })), []));
 connection.onPrepareRename(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
   const versioned = capabilities.workspace?.workspaceEdit?.documentChanges === true;
   const names = built.nameContext(textDocument.uri);

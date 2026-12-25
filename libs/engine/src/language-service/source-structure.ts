@@ -37,34 +37,91 @@ export function functionKey(symbol: BoundSymbol): string {
   return JSON.stringify([symbol.container, symbol.name, symbol.params?.types.map((type) => type.key)]);
 }
 
-export function hlslFolds(file: SourceFile, units: readonly UnitServices[]): Array<{ startLine: number; endLine: number }> {
-  const result: Array<{ startLine: number; endLine: number }> = [];
+export type Fold = { startLine: number; endLine: number; kind?: "region" };
+
+/** The line a block's header starts on: the name before the parentheses of a function, `if` or `for`,
+ *  also when its parameters or its brace are on lines of their own. `code` ends before the brace. */
+function headerLine(file: SourceFile, code: readonly Token[], brace: Token): number {
+  let at = code.length - 1;
+  if (code[at - 1]?.text === ":") at -= 2; // the semantic of a function's result
+  if (at < 0 || /^[;{}]$/.test(code[at].text)) return file.lineOf(brace.start);
+  if (code[at].text === ")") {
+    let depth = 0;
+    let open = at;
+    for (; open >= 0; open -= 1) {
+      if (code[open].text === ")") depth += 1;
+      else if (code[open].text === "(" && --depth === 0) break;
+    }
+    if (open >= 0) at = open;
+  }
+  return file.lineOf(code[at].start);
+}
+
+/** Folds of the HLSL as written, so also in the branches no pass compiles: braces, buffers between
+ *  `..._START` and `..._END` macros, and the branches of conditionals. */
+export function hlslFolds(file: SourceFile): Fold[] {
+  const result: Fold[] = [];
   const add = (startLine: number, endLine: number) => {
     if (endLine > startLine) result.push({ startLine, endLine });
   };
   const blocks = isShaderFile(file.fileId) ? parseShaderLab(file).programBlocks : [{ start: 0, end: file.text.length }];
   for (const { start, end } of blocks) {
     const tokens = lex(file, { start, end });
-    const conditions: number[] = [];
+    const code: Token[] = [];
+    let open: Array<{ closer: string; line: number }> = [];
+    const close = (text: string, line: number) => {
+      const at = open.map(({ closer }) => closer.endsWith(text)).lastIndexOf(true);
+      if (at < 0) return;
+      add(open[at].line, line - 1);
+      open.length = at;
+    };
+    // A fold from a header inside a finished branch would cross that branch's fold, and editors drop such folds.
+    const branches: Fold[] = [];
+    const blockLine = (brace: Token) => {
+      const header = headerLine(file, code, brace);
+      return branches.some(({ startLine, endLine }) => startLine < header && header <= endLine) ? file.lineOf(brace.start) : header;
+    };
+    // Each branch may open the same block again, so each starts from what was open at the `#if`.
+    const conditions: Array<{ line: number; open: typeof open }> = [];
+    let inDirective = false;
     for (const [index, token] of tokens.entries()) {
+      if (token.atLineStart) inDirective = token.kind === "hash";
+      if (!inDirective) {
+        if (token.text === "{") open.push({ closer: "}", line: blockLine(token) });
+        else if (token.text === "}") close("}", file.lineOf(token.start));
+        else if (token.atLineStart && /_START$/.test(token.text)) {
+          open.push({ closer: token.text.replace(/START$/, "END"), line: file.lineOf(token.start) });
+        } else if (token.atLineStart && /_END$/.test(token.text)) close(token.text, file.lineOf(token.start));
+        code.push(token);
+        continue;
+      }
       if (token.kind !== "hash") continue;
       const directive = tokens[index + 1];
       if (directive?.atLineStart) continue;
       const line = file.lineOf(token.start);
-      if (/^(if|ifdef|ifndef)$/.test(directive?.text ?? "")) conditions.push(line);
+      if (/^(if|ifdef|ifndef)$/.test(directive?.text ?? "")) conditions.push({ line, open: [...open] });
       else if (conditions.length && /^(elif|else|endif)$/.test(directive?.text ?? "")) {
-        add(conditions.pop()!, line - 1);
-        if (directive.text !== "endif") conditions.push(line);
+        const branch = conditions.pop()!;
+        add(branch.line, line - 1);
+        branches.push({ startLine: branch.line, endLine: line - 1 });
+        if (directive.text !== "endif") {
+          open = [...branch.open];
+          conditions.push({ line, open: branch.open });
+        }
       }
     }
   }
-  for (const unit of units) {
-    for (const fn of functionDeclarations(unit)) {
-      if (!fn.body || unit.unit.result.tokens[fn.body.last]?.text !== "}") continue;
-      const start = directLocation(unit, fn.nameToken);
-      const end = directLocation(unit, fn.body.last);
-      if (start?.fileId === file.fileId && end?.fileId === file.fileId) add(file.lineOf(start.start), file.lineOf(end.start) - 1);
-    }
+  return result;
+}
+
+/** Folds from `//#region`, `//region` or `#pragma region` to the matching end, whose line is folded too. */
+export function regionFolds(file: SourceFile): Fold[] {
+  const result: Fold[] = [];
+  const open: number[] = [];
+  for (const match of file.text.matchAll(/^[ \t]*(?:\/\/[ \t]*#|\/\/|#[ \t]*pragma[ \t]+)(end)?region\b/gm)) {
+    const line = file.lineOf(match.index);
+    if (!match[1]) open.push(line);
+    else if (open.length) result.push({ startLine: open.pop()!, endLine: line, kind: "region" });
   }
   return result;
 }

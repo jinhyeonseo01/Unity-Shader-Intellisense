@@ -30,6 +30,17 @@ const BLEND_PRESETS = [
   ["Blend Add", "Blend One One"],
   ["Blend Multiply", "Blend DstColor Zero"],
 ];
+const PROPERTY_SNIPPETS = [
+  ["Property Color", '${1:_BaseColor} ("${2:Base Color}", Color) = (1, 1, 1, 1)'],
+  ["Property Vector", '${1:_Vector} ("${2:Vector}", Vector) = (0, 0, 0, 0)'],
+  ["Property Float", '${1:_Value} ("${2:Value}", Float) = ${3:0}'],
+  ["Property Range", '${1:_Smoothness} ("${2:Smoothness}", Range(${3:0}, ${4:1})) = ${5:0.5}'],
+  ["Property Integer", '${1:_Count} ("${2:Count}", Integer) = ${3:0}'],
+  ["Property 2D", '${1:_BaseMap} ("${2:Base Map}", 2D) = "${3:white}" {}'],
+  ["Property Normal Map", '[Normal] ${1:_BumpMap} ("${2:Normal Map}", 2D) = "bump" {}'],
+  ["Property 3D", '${1:_Volume} ("${2:Volume}", 3D) = "" {}'],
+  ["Property Cube", '${1:_Cubemap} ("${2:Cubemap}", Cube) = "" {}'],
+];
 
 function commands(context: Context) {
   return SHADERLAB_COMMANDS[context as ShaderLabContext] ?? [];
@@ -110,7 +121,12 @@ export function shaderLabCompletions(file: SourceFile, line: number, col: number
     const last = tokens.at(-1)?.text;
     if (last === "[") return items(ATTRIBUTES);
     if (last === "," && tokens.at(-2)?.kind === "string" && tokens.at(-3)?.text === "(") return items(PROPERTY_TYPES, "type");
-    return [];
+    // A declaration starts here unless the one before it is still open: `_Name`, `_Name (`, `"Name",`, `=`.
+    const starts = /^\s*\w*$/.test(before) && !after.trim() && tokens.at(-1)?.kind !== "word" && !/^[(,=]$/.test(last ?? "");
+    return starts ? PROPERTY_SNIPPETS.map(([label, insert]) => {
+      const item = snippet(label, insert, col);
+      return { ...item, edit: { ...item.edit!, startCol: col - word.length } };
+    }) : [];
   }
   if (context === "root") return tokens.length === 0 ? items(["Shader"]) : [];
   const bracket = tokens.at(-1);
