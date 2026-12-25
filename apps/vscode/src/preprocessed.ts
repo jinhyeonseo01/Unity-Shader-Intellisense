@@ -1,11 +1,13 @@
 // The preprocessed program of a pass as a read-only document, for the editor's
 // own search and compare. A document never changes: the same program under
 // other keywords opens another one. Go to definition in it opens the source line.
+// Beside it can stand what Unity makes of the same program.
 import { commands, l10n, languages, Location, Position, Range, Uri, ViewColumn, window, workspace, type Disposable, type DocumentSelector } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import { PREPROCESSED_REQUEST, type PreprocessedOutput, type PreprocessedParams } from "@clerin/shader-language-server/protocol";
 import { askAgain } from "./ask-again";
 import { fileName } from "./labels";
+import { preprocessedInUnity } from "./unity-requests";
 
 const SCHEME = "unity-shader-preprocessed";
 /** The closed ones that going back in the editor's history can still show. */
@@ -13,7 +15,7 @@ const MAX_KEPT = 10;
 
 export class PreprocessedDocuments implements Disposable {
   /** By URI, the oldest first. */
-  private readonly outputs = new Map<string, PreprocessedOutput>();
+  private readonly outputs = new Map<string, Pick<PreprocessedOutput, "text" | "files" | "sources">>();
   private readonly client: LanguageClient;
   private readonly selector: DocumentSelector;
   private readonly subscriptions: Disposable[];
@@ -39,13 +41,12 @@ export class PreprocessedDocuments implements Disposable {
       commands.registerCommand("unityShader.openPreprocessed", (uri?: unknown, line?: number) =>
         this.open(false, typeof uri === "string" ? { uri, line: line! } : undefined)),
       commands.registerCommand("unityShader.goToPreprocessedLine", () => this.open(true)),
+      commands.registerCommand("unityShader.comparePreprocessed", () => this.compare()),
     ];
   }
 
   private async open(exact: boolean, asked?: PreprocessedParams): Promise<void> {
-    const editor = window.activeTextEditor;
-    const params = asked ?? (editor && languages.match(this.selector, editor.document)
-      ? { uri: editor.document.uri.toString(), line: editor.selection.active.line } : null);
+    const params = asked ?? this.place();
     if (!params) return;
     const output = await askAgain<PreprocessedOutput | null>(this.client, PREPROCESSED_REQUEST, params);
     if (!output) {
@@ -62,8 +63,24 @@ export class PreprocessedDocuments implements Disposable {
     await window.showTextDocument(uri, { viewColumn: shown?.viewColumn ?? ViewColumn.Beside, preview: false, selection: new Range(at, at) });
   }
 
+  /** Where the cursor is, in a shader. */
+  private place(): PreprocessedParams | null {
+    const editor = window.activeTextEditor;
+    return editor && languages.match(this.selector, editor.document) ? { uri: editor.document.uri.toString(), line: editor.selection.active.line } : null;
+  }
+
+  private async compare(): Promise<void> {
+    const place = this.place();
+    const found = place && await preprocessedInUnity(this.client, place);
+    if (!found) return;
+    const { shader, own, unity } = found;
+    if (own === unity) return void window.showInformationMessage(l10n.t("Unity's preprocessed output is the same."));
+    const [left, right] = [own, unity].map((text) => this.keep({ ...found, text, files: [], sources: [] }));
+    await commands.executeCommand("vscode.diff", left, right, `${fileName(shader)}: Shader IntelliSense ↔ Unity`, { preview: false });
+  }
+
   /** The document of the output, the one there is when nothing changed since. */
-  private keep(output: PreprocessedOutput): Uri {
+  private keep(output: Pick<PreprocessedOutput, "shader" | "pass" | "text" | "files" | "sources">): Uri {
     const known = [...this.outputs].find(([, { text }]) => text === output.text);
     if (known) return Uri.parse(known[0]);
     const name = [fileName(output.shader), output.pass, String(++this.opened)].filter(Boolean).join(" · ").replace(/[\\/]/g, "-");

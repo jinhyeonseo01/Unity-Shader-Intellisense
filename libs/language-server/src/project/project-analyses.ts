@@ -4,7 +4,6 @@
 // projects hold (a local package both use) is a document and a changed file in
 // both; questions about it go to the first.
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
@@ -15,12 +14,16 @@ import type { VariantResult, VariantTokens } from "../indexing/variant-check";
 import type { AutoIncludeQuery, IncludeSuggestion } from "../indexing/auto-include";
 import type { DocumentAnalysis, DocumentPlace, EnvironmentForm, HostChoices, HostSource, IncludeProgram, IndexStatus, MaterialSlot, ProjectUsage, ResourceUsage, ShaderPass, UnityProject } from "../protocol";
 import { environmentForm } from "./environment-form";
+import { fileUri } from "../features/positions";
+import { documentPath, graphOfShader, GraphShaders, shaderOfGraph } from "./graph-shaders";
 import { PreviewStore, type EnteredPass, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isShaderHeader, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
 import { ProjectIndexing, type IndexingOptions, type IndexScope } from "./project-indexing";
 import { canUseHost, isProgram, sameHost, ShaderHosts } from "./shader-hosts";
+import { isShaderGraph, isSubGraph } from "./shader-graph";
 import { ShaderProfiles, type UnityState } from "./shader-profiles";
 import type { FindMaterial } from "./shader-materials";
+import type { UnityBridge } from "./unity-bridge";
 
 type Project<T> = {
   project: UnityProject;
@@ -29,6 +32,7 @@ type Project<T> = {
   profiles: ShaderProfiles;
   index: ProjectIndexing<T>;
   hosts: ShaderHosts;
+  graphs: GraphShaders;
   /** The open programs, and by file the text of the open documents that are no shader source. */
   programs: Set<string>;
   assets: Map<string, string>;
@@ -51,6 +55,9 @@ type Reads = { service: LanguageService; fileId: string; files: Set<string>; can
 const openText = ({ service, assets, fileId }: Located<unknown>) =>
   assets.get(fileId) ?? service.snapshotOpenDocuments().get(fileId) ?? null;
 
+/** What a search cannot read from the disk as it is now: the open documents, and the shaders Unity made of graphs. */
+const heldTexts = (files: ProjectFiles, service: LanguageService): ReadonlyMap<string, string> => new Map([...files.generated, ...service.snapshotOpenDocuments()]);
+
 /** The most memory the analyses of one project take by default, and those of all projects together. */
 export const PROJECT_CACHE_BYTES = 384 * 1024 ** 2;
 const SERVER_CACHE_BYTES = 4 * 1024 ** 3;
@@ -66,7 +73,7 @@ export class ProjectAnalyses<T = unknown> {
   private readonly entering = new Map<string, Promise<void>>();
 
   constructor(projects: UnityProject[], platform: NodeJS.Platform, projectCacheBytes = PROJECT_CACHE_BYTES, indexing?: IndexingOptions<T>,
-    preview = new PreviewStore(platform), unity?: UnityState,
+    preview = new PreviewStore(platform), unity?: UnityState & Pick<UnityBridge, "ask" | "importedGraphs">, graphChanged?: (projectRoot: string, graph: string) => void,
   ) {
     this.preview = preview;
     this.unity = unity;
@@ -84,8 +91,12 @@ export class ProjectAnalyses<T = unknown> {
       const programs = new Set<string>();
       const assets = new Map<string, string>();
       const index = new ProjectIndexing({ project, files, service, assets }, platform, indexing, () => void this.refreshMaterials(built));
-      const hosts = new ShaderHosts({ root: project.root, service, profiles, index, preview, open: programs });
-      const built: Project<T> = { project, files, service, profiles, index, hosts, programs, assets };
+      const graphs = new GraphShaders({ root: project.root, files, service, unity, changed: (graph) => {
+        profiles.materials.fileChanged(shaderOfGraph(graph));
+        graphChanged?.(project.root, graph);
+      } });
+      const hosts = new ShaderHosts({ root: project.root, service, profiles, index, preview, graphs, open: programs });
+      const built: Project<T> = { project, files, service, profiles, index, hosts, graphs, programs, assets };
       return built;
     });
   }
@@ -93,7 +104,10 @@ export class ProjectAnalyses<T = unknown> {
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
     for (const located of this.locate(uri, isProjectIndexFile)) {
-      const { files, service, profiles, index, fileId, programs, assets } = located;
+      const { files, service, profiles, index, fileId, graphs, programs, assets } = located;
+      const graph = graphOfShader(fileId);
+      // Its document can be from before the projects were read again.
+      if (graph) graphs.ready([graph]);
       profiles.materials.fileChanged(fileId);
       const unchanged = index.following &&
         normalizedSource(openText(located) ?? files.readSourceSync(fileId)) === normalizedSource(text);
@@ -132,14 +146,44 @@ export class ProjectAnalyses<T = unknown> {
 
   /** A file changed on disk, was created or was deleted. */
   fileChanged(uri: string): void {
-    for (const { project, service, profiles, index, fileId } of this.locate(uri, isProjectIndexFile)) {
+    for (const { project, service, profiles, index, graphs, fileId } of this.locate(uri, isProjectIndexFile)) {
       profiles.materials.fileChanged(fileId);
       if (isSourceFile(fileId)) {
         service.hostFileChanged(fileId);
         this.indexing?.runner.fileChanged?.(project.root, fileId);
       }
+      if (isShaderGraph(fileId) || isSubGraph(fileId)) graphs.saved();
       index.inputChanged();
     }
+  }
+
+  /** The document of the shader Unity makes of a graph; null when no project holds the graph. */
+  async graphDocument(uri: string): Promise<string | null> {
+    const [located] = this.locate(uri);
+    const graph = located && graphOfShader(located.fileId);
+    return graph ? located.graphs.document(graph) : null;
+  }
+
+  /** Unity read assets of the project again. */
+  unityImported(root: string): void {
+    this.projectAtRoot(root)?.graphs.imported();
+  }
+
+  /** The connection to the Unity editor of a project is another one. */
+  unityConnected(root: string): void {
+    this.projectAtRoot(root)?.graphs.connectionChanged();
+  }
+
+  /** Whether the document at `uri` can be analyzed in the shader of a graph of the project. */
+  graphReaches(uri: string, root: string): boolean {
+    const [located] = this.locate(uri);
+    return !!located && located.project.root === root && canUseHost(located.fileId);
+  }
+
+  /** The URI of the document of a graph's shader. */
+  graphShaderUri(root: string, graph: string): string | null {
+    const project = this.projectAtRoot(root);
+    return project ? fileUri(project.files, shaderOfGraph(graph)) : null;
   }
 
   startIndexing(): void {
@@ -148,7 +192,10 @@ export class ProjectAnalyses<T = unknown> {
 
   dispose(): void {
     this.disposed = true;
-    for (const { index } of this.projects) index.dispose();
+    for (const { index, graphs } of this.projects) {
+      index.dispose();
+      graphs.dispose();
+    }
     this.indexing?.runner.dispose();
   }
 
@@ -218,8 +265,9 @@ export class ProjectAnalyses<T = unknown> {
 
   /** Shared package files may affect another project's independent bindings. */
   hasSingleProjectFile(uri: string, root: string): boolean {
-    if (!uri.startsWith("file:")) return false;
-    const owners = this.holding(fileURLToPath(uri));
+    const filePath = documentPath(uri);
+    if (filePath === null) return false;
+    const owners = this.holding(filePath);
     return owners.length === 1 && owners[0].project.root === root;
   }
 
@@ -233,7 +281,7 @@ export class ProjectAnalyses<T = unknown> {
     const input = signal ? AbortSignal.any([signal, index.inputSignal]) : index.inputSignal;
     try {
       const result = await runner.search(project.root, {
-        kind: "autoInclude", fileId, profile, openDocuments: service.snapshotOpenDocuments(), currentIndex: index.current, ...query,
+        kind: "autoInclude", fileId, profile, openDocuments: heldTexts(files, service), currentIndex: index.current, ...query,
       }, input);
       return current() && !input.aborted && result?.kind === "autoInclude" ? result.suggestions : [];
     } catch (error) {
@@ -247,7 +295,7 @@ export class ProjectAnalyses<T = unknown> {
    * keywords than those shown, on the text that is open now. Null: the
    * project's index is not current, or the check was stopped.
    */
-  async checkVariants({ project, fileId, service, profiles, profile }: DocumentContext, samples: boolean, signal: AbortSignal): Promise<VariantResult | null> {
+  async checkVariants({ project, files, fileId, service, profiles, profile }: DocumentContext, samples: boolean, signal: AbortSignal): Promise<VariantResult | null> {
     const runner = this.indexing?.runner;
     const index = this.projectAtRoot(project.root)?.index;
     if (!runner?.search || !index?.current || this.disposed) return null;
@@ -262,7 +310,7 @@ export class ProjectAnalyses<T = unknown> {
     }
     const tokens = new Map([...new Set(hosts.length ? hosts.map(({ shader }) => shader) : [fileId])].map((id): [string, VariantTokens] =>
       [id, { shown: profiles.keywords(id), ...profiles.otherKeywords(id) }]));
-    const result = await runner.search(project.root, { kind: "variants", fileId, hosts, tokens, openDocuments: service.snapshotOpenDocuments(), samples }, signal);
+    const result = await runner.search(project.root, { kind: "variants", fileId, hosts, tokens, openDocuments: heldTexts(files, service), samples }, signal);
     return !signal.aborted && result?.kind === "variants" ? result.report : null;
   }
 
@@ -451,10 +499,10 @@ export class ProjectAnalyses<T = unknown> {
     return { fileId: context.fileId, files: read?.files ?? [], unresolved: read?.unresolved ?? [] };
   }
 
-  // The projects that hold a file:// URI of a shader source, with its file id in each.
+  // The projects that hold the URI of a shader source, with its file id in each.
   private locate(uri: string, accepts = isSourceFile): Located<T>[] {
-    if (!uri.startsWith("file:") || !accepts(uri)) return [];
-    return this.holding(fileURLToPath(uri));
+    const filePath = accepts(uri) ? documentPath(uri) : null;
+    return filePath === null ? [] : this.holding(filePath);
   }
 
   /** A folder outside a project can hold a local package of one: its files are the project's. */

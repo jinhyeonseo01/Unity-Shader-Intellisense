@@ -19,6 +19,7 @@
     "./language-service/locations": "./src/language-service/locations.ts",
     "./language-service/profile": "./src/language-service/profile.ts",
     "./language-service/rename": "./src/language-service/rename.ts",
+    "./lexer/lexer": "./src/lexer/lexer.ts",
     "./preprocess/include-resolver": "./src/preprocess/include-resolver.ts",
     "./preprocess/preprocessor": "./src/preprocess/preprocessor.ts",
     "./profile/build-profile": "./src/profile/build-profile.ts",

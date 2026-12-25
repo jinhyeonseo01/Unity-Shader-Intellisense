@@ -21,7 +21,7 @@ namespace Clerin.ShaderIntelliSense
         }
 
         [Serializable]
-        class Entry
+        public class Entry
         {
             public string guid, fileId, name, path;
             /// <summary>The asset of its shader.</summary>
@@ -35,6 +35,8 @@ namespace Clerin.ShaderIntelliSense
         /// <summary>What decides the materials and their keywords: the materials, and the renderers that name them.</summary>
         readonly List<Object> followed = new();
         readonly Dictionary<Material, string> saved = new();
+
+        public Entry[] Materials => (Latest as Selected)?.materials ?? Array.Empty<Entry>();
 
         public SelectedMaterials() : base("selection")
         {

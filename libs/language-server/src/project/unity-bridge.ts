@@ -1,17 +1,20 @@
 // What the Unity editor that has a project open tells of it. The Unity package
 // (unity-bridge/) writes its state as files into the project's Library folder,
 // each whole and replaced at once. They count while the editor's process runs.
+// What the server asks of the editor, and its answers, are files there too.
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { UnityConnection, UnityProject } from "../protocol";
+import type { UnityPlatform } from "./unity-platforms";
+import type { CompiledStage, UnityConnection, UnityProject, UnityRefusal } from "../protocol";
 import { isRecord } from "./files";
 import { pathKey } from "./path-key";
 import { isUnityFileId, parseUnityJson, unityGuid, type UnityObject } from "./unity-yaml";
 
 export const BRIDGE_PACKAGE = "com.clerin.shader-intellisense";
-/** As in the package's StateFile.cs. */
-const FORMAT = 1;
+/** As in the package's BridgeFolder.cs. */
+const FORMAT = 2;
 const FOLDER = path.join("Library", "ShaderIntelliSense");
 const FILES = ["editor", "selection", "compile-messages", "shaders", "opened"] as const;
 export type BridgeFile = (typeof FILES)[number];
@@ -37,6 +40,15 @@ export type CompileMessages = { messages: CompileMessage[]; sources: { file: str
 
 /** A material selected in Unity. `shader`: its asset. `keywords`: those it has in memory; `unsaved`: its file has others. */
 export type SelectedMaterial = { guid: string; fileId: string; name: string; path: string; shader: string; keywords: string[]; unsaved: boolean };
+
+/** One stage of a pass of the shader asset, under all the keywords that are on. The places are Unity's. */
+export type UnityVariantRequest = UnityPlatform & { asset: string; subShader: number; pass: number; passName: string; stage: string; keywords: string[] };
+/** What the server can ask of the editor, as in the package's Requests.cs, with the fields of each. */
+export type UnityOperation = { operation: "select"; guid: string; fileId: string } | { operation: "source"; asset: string }
+  | { operation: "compile" | "preprocess" } & UnityVariantRequest;
+/** `error`: `closed` when no editor is connected or it quit before the answer, else as `UnityRefusal`. */
+export type UnityAnswer = { content: Record<string, unknown>; error: null } | { content: null; error: UnityRefusal };
+type Asked = { root: string; session: string; answered: (answer: UnityAnswer) => void };
 
 /** A file as last read. `stamp`: its time and size, null while it is not there. */
 type Read = { stamp: string | null; content: unknown; missed: boolean };
@@ -79,13 +91,32 @@ function editorOf(content: unknown): UnityEditor | null {
 const areStrings = (values: unknown[]): values is string[] => values.every((value) => typeof value === "string");
 const recordsIn = (value: unknown) => (Array.isArray(value) ? value.filter(isRecord) : []);
 
+const messageList = (value: unknown): CompileMessage[] => recordsIn(value).flatMap(({ shader, file, line, severity, message, variants, platforms }) =>
+  typeof shader === "string" && typeof file === "string" && typeof line === "number" && (severity === "Error" || severity === "Warning")
+    && typeof message === "string" && Array.isArray(variants) && areStrings(variants) && Array.isArray(platforms) && areStrings(platforms)
+    ? [{ shader, file, line, severity, message, variants, platforms }] : []);
+
 function messagesOf(content: Record<string, unknown>): CompileMessages {
   return {
-    messages: recordsIn(content.messages).flatMap(({ shader, file, line, severity, message, variants, platforms }) =>
-      typeof shader === "string" && typeof file === "string" && typeof line === "number" && (severity === "Error" || severity === "Warning")
-        && typeof message === "string" && Array.isArray(variants) && areStrings(variants) && Array.isArray(platforms) && areStrings(platforms)
-        ? [{ shader, file, line, severity, message, variants, platforms }] : []),
+    messages: messageList(content.messages),
     sources: recordsIn(content.sources).flatMap(({ file, sha256 }) => (typeof file === "string" && typeof sha256 === "string" ? [{ file, sha256 }] : [])),
+  };
+}
+
+/** The answer to `compile`. */
+export type CompiledVariant = Pick<CompiledStage, "success" | "size" | "constantBuffers" | "bindings"> & { messages: CompileMessage[] };
+export function compiledVariant(content: Record<string, unknown>): CompiledVariant {
+  const number = (value: unknown) => (typeof value === "number" ? value : 0);
+  return {
+    success: content.success === true, size: number(content.size), messages: messageList(content.messages),
+    constantBuffers: recordsIn(content.constantBuffers).map(({ name, size, constants }) => ({
+      name: String(name), size: number(size),
+      constants: recordsIn(constants).map(({ type, name: constant, offset, count }) => ({ type: String(type), name: String(constant), offset: number(offset), count: number(count) })),
+    })),
+    bindings: recordsIn(content.bindings).map(({ kind, name, slot, sampler, writable }) => {
+      const at = (value: unknown) => (typeof value === "number" && value >= 0 ? value : null);
+      return { kind: String(kind), name: String(name), slot: at(slot), sampler: at(sampler), writable: writable === true };
+    }),
   };
 }
 
@@ -115,6 +146,7 @@ export class UnityBridge {
   private readonly changed: (projectRoot: string, files: readonly BridgeFile[]) => void;
   private readonly connected: (connection: UnityConnection) => void;
   private readonly projects = new Map<string, Followed>();
+  private readonly asked = new Map<string, Asked>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private looking: Promise<void> = Promise.resolve();
   private disposed = false;
@@ -143,8 +175,43 @@ export class UnityBridge {
         await this.look(followed);
         this.tellConnection(followed);
       }
+      await this.readAnswers();
     });
     this.schedule();
+  }
+
+  /**
+   * Has the editor do something. It answers once it has finished what it is
+   * doing, which can be an import or a compilation of scripts: there is no
+   * time limit, and `signal` takes the request back.
+   */
+  async ask(root: string, operation: UnityOperation, signal: AbortSignal): Promise<UnityAnswer> {
+    const project = this.projects.get(pathKey(root, this.platform));
+    if (!project?.editor || signal.aborted) return CLOSED;
+    const { session } = project.editor;
+    // The editor takes them in the order of their names.
+    const id = `${Date.now()}-${randomUUID()}`;
+    const answer = new Promise<UnityAnswer>((resolve) => this.asked.set(id, { root: project.root, session, answered: resolve }));
+    const file = this.exchanged(project.root, "requests", id);
+    try {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(`${file}.tmp`, JSON.stringify({ format: FORMAT, session, ...operation }));
+      await fs.rename(`${file}.tmp`, file);
+    } catch (error) {
+      this.asked.delete(id);
+      throw error;
+    }
+    const takeBack = () => {
+      this.settle(id, CLOSED);
+      void fs.rm(file, { force: true }).catch(() => undefined);
+    };
+    if (signal.aborted) takeBack();
+    signal.addEventListener("abort", takeBack);
+    try {
+      return await answer;
+    } finally {
+      signal.removeEventListener("abort", takeBack);
+    }
   }
 
   state(root: string): UnityConnection["state"] {
@@ -180,6 +247,12 @@ export class UnityBridge {
     return Array.isArray(names) && areStrings(names) ? names : null;
   }
 
+  /** What Unity last made of each Shader Graph, as a hash; null as for the names. */
+  importedGraphs(root: string): ReadonlyMap<string, string> | null {
+    const graphs = this.content(root, "shaders")?.graphs;
+    return Array.isArray(graphs) ? new Map(graphs.map(({ asset, hash }) => [String(asset), String(hash)])) : null;
+  }
+
   /** Look now, without waiting for the time. */
   async update(): Promise<void> {
     await this.exclusive(async () => {
@@ -190,17 +263,45 @@ export class UnityBridge {
         if (project.state !== state || changed.includes("opened")) this.tellConnection(project);
         if (changed.length) this.changed(project.root, changed);
       }
+      await this.readAnswers();
     });
   }
 
   dispose(): void {
     this.disposed = true;
     clearTimeout(this.timer);
+    for (const id of this.asked.keys()) this.settle(id, CLOSED);
+  }
+
+  private exchanged(root: string, folder: "requests" | "results", id: string): string {
+    return path.join(root, FOLDER, folder, `${id}.json`);
+  }
+
+  private settle(id: string, answer: UnityAnswer): void {
+    this.asked.get(id)?.answered(answer);
+    this.asked.delete(id);
+  }
+
+  private async readAnswers(): Promise<void> {
+    for (const [id, { root, session }] of this.asked) {
+      const file = this.exchanged(root, "results", id);
+      let content: unknown;
+      try {
+        content = JSON.parse(await fs.readFile(file, "utf8"));
+      } catch {
+        // Not there yet. An editor that quit takes the requests with it, and another one does not know them.
+        if (this.editor(root)?.session !== session) this.settle(id, CLOSED);
+        continue;
+      }
+      await fs.rm(file, { force: true }).catch(() => undefined);
+      const refused = isRecord(content) && typeof content.error === "string" ? content.error : "unknown";
+      this.settle(id, refused === "" ? { content: content as Record<string, unknown>, error: null } : { content: null, error: refused });
+    }
   }
 
   private tellConnection({ root, state }: Followed): void {
-    const asset = this.content(root, "opened")?.asset;
-    this.connected({ projectRoot: root, state, opened: typeof asset === "string" && asset !== "" ? asset : null });
+    const { asset, time } = this.content(root, "opened") ?? {};
+    this.connected({ projectRoot: root, state, opened: typeof asset === "string" && asset !== "" && typeof time === "number" ? { asset, time } : null });
   }
 
   /** A file of the session that goes on. */
@@ -274,4 +375,5 @@ export class UnityBridge {
   }
 }
 
+const CLOSED: UnityAnswer = { content: null, error: "closed" };
 const isCurrentFormat = (content: unknown) => isRecord(content) && content.format === FORMAT;

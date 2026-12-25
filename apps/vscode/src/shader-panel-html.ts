@@ -487,7 +487,8 @@ function materialHtml(sections: MaterialSection[], context: ShaderContext, live:
       const chosen = key === applied;
       const about = chosen ? [materialOrigin(material) || description, material.keywords.join(" ")] : [description];
       return optionHtml("material", key, h(label), about.filter(Boolean).map(breakable),
-        { chosen, live, end: slot.kind === "saved" && live ? link("deletePreset", l10n.t("Delete"), { key: slot.id, title: l10n.t("Delete this preset") }) : "" });
+        { chosen, live, end: slot.kind === "saved" && live ? link("deletePreset", l10n.t("Delete"), { key: slot.id, title: l10n.t("Delete this preset") })
+          : slot.kind === "project" && chosen && connection === "connected" && material.follow !== "applied" ? link("selectInUnity", l10n.t("Select in Unity"), { title: l10n.t("Select this material in the Unity editor") }) : "" });
     }).join("")}`).join("")
     + (live ? `<p class="actions"><button data-action="savePreset">${h(l10n.t("Save these keywords…"))}</button></p><p class="actions">${
       link("importPresets", l10n.t("Import saved keywords…"))} ${sections.some(({ choices }) => choices.some(({ slot }) => slot.kind === "saved")) ? link("exportPresets", l10n.t("Export…")) : ""}</p>` : "");

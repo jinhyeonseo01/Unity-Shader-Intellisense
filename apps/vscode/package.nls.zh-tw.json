@@ -42,6 +42,7 @@
   "unityShader.showVariantReport.title": "顯示變體（Variants）報告",
   "unityShader.openPreprocessed.title": "開啟前置處理結果",
   "unityShader.goToPreprocessedLine.title": "前往此行的前置處理結果",
+  "unityShader.comparePreprocessed.title": "將前置處理結果與 Unity 比較",
   "unityShader.pickUnityVersion.title": "選擇著色器資料夾的 Unity 版本",
   "unityShader.retryIndex.title": "重試索引",
   "unityShader.connectUnity.title": "連接 Unity",

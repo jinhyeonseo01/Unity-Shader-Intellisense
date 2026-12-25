@@ -1,4 +1,5 @@
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { assetOfShader } from "../project/graph-shaders";
 import { isMap, isUnityFileId, metaGuid, parseUnityYaml, unityGuid, type YamlValue } from "../project/unity-yaml";
 import type { ProjectMaterial, ProjectMaterialResult, ProjectShaderMaterials, UnityAssetReference } from "../protocol";
 
@@ -75,7 +76,8 @@ export function indexMaterials(inputs: ReadonlyMap<string, string | null>): Mate
 }
 
 export function shaderMaterials(index: MaterialIndex, shader: string): ProjectShaderMaterials {
-  const guids = [...index.guids].flatMap(([guid, paths]) => (paths.length === 1 && paths[0] === shader ? [guid] : []));
+  const asset = assetOfShader(shader);
+  const guids = [...index.guids].flatMap(([guid, paths]) => (paths.length === 1 && paths[0] === asset ? [guid] : []));
   const materials = guids.flatMap((guid) => index.byShader.get(guid) ?? []).flatMap(({ guid, fileId }) =>
     materialChain(index, guid, fileId).chain.slice(0, 1));
   return { materials, complete: index.complete };

@@ -10,6 +10,7 @@ import { searchIndex } from "../src/indexing/index-search";
 import { IndexWorker } from "../src/indexing/index-worker-client";
 import type { VariantQuery } from "../src/indexing/variant-check";
 import { ProjectAnalyses } from "../src/project/project-analyses";
+import type { UnityAnswer, UnityVariantRequest } from "../src/project/unity-bridge";
 import type { UnityProject, VariantCheck } from "../src/protocol";
 import { VariantChecks, type VariantSetting } from "../src/variant-checks";
 import type { CompiledMessage } from "../src/unity-messages";
@@ -60,6 +61,7 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
   const log: string[] = [];
   const during: { checking?: () => void } = {};
   const said: CompiledMessage[] = [];
+  const unsaved: string[] = [];
   const analyses = new ProjectAnalyses<unknown>([project], process.platform, undefined, {
     runner: new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))),
     status: ({ state }, previous) => { if (state !== previous) checks.indexChanged(); },
@@ -73,7 +75,7 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
       during.checking = undefined;
     },
     log: (line) => log.push(line), error: (message) => assert.fail(message),
-  }, { delayMs: 0, setting: async () => setting, unity: () => said });
+  }, { delayMs: 0, setting: async () => setting, unity: () => said, unsaved: () => unsaved });
   const views = new DocumentViews(async () => analyses, { get: (uri) => open.get(uri), all: () => [...open.values()] }, {
     diagnostics: ({ uri, diagnostics }) => published.set(uri, diagnostics), fileView: () => undefined,
     refresh: () => undefined, error: (message) => assert.fail(message),
@@ -90,7 +92,7 @@ async function editor(t: TestContext, project: UnityProject, setting: VariantSet
   };
   analyses.startIndexing();
   return {
-    checks, states, log, during, said, write, analyses, uriOf,
+    checks, states, log, during, said, unsaved, write, analyses, uriOf,
     save: (fileId: string) => {
       writeFile(path.join(project.root, fileId), open.get(uriOf(fileId))!.getText());
       checks.saved(uriOf(fileId));
@@ -304,6 +306,54 @@ test("a report tells the numbers of each pass and which combination has a proble
   assert.equal(ide.checks.report(ide.uriOf(SHADER), "warning"), null);
   ide.checks.request(ide.uriOf(SHADER));
   assert.notEqual((await ide.until("done")).report, id);
+});
+
+test("Unity compiles a checked combination when asked, and what it made goes with the result", { timeout: 60_000 }, async (t) => {
+  const text = shader(BOTH).replace("HLSLPROGRAM", "HLSLPROGRAM\n#pragma vertex v\n#pragma fragment f").replace("ENDHLSL", "void v() {}\nvoid f() {}\nENDHLSL");
+  const project = testProject(t, projectFiles());
+  const ide = await editor(t, project);
+  const uri = ide.uriOf(SHADER);
+  ide.write(SHADER, text);
+  ide.save(SHADER);
+  const id = (await ide.until("done")).report!;
+  const report = () => ide.checks.report(uri, "warning");
+  const [{ combinations, compilable }] = report()!.passes;
+  assert.deepEqual([compilable, combinations.map(({ compiled }) => compiled)], [true, combinations.map(() => null)]);
+  const combination = combinations.findIndex(({ keywords }) => keywords.join() === "_A,_B");
+  const asked: UnityVariantRequest[] = [];
+  const said = { shader: SHADER, file: SHADER, line: 9, severity: "Error", message: "undeclared", variants: [], platforms: [] };
+  const answers: Record<string, unknown>[] = [
+    { success: false, size: 0, constantBuffers: [], bindings: [{ kind: "Buffer", name: "_Data", slot: 1, sampler: -1, writable: true }], messages: [said] },
+    // As on Vulkan, whose compiler takes both stages with the first one.
+    { success: true, size: 0, constantBuffers: [], bindings: [], messages: [] },
+  ];
+  const compile = (of: number, answer: (at: number) => UnityAnswer) => ide.checks.compile({ uri, report: of, pass: 0, combination }, async (_root, stage) => answer(asked.push(stage) - 1));
+
+  // A refusal, and a report that is no longer the last, change nothing.
+  assert.equal(await compile(id, () => ({ content: null, error: "unread" })), "unread");
+  asked.length = 0;
+  assert.equal(await compile(id - 1, () => assert.fail()), null);
+  ide.states.length = 0;
+  assert.equal(await compile(id, (at) => ({ content: answers[at], error: null })), null);
+  assert.deepEqual(asked.map(({ asset, subShader, pass, passName, stage, keywords }) => [asset, subShader, pass, passName, stage, keywords.join()]),
+    [[SHADER, 0, 0, "Main", "vertex", "_A,_B"], [SHADER, 0, 0, "Main", "fragment", "_A,_B"]]);
+  assert.deepEqual(ide.states.map(({ state, report: told }) => [state, told]), [["done", id]]);
+  assert.deepEqual(report()!.passes[0].combinations[combination].compiled, [{
+    stages: ["vertex", "fragment"], success: false, size: 0, constantBuffers: [], bindings: [{ kind: "Buffer", name: "_Data", slot: 1, sampler: null, writable: true }],
+    messages: [{ fileId: SHADER, uri, line: 8, severity: "error", message: "undeclared" }],
+  }]);
+
+  ide.unsaved.push(ide.uriOf("Assets/Else.hlsl"));
+  assert.equal(await compile(id, () => ({ content: null, error: "closed" })), "closed");
+  ide.unsaved.push(uri);
+  assert.equal(await compile(id, () => assert.fail()), "unsaved");
+  ide.unsaved.length = 0;
+  // The answer is about a text that is no longer there.
+  assert.equal(await compile(id, () => {
+    ide.write(SHADER, `${text}\n`);
+    return { content: answers[1], error: null };
+  }), null);
+  assert.equal(report(), null);
 });
 
 test("changes that come before a check has chosen its document break nothing", { timeout: 60_000 }, async (t) => {

@@ -37,23 +37,56 @@ namespace Clerin.ShaderIntelliSense
         }
 
         [MenuItem(MenuPath, true)]
-        static bool CanOpenSelected() => SelectedShaderSource() != null;
+        static bool CanOpenSelected() => SelectedShader() != null;
 
         [MenuItem(MenuPath, false, 20)]
-        static void OpenSelected() => Open(SelectedShaderSource(), 1, 1);
+        static void OpenSelected() => Open(SelectedShader(), 1, 1);
 
-        /// <summary>The selected shader file, or the file of the selected material's shader. Null for a built-in shader and a Shader Graph.</summary>
-        static string SelectedShaderSource()
+        /// <summary>The selected shader file or Shader Graph, or that of the selected material's shader. Null for a built-in shader.</summary>
+        static string SelectedShader()
         {
             var selected = Selection.activeObject;
             var asset = AssetDatabase.GetAssetPath(selected is Material material ? material.shader : selected);
-            return IsShaderSource(asset) ? asset : null;
+            return CanOpen(asset) ? asset : null;
         }
 
-        static bool IsShaderSource(string asset) =>
+        public static bool CanOpen(string asset) => IsShaderSource(asset) || IsShaderGraph(asset);
+
+        public static bool IsShaderGraph(string asset) => asset != null && asset.EndsWith(".shadergraph", StringComparison.OrdinalIgnoreCase);
+
+        public static bool IsShaderSource(string asset) =>
             !string.IsNullOrEmpty(asset) && SourceExtensions.Contains(Path.GetExtension(asset).ToLowerInvariant());
 
-        static bool Open(string asset, int line, int column)
+        /// <summary>
+        /// In the header of the inspector of a shader file, a Shader Graph and a material. Unity's own buttons there open
+        /// a graph in Shader Graph and the rest in the External Script Editor, and an include file has none.
+        /// </summary>
+        [InitializeOnLoadMethod]
+        static void AddToInspector() => Editor.finishedDefaultHeaderGUI += editor =>
+        {
+            if (editor.targets.Length != 1) return;
+            var (asset, tooltip) = editor.target switch
+            {
+                // The material inside a graph is shown below the graph, which has the button.
+                Material material when !IsShaderGraph(AssetDatabase.GetAssetPath(material)) => (AssetDatabase.GetAssetPath(material.shader), "Opens the shader of this material"),
+                AssetImporter importer => (importer.assetPath, IsShaderGraph(importer.assetPath) ? "Shows the code Unity makes of this graph" : "Opens this file"),
+                _ => (null, null),
+            };
+            if (!CanOpen(asset)) return;
+            var button = new GUIContent(" Open in VS Code", ShaderWindow.Logo, tooltip);
+            using (new EditorGUILayout.HorizontalScope())
+            using (new EditorGUIUtility.IconSizeScope(new Vector2(12, 12)))
+            {
+                GUILayout.FlexibleSpace();
+                // Off for what cannot be edited, which can still be read.
+                var enabled = GUI.enabled;
+                GUI.enabled = true;
+                if (GUILayout.Button(button, EditorStyles.miniButton, GUILayout.ExpandWidth(false))) Open(asset, 1, 1);
+                GUI.enabled = enabled;
+            }
+        };
+
+        public static bool Open(string asset, int line, int column)
         {
             // A package Unity downloaded is not at its asset path.
             var file = Path.GetFullPath(FileUtil.GetPhysicalPath(asset));
@@ -63,7 +96,8 @@ namespace Clerin.ShaderIntelliSense
             if (!File.Exists(file)) return Fail(asset, $"There is no file {file}.");
             try
             {
-                VsCode.Open(executable, Path.GetDirectoryName(Application.dataPath), file, line, column);
+                // The code of a graph is in no file: the extension shows it once it is told of the graph.
+                VsCode.Open(executable, Path.GetDirectoryName(Application.dataPath), IsShaderGraph(asset) ? null : file, line, column);
             }
             catch (Exception error)
             {

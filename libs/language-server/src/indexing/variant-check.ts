@@ -59,7 +59,8 @@ export type VariantFinding = {
 
 type FileDiagnostic = { fileId: string; found: Diagnostic };
 /** `line`s are one-based here, as in the engine. */
-export type CheckedPass = Omit<VariantPass, "uri" | "groups" | "unity" | "built"> & {
+export type CheckedPass = Omit<VariantPass, "uri" | "groups" | "combinations" | "compilable" | "unity" | "built"> & {
+  combinations: VariantCombination[];
   id: PassId | null;
   name: string | null;
   /** What a build calls it, if that tells it from the others. */

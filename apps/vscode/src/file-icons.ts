@@ -4,6 +4,7 @@ import { ThemeIcon, Uri } from "vscode";
 
 const KINDS: Record<string, string> = {
   shader: "shader", hlsl: "hlsl", hlsli: "hlsl", compute: "compute", cginc: "cginc", raytrace: "raytrace", urtshader: "raytrace",
+  shadergraph: "shadergraph",
 };
 
 export type FileIcon = (name: string) => Uri | ThemeIcon;
