@@ -33,6 +33,7 @@
 | [docs/13-REPO-LAYOUT.md](13-REPO-LAYOUT.md) | 저장소 구조: 한 저장소 안의 패키지, 경계 규칙, 검사, 사이트·확장 배포 |
 | [docs/14-STAGE-4-MATERIAL-CONTEXT.md](14-STAGE-4-MATERIAL-CONTEXT.md) | 4a 프로젝트 머티리얼 키워드의 Unity 오라클과 서버 조회 |
 | [docs/15-STAGE-5-UNITY-BRIDGE.md](15-STAGE-5-UNITY-BRIDGE.md) | 5단계 세부 계획: 브리지의 역할, 셰이더 열기, 저장하지 않은 변경의 동기화, 잴 것, 파일 형식 초안, 작업별 단계 |
+| [docs/16-UNITY-BRIDGE-NEXT.md](16-UNITY-BRIDGE-NEXT.md) | 브리지의 다음 구조와 작업: 브리지가 없을 때의 동작, 요청 통로, Shader Graph, 컴파일 검사, 셰이더 창 |
 
 처음 읽는다면 01 → 03 → 11 순서로 본다. 구현된 동작은 [현재 확장 구조](../../../docs/architecture/VSCODE_EXTENSION.md), 작업 순서와 완료 기준은 [로드맵](11-ROADMAP.md), 결정과 미해결 위험은 [12](12-RISKS-AND-OPEN-QUESTIONS.md)에 둔다. 색인을 다룰 때는 [09 §5~6](09-PROJECT-INDEX.md#5-참조의-정확도)과 [08 §5.3](08-LANGUAGE-FEATURES.md#53-리팩터링)을 함께 본다.
 
