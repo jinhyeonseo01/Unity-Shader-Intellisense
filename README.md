@@ -195,9 +195,13 @@ Keep a preview, or hand it to someone.
 
 The pass after preprocessing, beside the source.
 
+### `Compare Preprocessed Output with Unity`
+
+The same pass as Unity preprocesses it, side by side. Needs the Unity package.
+
 ### `Show Variant Report`
 
-The combinations that were checked, and the number of variants.
+The combinations that were checked, and the number of variants. With the Unity package, Unity compiles a combination when you ask for it.
 
 ### `Show Include Graph`, `Open Symbol Explorer`, `Find Symbol`
 
@@ -305,7 +309,7 @@ If something does not look right, there are a few things you can check:
 
 ## Limitations
 
-- Shader Graph: only the generated shader is analyzed, when you open it with **View Generated Shader**.
+- Shader Graph: the code Unity makes of a graph is shown while the project is open in Unity with the Unity package. Without it a graph shows its properties, keywords and functions.
 - HDRP files get definition, hover and completion, but no rendering environment.
 - Surface shaders are not expanded.
 - There is no HLSL formatter.
@@ -382,7 +386,7 @@ pnpm verify         # all checks
 pnpm shots:vscode   # take the images of this README again (needs a packed extension and pnpm preview --port 4323)
 ```
 
-Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.0.4.vsix`.
+Install the extension you built with `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.1.0.vsix`.
 
 | Path | What it is |
 |---|---|

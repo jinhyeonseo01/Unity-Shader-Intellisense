@@ -6,11 +6,11 @@ import * as vscode from "vscode";
 import type { VariantReport } from "@clerin/shader-language-server/protocol";
 import { projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
-import { openShader, projectOf, rowOf, SHADER_ID, setValue, sidebar, tabOf, waitForSidebar } from "./sidebar";
+import { changePreview, openShader, press, projectOf, ROCK, rowOf, SHADER_ID, setValue, sidebar, tabOf, waitForSidebar } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
 const stateFile = (name: string) => projectFile("Library", "ShaderIntelliSense", `${name}.json`);
-const SESSION = { format: 1, session: "e2e" };
+const SESSION = { format: 2, session: "e2e" };
 const EDITOR = { ...SESSION, bridge: "0.0.1", unity: "6000.7.1f1", process: process.pid, graphicsApi: 21, quality: 0, assets: [] };
 const tell = (name: string, content: object) => writeText(stateFile(name), JSON.stringify(content));
 
@@ -43,7 +43,7 @@ test("the project tells whether Unity is connected", async () => {
   await openShader();
   await waitForSidebar((shown) => /Connect Unity…/.test(projectOf(shown, root())), "the project offers to connect Unity");
   await withUnity(async () => {
-    await tell("editor", { ...EDITOR, format: 2 });
+    await tell("editor", { ...EDITOR, format: 1 });
     await waitForSidebar((shown) => /has another version/.test(projectOf(shown, root())), "the sidebar asks for the other version");
     await vscode.workspace.fs.delete(stateFile("editor"));
     await waitForSidebar((shown) => /Not connected to Unity/.test(projectOf(shown, root())), "the sidebar tells that Unity is closed");
@@ -62,7 +62,7 @@ test("the first shader opened from Unity shows the sidebar and the dashboard beh
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(other));
     await vscode.commands.executeCommand("workbench.view.explorer");
     await waitFor(sidebar, ({ shader }) => shader.place === null, "the sidebar shows something else");
-    await tell("opened", { ...SESSION, asset: SHADER_ID });
+    await tell("opened", { ...SESSION, asset: SHADER_ID, time: 1 });
     await new Promise((resolve) => setTimeout(resolve, 500));
     assert.equal(dashboards().length, 0);
 
@@ -75,7 +75,7 @@ test("the first shader opened from Unity shows the sidebar and the dashboard beh
     assert.equal(dashboards()[0].isActive, false);
 
     await vscode.window.tabGroups.close(dashboards());
-    await tell("opened", { ...SESSION, asset: "Assets/Shaders/Features.shader" });
+    await tell("opened", { ...SESSION, asset: "Assets/Shaders/Features.shader", time: 2 });
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(other));
     await waitForSidebar(({ shader }) => shader.html.includes("Features.shader"), "the other shader is shown");
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -105,6 +105,75 @@ test("a shader that follows Unity's selection is shown with the selected materia
   await waitForSidebar(notice(/Not connected to Unity\. The material chosen below is used/), "the earlier choice is back");
   await setValue("follow", false);
   await waitForSidebar((shown) => !notice(/Follow the selection in Unity/)(shown), "a project without the package has no selection to follow");
+});
+
+test("the material a shader is shown with is selected in Unity, while it is connected", async () => {
+  const offered = ({ shader }: Awaited<ReturnType<typeof sidebar>>) => shader.html.includes('data-action="selectInUnity"');
+  const requests = stateFile("editor").with({ path: stateFile("editor").path.replace("editor.json", "requests") });
+  try {
+    await withUnity(async () => {
+      await changePreview({ kind: "material", projectRoot: root(), shader: SHADER_ID, material: ROCK });
+      await waitForSidebar(offered, "the material can be selected in Unity");
+      await press("selectInUnity");
+      const [[name]] = await waitFor(async () => (await vscode.workspace.fs.readDirectory(requests)).filter(([file]) => file.endsWith(".json")), (found) => found.length === 1, "Unity is asked");
+      const asked = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(requests, name))));
+      assert.deepEqual(asked, { ...SESSION, operation: "select", guid: ROCK.kind === "project" && ROCK.guid, fileId: "2100000" });
+      await tell(`results/${name.replace(".json", "")}`, { ...SESSION, error: "" });
+      await waitFor(async () => (await vscode.workspace.fs.readDirectory(vscode.Uri.joinPath(requests, "..", "results"))).length, (left) => left === 0, "the answer is read");
+    });
+    await waitForSidebar((shown) => !offered(shown), "nothing can be selected without Unity");
+  } finally {
+    await changePreview({ kind: "material", projectRoot: root(), shader: SHADER_ID, material: { kind: "new" } });
+  }
+});
+
+test("the code of a Shader Graph is shown when Unity gives it, and hosts the file of its function", async () => {
+  const header = projectFile("Assets", "Graphs", "Ripple.hlsl");
+  const graph = projectFile("Assets", "Graphs", "Ripple.shadergraph");
+  const code = graph.with({ scheme: "unity-shader-graph", path: `${graph.path}.shader` });
+  const node = {
+    m_Type: "UnityEditor.ShaderGraph.CustomFunctionNode", m_ObjectId: "1", m_FunctionName: "Ripple", m_SourceType: 0,
+    m_FunctionSource: "c".repeat(32), m_Precision: 1, m_Slots: [],
+  };
+  const about = { m_Type: "UnityEditor.ShaderGraph.GraphData", m_ObjectId: "0", m_Path: "Shader Graphs", m_GraphPrecision: 1, m_Properties: [], m_Keywords: [], m_Nodes: [{ m_Id: "1" }] };
+  const source = ["/* UNITY: Original start of shader */", "#pragma vertex vert", "#pragma fragment frag", '#include "Assets/Graphs/Ripple.hlsl"',
+    "float4 vert(float4 p : POSITION) : SV_Position { return p; }", "float4 frag() : SV_Target { Ripple_float(); return 0; }"].join("\n");
+  const shownText = () => vscode.workspace.textDocuments.find(({ uri }) => uri.toString() === code.toString())?.getText() ?? "";
+  try {
+    await writeText(header, "void Ripple_float() { }\n");
+    await writeText(header.with({ path: `${header.path}.meta` }), `guid: ${"c".repeat(32)}\n`);
+    await writeText(graph, [about, node].map((object) => JSON.stringify(object, null, 4)).join("\n\n"));
+    await waitForSidebar(({ files }) => JSON.stringify(files.nodes).includes("Ripple.shadergraph"), "the graph is listed");
+    await vscode.window.showTextDocument(code, { preview: false });
+    assert.match(shownText(), /Functions in HLSL files: Ripple\nShader "Shader Graphs\/Ripple"/);
+    await withUnity(async () => {
+      const requests = projectFile("Library", "ShaderIntelliSense", "requests");
+      const asked = async () => (await Promise.resolve(vscode.workspace.fs.readDirectory(requests)).catch(() => [])).filter(([file]) => file.endsWith(".json"));
+      const answer = async () => {
+        for (const [name] of await asked()) {
+          const request = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(requests, name))));
+          assert.deepEqual(request, { ...SESSION, operation: "source", asset: "Assets/Graphs/Ripple.shadergraph" });
+          await tell(`results/${name.replace(".json", "")}`, { ...SESSION, error: "", name: "Shader Graphs/Ripple", properties: [],
+            subShaders: [{ tags: [], passes: [{ name: "Forward", tags: [], source }] }] });
+          await vscode.workspace.fs.delete(vscode.Uri.joinPath(requests, name));
+        }
+      };
+      await waitFor(async () => (await answer(), shownText()), (text) => text.includes("Ripple_float();"), "the open document has the code");
+      const document = await vscode.workspace.openTextDocument(code);
+      const call = document.positionAt(document.getText().indexOf("Ripple_float();") + 2);
+      const found = await waitFor(async () => await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>("vscode.executeDefinitionProvider", code, call), (places) => places.length === 1, "the call has its definition");
+      assert.equal(("uri" in found[0] ? found[0].uri : found[0].targetUri).fsPath, header.fsPath);
+      assert.deepEqual(vscode.languages.getDiagnostics(code), []);
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(header));
+      await waitForSidebar(({ shader }) => /Ripple/.test(shader.html) && /Forward/.test(shader.html), "the header is shown in the pass of the graph");
+      // As from Unity's menu, which can start VS Code only on the project.
+      await tell("opened", { ...SESSION, asset: "Assets/Graphs/Ripple.shadergraph", time: 3 });
+      await waitFor(async () => vscode.window.activeTextEditor?.document.uri.toString(), (uri) => uri === code.toString(), "the graph opened in Unity is in front");
+    });
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await vscode.workspace.fs.delete(projectFile("Assets", "Graphs"), { recursive: true });
+  }
 });
 
 test("the environment is the one Unity has, also before it is saved", async () => {
@@ -198,7 +267,29 @@ test("the report of a pass has what Unity said of it, apart from what was checke
       assert.deepEqual(after.report!.passes.map(({ unity }) => unity.length), [1]);
       assert.match(after.html, /What Unity&#39;s compiler said[^]*:16<p>too simple<\/p>[^]*Fragment, D3D12: <code>_DETAIL_B<\/code>[^]*data-action="combination" data-key="[^"]*_DETAIL_B[^]*Checked combinations/);
       await tell("compile-messages", { ...SESSION, sources: [], messages: [] });
-      await report((now) => now.passes.every(({ unity }) => !unity.length), "the message goes when Unity has none");
+      const quiet = await report((now) => now.passes.every(({ unity }) => !unity.length), "the message goes when Unity has none");
+
+      const key = quiet.report!.passes[0].combinations.at(-1)!.keywords.join(" ");
+      for (const action of ["select", "compile"]) await vscode.commands.executeCommand("unityShader.variantReports", { type: "action", action, key });
+      const requests = projectFile("Library", "ShaderIntelliSense", "requests");
+      const stages: string[] = [];
+      await waitFor(async () => {
+        for (const [name] of (await Promise.resolve(vscode.workspace.fs.readDirectory(requests)).catch(() => [])).filter(([file]) => file.endsWith(".json"))) {
+          const request = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(requests, name))));
+          // A graph of an earlier test is asked for again.
+          if (request.operation !== "compile") continue;
+          assert.deepEqual([request.asset, request.passName, request.keywords.join(" ")], [SHADER_ID, "ForwardLit", key]);
+          const fails = request.stage === "fragment";
+          await tell(`results/${name.replace(".json", "")}`, { ...SESSION, error: "", success: !fails, size: fails ? 0 : 570, bindings: [],
+            constantBuffers: fails ? [] : [{ name: "UnityPerDraw", size: 736, constants: [{ type: "float4x4", name: "unity_ObjectToWorld", offset: 0, count: 0 }] }],
+            messages: fails ? [{ shader: SHADER_ID, file: SHADER_ID, line: 16, severity: "Error", message: "not drawn yet", variants: [], platforms: ["D3D12"] }] : [] });
+          await vscode.workspace.fs.delete(vscode.Uri.joinPath(requests, name));
+          stages.push(request.stage);
+        }
+        return stages;
+      }, (answered) => answered.length === 2, "Unity is asked for both stages");
+      const compiled = await report((now) => now.passes[0].combinations.at(-1)!.compiled !== null, "the report has what Unity compiled");
+      assert.match(compiled.html, /Compiled<\/span> vertex · 570 bytes[^]*UnityPerDraw[^]*float4x4 unity_ObjectToWorld[^]*Did not compile<\/span> fragment[^]*:16<\/button> not drawn yet/);
     });
     // A build needs no package in the project.
     const variantName = "ForwardLit (ScriptableRenderPipeline) (SubShader: 0) (ShaderType: Fragment)";

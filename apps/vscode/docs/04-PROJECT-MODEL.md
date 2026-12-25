@@ -102,7 +102,7 @@ LSP 경계에서는 파일 ID ↔ `file://` URI를 서버가 바꾼다. 같은 �
 | `Library/`, `Temp/`, `obj/`, `Logs/`, `UserSettings/` | 무시. PackageCache는 해석에만 쓴다. 브리지의 `Library/ShaderIntelliSense/`와 빌드 결과 `Temp/shader-stripping.json`은 서버가 따로 읽는다(05 §4.2, §5) |
 | 열린 편집 중 버퍼 | 디스크 대신 overlay. 저장 안 한 내용도 그 파일을 include하는 다른 파일 분석에 반영된다 |
 | `.meta` | 무시. GUID → 경로 표(05 §2, 머티리얼 찾기)를 만들 때만 읽는다 |
-| Shader Graph 셰이더 | 디스크에 HLSL이 없다. `Temp/`의 "View Generated Shader" 파일을 열었을 때만 분석한다. [16 §6](16-UNITY-BRIDGE-NEXT.md#6-shader-graph8c)에서 바꾼다 |
+| Shader Graph 셰이더 | 디스크에 HLSL이 없다. Unity가 연결돼 있으면 생성 코드를 받아 분석한다([16 §6](16-UNITY-BRIDGE-NEXT.md#6-shader-graph8c)) |
 
 **파일 역할.** 서버는 파일을 셋으로 나눈다. 한 파일이 둘을 겸할 수 있다(열린 헤더는 열린 파일이면서 호스트의 의존 파일이다). shader-validator의 언어 서버(`server_file_cache.rs`)와 같은 구분이다.
 

@@ -2,7 +2,7 @@
   "name": "shader-intellisense-for-unity",
   "displayName": "Shader IntelliSense for Unity",
   "description": "The complete shader toolkit for Unity: ShaderLab, HLSL and Cg IntelliSense that follows your passes, keywords, materials and variants, with macro expansion, include graph and quick fixes.",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "publisher": "clerin",
   "private": true,
   "license": "Apache-2.0",
@@ -402,6 +402,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.comparePreprocessed",
+        "title": "%unityShader.comparePreprocessed.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.showVariantReport",
         "title": "%unityShader.showVariantReport.title%",
         "category": "%unityShader.category%"
@@ -609,6 +614,10 @@
           "when": "resourceScheme == file && (editorLangId == hlsl || editorLangId == shaderlab)"
         },
         {
+          "command": "unityShader.comparePreprocessed",
+          "when": "resourceScheme =~ /^(file|unity-shader-graph)$/ && (editorLangId == hlsl || editorLangId == shaderlab)"
+        },
+        {
           "command": "unityShader.showVariantReport",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
         },
@@ -672,19 +681,19 @@
       "editor/title": [
         {
           "command": "unityShader.openPreprocessed",
-          "when": "resourceScheme == file && (editorLangId == hlsl || editorLangId == shaderlab)",
+          "when": "resourceScheme =~ /^(file|unity-shader-graph)$/ && (editorLangId == hlsl || editorLangId == shaderlab)",
           "group": "navigation"
         }
       ],
       "view/item/context": [
         {
           "command": "unityShader.files.openToSide",
-          "when": "view == unityShader.files && viewItem == file",
+          "when": "view == unityShader.files && viewItem =~ /^(file|graph)$/",
           "group": "navigation@1"
         },
         {
           "command": "unityShader.files.reveal",
-          "when": "view == unityShader.files && viewItem =~ /^(file|folder)$/",
+          "when": "view == unityShader.files && viewItem =~ /^(file|graph|folder)$/",
           "group": "navigation@2"
         },
         {

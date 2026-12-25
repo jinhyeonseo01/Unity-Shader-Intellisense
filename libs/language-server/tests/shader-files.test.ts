@@ -12,10 +12,12 @@ const FILES = {
   "Project/Assets/Shaders/Lit.shader.meta": "",
   "Project/Assets/Shaders/Nested/Lib.HLSL": "",
   "Project/Assets/Graph.shadergraph": "",
+  "Project/Assets/Part.shadersubgraph": "",
+  "Project/Assets/Samples~/Unimported.shadergraph": "",
   "Project/Assets/Scripts/Rock.cs": "",
 };
 
-test("the list has the index's files, by the folder Unity takes them from", async (t) => {
+test("the list has the index's sources and the graphs Unity imports, by the folder it takes them from", async (t) => {
   const project = testProject(t, FILES);
   const add = (name: string, source: string, folder: string, files: string[], readOnly = true): UnityPackage => {
     const at = path.join(path.dirname(project.root), folder);
@@ -41,7 +43,7 @@ test("the list has the index's files, by the folder Unity takes them from", asyn
   const { projectRoot, roots } = await shaderFiles(project, process.platform);
   assert.equal(projectRoot, project.root);
   assert.deepEqual(roots!.map(({ id, kind, version, elsewhere, readOnly, files }) => [id, kind, version, elsewhere, readOnly, files]), [
-    ["Assets", "assets", null, false, false, ["Shaders/Lit.shader", "Shaders/Nested/Lib.HLSL"]],
+    ["Assets", "assets", null, false, false, ["Graph.shadergraph", "Shaders/Lit.shader", "Shaders/Nested/Lib.HLSL"]],
     ["Packages/com.example.embedded", "packages", "1.2.3", false, false, ["A.hlsl"]],
     ["Packages/com.example.local", "packages", "1.2.3", true, false, ["B.compute"]],
     ["Packages/com.example.cached", "packageCache", "1.2.3", false, true, ["Runtime/C.cginc"]],
@@ -49,7 +51,7 @@ test("the list has the index's files, by the folder Unity takes them from", asyn
     ["<BUILTIN>", "builtin", null, false, true, ["UnityCG.cginc"]],
   ]);
   assert.deepEqual(roots!.flatMap(({ id, files }) => files.map((file) => `${id}/${file}`)).sort(),
-    await new ProjectFiles(project, process.platform).sourceFileIds(() => true));
+    (await new ProjectFiles(project, process.platform).sourceFileIds(() => true)).concat("Assets/Graph.shadergraph").sort());
   for (const { path: folder, files } of roots!) assert.ok(fs.existsSync(path.join(folder, files[0])));
 });
 
@@ -59,7 +61,7 @@ test("a folder that cannot be read is named in the list, and is an error to the 
   t.mock.method(fs.promises, "readdir", ((folder: string, options: { withFileTypes: true }) =>
     path.basename(folder) === "Nested" ? Promise.reject(Object.assign(new Error("denied"), { code: "EACCES" })) : readdir(folder, options)) as typeof readdir);
   const [assets] = (await shaderFiles(project, process.platform)).roots!;
-  assert.deepEqual([assets.files, assets.unreadable], [["Shaders/Lit.shader"], ["Shaders/Nested"]]);
+  assert.deepEqual([assets.files, assets.unreadable], [["Graph.shadergraph", "Shaders/Lit.shader"], ["Shaders/Nested"]]);
   await assert.rejects(new ProjectFiles(project, process.platform).sourceFileIds(() => true, true), /denied/);
 });
 

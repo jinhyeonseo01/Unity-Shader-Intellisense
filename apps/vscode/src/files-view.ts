@@ -1,5 +1,5 @@
-// The shader files of the workspace's projects, and only those: what the index
-// reads in Assets/, in the project's packages and in the editor. A native tree,
+// The shader files and Shader Graphs of the workspace's projects, and only those: what is
+// in Assets/, in the project's packages and in the editor. A native tree,
 // so that its keyboard, search and decorations are the Explorer's.
 import * as path from "node:path";
 import {
@@ -9,6 +9,7 @@ import {
 import type { LanguageClient } from "vscode-languageclient/node";
 import { SHADER_FILES_REQUEST, type ShaderFileList, type ShaderFileRoot } from "@clerin/shader-language-server/protocol";
 import { iconName, type FileIcon } from "./file-icons";
+import { graphDocument, isGraph } from "./graph-shaders";
 import type { GraphTarget } from "./graph-page";
 import { projectName } from "./labels";
 
@@ -24,6 +25,8 @@ type Node = {
   /** Null for a file. */
   children: Node[] | null;
   uri?: Uri;
+  /** What opens for the file; of a Shader Graph the code Unity makes of it. */
+  document?: Uri;
   /** The path to include a file by. */
   include?: string;
   /** The file in the include graph. */
@@ -71,10 +74,11 @@ function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadab
     const slash = file.lastIndexOf("/");
     const name = file.slice(slash + 1);
     const uri = Uri.file(path.join(rootPath, file));
+    const document = isGraph(file) ? graphDocument(uri) : uri;
     // Unity finds the editor's headers by their name alone.
-    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, include: kind === "builtin" ? file : `${rootId}/${file}`,
-      target: { projectRoot, file: `${rootId}/${file}`, program: null } });
-    if (!byFile.has(fileKey(uri))) byFile.set(fileKey(uri), node);
+    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, document,
+      ...(isGraph(file) ? {} : { include: kind === "builtin" ? file : `${rootId}/${file}`, target: { projectRoot, file: `${rootId}/${file}`, program: null } }) });
+    if (!byFile.has(fileKey(document))) byFile.set(fileKey(document), node);
   }
   for (const relative of unreadable) {
     Object.assign(folderOf(relative), { description: l10n.t("could not be read"), icon: new ThemeIcon("warning", new ThemeColor("list.warningForeground")) });
@@ -139,7 +143,7 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
         if (visible) this.refresh();
       }),
       window.onDidChangeActiveTextEditor(() => this.follow()),
-      onFile("unityShader.files.openToSide", ({ uri }) => commands.executeCommand("vscode.open", uri, ViewColumn.Beside)),
+      onFile("unityShader.files.openToSide", ({ document }) => commands.executeCommand("vscode.open", document, ViewColumn.Beside)),
       onFile("unityShader.files.copyIncludePath", ({ include }) => include && env.clipboard.writeText(include)),
       onFile("unityShader.files.showInGraph", ({ target }) => target && commands.executeCommand("unityShader.showInGraph", target)),
       onFile("unityShader.files.reveal", ({ uri }) => commands.executeCommand("revealFileInOS", uri)),
@@ -178,7 +182,7 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     return node.parent;
   }
 
-  getTreeItem({ id, label, children, uri, include, description, icon, expanded }: Node): TreeItem {
+  getTreeItem({ id, label, children, uri, document, include, description, icon, expanded }: Node): TreeItem {
     const item = new TreeItem(label, !children?.length ? TreeItemCollapsibleState.None
       : expanded ? TreeItemCollapsibleState.Expanded : TreeItemCollapsibleState.Collapsed);
     item.id = id;
@@ -186,8 +190,8 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     item.tooltip = uri?.fsPath;
     item.iconPath = icon ?? (children ? ThemeIcon.Folder : this.fileIcon(label));
     item.resourceUri = uri;
-    if (uri) item.contextValue = include ? "file" : "folder";
-    if (include) item.command = { command: "vscode.open", title: "", arguments: [uri] };
+    if (uri) item.contextValue = include ? "file" : document ? "graph" : "folder";
+    if (document) item.command = { command: "vscode.open", title: "", arguments: [document] };
     return item;
   }
 

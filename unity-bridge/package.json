@@ -1,6 +1,6 @@
 {
   "name": "com.clerin.shader-intellisense",
-  "version": "1.0.4",
+  "version": "1.1.0",
   "displayName": "Shader IntelliSense",
   "description": "Opens shaders from Unity in VS Code and gives the Shader IntelliSense for Unity extension what only the running editor knows.",
   "unity": "6000.7",

@@ -13,6 +13,7 @@ import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type Unresolved
 import { documentKeywords } from "./features/keywords";
 import { diagnosticKey } from "./indexing/variant-check";
 import { csharpNameDiagnostics } from "./features/csharp-names";
+import { graphFunctionDiagnostics } from "./features/graph-functions";
 import { passSummaries } from "./features/pass-summaries";
 import { shaderNameDiagnostics } from "./features/shader-names";
 import { isUnityAssetInput } from "./project/project-files";
@@ -208,6 +209,7 @@ export class DocumentViews {
     }, current) : [];
     if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes) : [];
+    if (found && unresolved !== "off") diagnostics.push(...await graphFunctionDiagnostics(analyses, found.context, current));
     const namesContext = unresolved !== "off" ? analyses.nameContext(uri) : null;
     const script = /\.cs$/i.test(uri);
     if (namesContext && (!script || namesContext.scope.csharp)) {

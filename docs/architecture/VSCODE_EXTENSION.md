@@ -17,6 +17,10 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/closedProject` | 작업 공간의 어느 프로젝트나 폴더에도 없는 파일(`uri`)을 담은 Unity 프로젝트의 루트와 에디터 버전(§4.11). 없거나 이미 열려 있으면 null |
 | `unityShader/shaderFiles` | 작업 공간의 프로젝트마다 셰이더 파일 목록(§4.7 파일 뷰). 파일이 있는 최상위 폴더(`Assets`, 패키지, 에디터의 CGIncludes)의 종류·경로·버전·읽기 전용 여부와 그 아래 파일, 읽지 못한 폴더를 담는다. 프로젝트 밖의 폴더는 `null`이다. 색인을 시작하거나 기다리지 않는다 |
 | `unityShader/shaderFilesChanged` | 초기화 옵션 `shaderFiles: true`를 보낸 클라이언트에 보내는 알림. 셰이더 파일이 생기거나 지워졌거나 프로젝트를 다시 읽어 위 목록이 낡았다 |
+| `unityShader/graphShader` | 그래프의 셰이더를 보이는 읽기 전용 문서(`unity-shader-graph:<그래프 경로>.shader`)의 글(§3.7). 연결된 Unity가 바쁘면 답이 올 때까지 기다린다 |
+| `unityShader/graphShaderChanged` | 위의 열린 문서의 글이 바뀌었다는 알림. 클라이언트가 다시 묻는다 |
+| `unityShader/compileVariant` | 변형 보고서의 조합 하나를 Unity에서 컴파일하게 한다(§4.10). 보고서의 `id`와 그 안의 자리로 조합을 가리킨다. 결과는 보고서에 담기고, 못 하면 이유(`UnityRefusal`)를 돌려준다 |
+| `unityShader/comparePreprocessed` | 문서의 한 줄을 컴파일하는 Pass의 전처리 결과를 확장과 Unity가 만든 것으로 나란히 준다(§4.3) |
 | `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
 | `unityShader/projectMaterial` | 프로젝트 절대 루트·GUID와 선택적 객체 ID로 찾은 저장값과 부모 체인, 해석 상태. 체인을 모두 확인하면 머티리얼이 켜는 키워드 집합(빈 집합 포함)을 함께 준다 |
 | `unityShader/projectShaderMaterials` | 프로젝트 절대 루트·셰이더 파일 ID에 대응하는 머티리얼 목록과 색인 범위의 완전성 |
@@ -330,6 +334,23 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 색인을 다시 만드는 요청(`ProjectIndexing.rebuild`)은 앞의 색인에서 아무것도 이어받지 않는다. 캐시 파일을 지우고 작업 스레드가 가진 색인도 쓰지 않는다. 끝날 때까지는 편집이 있어도 처음부터 다시 시작하지 않으며, 완성과 호스트 찾기는 마지막 스냅숏으로 계속 답한다. 다른 프로젝트의 색인은 그대로다.
 
+### 3.7 Shader Graph
+
+`.shadergraph`에는 HLSL이 없고, 셰이더는 Unity가 임포트할 때 만든다. 확장은 그래프를 고치지 않고 읽기만 한다.
+
+**Unity 없이** 그래프 파일의 JSON을 읽는다(`shader-graph.ts`). 파일은 빈 줄로 나뉜 JSON 객체들이다. 그 전의 한 객체짜리 형식은 읽지 않는다.
+
+- 색인(`indexing/graph-links.ts`)은 그래프와 서브그래프마다 쓰는 서브그래프와 HLSL 파일의 GUID를 둔다. 파일의 시각과 크기가 그대로면 다시 읽지 않는다. 헤더를 쓰는 그래프는 서브그래프를 거쳐서도 찾는다.
+- Custom Function 노드가 부르는 이름(`이름_float`, `이름_half`)이 그 HLSL 파일에 없으면 `GRAPH_FUNCTION_MISSING`, 있지만 인자의 수·방향·형식이 맞지 않으면 `GRAPH_FUNCTION_ARGUMENTS`를 Warning으로 그 HLSL 파일에 보인다. 이름이 꺼진 갈래에 있거나 파일이 `##`로 이름을 만들면 알리지 않는다. 모르는 타입은 맞는 것으로 본다. 새 `ProviderNode`(반사로 찾는 함수)는 보지 않는다.
+
+**Unity가 연결돼 있으면** 생성 코드를 받는다(`project/graph-shaders.ts`, 작업 `source` §6.7).
+
+- 받은 Pass마다의 HLSL에 `Properties`와 태그를 붙여 ShaderLab 하나로 만든다. Unity가 앞에 넣은 define은 뺀다. 렌더 상태는 공개 API가 주지 않아 없다.
+- 프로젝트에 파일을 만들지 않는다. 서버의 메모리에만 있고(`ProjectFiles.generated`), 파일 ID는 `Assets/X.shadergraph.shader`다. 정의 이동, 호버, 키워드 미리보기, include 그래프는 다른 셰이더와 같다. 읽기 전용이라 진단은 보내지 않고(§3.4), 색인과 프로젝트 전체 검색에도 들지 않는다.
+- 그래프를 열거나, 그래프가 쓰는 HLSL 파일을 열 때 묻는다. 프로젝트의 모든 그래프를 미리 묻지 않고, HLSL 파일 하나에 네 개까지만 묻는다. 헤더의 분석은 답을 기다리지 않는다. 답이 오면 다시 분석한다.
+- 다시 받는 때는 Unity가 그 그래프를 다시 임포트했을 때다. `shaders.json`의 해시(§6.6)로 안다. Unity 밖에서 파일을 바꾸면 Unity로 돌아갈 때까지 앞의 코드가 남는다.
+- 연결이 끊겨도 받은 코드는 남는다. 받은 적이 없으면 문서에 이유와 함께 속성, 키워드, Custom Function의 이름을 보인다.
+
 ## 4. 언어 기능
 
 코드는 `libs/language-server/src/features/`에 있다. 기능마다 파일 하나다.
@@ -346,6 +367,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 작업 스레드는 승인된 색인의 `includedBy`에서 현재 렌더링 프로필로 헤더를 실제로 읽은 Pass 목록을 가져온다. 서버의 현장 언어 서비스가 후보의 Pass 위치와 실제 include를 확인한다.
   - 순위는 웹 색인과 같은 엔진 함수(`rankHosts`, ANALYSIS_AND_INDEX.md §2)를 쓴다. 내장 헤더의 분석 호스트, Lit의 ForwardLit, 이름에 Forward가 든 Pass, 단위 파일이 적은 Pass, 셰이더 경로와 Pass 번호 순이다.
   - 헤더를 읽는 `.shader` Pass가 없으면 그 헤더를 읽는 `.compute`·`.raytrace`·`.urtshader`를 파일 전체 단위의 호스트로 쓴다(엔진 `isWholeFileProgram`). 이런 호스트에는 머티리얼, 미리볼 키워드와 고를 Pass가 없다.
+  - 이런 파일도 없으면 헤더를 Custom Function으로 쓰는 Shader Graph의 Pass에서 분석한다. Unity에서 코드를 받은 그래프만이다(§3.7).
   - Pass 안에서 분석하면 셰이더가 include 앞에 둔 `#define`과 그 Pass의 주입 define이 헤더에도 보인다.
   - 색인이 준비되기 전에는 열린 셰이더(없으면 열린 파일 전체 단위 프로그램)에서 같은 현재 프로필과 순위를 사용한다. 유효한 호스트가 없으면 헤더를 단독 분석한다.
   - 후보 목록은 승인된 스냅숏 동안 공유한다. 실제 include 확인은 현장 언어 서비스의 Pass와 프로필별 전처리 캐시를 쓰며, 입력이 바뀌면 해당 경로의 캐시를 무효화한다.
@@ -401,6 +423,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 앞의 두 줄에 셰이더와 Pass, 플랫폼과 켜진 키워드를 적는다.
 - 문서는 바뀌지 않는다. 결과가 이미 연 문서와 같으면 그 문서를 보이고, 다르면 새로 연다. 그래서 두 Pass나 두 키워드의 결과를 비교할 수 있다.
 - 결과 문서에서 F12를 누르면 그 줄이 나온 원문으로 간다. 디스크에 없는 파일(Unity가 넣는 줄)에서 나온 줄은 갈 곳이 없다.
+- "전처리 결과를 Unity와 비교"(`unityShader.comparePreprocessed`)는 Unity 패키지가 있을 때 같은 Pass를 Unity에도 전처리하게 해(§6.7 `preprocess`) 비교 편집기로 연다. Unity는 줄과 공백을 다시 쓰므로 양쪽 모두 토큰에서 한 문장에 한 줄로 새로 적는다(`features/preprocessed-comparison.ts`). 꺼진 키워드의 `static const int` 줄은 순서에 뜻이 없어 정렬하고, 남은 `#pragma`와 `dynamic_branch` 키워드의 선언은 뺀다. 확장은 Pass를 프래그먼트 스테이지로 읽으므로 그 스테이지를 비교한다. Unity가 글을 주지 않는 플랫폼(Vulkan, OpenGL, WebGPU)에서는 그렇게 알린다.
 - 결과는 창이 떠 있는 동안만 있다. 닫은 문서는 최근 10개까지 남긴다. 다시 연 창의 탭에는 셰이더에서 다시 열라는 안내가 보인다.
 
 ### 4.4 진단과 비활성 코드
@@ -482,7 +505,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - `when`으로 숨긴 뷰의 `focus` 명령은 아무 일도 하지 않는다. 그래서 상태 표시줄과 대시보드는 보이는 쪽을 여는 `unityShader.showShaderPanel`을 쓴다.
   - 사용자가 VS Code의 뷰 옮기기로 왼쪽 뷰를 옮겨 두었으면 그 자리에 남고, 보조 사이드바에 우리 탭이 보이는 동안만 숨는다.
 - 문맥 모델(`shader-context.ts`)이 활성 셰이더의 `unityShader/context`, 프로젝트 목록, 색인 상태를 한 번씩만 받아 들고 상태 항목과 뷰가 그것을 그린다. 셰이더가 아닌 파일로 옮기면 마지막 셰이더를 남기되 값을 바꾸는 컨트롤을 끈다(잠금). 서버가 멈추면 모두 비운다.
-- **파일**: 색인이 읽는 셰이더 파일과 그것이 든 폴더만 보인다. 프로젝트가 여럿이면 프로젝트가 최상위다.
+- **파일**: 색인이 읽는 셰이더 파일과 Shader Graph, 그것이 든 폴더만 보인다. 그래프를 누르면 Unity가 만든 코드(§3.7)를 연다. VS Code의 탐색기에서 여는 것은 그대로 JSON이다. Unity가 임포트하지 않는 `Samples~`의 그래프와 서브그래프는 뺀다. 프로젝트가 여럿이면 프로젝트가 최상위다.
   - 최상위는 `Assets`, `Packages`(embedded와 local), `PackageCache`(Unity가 관리하는 패키지, 읽기 전용), `CGIncludes`(에디터 내장 헤더, 읽기 전용)이고, 셰이더 파일이 없는 것은 뺀다. 패키지 이름 옆에 `package.json`의 버전을 적고, 프로젝트 밖의 local 패키지와 에디터의 사본을 읽는 패키지는 그렇다고 적는다. lock에 없는 PackageCache 폴더는 나오지 않는다.
   - 서버의 `project/shader-files.ts`가 색인과 같은 함수(`ProjectFiles.sourceFileIds`)로 폴더를 읽는다. 색인 중이거나 색인을 꺼도 나온다. 읽지 못한 폴더는 트리에 경고로 남는다. 파일 약 920개와 CGIncludes 58개인 프로젝트에서 0.13초 걸렸다(2026-12-22, Windows에서 되풀이해 잰 값).
   - 뷰가 보일 때만 묻는다. 다시 묻는 때는 뷰가 다시 보일 때, 서버의 `unityShader/shaderFilesChanged`가 올 때다. 폴더의 이름을 바꾸거나 지워도 이 알림이 온다(§2.5). 답이 전과 같으면 다시 그리지 않고, 항목 ID가 경로라서 펼침과 선택이 남는다.
@@ -557,6 +580,10 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **목록과 상세**: 목록은 화면에 적용한 조합과 다른 키워드만 `+`와 `−`로 적는다. 상세에는 전체 키워드, 머티리얼, 문제가 있고 문제마다 원문을 열거나 옆에서 연다. 탭 안의 선택은 미리보기를 바꾸지 않는다. 폭이 좁으면 목록과 상세를 번갈아 보인다.
 - **마지막 빌드**: Unity의 렌더 파이프라인이 플레이어를 빌드할 때 `Temp/shader-stripping.json`에 쓴 수를 이 Pass의 스테이지마다 제거 전과 후로 보인다(`build-variants.ts`). 추정치에는 쓰지 않는다. 그래픽 API마다 나온 수는 더한다. 프로젝트의 빌드 스크립트가 그 뒤에 지운 변형은 빠지지 않은 수다. 검사가 읽은 파일 중 하나라도 빌드보다 새것이면 이전 빌드의 수라고 적는다. 한 SubShader에 이름이 같은 Pass가 둘이면 가를 수 없어 비운다. 파일이 없으면 만드는 방법(`Export Shader Variants`)을, 형식을 모르면 읽을 수 없다고 적는다. 브리지는 필요 없다.
 - **Unity가 알려 준 내용**: Unity의 컴파일 메시지(§6.3) 중 이 Pass의 것을 따로 보인다. 메시지의 변형 글에서 셰이더, SubShader 번호, Pass 이름이 모두 맞을 때만 이 Pass의 것으로 본다(`messagesOfPass`). 키워드는 스테이지마다 다르므로, 검사한 조합에서 그 스테이지의 키워드만 남겨 똑같으면 그 조합으로 가는 링크를 붙인다. 검사한 수와 문제 수에는 넣지 않는다. 메시지가 바뀌면 서버가 마지막 상태를 다시 알려 열린 탭이 갱신된다.
+- **Unity에서 컴파일**: Unity 패키지가 있으면 조합의 상세에 "Unity에서 컴파일" 단추가 있다. 사용자가 누를 때만 그 조합의 스테이지마다 요청 하나씩(§6.7 `compile`) 보낸다. 상태는 셋이다: 컴파일하지 않음, 컴파일됨, 컴파일되지 않음. 결과에는 스테이지의 크기, 상수 버퍼와 상수의 오프셋, 바인딩, 메시지가 있다. Vulkan·OpenGL·WebGPU의 컴파일러는 모든 스테이지를 첫 스테이지와 함께 컴파일하므로 한 줄로 묶는다.
+  - 결과는 검사 결과(`VariantChecks`)에 붙어 있어, 파일이나 문맥이 바뀌면 함께 사라진다. 기다리는 동안 바뀌면 답을 버린다.
+  - 저장하지 않은 파일이 있으면 묻지 않고 알린다. 저장했지만 Unity가 아직 읽지 않은 파일이 있으면 Unity가 `unread`로 답한다. Unity로 돌아가면 읽는다.
+  - 표면 셰이더(`#pragma surface`)와 컴퓨트 셰이더에는 단추가 없다. 앞의 것은 Pass를 Unity가 만들고, 뒤의 것은 이 API가 다루지 않는다.
 - **이전 결과**: 파일이나 문맥이 바뀌면 탭은 보이던 결과를 두고 이전 결과라고 알린다. 사용자가 최신 결과를 고르거나 다시 검사할 때 바꾼다.
 - 확인: `pnpm oracle:variant-counts --unity <Unity.exe>`가 작은 셰이더를 머티리얼과 함께 빌드해 스테이지마다 Unity가 만든 키워드 집합을 적는다. `libs/engine/tests/variant-count.test.ts`가 그 수와 비교한다. 프로젝트 설정이 제거하는 안개·인스턴싱·`multi_compile_fwdbase` 사례는 수가 달라 비교하지 않는다.
 
@@ -671,15 +698,16 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - VS Code에는 프로젝트 폴더와 `-g 파일:줄:열`을 넘긴다. 프로젝트에 `.code-workspace`가 하나면 폴더 대신 그것을 넘긴다. 프로젝트를 연 창이 있으면 그 창에서 열린다.
 - VS Code는 `VsCode.cs`가 사용자가 고른 경로, 기본 설치 폴더, Windows 레지스트리의 등록 순으로 찾는다. 고른 경로가 없어졌으면 다른 것을 찾지 않고 알린다.
 - 열지 못하면 Unity의 기본 동작으로 넘기고, 같은 이유는 콘솔에 한 번만 남긴다. `Preferences > Shader IntelliSense`의 진단 보고서에 마지막 실패가 있다.
-- 에셋의 우클릭 메뉴 `Open Shader in VS Code`는 셰이더 파일이나 머티리얼의 셰이더를 연다. 자동으로 열기를 꺼도 쓸 수 있다.
+- 에셋의 우클릭 메뉴 `Open Shader in VS Code`는 셰이더 파일이나 Shader Graph, 또는 머티리얼이 쓰는 것을 연다. 자동으로 열기를 꺼도 쓸 수 있다. 그래프의 더블클릭은 그대로 Shader Graph 창을 연다.
+- 그래프의 코드는 파일이 아니므로 VS Code에는 프로젝트 폴더만 넘긴다. 확장이 `opened.json`의 에셋과 연 시각을 보고 문서를 연다(`graph-shaders.ts`). 마지막으로 연 시각을 `workspaceState`에 두어 창을 다시 켜도 한 번만 연다.
 - **처음 열 때**(`unity-welcome.ts`): 프로젝트마다 한 번, Unity에서 연 셰이더와 함께 셰이더 뷰와 대시보드 탭을 연다. 다시 열지 않으므로 사용자가 닫으면 그대로다. 연 프로젝트는 `workspaceState`에 둔다. 연 파일은 `OpenedShader.cs`가 `opened.json`에 에셋 경로로 적고, 서버가 `unityShader/unityConnection` 알림에 `opened`로 싣는다. 이 파일이 VS Code가 셰이더를 열기 전에 올 수 있어서, 그 셰이더가 앞에 나온 뒤에 연다. VS Code는 웹뷰를 앞에만 열 수 있어서 대시보드를 연 다음 셰이더를 다시 앞으로 가져온다. 대시보드 탭이 이미 있으면 셰이더 뷰만 연다. `Send state to VS Code`를 끄면 열지 않는다.
 
 ### 6.2 에디터의 상태
 
-패키지는 에디터만 아는 것을 `Library/ShaderIntelliSense/`에 JSON 파일로 쓰고, 서버가 읽는다. VS Code에서 Unity로 가는 통로는 없다.
+패키지는 에디터만 아는 것을 `Library/ShaderIntelliSense/`에 JSON 파일로 쓰고, 서버가 읽는다. 반대로 VS Code가 Unity에 시키는 일은 §6.7에 있다.
 
 - **쓰기**(`EditorSession.cs`, `StateFile.cs`): 0.1초마다 파일별로 값이 바뀌었는지 값싼 수(`Stamp`)로 확인하고, 한 번 더 확인할 때까지 그대로면 쓴다. Unity가 뒤로 갈 때는 기다리지 않는다. 내용이 같으면 쓰지 않는다. 임시 파일에 다 쓴 뒤 바꿔 넣는다. 값을 읽다가 실패하면 그 파일을 지운다. 서버가 옛 값 대신 프로젝트의 파일을 쓰게 하기 위해서다. 이유는 진단 보고서에 남는다.
-- **세션**: 모든 파일에 형식 버전(`format`)과 세션 ID(`session`)가 있다. ID는 Unity를 켤 때마다 새로 만들고, 스크립트를 다시 컴파일해도 그대로다. 정상 종료하거나 설정 `Send state to VS Code`를 끄면 파일을 지운다.
+- **세션**: 모든 파일에 형식 버전(`format`)과 세션 ID(`session`)가 있다. 형식 버전은 `BridgeFolder.cs`와 서버의 `unity-bridge.ts`에 있고, 있던 것의 뜻이 바뀔 때만 올린다. 필드나 작업을 더할 때는 올리지 않는다. ID는 Unity를 켤 때마다 새로 만들고, 스크립트를 다시 컴파일해도 그대로다. 정상 종료하거나 설정 `Send state to VS Code`를 끄면 파일을 지운다.
 - **읽기**(서버의 `project/unity-bridge.ts`): 연결된 동안 0.1초, 아니면 2초마다 파일의 시각과 크기를 묻는다. Windows에서는 감시하는 폴더를 지울 수 없어서 `Library`를 감시하지 않는다. 바꿔 넣는 순간의 없거나 잘린 파일은 앞의 값을 유지하고 다시 읽는다. `editor.json`의 프로세스가 끝났거나, 파일이 컴퓨터를 켜기 전의 것이거나, 다른 파일의 세션이 `editor.json`과 다르면 쓰지 않는다.
 - **연결 상태**: `unityShader/unityConnection` 알림이 프로젝트마다 설치 안 됨, 연결 안 됨, 연결됨, 버전 다름을 전한다. 사이드바의 프로젝트 칸이 보인다. 설치하지 않았거나 버전이 다르면 확장의 버전에 맞는 Git URL을 복사하게 한다(`unity-package.ts`). 프로젝트의 `manifest.json`은 고치지 않는다.
 - Unity가 전한 것이 바뀌면 미리보기의 변경과 같은 길(`PreviewStore`)로 열린 문서를 다시 분석한다. 프로젝트를 다시 읽지 않는다.
@@ -719,7 +747,39 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **Shader Graph**: 그래프 파일의 `m_Path`와 파일 이름으로 만든다. 템플릿으로만 쓰는 그래프는 `.meta`를 보고 `Hidden/`을 붙인다. 지형용 그래프는 URP가 함께 만드는 `Hidden/<이름>_AddPass`와 `Hidden/<이름>_BaseMapGen`도 넣는다. 파일의 시각이 그대로면 다시 읽지 않는다.
 - **갱신**: 에셋을 임포트할 때 다시 모은다. 이름을 바꾸거나 지운 셰이더도 임포트 직후에 보인다.
 - **쓰는 곳**: 셰이더 이름의 완성과 누락 진단(§3의 `shader-name-query.ts`).
+- **그래프의 해시**(`graphs`): 그래프마다 `AssetDatabase.GetAssetDependencyHash`를 함께 적는다. 서버는 이것이 달라진 그래프의 코드만 다시 받는다(§3.7).
 
-### 6.7 시험
+### 6.7 Unity에 시키기
+
+서버가 `requests/<id>.json`에 작업 이름(`operation`)과 그 입력을 쓰면, Unity가 같은 이름의 `results/<id>.json`에 답한다. `error`가 비어 있으면 성공이다. ID는 시각과 무작위 값이라 이름 순서대로 하고, 창을 여럿 열어도 섞이지 않는다.
+
+- **Unity 쪽**(`Requests.cs`): 상태와 같은 0.1초 확인에서 요청을 하나 하고, 더 있으면 다음 갱신에 이어서 한다. 세션이 다른 요청과 요청이 아닌 파일은 버린다. 작업은 `Operations` 표에 이름으로 둔다. 표에 없는 이름에는 `unknown`이라고 답한다. 임의의 코드나 메뉴를 실행하는 작업은 두지 않는다.
+- **서버 쪽**(`UnityBridge.ask`): 시간 제한이 없다. Unity가 임포트하거나 컴파일하는 동안 요청은 파일로 남아 있다가 끝나면 답을 받는다. 취소하면 요청 파일을 지운다. 연결이 끊기거나 세션이 바뀌면 `closed`로 끝난다. 읽은 결과는 서버가 지우고, 남은 것은 Unity가 켜지고 꺼질 때 지운다.
+- **확장 쪽**(`unity-requests.ts`): 1초가 지나도 답이 없으면 "Unity의 답을 기다리는 중"과 취소를 알림으로 보인다.
+- `Send state to VS Code`를 끄면 요청도 받지 않는다.
+
+| 작업 | 하는 일 |
+|---|---|
+| `select` | 머티리얼을 Unity에서 선택하고 자리를 보인다. 머티리얼 탭에서 고른 프로젝트 머티리얼의 `Select in Unity`가 쓴다 |
+| `source` | 셰이더의 `Properties`와 Pass마다의 태그와 HLSL을 준다. `ShaderUtil.GetShaderData`의 공개 API만 쓴다. 셰이더가 아니면 `missing`이다 |
+| `compile` | Pass의 스테이지 하나를 받은 키워드와 플랫폼으로 컴파일해 성공 여부, 크기, 상수 버퍼, 바인딩, 메시지를 준다(`ShaderData.Pass.CompileVariant`). 메시지는 `compile-messages.json`(§6.3)에도 나가 문제 목록에 보인다 |
+| `preprocess` | 같은 입력을 전처리한 글을 준다(`PreprocessVariant`) |
+
+`compile`과 `preprocess`는 할 수 없는 이유를 구별한다(`Variant.cs`).
+
+- `unread`: 셰이더나 그것이 include하는 파일의 수정 시각이 Unity가 마지막으로 읽은 때와 다르다. Unity는 임포트할 때 읽은 글을 컴파일하므로, 그대로 하면 옛 글의 결과를 새 글의 것처럼 보이게 된다. 임포트를 대신 시키지는 않는다.
+- `pass`: 그 번호의 Pass 이름이 파일과 다르다.
+- `platform`: 에디터에 그 플랫폼의 모듈이 없다. 플랫폼 이름은 서버의 `unity-platforms.ts`가 Unity의 이름으로 바꾼다.
+
+### 6.8 Unity 안의 창과 단추 (`ShaderWindow.cs`, `MaterialCheck.cs`)
+
+- `Window > Shader IntelliSense`는 Unity에서 머티리얼을 만지는 사람이 볼 것만 보인다. 위에서부터 상태를 보내는지와 설정 단추, 선택한 머티리얼(미리보기, 셰이더, 켜진 키워드), 컴파일러의 메시지, 맨 아래 줄에 환경(품질 레벨, 파이프라인, 그래픽 API, 색 공간)이다. 글은 영어만 쓴다. 모양은 `ShaderWindow.uss`에 있고, 색은 두 테마에 맞도록 Unity의 스타일 변수를 쓴다.
+- 창이 보이는 것은 §6.3의 파일로 이미 보내는 내용이다(`StateFile.Latest`). 창이 따로 모으지 않는다. 그래서 보내기를 끄면 머티리얼과 메시지 대신 그렇게 알린다.
+- 파일의 내용을 새로 읽은 횟수(`StateFile.Reads`)가 바뀔 때만 다시 그린다. 이 비교는 창의 일정(`schedule`)이 하므로, 창을 닫거나 다른 탭 뒤로 보내면 돌지 않는다.
+- 메시지는 고른 셰이더의 것, 오류, 나머지 차례이고 100개까지다. 오류, 경고, 고른 셰이더로 거를 수 있다. 누르면 VS Code의 그 줄을 연다. Unity가 관리하는 패키지 파일의 경고는 사용자가 고칠 수 없어 보이지 않는다(§3.4와 같은 기준, `CompiledFiles.IsEditable`). 그런 파일의 오류는 그것을 쓰는 셰이더 때문일 수 있어 보인다.
+- `Compile Test`는 지금 쓰는 SubShader의 Pass마다 버텍스와 프래그먼트 스테이지를 머티리얼의 키워드와 지금 켜진 전역 키워드로, 에디터의 그래픽 API용으로 컴파일한다. §6.7의 `compile`과 같은 함수(`CompiledVariant.Compile`)를 스테이지 하나씩 부르므로 그 사이에 에디터가 움직인다. 진행과 Pass마다의 결과를 보인다. 머티리얼, 품질 레벨, 에셋이 바뀌면 결과를 버린다. 변형 보고서가 없는 읽기 전용 셰이더와 그래프도 여기서 컴파일할 수 있다.
+- 머티리얼, 셰이더 파일(§6.1의 확장자), Shader Graph의 인스펙터 머리 오른쪽에 작은 `Open in VS Code` 단추가 있다(`Editor.finishedDefaultHeaderGUI`). Unity의 단추는 그래프를 Shader Graph로 열고, `.hlsl` 같은 include 파일에는 없다. 우클릭 메뉴와 같은 일을 한다. 내장 셰이더처럼 파일이 없으면 나오지 않는다.
+
+### 6.9 시험
 
 `pnpm check:unity-bridge --unity <Unity.exe>`가 임시 프로젝트에 패키지를 설치하고 Unity를 띄워 확인한다. 시험 코드는 파일로 요청을 받는 `tools/unity-bridge/BridgeDriver.cs`로 에디터 안에서 돌고, VS Code 대신 받은 인자를 적는 대역을 쓴다. 상태는 서버의 `UnityBridge`로 읽어 재컴파일, 강제 종료와 재시작, 패키지 제거와 재설치까지 확인한다. Unity가 있어야 하므로 `pnpm verify`에는 들지 않는다. `--project <폴더>`를 주면 프로젝트를 남겨 다시 쓴다.

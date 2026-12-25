@@ -9,6 +9,7 @@ import type { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { isShaderHeader, normalizedSource } from "../project/project-files";
+import { indexGraphs, isGraphFile, type GraphLinks } from "./graph-links";
 import { indexMaterials, type MaterialIndex } from "./project-materials";
 import { indexShaderLinks, type ShaderLinks } from "./shader-links";
 
@@ -27,6 +28,7 @@ type ReverseUnits = ReadonlyMap<string, ReadonlySet<string>>;
 
 type Observations = {
   inventory: ReadonlyMap<string, string | null>;
+  /** The text of each; of a Shader Graph its `stamp`. */
   assets: ReadonlyMap<string, string | null>;
   sources: ReadonlyMap<string, string | null>;
   candidates: ReadonlyMap<string, boolean>;
@@ -44,6 +46,7 @@ export type ProjectIndex = {
   triedBy: ReverseUnits;
   names: ShaderLinks;
   materials: MaterialIndex;
+  graphs: GraphLinks;
   observations: Observations;
 };
 
@@ -54,6 +57,8 @@ type IndexInput = {
   openAssets?: ReadonlyMap<string, string>;
   openDocuments: ReadonlyMap<string, string>;
   host: Pick<LanguageServiceHost, "exists" | "fetchSource" | "yieldAnalysis">;
+  /** Another string when the file is another one; null when there is none. Without it the graphs are left out. */
+  stamp?: (fileId: string) => Promise<string | null>;
   editorVersion?: string;
   keywordsFor: (file: SourceFile) => string[];
   current: () => boolean;
@@ -152,11 +157,10 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const unreadableFiles = fileIds.filter((id) => inventory.get(id) === null);
   input.progress?.(0, inventory.size - unreadableFiles.length);
   const assetIds = [...new Set([...(input.assetIds ?? []), ...input.openAssets?.keys() ?? []])].sort();
-  // A Shader Graph can be located by GUID without reading its graph data.
-  const assets = await readInventory(assetIds, async (id) => /\.shadergraph$/i.test(id) ? "" :
+  const assets = await readInventory(assetIds, async (id) => isGraphFile(id) ? await input.stamp?.(id) ?? null :
     normalizedSource(input.openAssets?.get(id) ?? await host.fetchSource(id)), current);
   if (!assets) return null;
-  const materialInputs = new Map([...inventory].filter(([id]) => isShaderFile(id)).concat([...assets].filter(([id]) => !/\.cs$/i.test(id))));
+  const materialInputs = new Map([...inventory].filter(([id]) => isShaderFile(id)).concat([...assets].filter(([id]) => /\.(?:mat|shadergraph|(?:mat|shader|shadergraph)\.meta)$/i.test(id))));
   const materials = indexMaterials(materialInputs);
   const edited = new Set<string>();
   const dirtyUnits = new Set<string>();
@@ -201,6 +205,9 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   const names = indexShaderLinks(inventory, assets, previous ? { names: previous.names,
     inventory: previous.observations.inventory, assets: previous.observations.assets } : null, sources, current);
   if (!names) return null;
+  const graphs = await indexGraphs(assets, (id) => host.fetchSource(id),
+    previous && { links: previous.graphs, assets: previous.observations.assets }, current);
+  if (!graphs) return null;
   // Where a macro is declared elsewhere is looked up when a name is asked for.
   // A unit's rows hold what the unit itself declares, so units stay as they are
   // when this table changes, as it does with each edit above a declaration.
@@ -298,7 +305,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
   }
   if (!current()) return null;
   return {
-    projectRoot: input.projectRoot, files, unmodeledIncludes, units, unreadableFiles, includedBy, triedBy, names, materials,
+    projectRoot: input.projectRoot, files, unmodeledIncludes, units, unreadableFiles, includedBy, triedBy, names, materials, graphs,
     observations: { inventory, assets, sources: observedSources, candidates, declarations },
   };
 }

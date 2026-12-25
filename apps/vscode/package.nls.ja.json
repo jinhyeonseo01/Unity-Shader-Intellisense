@@ -42,6 +42,7 @@
   "unityShader.showVariantReport.title": "バリアント (Variants) レポートを表示",
   "unityShader.openPreprocessed.title": "プリプロセス結果を開く",
   "unityShader.goToPreprocessedLine.title": "プリプロセス結果のこの行へ移動",
+  "unityShader.comparePreprocessed.title": "プリプロセス結果を Unity と比較",
   "unityShader.pickUnityVersion.title": "シェーダーフォルダーの Unity バージョンを選択",
   "unityShader.retryIndex.title": "インデックスを再試行",
   "unityShader.connectUnity.title": "Unity を接続",

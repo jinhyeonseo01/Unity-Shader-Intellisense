@@ -29,6 +29,8 @@ import {
   CHECK_VARIANTS_NOTIFICATION,
   CLEAR_ANALYSES_REQUEST,
   CLOSED_PROJECT_REQUEST,
+  COMPARE_PREPROCESSED_REQUEST,
+  COMPILE_VARIANT_REQUEST,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
@@ -36,6 +38,8 @@ import {
   ENVIRONMENT_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
+  GRAPH_SHADER_NOTIFICATION,
+  GRAPH_SHADER_REQUEST,
   HOST_CHOICES_REQUEST,
   INCLUDE_GRAPH_REQUEST,
   INCLUDE_TRACE_REQUEST,
@@ -50,6 +54,7 @@ import {
   REBUILD_INDEX_REQUEST,
   RESOURCE_USAGE_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
+  SELECT_IN_UNITY_REQUEST,
   SERVER_STATUS_REQUEST,
   SET_PREVIEW_REQUEST,
   SHADER_FILES_NOTIFICATION,
@@ -66,6 +71,7 @@ import {
   VARIANT_REPORT_REQUEST,
   type ClosedProject,
   type ClosedProjectParams,
+  type CompileVariantParams,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -73,6 +79,7 @@ import {
   type EnteredParams,
   type EnvironmentForm,
   type EnvironmentParams,
+  type GraphShaderParams,
   type HostChoices,
   type HostChoicesParams,
   type IncludeGraph,
@@ -81,6 +88,7 @@ import {
   type IncludeTraceParams,
   type IndexStatus,
   type KeywordCatalog,
+  type PreprocessedComparison,
   type PreprocessedOutput,
   type PreprocessedParams,
   type PreviewNotification,
@@ -90,6 +98,7 @@ import {
   type ProjectShaderMaterialsParams,
   type ResourceUsage,
   type SearchScope,
+  type SelectInUnityParams,
   type ServerInitialization,
   type ServerStatus,
   type SetPreviewParams,
@@ -109,6 +118,7 @@ import {
   type TemplateFile,
   type TemplateFilesParams,
   type UnityProject,
+  type UnityRefusal,
   type VariantReport,
   type VariantReportParams,
 } from "./protocol";
@@ -126,6 +136,7 @@ import { skippedBranchAt, skippedBranches } from "./features/keywords";
 import { declaration, definition } from "./features/navigation";
 import { includeGraph, includeTrace } from "./features/include-graph";
 import { preprocessedOutput } from "./features/preprocessed";
+import { preprocessedComparison } from "./features/preprocessed-comparison";
 import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
@@ -144,9 +155,9 @@ import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
-import { shaderFiles } from "./project/shader-files";
+import { isListedFile, shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
-import { UnityBridge } from "./project/unity-bridge";
+import { UnityBridge, type UnityAnswer, type UnityOperation } from "./project/unity-bridge";
 import { enclosingProject, findUnityProjects, readEditorVersion, readUnityProject, type ProjectOptions } from "./project/unity-project";
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
@@ -193,6 +204,7 @@ const unity = new UnityBridge(process.platform, {
     void currentAnalyses().then((built) => {
       const scope = built.indexScope(projectRoot);
       if (scope && files.includes("compile-messages")) void unityMessages.update(scope);
+      if (files.includes("shaders")) built.unityImported(projectRoot);
       if (files.includes("shaders")) views?.contextChanged(documents.all().flatMap(({ uri }) => built.nameContext(uri)?.scope.root === projectRoot ? [uri] : []));
       const following = built.selectionChanged(projectRoot);
       if (files.includes("editor") && built.editorChanged(projectRoot)) preview.unityChanged(projectRoot, null);
@@ -200,6 +212,7 @@ const unity = new UnityBridge(process.platform, {
     }, () => undefined);
   },
   connected: (state) => {
+    void analyses?.then((built) => built.unityConnected(state.projectRoot), () => undefined);
     if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
   },
 });
@@ -226,6 +239,7 @@ const variantChecks = new VariantChecks(currentAnalyses, {
 }, {
   delayMs: VARIANT_DELAY_MS,
   unity: (projectRoot) => unityMessages.compiled(projectRoot),
+  unsaved: unsavedFiles,
   setting: async (uri) => variantSetting(capabilities.workspace?.configuration
     ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.variants" }) : undefined),
 });
@@ -322,7 +336,12 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (status.state !== previous) variantChecks.indexChanged();
         },
         error: (message) => connection.console.error(message),
-      }, preview, unity);
+      }, preview, unity, (projectRoot, graph) => {
+        if (analyses !== building) return;
+        const uri = built.graphShaderUri(projectRoot, graph);
+        if (uri && documents.get(uri)) void connection.sendNotification(GRAPH_SHADER_NOTIFICATION, { uri } satisfies GraphShaderParams);
+        views?.contextChanged(documents.all().flatMap((open) => built.graphReaches(open.uri, projectRoot) ? [open.uri] : []));
+      });
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
       if (analyses === building) {
         built.startIndexing();
@@ -431,6 +450,16 @@ async function answerSearch<R>(token: CancellationToken,
   }
 }
 
+async function askUnity(token: CancellationToken, projectRoot: string, operation: UnityOperation): Promise<UnityAnswer> {
+  const cancel = new AbortController();
+  const subscription = token.onCancellationRequested(() => cancel.abort());
+  try {
+    return await unity.ask(projectRoot, operation, cancel.signal);
+  } finally {
+    subscription.dispose();
+  }
+}
+
 connection.onInitialize((params) => {
   const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
   connection.console.info(`Started for ${client} on Node ${process.version}.`);
@@ -525,7 +554,7 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
     return;
   }
   // Open documents too: a file can be deleted while the editor shows it.
-  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
+  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isListedFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
   for (const { uri } of changes) if (isSourceFile(uri)) compiledFileChanged(uri);
   if (sources.length) whenAnalyzed((built) => {
@@ -555,6 +584,11 @@ function sameAsDisk(document: TextDocument): boolean {
   } catch {
     return false;
   }
+}
+
+/** The open shader files Unity would not compile as they are shown. */
+function unsavedFiles(): string[] {
+  return documents.all().filter((document) => document.uri.startsWith("file:") && isSourceFile(document.uri) && !sameAsDisk(document)).map(({ uri }) => uri);
 }
 
 const justOpened = new Set<string>();
@@ -700,8 +734,13 @@ connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, t
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
   answerSearch(token, (built, signal, current) => projectShaderMaterials(built, params, signal, current)));
 
+connection.onRequest(SELECT_IN_UNITY_REQUEST, async ({ projectRoot, guid, fileId }: SelectInUnityParams, token): Promise<UnityRefusal | null> =>
+  (await askUnity(token, projectRoot, { operation: "select", guid, fileId })).error);
+connection.onRequest(GRAPH_SHADER_REQUEST, async ({ uri }: GraphShaderParams): Promise<string | null> => (await currentAnalyses()).graphDocument(uri));
 connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
   variantChecks.report(uri, await unresolvedSetting(uri)));
+connection.onRequest(COMPILE_VARIANT_REQUEST, (params: CompileVariantParams, token): Promise<UnityRefusal | null> =>
+  variantChecks.compile(params, (projectRoot, stage) => askUnity(token, projectRoot, { operation: "compile", ...stage })));
 
 connection.onNotification(ENTERED_NOTIFICATION, ({ uri, from }: EnteredParams) => {
   currentAnalyses().then((built) => built.enter(uri, from)).catch((error: unknown) => connection.console.error(String(error)));
@@ -721,6 +760,10 @@ connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Pro
   whereAnalyzed<ShaderContext | null>(uri, token, (context, current) => shaderContext(context, line, current), null));
 connection.onRequest(PREPROCESSED_REQUEST, ({ uri, line }: PreprocessedParams, token): Promise<PreprocessedOutput | null> =>
   whereAnalyzed<PreprocessedOutput | null>(uri, token, (context, current) => preprocessedOutput(context, line, current), null));
+connection.onRequest(COMPARE_PREPROCESSED_REQUEST, ({ uri, line }: PreprocessedParams, token): Promise<PreprocessedComparison | null> =>
+  whereAnalyzed<PreprocessedComparison | null>(uri, token, (context, current) => preprocessedComparison(context, line, {
+    unsaved: unsavedFiles(), ask: (projectRoot, stage) => askUnity(token, projectRoot, { operation: "preprocess", ...stage }),
+  }, current), null));
 connection.onRequest(INCLUDE_GRAPH_REQUEST, ({ projectRoot }: IncludeGraphParams, token): Promise<IncludeGraph | null> =>
   answerSearch(token, (built, signal) => includeGraph(built, projectRoot, signal)));
 connection.onRequest(INCLUDE_TRACE_REQUEST, (params: IncludeTraceParams, token): Promise<IncludeTrace | null> =>

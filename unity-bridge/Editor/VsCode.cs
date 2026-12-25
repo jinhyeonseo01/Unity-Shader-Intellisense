@@ -41,7 +41,9 @@ namespace Clerin.ShaderIntelliSense
 #else
             start.FileName = executable;
 #endif
-            foreach (var argument in new[] { target, "-g", $"{file}:{Math.Max(1, line)}:{Math.Max(1, column)}" }) start.ArgumentList.Add(argument);
+            start.ArgumentList.Add(target);
+            if (file != null)
+                foreach (var argument in new[] { "-g", $"{file}:{Math.Max(1, line)}:{Math.Max(1, column)}" }) start.ArgumentList.Add(argument);
             // Unity has it when a terminal of VS Code started Unity, and VS Code would run as plain Node.
             start.Environment.Remove("ELECTRON_RUN_AS_NODE");
             using (Process.Start(start)) { }

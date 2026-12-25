@@ -7,8 +7,14 @@
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { graphUri } from "../../libs/language-server/src/project/graph-shaders.ts";
+import { ProjectAnalyses } from "../../libs/language-server/src/project/project-analyses.ts";
+import { unityPlatform } from "../../libs/language-server/src/project/unity-platforms.ts";
+import { readShaderGraph } from "../../libs/language-server/src/project/shader-graph.ts";
+import { readUnityProject } from "../../libs/language-server/src/project/unity-project.ts";
 import { BRIDGE_PACKAGE, UnityBridge } from "../../libs/language-server/src/project/unity-bridge.ts";
 import { readProjectRendering, readQualityLevel } from "../../libs/language-server/src/project/rendering-settings.ts";
 import { readPackages } from "../../libs/language-server/src/project/unity-packages.ts";
@@ -46,7 +52,7 @@ const states = [];
 let lastOpened = null;
 const bridge = new UnityBridge(process.platform, { changed: () => undefined, connected: ({ state, opened }) => {
   states.push(state);
-  lastOpened = opened;
+  lastOpened = opened?.asset ?? null;
 } });
 const asRead = { root: project, packages: [{ name: BRIDGE_PACKAGE }] };
 try {
@@ -55,7 +61,11 @@ try {
   await checkOpening();
   await checkCompileMessages();
   await checkSelection();
+  await checkRequests();
   await checkShaderNames();
+  await checkGraphSource();
+  await checkCompiling();
+  await checkWindow();
   await checkEnvironment();
   await checkSession();
 } finally {
@@ -204,6 +214,25 @@ async function checkSelection() {
   await arrives("no material is told", selected, []);
 }
 
+async function checkRequests() {
+  const material = path.join(project, "Assets", "Asked.mat");
+  await session.step("CreateMaterial", "Assets/Asked.mat|Own");
+  const guid = /guid: (\w+)/.exec(fs.readFileSync(`${material}.meta`, "utf8"))[1];
+  const ask = (operation) => bridge.ask(project, operation, new AbortController().signal);
+  const select = { operation: "select", guid, fileId: "2100000" };
+  const before = Date.now();
+  check("a material is selected when it is asked for", (await ask(select)).error, null);
+  console.log(`     answered in ${Date.now() - before} ms`);
+  await arrives("the selection is that material", () => bridge.selectedMaterials(project)?.map(({ path: file }) => file), ["Assets/Asked.mat"]);
+  check("one that is not there is told", (await ask({ ...select, fileId: "1" })).error, "missing");
+  check("what the package cannot do is told", (await ask({ operation: "other" })).error, "unknown");
+  const requests = path.join(state, "requests");
+  fs.writeFileSync(path.join(requests, "0.json"), "{ half");
+  fs.writeFileSync(path.join(requests, "1.json"), JSON.stringify({ format: 2, session: "earlier", ...select }));
+  check("what is no request holds up no other", (await ask(select)).error, null);
+  check("requests and answers do not stay", await until(() => !fs.readdirSync(requests).length && !fs.readdirSync(path.join(state, "results")).length), true);
+}
+
 async function checkShaderNames() {
   const told = () => bridge.shaderNames(project) ?? [];
   const loaded = await session.step("LoadedGraphs", "unload");
@@ -226,6 +255,141 @@ async function checkShaderNames() {
   for (const file of [graph("Lake"), `${graph("Lake")}.meta`]) fs.rmSync(file);
   await session.step("Refresh");
   await arrives("a deleted graph is no longer told", own, []);
+}
+
+/** The code of a graph with a function in an HLSL file, as the extension shows it. */
+async function checkGraphSource() {
+  const cache = path.join(project, "Library", "PackageCache");
+  const packaged = fs.readdirSync(cache).find((folder) => folder.startsWith("com.unity.shadergraph@"));
+  const file = path.join(project, "Assets", "Decal.shadergraph");
+  fs.copyFileSync(path.join(cache, packaged, "GraphTemplates/Cross Pipeline/1_Decal Material Volume.shadergraph"), file);
+  await session.step("Refresh");
+  const read = readUnityProject(project, { editorPath: unity, platform: "auto" }, { platform: process.platform, env: process.env, home: os.homedir() });
+  const analyses = new ProjectAnalyses([read], process.platform, undefined, undefined, undefined, bridge);
+  const uri = graphUri(`${file}.shader`);
+  const text = await analyses.graphDocument(uri) ?? "";
+  const functions = readShaderGraph(fs.readFileSync(file, "utf8")).functions.map(({ name }) => name);
+  check("the code of a graph calls its functions", [functions.length > 0, functions.filter((name) => !text.includes(`${name}_`))], [true, []]);
+  const passes = text.match(/^ *Name "/gm)?.length ?? 0;
+  check(`its ${passes} passes have their light modes`, [passes > 0, text.includes('"LightMode" = "')], [true, true]);
+  analyses.setDocument(uri, text, 1);
+  const view = await analyses.documentView(uri);
+  check("the analyzer finds no error in it", view.view.diagnostics?.filter(({ severity }) => severity === "error"), []);
+  // As a checkout does: the server sees the file change first, and Unity's shader once it has read it.
+  const graphs = () => bridge.importedGraphs(project)?.get("Assets/Decal.shadergraph");
+  const hash = graphs();
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("TilesPerMeter", "TilesPerYard"));
+  await session.step("Refresh");
+  check("a graph that Unity read again is told", await until(() => graphs() !== hash), true);
+  analyses.unityImported(project);
+  check("its code is the new one", await until(async () => (await analyses.graphDocument(uri)).includes("TilesPerYard")), true);
+  analyses.dispose();
+  const before = fs.statSync(file).mtimeMs;
+  check("nothing beside the graph is made", [fs.readdirSync(path.dirname(file)).filter((name) => name.startsWith("Decal")), fs.statSync(file).mtimeMs], [["Decal.shadergraph", "Decal.shadergraph.meta"], before]);
+  check("what is no shader is told", (await bridge.ask(project, { operation: "source", asset: "Assets/Gone.shadergraph" }, new AbortController().signal)).error, "missing");
+
+  // The code is in no file: VS Code starts on the project, and the extension opens it.
+  await session.step("SetVsCode", editor);
+  fs.rmSync(started, { force: true });
+  await session.step("OpenFromMenu", "Assets/Decal.shadergraph");
+  check("the menu opens the project for a graph", await until(() => fs.existsSync(started)) && JSON.parse(fs.readFileSync(started, "utf8")), [project]);
+  check("the extension is told of the graph", await until(() => lastOpened === "Assets/Decal.shadergraph"), true);
+  await session.step("SetVsCode", "");
+  for (const made of [file, `${file}.meta`]) fs.rmSync(made);
+  await session.step("Refresh");
+}
+
+async function checkCompiling() {
+  const header = path.join(shaders, "Tint.hlsl");
+  fs.writeFileSync(header, "float4 Tint() { return 1; }\n");
+  fs.writeFileSync(path.join(shaders, "Compiled.shader"), `Shader "Compiled" { SubShader { Pass { Name "Main"
+HLSLPROGRAM
+#pragma vertex vert
+#pragma fragment frag
+#pragma multi_compile_local _ BROKEN
+#include "Tint.hlsl"
+cbuffer Own { float2 _Size; float4 _Colors[2]; };
+Texture2D _Tex; SamplerState sampler_Tex;
+float4 vert(float4 p : POSITION) : SV_Position { return p; }
+float4 frag() : SV_Target {
+#ifdef BROKEN
+  return missingName;
+#endif
+  return Tint() * _Colors[1] * _Size.x * _Tex.Sample(sampler_Tex, 0);
+}
+ENDHLSL
+} } }\n`);
+  await session.step("Refresh");
+  const asset = "Assets/셰이더 폴더/Compiled.shader";
+  const ask = (operation, platform, more = {}) => bridge.ask(project, {
+    operation, asset, subShader: 0, pass: 0, passName: "Main", stage: "fragment", keywords: [], ...unityPlatform(platform), ...more,
+  }, new AbortController().signal);
+
+  const { content: made } = await ask("compile", "d3d11");
+  check("a variant nothing draws is compiled", [made.success, made.size > 0, made.messages], [true, true, []]);
+  check("its constants have their places", made.constantBuffers.map(({ name, constants }) => [name, constants.map(({ type, name, offset, count }) => [type, name, offset, count])]),
+    [["Own", [["float2", "_Size", 0, 0], ["float4", "_Colors", 16, 2]]]]);
+  check("so have its textures", made.bindings.filter(({ kind }) => kind === "Texture").map(({ name, slot, sampler }) => [name, slot, sampler]), [["_Tex", 0, 0]]);
+  const { content: broken } = await ask("compile", "d3d11", { keywords: ["BROKEN"] });
+  const undeclared = ({ file, line, message }) => file === asset && line === 12 && /missingName/.test(message);
+  check("its errors come with it", [broken.success, broken.messages.some(undeclared)], [false, true]);
+  check("and are told as those Unity finds itself", await until(() => bridge.compileMessages(project)?.messages.some(undeclared)), true);
+  check("Vulkan compiles all stages with the first", [(await ask("compile", "vulkan-windows", { stage: "vertex", keywords: ["BROKEN"] })).content.success,
+    (await ask("compile", "vulkan-windows", { keywords: ["BROKEN"] })).content.success], [false, true]);
+  check("what Unity cannot compile is told", [(await ask("compile", "d3d11", { asset: "Assets/Gone.shader" })).error, (await ask("compile", "d3d11", { passName: "Else" })).error,
+    (await ask("compile", "d3d11", { target: "NoTarget" })).error], ["missing", "pass", "platform"]);
+
+  const { content: { text } } = await ask("preprocess", "d3d11", { keywords: ["BROKEN"] });
+  check("the preprocessor gives the code of the variant", [/return missingName/.test(text), /#(?:if|include)/.test(text)], [true, false]);
+
+  // The bridge must not say that a text compiles which Unity has not read.
+  fs.writeFileSync(header, "float4 Tint() { return alsoMissing; }\n");
+  check("a changed include is not compiled as it was", (await ask("compile", "d3d11")).error, "unread");
+  await session.step("Refresh");
+  check("it is compiled once Unity has read it", (await ask("compile", "d3d11")).content.messages.some(({ message }) => /alsoMissing/.test(message)), true);
+  for (const name of ["Tint.hlsl", "Compiled.shader"]) for (const made of [name, `${name}.meta`]) fs.rmSync(path.join(shaders, made));
+  await session.step("Refresh");
+}
+
+async function checkWindow() {
+  const material = "Assets/셰이더 폴더/Window.mat";
+  fs.writeFileSync(path.join(shaders, "Window.shader"), `Shader "In the window" { SubShader { Pass { Name "Main"
+HLSLPROGRAM
+#pragma vertex vert
+#pragma fragment frag
+#pragma multi_compile_local _ BROKEN
+float4 vert(float4 p : POSITION) : SV_Position { return p; }
+#ifdef BROKEN
+float4 frag() : SV_Target { return missingHere; }
+#else
+float4 frag() : SV_Target { return 1; }
+#endif
+ENDHLSL
+} } }\n`);
+  await session.step("Refresh");
+  await session.step("SetVsCode", editor);
+  await session.step("CreateMaterial", `${material}|In the window`);
+  check("the window opens from the menu", await session.step("OpenWindow"), "True");
+  const shows = (text) => until(async () => (await session.step("WindowText")).includes(text));
+  await session.step("Select", material);
+  check("the window follows the selected material", [await shows("In the window"), await shows("No keywords are on")], [true, true]);
+  await session.step("SetKeyword", `${material}|BROKEN|on`);
+  check("the window shows a keyword that is not saved", [await shows("BROKEN"), await shows("Not saved")], [true, true]);
+  await session.step("PressInWindow", "Compile Test");
+  check("the window compiles the material's passes", await shows("1 of 1 passes failed"), true);
+  check("the window lists the error", await shows("missingHere"), true);
+  fs.rmSync(started, { force: true });
+  await session.step("PressInWindow", "missingHere");
+  check("an error of the window opens its line", await until(() => fs.existsSync(started)) && JSON.parse(fs.readFileSync(started, "utf8")).at(-1), `${path.join(shaders, "Window.shader")}:8:1`);
+  await session.step("SetKeyword", `${material}|BROKEN|off`);
+  check("a result does not outlive the keywords it is of", await until(async () => !(await session.step("WindowText")).includes("1 of 1 passes failed")), true);
+  await session.step("PressInWindow", "Compile Test");
+  check("the window tells that nothing is wrong", await shows("1 pass compiled for"), true);
+  const ofUnity = bridge.compileMessages(project).messages.filter(({ file, severity }) => severity === "Warning" && file.startsWith("Packages/com.unity."));
+  const listed = await session.step("WindowText");
+  check("the window leaves out the warnings in Unity's packages", [ofUnity.length > 0, ofUnity.some(({ message }) => listed.includes(message))], [true, false]);
+  await session.step("CloseWindow");
+  await session.step("SetVsCode", "");
 }
 
 async function checkEnvironment() {
