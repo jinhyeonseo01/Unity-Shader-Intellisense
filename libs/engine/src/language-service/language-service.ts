@@ -38,7 +38,7 @@ import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } f
 import type { ProjectHost } from "../project/project-host";
 import {
   branchAt, branchCondition, branchKeywords, conditionNameAt, conditionalBranches, definitionExcerpt, directiveOutline, hasBody, lineIsInactive, macroDefinitions, macroSources,
-  skippedIncludes, undefinedNames, unitPassName, unitShader, withKeywords,
+  enclosing, skippedIncludes, undefinedNames, unitPassName, unitShader, withKeywords,
   type Branch, type MacroDefinition, type ReachableFile,
 } from "./cursor-profile";
 import { conditionNames, type ConditionName } from "./condition-names";
@@ -58,6 +58,7 @@ import { endifHints, macroTypeHints, type InlayHint } from "./inlay-hints";
 import { directiveHover, hlslWordHover, shaderLabHover } from "./language-hover";
 import { macroExpansion } from "./macro-expansion";
 import { skippedNames } from "./skipped-names";
+import { writtenName } from "./written-name";
 import { hlslFolds, regionFolds, type Fold } from "./source-structure";
 
 export type { ConditionName } from "./condition-names";
@@ -72,9 +73,10 @@ export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonl
 /**
  * `linked`: the other side of a name in both Properties and HLSL, as it is
  * declared there. `expansion`: what the macro becomes there (`macroExpansion`).
- * `page`: the URL of what describes a builtin function.
+ * `page`: the URL of what describes a builtin function. `activationKeywords`,
+ * `activationDefines`: what a skipped line was compiled with to answer.
  */
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string; describedAs?: string };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; activationDefines?: Record<string, string | null>; manualPage?: string; linked?: string; expansion?: string; page?: string; describedAs?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**
@@ -119,9 +121,25 @@ export type LanguageServiceHost = ProjectHost & {
 
 // Each preprocesses the pass once.
 const MAX_DEFINE_TRIALS = 16;
+const MAX_DEFINE_SETS = 24;
 const MAX_SKIPPED_NAMES = 8;
 // What the skipped includes of a pass lead to, read to find a macro's #define.
 const MAX_SKIPPED_FILES = 64;
+
+/** Values of two names or more at a time, one for each, the fewest names first. */
+function combinations(choices: readonly Record<string, string | null>[][], limit: number): Record<string, string | null>[] {
+  const found: Record<string, string | null>[] = [];
+  let smaller = choices.flatMap((values, index) => values.map((value) => ({ value, next: index + 1 })));
+  while (smaller.length && found.length < limit) {
+    const larger = [];
+    for (const { value, next } of smaller) {
+      for (let i = next; i < choices.length && found.length + larger.length < limit; i++) for (const more of choices[i]) larger.push({ value: { ...value, ...more }, next: i + 1 });
+    }
+    found.push(...larger.map(({ value }) => value));
+    smaller = larger;
+  }
+  return found.slice(0, limit);
+}
 
 const unitFiles = ({ unit }: UnitServices): ReachableFile[] => [...unit.result.files.values()].map((file) => ({ file, gates: [] }));
 
@@ -199,8 +217,8 @@ export class LanguageService {
   // ---- position queries ----
 
   /**
-   * The definition the name uses; in a branch the profile skips, under the
-   * keywords that compile it (`cursorUnit`). From the declaration of a
+   * The definition the name uses; in a branch the profile skips, under what
+   * compiles it (`cursorUnit`). From the declaration of a
    * material property, the variables it sets, and back.
    */
   async definition(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<FileLocation[]> {
@@ -366,12 +384,13 @@ export class LanguageService {
       const word = shaderLabHover(doc, offset);
       if (word) return word;
     }
-    const { unit, condition, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
+    const { unit, condition, keywords, defines } = await this.cursorUnit(fileId, at.line, profile, current);
     if (!current()) return null;
+    const activation = { ...(keywords?.length ? { activationKeywords: keywords } : {}), ...(defines ? { activationDefines: defines } : {}) };
     if (!unit?.unit.result.files.has(fileId)) return hlslWordHover(file, offset);
     const h = unit.hover(fileId, offset);
     const builtin = !h || h.kind === "expression" ? builtinHover(unit, fileId, offset) : null;
-    if (builtin) return { ...builtin, ...(keywords?.length ? { activationKeywords: keywords } : {}) };
+    if (builtin) return { ...builtin, ...activation };
     const shader = h?.kind === "variable" ? unitShader(unit) : null;
     const symbol = shader && unit.boundNameAt(fileId, offset)?.symbol;
     const entry = shader && symbol && uniformNamed(unit, symbol.name) === symbol
@@ -380,7 +399,7 @@ export class LanguageService {
     if (h) return { ...h, location: h.location ? this.position(unit, h.location) : null,
       ...(expansion ? { expansion } : {}),
       ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}),
-      ...(keywords?.length ? { activationKeywords: keywords } : {}) };
+      ...activation };
     const word = hlslWordHover(file, offset);
     if (word) return word;
     const definitions = await this.skippedDefinitions(unit, fileId, offset, current);
@@ -389,9 +408,9 @@ export class LanguageService {
   }
 
   async signatureHelp(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<SignatureHelp | null> {
-    const { unit, keywords } = await this.cursorUnit(fileId, at.line, profile, current);
+    const { unit, compiled } = await this.cursorUnit(fileId, at.line, profile, current);
     const offset = unit && this.offsetOf(unit, fileId, at);
-    return unit && offset !== null && keywords !== null && current() ? signatureHelp(unit, fileId, offset) : null;
+    return unit && offset !== null && compiled && current() ? signatureHelp(unit, fileId, offset) : null;
   }
 
   async completion(fileId: string, at: Position, profile: QueryProfile, current = () => true,
@@ -428,10 +447,10 @@ export class LanguageService {
     if (directive && directive.name !== "pragma") {
       return directiveCompletions(file, at.line, at.col, directive.name, directive.rest, base);
     }
-    const { unit, keywords } = base ? await this.cursorUnit(fileId, at.line, profile, valid, base) : { unit: null, keywords: [] };
+    const { unit, compiled } = base ? await this.cursorUnit(fileId, at.line, profile, valid, base) : { unit: null, compiled: false };
     if (!valid()) return [];
     if (directive) return directiveCompletions(file, at.line, at.col, directive.name, directive.rest, unit);
-    if (!unit || keywords === null) return [];
+    if (!unit || !compiled) return [];
     return semanticCompletions(unit, file, at.line, at.col) ?? (contextualOnly ? []
       : [...completionsAt(unit, fileId, at.line, at.col), ...hlslSnippets(unit, file, at.line, at.col)]);
   }
@@ -457,19 +476,50 @@ export class LanguageService {
     return (await this.cursorUnit(fileId, at.line, profile, current)).keywords;
   }
 
+  /**
+   * A unit that compiles the line. A line the profile skips gets one under a
+   * few keywords of the pass or, when they do not do it, under values for the
+   * names its conditions test: a header read without the shader that declares
+   * its keywords has no others. `compiled` is false when neither was found.
+   */
   private async cursorUnit(fileId: string, line: number, profile: QueryProfile, current: () => boolean, base?: UnitServices):
-    Promise<{ unit: UnitServices | null; condition: string | null; keywords: string[] | null }> {
+    Promise<{ unit: UnitServices | null; compiled: boolean; condition: string | null; keywords: string[] | null; defines?: Record<string, string | null> }> {
     const unit = base ?? await this.unitAt(fileId, line, profile, current);
     const file = unit?.unit.result.files.get(fileId);
-    if (!unit || !file || !current()) return { unit: null, condition: null, keywords: null };
-    if (!lineIsInactive(unit, fileId, line)) return { unit, condition: null, keywords: [] };
+    if (!unit || !file || !current()) return { unit: null, compiled: false, condition: null, keywords: null };
+    if (!lineIsInactive(unit, fileId, line)) return { unit, compiled: true, condition: null, keywords: [] };
     const branch = branchAt(file, line);
-    const keywords = branch && await this.keywordsFor(branch, unit, file, profile, current);
-    if (keywords && current()) {
-      const alternate = await this.unitAt(fileId, line, { ...profile, keywords: withKeywords(unit, profile.keywords, keywords) }, current);
-      if (alternate?.unit.result.files.get(fileId) === file) return { unit: alternate, condition: branchCondition(branch), keywords };
+    const { keywords = null, defines = null } = branch ? await this.activation(branch, unit, file, profile, current) : {};
+    if ((keywords || defines) && current()) {
+      const chosen = keywords ? withKeywords(unit, profile.keywords, keywords) : withDefines(profile.keywords, defines!);
+      const alternate = await this.unitAt(fileId, line, { ...profile, keywords: chosen }, current);
+      if (alternate?.unit.result.files.get(fileId) === file) {
+        return { unit: alternate, compiled: true, condition: branchCondition(branch), keywords, ...(defines ? { defines } : {}) };
+      }
     }
-    return { unit, condition: branchCondition(branch) || unit.inactiveCondition(fileId, line, file), keywords: null };
+    return { unit, compiled: false, condition: branchCondition(branch) || unit.inactiveCondition(fileId, line, file), keywords: null };
+  }
+
+  /** What compiles the branch: keywords of the pass, or else values of the names it tests. */
+  private async activation(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean):
+    Promise<{ keywords: string[] | null; defines: Record<string, string | null> | null }> {
+    const keywords = await this.keywordsFor(branch, unit, file, profile, current);
+    return { keywords, defines: keywords || !current() ? null : await this.definesFor(branch, unit, file, profile, current) };
+  }
+
+  /**
+   * A name at the position that nothing the analysis reads explains, for a
+   * search of the project by name; `called`: it is written as a call. Null
+   * for a member and for a name the file declares as a variable, where a
+   * declaration that only shares the name would be another thing.
+   */
+  async unresolvedName(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<{ name: string; called: boolean } | null> {
+    const file = await this.analyzer.sourceFile(fileId);
+    if (!file || !current()) return null;
+    const written = writtenName(file, file.offsetOf(at));
+    if (!written) return null;
+    const known = await this.hover(fileId, at, profile, current);
+    return current() && (!known || known.kind === "condition") ? written : null;
   }
 
   /** Few of the unit's keywords that compile the branch, found by trying them; null when none did (`branchKeywords`). */
@@ -489,13 +539,14 @@ export class LanguageService {
     return null;
   }
 
-  /** One name of the branch's own tests with a value that compiles it, found by trying them. */
+  /** Values that compile the branch for the names that it and the skipped branches around it test: one name's, or else those of several. Found by trying them. */
   private async definesFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<Record<string, string | null> | null> {
     const compiles = this.trial(branch, unit, file, profile, current);
     const given = definesOf(profile);
-    const choices = conditionNames(unit, file, (line) => branch.testLines.includes(line), given).filter(({ defined }) => !defined)
-      .flatMap(({ name, values, given: value }) => [...values.filter((other) => other !== value), ...(value === null ? [] : [null])].map((other) => ({ [name]: other })));
-    for (const choice of choices.slice(0, MAX_DEFINE_TRIALS)) {
+    const lines = new Set(enclosing(branch).filter(({ line }) => lineIsInactive(unit, file.fileId, line + 1)).flatMap(({ testLines }) => testLines));
+    const choices = conditionNames(unit, file, (line) => lines.has(line), given).filter(({ defined }) => !defined)
+      .map(({ name, values, given: value }) => [...values.filter((other) => other !== value), ...(value === null ? [] : [null])].map((other) => ({ [name]: other })));
+    for (const choice of [...choices.flat().slice(0, MAX_DEFINE_TRIALS), ...combinations(choices, MAX_DEFINE_SETS)]) {
       if (await compiles(JSON.stringify(choice), withDefines(profile.keywords, choice))) return choice;
       if (!current()) return null;
     }
@@ -558,8 +609,7 @@ export class LanguageService {
   }
 
   private async skippedBranch(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<SkippedBranch> {
-    const keywords = await this.keywordsFor(branch, unit, file, profile, current);
-    const defines = keywords || !current() ? null : await this.definesFor(branch, unit, file, profile, current);
+    const { keywords, defines } = await this.activation(branch, unit, file, profile, current);
     return { line: branch.line, condition: branchCondition(branch), keywords, ...(defines ? { defines } : {}) };
   }
 

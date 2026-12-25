@@ -5,6 +5,8 @@
 - Rename (F2) works on local variables and parameters in packages inside the project's `Packages/` folder, not only under `Assets/`.
 - Renaming a local variable includes its uses in `#if` branches that are off now and in macro arguments, a declaration of it in each branch, and functions that start with a macro such as `fixed4` or `real`. It is refused, with the line, where the name could be another variable.
 - A rename that is refused says why, instead of "The element can't be renamed".
+- Hover, completion, parameter hints and go to definition work in skipped `#if` code of a header whose keywords are declared elsewhere, for example in a Shader Graph: the line is analyzed as if the names in its condition were defined. The section can be turned on in the preview the same way, also when its condition needs several names.
+- A name that a file's own includes do not explain, such as a function that only the shader or graph around it includes, shows the project's declarations of the same name in the hover and in go to definition. The hover says that they only share the name.
 
 ## 1.1.1
 

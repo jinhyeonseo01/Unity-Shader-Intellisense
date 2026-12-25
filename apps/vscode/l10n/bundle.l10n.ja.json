@@ -419,6 +419,7 @@
   "Getting ready": "準備中",
   "Ready": "準備完了",
   "Details": "詳細",
+  "Not declared in what this file reads here. The project has these with the same name:": "このファイルがここで読み込む範囲には宣言がありません。プロジェクト内の同名の宣言:",
   "Index and resources": "インデックスとリソース",
   "Show problems": "問題を表示",
   "Open the report": "レポートを開く",

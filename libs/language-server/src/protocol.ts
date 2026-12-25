@@ -856,6 +856,8 @@ export type ServerInitialization = {
   preprocessedLink?: string;
   /** The title of a hover's link to the explorer of symbols, which runs `unityShader.showSymbol`; none without it. */
   symbolLink?: string;
+  /** What a hover says above declarations of the project that only share the name; in English without it. */
+  candidatesNote?: string;
   /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
   preview?: PreviewState;
 };

@@ -419,6 +419,7 @@
   "Getting ready": "Подготовка",
   "Ready": "Готово",
   "Details": "Подробнее",
+  "Not declared in what this file reads here. The project has these with the same name:": "Не объявлено в том, что этот файл читает здесь. В проекте есть объявления с тем же именем:",
   "Index and resources": "Индекс и ресурсы",
   "Show problems": "Показать проблемы",
   "Open the report": "Открыть отчёт",

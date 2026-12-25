@@ -235,7 +235,7 @@ async function inactiveCodeAnswer<T>(fileId: string, ask: (client: IndexClient) 
 export type CoreHover = {
   name?: string; global?: boolean; title: string; titleTypes: TitleSpan[]; kind: string; location: IndexLocation | null; off?: boolean; unexpanded?: boolean; doc?: string;
   overloads?: Array<{ title: string; titleTypes: TitleSpan[] }>; overloadIndex?: number;
-  activationKeywords?: string[]; linked?: string; page?: string; describedAs?: string;
+  activationKeywords?: string[]; activationDefines?: Record<string, string | null>; linked?: string; page?: string; describedAs?: string;
 };
 
 export async function hoverAt(fileId: string, text: string, line: number, col: number): Promise<CoreHover | null> {
