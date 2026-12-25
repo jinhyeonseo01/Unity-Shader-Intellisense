@@ -576,7 +576,7 @@ async function collectFromPackages(unityProjectRoot, catalog) {
         }
       }
 
-      const semanticRegex = /:\s*(SV_[A-Za-z0-9_]+|TEXCOORD\d+|COLOR\d*|POSITIONT?|NORMAL|TANGENT|BINORMAL|BLENDINDICES\d*|BLENDWEIGHT\d*|VFACE|VPOS|DEPTH\d*|SAMPLE\d*|FOG|PSIZE)/g;
+      const semanticRegex = /:\s*(SV_[A-Za-z0-9_]+|TEXCOORD\d+|COLOR\d*|POSITIONT?|NORMAL|TANGENT|BINORMAL|BLENDINDICES\d*|BLENDWEIGHTS?\d*|VFACE|VPOS|DEPTH\d*|SAMPLE\d*|FOG|PSIZE)/g;
       let semanticMatch = null;
       while ((semanticMatch = semanticRegex.exec(line)) !== null) {
         pushUnique(catalog.keywords.semantics, semanticMatch[1]);

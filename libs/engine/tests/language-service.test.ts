@@ -132,7 +132,7 @@ test("ShaderLab diagnostics, hover and folds work before any pass can compile", 
     ["SL_PROPERTY_DEFAULT", 3], ["SL_BAD_VALUE", 6], ["SL_UNKNOWN_COMMAND", 9],
   ]);
   assert.equal((await ls.hover(SHADER_ID, at(text, 6, "ZWrite"), noProfile))?.manualPage, "SL-ZWrite");
-  assert.deepEqual(await ls.foldingRanges(SHADER_ID, noProfile), [
+  assert.deepEqual(await ls.foldingRanges(SHADER_ID), [
     { startLine: 1, endLine: 10 }, { startLine: 2, endLine: 3 }, { startLine: 5, endLine: 9 },
   ]);
 });
@@ -216,8 +216,32 @@ test("call hierarchy groups resolved calls and folds nested conditionals in sour
   assert.deepEqual(outgoing?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Value", 2]]);
   const incoming = await ls.callHierarchy(LIB_ID, at(text, 1, "Value"), noProfile, "incoming");
   assert.deepEqual(incoming?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Read", 2]]);
-  assert.deepEqual(await ls.foldingRanges(LIB_ID, noProfile),
+  assert.deepEqual(await ls.foldingRanges(LIB_ID),
     [{ startLine: 2, endLine: 7 }, { startLine: 3, endLine: 4 }, { startLine: 5, endLine: 6 }]);
+});
+
+test("HLSL folds blocks from their header line, buffers between macros, and regions", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const folds = async (lines: string[]) => {
+    ls.setDocument(LIB_ID, lines.join("\n"), ++version);
+    return (await ls.foldingRanges(LIB_ID)).map(({ startLine, endLine, kind }) => [startLine, endLine, ...(kind ? [kind] : [])]);
+  };
+  assert.deepEqual(await folds([
+    "//#region Input", "struct Varyings", "{", "    float2 uv : TEXCOORD0;", "};",
+    "GLOBAL_CBUFFER_START(Material, b0)", "    float4 _Color;", "CBUFFER_END", "//#endregion",
+  ]), [[1, 9, "region"], [2, 4], [6, 7]]);
+  assert.deepEqual(await folds([
+    "float4 Frag(", "    Varyings input,", "    float x) : SV_Target", "{",
+    "    for (int i = 0; i < 4; i++)", "    {", "        x += i;", "    }", "    return x;", "}",
+  ]), [[1, 9], [5, 7]]);
+  // Both branches open the function that one brace closes, and a macro's braces are not blocks.
+  assert.deepEqual(await folds([
+    "#define OPEN(x) { \\", "    x", "#if A", "void Run(int a) {", "#else", "void Run() {", "#endif", "    Go();", "}",
+  ]), [[3, 4], [5, 6], [6, 8]]);
+  // A header inside a branch cannot start the fold of a block outside it.
+  assert.deepEqual(await folds(["#if A", "half4 Get()", "#else", "half3 Get()", "#endif", "{", "    return 0;", "}"]), [[1, 2], [3, 4], [6, 7]]);
+  assert.deepEqual(await folds(["}", "//#endregion", "CBUFFER_END", "void Open() {", "    Go();"]), []);
 });
 
 test("a unified ray tracing shader uses the compute branch, user source and kernel include in order", async () => {
@@ -302,6 +326,7 @@ test("semantic and pragma proposals use declarations and replace only the active
   assert.equal(outputs[0].label, "SV_Target");
   assert.ok(outputs.some(({ label, edit }) => label === "SV_Target7" && edit?.endCol === edit!.startCol + "SV_Target0".length));
   assert.ok((await query("float4 Unfinished() : SV_|")).some(({ label }) => label === "SV_Target"));
+  assert.ok((await query("struct Skinned { float4 weights : BLENDW|; };")).some(({ label }) => label === "BLENDWEIGHTS"));
   assert.ok(!(await query("float Demo() { return true ? 1 : SV_|; }")).some(({ label }) => label === "SV_Target"));
   assert.deepEqual((await query(source.replace("fragment Paint", "fragment Pa|int"))).map(({ label }) => label), ["Paint"]);
   assert.equal((await query(source + "#pragma target 4.|0\n")).find(({ label }) => label === "4.5")?.edit?.endCol, 19);
@@ -354,6 +379,23 @@ test("ShaderLab completion follows blocks, quotes and property slots before a pa
   const blends = await query(head + "SubShader { Pass {\n    |\n} }");
   assert.equal(blends.find(({ label }) => label === "Blend Alpha")?.edit?.text, "Blend SrcAlpha OneMinusSrcAlpha");
   assert.ok(!blends.some(({ label }) => label === "Pass ForwardLit"));
+});
+
+test("a property is offered as a snippet where a declaration starts, and each one is valid", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const query = (body: string) => markedCompletion(ls, SHADER_ID, 'Shader "Test/Properties" { Properties {\n' + body + "\n} }", ++version);
+  const snippets = await query("    |");
+  assert.ok(snippets.length > 0 && snippets.every((item) => item.snippet));
+  const written = snippets.map(({ edit }, i) => edit!.text.replace(/\$\{\d:([^}]*)\}/g, "$1").replace(/_\w+/, "$&" + i));
+  ls.setDocument(SHADER_ID, 'Shader "Test/Properties" { Properties {\n' + written.join("\n") + "\n} SubShader { Pass { } } }", ++version);
+  assert.deepEqual((await ls.fileView(SHADER_ID, noProfile))?.diagnostics, []);
+  assert.deepEqual((await query('    [HDR]\n    Col|')).find(({ label }) => label === "Property Color")?.edit?.startCol, 5);
+  assert.ok((await query('    _A ("A", 2D) = "white" {}\n    |')).length > 0);
+  for (const open of ["_A|", "_A\n|", '_A ("A",\n|', '_A ("A", Float) =\n|']) {
+    const items = await query(open);
+    assert.equal(items.some((item) => item.snippet), open === "_A|", open);
+  }
 });
 
 test("ShaderLab property completion follows command argument forms in their owning blocks", async () => {

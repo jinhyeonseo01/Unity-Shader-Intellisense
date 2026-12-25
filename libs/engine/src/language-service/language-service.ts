@@ -58,7 +58,7 @@ import { addUnusedLocals } from "./unused-locals";
 import { endifHints, macroTypeHints, type InlayHint } from "./inlay-hints";
 import { macroExpansion } from "./macro-expansion";
 import { skippedNames } from "./skipped-names";
-import { hlslFolds } from "./source-structure";
+import { hlslFolds, regionFolds, type Fold } from "./source-structure";
 
 export type { ConditionName } from "./condition-names";
 export type { ReferenceTarget } from "../services/services";
@@ -576,14 +576,11 @@ export class LanguageService {
     return sortedRows(out);
   }
 
-  async foldingRanges(fileId: string, profile: QueryProfile, current = () => true): Promise<Array<{ startLine: number; endLine: number }>> {
-    const document = this.documents.get(fileId);
+  async foldingRanges(fileId: string, current = () => true): Promise<Fold[]> {
     const file = await this.analyzer.sourceFile(fileId);
     if (!file || !current()) return [];
-    const units = await this.unitsOf(fileId, profile, current);
-    if (!current() || document !== this.documents.get(fileId)) return [];
     const shaderLab = isShaderFile(fileId) ? parseShaderLab(file).folds : [];
-    const ranges = [...shaderLab, ...hlslFolds(file, units ?? [])];
+    const ranges = [...shaderLab, ...hlslFolds(file), ...regionFolds(file)];
     return [...new Map(ranges.map((range) => [range.startLine + ":" + range.endLine, range])).values()]
       .sort((a, b) => a.startLine - b.startLine || b.endLine - a.endLine);
   }

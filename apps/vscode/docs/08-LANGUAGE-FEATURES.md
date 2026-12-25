@@ -20,7 +20,7 @@
 | — (새로) | `textDocument/declaration` | 낮음 | 꺼진 갈래까지 모든 정의와 오버로드(§7) |
 | 이름 바꾸기 | `textDocument/rename`, `prepareRename` | 구현 | 현재 단위에서 확인한 지역·매개변수와 .shader 내부 함수·구조체. 진입 함수는 pragma도 바꾼다. |
 | — (새로) | `callHierarchy/*` | 낮음 | 바인더의 호출 occurrence로 |
-| — (새로) | `textDocument/foldingRange` | 낮음 | ShaderLab 블록, `#if` 구간, 함수 |
+| — (새로) | `textDocument/foldingRange` | 낮음 | ShaderLab 블록, `#if` 구간, HLSL의 중괄호 블록과 CBUFFER 구간, `//#region` |
 | — (새로) | `textDocument/codeAction` | 중간 | §5, 키워드 켜고 끄기(§9) |
 | — (새로) | `textDocument/inlayHint` | 낮음 | §6, `#pragma` 줄의 지금 값(§9) |
 | — (새로) | `textDocument/codeLens` | 낮음 | Pass 머리의 요약만(05 §3.1). 키워드는 인레이 힌트와 코드 액션(§9) |
@@ -53,7 +53,7 @@
 | `defined(`, `#if ` | 조건 지시문 | 이 단위의 선언 키워드와 주입 매크로 |
 | 속성 참조를 받는 명령 인자의 `[` | ShaderLab | 현재 파일의 Properties 이름(07 §5) |
 | ShaderLab | ShaderLab CST 위치 | 블록 키워드, 명령, 열거 값, 태그 이름·값, 속성 타입·속성(attribute) |
-| 스니펫 | 빈 줄 | SubShader 안에서 URP Lit의 include를 찾으면 Pass 뼈대(ForwardLit, ShadowCaster, DepthOnly, DepthNormals, Meta), Pass 안에서는 `Blend` 프리셋(알파, 미리 곱한 알파, 더하기, 곱하기). HLSL 선언 자리에서 관련 매크로를 찾으면 `CBUFFER_START(UnityPerMaterial)` 블록과 텍스처·샘플러 쌍. Pass 뼈대는 웹 템플릿과 ShaderLab 출력기를 공유하며, 기본 Lit 입력 헤더를 스니펫 탭으로 바꿀 수 있다 |
+| 스니펫 | 빈 줄 | SubShader 안에서 URP Lit의 include를 찾으면 Pass 뼈대(ForwardLit, ShadowCaster, DepthOnly, DepthNormals, Meta), Pass 안에서는 `Blend` 프리셋(알파, 미리 곱한 알파, 더하기, 곱하기). Properties 안에서는 타입별 속성 선언 한 줄(이름을 쓰기 시작한 줄에서도). HLSL 선언 자리에서 관련 매크로를 찾으면 `CBUFFER_START(UnityPerMaterial)` 블록과 텍스처·샘플러 쌍. Pass 뼈대는 웹 템플릿과 ShaderLab 출력기를 공유하며, 기본 Lit 입력 헤더를 스니펫 탭으로 바꿀 수 있다 |
 
 ## 3. 아직 include하지 않은 심볼과 include 자동 추가
 
