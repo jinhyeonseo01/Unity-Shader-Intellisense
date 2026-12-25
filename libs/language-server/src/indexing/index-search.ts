@@ -17,6 +17,8 @@ import { projectRename, type ProjectRename, type ProjectRenameQuery } from "./pr
 import { propertyShaders } from "./project-properties";
 import { materialChain, shaderMaterials } from "./project-materials";
 import { checkVariants, type VariantQuery, type VariantResult } from "./variant-check";
+import { keywordRename, type KeywordRename, type KeywordRenameQuery } from "./keyword-rename";
+import { nameUsesQuery, type NameUsesQuery, type NameUsesResult } from "./name-uses";
 import { csharpNameQuery, type CSharpNameQuery, type CSharpNameResult } from "./csharp-name-query";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
 import { symbolQuery, type SymbolQuery, type SymbolQueryResult } from "./symbol-search";
@@ -26,6 +28,8 @@ export type IndexQuery =
   | ProjectRenameQuery
   | ShaderNameQuery
   | CSharpNameQuery
+  | NameUsesQuery
+  | KeywordRenameQuery
   | VariantQuery
   | SymbolQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
@@ -48,6 +52,8 @@ export type IndexedHosts = { candidates: IndexedHost[]; possible: string[]; grap
 export type IndexQueryResult =
   | ShaderNameResult
   | CSharpNameResult
+  | NameUsesResult
+  | { kind: "keywordRename"; found: KeywordRename }
   | SymbolQueryResult
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
@@ -208,6 +214,8 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
   if (query.kind === "rename") return { kind: "rename", ...await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);
   if (query.kind === "csharpNames") return csharpNameQuery(index, project, query);
+  if (query.kind === "keywordRename") return { kind: "keywordRename", found: await keywordRename(index, new ProjectFiles(project, platform), query, current) };
+  if (query.kind === "nameUses") return nameUsesQuery(index, new ProjectFiles(project, platform), query);
   if (query.kind === "material") return { kind: "material", material: materialChain(index.materials, query.guid, query.fileId) };
   if (query.kind === "shaderMaterials") return { kind: "shaderMaterials", found: shaderMaterials(index.materials, query.shader) };
   return projectReferences(index, project, platform, query, current);

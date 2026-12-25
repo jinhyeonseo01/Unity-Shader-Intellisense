@@ -112,3 +112,7 @@ export function tokenizeCSharp(text: string): CSharpToken[] {
   }
   return tokens;
 }
+
+/** Whether the offset is in a string that can be a name, or at an edge of its text. */
+export const inCSharpString = (text: string, offset: number): boolean =>
+  tokenizeCSharp(text).some(({ literal }) => literal && literal.start <= offset && offset <= literal.end);

@@ -8,6 +8,7 @@ import { fileUri } from "./positions";
 
 /** Lines of HLSL as a fenced block, colored by the editor's HLSL grammar. */
 export const codeBlock = (lines: string[]): string => ["```hlsl", ...lines, "```"].join("\n");
+export const shaderLabBlock = (text: string): string => ["```shaderlab", text, "```"].join("\n");
 
 /** A comment above a declaration as plain text: markdown characters escaped, its line breaks kept. */
 export const commentMarkdown = (text: string): string => text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&").replace(/\n/g, "  \n");
@@ -17,7 +18,7 @@ export const commentMarkdown = (text: string): string => text.replace(/[\\`*_{}[
  * what holds the file when it is not the project's Assets: a package, with
  * its version when it is known, or the editor for its built-in includes.
  */
-export function declaredAt(context: DocumentContext, fileId: string, line: number): string {
+export function declaredAt(context: Pick<DocumentContext, "files" | "project">, fileId: string, line: number): string {
   const name = `${fileId.slice(fileId.lastIndexOf("/") + 1)}:${line}`;
   const uri = fileUri(context.files, fileId);
   const parts = [uri ? `[${name}](<${uri}#L${line}>)` : `\`${name}\``];

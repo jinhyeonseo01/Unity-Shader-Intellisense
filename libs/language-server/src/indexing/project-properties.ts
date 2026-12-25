@@ -28,7 +28,7 @@ export function propertyShaders(index: ProjectIndex, target: ReferenceTarget): P
 /** Text assets that can hold a material's values or animate them. */
 const isValueHolder = (id: string) => /\.(?:anim|playable|prefab|unity|asset)$/i.test(id);
 /** What the search of those assets reads at most. Above it, a use can go unseen. */
-const MAX_HOLDER_BYTES = 1 << 30;
+export const MAX_HOLDER_BYTES = 1 << 30;
 
 /**
  * A file outside shader code that names the property: its path, or the empty

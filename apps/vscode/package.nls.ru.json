@@ -1,6 +1,6 @@
 {
   "unityShader.completion.autoInclude.description": "Предлагает символы шейдеров, которые можно разрешить добавлением проверенного include, с диагностикой и быстрым исправлением.",
-  "unityShader.csharp.enabled.description": "Дополняет и проверяет имена шейдеров, ключевых слов и свойств материала в строках файлов C#, например `material.SetFloat(\"_Smoothness\", …)`.",
+  "unityShader.csharp.enabled.description": "Дополняет, проверяет и поясняет при наведении имена шейдеров, ключевых слов и свойств материала в строках файлов C#, например `material.SetFloat(\"_Smoothness\", …)`.",
   "unityShader.index.enabled.description": "Создаёт индекс шейдеров проекта Unity в фоновом режиме.",
   "unityShader.editorPath.description": "Папка установки редактора Unity — та, в которой находится `Editor` (Windows, Linux) или `Unity.app` (macOS). Оставьте пустой, чтобы редактор версии каждого проекта искался в папках установки Unity Hub.",
   "unityShader.standalone.unityVersion.description": "Версия Unity, с пакетами которой (URP, Core и другими) анализируется папка вне проекта Unity: установленная на этом компьютере версия, например `6000.7.1f1`, `auto` для самой новой или `none`, чтобы анализировать каждый файл отдельно. Проект Unity задаёт версию сам.",

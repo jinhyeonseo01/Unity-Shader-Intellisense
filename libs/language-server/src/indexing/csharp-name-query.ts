@@ -2,16 +2,14 @@
 // project's shaders. A missing name is said only for a shader the file shows
 // the material to have, after everything that could declare it was read.
 import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
-import { parseShaderLab, type PropertyDecl } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { TEXTURE_HELPERS } from "@clerin/shader-engine/shaderlab/material-properties";
-import { propertyKeywords } from "@clerin/shader-engine/shaderlab/property-keywords";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
-import { UNITY_SHORTCUT_PRAGMA_KEYWORDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { UnityProject } from "../protocol";
 import { declaresUnityName, hiddenTypes, readTypeRows, scanMaterialNames, type CSharpTypeRows, type MaterialNameUse } from "./csharp-material-names";
 import type { ProjectIndex } from "./project-index";
 import { nameKey } from "./shader-links";
 import { hasCompletePackages } from "./shader-name-query";
+import { declaresKeyword, namesOf, programFiles, reachOf, shaderChain, sourceOf, type ShaderNames } from "./shader-reach";
 
 export type CSharpNameQuery =
   | { kind: "csharpNames"; action: "diagnostics"; fileId: string }
@@ -26,94 +24,25 @@ export type CSharpNameResult = {
   missing?: { at: FileLocation; kind: "property" | "keyword"; name: string; shader: string }[];
 };
 
-type Keyword = { name: string; local: boolean };
-type ShaderNames = { fileId: string; name: string; properties: PropertyDecl[] };
-/** `whole`: no other file can declare a name for the shader. */
-type ShaderReach = { files: ReadonlySet<string>; keywords: ReadonlyMap<string, Keyword>; whole: boolean };
-/** What an index was asked for before. An index does not change. */
-type Known = { shaders: Map<string, ShaderNames | null>; reach: Map<string, ShaderReach>; pragmas: Map<string, Keyword[]>; types?: [string, CSharpTypeRows][] };
-
 const MAX_CANDIDATES = 200;
-const KEYWORD_PRAGMA = /^[ \t]*#[ \t]*pragma[ \t]+(\w+)((?:\\\r?\n|[^\n])*)/gm;
+const typesOf = new WeakMap<ProjectIndex, [string, CSharpTypeRows][]>();
 
-const knownOf = new WeakMap<ProjectIndex, Known>();
-function known(index: ProjectIndex): Known {
-  const found = knownOf.get(index) ?? { shaders: new Map(), reach: new Map(), pragmas: new Map() };
-  knownOf.set(index, found);
-  return found;
-}
-/** The value the map has for the key, made once. */
-function once<T>(map: Map<string, T>, key: string, make: () => T): T {
-  if (!map.has(key)) map.set(key, make());
-  return map.get(key)!;
-}
-
-const sourceOf = ({ observations: { inventory, sources } }: ProjectIndex, id: string) => sources.get(id) ?? inventory.get(id) ?? null;
-
-function pragmaKeywords(text: string): Keyword[] {
-  if (!text.includes("pragma")) return [];
-  return [...text.matchAll(KEYWORD_PRAGMA)].flatMap(([, directive, rest]) => {
-    const shortcut = UNITY_SHORTCUT_PRAGMA_KEYWORDS[directive];
-    if (shortcut) return shortcut.map((name) => ({ name, local: false }));
-    if (!/^(?:multi_compile|shader_feature|dynamic_branch)(?:_|$)/.test(directive)) return [];
-    const words = rest.replace(/\/\/.*|\\\r?\n/g, " ").split(/\s+/).filter((word) => /^\w*[A-Za-z]\w*$/.test(word));
-    return words.map((name) => ({ name, local: directive.includes("_local") }));
-  });
-}
-
-const namesOf = (index: ProjectIndex, fileId: string) => once(known(index).shaders, fileId, (): ShaderNames | null => {
-  const text = sourceOf(index, fileId);
-  const doc = text === null ? null : parseShaderLab(new SourceFile(fileId, text));
-  return doc?.name && !doc.errors.length ? { fileId, name: doc.name, properties: doc.properties } : null;
-});
-
-/** The files a shader's passes can read in any variant, with the keywords they declare. */
-const reachOf = (index: ProjectIndex, fileId: string) => once(known(index).reach, fileId, (): ShaderReach => {
-  const units = index.units.filter((unit) => unit.fileId === fileId);
-  const files = new Set([fileId, ...units.flatMap((unit) => [...unit.files.keys()])].filter((id) => !id.startsWith("<unity>/")));
-  let whole = !index.names.shaders.get(fileId)?.generatedPasses;
-  // A Set visits what is added while it is iterated.
-  for (const id of files) {
-    if (index.unmodeledIncludes.has(id)) whole = false;
-    for (const { targetFileId } of index.files.get(id) ?? []) {
-      if (targetFileId === null) continue;
-      if (index.files.has(targetFileId)) files.add(targetFileId);
-      else whole = false;
-    }
-  }
-  const declared = [...files].flatMap((id) => once(known(index).pragmas, id, () => pragmaKeywords(sourceOf(index, id) ?? "")));
-  return { files, keywords: new Map(declared.map((keyword) => [keyword.name, keyword])), whole };
-});
-
-/** The shader of the name with those its Fallback and UsePass lead to; null when one is not known. */
-function shaderChain(index: ProjectIndex, shader: string): ShaderNames[] | null {
-  const pending = new Set([shader]);
-  const found: ShaderNames[] = [];
-  for (const name of pending) {
-    const declared = index.names.declarations.get(nameKey({ shader: name }));
-    const names = declared?.length === 1 ? namesOf(index, declared[0].fileId) : null;
-    if (!names || !reachOf(index, names.fileId).whole) return null;
-    found.push(names);
-    for (const { shader: next } of index.names.shaders.get(declared![0].fileId)?.indirect ?? []) pending.add(next);
-  }
-  return found;
-}
-
-function usesOf(index: ProjectIndex, fileId: string, text: string): MaterialNameUse[] {
-  const others = known(index).types ??= [...index.observations.assets].flatMap(([id, source]): [string, CSharpTypeRows][] =>
+/** The names in the strings of a C# file, as the types of the project's other files leave them. */
+export function usesOf(index: ProjectIndex, fileId: string, text: string): MaterialNameUse[] {
+  const others = typesOf.get(index) ?? [...index.observations.assets].flatMap(([id, source]): [string, CSharpTypeRows][] =>
     /\.cs$/i.test(id) && source && declaresUnityName(source) ? [[id, readTypeRows(source)]] : []);
+  typesOf.set(index, others);
   const rows = readTypeRows(text);
   return scanMaterialNames(text, rows, hiddenTypes(rows, others.flatMap(([id, other]) => (id === fileId ? [] : [other]))));
 }
 
 /** Whether the shader takes a value or a keyword by the name. */
-function takes(index: ProjectIndex, { fileId, properties }: ShaderNames, { kind, name }: MaterialNameUse): boolean {
-  const { files, keywords } = reachOf(index, fileId);
-  if (kind !== "property") return keywords.has(name) || properties.some((property) => propertyKeywords(property)?.keywords.includes(name));
+export function takes(index: ProjectIndex, { fileId, properties }: ShaderNames, { kind, name }: MaterialNameUse): boolean {
+  if (kind !== "property") return declaresKeyword(index, fileId, name);
   if (properties.some((property) => name === property.name || TEXTURE_HELPERS.some((end) => name === property.name + end))) return true;
   // A material can set a variable that Properties does not have.
   const word = new RegExp(`\\b${name}\\b`);
-  return [...files].some((id) => word.test(sourceOf(index, id) ?? ""));
+  return [...reachOf(index, fileId).files].some((id) => word.test(sourceOf(index, id) ?? ""));
 }
 
 function missingNames(index: ProjectIndex, project: UnityProject, fileId: string): CSharpNameResult["missing"] {
@@ -132,10 +61,8 @@ function missingNames(index: ProjectIndex, project: UnityProject, fileId: string
 
 function candidatesFor(index: ProjectIndex, { kind, types, shader }: MaterialNameUse): NameCandidate[] {
   const own = shader && index.names.declarations.get(nameKey({ shader }));
-  const ids = own && own.length === 1 ? [own[0].fileId] : [...index.names.shaders.keys()];
   const found = new Map<string, NameCandidate>();
-  // The project's own shaders come before those of packages.
-  for (const id of ids.sort((a, b) => Number(!a.startsWith("Assets/")) - Number(!b.startsWith("Assets/")) || a.localeCompare(b))) {
+  for (const id of own && own.length === 1 ? [own[0].fileId] : programFiles(index)) {
     const names = namesOf(index, id);
     if (!names) continue;
     const add = (candidate: Omit<NameCandidate, "shader">) => {

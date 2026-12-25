@@ -76,7 +76,7 @@ Highlights errors and potential bugs: unknown names, calls that no overload take
 
 ### Navigation
 
-Go to definition, find references, rename and call hierarchy work through macros and into URP and Core. `UsePass`, `Fallback` and the `Shader.Find` strings of C# lead to their shader.
+Go to definition, find references, rename and call hierarchy work through macros and into URP and Core. `UsePass`, `Fallback` and shader, property and keyword names in C# strings lead to their shader. Renaming a keyword also changes its materials and C# strings, after you have seen which.
 
 ### Include Graph
 
@@ -111,7 +111,7 @@ Everything above works without Unity running. An optional, editor-only package a
 | What you know | What it is here |
 |---|---|
 | Completion and hover for ShaderLab and HLSL | They come from an analysis of the pass: overloads are chosen by argument types, members by the real type, names from the packages your project really uses |
-| Go to definition | Also through macros, and from `UsePass`, `Fallback` and the `Shader.Find` strings of C# |
+| Go to definition | Also through macros, and from `UsePass`, `Fallback` and the names in C# strings |
 | Choosing the shader a header is read in | Any pass of any shader can be the context of a `.hlsl` file, even one that does not include it yet |
 | Turning keywords on | They start from your project's URP settings and materials. Previews never touch the project, and can be saved, shared and reset |
 | Inactive code is greyed out | Each skipped branch says which keywords turn it on, and hover, completion and go to definition keep working inside it |
