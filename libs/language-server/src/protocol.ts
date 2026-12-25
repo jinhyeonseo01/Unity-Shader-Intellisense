@@ -764,10 +764,11 @@ export const UNITY_CONNECTION_NOTIFICATION = "unityShader/unityConnection";
  * absent: the project does not have the package (unity-bridge/) that tells of
  * the editor. closed: it has, and no editor runs or it sends nothing. update:
  * the package writes files this server does not read.
- * `opened`: the asset of the shader file that was last opened in VS Code from
- * the editor that runs; null for none.
+ * `opened`: the asset of the shader file or Shader Graph that was last opened in
+ * VS Code from the editor that runs, and when; null for none. A graph is opened
+ * by the client.
  */
-export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update"; opened: string | null };
+export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update"; opened: { asset: string; time: number } | null };
 
 /**
  * Why the Unity editor did not do what it was asked. closed: none is
@@ -779,6 +780,19 @@ export type UnityRefusal = "closed" | "missing" | "unknown" | (string & {});
 /** Request: select a material in the Unity editor that has the project open. Null once it is selected. Waits while Unity is busy, until it is cancelled. */
 export const SELECT_IN_UNITY_REQUEST = "unityShader/selectInUnity";
 export type SelectInUnityParams = ProjectIndexParams & { guid: string; fileId: string };
+
+/**
+ * Request: the text of the document `uri`, whose scheme is `GRAPH_SCHEME`: the
+ * shader Unity makes of the Shader Graph at that path without its last
+ * `.shader`, or without a connected editor what the graph's file tells of it.
+ * Null for a graph in no project. It waits while a connected Unity is busy.
+ */
+export const GRAPH_SHADER_REQUEST = "unityShader/graphShader";
+export type GraphShaderParams = { uri: string };
+/** The scheme of the read-only documents of `GRAPH_SHADER_REQUEST`, which the client opens in the server as it does files. */
+export const GRAPH_SCHEME = "unity-shader-graph";
+/** Notification: the document `uri` of `GRAPH_SHADER_REQUEST` has another text now. */
+export const GRAPH_SHADER_NOTIFICATION = "unityShader/graphShaderChanged";
 
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
 

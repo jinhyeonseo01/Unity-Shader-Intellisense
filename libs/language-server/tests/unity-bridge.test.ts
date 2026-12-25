@@ -88,14 +88,14 @@ test("a file that is being replaced leaves what it said", async (t) => {
 test("the shader that was opened from Unity is told with the connection, while the editor runs", async (t) => {
   const { project, bridge, opened, write } = bridged(t);
   write("editor", EDITOR);
-  write("opened", { format: 2, session: "earlier", asset: "Assets/Old.shader" });
+  write("opened", { format: 2, session: "earlier", asset: "Assets/Old.shader", time: 1 });
   await bridge.follow([project]);
-  write("opened", { format: 2, session: "one", asset: "" });
+  write("opened", { format: 2, session: "one", asset: "", time: 0 });
   await bridge.update();
-  write("opened", { format: 2, session: "one", asset: "Assets/New.shader" });
+  write("opened", { format: 2, session: "one", asset: "Assets/New.shader", time: 2 });
   await bridge.update();
   await bridge.follow([project]);
-  assert.deepEqual(opened, [null, null, "Assets/New.shader", "Assets/New.shader"]);
+  assert.deepEqual(opened, [null, null, { asset: "Assets/New.shader", time: 2 }, { asset: "Assets/New.shader", time: 2 }]);
 });
 
 test("the names of shaders without a source file hold while the editor runs", async (t) => {

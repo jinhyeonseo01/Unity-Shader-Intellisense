@@ -36,6 +36,8 @@ import {
   ENVIRONMENT_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
+  GRAPH_SHADER_NOTIFICATION,
+  GRAPH_SHADER_REQUEST,
   HOST_CHOICES_REQUEST,
   INCLUDE_GRAPH_REQUEST,
   INCLUDE_TRACE_REQUEST,
@@ -74,6 +76,7 @@ import {
   type EnteredParams,
   type EnvironmentForm,
   type EnvironmentParams,
+  type GraphShaderParams,
   type HostChoices,
   type HostChoicesParams,
   type IncludeGraph,
@@ -147,7 +150,7 @@ import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
-import { shaderFiles } from "./project/shader-files";
+import { isListedFile, shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
 import { UnityBridge, type UnityAnswer, type UnityOperation } from "./project/unity-bridge";
 import { enclosingProject, findUnityProjects, readEditorVersion, readUnityProject, type ProjectOptions } from "./project/unity-project";
@@ -196,6 +199,7 @@ const unity = new UnityBridge(process.platform, {
     void currentAnalyses().then((built) => {
       const scope = built.indexScope(projectRoot);
       if (scope && files.includes("compile-messages")) void unityMessages.update(scope);
+      if (files.includes("shaders")) built.unityImported(projectRoot);
       if (files.includes("shaders")) views?.contextChanged(documents.all().flatMap(({ uri }) => built.nameContext(uri)?.scope.root === projectRoot ? [uri] : []));
       const following = built.selectionChanged(projectRoot);
       if (files.includes("editor") && built.editorChanged(projectRoot)) preview.unityChanged(projectRoot, null);
@@ -203,6 +207,7 @@ const unity = new UnityBridge(process.platform, {
     }, () => undefined);
   },
   connected: (state) => {
+    void analyses?.then((built) => built.unityConnected(state.projectRoot), () => undefined);
     if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
   },
 });
@@ -325,7 +330,12 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (status.state !== previous) variantChecks.indexChanged();
         },
         error: (message) => connection.console.error(message),
-      }, preview, unity);
+      }, preview, unity, (projectRoot, graph) => {
+        if (analyses !== building) return;
+        const uri = built.graphShaderUri(projectRoot, graph);
+        if (uri && documents.get(uri)) void connection.sendNotification(GRAPH_SHADER_NOTIFICATION, { uri } satisfies GraphShaderParams);
+        views?.contextChanged(documents.all().flatMap((open) => built.graphReaches(open.uri, projectRoot) ? [open.uri] : []));
+      });
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
       if (analyses === building) {
         built.startIndexing();
@@ -538,7 +548,7 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
     return;
   }
   // Open documents too: a file can be deleted while the editor shows it.
-  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
+  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isListedFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
   for (const { uri } of changes) if (isSourceFile(uri)) compiledFileChanged(uri);
   if (sources.length) whenAnalyzed((built) => {
@@ -715,6 +725,7 @@ connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMat
 
 connection.onRequest(SELECT_IN_UNITY_REQUEST, async ({ projectRoot, guid, fileId }: SelectInUnityParams, token): Promise<UnityRefusal | null> =>
   (await askUnity(token, projectRoot, { operation: "select", guid, fileId })).error);
+connection.onRequest(GRAPH_SHADER_REQUEST, async ({ uri }: GraphShaderParams): Promise<string | null> => (await currentAnalyses()).graphDocument(uri));
 connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
   variantChecks.report(uri, await unresolvedSetting(uri)));
 

@@ -3,6 +3,7 @@
 // follows it.
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import type { DroppedMaterial, MaterialContext, MaterialSlot, ProjectMaterialResult, UnityProject } from "../protocol";
+import { assetOfShader } from "./graph-shaders";
 import { materialPresets, newMaterial, presetMaterial, type MaterialDefaults } from "./material-defaults";
 import type { FoundMaterial, PreviewStore } from "./preview-store";
 import type { SelectedMaterial, UnityBridge } from "./unity-bridge";
@@ -58,7 +59,7 @@ export class ShaderMaterials {
     if (!this.preview.project(this.project.root).shaders[shader]?.follow) return { follow: null };
     const selected = this.unity?.selectedMaterials(this.project.root);
     if (!selected) return { follow: "disconnected" };
-    const using = selected.filter((material) => material.shader === shader);
+    const using = selected.filter((material) => material.shader === assetOfShader(shader));
     return using.length === 1 ? { follow: "applied", material: using[0] } : { follow: using.length ? "many" : "none" };
   }
 
@@ -115,7 +116,7 @@ export class ShaderMaterials {
     if (!result) return null;
     const [material] = result.chain;
     if (!material && result.status === "missing") return "missing";
-    if (material?.shaderPath && material.shaderPath !== shader) return "otherShader";
+    if (material?.shaderPath && material.shaderPath !== assetOfShader(shader)) return "otherShader";
     return { status: result.status, path: material?.path ?? null, keywords: result.status === "resolved" ? result.keywords : [] };
   }
 

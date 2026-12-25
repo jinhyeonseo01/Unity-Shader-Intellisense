@@ -62,7 +62,7 @@ test("the first shader opened from Unity shows the sidebar and the dashboard beh
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(other));
     await vscode.commands.executeCommand("workbench.view.explorer");
     await waitFor(sidebar, ({ shader }) => shader.place === null, "the sidebar shows something else");
-    await tell("opened", { ...SESSION, asset: SHADER_ID });
+    await tell("opened", { ...SESSION, asset: SHADER_ID, time: 1 });
     await new Promise((resolve) => setTimeout(resolve, 500));
     assert.equal(dashboards().length, 0);
 
@@ -75,7 +75,7 @@ test("the first shader opened from Unity shows the sidebar and the dashboard beh
     assert.equal(dashboards()[0].isActive, false);
 
     await vscode.window.tabGroups.close(dashboards());
-    await tell("opened", { ...SESSION, asset: "Assets/Shaders/Features.shader" });
+    await tell("opened", { ...SESSION, asset: "Assets/Shaders/Features.shader", time: 2 });
     await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(other));
     await waitForSidebar(({ shader }) => shader.html.includes("Features.shader"), "the other shader is shown");
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -124,6 +124,55 @@ test("the material a shader is shown with is selected in Unity, while it is conn
     await waitForSidebar((shown) => !offered(shown), "nothing can be selected without Unity");
   } finally {
     await changePreview({ kind: "material", projectRoot: root(), shader: SHADER_ID, material: { kind: "new" } });
+  }
+});
+
+test("the code of a Shader Graph is shown when Unity gives it, and hosts the file of its function", async () => {
+  const header = projectFile("Assets", "Graphs", "Ripple.hlsl");
+  const graph = projectFile("Assets", "Graphs", "Ripple.shadergraph");
+  const code = graph.with({ scheme: "unity-shader-graph", path: `${graph.path}.shader` });
+  const node = {
+    m_Type: "UnityEditor.ShaderGraph.CustomFunctionNode", m_ObjectId: "1", m_FunctionName: "Ripple", m_SourceType: 0,
+    m_FunctionSource: "c".repeat(32), m_Precision: 1, m_Slots: [],
+  };
+  const about = { m_Type: "UnityEditor.ShaderGraph.GraphData", m_ObjectId: "0", m_Path: "Shader Graphs", m_GraphPrecision: 1, m_Properties: [], m_Keywords: [], m_Nodes: [{ m_Id: "1" }] };
+  const source = ["/* UNITY: Original start of shader */", "#pragma vertex vert", "#pragma fragment frag", '#include "Assets/Graphs/Ripple.hlsl"',
+    "float4 vert(float4 p : POSITION) : SV_Position { return p; }", "float4 frag() : SV_Target { Ripple_float(); return 0; }"].join("\n");
+  const shownText = () => vscode.workspace.textDocuments.find(({ uri }) => uri.toString() === code.toString())?.getText() ?? "";
+  try {
+    await writeText(header, "void Ripple_float() { }\n");
+    await writeText(header.with({ path: `${header.path}.meta` }), `guid: ${"c".repeat(32)}\n`);
+    await writeText(graph, [about, node].map((object) => JSON.stringify(object, null, 4)).join("\n\n"));
+    await waitForSidebar(({ files }) => JSON.stringify(files.nodes).includes("Ripple.shadergraph"), "the graph is listed");
+    await vscode.window.showTextDocument(code, { preview: false });
+    assert.match(shownText(), /Functions in HLSL files: Ripple\nShader "Shader Graphs\/Ripple"/);
+    await withUnity(async () => {
+      const requests = projectFile("Library", "ShaderIntelliSense", "requests");
+      const asked = async () => (await Promise.resolve(vscode.workspace.fs.readDirectory(requests)).catch(() => [])).filter(([file]) => file.endsWith(".json"));
+      const answer = async () => {
+        for (const [name] of await asked()) {
+          const request = JSON.parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(requests, name))));
+          assert.deepEqual(request, { ...SESSION, operation: "source", asset: "Assets/Graphs/Ripple.shadergraph" });
+          await tell(`results/${name.replace(".json", "")}`, { ...SESSION, error: "", name: "Shader Graphs/Ripple", properties: [],
+            subShaders: [{ tags: [], passes: [{ name: "Forward", tags: [], source }] }] });
+          await vscode.workspace.fs.delete(vscode.Uri.joinPath(requests, name));
+        }
+      };
+      await waitFor(async () => (await answer(), shownText()), (text) => text.includes("Ripple_float();"), "the open document has the code");
+      const document = await vscode.workspace.openTextDocument(code);
+      const call = document.positionAt(document.getText().indexOf("Ripple_float();") + 2);
+      const found = await waitFor(async () => await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>("vscode.executeDefinitionProvider", code, call), (places) => places.length === 1, "the call has its definition");
+      assert.equal(("uri" in found[0] ? found[0].uri : found[0].targetUri).fsPath, header.fsPath);
+      assert.deepEqual(vscode.languages.getDiagnostics(code), []);
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(header));
+      await waitForSidebar(({ shader }) => /Ripple/.test(shader.html) && /Forward/.test(shader.html), "the header is shown in the pass of the graph");
+      // As from Unity's menu, which can start VS Code only on the project.
+      await tell("opened", { ...SESSION, asset: "Assets/Graphs/Ripple.shadergraph", time: 3 });
+      await waitFor(async () => vscode.window.activeTextEditor?.document.uri.toString(), (uri) => uri === code.toString(), "the graph opened in Unity is in front");
+    });
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await vscode.workspace.fs.delete(projectFile("Assets", "Graphs"), { recursive: true });
   }
 });
 

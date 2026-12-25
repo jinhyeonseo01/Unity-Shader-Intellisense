@@ -9,6 +9,7 @@ import type { LanguageServiceHost } from "@clerin/shader-engine/language-service
 import { BUILTIN_INCLUDE_ROOT, fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
 import type { UnityProject } from "../protocol";
 import { isFile } from "./files";
+import { graphOfShader } from "./graph-shaders";
 import { builtInIncludesFolder } from "./unity-editor";
 
 /**
@@ -19,7 +20,7 @@ export const SOURCE_EXTENSIONS = ["shader", "compute", "hlsl", "hlsli", "cginc",
 
 /** Whether a path or URI names a shader source (`SOURCE_EXTENSIONS`). */
 export const isSourceFile = (uriOrPath: string) => SOURCE_EXTENSIONS.includes(path.extname(uriOrPath).slice(1).toLowerCase());
-export const isUnityAssetInput = (uriOrPath: string) => /\.(?:cs|mat(?:\.meta)?|shader\.meta|shadergraph(?:\.meta)?)$/i.test(uriOrPath);
+export const isUnityAssetInput = (uriOrPath: string) => /\.(?:cs|mat|shader(?:sub)?graph|(?:mat|shader|shader(?:sub)?graph|hlsl|cginc)\.meta)$/i.test(uriOrPath);
 export const isProjectIndexFile = (uriOrPath: string) => isSourceFile(uriOrPath) || isUnityAssetInput(uriOrPath);
 
 export const isShaderHeader = (fileId: string) => /\.(?:hlsl|hlsli|cginc)$/i.test(fileId);
@@ -31,6 +32,8 @@ export const withoutByteOrderMark = (text: string) => text.charCodeAt(0) === 0xf
 export class ProjectFiles {
   // Deepest folder first: a root inside another root's folder answers for its files.
   private readonly roots: { id: string; folder: string; readOnly: boolean }[];
+  /** The text of files that are not on disk: the shaders Unity made of graphs (`GraphShaders`). */
+  readonly generated = new Map<string, string>();
 
   constructor(project: UnityProject, platform: NodeJS.Platform) {
     const roots = [project.standalone ? { id: project.standalone.fileRoot, folder: project.root, readOnly: false }
@@ -42,9 +45,9 @@ export class ProjectFiles {
     this.roots = roots.sort((a, b) => b.folder.length - a.folder.length);
   }
 
-  /** Whether Unity keeps the file and overwrites it: in a package of the cache or the editor, or the editor's CGIncludes. */
+  /** Whether Unity keeps the file and overwrites it: in a package of the cache or the editor, the editor's CGIncludes, or the shader of a graph. */
   readOnly(fileId: string): boolean {
-    return this.rootOf(fileId)?.readOnly ?? false;
+    return graphOfShader(fileId) !== null || (this.rootOf(fileId)?.readOnly ?? false);
   }
 
   async writableSource(fileId: string): Promise<boolean> {
@@ -76,8 +79,21 @@ export class ProjectFiles {
     }
   }
 
+  /** The time and size of the file on disk; null when there is none. */
+  async stamp(fileId: string): Promise<string | null> {
+    const file = this.pathOf(fileId);
+    try {
+      const stat = file && await fs.promises.stat(file);
+      return stat ? `${stat.mtimeMs} ${stat.size}` : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** The text on disk now, for a comparison that has to finish within the change that asks for it. */
   readSourceSync(fileId: string): string | null {
+    const generated = this.generated.get(fileId);
+    if (generated !== undefined) return generated;
     const file = this.pathOf(fileId);
     if (!file) return null;
     try {
@@ -155,6 +171,8 @@ export function diskProjectHost(files: ProjectFiles): LanguageServiceHost {
     listDirectory: (directory) => files.listDirectory(directory),
     yieldAnalysis: () => new Promise((resolve) => setImmediate(resolve)),
     async fetchSource(fileId) {
+      const generated = files.generated.get(fileId);
+      if (generated !== undefined) return generated;
       const file = files.pathOf(fileId);
       if (!file) return null;
       try {
@@ -165,7 +183,7 @@ export function diskProjectHost(files: ProjectFiles): LanguageServiceHost {
     },
     exists(fileId) {
       const file = files.pathOf(fileId);
-      return file !== null && isFile(file);
+      return files.generated.has(fileId) || (file !== null && isFile(file));
     },
     declarations: () => null,
     packageContext: async () => null,

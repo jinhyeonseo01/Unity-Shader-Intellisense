@@ -1,6 +1,6 @@
 # 16. Unity 브리지 확장 계획
 
-출시한 브리지([15](15-STAGE-5-UNITY-BRIDGE.md))의 다음 구조와 작업을 적는다. 방향은 2026-12-25에 정했다(12 D52~D54). 8a와 8b를 마쳤다(브랜치 `vscode/stage-8`). 지금 동작은 [구조 문서 §6](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)에 있다.
+출시한 브리지([15](15-STAGE-5-UNITY-BRIDGE.md))의 다음 구조와 작업을 적는다. 방향은 2026-12-25에 정했다(12 D52~D54). 8a~8c를 마쳤다(브랜치 `vscode/stage-8`). 지금 동작은 [구조 문서 §6](../../../docs/architecture/VSCODE_EXTENSION.md#6-unity-패키지)에 있다.
 
 ## 1. 원칙
 
@@ -87,7 +87,7 @@ VS Code에서 파일을 저장하고 Unity로 돌아가면 Unity는 바뀐 파�
 - **기다린다.** 요청은 파일로 남아 있어 Unity가 일을 마치면 답한다. VS Code는 "Unity의 답을 기다리는 중"과 취소를 보인다. 바쁜 이유를 알아내려 하지 않는다. 편집과 분석은 브리지의 답을 기다리지 않는다.
 - **Unity가 읽은 파일만 다룬다.** VS Code에서 저장했지만 Unity가 아직 가져오지 않은 셰이더와 헤더는 컴파일하지 않는다. 서버가 보낸 원문의 해시와 다르면 "Unity가 아직 이 파일을 읽지 않았습니다. Unity로 돌아갔다가 다시 검사하세요"라고 알린다. 브리지가 파일을 대신 가져오지 않는다. 저장한 셰이더의 가져오기는 지금처럼 Unity에 맡긴다(12 D43).
 
-`source`와 `select`는 이 문제를 거의 받지 않는다. 그래프는 Unity에서 고치고 저장하므로 이미 가져온 뒤다. Custom Function 파일을 VS Code에서 고쳐도 생성 코드는 그 파일을 `#include`할 뿐이라 다시 받지 않는다.
+`source`와 `select`는 이 문제를 거의 받지 않는다. 그래프는 Unity가 다시 임포트한 뒤에만 다시 받는다. Custom Function 파일을 VS Code에서 고쳐도 생성 코드는 그 파일을 `#include`할 뿐이라 다시 받지 않는다.
 
 ### 4.5 버전
 
@@ -142,6 +142,15 @@ README의 설치 주소는 `main`의 최신 브리지를 받는다. 형식을 �
 
 **완료 기준**: 그래프를 열면 노드의 함수와 URP의 함수로 정의 이동이 되고 거짓 오류가 없다. 활성 줄이 Unity의 전처리 결과와 같다. 저장하면 열린 코드가 바뀐다. 생성 코드를 열고 닫아도 `Library/` 밖의 파일은 하나도 바뀌지 않는다. Custom Function 파일은 Pass를 고르지 않아도 그래프의 Pass로 분석한다. 브리지가 없으면 §3의 표대로 된다.
 
+### 만든 것(2026-12-25)
+
+구조는 [구조 문서 §3.7](../../../docs/architecture/VSCODE_EXTENSION.md#37-shader-graph)에 있다.
+
+- 그래프 14개(URP Lit·Unlit·Decal·Terrain·Sprite·Fullscreen·UGUI·UITK·파티클, Built-in Lit, Custom Render Texture, File 모드 Custom Function)의 코드를 Unity에서 받아 서버로 분석했다. 답은 0.03~0.16초, 첫 분석은 그래프마다 0.04~3.6초였고 오류 진단은 없었다. HDRP는 확인하지 않았다.
+- 그래프의 JSON 읽기는 패키지의 그래프 700개(58MB)에 0.16초 걸렸다.
+- 저장한 직후인지는 Unity의 임포트 해시로 안다. 파일의 변경을 보고 묻지 않으므로 옛 코드를 받을 일이 없다.
+- `Temp/`의 "View Generated Shader" 파일은 지원하지 않는다. 프로젝트의 파일 ID가 없고, 위의 문서가 대신한다.
+
 ## 7. 컴파일 검사(8d)
 
 지금은 Unity가 그린 변형의 오류만 안다. 메시지가 없다고 컴파일되는 셰이더는 아니다([구조 문서 §6.3](../../../docs/architecture/VSCODE_EXTENSION.md#63-컴파일-오류)).
@@ -176,8 +185,5 @@ README의 설치 주소는 `main`의 최신 브리지를 받는다. 형식을 �
 | 항목 | 언제 |
 |---|---|
 | 팀에서 확장의 버전이 서로 다르면 한 프로젝트의 브리지가 누군가에게는 맞지 않는다. 형식을 자주 바꾸지 않는 것 말고는 대응이 없다 | 8b |
-| File 모드 Custom Function(HLSL 파일을 가리키는 노드). 시험한 그래프에는 String 모드만 있었다 | 8c |
-| HDRP와 Built-in 그래프, Sprite·UI·지형 그래프의 생성 코드 | 8c |
-| 그래프를 저장한 직후 `SourceCode`가 새 코드를 주는 때 | 8c |
-| `Temp/`의 "View Generated Shader" 파일. 04 §5는 분석한다고 적었지만, §6의 시험에서 `Temp/`와 `Library/`에 둔 파일은 서버의 프로젝트 분석이 뷰를 주지 않았다. VS Code에서 열어 확인한다 | 8c |
+| HDRP 그래프의 생성 코드. 확인하지 않았다 | |
 | `CompileVariant`가 설치하지 않은 플랫폼(Vulkan, Metal 등)에서도 되는지 | 8d |

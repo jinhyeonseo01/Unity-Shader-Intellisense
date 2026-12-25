@@ -17,6 +17,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/closedProject` | 작업 공간의 어느 프로젝트나 폴더에도 없는 파일(`uri`)을 담은 Unity 프로젝트의 루트와 에디터 버전(§4.11). 없거나 이미 열려 있으면 null |
 | `unityShader/shaderFiles` | 작업 공간의 프로젝트마다 셰이더 파일 목록(§4.7 파일 뷰). 파일이 있는 최상위 폴더(`Assets`, 패키지, 에디터의 CGIncludes)의 종류·경로·버전·읽기 전용 여부와 그 아래 파일, 읽지 못한 폴더를 담는다. 프로젝트 밖의 폴더는 `null`이다. 색인을 시작하거나 기다리지 않는다 |
 | `unityShader/shaderFilesChanged` | 초기화 옵션 `shaderFiles: true`를 보낸 클라이언트에 보내는 알림. 셰이더 파일이 생기거나 지워졌거나 프로젝트를 다시 읽어 위 목록이 낡았다 |
+| `unityShader/graphShader` | 그래프의 셰이더를 보이는 읽기 전용 문서(`unity-shader-graph:<그래프 경로>.shader`)의 글(§3.7). 연결된 Unity가 바쁘면 답이 올 때까지 기다린다 |
+| `unityShader/graphShaderChanged` | 위의 열린 문서의 글이 바뀌었다는 알림. 클라이언트가 다시 묻는다 |
 | `unityShader/projectIndex` | 절대 프로젝트 루트의 색인 요약. 파일 ID, 분석 단위 수, 읽지 못한 파일을 반환한다 |
 | `unityShader/projectMaterial` | 프로젝트 절대 루트·GUID와 선택적 객체 ID로 찾은 저장값과 부모 체인, 해석 상태. 체인을 모두 확인하면 머티리얼이 켜는 키워드 집합(빈 집합 포함)을 함께 준다 |
 | `unityShader/projectShaderMaterials` | 프로젝트 절대 루트·셰이더 파일 ID에 대응하는 머티리얼 목록과 색인 범위의 완전성 |
@@ -330,6 +332,23 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 색인을 다시 만드는 요청(`ProjectIndexing.rebuild`)은 앞의 색인에서 아무것도 이어받지 않는다. 캐시 파일을 지우고 작업 스레드가 가진 색인도 쓰지 않는다. 끝날 때까지는 편집이 있어도 처음부터 다시 시작하지 않으며, 완성과 호스트 찾기는 마지막 스냅숏으로 계속 답한다. 다른 프로젝트의 색인은 그대로다.
 
+### 3.7 Shader Graph
+
+`.shadergraph`에는 HLSL이 없고, 셰이더는 Unity가 임포트할 때 만든다. 확장은 그래프를 고치지 않고 읽기만 한다.
+
+**Unity 없이** 그래프 파일의 JSON을 읽는다(`shader-graph.ts`). 파일은 빈 줄로 나뉜 JSON 객체들이다. 그 전의 한 객체짜리 형식은 읽지 않는다.
+
+- 색인(`indexing/graph-links.ts`)은 그래프와 서브그래프마다 쓰는 서브그래프와 HLSL 파일의 GUID를 둔다. 파일의 시각과 크기가 그대로면 다시 읽지 않는다. 헤더를 쓰는 그래프는 서브그래프를 거쳐서도 찾는다.
+- Custom Function 노드가 부르는 이름(`이름_float`, `이름_half`)이 그 HLSL 파일에 없으면 `GRAPH_FUNCTION_MISSING`, 있지만 인자의 수·방향·형식이 맞지 않으면 `GRAPH_FUNCTION_ARGUMENTS`를 Warning으로 그 HLSL 파일에 보인다. 이름이 꺼진 갈래에 있거나 파일이 `##`로 이름을 만들면 알리지 않는다. 모르는 타입은 맞는 것으로 본다. 새 `ProviderNode`(반사로 찾는 함수)는 보지 않는다.
+
+**Unity가 연결돼 있으면** 생성 코드를 받는다(`project/graph-shaders.ts`, 작업 `source` §6.7).
+
+- 받은 Pass마다의 HLSL에 `Properties`와 태그를 붙여 ShaderLab 하나로 만든다. Unity가 앞에 넣은 define은 뺀다. 렌더 상태는 공개 API가 주지 않아 없다.
+- 프로젝트에 파일을 만들지 않는다. 서버의 메모리에만 있고(`ProjectFiles.generated`), 파일 ID는 `Assets/X.shadergraph.shader`다. 정의 이동, 호버, 키워드 미리보기, include 그래프는 다른 셰이더와 같다. 읽기 전용이라 진단은 보내지 않고(§3.4), 색인과 프로젝트 전체 검색에도 들지 않는다.
+- 그래프를 열거나, 그래프가 쓰는 HLSL 파일을 열 때 묻는다. 프로젝트의 모든 그래프를 미리 묻지 않고, HLSL 파일 하나에 네 개까지만 묻는다. 헤더의 분석은 답을 기다리지 않는다. 답이 오면 다시 분석한다.
+- 다시 받는 때는 Unity가 그 그래프를 다시 임포트했을 때다. `shaders.json`의 해시(§6.6)로 안다. Unity 밖에서 파일을 바꾸면 Unity로 돌아갈 때까지 앞의 코드가 남는다.
+- 연결이 끊겨도 받은 코드는 남는다. 받은 적이 없으면 문서에 이유와 함께 속성, 키워드, Custom Function의 이름을 보인다.
+
 ## 4. 언어 기능
 
 코드는 `libs/language-server/src/features/`에 있다. 기능마다 파일 하나다.
@@ -346,6 +365,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 작업 스레드는 승인된 색인의 `includedBy`에서 현재 렌더링 프로필로 헤더를 실제로 읽은 Pass 목록을 가져온다. 서버의 현장 언어 서비스가 후보의 Pass 위치와 실제 include를 확인한다.
   - 순위는 웹 색인과 같은 엔진 함수(`rankHosts`, ANALYSIS_AND_INDEX.md §2)를 쓴다. 내장 헤더의 분석 호스트, Lit의 ForwardLit, 이름에 Forward가 든 Pass, 단위 파일이 적은 Pass, 셰이더 경로와 Pass 번호 순이다.
   - 헤더를 읽는 `.shader` Pass가 없으면 그 헤더를 읽는 `.compute`·`.raytrace`·`.urtshader`를 파일 전체 단위의 호스트로 쓴다(엔진 `isWholeFileProgram`). 이런 호스트에는 머티리얼, 미리볼 키워드와 고를 Pass가 없다.
+  - 이런 파일도 없으면 헤더를 Custom Function으로 쓰는 Shader Graph의 Pass에서 분석한다. Unity에서 코드를 받은 그래프만이다(§3.7).
   - Pass 안에서 분석하면 셰이더가 include 앞에 둔 `#define`과 그 Pass의 주입 define이 헤더에도 보인다.
   - 색인이 준비되기 전에는 열린 셰이더(없으면 열린 파일 전체 단위 프로그램)에서 같은 현재 프로필과 순위를 사용한다. 유효한 호스트가 없으면 헤더를 단독 분석한다.
   - 후보 목록은 승인된 스냅숏 동안 공유한다. 실제 include 확인은 현장 언어 서비스의 Pass와 프로필별 전처리 캐시를 쓰며, 입력이 바뀌면 해당 경로의 캐시를 무효화한다.
@@ -482,7 +502,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - `when`으로 숨긴 뷰의 `focus` 명령은 아무 일도 하지 않는다. 그래서 상태 표시줄과 대시보드는 보이는 쪽을 여는 `unityShader.showShaderPanel`을 쓴다.
   - 사용자가 VS Code의 뷰 옮기기로 왼쪽 뷰를 옮겨 두었으면 그 자리에 남고, 보조 사이드바에 우리 탭이 보이는 동안만 숨는다.
 - 문맥 모델(`shader-context.ts`)이 활성 셰이더의 `unityShader/context`, 프로젝트 목록, 색인 상태를 한 번씩만 받아 들고 상태 항목과 뷰가 그것을 그린다. 셰이더가 아닌 파일로 옮기면 마지막 셰이더를 남기되 값을 바꾸는 컨트롤을 끈다(잠금). 서버가 멈추면 모두 비운다.
-- **파일**: 색인이 읽는 셰이더 파일과 그것이 든 폴더만 보인다. 프로젝트가 여럿이면 프로젝트가 최상위다.
+- **파일**: 색인이 읽는 셰이더 파일과 Shader Graph, 그것이 든 폴더만 보인다. 그래프를 누르면 Unity가 만든 코드(§3.7)를 연다. VS Code의 탐색기에서 여는 것은 그대로 JSON이다. Unity가 임포트하지 않는 `Samples~`의 그래프와 서브그래프는 뺀다. 프로젝트가 여럿이면 프로젝트가 최상위다.
   - 최상위는 `Assets`, `Packages`(embedded와 local), `PackageCache`(Unity가 관리하는 패키지, 읽기 전용), `CGIncludes`(에디터 내장 헤더, 읽기 전용)이고, 셰이더 파일이 없는 것은 뺀다. 패키지 이름 옆에 `package.json`의 버전을 적고, 프로젝트 밖의 local 패키지와 에디터의 사본을 읽는 패키지는 그렇다고 적는다. lock에 없는 PackageCache 폴더는 나오지 않는다.
   - 서버의 `project/shader-files.ts`가 색인과 같은 함수(`ProjectFiles.sourceFileIds`)로 폴더를 읽는다. 색인 중이거나 색인을 꺼도 나온다. 읽지 못한 폴더는 트리에 경고로 남는다. 파일 약 920개와 CGIncludes 58개인 프로젝트에서 0.13초 걸렸다(2026-12-22, Windows에서 되풀이해 잰 값).
   - 뷰가 보일 때만 묻는다. 다시 묻는 때는 뷰가 다시 보일 때, 서버의 `unityShader/shaderFilesChanged`가 올 때다. 폴더의 이름을 바꾸거나 지워도 이 알림이 온다(§2.5). 답이 전과 같으면 다시 그리지 않고, 항목 ID가 경로라서 펼침과 선택이 남는다.
@@ -671,7 +691,8 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - VS Code에는 프로젝트 폴더와 `-g 파일:줄:열`을 넘긴다. 프로젝트에 `.code-workspace`가 하나면 폴더 대신 그것을 넘긴다. 프로젝트를 연 창이 있으면 그 창에서 열린다.
 - VS Code는 `VsCode.cs`가 사용자가 고른 경로, 기본 설치 폴더, Windows 레지스트리의 등록 순으로 찾는다. 고른 경로가 없어졌으면 다른 것을 찾지 않고 알린다.
 - 열지 못하면 Unity의 기본 동작으로 넘기고, 같은 이유는 콘솔에 한 번만 남긴다. `Preferences > Shader IntelliSense`의 진단 보고서에 마지막 실패가 있다.
-- 에셋의 우클릭 메뉴 `Open Shader in VS Code`는 셰이더 파일이나 머티리얼의 셰이더를 연다. 자동으로 열기를 꺼도 쓸 수 있다.
+- 에셋의 우클릭 메뉴 `Open Shader in VS Code`는 셰이더 파일이나 Shader Graph, 또는 머티리얼이 쓰는 것을 연다. 자동으로 열기를 꺼도 쓸 수 있다. 그래프의 더블클릭은 그대로 Shader Graph 창을 연다.
+- 그래프의 코드는 파일이 아니므로 VS Code에는 프로젝트 폴더만 넘긴다. 확장이 `opened.json`의 에셋과 연 시각을 보고 문서를 연다(`graph-shaders.ts`). 마지막으로 연 시각을 `workspaceState`에 두어 창을 다시 켜도 한 번만 연다.
 - **처음 열 때**(`unity-welcome.ts`): 프로젝트마다 한 번, Unity에서 연 셰이더와 함께 셰이더 뷰와 대시보드 탭을 연다. 다시 열지 않으므로 사용자가 닫으면 그대로다. 연 프로젝트는 `workspaceState`에 둔다. 연 파일은 `OpenedShader.cs`가 `opened.json`에 에셋 경로로 적고, 서버가 `unityShader/unityConnection` 알림에 `opened`로 싣는다. 이 파일이 VS Code가 셰이더를 열기 전에 올 수 있어서, 그 셰이더가 앞에 나온 뒤에 연다. VS Code는 웹뷰를 앞에만 열 수 있어서 대시보드를 연 다음 셰이더를 다시 앞으로 가져온다. 대시보드 탭이 이미 있으면 셰이더 뷰만 연다. `Send state to VS Code`를 끄면 열지 않는다.
 
 ### 6.2 에디터의 상태
@@ -719,6 +740,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **Shader Graph**: 그래프 파일의 `m_Path`와 파일 이름으로 만든다. 템플릿으로만 쓰는 그래프는 `.meta`를 보고 `Hidden/`을 붙인다. 지형용 그래프는 URP가 함께 만드는 `Hidden/<이름>_AddPass`와 `Hidden/<이름>_BaseMapGen`도 넣는다. 파일의 시각이 그대로면 다시 읽지 않는다.
 - **갱신**: 에셋을 임포트할 때 다시 모은다. 이름을 바꾸거나 지운 셰이더도 임포트 직후에 보인다.
 - **쓰는 곳**: 셰이더 이름의 완성과 누락 진단(§3의 `shader-name-query.ts`).
+- **그래프의 해시**(`graphs`): 그래프마다 `AssetDatabase.GetAssetDependencyHash`를 함께 적는다. 서버는 이것이 달라진 그래프의 코드만 다시 받는다(§3.7).
 
 ### 6.7 Unity에 시키기
 
@@ -732,6 +754,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 | 작업 | 하는 일 |
 |---|---|
 | `select` | 머티리얼을 Unity에서 선택하고 자리를 보인다. 머티리얼 탭에서 고른 프로젝트 머티리얼의 `Select in Unity`가 쓴다 |
+| `source` | 셰이더의 `Properties`와 Pass마다의 태그와 HLSL을 준다. `ShaderUtil.GetShaderData`의 공개 API만 쓴다. 셰이더가 아니면 `missing`이다 |
 
 ### 6.8 시험
 

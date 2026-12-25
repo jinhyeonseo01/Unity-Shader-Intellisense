@@ -2,6 +2,7 @@ import { setImmediate } from "node:timers/promises";
 import type { ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
 import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { renameLocationKey } from "@clerin/shader-engine/language-service/rename";
+import { graphFunctionProblems, graphsUsing, type GraphFunctionProblem } from "./graph-links";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
 import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
@@ -32,13 +33,17 @@ export type IndexQuery =
   | { kind: "symbols"; name: string }
   | { kind: "includes" }
   | { kind: "hosts"; fileId: string }
+  | { kind: "graphFunctions"; fileId: string }
   | { kind: "references"; target: ReferenceTarget; includeDeclaration: boolean };
 
 type IndexedSymbol = FileLocation & { name: string; kind: string };
 /** The includes a file writes, whatever their conditions: the line (1-based), the path and the file it finds. */
 export type IndexedIncludes = { fileId: string; includes: [line: number, literal: string, target: string | null][] };
-/** `possible`: other shaders with an include, in any branch, that leads to the header. */
-export type IndexedHosts = { candidates: IndexedHost[]; possible: string[] };
+/**
+ * `possible`: other shaders with an include, in any branch, that leads to the header.
+ * `graphs`: the Shader Graphs whose nodes call a function in it, or in a file that includes it.
+ */
+export type IndexedHosts = { candidates: IndexedHost[]; possible: string[]; graphs: string[] };
 
 export type IndexQueryResult =
   | ShaderNameResult
@@ -52,6 +57,7 @@ export type IndexQueryResult =
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
   | { kind: "includes"; files: IndexedIncludes[] }
   | ({ kind: "hosts" } & IndexedHosts)
+  | { kind: "graphFunctions"; problems: GraphFunctionProblem[] }
   | { kind: "references"; locations: FileLocation[]; checkedUnits: number; totalUnits: number; incomplete: boolean };
 
 function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolean): IndexQueryResult {
@@ -76,8 +82,9 @@ function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolea
     ...programs.sort().map((shader) => ({ shader, pass: null })),
   ];
   const found = new Set(candidates.map(({ shader }) => shader));
-  const possible = [...reaching(index, fileId)].filter((id) => isShaderFile(id) && !found.has(id)).sort();
-  return { kind: "hosts", candidates, possible };
+  const readers = reaching(index, fileId);
+  const possible = [...readers].filter((id) => isShaderFile(id) && !found.has(id)).sort();
+  return { kind: "hosts", candidates, possible, graphs: graphsUsing(index.graphs, readers) };
 }
 
 /** The files that lead to a file by the includes they write, whatever their conditions. */
@@ -192,6 +199,7 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
 ): Promise<IndexQueryResult> {
   if (query.kind === "variants") return { kind: "variants", report: await checkVariants(index, project, platform, query, current, yieldCheck) };
   if (query.kind === "hosts") return indexedHosts(index, query.fileId, current);
+  if (query.kind === "graphFunctions") return { kind: "graphFunctions", problems: graphFunctionProblems(index, query.fileId) };
   if (query.kind === "includes") return { kind: "includes", files: [...index.files].map(([fileId, includes]) =>
     ({ fileId, includes: includes.map(({ line, literal, targetFileId }) => [line, literal, targetFileId]) })) };
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);

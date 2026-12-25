@@ -41,7 +41,7 @@ export type CompileMessages = { messages: CompileMessage[]; sources: { file: str
 export type SelectedMaterial = { guid: string; fileId: string; name: string; path: string; shader: string; keywords: string[]; unsaved: boolean };
 
 /** What the server can ask of the editor, as in the package's Requests.cs, with the fields of each. */
-export type UnityOperation = { operation: "select"; guid: string; fileId: string };
+export type UnityOperation = { operation: "select"; guid: string; fileId: string } | { operation: "source"; asset: string };
 /** `error`: `closed` when no editor is connected or it quit before the answer, else as `UnityRefusal`. */
 export type UnityAnswer = { content: Record<string, unknown>; error: null } | { content: null; error: UnityRefusal };
 type Asked = { root: string; session: string; answered: (answer: UnityAnswer) => void };
@@ -224,6 +224,12 @@ export class UnityBridge {
     return Array.isArray(names) && areStrings(names) ? names : null;
   }
 
+  /** What Unity last made of each Shader Graph, as a hash; null as for the names. */
+  importedGraphs(root: string): ReadonlyMap<string, string> | null {
+    const graphs = this.content(root, "shaders")?.graphs;
+    return Array.isArray(graphs) ? new Map(graphs.map(({ asset, hash }) => [String(asset), String(hash)])) : null;
+  }
+
   /** Look now, without waiting for the time. */
   async update(): Promise<void> {
     await this.exclusive(async () => {
@@ -271,8 +277,8 @@ export class UnityBridge {
   }
 
   private tellConnection({ root, state }: Followed): void {
-    const asset = this.content(root, "opened")?.asset;
-    this.connected({ projectRoot: root, state, opened: typeof asset === "string" && asset !== "" ? asset : null });
+    const { asset, time } = this.content(root, "opened") ?? {};
+    this.connected({ projectRoot: root, state, opened: typeof asset === "string" && asset !== "" && typeof time === "number" ? { asset, time } : null });
   }
 
   /** A file of the session that goes on. */

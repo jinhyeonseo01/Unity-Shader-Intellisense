@@ -37,18 +37,20 @@ namespace Clerin.ShaderIntelliSense
         }
 
         [MenuItem(MenuPath, true)]
-        static bool CanOpenSelected() => SelectedShaderSource() != null;
+        static bool CanOpenSelected() => SelectedShader() != null;
 
         [MenuItem(MenuPath, false, 20)]
-        static void OpenSelected() => Open(SelectedShaderSource(), 1, 1);
+        static void OpenSelected() => Open(SelectedShader(), 1, 1);
 
-        /// <summary>The selected shader file, or the file of the selected material's shader. Null for a built-in shader and a Shader Graph.</summary>
-        static string SelectedShaderSource()
+        /// <summary>The selected shader file or Shader Graph, or that of the selected material's shader. Null for a built-in shader.</summary>
+        static string SelectedShader()
         {
             var selected = Selection.activeObject;
             var asset = AssetDatabase.GetAssetPath(selected is Material material ? material.shader : selected);
-            return IsShaderSource(asset) ? asset : null;
+            return IsShaderSource(asset) || IsShaderGraph(asset) ? asset : null;
         }
+
+        static bool IsShaderGraph(string asset) => asset != null && asset.EndsWith(".shadergraph", StringComparison.OrdinalIgnoreCase);
 
         static bool IsShaderSource(string asset) =>
             !string.IsNullOrEmpty(asset) && SourceExtensions.Contains(Path.GetExtension(asset).ToLowerInvariant());
@@ -63,7 +65,8 @@ namespace Clerin.ShaderIntelliSense
             if (!File.Exists(file)) return Fail(asset, $"There is no file {file}.");
             try
             {
-                VsCode.Open(executable, Path.GetDirectoryName(Application.dataPath), file, line, column);
+                // The code of a graph is in no file: the extension shows it once it is told of the graph.
+                VsCode.Open(executable, Path.GetDirectoryName(Application.dataPath), IsShaderGraph(asset) ? null : file, line, column);
             }
             catch (Exception error)
             {

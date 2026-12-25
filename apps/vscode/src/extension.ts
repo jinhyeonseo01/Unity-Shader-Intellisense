@@ -7,7 +7,7 @@ import { LanguageClient, State, TransportKind, type LanguageClientOptions, type 
 import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
-  FILE_VIEW_NOTIFICATION,
+  FILE_VIEW_NOTIFICATION, GRAPH_SCHEME,
   INDEX_STATUS_NOTIFICATION,
   PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
@@ -57,12 +57,13 @@ import { ContextModel } from "./shader-context";
 import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
 import { symbolTabs } from "./symbols-page";
+import { GraphShaders } from "./graph-shaders";
 import { Problems } from "./problems";
 import { connectUnity } from "./unity-package";
 import { UnityWelcome } from "./unity-welcome";
 import { VariantReports } from "./variant-report";
 
-// Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
+// Shader files on disk and the shaders Unity makes of graphs, in the languages VS Code gives them: `hlsl` (.hlsl,
 // .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
 // and the ray tracing shaders this extension adds) and `shaderlab` (.shader).
 // Other Unity extensions, Microsoft's too, give the files a language of their
@@ -71,6 +72,7 @@ import { VariantReports } from "./variant-report";
 const SHADER_DOCUMENTS: { scheme: string; language: string }[] = [
   { scheme: "file", language: "hlsl" },
   { scheme: "file", language: "shaderlab" },
+  { scheme: GRAPH_SCHEME, language: "shaderlab" },
 ];
 const shaderDocument = (document: TextDocument) => SHADER_DOCUMENTS.some(({ language }) => language === document.languageId);
 
@@ -133,6 +135,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const dashboard = new Dashboard(languageClient, model, {
     problems, graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
   });
+  const graphShaders = new GraphShaders(languageClient, context.workspaceState);
   const unityWelcome = new UnityWelcome(model, dashboard, context.workspaceState);
   const symbolFinder = new SymbolFinder(languageClient, model);
   const newShader = new NewShader(languageClient, model);
@@ -154,6 +157,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     graphs,
     symbols,
     dashboard,
+    graphShaders,
     unityWelcome,
     symbolFinder,
     variantReports,
@@ -186,6 +190,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
     languageClient.onNotification(UNITY_CONNECTION_NOTIFICATION, (connection: UnityConnection) => {
       unityWelcome.connected(connection);
+      graphShaders.connected(connection);
       model.unityConnected(connection);
     }),
     languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {

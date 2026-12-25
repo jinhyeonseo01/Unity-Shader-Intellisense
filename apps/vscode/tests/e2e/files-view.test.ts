@@ -52,9 +52,9 @@ test("the tree lists the shader files the index reads, by the folder Unity takes
 test("files and folders made, renamed and deleted on disk change the tree, where each kind of file has its icon", async () => {
   await activateExtension();
   await openFiles();
-  const kinds = { "A.shader": "shader", "B.hlsl": "hlsl", "C.HLSLI": "hlsl", "D.compute": "compute", "E.cginc": "cginc", "F.raytrace": "raytrace", "G.urtshader": "raytrace" };
+  const kinds = { "A.shader": "shader", "B.hlsl": "hlsl", "C.HLSLI": "hlsl", "D.compute": "compute", "E.cginc": "cginc", "F.raytrace": "raytrace", "G.urtshader": "raytrace", "H.shadergraph": "shadergraph" };
   await Promise.all(Object.keys(kinds).map((name) => writeText(projectFile("Assets", "Tree", "Deep", name), "")));
-  const shown = await waitForSidebar((now) => names(now, "Assets", "Tree", "Deep")?.length === 7, "the files are listed with their folders");
+  const shown = await waitForSidebar((now) => names(now, "Assets", "Tree", "Deep")?.length === 8, "the files are listed with their folders");
   assert.deepEqual(childrenOf(shown, "Assets", "Tree", "Deep")?.map(({ label, icon }) => [label, icon]), Object.entries(kinds).map(([name, kind]) => [name, `file-${kind}.svg`]));
   await writeText(projectFile("Assets", "Tree", "Notes.txt"), "");
   await vscode.workspace.fs.rename(projectFile("Assets", "Tree", "Deep"), projectFile("Assets", "Tree", "Moved"));

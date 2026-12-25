@@ -14,6 +14,8 @@ namespace Clerin.ShaderIntelliSense
         public string operation;
         /// <summary>An asset, and the object in it.</summary>
         public string guid, fileId;
+        /// <summary>The path of an asset.</summary>
+        public string asset;
     }
 
     [Serializable]
@@ -39,6 +41,7 @@ namespace Clerin.ShaderIntelliSense
         static readonly Dictionary<string, Func<Request, Result>> Operations = new()
         {
             ["select"] = Materials.Select,
+            ["source"] = GeneratedSource.Read,
         };
 
         /// <summary>Those of an earlier run of the editor have nobody who waits.</summary>

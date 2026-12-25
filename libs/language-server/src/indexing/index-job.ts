@@ -41,6 +41,7 @@ export async function runIndexJob(
   return buildProjectIndex({
     projectRoot: project.root, fileIds: ids.filter(isSourceFile), assetIds: ids.filter(isUnityAssetInput),
     openDocuments, openAssets, host: { ...diskProjectHost(files), ...(yieldAnalysis ? { yieldAnalysis } : {}) },
+    stamp: (id) => files.stamp(id),
     editorVersion: project.editorVersion ?? undefined,
     keywordsFor: (file) => indexKeywords(project, file),
     current, previous, progress,

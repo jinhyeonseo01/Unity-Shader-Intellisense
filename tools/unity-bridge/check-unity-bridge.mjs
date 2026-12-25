@@ -7,8 +7,13 @@
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { graphUri } from "../../libs/language-server/src/project/graph-shaders.ts";
+import { ProjectAnalyses } from "../../libs/language-server/src/project/project-analyses.ts";
+import { readShaderGraph } from "../../libs/language-server/src/project/shader-graph.ts";
+import { readUnityProject } from "../../libs/language-server/src/project/unity-project.ts";
 import { BRIDGE_PACKAGE, UnityBridge } from "../../libs/language-server/src/project/unity-bridge.ts";
 import { readProjectRendering, readQualityLevel } from "../../libs/language-server/src/project/rendering-settings.ts";
 import { readPackages } from "../../libs/language-server/src/project/unity-packages.ts";
@@ -46,7 +51,7 @@ const states = [];
 let lastOpened = null;
 const bridge = new UnityBridge(process.platform, { changed: () => undefined, connected: ({ state, opened }) => {
   states.push(state);
-  lastOpened = opened;
+  lastOpened = opened?.asset ?? null;
 } });
 const asRead = { root: project, packages: [{ name: BRIDGE_PACKAGE }] };
 try {
@@ -57,6 +62,7 @@ try {
   await checkSelection();
   await checkRequests();
   await checkShaderNames();
+  await checkGraphSource();
   await checkEnvironment();
   await checkSession();
 } finally {
@@ -246,6 +252,48 @@ async function checkShaderNames() {
   for (const file of [graph("Lake"), `${graph("Lake")}.meta`]) fs.rmSync(file);
   await session.step("Refresh");
   await arrives("a deleted graph is no longer told", own, []);
+}
+
+/** The code of a graph with a function in an HLSL file, as the extension shows it. */
+async function checkGraphSource() {
+  const cache = path.join(project, "Library", "PackageCache");
+  const packaged = fs.readdirSync(cache).find((folder) => folder.startsWith("com.unity.shadergraph@"));
+  const file = path.join(project, "Assets", "Decal.shadergraph");
+  fs.copyFileSync(path.join(cache, packaged, "GraphTemplates/Cross Pipeline/1_Decal Material Volume.shadergraph"), file);
+  await session.step("Refresh");
+  const read = readUnityProject(project, { editorPath: unity, platform: "auto" }, { platform: process.platform, env: process.env, home: os.homedir() });
+  const analyses = new ProjectAnalyses([read], process.platform, undefined, undefined, undefined, bridge);
+  const uri = graphUri(`${file}.shader`);
+  const text = await analyses.graphDocument(uri) ?? "";
+  const functions = readShaderGraph(fs.readFileSync(file, "utf8")).functions.map(({ name }) => name);
+  check("the code of a graph calls its functions", [functions.length > 0, functions.filter((name) => !text.includes(`${name}_`))], [true, []]);
+  const passes = text.match(/^ *Name "/gm)?.length ?? 0;
+  check(`its ${passes} passes have their light modes`, [passes > 0, text.includes('"LightMode" = "')], [true, true]);
+  analyses.setDocument(uri, text, 1);
+  const view = await analyses.documentView(uri);
+  check("the analyzer finds no error in it", view.view.diagnostics?.filter(({ severity }) => severity === "error"), []);
+  // As a checkout does: the server sees the file change first, and Unity's shader once it has read it.
+  const graphs = () => bridge.importedGraphs(project)?.get("Assets/Decal.shadergraph");
+  const hash = graphs();
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("TilesPerMeter", "TilesPerYard"));
+  await session.step("Refresh");
+  check("a graph that Unity read again is told", await until(() => graphs() !== hash), true);
+  analyses.unityImported(project);
+  check("its code is the new one", await until(async () => (await analyses.graphDocument(uri)).includes("TilesPerYard")), true);
+  analyses.dispose();
+  const before = fs.statSync(file).mtimeMs;
+  check("nothing beside the graph is made", [fs.readdirSync(path.dirname(file)).filter((name) => name.startsWith("Decal")), fs.statSync(file).mtimeMs], [["Decal.shadergraph", "Decal.shadergraph.meta"], before]);
+  check("what is no shader is told", (await bridge.ask(project, { operation: "source", asset: "Assets/Gone.shadergraph" }, new AbortController().signal)).error, "missing");
+
+  // The code is in no file: VS Code starts on the project, and the extension opens it.
+  await session.step("SetVsCode", editor);
+  fs.rmSync(started, { force: true });
+  await session.step("OpenFromMenu", "Assets/Decal.shadergraph");
+  check("the menu opens the project for a graph", await until(() => fs.existsSync(started)) && JSON.parse(fs.readFileSync(started, "utf8")), [project]);
+  check("the extension is told of the graph", await until(() => lastOpened === "Assets/Decal.shadergraph"), true);
+  await session.step("SetVsCode", "");
+  for (const made of [file, `${file}.meta`]) fs.rmSync(made);
+  await session.step("Refresh");
 }
 
 async function checkEnvironment() {

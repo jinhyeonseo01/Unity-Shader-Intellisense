@@ -274,7 +274,7 @@ If something does not look right, there are a few things you can check:
 
 ## Limitations
 
-- Shader Graph: only the generated shader is analyzed, when you open it with **View Generated Shader**.
+- Shader Graph: the code Unity makes of a graph is shown while the project is open in Unity with the Unity package. Without it a graph shows its properties, keywords and functions.
 - HDRP files get definition, hover and completion, but no rendering environment.
 - Surface shaders are not expanded.
 - There is no HLSL formatter.
