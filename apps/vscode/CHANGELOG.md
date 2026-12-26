@@ -7,6 +7,7 @@
 - More of the project's settings are read, and can be tried in the preview: Screen Space Reflection, Shadowmask Mode, Billboards Face Camera Position, and from the Player settings the color space, normal map encoding, shader precision model and lightmap encoding.
 - The preview of a platform, a quality level or a setting always applies to the whole project. The setting `unityShader.preview.scope`, which could keep it to one shader, is gone. Materials and keywords stay per shader.
 - `_FORWARD_PLUS` and `_MIXED_LIGHTING_SUBTRACTIVE`, the old names that URP still sets, are on where URP turns them on, so shaders written for them are analyzed as Unity compiles them.
+- A setting whose value in the project is not known, for example a rendering path of a newer URP, is marked in the Rendering Environment tab with the value used instead. Before, it was read as the default without a word.
 - Projects are indexed once again after the update.
 
 ## 1.1.3

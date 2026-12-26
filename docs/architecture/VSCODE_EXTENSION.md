@@ -134,7 +134,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 
 ### 2.4 렌더링 환경 (`rendering-settings.ts`, `unity-yaml.ts`)
 
-셰이더는 프로젝트가 정한 렌더링 환경의 키워드로 분석한다. 설정을 키워드로 바꾸는 규칙은 엔진 `profile/rendering-environment.ts`(사이트와 같은 모델)이고, 서버는 그 입력을 프로젝트 파일에서 읽는다. Unity를 실행하지 않는다.
+셰이더는 프로젝트가 정한 렌더링 환경의 키워드로 분석한다. 설정을 키워드로 바꾸는 규칙은 엔진 `profile/environment-rules.ts`(사이트와 같은 모델)이고, 어느 버전의 규칙을 쓸지는 프로젝트의 URP 버전으로 고른다(`profile/urp-versions.ts` `urpVersionOf`). 서버는 그 입력을 프로젝트 파일에서 읽는다. Unity를 실행하지 않는다.
 
 - 읽는 차례:
   1. `ProjectSettings/QualitySettings.asset`: 품질 레벨 이름과 에디터가 쓰는 레벨(`m_CurrentQuality`), 레벨마다 Shadowmask Mode와 Billboards Face Camera Position
@@ -147,6 +147,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 광원 감쇠: 전역 설정에 항목이 없으면, 품질 레벨과 Graphics 설정이 가리키는 URP Asset 가운데 하나라도 예전 필드(`m_LightFalloffMode`)가 Quadratic이면 Quadratic이다. Unity는 `Assets/`의 URP Asset을 모두 본다(`URPLightFalloffSettings.MigrateLightFalloffMode`).
   - Decal의 Automatic은 DBuffer 표면 데이터가 늘 Albedo+Normal+MAOS다(URP `GetDBufferSettings`).
   - MSAA(`_WRITE_RENDERING_LAYERS`를 쓰는 Pass를 가른다)는 URP Asset의 `m_MSAA`에서 읽는다.
+- 뜻을 모르는 번호(예: 처음 보는 렌더링 경로)는 초기값으로 읽고 `rendering.unknownValues`에 설정의 이름을 담는다. 환경 탭의 그 줄과 분석 상태 보고에 나온다.
+- 프로젝트의 URP에 없는 설정과 선택지는 환경 탭에 보이지 않는다(`fieldIn`). 저장된 미리보기에 남아 있으면 쓰지 않는다(`ShaderProfiles`).
 - 플랫폼(`editor-platform.ts`)은 에디터가 그리는 그래픽 API다. Scene·Game 뷰가 그 API로 셰이더를 컴파일하기 때문이다.
   - 설정 `unityShader.platform`이 플랫폼 ID면 그것이다(출처 `setting`). 이때 Player 설정의 그래픽 API 목록은 보지 않는다.
   - `auto`면 `ProjectSettings/ProjectSettings.asset`의 `m_BuildTargetGraphicsAPIs`에서 에디터 OS의 목록(`WindowsStandaloneSupport`, `MacStandaloneSupport`, `LinuxStandaloneSupport`)을 본다. Auto Graphics API가 꺼져 있으면(`m_Automatic: 0`) 목록에서 엔진에 플랫폼이 있는 첫 API다(출처 `player-settings`). `m_APIs`는 `GraphicsDeviceType` 값을 32비트 리틀 엔디언 16진수로 이어 쓴 것이고, 새 에디터는 끝에 형식 글자(`i`)를 붙인다.
@@ -763,7 +765,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **저장하지 않은 값**: 되돌리기를 해도 Unity는 파일을 바뀐 것으로 두므로, 값마다 파일의 값과 비교한다. 다를 때만 환경 탭의 그 줄에 파일의 값을 보인다(`EnvironmentValue.saved`).
 - **연결이 끊기면** 파일의 값으로 돌아간다. 미리보기는 그대로 남는다.
 
-설정에서 키워드로 가는 규칙은 측정한 버전의 것이다(`URP_RULE_VERSIONS`). 에디터나 URP의 마이너가 다르면 가장 가까운 버전의 규칙을 쓰고, 환경 탭과 분석 상태 보고에 적는다. 이때와, 패키지가 프로젝트 안의 고칠 수 있는 사본일 때는 설정의 필드와 키워드 이름을 설치된 URP의 C#에서 찾는다(`project/urp-source.ts`, 약 0.15초). 없는 이름이 있는 설정은 환경 탭에 표시한다.
+설정에서 키워드로 가는 규칙은 확인한 버전의 것이다(URP는 `URP_VERSIONS`, 에디터는 `UNITY_MEASURED_VERSIONS`). 에디터나 URP의 마이너가 다르면 가장 가까운 버전의 규칙을 쓰고, 환경 탭과 분석 상태 보고에 적는다. 이때와, 패키지가 프로젝트 안의 고칠 수 있는 사본일 때는 설정의 필드와 키워드 이름을 설치된 URP의 C#에서 찾는다(`project/urp-source.ts`, 약 0.15초). 없는 이름이 있는 설정은 환경 탭에 표시한다.
 
 ### 6.6 셰이더 이름
 

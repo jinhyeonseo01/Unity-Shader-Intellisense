@@ -96,7 +96,7 @@ export const LEGACY_NON_KEYWORD_MACROS: ReadonlySet<string> = new Set([...LEGACY
 const LIT_SHADER = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
 
 // Presets: the scene's URP keywords come from a
-// rendering environment (quality preset + differences, rendering-environment.ts);
+// rendering environment (quality preset + differences, environment-rules.ts);
 // `macroNames` holds only material and object keywords (_NORMALMAP,
 // INSTANCING_ON, LIGHTMAP_ON ...). Verdicts that changed the old presets:
 // docs/reviews/urp-settings-keywords-2026-12-01.md "기존 프리셋 판정".

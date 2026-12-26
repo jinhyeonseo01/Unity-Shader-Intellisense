@@ -120,7 +120,7 @@ Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 
 
 ## 4. 렌더링 환경 규칙 검토
 
-"이 설정이면 이 키워드가 켜진다"는 규칙은 사람이 URP C#을 읽고 적은 것이다(`libs/engine/src/profile/rendering-environment.ts`). 셰이더 소스를 새 버전으로 바꿔도 규칙은 저절로 바뀌지 않으므로 따로 검토한다. 왜 이렇게 하는지는 [VSCODE_DECISIONS.md](../architecture/VSCODE_DECISIONS.md) §3 "Unity 버전"에 있다.
+"이 설정이면 이 키워드가 켜진다"는 규칙은 사람이 URP C#을 읽고 적은 것이다(`libs/engine/src/profile/environment-rules.ts`). 셰이더 소스를 새 버전으로 바꿔도 규칙은 저절로 바뀌지 않으므로 따로 검토한다. 왜 이렇게 하는지는 [VSCODE_DECISIONS.md](../architecture/VSCODE_DECISIONS.md) §3 "Unity 버전"에 있다.
 
 ### 4.1 무엇이 올랐는가에 따라 할 일
 
@@ -129,7 +129,7 @@ Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 
 | 에디터 패치, URP 버전 그대로 | 6000.7.1 → 6000.7.2, URP 17.7.0 | 4.2와 4.3. 같은 패키지 버전이라도 C#이 바뀔 수 있고, 확장은 `17.7`까지만 비교해서 알아채지 못한다. 바뀐 자리가 없으면 4.7만 하고 끝낸다 |
 | URP 패치 | 17.7.0 → 17.7.1 | 위와 같다 |
 | 마이너 | 6000.7 → 6000.8, URP 17.7 → 17.8 | 4.2부터 4.7까지 모두 |
-| 주 버전 | URP 17 → 18 | 모두 하고, 4.5의 버전 조건으로 감당되는지부터 정한다. 설정 파일의 구조가 바뀌었으면 규칙을 고치기 전에 계획을 적는다 |
+| 주 버전 | URP 17 → 18 | 모두 하고, 4.5의 자리로 감당되는지부터 정한다. 설정 파일의 구조가 바뀌었으면 규칙을 고치기 전에 계획을 적는다 |
 
 앞 버전의 에디터는 검토가 끝날 때까지 지우지 않는다. C#을 비교할 때 쓴다.
 
@@ -144,9 +144,10 @@ pnpm check:urp-keywords --packages "D:/Files/Unity/Unity Editor/<버전>/Editor/
 | 나온 말 | 뜻 | 할 일 |
 |---|---|---|
 | `no rule, and not in LEFT_OUT` | URP가 켜는 새 키워드다 | 설정, 플랫폼, 장면에 따라 켜지면 규칙을 더한다(4.4). 디버그, XR, 광원이나 그리기 하나에만 쓰이면 `check-urp-keywords.mjs`의 `LEFT_OUT`에 이유와 함께 적는다 |
-| `has a rule, but URP no longer switches it` | 키워드가 없어졌거나 켜는 방법이 바뀌었다 | 이름을 URP 전체에서 찾는다. 이름만 바뀌었으면 새 이름의 규칙을 더한다. 앞 버전에는 아직 있으므로 규칙을 지우지 않고 버전 조건을 단다(4.5) |
+| `has a rule, but URP no longer switches it` | 키워드가 없어졌거나 켜는 방법이 바뀌었다 | 이름을 URP 전체에서 찾는다. 이름만 바뀌었으면 새 이름의 규칙을 더한다. 앞 버전에는 아직 있으므로 규칙을 지우지 않고 버전을 나눈다(4.5) |
 | `in LEFT_OUT, but URP does not switch it` | 뺀 키워드가 없어졌다 | `LEFT_OUT`에서 지운다 |
-| `new`, `changed`, `gone` | 키워드를 켜는 함수가 마지막으로 읽은 것과 다르다 | 그 함수를 앞 버전과 비교해 조건이 달라졌는지 본다(4.3). 여백과 주석만 바뀐 것은 나오지 않는다 |
+| `Other conditions` | 키워드에 주는 값이나 그것을 둘러싼 `if`가 다르다. `-`가 전, `+`가 지금이다 | 먼저 읽는다. 규칙의 조건과 비교한다. 변수나 함수의 이름만 바뀐 것도 나온다 |
+| `The same conditions in code that changed around them` | 조건의 글자는 같고 함수의 다른 곳이 바뀌었다 | 조건에 쓰인 변수의 계산이 바뀌었는지 본다(4.3). 여백과 주석만 바뀐 것은 나오지 않는다 |
 
 `--update`는 바뀐 자리를 모두 읽고 규칙과 맞춘 뒤에만 준다. 먼저 주면 무엇이 바뀌었는지 볼 수 없다.
 
@@ -174,7 +175,9 @@ Feature의 스크립트 GUID(`rendering-settings.ts` `SCRIPTS`)는 Unity가 버�
 
 | 고칠 곳 | 넣을 것 | 빠뜨리면 |
 |---|---|---|
-| `libs/engine/src/profile/rendering-environment.ts` | 설정의 타입, PC·Mobile 템플릿 값, 규칙과 근거(C# 파일과 줄), `RENDERING_ENVIRONMENT_KEYWORDS` | 타입 검사나 엔진 시험이 실패한다 |
+| `libs/engine/src/profile/rendering-environment.ts` | 설정의 타입, PC·Mobile 템플릿 값 | 타입 검사가 실패한다 |
+| `libs/engine/src/profile/environment-rules.ts` | 그 주제의 규칙과 근거(C# 파일과 줄), `RENDERING_ENVIRONMENT_KEYWORDS` | 엔진 시험이 실패한다 |
+| `libs/engine/src/profile/urp-versions.ts` | 앞 버전마다 `absent` 또는 `absentOptions` | `urp-versions.test.ts`가 실패한다(결과가 달라질 때) |
 | `libs/engine/src/profile/environment-fields.ts` | 화면의 이름(인스펙터의 글자), 값, 정해지는 곳 | 엔진 시험이 실패한다 |
 | `libs/language-server/src/project/rendering-settings.ts` | 프로젝트 파일의 필드. 필드가 없을 때의 값은 C#의 초기값 | 타입 검사가 실패한다 |
 | `libs/language-server/src/project/urp-source.ts` `NAMES` | 확인하지 않은 URP에서 찾아볼 필드와 키워드의 이름 | 타입 검사가 실패한다 |
@@ -187,14 +190,29 @@ Feature의 스크립트 GUID(`rendering-settings.ts` `SCRIPTS`)는 Unity가 버�
 
 확장은 저절로 갱신되지만 프로젝트의 Unity는 그렇지 않다. 새 규칙이 6000.7 프로젝트의 결과를 바꾸면 안 된다. 사이트는 늘 최신 하나만 보인다.
 
-- 조건이 같으면 아무것도 나누지 않는다. 규칙은 한 벌이다.
-- 조건이 달라진 규칙과 설정에만 시작한 버전을 단다. 끝난 버전은 실제로 바뀐 것을 확인했을 때만 적는다.
-- 필드 이름만 바뀌었으면 읽는 쪽에서 새 이름과 옛 이름을 차례로 찾는다.
+최신 버전이 기준이고 앞 버전은 다른 점만 적는다(`libs/engine/src/profile/urp-versions.ts`). **규칙을 고치기 전에** 새 버전을 먼저 더한다.
 
-지금은 확인한 버전이 하나뿐이라 아래 두 가지가 아직 없다. **첫 마이너 갱신 때 먼저 만든다.**
+1. `newest`의 `version`을 새 마이너로 바꾸고, 앞 버전을 `{ ...newest, version: "17.7", absent: {}, absentOptions: {} }`로 `URP_VERSIONS`에 더한다. `absent`와 `absentOptions`는 이어받지 않고 버전마다 적는다. 최신에서 없어진 설정이 앞 버전에서도 사라지면 안 된다.
+2. `libs/engine/tests/urp-keywords-17.7.json`은 그대로 두고 새 버전의 것을 만든다: `node --import ./tools/_lib/ts-register.mjs libs/engine/tests/urp-versions.test.ts --update`. 이 명령은 모든 버전의 파일을 다시 쓰므로, 앞 버전의 파일이 바뀌었으면 `git diff`로 보고 되돌린 뒤 규칙을 고친다.
+3. 바뀐 것을 아래 자리에 적는다.
 
-1. 규칙은 프로젝트의 URP 버전을 모른다. 조건이 달라진 첫 규칙이 나오면 서버가 프로젝트의 마이너 버전을 `resolveRenderingKeywords`에 넘기고, 사이트와 색인은 최신 버전을 넘긴다. 새 URP에서 없어진 키워드의 규칙을 남길 때는 `check-urp-keywords.mjs`에도 앞 버전의 것이라고 적어야 검사가 통과한다.
-2. 확인한 Unity 버전은 define을 잰 에디터 하나다(`urp-source.ts`의 `UNITY_SOURCE_EDITOR_VERSION`). 그대로 6000.8로 올리면 6000.7 프로젝트가 "확인하지 않은 버전"으로 표시된다. 측정한 마이너 버전의 목록으로 바꾸고, 주입 define의 차이도 §1의 원칙대로 남긴다.
+| 바뀐 것 | 적는 곳 |
+|---|---|
+| 새 설정과 키워드가 생김 | 규칙을 더하고(4.4), 앞 버전의 `absent`에 없을 때와 같은 값을 적는다 |
+| 이미 있는 설정의 선택지가 늘어남 | 값을 더하고, 앞 버전의 `absentOptions`에 적는다 |
+| 켜는 조건이 바뀜 | `environment-rules.ts`에서 그 주제의 함수만 나누고, 마지막으로 맞는 버전을 이름에 붙인다(`shadows_17_7`). 앞 버전의 `rules`에서 `{ ...newest.rules, shadows: shadows_17_7 }`로 고른다 |
+| 규칙 대부분이 바뀜 | 새 규칙 한 벌을 쓰고, 앞 버전의 규칙은 다른 파일로 옮겨 그대로 둔다 |
+| 키워드나 설정이 없어짐 | 그 규칙을 쓰는 주제를 나누고, 최신의 `absent`에 적는다. `RENDERING_ENVIRONMENT_KEYWORDS`에는 남긴다. 키워드 검사는 패키지의 버전에 맞는 규칙과 비교한다 |
+| 필드 이름만 바뀜 | `rendering-settings.ts`에서 새 이름과 옛 이름을 차례로 찾는다. 버전은 묻지 않는다 |
+| 필드의 초기값이나 번호의 뜻이 바뀜 | `rendering-settings.ts`에서 `urpOf`가 고른 버전으로 나눈다. 엔진에는 적지 않는다. 아직 이런 필드가 없어 처음 나올 때 버전을 `readQualityLevel`까지 넘긴다 |
+| 설정의 뜻이 바뀜(켬·끔이 세 가지 중 하나로) | 뜻이 이어지면 `rendering-settings.ts`에서 옛 값을 새 값으로 바꾼다. 다르면 다른 설정으로 둔다 |
+| URP 템플릿의 값이 바뀜 | `rendering-environment.ts`의 템플릿은 최신 것 하나다. 앞 버전 결과의 시작값은 템플릿이 아니라 고정한 값이어야 하므로, 바꾸기 전에 `urp-versions.test.ts`의 시작값을 버전마다 나눈다 |
+| 설정 파일을 읽은 값 | `libs/language-server/tests/fixtures/urp-settings.unity.json`을 새 에디터로 다시 재기 전에 앞 버전의 것을 따로 남겨 둘 다 시험한다 |
+| 주입 define | URP가 아니라 에디터의 것이다. §1의 원칙대로 남기고 `UNITY_MEASURED_VERSIONS`에 새 마이너를 더한다 |
+
+규칙 안에 버전 조건을 쓰지 않는다. 조건이 같으면 아무것도 나누지 않는다. 지원을 끝낸 버전은 `URP_VERSIONS`의 항목, 그 버전만 쓰는 함수, 결과 파일을 지운다.
+
+URP가 다른 패키지로 바뀌거나 렌더링 파이프라인이 새로 만들어지면 이 구조로 감당하지 못한다. 그때는 고치기 전에 계획을 적는다.
 
 ### 4.6 Unity와 대조
 
@@ -214,7 +232,7 @@ Feature의 스크립트 GUID(`rendering-settings.ts` `SCRIPTS`)는 Unity가 버�
 ### 4.7 마무리
 
 1. `pnpm check:urp-keywords --packages <폴더> --update`로 읽은 코드를 기록한다(`tools/checks/urp-keywords.json`).
-2. 새 마이너면 `URP_RULE_VERSIONS`에 더한다. 앞 버전은 지우지 않는다. 기록과 다르면 `pnpm test:core`가 실패하므로 번호만 올릴 수 없다.
+2. 새 마이너면 `URP_VERSIONS`에 있는지 본다(4.5). 기록한 버전과 다르면 `pnpm test:core`가 실패하므로 번호만 올릴 수 없다.
 3. `docs/reviews/urp-settings-keywords-2026-12-01.md`에 확인한 버전과 달라진 규칙을 적는다.
 4. 결과가 달라지는 프로젝트가 있으면 `apps/vscode/CHANGELOG.md`에 적는다. 분석 키워드가 바뀐 프로젝트는 색인을 한 번 다시 만든다.
 5. §6의 갱신 기록에 새 키워드, 없어진 키워드, 바뀐 조건을 적는다. 바뀐 것이 없으면 없다고 적는다.

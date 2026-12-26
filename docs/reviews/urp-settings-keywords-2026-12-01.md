@@ -1,6 +1,6 @@
 # URP 설정 → 키워드 (2026-12-01)
 
-렌더링 환경 작업(R11) 1단계의 결과다. 규칙은 `libs/engine/src/profile/rendering-environment.ts`에 있다. URP Asset·Renderer·Renderer Feature·엔진 설정을 하나 바꾸면 어느 셰이더 키워드가 켜지는지, URP C# 소스에서 근거(파일:줄)를 찾아 적었다. 2단계 화면과 5단계 데이터가 이 표를 따른다.
+렌더링 환경 작업(R11) 1단계의 결과다. 규칙은 `libs/engine/src/profile/environment-rules.ts`에 있다. URP Asset·Renderer·Renderer Feature·엔진 설정을 하나 바꾸면 어느 셰이더 키워드가 켜지는지, URP C# 소스에서 근거(파일:줄)를 찾아 적었다. 2단계 화면과 5단계 데이터가 이 표를 따른다.
 
 - 근거 소스: URP·Core 17.6.0 C#. Unity 6000.6.11f1 프로젝트의 PackageCache(`tools/oracle/unity-project/Library/PackageCache/com.unity.render-pipelines.universal@dd3d9560a6c5`)에서 읽었다
   - 분석하는 셰이더는 6000.6.8f1의 17.6.0이다. 패키지 버전이 같으므로 C#도 같다고 본다

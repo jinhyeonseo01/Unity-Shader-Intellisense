@@ -126,10 +126,13 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 - 키워드 그룹은 `#pragma`에서 읽는다(`profile/build-profile.ts`). 한 그룹은 한 번에 하나만 켜진다(`profile/keyword-selection.ts` `toggleKeyword`, 배타 관계는 `keywords.json`의 `exclusive`).
 - 색인은 프로파일 비트로 변형을 담는다: 비트 0 = 키워드 없음(기본 변형), 비트 k = 키워드 k 하나만 켬. 생성기는 Pass 단위마다 키워드 없이 한 번, 선언한 키워드마다 한 번씩 분석한다.
 - 일부 프로파일에만 있는 행은 마지막 원소로 마스크를 단다(`index-client/chunk.ts` `encodeProfileMask`: `null` 모두, `"-1,7"` 이 비트만 빼고, `"+3"` 이 비트에만). 여러 키워드를 고르면 서로 독립이라고 보고 근사한다(`rowInProfile`, 키워드 하나면 정확). 화면에 칠하는 결과는 근사를 쓰지 않는다: 키워드를 고르면 워커가 그 조합으로 다시 분석한다.
-- 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `profile/rendering-environment.ts`. 화면이 아니라 규칙이라 분석 코어에 있다)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
-  - 설정 하나는 네 곳에 있다: 규칙과 템플릿 값(`profile/rendering-environment.ts`), 화면에 보일 이름·값·정해지는 곳(`profile/environment-fields.ts`), 프로젝트 파일에서 읽기(서버 `rendering-settings.ts`), 확인할 C# 이름(서버 `urp-source.ts` `NAMES`). 빠뜨리면 타입 검사나 `rendering-environment.test.ts`가 실패한다.
+- 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `profile/environment-rules.ts`. 화면이 아니라 규칙이라 분석 코어에 있다)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
+  - 설정 하나는 다섯 곳에 있다: 타입과 템플릿 값(`profile/rendering-environment.ts`), 규칙(`profile/environment-rules.ts`), 화면에 보일 이름·값·정해지는 곳(`profile/environment-fields.ts`), 프로젝트 파일에서 읽기(서버 `rendering-settings.ts`), 확인할 C# 이름(서버 `urp-source.ts` `NAMES`). 빠뜨리면 타입 검사나 `rendering-environment.test.ts`가 실패한다.
   - 설정은 어디서나 `settings.ssao` 같은 키 하나로 가리킨다. 키로 값을 읽고 바꾸는 것, 지금 뜻이 있는 항목, 받아 주는 값은 `environment-fields.ts`가, 요약과 이유의 문장은 `profile/environment-text.ts`가 정한다. 사이트와 서버, 확장은 그것을 쓰고, Unity에 이름이 없는 말만 각자 번역해 넘긴다.
-  - 규칙이 켜는 키워드는 모두 `RENDERING_ENVIRONMENT_KEYWORDS`에 있고, 목록의 키워드는 모두 어떤 설정에서 켜진다(같은 시험). URP C#의 전역 키워드와는 `pnpm check:urp-keywords`가 비교한다.
+  - 규칙은 주제별 함수다: 렌더링 경로, 조명, 그림자, Renderer Feature, 데칼, 그 밖. 여러 주제가 쓰는 값(클러스터 방식인지, Deferred인지, OpenGL인지)은 `ruleFrame`이 한 번 계산해 넘긴다. 규칙은 버전도 파일 형식도 모른다.
+  - 버전은 `profile/urp-versions.ts`만 안다. URP의 마이너마다 `UrpVersion` 하나가 쓸 규칙(`rules`), 그 버전에 없는 설정(`absent`), 없는 선택지(`absentOptions`)를 적는다. 최신이 기준이고 앞 버전은 다른 점만 적는다. `urpVersionOf`가 프로젝트의 버전에 가장 가까운 것을 고르고, `resolveRenderingKeywords`와 `keywordReasons`는 그것을 인자로 받는다. 없는 설정은 "없을 때와 같은 값"으로 바꾼 뒤 규칙을 돌리므로 저장된 값이 남아 있어도 결과가 같다. 사이트는 늘 최신(`NEWEST_URP`)을 쓴다.
+  - 버전마다 결과를 파일로 고정한다(`libs/engine/tests/urp-keywords-<버전>.json`, `urp-versions.test.ts`). 템플릿에서 값을 하나씩, 그리고 둘씩 바꾼 결과다. 새 버전을 더하다 앞 버전의 결과가 바뀌면 실패한다.
+  - 규칙이 켜는 키워드는 모두(모든 버전의 합) `RENDERING_ENVIRONMENT_KEYWORDS`에 있고, 목록의 키워드는 모두 어떤 설정에서 켜진다(같은 시험). URP C#의 전역 키워드와는 `pnpm check:urp-keywords`가 비교한다.
   - 환경의 키워드는 Pass 종류(forward, gbuffer, depth-normals, other)마다 다를 수 있어 프로필의 키워드 목록에 토큰으로 싣는다: 모든 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`(`unit/unity-pass-unit.ts` `passKindKeywordTokens`, 나눌 때는 `splitProfileKeywords`). 사이트와 VS Code 확장(VSCODE_EXTENSION.md §2.4)이 같은 규칙을 쓴다.
 
 ## 4. Index v6
@@ -166,7 +169,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 |---|---|
 | `pnpm check:oracle` | Unity 전처리기 출력(오라클, `tools/checks/oracle/preprocess/oracle.json`)과 전처리 결과 대조. 살아남은 줄과, 매크로까지 펼친 Pass 전체의 글(사례마다 해시)을 비교한다. 글에서 띄어쓰기·지시문(`#pragma warning`)과 맨 앞의 키워드 선언은 뺀다: Unity는 꺼진 키워드를 덜 선언하고 `dynamic_branch` 키워드는 `cbuffer`에 둔다. Unity가 처음에 삽입하는 키워드 상수 블록을 원본 줄에서 구별한다. URP에서 Core로 이어지는 Fallback과 내장 CGIncludes를 따라간다 |
 | `pnpm check:environment-oracle` | 렌더링 환경 사례를 Unity로 돌린 결과와 대조(`docs/reviews/rendering-environment-oracle-2026-12-02.md`) |
-| `pnpm check:urp-keywords` | URP C#이 켜고 끄는 전역 키워드가 모두 규칙이나 "일부러 뺌"에 있는지, 켜는 코드가 마지막으로 읽은 것과 같은지. Unity가 설치한 패키지가 있어야 한다 |
+| `pnpm check:urp-keywords` | URP C#이 켜고 끄는 전역 키워드가 모두 규칙이나 "일부러 뺌"에 있는지, 켜는 조건과 그 함수가 마지막으로 읽은 것과 같은지(조건이 바뀐 곳을 먼저 알린다). Unity가 설치한 패키지가 있어야 한다 |
 | `pnpm check:unity-defines` | 주입 define 표 |
 | `pnpm check:index` | 생성된 색인의 형식과 불변식 |
 | `pnpm check:file-view --profiles` | 색인 뷰와 런타임 뷰가 같은지(프로파일마다) |
