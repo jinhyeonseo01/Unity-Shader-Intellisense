@@ -106,6 +106,8 @@ export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" 
 // keeps them in step). UNITY_VERSION layout measured:
 // 6000.6.11 -> 60060011, i.e. (major + minor) * 10000 + patch.
 export const UNITY_SOURCE_EDITOR_VERSION: string = MEASURED.unityVersion;
+/** The minor versions of Unity the defines were measured with, newest first. What an older one has otherwise is in `previousPlatformDefines`. */
+export const UNITY_MEASURED_VERSIONS: readonly string[] = ["6000.7"];
 export function unityVersionDefine(editorVersion: string): string {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(editorVersion);
   return m ? String((Number(m[1]) + Number(m[2])) * 10000 + Number(m[3])) : "0";

@@ -10,7 +10,7 @@ import { projectPlatform } from "./editor-platform";
 import { isRecord, readJson } from "./files";
 import { pathKey } from "./path-key";
 import { engineSettings, readPlayer } from "./player-settings";
-import { environmentTokens, NO_ASSETS, type QualityLevelEnvironment } from "./rendering-settings";
+import { environmentTokens, NO_ASSETS, urpOf, type QualityLevelEnvironment } from "./rendering-settings";
 import { installedEditors, type Host } from "./unity-editor";
 import { readBuiltInPackages } from "./unity-packages";
 import type { ProjectOptions } from "./unity-project";
@@ -41,13 +41,14 @@ export function readStandaloneFolder(root: string, options: ProjectOptions, host
   const editors = installedEditors(options.editorPath, host);
   const editor = unityVersion === "none" ? undefined : unityVersion === "auto" ? editors[0] : editors.find(({ version }) => version === unityVersion);
   const name = packageName(root);
+  // A copy of one of Unity's packages is used instead of the editor's, as in a project.
+  const packages = editor ? readBuiltInPackages(editor.path, host.platform).filter((unityPackage) => unityPackage.name !== name) : null;
   return {
     root,
     editorVersion: editor?.version ?? (/^\d/.test(unityVersion) ? unityVersion : null),
     editorPath: editor?.path ?? null,
-    // A copy of one of Unity's packages is used instead of the editor's, as in a project.
-    packages: editor ? readBuiltInPackages(editor.path, host.platform).filter((unityPackage) => unityPackage.name !== name) : null,
-    rendering: presetRendering(options.platform, host.platform),
+    packages,
+    rendering: presetRendering(options.platform, host.platform, packages),
     standalone: { unityVersion, installed: editors.flatMap(({ version }) => version ?? []), fileRoot: name ? `Packages/${name}` : "Assets" },
     ...(options.unifiedRayTracingBackend === "hardware" ? { unifiedRayTracingBackend: "hardware" } : {}),
     indexEnabled: false,
@@ -69,11 +70,11 @@ export function presetLevel(name: string): QualityLevelEnvironment | null {
   return { ...NO_ASSETS, environment: settings && { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
 }
 
-function presetRendering(platformSetting: string, os: NodeJS.Platform): ProjectRendering {
+function presetRendering(platformSetting: string, os: NodeJS.Platform, packages: UnityProject["packages"]): ProjectRendering {
   const platform = projectPlatform(platformSetting, os, undefined);
   const qualityLevels = Object.keys(PRESETS);
   const { environment } = presetLevel(qualityLevels[0])!;
   const player = readPlayer(undefined);
   return { qualityLevels, quality: 0, ...NO_ASSETS, source: "preset", notice: null, platform, environment,
-    player, keywords: environmentTokens(environment, platform.id, engineSettings(platform.id, player)), files: [] };
+    player, keywords: environmentTokens(environment, platform.id, engineSettings(platform.id, player), urpOf(packages)), files: [] };
 }

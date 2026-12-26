@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { NEWEST_URP } from "@clerin/shader-engine/profile/urp-versions";
 import { settingChangesDefines, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import { engineSettings } from "../src/project/player-settings";
@@ -51,7 +52,7 @@ test("the editor's quality level gives the keywords shaders are analyzed under",
   assert.equal(rendering.source, "project");
   assert.deepEqual(rendering.platform, { id: "d3d12", source: "editor-default" });
   assert.deepEqual(rendering.keywords, ["@platform:d3d12", "@setting:colorSpace=gamma", "@setting:shaderPrecision=unified", "@setting:lightmapEncoding=high",
-    ...environmentKeywords(readQualityLevel(FIXTURE, 1).environment!, "d3d12")]);
+    ...environmentKeywords(readQualityLevel(FIXTURE, 1).environment!, "d3d12", NEWEST_URP)]);
   assert.ok(rendering.keywords.includes("_CLUSTER_LIGHT_LOOP") && rendering.keywords.includes("_SCREEN_SPACE_OCCLUSION@forward"));
   // Every file the environment came from, to read it again when one changes.
   const files = rendering.files.map((file) => path.relative(FIXTURE, file).split(path.sep).join("/"));
@@ -92,7 +93,7 @@ test("lightmaps are encoded as the Player settings say for the platform's build 
   });
   const encoding = (project: string, platform: string) => {
     const { player } = readProjectRendering(path.join(root, project), [], { setting: platform, os: "win32" });
-    return environmentTokens(null, platform, engineSettings(platform, player)).slice(1);
+    return environmentTokens(null, platform, engineSettings(platform, player), NEWEST_URP).slice(1);
   };
   // What GetLightmapEncodingQualityForPlatform of Unity 6000.7 answers; normal, the engine's own, needs no token.
   assert.deepEqual(["d3d12", "metal-macos", "vulkan-linux", "vulkan-android", "metal-ios"].map((platform) => encoding("Unset", platform)),

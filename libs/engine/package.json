@@ -34,6 +34,7 @@
     "./profile/macro-declarations": "./src/profile/macro-declarations.ts",
     "./profile/rendering-environment": "./src/profile/rendering-environment.ts",
     "./profile/urp-presets": "./src/profile/urp-presets.ts",
+    "./profile/urp-versions": "./src/profile/urp-versions.ts",
     "./profile/variant-count": "./src/profile/variant-count.ts",
     "./services/described-symbols": "./src/services/described-symbols.ts",
     "./services/file-view": "./src/services/file-view.ts",

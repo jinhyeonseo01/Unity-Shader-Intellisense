@@ -1,6 +1,7 @@
-// Which keywords URP turns on for one pass of one frame, by topic. The rules
-// and their URP C# evidence (file:line of the package version the comments
-// name): docs/reviews/urp-settings-keywords-2026-12-01.md.
+// Which keywords URP turns on for one pass of one frame, by topic. These are
+// the rules of the newest version; urp-versions.ts says which of them another
+// version has otherwise. The rules and their URP C# evidence (file:line of the
+// package version the comments name): docs/reviews/urp-settings-keywords-2026-12-01.md.
 import { resolveUnityPlatform, unityPlatformDefines } from "../unit/unity-pass-unit";
 import type { RenderingEnvironment, RenderingEnvironmentSettings, RenderingPassKind, RenderingPath } from "./rendering-environment";
 
@@ -147,18 +148,7 @@ export const others: KeywordRule = ({ settings: s, scene, gl }, add) => {
   }
 };
 
-/** The minor versions of URP these rules were measured with. */
-export const URP_RULE_VERSIONS: readonly string[] = ["17.7"];
-
-/** URP global keywords for one pass of a frame in this environment. */
-export function resolveRenderingKeywords(environment: RenderingEnvironment, platform: string, pass: RenderingPassKind = "forward"): Set<string> {
-  const out = new Set<string>();
-  const frame = ruleFrame(environment, platform, pass);
-  for (const rule of [renderingPath, lighting, shadows, rendererFeatures, decals, others]) rule(frame, (...names) => names.forEach((name) => out.add(name)));
-  return out;
-}
-
-/** Every keyword the rules can turn on; the rest stay with the per-keyword list. */
+/** Every keyword the rules of some version can turn on; the rest stay with the per-keyword list. */
 export const RENDERING_ENVIRONMENT_KEYWORDS: ReadonlySet<string> = new Set([
   "_CLUSTER_LIGHT_LOOP", "_FORWARD_PLUS", "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHTS_VERTEX", "_RENDER_PASS_ENABLED", "_GBUFFER_NORMALS_OCT",
   "_LIGHT_LAYERS", "_LIGHT_COOKIES", "LIGHTMAP_SHADOW_MIXING", "SHADOWS_SHADOWMASK", "_MIXED_LIGHTING_SUBTRACTIVE",

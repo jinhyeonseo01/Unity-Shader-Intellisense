@@ -22,7 +22,8 @@ import {
   type RenderingEnvironmentSettings,
   type SceneAssumptions,
 } from "@clerin/shader-engine/profile/rendering-environment";
-import { RENDERING_ENVIRONMENT_KEYWORDS, resolveRenderingKeywords } from "@clerin/shader-engine/profile/environment-rules";
+import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/environment-rules";
+import { NEWEST_URP, resolveRenderingKeywords } from "@clerin/shader-engine/profile/urp-versions";
 
 const RENDERING_ENVIRONMENT_STORAGE_KEY = "shader-ide.renderingEnvironment.v1";
 
@@ -125,9 +126,9 @@ export function detectRenderingQualityPresetId(settings: RenderingEnvironmentSet
   return "custom";
 }
 
-/** Keywords the environment enables in a pass kind, before overrides. */
+/** Keywords the environment enables in a pass kind, before overrides. The site shows the newest URP. */
 function environmentBaseKeywords(environment: RenderingEnvironmentState, kind: UnityPassKind): Set<string> {
-  return resolveRenderingKeywords(environment, environment.platform, kind);
+  return resolveRenderingKeywords(environment, environment.platform, kind, NEWEST_URP);
 }
 
 /** Keywords the environment enables in a pass kind, with the keyword tab's overrides. */

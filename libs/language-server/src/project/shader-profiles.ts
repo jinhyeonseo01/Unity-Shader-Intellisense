@@ -9,7 +9,7 @@ import type { EnvironmentChange, EnvironmentItem, ProjectPlatform, ProjectRender
 import { engineSettings } from "./player-settings";
 import { environmentItems, type PreviewStore } from "./preview-store";
 import { projectKeywords } from "./project-keywords";
-import { environmentTokens, readProjectRendering, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
+import { environmentTokens, readProjectRendering, readQualityLevel, urpOf, type QualityLevelEnvironment } from "./rendering-settings";
 import { ShaderMaterials } from "./shader-materials";
 import { presetLevel } from "./standalone-folder";
 import type { UnityBridge } from "./unity-bridge";
@@ -178,7 +178,7 @@ export class ShaderProfiles {
       return applies ? [{ key, base: baseValue(key), applied }] : [];
     });
     const { pipelineAsset, renderer, globalSettings } = base;
-    return { platform, quality, pipelineAsset, renderer, globalSettings, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine) };
+    return { platform, quality, pipelineAsset, renderer, globalSettings, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine, urpOf(this.project.packages)) };
   }
 
   /** The environment of a quality level; null when its files cannot be read. */

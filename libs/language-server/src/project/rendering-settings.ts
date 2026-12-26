@@ -15,7 +15,7 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "@clerin/shader-engine/profile/rendering-environment";
-import { resolveRenderingKeywords } from "@clerin/shader-engine/profile/environment-rules";
+import { resolveRenderingKeywords, urpVersionOf, type UrpVersion } from "@clerin/shader-engine/profile/urp-versions";
 import { passKindKeywordTokens, platformToken, settingTokens, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, RenderingNotice } from "../protocol";
 import { projectPlatform } from "./editor-platform";
@@ -36,6 +36,9 @@ const SCRIPTS = {
   volumetricFog: "4c92a7d359db04753ad2be12cef90376", // Runtime/RendererFeatures/Fog/VolumetricFogRendererFeature.cs
 };
 export const URP_PACKAGE = "com.unity.render-pipelines.universal";
+
+/** The version of URP whose rules a project with these packages gets. */
+export const urpOf = (packages: readonly { name: string; version?: string | null }[] | null): UrpVersion => urpVersionOf(packages?.find(({ name }) => name === URP_PACKAGE)?.version);
 
 /** One quality level's environment: null when it renders without URP (the Built-in Render Pipeline or another pipeline). */
 export type QualityLevelEnvironment = Pick<ProjectRendering, "pipelineAsset" | "renderer" | "globalSettings" | "environment">;
@@ -280,13 +283,13 @@ export function readQualityLevel(root: string, level: number | null, unity: Unit
 }
 
 /** The profile tokens of an environment on a platform: the platform, the Player settings, then the keywords it turns on. */
-export function environmentTokens(environment: RenderingEnvironment | null, platform: string, engine: Required<UnitySettings>): string[] {
-  return [platformToken(platform), ...settingTokens(engine), ...(environment ? environmentKeywords(environment, platform) : [])];
+export function environmentTokens(environment: RenderingEnvironment | null, platform: string, engine: Required<UnitySettings>, urp: UrpVersion): string[] {
+  return [platformToken(platform), ...settingTokens(engine), ...(environment ? environmentKeywords(environment, platform, urp) : [])];
 }
 
-/** The keywords an environment turns on on a platform, as profile tokens. */
-export function environmentKeywords(environment: RenderingEnvironment, platform: string): string[] {
-  return passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, platform, kind)).sort();
+/** The keywords an environment turns on on a platform in that version of URP, as profile tokens. */
+export function environmentKeywords(environment: RenderingEnvironment, platform: string, urp: UrpVersion): string[] {
+  return passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, platform, kind, urp)).sort();
 }
 
 /**
@@ -314,7 +317,7 @@ function readPlayerSettings(reader: ProjectReader): YamlMap | undefined {
  * files.
  */
 export function readProjectRendering(
-  root: string, packages: readonly { name: string }[] | null, choice: PlatformChoice, unity: UnityEnvironment | null = null,
+  root: string, packages: Parameters<typeof urpOf>[0], choice: PlatformChoice, unity: UnityEnvironment | null = null,
 ): ProjectRendering {
   const reader = new ProjectReader(root, unity);
   const playerSettings = readPlayerSettings(reader);
@@ -324,7 +327,7 @@ export function readProjectRendering(
   let quality: number | null = null;
   const as = (source: ProjectRendering["source"], { environment, ...assets }: QualityLevelEnvironment, notice: RenderingNotice | null): ProjectRendering => ({
     qualityLevels, quality, ...assets, source, notice, platform, environment, player,
-    keywords: environmentTokens(environment, platform.id, engineSettings(platform.id, player)), files: reader.files,
+    keywords: environmentTokens(environment, platform.id, engineSettings(platform.id, player), urpOf(packages)), files: reader.files,
   });
   try {
     const { levels, current } = readQualityLevels(reader);

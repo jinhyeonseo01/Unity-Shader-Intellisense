@@ -10,21 +10,19 @@ import {
   PC_TEMPLATE_SETTINGS,
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
+  type RenderingPassKind,
 } from "../src/profile/rendering-environment";
-import {
-  RENDERING_ENVIRONMENT_KEYWORDS,
-  URP_RULE_VERSIONS,
-  resolveDecalTechnique,
-  resolveRenderingKeywords,
-} from "../src/profile/environment-rules";
+import { RENDERING_ENVIRONMENT_KEYWORDS, resolveDecalTechnique } from "../src/profile/environment-rules";
+import { NEWEST_URP, nearestMeasured, resolveRenderingKeywords, URP_VERSIONS } from "../src/profile/urp-versions";
 import { ENVIRONMENT_FIELDS, ENVIRONMENT_SECTIONS, environmentBrief, fieldValues, withSetting } from "../src/profile/environment-fields";
 import { keywordReasons } from "../src/profile/environment-reasons";
 import { briefText, reasonsText } from "../src/profile/environment-text";
 import { passKindKeywordTokens, splitProfileKeywords } from "../src/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
+const enabled = (environment: RenderingEnvironment, platform: string, pass: RenderingPassKind = "forward") => resolveRenderingKeywords(environment, platform, pass, NEWEST_URP);
 const keywords = (settings: RenderingEnvironmentSettings, platform: string, pass: "forward" | "gbuffer" | "depth-normals" = "forward") =>
-  [...resolveRenderingKeywords({ settings, scene: DEFAULT_SCENE_ASSUMPTIONS }, platform, pass)].sort();
+  [...enabled({ settings, scene: DEFAULT_SCENE_ASSUMPTIONS }, platform, pass)].sort();
 
 test("PC template on D3D11 matches the review's template table", () => {
   assert.deepEqual(keywords(PC_TEMPLATE_SETTINGS, "d3d11"), [
@@ -44,7 +42,7 @@ test("Mobile template on Android: Forward, no atlas, SH per vertex", () => {
 test("a Fog volume picks the fog mode keyword; exposure and falloff follow Graphics settings", () => {
   const scene = (fogVolume: "none" | "analytic" | "volumetric") => ({ ...DEFAULT_SCENE_ASSUMPTIONS, fogVolume });
   const fog = (volumetricFog: boolean, fogVolume: "none" | "analytic" | "volumetric") =>
-    [...resolveRenderingKeywords({ settings: { ...PC_TEMPLATE_SETTINGS, volumetricFog }, scene: scene(fogVolume) }, "d3d11")]
+    [...enabled({ settings: { ...PC_TEMPLATE_SETTINGS, volumetricFog }, scene: scene(fogVolume) }, "d3d11")]
       .filter((k) => /FOG/.test(k)).sort();
   assert.deepEqual(fog(false, "volumetric"), []);
   assert.deepEqual(fog(true, "none"), []);
@@ -56,7 +54,7 @@ test("a Fog volume picks the fog mode keyword; exposure and falloff follow Graph
 
 test("screen space reflections need the feature and a volume that leaves them on; After Opaque keeps only the smoothness", () => {
   const found = (settings: Partial<RenderingEnvironmentSettings>, mode: "none" | "opaque" = "opaque") =>
-    (["forward", "gbuffer", "depth-normals", "other"] as const).map((pass) => [...resolveRenderingKeywords(
+    (["forward", "gbuffer", "depth-normals", "other"] as const).map((pass) => [...enabled(
       { settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, screenSpaceReflection: mode } }, "d3d11", pass)]
       .filter((name) => /REFLECTION$|SMOOTHNESS/.test(name)).join());
   assert.deepEqual(found({}), ["", "", "", ""]);
@@ -67,7 +65,7 @@ test("screen space reflections need the feature and a volume that leaves them on
 
 test("the Quality settings' Shadowmask Mode tells Shadowmask from Distance Shadowmask", () => {
   const found = (shadowmaskMode: "shadowmask" | "distance-shadowmask", mixedLighting: "subtractive" | "shadowmask") =>
-    [...resolveRenderingKeywords({ settings: { ...PC_TEMPLATE_SETTINGS, shadowmaskMode }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, mixedLighting } }, "d3d11")]
+    [...enabled({ settings: { ...PC_TEMPLATE_SETTINGS, shadowmaskMode }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, mixedLighting } }, "d3d11")]
       .filter((name) => /SHADOWMASK|SHADOW_MIXING|SUBTRACTIVE/.test(name)).sort();
   assert.deepEqual(found("shadowmask", "shadowmask"), ["LIGHTMAP_SHADOW_MIXING", "SHADOWS_SHADOWMASK"]);
   assert.deepEqual(found("distance-shadowmask", "shadowmask"), ["SHADOWS_SHADOWMASK"]);
@@ -109,7 +107,7 @@ test("the keywords the rules turn on are the ones listed as the environment's", 
       const environment = [first, second].reduce<RenderingEnvironment>((values, [key, value]) => withSetting(values, key, value),
         { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS });
       for (const pass of ["forward", "gbuffer", "depth-normals"] as const) {
-        for (const name of resolveRenderingKeywords(environment, "d3d12", pass)) found.add(name);
+        for (const name of enabled(environment, "d3d12", pass)) found.add(name);
       }
     }
   }
@@ -118,7 +116,7 @@ test("the keywords the rules turn on are the ones listed as the environment's", 
 
 test("a keyword's reasons are the settings that have it on, or that alone would turn it on", () => {
   const reasons = (settings: Partial<RenderingEnvironmentSettings>, pass: "forward" | "gbuffer" = "forward", platform = "d3d12") => {
-    const of = keywordReasons({ settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: DEFAULT_SCENE_ASSUMPTIONS }, platform, pass);
+    const of = keywordReasons({ settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: DEFAULT_SCENE_ASSUMPTIONS }, platform, pass, NEWEST_URP);
     return (options: string[], value: string | null) => of(options, value).map(({ key, values }) => [key, ...values]);
   };
   const template = reasons({});
@@ -134,7 +132,7 @@ test("a keyword's reasons are the settings that have it on, or that alone would 
 
 test("the reasons read as a line of the main ones and one of all", () => {
   const environment = { settings: { ...PC_TEMPLATE_SETTINGS, ssaoAfterOpaque: true }, scene: DEFAULT_SCENE_ASSUMPTIONS };
-  const of = keywordReasons(environment, "d3d12", "forward");
+  const of = keywordReasons(environment, "d3d12", "forward", NEWEST_URP);
   const text = (name: string, value: string | null) => reasonsText(of([name], value), { nameOf: (key) => key, off: "Off" });
   const shadows = "Main Light: Per Pixel, Main Light: Cast Shadows";
   assert.deepEqual(text("_MAIN_LIGHT_SHADOWS_CASCADE", "_MAIN_LIGHT_SHADOWS_CASCADE"), { short: `${shadows} +2`, full: `${shadows}, Cascade Count, scene.mainLightCastsShadows` });
@@ -155,7 +153,15 @@ test("a folded section is summed up by its main settings that are on", () => {
 test("the versions of URP with rules are those whose C# the rules were read against", () => {
   // `pnpm check:urp-keywords --update` records a version once its keywords are sorted out.
   const record = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../tools/checks/urp-keywords.json"), "utf8")) as { versions: string[] };
-  assert.deepEqual(record.versions, [...URP_RULE_VERSIONS].sort());
+  assert.deepEqual(record.versions, URP_VERSIONS.map(({ version }) => version).sort());
+});
+
+test("a version takes the rules of its own minor version, of the nearest one, or of the newest", () => {
+  const used = (version: string | null) => Object.values(nearestMeasured(version, ["18.0", "17.7"]));
+  assert.deepEqual(["18.0.2", "17.7.11", "17.6.0", "17.10.0", "18.3.0", "19.0.0"].map(used), [
+    ["18.0", "18.0"], ["17.7", "17.7"], ["17.6", "17.7"], ["17.10", "17.7"], ["18.3", "18.0"], ["19.0", "18.0"],
+  ]);
+  assert.deepEqual([null, "", "file:../urp"].map(used), [[null, "18.0"], [null, "18.0"], [null, "18.0"]]);
 });
 
 // ---- profile tokens: the environment travels inside the keyword list ----
@@ -174,7 +180,7 @@ test("profile tokens split into platform, settings and the keywords of a pass", 
 test("keywords every pass kind has travel as names, the rest per pass kind", () => {
   const tokens = passKindKeywordTokens((kind) => new Set(kind === "forward" ? ["_A", "_F"] : kind === "gbuffer" ? ["_A", "_G"] : ["_A"]));
   assert.deepEqual(tokens.sort(), ["_A", "_F@forward", "_G@gbuffer"]);
-  const screen = passKindKeywordTokens((kind) => resolveRenderingKeywords(
+  const screen = passKindKeywordTokens((kind) => enabled(
     { settings: { ...PC_TEMPLATE_SETTINGS, screenSpaceShadows: true }, scene: DEFAULT_SCENE_ASSUMPTIONS }, "d3d11", kind));
   assert.ok(screen.includes("_MAIN_LIGHT_SHADOWS_SCREEN@forward") && screen.includes("_MAIN_LIGHT_SHADOWS_CASCADE@other"));
   assert.deepEqual(splitProfileKeywords(screen, "ShadowCaster").keywords.filter((name) => name.startsWith("_MAIN")), ["_MAIN_LIGHT_SHADOWS_CASCADE"]);

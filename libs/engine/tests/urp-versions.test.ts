@@ -18,7 +18,7 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "../src/profile/rendering-environment";
-import { URP_RULE_VERSIONS, resolveRenderingKeywords } from "../src/profile/environment-rules";
+import { resolveRenderingKeywords, URP_VERSIONS, type UrpVersion } from "../src/profile/urp-versions";
 import { passKindKeywordTokens } from "../src/unit/unity-pass-unit";
 
 // One platform of each kind the rules tell apart, first the one they mostly say nothing of.
@@ -33,14 +33,14 @@ const STARTS: Record<string, RenderingEnvironmentSettings> = {
 type Change = { key: string; value: SettingValue };
 
 /** The keywords of an environment, then those that each setting, and two of them together where that is not both alone, add or take. */
-function results(): Record<string, string> {
+function results(urp: UrpVersion): Record<string, string> {
   const changes = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")).flatMap((field) => fieldValues(field).map((value): Change => ({ key: field.key, value })));
   const out: Record<string, string> = {};
   for (const [start, settings] of Object.entries(STARTS)) {
     for (const platform of PLATFORMS) {
       const keywords = (...made: Change[]) => {
         const environment = made.reduce<RenderingEnvironment>((values, { key, value }) => withSetting(values, key, value), { settings, scene: DEFAULT_SCENE_ASSUMPTIONS });
-        return new Set(passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, platform, kind)));
+        return new Set(passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, platform, kind, urp)));
       };
       const base = keywords();
       const difference = (now: ReadonlySet<string>) => [...[...now].filter((name) => !base.has(name)).map((name) => `+${name}`), ...[...base].filter((name) => !now.has(name)).map((name) => `-${name}`)].sort();
@@ -64,10 +64,10 @@ function results(): Record<string, string> {
   return out;
 }
 
-for (const version of URP_RULE_VERSIONS) {
-  test(`URP ${version}: settings give the keywords they gave before`, () => {
-    const file = path.join(import.meta.dirname, `urp-keywords-${version}.json`);
-    const now = results();
+for (const urp of URP_VERSIONS) {
+  test(`URP ${urp.version}: settings give the keywords they gave before`, () => {
+    const file = path.join(import.meta.dirname, `urp-keywords-${urp.version}.json`);
+    const now = results(urp);
     if (process.argv.includes("--update")) fs.writeFileSync(file, `${JSON.stringify(now, null, 1)}\n`);
     assert.deepEqual(now, JSON.parse(fs.readFileSync(file, "utf8")));
   });

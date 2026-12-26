@@ -1,5 +1,6 @@
 import { createRowBadge, createSelectorRow } from "./highlight-selector-row";
 import { keywordReasons } from "@clerin/shader-engine/profile/environment-reasons";
+import { NEWEST_URP } from "@clerin/shader-engine/profile/urp-versions";
 import { keywordReasonText } from "./rendering-environment-text";
 import {
   HIGHLIGHT_MACRO_PRESETS,
@@ -454,7 +455,7 @@ export function renderHighlightMacroControls(
         const listEl = document.createElement("div");
         listEl.className = "shader-ide-highlight-settings-macro-list";
         // The switches show what a forward pass has, so the reasons are those of one.
-        const reasonsOf = keywordReasons(state.renderingEnvironment, state.renderingEnvironment.platform, "forward");
+        const reasonsOf = keywordReasons(state.renderingEnvironment, state.renderingEnvironment.platform, "forward", NEWEST_URP);
         for (const group of groups) listEl.appendChild(createKeywordGroupRow(state, text, callbacks, group, reasonsOf));
         bodyEl.appendChild(listEl);
       }

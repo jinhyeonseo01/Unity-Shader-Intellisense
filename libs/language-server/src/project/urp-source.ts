@@ -5,8 +5,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
-import { URP_RULE_VERSIONS } from "@clerin/shader-engine/profile/environment-rules";
-import { UNITY_SOURCE_EDITOR_VERSION } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { nearestMeasured, URP_VERSIONS } from "@clerin/shader-engine/profile/urp-versions";
+import { UNITY_MEASURED_VERSIONS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { UnityPackage, UnityProject, UnmeasuredVersion } from "../protocol";
 import { URP_PACKAGE } from "./rendering-settings";
 import { packageOf } from "./unity-packages";
@@ -52,19 +52,17 @@ const NAMES: Record<Exclude<keyof RenderingEnvironmentSettings, "xrMobile">, rea
   lightFalloff: ["URPLightFalloffSettings", "m_LightFalloffMode", "_LIGHT_FALLOFF_QUADRATIC"],
 };
 
-const minorOf = (version: string) => /^\d+\.\d+/.exec(version)?.[0] ?? version;
+const URP_VERSION_NAMES = URP_VERSIONS.map(({ version }) => version);
 
 /** The versions of the project whose rules were not measured, with the nearest ones, whose rules it gets. A patch counts as its minor version. */
 export function unmeasuredVersions(project: UnityProject): UnmeasuredVersion[] {
   const compare = (product: UnmeasuredVersion["product"], version: string | null | undefined, measured: readonly string[]) => {
-    if (!version || measured.includes(minorOf(version))) return [];
-    const number = (minor: string) => minor.split(".").reduce((sum, part) => sum * 1000 + Number(part), 0);
-    const distance = (minor: string) => Math.abs(number(minor) - number(minorOf(version)));
-    return [{ product, version: minorOf(version), used: measured.reduce((best, next) => (distance(next) < distance(best) ? next : best)) }];
+    const { minor, used } = nearestMeasured(version, measured);
+    return minor === null || minor === used ? [] : [{ product, version: minor, used }];
   };
   return [
-    ...compare("Unity", project.editorVersion, [minorOf(UNITY_SOURCE_EDITOR_VERSION)]),
-    ...compare("URP", packageOf(project, URP_PACKAGE)?.version, URP_RULE_VERSIONS),
+    ...compare("Unity", project.editorVersion, UNITY_MEASURED_VERSIONS),
+    ...compare("URP", packageOf(project, URP_PACKAGE)?.version, URP_VERSION_NAMES),
   ];
 }
 
@@ -84,7 +82,8 @@ export function unknownSettings(project: UnityProject): Promise<ReadonlySet<stri
 
 async function findUnknown(project: UnityProject): Promise<ReadonlySet<string>> {
   const urp = packageOf(project, URP_PACKAGE);
-  if (!urp?.path || (urp.readOnly && urp.version && URP_RULE_VERSIONS.includes(minorOf(urp.version)))) return new Set();
+  const { minor, used } = nearestMeasured(urp?.version, URP_VERSION_NAMES);
+  if (!urp?.path || (urp.readOnly && minor === used)) return new Set();
   const words = new Set<string>();
   for (const { path: folder } of [urp, packageOf(project, CORE_PACKAGE)].filter((found): found is UnityPackage => !!found?.path)) {
     await addWords(path.join(folder!, "Runtime"), words);
