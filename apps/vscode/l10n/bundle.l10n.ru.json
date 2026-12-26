@@ -148,6 +148,7 @@
   "Mixed light lighting mode": "Режим освещения для Mixed-света",
   "Fog": "Туман",
   "Fog volume override": "Переопределение тома Fog",
+  "Screen Space Reflection volume override": "Переопределение тома Screen Space Reflection",
   "Open a shader file of a Unity project first.": "Сначала откройте файл шейдера из проекта Unity.",
   "No .shader hosts this file, so it has no material or keywords to preview.": "Ни один .shader не включает этот файл, поэтому материала и ключевых слов для предпросмотра нет.",
   "No shader pass includes this file.": "Ни один Pass шейдера не включает этот файл.",

@@ -6,6 +6,7 @@ import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profi
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
 import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
+import type { UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { SHADER_TEMPLATES, type ShaderTemplateId } from "@clerin/shader-engine/shaderlab/shader-template-list";
 export type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
@@ -417,8 +418,9 @@ export type EnvironmentChange = {
   quality?: string;
   settings?: Partial<RenderingEnvironmentSettings>;
   scene?: Partial<SceneAssumptions>;
+  engine?: UnitySettings;
 };
-/** `key`: `platform`, `quality`, `settings.<name>` or `scene.<name>`. */
+/** `key`: `platform`, `quality`, `settings.<name>`, `scene.<name>` or `engine.<name>`. */
 export type EnvironmentItem = {
   key: string;
   base: string | number | boolean | null;
@@ -517,7 +519,7 @@ export type EnvironmentForm = {
   qualityLevels: QualityLevel[];
   platform: EnvironmentValue;
   quality: EnvironmentValue;
-  /** Empty for a project without URP. A field that means nothing under the applied values is left out. */
+  /** Without URP, the Player settings alone. A field that means nothing under the applied values is left out. */
   sections: EnvironmentFormSection[];
 };
 /** `summary`: what tells the level from the others, without the preview; null when it has no URP asset that can be read. */
@@ -978,12 +980,11 @@ export type ProjectRendering = {
   platform: ProjectPlatform;
   /** The settings and the scene the keywords come from; null for a project without URP. */
   environment: RenderingEnvironment | null;
-  /** The lightmap encoding the Player settings give a build target, by the name they have for it; Unity's own for the others. */
-  lightmapEncodings: Readonly<Record<string, LightmapEncoding>>;
+  player: PlayerSettings;
   /**
    * The analysis profile tokens of the environment: the platform
-   * (`@platform:<id>`), the lightmap encoding (`@setting:<name>=<value>`)
-   * where it is not the engine's own, then the keywords it turns on, `NAME`,
+   * (`@platform:<id>`), the Player settings (`@setting:<name>=<value>`)
+   * that are not the engine's own, then the keywords it turns on, `NAME`,
    * or `NAME@<pass kind>` in one kind of pass.
    */
   keywords: string[];
@@ -991,7 +992,18 @@ export type ProjectRendering = {
   files: string[];
 };
 
-export type LightmapEncoding = "low" | "normal" | "high";
+type PlayerSetting<Name extends keyof UnitySettings> = Required<UnitySettings>[Name];
+/**
+ * The Player settings that give shaders other defines. The encodings are
+ * those the settings list for a build target, by the name they have for it;
+ * the others have Unity's own.
+ */
+export type PlayerSettings = {
+  colorSpace: PlayerSetting<"colorSpace">;
+  shaderPrecision: PlayerSetting<"shaderPrecision">;
+  lightmapEncodings: Readonly<Record<string, PlayerSetting<"lightmapEncoding">>>;
+  normalMapEncodings: Readonly<Record<string, PlayerSetting<"normalMapEncoding">>>;
+};
 
 /** The platform a project's shaders are analyzed for, and what chose it. */
 export type ProjectPlatform = {

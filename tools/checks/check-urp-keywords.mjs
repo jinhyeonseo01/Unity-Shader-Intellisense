@@ -23,8 +23,6 @@ const PACKAGES = ["com.unity.render-pipelines.universal", "com.unity.render-pipe
 
 /** Keywords without a rule, by the reason. */
 const LEFT_OUT = {
-  "not read from the project yet": ["_SCREEN_SPACE_REFLECTION", "_WRITE_SMOOTHNESS", "BILLBOARD_FACE_CAMERA_POS"],
-  "the old name of a keyword that has a rule, turned on together with it": ["_FORWARD_PLUS", "_MIXED_LIGHTING_SUBTRACTIVE"],
   "only while the Rendering Debugger is used": ["DEBUG_DISPLAY", "_DEBUG_ENVIRONMENTREFLECTIONS_OFF"],
   "XR, which no setting file tells": [
     "STEREO_INSTANCING_ON", "STEREO_MULTIVIEW_ON", "XR_OCCLUSION_MESH_COMBINED", "DISABLE_TEXTURE2D_X_ARRAY", "_FOVEATED_RENDERING_NON_UNIFORM_RASTER",

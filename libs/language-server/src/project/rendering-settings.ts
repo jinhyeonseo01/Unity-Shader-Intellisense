@@ -2,7 +2,7 @@
 // serialized files without Unity: the quality level the editor uses, that
 // level's URP Asset (else the Graphics settings' one), the asset's default
 // renderer with its renderer features, URP's graphics settings, and the
-// platform the editor draws with (editor-platform.ts). A field a file does not
+// Player settings with the platform the editor draws with (editor-platform.ts). A field a file does not
 // have takes the value URP's C# gives it, as Unity does when it loads the
 // file. The rest of the environment stays the engine's default: the scene
 // (fog, mixed lighting) and XR are not project settings.
@@ -15,9 +15,9 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "@clerin/shader-engine/profile/rendering-environment";
-import { passKindKeywordTokens, platformToken, settingToken, UNITY_SETTING_DEFAULTS } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { passKindKeywordTokens, platformToken, settingToken, UNITY_SETTING_DEFAULTS, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, RenderingNotice } from "../protocol";
-import { lightmapEncoding, lightmapEncodings, projectPlatform } from "./editor-platform";
+import { engineSettings, projectPlatform, readPlayer } from "./editor-platform";
 import { readText } from "./files";
 import type { UnityEnvironment } from "./unity-bridge";
 import { isMap, metaGuid, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
@@ -30,6 +30,7 @@ const SCRIPTS = {
   ssao: "f62c9c65cf3354c93be831c8bc075510", // Runtime/RendererFeatures/ScreenSpaceAmbientOcclusion.cs
   decal: "a1614fc811f8f184697d9bee70ab9fe5", // Runtime/RendererFeatures/DecalRendererFeature.cs
   screenSpaceShadows: "e32e72b6a3f58a24c9033e2b9275eea0", // Runtime/RendererFeatures/ScreenSpaceShadows.cs
+  screenSpaceReflection: "fb9f2fe3baf0e8c46bf390df937e6187", // Runtime/RendererFeatures/ScreenSpaceReflectionRendererFeature/ScreenSpaceReflectionRendererFeature.cs
   volumetricFog: "4c92a7d359db04753ad2be12cef90376", // Runtime/RendererFeatures/Fog/VolumetricFogRendererFeature.cs
 };
 export const URP_PACKAGE = "com.unity.render-pipelines.universal";
@@ -150,7 +151,8 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
       ? reader.referenced(own, "ProjectSettings/QualitySettings.asset")
       : reader.referenced(graphics.m_CustomRenderPipeline, "ProjectSettings/GraphicsSettings.asset");
   };
-  const pipeline = pipelineOf(index === null ? undefined : levels[index]);
+  const quality = index === null ? undefined : levels[index];
+  const pipeline = pipelineOf(quality);
   const asset = urpAsset(pipeline?.objects);
   if (!pipeline || !asset) return { pipelineAsset: pipeline?.file ?? null, environment: null };
 
@@ -175,6 +177,7 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
   };
 
   const ssao = feature(SCRIPTS.ssao);
+  const reflection = feature(SCRIPTS.screenSpaceReflection);
   const decal = feature(SCRIPTS.decal);
   const decalSettings = isMap(decal?.m_Settings) ? decal.m_Settings : {};
   const decalTechnique = (["automatic", "dbuffer", "screen-space"] as const)[int(decalSettings.technique, 0)] ?? "automatic";
@@ -198,6 +201,7 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
   const settings: RenderingEnvironmentSettings = {
     renderingPath: (["forward", "deferred", "forward-plus", "deferred-plus"] as const)[int(renderer.m_RenderingMode, 0)] ?? "forward",
     accurateGbufferNormals: bool(renderer.m_AccurateGbufferNormals, false),
+    msaa: int(asset.m_MSAA, 1) > 1,
     mainLightPerPixel: int(asset.m_MainLightRenderingMode, 1) === 1,
     additionalLights: ({ 0: "disabled", 1: "per-pixel", 2: "per-vertex" } as const)[int(asset.m_AdditionalLightsRenderingMode, 1)] ?? "per-pixel",
     renderingLayers: bool(asset.m_SupportsLightLayers, false),
@@ -217,6 +221,8 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
     ssao: ssao !== undefined,
     ssaoAfterOpaque: isMap(ssao?.m_Settings) && bool(ssao.m_Settings.AfterOpaque, false),
     screenSpaceShadows: feature(SCRIPTS.screenSpaceShadows) !== undefined,
+    screenSpaceReflection: reflection !== undefined,
+    screenSpaceReflectionAfterOpaque: bool(reflection?.afterOpaque, false),
     decal: decal ? decalTechnique : "none",
     // Automatic always renders the DBuffer with all surface data (DecalRendererFeature.GetDBufferSettings).
     decalSurfaceData: decalTechnique === "automatic"
@@ -224,6 +230,8 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
       : (["albedo", "albedo-normal", "albedo-normal-maos"] as const)[int(dbuffer.surfaceData, 2)] ?? "albedo-normal-maos",
     decalLayers: bool(decalSettings.decalLayers, false),
     volumetricFog: feature(SCRIPTS.volumetricFog) !== undefined,
+    shadowmaskMode: int(quality?.shadowmaskMode, 1) === 0 ? "shadowmask" : "distance-shadowmask",
+    billboardsFaceCameraPosition: bool(quality?.billboardsFaceCameraPosition, true),
     gpuResidentDrawer: int(asset.m_GPUResidentDrawerMode, 0) !== 0,
     lightmapBicubicSampling: bool(graphicsSetting("LightmapSamplingSettings")?.m_UseBicubicLightmapSampling, false),
     reflectionProbeRotation: bool(graphicsSetting("URPReflectionProbeSettings")?.useReflectionProbeRotation, true),
@@ -231,7 +239,7 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
     lightFalloff: quadratic ? "quadratic" : "inverse-squared",
     xrMobile: false,
   };
-  return { pipelineAsset: pipeline.file, environment: { settings, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, msaa: int(asset.m_MSAA, 1) > 1 } } };
+  return { pipelineAsset: pipeline.file, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
 }
 
 /**
@@ -244,10 +252,10 @@ export function readQualityLevel(root: string, level: number | null, unity: Unit
   return { ...readLevel(reader, levels, level ?? current), files: reader.files };
 }
 
-/** The profile tokens of an environment on a platform: the platform, how its lightmaps are encoded, then the keywords it turns on. */
-export function environmentTokens(environment: RenderingEnvironment | null, platform: string, encodings: ProjectRendering["lightmapEncodings"]): string[] {
-  const encoding = lightmapEncoding(platform, encodings);
-  return [platformToken(platform), ...(encoding === UNITY_SETTING_DEFAULTS.lightmapEncoding ? [] : [settingToken("lightmapEncoding", encoding)]), ...(environment ? environmentKeywords(environment, platform) : [])];
+/** The profile tokens of an environment on a platform: the platform, the Player settings, then the keywords it turns on. */
+export function environmentTokens(environment: RenderingEnvironment | null, platform: string, engine: Required<UnitySettings>): string[] {
+  const settings = (Object.keys(engine) as (keyof UnitySettings)[]).filter((name) => engine[name] !== UNITY_SETTING_DEFAULTS[name]);
+  return [platformToken(platform), ...settings.map((name) => settingToken(name, engine[name])), ...(environment ? environmentKeywords(environment, platform) : [])];
 }
 
 /** The keywords an environment turns on on a platform, as profile tokens. */
@@ -285,8 +293,8 @@ export function readProjectRendering(
   const reader = new ProjectReader(root, unity);
   const playerSettings = readPlayerSettings(reader);
   const platform = projectPlatform(choice.setting, choice.os, playerSettings, unity?.graphicsApi);
-  const encodings = lightmapEncodings(playerSettings);
-  const tokens = (environment: RenderingEnvironment | null) => environmentTokens(environment, platform.id, encodings);
+  const player = readPlayer(playerSettings);
+  const tokens = (environment: RenderingEnvironment | null) => environmentTokens(environment, platform.id, engineSettings(platform.id, player));
   let qualityLevels: string[] = [];
   let quality: number | null = null;
   try {
@@ -296,13 +304,13 @@ export function readProjectRendering(
     const { pipelineAsset, environment } = readLevel(reader, levels, current);
     return {
       qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, platform, environment,
-      lightmapEncodings: encodings, keywords: tokens(environment), files: reader.files,
+      player, keywords: tokens(environment), files: reader.files,
     };
   } catch (error) {
     if (!(error instanceof Unreadable)) throw error;
     const urp = packages?.some((unityPackage) => unityPackage.name === URP_PACKAGE) ?? false;
     const environment = urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null;
     return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, platform, environment,
-      lightmapEncodings: encodings, keywords: tokens(environment), files: reader.files };
+      player, keywords: tokens(environment), files: reader.files };
   }
 }

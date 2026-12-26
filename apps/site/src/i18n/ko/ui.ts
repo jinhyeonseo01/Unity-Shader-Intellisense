@@ -87,7 +87,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Mixed 광원의 조명 모드",
   "layout.highlightSettings.environment.scene.fog": "포그",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog 볼륨 오버라이드",
-  "layout.highlightSettings.environment.scene.msaa": "MSAA",
+  "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection 볼륨 오버라이드",
   "layout.highlightSettings.environment.source": "켠 설정: {list}",
   "layout.highlightSettings.environment.source.override": "사용자",
   "layout.highlightSettings.actions.export": "설정 내보내기",

@@ -85,7 +85,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Beleuchtungsmodus für Mixed-Lichter",
   "layout.highlightSettings.environment.scene.fog": "Nebel",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog-Volume-Override",
-  "layout.highlightSettings.environment.scene.msaa": "MSAA",
+  "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection-Volume-Override",
   "layout.highlightSettings.environment.source": "Eingeschaltet durch: {list}",
   "layout.highlightSettings.environment.source.override": "Sie",
   "layout.highlightSettings.actions.export": "Einstellungen exportieren",

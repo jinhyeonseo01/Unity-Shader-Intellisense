@@ -139,7 +139,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "混合光源的光照模式",
   "layout.highlightSettings.environment.scene.fog": "雾",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog 体积覆盖",
-  "layout.highlightSettings.environment.scene.msaa": "MSAA",
+  "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection 体积覆盖",
   "layout.highlightSettings.environment.source": "由以下设置开启：{list}",
   "layout.highlightSettings.environment.source.override": "你",
   "layout.highlightSettings.actions.export": "导出设置",

@@ -1,6 +1,7 @@
 // The rendering settings Unity reads from a project: for each quality level,
 // the URP Asset it renders with, that asset's default renderer and renderer
-// features, and URP's graphics settings, as Unity holds them once loaded
+// features, and URP's graphics settings, then the Player settings that give
+// shaders other defines, all as Unity holds them once loaded
 // (missing fields filled in, older assets upgraded). Written in the names of
 // the engine's rendering environment (libs/engine/src/profile/
 // rendering-environment.ts) so that the language server's static reading can
@@ -15,7 +16,9 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -27,7 +30,30 @@ public static class RenderingSettingsOracle
         var names = QualitySettings.names;
         var levels = Enumerable.Range(0, names.Length).Select(index => Level(index, names[index]));
         Directory.CreateDirectory("OracleOutput");
-        File.WriteAllText("OracleOutput/rendering-settings.json", "[\n" + string.Join(",\n", levels) + "\n]\n");
+        File.WriteAllText("OracleOutput/rendering-settings.json",
+            "{\n\"levels\": [\n" + string.Join(",\n", levels) + "\n],\n\"player\": {\n" + string.Join(",\n", Player()) + "\n}\n}\n");
+    }
+
+    // By a platform of the engine for each build target (libs/engine/src/unit/unity-defines.generated.ts).
+    static IEnumerable<string> Player()
+    {
+        var lightmaps = typeof(PlayerSettings).GetMethod("GetLightmapEncodingQualityForPlatform", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+        foreach (var (platform, target, name) in new[]
+        {
+            ("d3d12", BuildTarget.StandaloneWindows64, NamedBuildTarget.Standalone),
+            ("vulkan-android", BuildTarget.Android, NamedBuildTarget.Android),
+            ("metal-ios", BuildTarget.iOS, NamedBuildTarget.iOS),
+            ("metal-tvos", BuildTarget.tvOS, NamedBuildTarget.tvOS),
+        })
+        {
+            yield return "  " + Pair(platform, "{" + string.Join(", ", new[]
+            {
+                Pair("colorSpace", Text(PlayerSettings.colorSpace == ColorSpace.Gamma ? "gamma" : "linear")),
+                Pair("shaderPrecision", Text(PlayerSettings.GetShaderPrecisionModel() == ShaderPrecisionModel.Unified ? "unified" : "platformDefault")),
+                Pair("lightmapEncoding", Text(new[] { "low", "normal", "high" }[(int)lightmaps.Invoke(null, new object[] { target })])),
+                Pair("normalMapEncoding", Text(PlayerSettings.GetNormalMapEncoding(name) == NormalMapEncoding.DXT5nm ? "dxt5nm" : "xyz")),
+            }) + "}");
+        }
     }
 
     static string Level(int index, string name)
@@ -39,8 +65,9 @@ public static class RenderingSettingsOracle
             Pair("pipelineAsset", pipeline ? Text(AssetDatabase.GetAssetPath(pipeline)) : "null"),
         };
         var asset = pipeline as UniversalRenderPipelineAsset;
+        // The Quality settings can be read for the level in use only.
+        QualitySettings.SetQualityLevel(index, false);
         fields.Add(Pair("settings", asset ? Settings(asset) : "null"));
-        fields.Add(Pair("msaa", asset ? Bool(asset.msaaSampleCount > 1) : "null"));
         return "  {" + string.Join(", ", fields) + "}";
     }
 
@@ -57,6 +84,7 @@ public static class RenderingSettingsOracle
         ScriptableRendererFeature Feature(string type) =>
             data ? data.rendererFeatures.FirstOrDefault(feature => feature && feature.isActive && feature.GetType().Name == type) : null;
         var ssao = Feature("ScreenSpaceAmbientOcclusion");
+        var reflection = Feature("ScreenSpaceReflectionRendererFeature") as ScreenSpaceReflectionRendererFeature;
         var decal = Feature("DecalRendererFeature");
         var d = decal ? new SerializedObject(decal) : null;
         var technique = d != null ? new[] { "automatic", "dbuffer", "screen-space" }[Int(d, "m_Settings.technique")] : "automatic";
@@ -70,6 +98,7 @@ public static class RenderingSettingsOracle
         {
             Pair("renderingPath", Text(new[] { "forward", "deferred", "forward-plus", "deferred-plus" }[r != null ? Int(r, "m_RenderingMode") : 0])),
             Pair("accurateGbufferNormals", Bool(r != null && Flag(r, "m_AccurateGbufferNormals"))),
+            Pair("msaa", Bool(asset.msaaSampleCount > 1)),
             Pair("mainLightPerPixel", Bool(asset.mainLightRenderingMode == LightRenderingMode.PerPixel)),
             Pair("additionalLights", Text(asset.additionalLightsRenderingMode == LightRenderingMode.Disabled ? "disabled"
                 : asset.additionalLightsRenderingMode == LightRenderingMode.PerVertex ? "per-vertex" : "per-pixel")),
@@ -90,11 +119,15 @@ public static class RenderingSettingsOracle
             Pair("ssao", Bool(ssao)),
             Pair("ssaoAfterOpaque", Bool(ssao && new SerializedObject(ssao).FindProperty("m_Settings.AfterOpaque").boolValue)),
             Pair("screenSpaceShadows", Bool(Feature("ScreenSpaceShadows"))),
+            Pair("screenSpaceReflection", Bool(reflection)),
+            Pair("screenSpaceReflectionAfterOpaque", Bool(reflection && reflection.afterOpaque)),
             Pair("decal", Text(decal ? technique : "none")),
             Pair("decalSurfaceData", Text(technique == "automatic" ? "albedo-normal-maos"
                 : new[] { "albedo", "albedo-normal", "albedo-normal-maos" }[Int(d, "m_Settings.dBufferSettings.surfaceData")])),
             Pair("decalLayers", Bool(d != null && Flag(d, "m_Settings.decalLayers"))),
             Pair("volumetricFog", Bool(Feature("VolumetricFogRendererFeature"))),
+            Pair("shadowmaskMode", Text(QualitySettings.shadowmaskMode == ShadowmaskMode.Shadowmask ? "shadowmask" : "distance-shadowmask")),
+            Pair("billboardsFaceCameraPosition", Bool(QualitySettings.billboardsFaceCameraPosition)),
             Pair("gpuResidentDrawer", Bool(asset.gpuResidentDrawerMode != GPUResidentDrawerMode.Disabled)),
             Pair("lightmapBicubicSampling", Bool(lightmaps.useBicubicLightmapSampling)),
             Pair("reflectionProbeRotation", Bool(probes.UseReflectionProbeRotation)),

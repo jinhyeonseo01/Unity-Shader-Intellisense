@@ -148,6 +148,7 @@
   "Mixed light lighting mode": "混合光源的光照模式",
   "Fog": "霧",
   "Fog volume override": "Fog 體積覆寫",
+  "Screen Space Reflection volume override": "Screen Space Reflection 體積覆寫",
   "Open a shader file of a Unity project first.": "請先開啟 Unity 專案中的著色器檔案。",
   "No .shader hosts this file, so it has no material or keywords to preview.": "沒有 .shader 包含此檔案，因此沒有可預覽的材質或關鍵字。",
   "No shader pass includes this file.": "沒有著色器 Pass 包含此檔案。",

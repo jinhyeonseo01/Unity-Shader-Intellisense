@@ -264,6 +264,12 @@ function settingDefines(platform: MeasuredPlatform, settings: UnitySettings | un
   return out;
 }
 
+/** Whether a setting's values give a platform different defines. */
+export function settingChangesDefines(platformId: UnityPlatformId, name: keyof UnitySettings): boolean {
+  const options = MEASURED.platforms[resolveUnityPlatform(platformId)].settings[name] ?? {};
+  return new Set(Object.values(options).map((defines) => JSON.stringify(defines))).size > 1;
+}
+
 /**
  * Everything Unity predefines for one program before any pragma-driven define:
  * platform, stage, shader target and settings (plus UNITY_VERSION).

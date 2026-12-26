@@ -484,9 +484,9 @@ test("choices saved under a name are the shader's base, over which a preview sta
   const restored = new PreviewStore(process.platform);
   restored.restore(JSON.parse(JSON.stringify(preview.state())));
   assert.deepEqual(restored.state(), preview.state());
-  // A project without URP has a platform to choose and no settings.
+  // A project without URP has a platform to choose and the Player settings.
   const form = (await analyses.environmentForm(project.root))!;
-  assert.deepEqual([form.sections, form.platform.applied], [[], shown.platform.id]);
+  assert.deepEqual([form.sections.map(({ id }) => id), form.platform.applied], [["engine"], shown.platform.id]);
 });
 
 test("a chosen material gives its keywords, follows its file and is dropped with it", async (t) => {
@@ -563,6 +563,14 @@ test("the previewed environment replaces single values of the project's, for eve
   assert.equal(field("settings.ssaoAfterOpaque"), undefined);
   assert.deepEqual(field("settings.cascadeCount")?.options?.[1], [2, "2"]);
   assert.ok(field("scene.fog") && form.qualityLevels.some(({ name }) => name === "Deferred") && form.platforms.includes("metal-ios"));
+  // The Player settings too, by the previewed platform; without a value of its own the project's holds.
+  const player = () => form.sections.find(({ id }) => id === "engine")!.fields.map(({ key, applied }) => [key, applied]);
+  assert.deepEqual(player(), [["engine.colorSpace", "gamma"], ["engine.lightmapEncoding", "low"], ["engine.normalMapEncoding", "dxt5nm"], ["engine.shaderPrecision", "unified"]]);
+  assert.ok(applied.has("@setting:normalMapEncoding=dxt5nm"));
+  assert.ok(set({ engine: { colorSpace: "linear", normalMapEncoding: "xyz" } }));
+  assert.ok(![...await keywords()].some((token) => /colorSpace|normalMapEncoding/.test(token)));
+  assert.deepEqual((await context(uri)).environment.at(-1), { key: "engine.normalMapEncoding", base: "dxt5nm", applied: "xyz" });
+  assert.ok(preview.apply({ kind: "revert", projectRoot: root, environment: ["engine.colorSpace", "engine.normalMapEncoding"] }));
   // Another level brings its own settings; those previewed stay over them.
   assert.ok(set({ quality: "Deferred" }));
   assert.equal((await context(uri)).rendering.quality, "Deferred");
@@ -583,6 +591,7 @@ test("a change or a stored state with values a preview cannot have is refused or
     { kind: "keywords", projectRoot, shader, selections: [{ options: ["@platform:d3d12"], value: null }], follow: [] },
     { kind: "environment", projectRoot, set: { platform: "gamecube" } },
     { kind: "environment", projectRoot, set: { settings: { cascadeCount: 9 } as never } },
+    { kind: "environment", projectRoot, set: { engine: { colorSpace: "srgb" } as never } },
     { kind: "material", projectRoot, shader, material: { kind: "project", guid: "x", fileId: "1", name: "M" } },
     { kind: "host", projectRoot, file: header, host: { shader: header, subShader: 0, pass: 0, name: null } },
     { kind: "defines", projectRoot, file: header, set: {} },

@@ -24,7 +24,7 @@ const keywords = (settings: RenderingEnvironmentSettings, platform: string, pass
 
 test("PC template on D3D11 matches the review's template table", () => {
   assert.deepEqual(keywords(PC_TEMPLATE_SETTINGS, "d3d11"), [
-    "_ADDITIONAL_LIGHT_SHADOWS", "_CLUSTER_LIGHT_LOOP", "_LIGHT_LAYERS", "_MAIN_LIGHT_SHADOWS_CASCADE",
+    "_ADDITIONAL_LIGHT_SHADOWS", "_CLUSTER_LIGHT_LOOP", "_FORWARD_PLUS", "BILLBOARD_FACE_CAMERA_POS", "_LIGHT_LAYERS", "_MAIN_LIGHT_SHADOWS_CASCADE",
     "_REFLECTION_PROBE_ATLAS", "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION",
     "_SCREEN_SPACE_OCCLUSION", "_SHADOWS_SOFT", "_EXPOSURE",
   ].sort());
@@ -32,7 +32,7 @@ test("PC template on D3D11 matches the review's template table", () => {
 
 test("Mobile template on Android: Forward, no atlas, SH per vertex", () => {
   assert.deepEqual(keywords(MOBILE_TEMPLATE_SETTINGS, "vulkan-android"), [
-    "EVALUATE_SH_VERTEX", "_ADDITIONAL_LIGHTS", "_LIGHT_LAYERS", "_MAIN_LIGHT_SHADOWS",
+    "EVALUATE_SH_VERTEX", "BILLBOARD_FACE_CAMERA_POS", "_ADDITIONAL_LIGHTS", "_LIGHT_LAYERS", "_MAIN_LIGHT_SHADOWS",
     "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION", "_EXPOSURE",
   ].sort());
 });
@@ -48,6 +48,26 @@ test("a Fog volume picks the fog mode keyword; exposure and falloff follow Graph
   assert.deepEqual(fog(true, "volumetric"), ["_FOG_VOLUMETRIC", "_VOLUMETRIC_FOG"]);
   const other = keywords({ ...PC_TEMPLATE_SETTINGS, exposure: false, lightFalloff: "quadratic" }, "d3d11");
   assert.ok(!other.includes("_EXPOSURE") && other.includes("_LIGHT_FALLOFF_QUADRATIC"));
+});
+
+test("screen space reflections need the feature and a volume that leaves them on; After Opaque keeps only the smoothness", () => {
+  const found = (settings: Partial<RenderingEnvironmentSettings>, mode: "none" | "opaque" = "opaque") =>
+    (["forward", "gbuffer", "depth-normals", "other"] as const).map((pass) => [...resolveRenderingKeywords(
+      { settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, screenSpaceReflection: mode } }, "d3d11", pass)]
+      .filter((name) => /REFLECTION$|SMOOTHNESS/.test(name)).join());
+  assert.deepEqual(found({}), ["", "", "", ""]);
+  assert.deepEqual(found({ screenSpaceReflection: true }), ["_SCREEN_SPACE_REFLECTION", "_SCREEN_SPACE_REFLECTION", "_WRITE_SMOOTHNESS", ""]);
+  assert.deepEqual(found({ screenSpaceReflection: true, screenSpaceReflectionAfterOpaque: true }), ["", "", "_WRITE_SMOOTHNESS", ""]);
+  assert.deepEqual(found({ screenSpaceReflection: true }, "none"), ["", "", "", ""]);
+});
+
+test("the Quality settings' Shadowmask Mode tells Shadowmask from Distance Shadowmask", () => {
+  const found = (shadowmaskMode: "shadowmask" | "distance-shadowmask", mixedLighting: "subtractive" | "shadowmask") =>
+    [...resolveRenderingKeywords({ settings: { ...PC_TEMPLATE_SETTINGS, shadowmaskMode }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, mixedLighting } }, "d3d11")]
+      .filter((name) => /SHADOWMASK|SHADOW_MIXING|SUBTRACTIVE/.test(name)).sort();
+  assert.deepEqual(found("shadowmask", "shadowmask"), ["LIGHTMAP_SHADOW_MIXING", "SHADOWS_SHADOWMASK"]);
+  assert.deepEqual(found("distance-shadowmask", "shadowmask"), ["SHADOWS_SHADOWMASK"]);
+  assert.deepEqual(found("distance-shadowmask", "subtractive"), ["LIGHTMAP_SHADOW_MIXING", "_MIXED_LIGHTING_SUBTRACTIVE"]);
 });
 
 test("atlas needs a clustered path; deferred always enables the render pass keyword", () => {

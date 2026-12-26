@@ -86,7 +86,7 @@ export const VIEWER_TEXT = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Mixed light lighting mode",
   "layout.highlightSettings.environment.scene.fog": "Fog",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog volume override",
-  "layout.highlightSettings.environment.scene.msaa": "MSAA",
+  "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection volume override",
   "layout.highlightSettings.environment.source": "Enabled by: {list}",
   "layout.highlightSettings.environment.source.override": "you",
   "layout.highlightSettings.actions.export": "Export settings",

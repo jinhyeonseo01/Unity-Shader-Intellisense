@@ -148,6 +148,7 @@
   "Mixed light lighting mode": "Mixed 광원의 조명 모드",
   "Fog": "포그",
   "Fog volume override": "Fog 볼륨 오버라이드",
+  "Screen Space Reflection volume override": "Screen Space Reflection 볼륨 오버라이드",
   "Open a shader file of a Unity project first.": "먼저 Unity 프로젝트의 셰이더 파일을 여세요.",
   "No .shader hosts this file, so it has no material or keywords to preview.": "이 파일을 include하는 .shader가 없어 미리 볼 머티리얼과 키워드가 없습니다.",
   "No shader pass includes this file.": "이 파일을 include하는 셰이더 Pass가 없습니다.",

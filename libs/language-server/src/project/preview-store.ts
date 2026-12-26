@@ -59,7 +59,7 @@ function materialOf(value: unknown): MaterialSlot | null {
 /** The parts of a value that an environment can have. */
 function environmentOf(value: unknown): EnvironmentChange {
   if (!isRecord(value)) return {};
-  const fields = (group: "settings" | "scene") => {
+  const fields = (group: "settings" | "scene" | "engine") => {
     const given = value[group];
     const known = isRecord(given) ? Object.entries(given).filter(([key, field]) => environmentFieldAccepts(group, key, field)) : [];
     return known.length ? { [group]: Object.fromEntries(known) } : {};
@@ -69,6 +69,7 @@ function environmentOf(value: unknown): EnvironmentChange {
     ...(typeof value.quality === "string" ? { quality: value.quality } : {}),
     ...fields("settings"),
     ...fields("scene"),
+    ...fields("engine"),
   };
 }
 
@@ -81,18 +82,19 @@ function hostOf(value: unknown): HostPass | null {
 
 /** The items of an environment change, by `EnvironmentItem.key`. */
 export function environmentItems(change: EnvironmentChange | undefined): Map<string, string | number | boolean> {
-  const { platform, quality, settings, scene } = change ?? {};
+  const { platform, quality, settings, scene, engine } = change ?? {};
   return new Map<string, string | number | boolean>([
     ...(platform === undefined ? [] : [["platform", platform] as const]),
     ...(quality === undefined ? [] : [["quality", quality] as const]),
     ...Object.entries(settings ?? {}).map(([key, value]) => [`settings.${key}`, value] as const),
     ...Object.entries(scene ?? {}).map(([key, value]) => [`scene.${key}`, value] as const),
+    ...Object.entries(engine ?? {}).map(([key, value]) => [`engine.${key}`, value] as const),
   ]);
 }
 
 function fromItems(items: ReadonlyMap<string, unknown>): EnvironmentChange {
   const group = (name: string) => Object.fromEntries([...items].filter(([key]) => key.startsWith(`${name}.`)).map(([key, value]) => [key.slice(name.length + 1), value]));
-  return environmentOf({ platform: items.get("platform"), quality: items.get("quality"), settings: group("settings"), scene: group("scene") });
+  return environmentOf({ platform: items.get("platform"), quality: items.get("quality"), settings: group("settings"), scene: group("scene"), engine: group("engine") });
 }
 
 /** A shader's preview without the parts that say nothing; undefined when none is left. */

@@ -6,7 +6,7 @@
 import path from "node:path";
 import { DEFAULT_SCENE_ASSUMPTIONS, MOBILE_TEMPLATE_SETTINGS, PC_TEMPLATE_SETTINGS, type RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
 import type { ProjectRendering, UnityProject } from "../protocol";
-import { projectPlatform } from "./editor-platform";
+import { engineSettings, projectPlatform, readPlayer } from "./editor-platform";
 import { isRecord, readJson } from "./files";
 import { pathKey } from "./path-key";
 import { environmentTokens, type QualityLevelEnvironment } from "./rendering-settings";
@@ -72,6 +72,7 @@ function presetRendering(platformSetting: string, os: NodeJS.Platform): ProjectR
   const platform = projectPlatform(platformSetting, os, undefined);
   const qualityLevels = Object.keys(PRESETS);
   const { environment } = presetLevel(qualityLevels[0])!;
+  const player = readPlayer(undefined);
   return { qualityLevels, quality: 0, pipelineAsset: null, source: "preset", notice: null, platform, environment,
-    lightmapEncodings: {}, keywords: environmentTokens(environment, platform.id, {}), files: [] };
+    player, keywords: environmentTokens(environment, platform.id, engineSettings(platform.id, player)), files: [] };
 }

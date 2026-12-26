@@ -11,16 +11,20 @@ export type AdditionalLightsMode = "disabled" | "per-vertex" | "per-pixel";
 export type ShEvaluationMode = "auto" | "per-vertex" | "mixed" | "per-pixel";
 export type DecalTechnique = "none" | "automatic" | "dbuffer" | "screen-space";
 export type DecalSurfaceData = "albedo" | "albedo-normal" | "albedo-normal-maos";
-export type MixedLightingScene = "none" | "baked-indirect" | "subtractive" | "shadowmask" | "distance-shadowmask";
+export type MixedLightingScene = "none" | "baked-indirect" | "subtractive" | "shadowmask";
+export type ShadowmaskMode = "shadowmask" | "distance-shadowmask";
+/** The mode of the Screen Space Reflection volume override. */
+export type ScreenSpaceReflectionMode = "none" | "opaque" | "opaque-and-transparent";
 export type FogMode = "none" | "linear" | "exp" | "exp2";
 /** The Fog volume override the Volumetric Fog renderer feature reads. */
 export type FogVolumeMode = "none" | "analytic" | "volumetric";
 export type LightFalloffMode = "inverse-squared" | "quadratic";
 
 export type RenderingEnvironmentSettings = {
-  // Rendering (Renderer)
+  // Rendering (Renderer, URP Asset)
   renderingPath: RenderingPath;
   accurateGbufferNormals: boolean;
+  msaa: boolean;
   // Lighting (URP Asset)
   mainLightPerPixel: boolean;
   additionalLights: AdditionalLightsMode;
@@ -43,10 +47,15 @@ export type RenderingEnvironmentSettings = {
   ssao: boolean;
   ssaoAfterOpaque: boolean;
   screenSpaceShadows: boolean;
+  screenSpaceReflection: boolean;
+  screenSpaceReflectionAfterOpaque: boolean;
   decal: DecalTechnique;
   decalSurfaceData: DecalSurfaceData;
   decalLayers: boolean;
   volumetricFog: boolean;
+  // Quality
+  shadowmaskMode: ShadowmaskMode;
+  billboardsFaceCameraPosition: boolean;
   // Other URP / Graphics settings
   gpuResidentDrawer: boolean;
   lightmapBicubicSampling: boolean;
@@ -67,7 +76,7 @@ export type SceneAssumptions = {
   mixedLighting: MixedLightingScene;
   fog: FogMode;
   fogVolume: FogVolumeMode;
-  msaa: boolean;
+  screenSpaceReflection: ScreenSpaceReflectionMode;
 };
 
 /** Which pass of the object shader is analyzed (keywords differ per pass). */
@@ -78,10 +87,11 @@ export type RenderingEnvironment = {
   scene: SceneAssumptions;
 };
 
-// URP 3D template assets (PackageLoader/Assets/Settings/PC_RPAsset + PC_Renderer).
+// URP 3D template assets (PackageLoader/Assets/Settings/PC_RPAsset + PC_Renderer) and quality level.
 export const PC_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
   renderingPath: "forward-plus",
   accurateGbufferNormals: false,
+  msaa: false,
   mainLightPerPixel: true,
   additionalLights: "per-pixel",
   renderingLayers: true,
@@ -101,10 +111,14 @@ export const PC_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
   ssao: true,
   ssaoAfterOpaque: false,
   screenSpaceShadows: false,
+  screenSpaceReflection: false,
+  screenSpaceReflectionAfterOpaque: false,
   decal: "none",
   decalSurfaceData: "albedo-normal-maos",
   decalLayers: false,
   volumetricFog: false,
+  shadowmaskMode: "distance-shadowmask",
+  billboardsFaceCameraPosition: true,
   gpuResidentDrawer: false,
   lightmapBicubicSampling: false,
   reflectionProbeRotation: false,
@@ -123,6 +137,7 @@ export const MOBILE_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
   additionalLightShadows: false,
   softShadows: false,
   ssao: false,
+  shadowmaskMode: "shadowmask",
 };
 
 export const DEFAULT_SCENE_ASSUMPTIONS: SceneAssumptions = {
@@ -134,7 +149,8 @@ export const DEFAULT_SCENE_ASSUMPTIONS: SceneAssumptions = {
   mixedLighting: "none",
   fog: "none",
   fogVolume: "none",
-  msaa: false,
+  // What the volume override says until a scene changes it; it does nothing without the renderer feature.
+  screenSpaceReflection: "opaque",
 };
 
 const isClustered = (path: RenderingPath) => path === "forward-plus" || path === "deferred-plus";
@@ -177,7 +193,8 @@ export function resolveRenderingKeywords(
   const xrMobile = s.xrMobile || resolveUnityPlatform(platform) === "vulkan-quest";
 
   // Rendering path (ForwardLights.cs:578-582, DeferredLights.cs:368-376).
-  if (clustered) add("_CLUSTER_LIGHT_LOOP");
+  // URP still sets the old name of the keyword, for shaders that declare it.
+  if (clustered) add("_CLUSTER_LIGHT_LOOP", "_FORWARD_PLUS");
   else if (s.additionalLights === "per-pixel" && scene.additionalLightsVisible) add("_ADDITIONAL_LIGHTS");
   else if (s.additionalLights === "per-vertex" && scene.additionalLightsVisible) add("_ADDITIONAL_LIGHTS_VERTEX");
   if (deferred) {
@@ -189,9 +206,9 @@ export function resolveRenderingKeywords(
   if (s.renderingLayers) add("_LIGHT_LAYERS");
   if (s.lightCookies && scene.cookieLights) add("_LIGHT_COOKIES");
   if (s.mixedLighting) {
-    if (scene.mixedLighting === "subtractive") add("LIGHTMAP_SHADOW_MIXING");
-    if (scene.mixedLighting === "shadowmask") add("LIGHTMAP_SHADOW_MIXING", "SHADOWS_SHADOWMASK");
-    if (scene.mixedLighting === "distance-shadowmask") add("SHADOWS_SHADOWMASK");
+    // ForwardLights.cs:626-632; the second keyword of Subtractive is its old name.
+    if (scene.mixedLighting === "subtractive") add("LIGHTMAP_SHADOW_MIXING", "_MIXED_LIGHTING_SUBTRACTIVE");
+    if (scene.mixedLighting === "shadowmask") add("SHADOWS_SHADOWMASK", ...(s.shadowmaskMode === "shadowmask" ? ["LIGHTMAP_SHADOW_MIXING"] : []));
   }
   const blending = s.reflectionProbeBlending || s.gpuResidentDrawer;
   if (blending) add("_REFLECTION_PROBE_BLENDING");
@@ -221,6 +238,15 @@ export function resolveRenderingKeywords(
 
   // Renderer features.
   if (s.ssao && !s.ssaoAfterOpaque && pass === "forward") add("_SCREEN_SPACE_OCCLUSION");
+  // ScreenSpaceReflectionRendererFeature.AddRenderPasses. After Opaque leaves
+  // the opaque pass without the texture (ScreenSpaceReflectionPass), so the
+  // keyword is off, but the pass still reads the smoothness of depth normals.
+  // Transparent objects have it with their own mode only; this is the opaque
+  // objects' answer.
+  if (s.screenSpaceReflection && scene.screenSpaceReflection !== "none") {
+    if (pass === "depth-normals") add("_WRITE_SMOOTHNESS");
+    if (!s.screenSpaceReflectionAfterOpaque && (pass === "forward" || pass === "gbuffer")) add("_SCREEN_SPACE_REFLECTION");
+  }
   const decal = resolveDecalTechnique(s, platform);
   if (decal === "dbuffer" && !gl && (pass === "forward" || pass === "gbuffer")) {
     add({ albedo: "_DBUFFER_MRT1", "albedo-normal": "_DBUFFER_MRT2", "albedo-normal-maos": "_DBUFFER_MRT3" }[s.decalSurfaceData]);
@@ -228,11 +254,12 @@ export function resolveRenderingKeywords(
   // Rendering layers written (RenderingLayerUtils.cs:53-87); GL strips it.
   const writesLayers = (decal !== "none" && s.decalLayers) || (deferred && s.renderingLayers);
   if (writesLayers && !gl) {
-    const writer: RenderingPassKind = deferred ? "gbuffer" : decal === "dbuffer" || scene.msaa ? "depth-normals" : "forward";
+    const writer: RenderingPassKind = deferred ? "gbuffer" : decal === "dbuffer" || s.msaa ? "depth-normals" : "forward";
     if (writer === pass) add("_WRITE_RENDERING_LAYERS");
   }
 
   // Other settings.
+  if (s.billboardsFaceCameraPosition) add("BILLBOARD_FACE_CAMERA_POS");
   if (s.gpuResidentDrawer && !gl) add("USE_LEGACY_LIGHTMAPS");
   if (s.lightmapBicubicSampling) add("LIGHTMAP_BICUBIC_SAMPLING");
   if (s.reflectionProbeRotation) add("REFLECTION_PROBE_ROTATION");
@@ -251,13 +278,14 @@ export function resolveRenderingKeywords(
 
 /** Every keyword this model can turn on; the rest stay with the per-keyword list. */
 export const RENDERING_ENVIRONMENT_KEYWORDS: ReadonlySet<string> = new Set([
-  "_CLUSTER_LIGHT_LOOP", "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHTS_VERTEX", "_RENDER_PASS_ENABLED", "_GBUFFER_NORMALS_OCT",
-  "_LIGHT_LAYERS", "_LIGHT_COOKIES", "LIGHTMAP_SHADOW_MIXING", "SHADOWS_SHADOWMASK",
+  "_CLUSTER_LIGHT_LOOP", "_FORWARD_PLUS", "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHTS_VERTEX", "_RENDER_PASS_ENABLED", "_GBUFFER_NORMALS_OCT",
+  "_LIGHT_LAYERS", "_LIGHT_COOKIES", "LIGHTMAP_SHADOW_MIXING", "SHADOWS_SHADOWMASK", "_MIXED_LIGHTING_SUBTRACTIVE",
   "_REFLECTION_PROBE_BLENDING", "_REFLECTION_PROBE_BOX_PROJECTION", "_REFLECTION_PROBE_ATLAS",
   "PROBE_VOLUMES_L1", "PROBE_VOLUMES_L2", "EVALUATE_SH_VERTEX", "EVALUATE_SH_MIXED",
   "_MAIN_LIGHT_SHADOWS", "_MAIN_LIGHT_SHADOWS_CASCADE", "_MAIN_LIGHT_SHADOWS_SCREEN", "_ADDITIONAL_LIGHT_SHADOWS",
   "_SHADOWS_SOFT", "_SHADOWS_SOFT_LOW", "_SHADOWS_SOFT_MEDIUM", "_SHADOWS_SOFT_HIGH",
   "_SCREEN_SPACE_OCCLUSION", "_DBUFFER_MRT1", "_DBUFFER_MRT2", "_DBUFFER_MRT3", "_WRITE_RENDERING_LAYERS",
+  "_SCREEN_SPACE_REFLECTION", "_WRITE_SMOOTHNESS", "BILLBOARD_FACE_CAMERA_POS",
   "USE_LEGACY_LIGHTMAPS", "LIGHTMAP_BICUBIC_SAMPLING", "REFLECTION_PROBE_ROTATION",
   "FOG_LINEAR", "FOG_EXP", "FOG_EXP2",
   "_EXPOSURE", "_LIGHT_FALLOFF_QUADRATIC", "_VOLUMETRIC_FOG", "_FOG_ANALYTIC", "_FOG_VOLUMETRIC",

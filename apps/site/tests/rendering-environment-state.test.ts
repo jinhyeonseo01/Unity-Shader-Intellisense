@@ -8,6 +8,7 @@ import {
   createDefaultRenderingEnvironment,
   enabledMacrosWithEnvironment,
   overridesFromEnabled,
+  parseRenderingEnvironment,
   profileKeywordTokens,
 } from "../src/scripts/shader-ide/bootstrap/rendering-environment-state";
 
@@ -19,6 +20,14 @@ test("environment tokens: defaults send none, pass-specific keywords get a kind"
   assert.ok(!tokens.some((t) => t.startsWith("@")));
   const android = profileKeywordTokens([], { ...env, platform: "vulkan-android", engine: { ...env.engine, lightmapEncoding: "low" } });
   assert.ok(android.includes("@platform:vulkan-android") && android.includes("@setting:lightmapEncoding=low"));
+});
+
+test("a stored value that a field no longer has keeps the default", () => {
+  const defaults = createDefaultRenderingEnvironment();
+  const read = parseRenderingEnvironment({ settings: { renderingPath: "deferred", msaa: "4x", gone: true }, scene: { mixedLighting: "distance-shadowmask", fog: "exp" }, engine: { colorSpace: "gamma" } });
+  assert.deepEqual(read, {
+    ...defaults, settings: { ...defaults.settings, renderingPath: "deferred" }, scene: { ...defaults.scene, fog: "exp" }, engine: { ...defaults.engine, colorSpace: "gamma" },
+  });
 });
 
 test("keyword tab choices on environment keywords become overrides", () => {

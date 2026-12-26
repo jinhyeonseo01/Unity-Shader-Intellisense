@@ -87,7 +87,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Режим освещения для Mixed-света",
   "layout.highlightSettings.environment.scene.fog": "Туман",
   "layout.highlightSettings.environment.scene.fogVolume": "Переопределение тома Fog",
-  "layout.highlightSettings.environment.scene.msaa": "MSAA",
+  "layout.highlightSettings.environment.scene.screenSpaceReflection": "Переопределение тома Screen Space Reflection",
   "layout.highlightSettings.environment.source": "Включено настройками: {list}",
   "layout.highlightSettings.environment.source.override": "вы",
   "layout.highlightSettings.actions.export": "Экспорт настроек",

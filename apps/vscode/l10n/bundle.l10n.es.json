@@ -148,6 +148,7 @@
   "Mixed light lighting mode": "Modo de iluminación de luces Mixed",
   "Fog": "Niebla",
   "Fog volume override": "Override de volumen Fog",
+  "Screen Space Reflection volume override": "Override de volumen Screen Space Reflection",
   "Open a shader file of a Unity project first.": "Abra primero un archivo de shader de un proyecto de Unity.",
   "No .shader hosts this file, so it has no material or keywords to preview.": "Ningún .shader incluye este archivo, así que no hay material ni palabras clave que previsualizar.",
   "No shader pass includes this file.": "Ningún Pass de shader incluye este archivo.",

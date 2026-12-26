@@ -29,7 +29,7 @@ export const CASES = {
   "baseline-none": { keywords: "baseline-none", environment: "off" },
   "lit-default": { keywords: "lit-default", environment: "pc" },
   "lit-forwardplus": { keywords: "lit-default", environment: "pc", scene: { cookieLights: true } },
-  "lit-lightmapped": { keywords: "lit-lightmapped", environment: "pc", scene: { mixedLighting: "shadowmask" } },
+  "lit-lightmapped": { keywords: "lit-lightmapped", environment: "pc", settings: { shadowmaskMode: "shadowmask" }, scene: { mixedLighting: "shadowmask" } },
   "lit-deferred": { keywords: "lit-default", environment: "pc-deferred" },
   "lit-deferred-plus": { keywords: "lit-default", environment: "pc-deferred-plus" },
   "lit-deferred-decals": {

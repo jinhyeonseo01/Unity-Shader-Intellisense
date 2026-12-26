@@ -1,6 +1,7 @@
 // The rendering environment as a form shows it: the engine's table of settings
 // with the project's value and the previewed one of each.
 import { ENVIRONMENT_SECTIONS, type EnvironmentField } from "@clerin/shader-engine/profile/environment-fields";
+import { PC_TEMPLATE_SETTINGS } from "@clerin/shader-engine/profile/rendering-environment";
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ShaderProfiles } from "./shader-profiles";
 import { unknownSettings } from "./urp-source";
@@ -19,7 +20,7 @@ function qualitySummary(profiles: ShaderProfiles, name: string): QualitySummary 
 
 export async function environmentForm(project: UnityProject, profiles: ShaderProfiles, revision: number): Promise<EnvironmentForm> {
   const unknown = await unknownSettings(project);
-  const { platform, quality, environment, items } = profiles.environment();
+  const { platform, quality, environment, engine, items } = profiles.environment();
   const valueOf = (key: string, applied: Value | null): EnvironmentValue => {
     const item = items.find((candidate) => candidate.key === key);
     // Another quality level is as the files have it.
@@ -27,23 +28,24 @@ export async function environmentForm(project: UnityProject, profiles: ShaderPro
     return { key, base: item ? item.base : applied, applied, previewed: item !== undefined, ...(saved === undefined ? {} : { saved }) };
   };
   const fieldOf = ({ group, key, label, options }: EnvironmentField): EnvironmentFormField => {
-    const applied = (environment?.[group as "settings" | "scene"] as Record<string, Value> | undefined)?.[key] ?? null;
+    const applied = ({ ...environment, engine }[group] as Record<string, Value> | undefined)?.[key] ?? null;
     return {
       ...valueOf(`${group}.${key}`, applied), label,
       ...(group === "settings" && unknown.has(key) ? { unknown: true } : {}),
       options: options ? options.map(([value, text]) => [typeof applied === "number" ? Number(value) : value, text]) : null,
     };
   };
-  // The Player's settings are the project's: a preview has no place for them.
-  const sections = environment ? ENVIRONMENT_SECTIONS.filter(({ id }) => id !== "engine") : [];
+  // Without URP only the Player settings change a shader.
+  const values = { settings: environment?.settings ?? PC_TEMPLATE_SETTINGS, platform: platform.id };
+  const sections = ENVIRONMENT_SECTIONS.map(({ id, title, fields }) => ({
+    id, title, fields: fields.filter(({ group, visible }) => (environment || group === "engine") && (!visible || visible(values))).map(fieldOf),
+  }));
   return {
     revision,
     platforms: UNITY_PLATFORM_IDS,
     qualityLevels: profiles.rendering.qualityLevels.map((name) => ({ name, summary: qualitySummary(profiles, name) })),
     platform: valueOf("platform", platform.id),
     quality: valueOf("quality", quality),
-    sections: sections.map(({ id, title, fields }) => ({
-      id, title, fields: fields.filter(({ visible }) => !visible || visible(environment!)).map(fieldOf),
-    })),
+    sections: sections.filter(({ fields }) => fields.length),
   };
 }

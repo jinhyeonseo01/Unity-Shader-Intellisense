@@ -3,8 +3,10 @@
 // keywords (`KeywordLayers`). A shader's headers take the shader's profile.
 import { layeredKeywords, type KeywordLayers } from "@clerin/shader-engine/profile/keyword-layers";
 import type { RenderingEnvironment } from "@clerin/shader-engine/profile/rendering-environment";
+import type { UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { EnvironmentChange, EnvironmentItem, ProjectPlatform, ProjectRendering, UnityConnection, UnityProject } from "../protocol";
+import { engineSettings } from "./editor-platform";
 import { environmentItems, type PreviewStore } from "./preview-store";
 import { projectKeywords } from "./project-keywords";
 import { environmentTokens, readProjectRendering, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
@@ -17,6 +19,7 @@ type AppliedEnvironment = {
   quality: string | null;
   pipelineAsset: string | null;
   environment: RenderingEnvironment | null;
+  engine: Required<UnitySettings>;
   items: EnvironmentItem[];
   tokens: string[];
 };
@@ -163,18 +166,20 @@ export class ShaderProfiles {
       settings: { ...base.environment.settings, ...change.settings },
       scene: { ...base.environment.scene, ...change.scene },
     };
+    const player = engineSettings(platform.id, rendering.player);
+    const engine = { ...player, ...change.engine };
     const quality = level ? change.quality! : editorLevel;
     const baseValue = (key: string) => {
       if (key === "platform") return rendering.platform.id;
       if (key === "quality") return editorLevel;
-      return environmentValue(base.environment, key);
+      return environmentValue({ ...base.environment, engine: player }, key);
     };
     const items = [...environmentItems(change)].flatMap(([key, applied]): EnvironmentItem[] => {
       // Without URP there are no settings to change, and a level that is gone changes nothing.
-      const applies = key === "platform" || (key === "quality" ? level !== null : environment !== null);
+      const applies = key === "platform" || key.startsWith("engine.") || (key === "quality" ? level !== null : environment !== null);
       return applies ? [{ key, base: baseValue(key), applied }] : [];
     });
-    return { platform, quality, pipelineAsset: base.pipelineAsset, environment, items, tokens: environmentTokens(environment, platform.id, rendering.lightmapEncodings) };
+    return { platform, quality, pipelineAsset: base.pipelineAsset, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine) };
   }
 
   /** The environment of a quality level; null when its files cannot be read. */
@@ -198,8 +203,8 @@ export class ShaderProfiles {
   }
 }
 
-/** `key`: `settings.<name>` or `scene.<name>`. */
-function environmentValue(environment: RenderingEnvironment | null, key: string): string | number | boolean | null {
-  const [group, name] = key.split(".") as ["settings" | "scene", string];
+/** `key`: a group's name and a value's, such as `settings.ssao`. */
+function environmentValue(environment: Partial<RenderingEnvironment & Pick<AppliedEnvironment, "engine">> | null, key: string): string | number | boolean | null {
+  const [group, name] = key.split(".") as ["settings" | "scene" | "engine", string];
   return (environment?.[group] as Record<string, string | number | boolean> | undefined)?.[name] ?? null;
 }

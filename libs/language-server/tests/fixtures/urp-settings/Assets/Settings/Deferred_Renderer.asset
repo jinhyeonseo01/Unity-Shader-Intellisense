@@ -17,7 +17,8 @@ MonoBehaviour:
   - {fileID: 1002}
   - {fileID: 1003}
   - {fileID: 1004}
-  m_RendererFeatureMap: e903000000000000ea03000000000000eb03000000000000ec03000000000000
+  - {fileID: 1005}
+  m_RendererFeatureMap: e903000000000000ea03000000000000eb03000000000000ec03000000000000ed03000000000000
   m_AssetVersion: 2
   m_RenderingMode: 3
   m_AccurateGbufferNormals: 1
@@ -83,3 +84,17 @@ MonoBehaviour:
   m_Name: VolumetricFog
   m_EditorClassIdentifier: 
   m_Active: 0
+--- !u!114 &1005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb9f2fe3baf0e8c46bf390df937e6187, type: 3}
+  m_Name: ScreenSpaceReflection
+  m_EditorClassIdentifier: 
+  m_Active: 1
+  afterOpaque: 1

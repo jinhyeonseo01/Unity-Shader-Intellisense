@@ -148,6 +148,7 @@
   "Mixed light lighting mode": "Mixed ライトのライティングモード",
   "Fog": "フォグ",
   "Fog volume override": "Fog ボリュームオーバーライド",
+  "Screen Space Reflection volume override": "Screen Space Reflection ボリュームオーバーライド",
   "Open a shader file of a Unity project first.": "先に Unity プロジェクトのシェーダーファイルを開いてください。",
   "No .shader hosts this file, so it has no material or keywords to preview.": "このファイルを include する .shader がないため、プレビューできるマテリアルやキーワードはありません。",
   "No shader pass includes this file.": "このファイルを include するシェーダー Pass はありません。",
