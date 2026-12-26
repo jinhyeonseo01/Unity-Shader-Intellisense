@@ -5,7 +5,7 @@ import { EventEmitter, l10n, window, type Disposable, type Memento } from "vscod
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
   SET_PREVIEW_REQUEST, type EnvironmentChange, type EnvironmentValue, type KeywordSelection, type PreviewChange, type PreviewNotification, type PreviewState,
-  type SetPreviewParams, type SetPreviewResult, type ShaderContext, type ShaderPreview,
+  type SetPreviewParams, type SetPreviewResult, type SettingValue, type ShaderContext, type ShaderPreview,
 } from "@clerin/shader-language-server/protocol";
 
 const STATE_KEY = "unityShader.preview";
@@ -18,11 +18,11 @@ export type SavedPreset = { id: string; name: string; projectRoot: string; shade
 export const previewedShader = (context: ShaderContext): string | null => (context.material ? context.shader : null);
 
 /** What gives an environment field the value. Its own value again is no preview. */
-export const environmentChange = (projectRoot: string, { key, base }: EnvironmentValue, value: string | number | boolean): PreviewChange =>
+export const environmentChange = (projectRoot: string, { key, base }: EnvironmentValue, value: SettingValue): PreviewChange =>
   (value === base ? { kind: "revert", projectRoot, environment: [key] } : { kind: "environment", projectRoot, set: environmentSet(key, value) });
 
 /** One value by its `EnvironmentItem.key`. */
-function environmentSet(key: string, value: string | number | boolean): EnvironmentChange {
+function environmentSet(key: string, value: SettingValue): EnvironmentChange {
   const [group, name] = key.split(".");
   return name === undefined ? { [group]: value } : { [group]: { [name]: value } };
 }

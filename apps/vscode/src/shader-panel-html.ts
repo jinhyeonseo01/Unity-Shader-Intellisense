@@ -3,17 +3,17 @@
 // makes text from the values it is given and changes nothing.
 import { l10n } from "vscode";
 import {
-  isShaderHeader, keywordsOf, type EnvironmentForm, type EnvironmentFormField, type EnvironmentFormSection, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
+  isShaderHeader, keywordsOf, type EnvironmentForm, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type PassKeywordGroup, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
-import { attribute, button, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
+import { attribute, button, CONTROL_STYLE, link, optionHtml, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
+import { environmentHtml } from "./environment-html";
 import { offeredValues, passText, unsetText, valueText } from "./conditions";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
 import {
-  briefText, elsewhereText,
-  environmentValueText, fileName, followNotice, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
-  qualitySource, qualityText, reasonText, sceneLabel, urpVersion, versionsText,
+  elsewhereText, fileName, followNotice, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, projectName, projectWarnings,
+  qualityText, reasonText, urpVersion, versionsText,
 } from "./labels";
 import { materialKey, type MaterialSection } from "./material-choices";
 import { escapeHtml as h } from "./page";
@@ -36,7 +36,7 @@ export type Panel = {
   catalog: KeywordCatalog | null;
   /** Lists every keyword by its name, with Unity's that the pass does not declare. */
   advanced: boolean;
-  environment: { form: EnvironmentForm; projectRoot: string } | null;
+  environment: EnvironmentForm | null;
   materials: MaterialSection[];
 };
 
@@ -462,74 +462,6 @@ function choiceRow({ names, group }: KeywordChoice, selections: KeywordSelection
 }
 
 /** A line of a list where one is chosen. `lines`: what is said under its name; `end`: HTML at its right. */
-const optionHtml = (key: string, value: string, name: string, lines: string[], { chosen, live, end = "" }: { chosen: boolean; live: boolean; end?: string }) =>
-  `<label class="option"><input type="radio" name="${key}" data-key="${key}" value="${h(value)}"${attribute("checked", chosen)}${attribute("disabled", !live)}>
-<span>${name}</span>${end}${lines.map((line) => `<small class="line">${line}</small>`).join("")}</label>`;
-
-function changedText(fields: EnvironmentFormField[]): string {
-  const changed = fields.filter(({ previewed }) => previewed).length;
-  return changed ? ` <span class="mine">${h(l10n.t("{0} changed", changed))}</span>` : "";
-}
-
-function environmentHtml({ form, projectRoot }: NonNullable<Panel["environment"]>, context: ShaderContext, live: boolean): string {
-  const { quality, platform, qualityLevels, sections } = form;
-  const changed = context.environment.some(({ key }) => key !== "quality" && key !== "platform");
-  const level = ({ name, summary }: EnvironmentForm["qualityLevels"][number]) => {
-    const chosen = name === quality.applied;
-    const about = !summary ? [l10n.t("without URP")] : [
-      summary.renderingPath,
-      !summary.shadowCascades ? l10n.t("No main light shadows")
-        : summary.softShadows ? l10n.t("Shadow cascades: {0}, soft", summary.shadowCascades) : l10n.t("Shadow cascades: {0}", summary.shadowCascades),
-      summary.ssao ? l10n.t("SSAO on") : l10n.t("SSAO off"),
-    ];
-    return optionHtml("quality", name, `${h(name)}${chosen && changed ? ` <span class="mine">${h(l10n.t("changed"))}</span>` : ""}`, [h(about.join(" · "))],
-      { chosen, live, end: name === quality.base ? `<small>${h(l10n.t("the project's"))}</small>` : "" });
-  };
-  const row = ({ key, label, options: values, base, applied, previewed, saved, unknown }: EnvironmentFormField, title = "") => {
-    const name = label ?? sceneLabel(key);
-    const id = `value-${key}`;
-    const control = values ? `<select id="${id}" data-key="${key}"${attribute("disabled", !live)}>${options(values, applied)}</select>` : switchHtml(key, name, applied === true, !live, id);
-    const textOf = (given: typeof base) => values?.find(([value]) => value === given)?.[1] ?? environmentValueText(given);
-    const baseText = textOf(base);
-    const about = [
-      ...(saved === undefined ? [] : [l10n.t("Not saved in Unity, the file has {0}", textOf(saved))]),
-      ...(unknown ? [l10n.t("The project's URP has no setting of a name that is known")] : []),
-    ].map((text) => `<span class="change">${h(text)}</span>`).join("");
-    const change = !previewed ? "" : `<span class="change"><span>${h(l10n.t("Originally {0}", baseText))}</span>${
-      live ? link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) }) : ""}</span>`;
-    return `<div class="row${previewed ? " changed" : ""}" data-setting="${h(name)}"><label for="${id}"${previewed ? ' class="mine"' : ""}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${about}${change}</div>`;
-  };
-  const where = l10n.t("Changes apply to the whole project {0}.", projectName(projectRoot));
-  const notes = [
-    ...(context.rendering.connected ? [l10n.t("The values are those Unity has now, saved or not.")] : []),
-    ...context.project.unmeasured.map(({ product, version, used }) => l10n.t("{0} {1} is not measured yet: the rules of {0} {2} are used.", product, version, used)),
-  ];
-  const place = ({ id, title, fields, brief, file }: EnvironmentFormSection) => `<details class="place" data-key="section:${id}"><summary>${h(title ?? sceneLabel(id))}${
-    file ? link("environmentFile", fileName(file.id).replace(/\.asset$/, ""), { key: id, title: l10n.t("Open {0}", file.id) }) : ""}${changedText(fields)}<small class="brief">${
-    h(briefText(brief) || l10n.t("None"))}</small></summary>${fields.map((field) => row(field)).join("")}</details>`;
-  const scope = (id: EnvironmentFormSection["scope"], title: string) => {
-    const places = sections.filter((section) => section.scope === id && section.fields.length);
-    return places.length ? `<details class="scope" data-key="scope:${id}" open><summary>${h(title)}${changedText(places.flatMap(({ fields }) => fields))}</summary>${places.map(place).join("")}</details>` : "";
-  };
-  const find = l10n.t("Find a setting");
-  return [
-    notes.length ? `<p class="note">${notes.map(h).join("<br>")}</p>` : "",
-    row({ ...platform, label: null, options: form.platforms.map((id) => [id, id]) }, platformSource(context)),
-    ...sections.filter((section) => section.scope === "platform").flatMap(({ fields }) => fields.map((field) => row(field))),
-    qualityLevels.length ? `<h3>${h(l10n.t("Quality level"))}</h3><div role="radiogroup" aria-label="${h(l10n.t("Quality level"))}">${qualityLevels.map(level).join("")}</div>` : "",
-    `<p class="note">${h(l10n.t("Quality level: {0}, {1}", qualityText(context), qualitySource(context)))}<br>${h(where)}</p>`,
-    `<div class="tools"><input type="search" id="find-setting" data-find-setting placeholder="${h(find)}" aria-label="${h(find)}">
-<div class="line"><label class="advanced">${h(l10n.t("Changed only"))} <input type="checkbox" role="switch" class="switch" data-only-changed></label>${
-  context.environment.length && live ? link("resetEnvironment", l10n.t("Undo changes ({0})", context.environment.length), { mine: true }) : ""}</div></div>`,
-    scope("level", l10n.t("Quality level · {0}", qualityText(context))),
-    sections.some((section) => section.scope === "level" && section.fields.length) ? ""
-      : `<p class="note">${h(l10n.t("The project does not use URP: only the Player settings change its shaders."))}</p>`,
-    scope("project", l10n.t("The whole project")),
-    scope("scene", l10n.t("Scene and camera, assumed")),
-    `<p class="note" data-no-setting hidden>${h(l10n.t("No setting matches."))}</p>`,
-  ].join("");
-}
-
 function materialHtml(sections: MaterialSection[], context: ShaderContext, live: boolean, connection: UnityConnection["state"] | undefined): string {
   const { material } = context;
   if (!material) return `<p class="note">${h(l10n.t("No .shader hosts this file, so it has no material or keywords to preview."))}</p>`;

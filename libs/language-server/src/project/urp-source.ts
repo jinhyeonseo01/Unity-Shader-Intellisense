@@ -71,9 +71,9 @@ export function unmeasuredVersions(project: UnityProject): UnmeasuredVersion[] {
 const read = new WeakMap<UnityProject, Promise<ReadonlySet<string>>>();
 
 /**
- * The settings the project's URP has under other names or not at all, as far
- * as its C# tells. Empty for a measured version as Unity installs it, whose
- * files are not read.
+ * The settings the project's URP has under other names or not at all, by their
+ * keys in the environment, as far as its C# tells. Empty for a measured
+ * version as Unity installs it, whose files are not read.
  */
 export function unknownSettings(project: UnityProject): Promise<ReadonlySet<string>> {
   let unknown = read.get(project);
@@ -89,7 +89,7 @@ async function findUnknown(project: UnityProject): Promise<ReadonlySet<string>> 
     await addWords(path.join(folder!, "Runtime"), words);
   }
   // A package without its C# tells nothing.
-  return new Set(words.size ? Object.entries(NAMES).flatMap(([setting, names]) => (names.every((name) => words.has(name)) ? [] : [setting])) : []);
+  return new Set(words.size ? Object.entries(NAMES).flatMap(([setting, names]) => (names.every((name) => words.has(name)) ? [] : [`settings.${setting}`])) : []);
 }
 
 async function addWords(folder: string, words: Set<string>): Promise<void> {

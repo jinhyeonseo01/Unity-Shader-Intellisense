@@ -1,9 +1,9 @@
-// Rendering environment: URP Asset / Renderer / Renderer
-// Feature / engine settings plus scene assumptions, resolved to the keywords
-// URP enables for one pass of one frame. Rules and their URP C# evidence
-// (file:line of the package version the comments name): docs/reviews/urp-settings-keywords-2026-12-01.md. Material and
-// object keywords (_NORMALMAP, LIGHTMAP_ON, INSTANCING_ON ...) stay outside:
-// they are chosen per keyword as before.
+// Rendering environment: URP Asset / Renderer / Renderer Feature / engine
+// settings plus scene assumptions, resolved to the keywords URP enables for
+// one pass of one frame. Rules and their URP C# evidence (file:line of the
+// package version the comments name): docs/reviews/urp-settings-keywords-2026-12-01.md.
+// Material and object keywords (_NORMALMAP, LIGHTMAP_ON, INSTANCING_ON ...)
+// stay outside: they are chosen per keyword as before.
 import { unityPlatformDefines, resolveUnityPlatform } from "../unit/unity-pass-unit";
 
 export type RenderingPath = "forward" | "forward-plus" | "deferred" | "deferred-plus";
@@ -21,13 +21,16 @@ export type FogVolumeMode = "none" | "analytic" | "volumetric";
 export type LightFalloffMode = "inverse-squared" | "quadratic";
 
 export type RenderingEnvironmentSettings = {
-  // Rendering (Renderer, URP Asset)
-  renderingPath: RenderingPath;
-  accurateGbufferNormals: boolean;
+  // URP Asset
+  gpuResidentDrawer: boolean;
   msaa: boolean;
-  // Lighting (URP Asset)
   mainLightPerPixel: boolean;
+  mainLightShadows: boolean;
   additionalLights: AdditionalLightsMode;
+  additionalLightShadows: boolean;
+  cascadeCount: 1 | 2 | 3 | 4;
+  softShadows: boolean;
+  softShadowQuality: "low" | "medium" | "high";
   renderingLayers: boolean;
   lightCookies: boolean;
   mixedLighting: boolean;
@@ -37,12 +40,9 @@ export type RenderingEnvironmentSettings = {
   adaptiveProbeVolumes: boolean;
   probeVolumeShBands: 1 | 2;
   shEvaluation: ShEvaluationMode;
-  // Shadows (URP Asset)
-  mainLightShadows: boolean;
-  cascadeCount: 1 | 2 | 3 | 4;
-  additionalLightShadows: boolean;
-  softShadows: boolean;
-  softShadowQuality: "low" | "medium" | "high";
+  // Renderer
+  renderingPath: RenderingPath;
+  accurateGbufferNormals: boolean;
   // Renderer Features
   ssao: boolean;
   ssaoAfterOpaque: boolean;
@@ -56,12 +56,11 @@ export type RenderingEnvironmentSettings = {
   // Quality
   shadowmaskMode: ShadowmaskMode;
   billboardsFaceCameraPosition: boolean;
-  // Other URP / Graphics settings
-  gpuResidentDrawer: boolean;
-  lightmapBicubicSampling: boolean;
-  reflectionProbeRotation: boolean;
+  // Graphics
   exposure: boolean;
   lightFalloff: LightFalloffMode;
+  lightmapBicubicSampling: boolean;
+  reflectionProbeRotation: boolean;
   // XR
   xrMobile: boolean;
 };
@@ -89,11 +88,16 @@ export type RenderingEnvironment = {
 
 // URP 3D template assets (PackageLoader/Assets/Settings/PC_RPAsset + PC_Renderer) and quality level.
 export const PC_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
-  renderingPath: "forward-plus",
-  accurateGbufferNormals: false,
+  // URP Asset
+  gpuResidentDrawer: false,
   msaa: false,
   mainLightPerPixel: true,
+  mainLightShadows: true,
   additionalLights: "per-pixel",
+  additionalLightShadows: true,
+  cascadeCount: 4,
+  softShadows: true,
+  softShadowQuality: "high",
   renderingLayers: true,
   lightCookies: true,
   mixedLighting: true,
@@ -103,11 +107,10 @@ export const PC_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
   adaptiveProbeVolumes: false,
   probeVolumeShBands: 1,
   shEvaluation: "auto",
-  mainLightShadows: true,
-  cascadeCount: 4,
-  additionalLightShadows: true,
-  softShadows: true,
-  softShadowQuality: "high",
+  // Renderer
+  renderingPath: "forward-plus",
+  accurateGbufferNormals: false,
+  // Renderer Features
   ssao: true,
   ssaoAfterOpaque: false,
   screenSpaceShadows: false,
@@ -117,14 +120,15 @@ export const PC_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
   decalSurfaceData: "albedo-normal-maos",
   decalLayers: false,
   volumetricFog: false,
+  // Quality
   shadowmaskMode: "distance-shadowmask",
   billboardsFaceCameraPosition: true,
-  gpuResidentDrawer: false,
-  lightmapBicubicSampling: false,
-  reflectionProbeRotation: false,
-  // URP Graphics settings defaults (URPExposureSettings, URPLightFalloffSettings).
+  // Graphics (URP's defaults: URPExposureSettings, URPLightFalloffSettings)
   exposure: true,
   lightFalloff: "inverse-squared",
+  lightmapBicubicSampling: false,
+  reflectionProbeRotation: false,
+  // XR
   xrMobile: false,
 };
 

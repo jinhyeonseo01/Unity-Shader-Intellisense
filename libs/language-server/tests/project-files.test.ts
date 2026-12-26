@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { UnityProject } from "../src/protocol";
-import { readPlayer } from "../src/project/editor-platform";
+import { readPlayer } from "../src/project/player-settings";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import { diskProjectHost, ProjectFiles } from "../src/project/project-files";
 import { fixtureTree, unityProject, writeFile } from "./fixture-tree";

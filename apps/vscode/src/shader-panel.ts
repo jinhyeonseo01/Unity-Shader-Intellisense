@@ -104,7 +104,7 @@ export class ShaderPanel extends FormView {
       problems: this.problems.shown,
       advanced: this.storage.get<boolean>(ADVANCED_KEY) === true,
       shader: context ? { context, live: this.live, status: shaderStatus(this.model, last, this.problems.shown) } : null,
-      environment: context && environment?.params.projectRoot === context.project.root ? { form: environment.form, projectRoot: context.project.root } : null,
+      environment: context && environment?.params.projectRoot === context.project.root ? environment.form : null,
       materials: context && shader !== null ? materialSections(context, this.preview.presets(context.project.root, shader), this.materials.found) : [],
     }), this.storage.get(SEEN_KEY, {}));
   }

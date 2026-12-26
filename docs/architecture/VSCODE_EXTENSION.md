@@ -154,7 +154,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 근거: Unity 매뉴얼("Configure graphics APIs")은 에디터가 자기 OS 설정의 목록 첫 API를 쓰고, 다른 플랫폼의 목록은 빌드에만 쓴다고 한다. 에디터 로그로 잰 것도 같다: Windows 목록을 `[D3D11, D3D12]`로 정한 6000.6 프로젝트는 Direct3D 11로, Windows 목록이 없는 6000.6 프로젝트는 Direct3D 12로 그렸다. "What's new in Unity 6.1"은 새 Windows 프로젝트의 기본이 DirectX 12라고 한다. Linux는 오라클 프로젝트(6000.7)의 자동 목록이 OpenGL Core가 먼저이고, 매뉴얼은 Vulkan이 기본인 곳을 Android로만 적는다.
   - 활성 빌드 타깃은 쓰지 않는다. 에디터의 API를 바꾸지 않고, Unity는 그것을 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, `BuildProfileContext.asset`)에 둔다. 그래픽 하드웨어가 첫 API를 못 쓰면 Unity는 다음 API로 넘어가지만 서버는 알 수 없다. 명령줄 `-force-d3d11` 같은 강제도 모른다.
   - Player 설정 파일이 텍스트가 아니면 에디터가 고르는 API다. 그때는 다른 설정 파일도 텍스트가 아니라 알림이 나온다.
-- Player 설정(`editor-platform.ts` `readPlayer`, `engineSettings`)은 키워드가 아니라 Unity가 넣는 define을 바꾼다. 색 공간(`m_ActiveColorSpace`)과 정밀도 모델(`shaderPrecisionModel`)은 프로젝트에 하나이고, 라이트맵 인코딩(`m_BuildTargetGroupLightmapEncodingQuality`)과 노멀맵 인코딩(`m_BuildTargetNormalMapEncoding`)은 빌드 타깃마다 있다. 목록에 없으면 그 타깃의 Unity 기본값이다. 엔진의 기본값과 다른 것만 `@setting` 토큰으로 준다.
+- Player 설정(`player-settings.ts` `readPlayer`, `engineSettings`)은 키워드가 아니라 Unity가 넣는 define을 바꾼다. 색 공간(`m_ActiveColorSpace`)과 정밀도 모델(`shaderPrecisionModel`)은 프로젝트에 하나이고, 라이트맵 인코딩(`m_BuildTargetGroupLightmapEncodingQuality`)과 노멀맵 인코딩(`m_BuildTargetNormalMapEncoding`)은 빌드 타깃마다 있다. 목록에 없으면 그 타깃의 Unity 기본값이다. 엔진의 기본값과 다른 것만 `@setting` 토큰으로 준다.
 - 읽지 않는 것: 장면(광원, 포그, 혼합 조명, Volume)은 엔진의 기본 가정이고 XR 모바일은 끔이다. 화면 공간 반사는 Feature가 있으면 Volume의 기본값(불투명)대로 켜진 것으로 본다. 규칙은 투명 오브젝트만 받는 경우를 구분하지 않고 불투명을 기준으로 한다.
 - 필요한 파일이 텍스트 직렬화가 아니면(Asset Serialization이 Force Text가 아님) `binary`, 참조한 에셋이 없으면 `missing`을 `rendering.notice`에 담는다. 그때 URP 패키지가 있는 프로젝트는 URP 템플릿의 PC 설정으로, 없는 프로젝트는 환경 없이 분석한다. 파일 하나만 빠져도 환경 전체를 템플릿으로 바꾼다. 섞으면 어느 값이 프로젝트 것인지 알 수 없다. 알림은 서버 출력과 분석 상태 보기(§4.3)에 나온다.
 - 결과는 `UnityProject.rendering`이다: 품질 레벨 이름, 쓰는 레벨, 파이프라인 에셋 경로, 출처(`project`, `preset`, `none`), 알림, 플랫폼(ID와 출처), 키워드, 읽은 파일.
@@ -513,7 +513,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 
 ### 4.7 사이드바와 미리보기 명령
 
-활동 표시줄의 "Unity Shader"에 뷰가 넷 있다. 트리 뷰 "대시보드"와 "파일"(`files-view.ts`), 웹뷰 "셰이더"(`shader-panel.ts`), 접힌 채 시작하는 트리 뷰 "include 계층"(`includes-view.ts`, §4.12)이다. 맨 위의 트리 뷰 "대시보드"(`dashboard-view.ts`)는 펼친 채 시작하고, 대시보드(§4.11)와 그 그래프·심볼·설정 페이지, 새 셰이더를 여는 줄이 있다. VS Code는 펼친 뷰의 본문을 120픽셀 이상으로 잡는데, 다섯 줄이 그 높이를 채운다. 컨테이너의 제목 줄에 단추를 두는 메뉴(`viewContainer/title`)는 제안 단계의 API라서 공개하는 확장이 쓸 수 없다. 셰이더 뷰의 제목 줄에도 대시보드를 여는 단추가 있다. 셰이더 뷰의 HTML과 스타일, 페이지 스크립트는 `shader-panel-html.ts`에, 대시보드와 함께 쓰는 컨트롤은 `controls.ts`에, 문제 수와 "다른 문제" 줄은 `shader-status.ts`에 있다. 색은 모두 테마 변수다.
+활동 표시줄의 "Unity Shader"에 뷰가 넷 있다. 트리 뷰 "대시보드"와 "파일"(`files-view.ts`), 웹뷰 "셰이더"(`shader-panel.ts`), 접힌 채 시작하는 트리 뷰 "include 계층"(`includes-view.ts`, §4.12)이다. 맨 위의 트리 뷰 "대시보드"(`dashboard-view.ts`)는 펼친 채 시작하고, 대시보드(§4.11)와 그 그래프·심볼·설정 페이지, 새 셰이더를 여는 줄이 있다. VS Code는 펼친 뷰의 본문을 120픽셀 이상으로 잡는데, 다섯 줄이 그 높이를 채운다. 컨테이너의 제목 줄에 단추를 두는 메뉴(`viewContainer/title`)는 제안 단계의 API라서 공개하는 확장이 쓸 수 없다. 셰이더 뷰의 제목 줄에도 대시보드를 여는 단추가 있다. 셰이더 뷰의 HTML과 스타일, 페이지 스크립트는 `shader-panel-html.ts`에, 그중 렌더링 환경 탭의 HTML은 `environment-html.ts`에, 대시보드와 함께 쓰는 컨트롤은 `controls.ts`에, 문제 수와 "다른 문제" 줄은 `shader-status.ts`에 있다. 색은 모두 테마 변수다.
 
 - **셰이더 뷰의 자리**: 왼쪽(`unityShader.shader`)과 보조 사이드바(`unityShader.shaderSide`, 컨테이너 `unityShaderSide`)에 하나씩 있고 한쪽만 보인다. VS Code에는 뷰 하나를 저절로 옮기는 기능이 없어서 둘로 두었다.
   - 어디에 보일지는 코드가 아니라 매니페스트의 `when`이 정한다. 보조 사이드바에 보이는 탭(`activeAuxiliary`)이 우리 것이면 왼쪽을 숨긴다. 보조 사이드바를 닫거나 다른 탭으로 바꾸면 왼쪽으로 돌아온다. 보조 사이드바가 열린 것만으로 왼쪽을 숨기지 않는 까닭은, 그곳에 채팅을 띄운 사람에게 패널이 어디에도 없게 되기 때문이다.

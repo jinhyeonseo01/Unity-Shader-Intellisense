@@ -5,16 +5,22 @@
 import { settingChangesDefines, type UnitySettings } from "../unit/unity-pass-unit";
 import type { RenderingEnvironment } from "./rendering-environment";
 
-type Value = string | number | boolean;
-type FieldValues = Pick<RenderingEnvironment, "settings"> & { platform: string };
+/** What the fields set: the rendering environment, and in `engine` the Player settings, which change defines and not keywords. */
+export type EnvironmentValues = RenderingEnvironment & { engine: Required<UnitySettings> };
+/** Some of them, such as those a user changed. */
+export type SomeEnvironmentValues = { [Group in keyof EnvironmentValues]?: Partial<EnvironmentValues[Group]> };
+export type SettingValue = string | number | boolean;
+type KeyOf<Group extends keyof EnvironmentValues> = `${Group}.${keyof EnvironmentValues[Group] & string}`;
+type Seen = Pick<RenderingEnvironment, "settings"> & { platform: string };
+
 export type EnvironmentField = {
-  group: "settings" | "scene" | "engine";
-  key: string;
+  /** The group in `EnvironmentValues` and the name in it. */
+  key: KeyOf<"settings"> | KeyOf<"scene"> | KeyOf<"engine">;
   label: string | null;
   /** Value and label of each choice; a field without them is a switch. */
-  options?: ReadonlyArray<readonly [string, string]>;
+  options?: ReadonlyArray<readonly [string | number, string]>;
   /** False while another setting or the platform makes this one mean nothing. */
-  visible?: (values: FieldValues) => boolean;
+  visible?: (seen: Seen) => boolean;
   /**
    * The name before the value in the line that sums up a section, empty for a
    * value that says enough; null: the name the field has where it is shown.
@@ -27,14 +33,13 @@ export type EnvironmentScope = "platform" | "level" | "project" | "scene";
 /** `title`: Unity's name of the place, null where Unity has none. */
 export type EnvironmentSection = { id: string; scope: EnvironmentScope; title: string | null; fields: readonly EnvironmentField[] };
 
-const setting = (key: keyof RenderingEnvironment["settings"], label: string, more: Pick<EnvironmentField, "options" | "visible" | "brief"> = {}): EnvironmentField =>
-  ({ group: "settings", key, label, ...more });
-const player = (key: keyof UnitySettings, label: string, options: EnvironmentField["options"], brief?: string): EnvironmentField =>
-  ({ group: "engine", key, label, options, brief, visible: ({ platform }) => settingChangesDefines(platform, key) });
-const assumed = (key: keyof RenderingEnvironment["scene"], more: Pick<EnvironmentField, "options" | "visible" | "brief"> = {}): EnvironmentField =>
-  ({ group: "scene", key, label: null, ...more });
-const deferred = ({ settings }: FieldValues) => settings.renderingPath === "deferred" || settings.renderingPath === "deferred-plus";
-const hasDecal = ({ settings }: FieldValues) => settings.decal !== "none";
+type More = Pick<EnvironmentField, "options" | "visible" | "brief">;
+const setting = (name: keyof EnvironmentValues["settings"], label: string, more: More = {}): EnvironmentField => ({ key: `settings.${name}`, label, ...more });
+const player = (name: keyof UnitySettings, label: string, options: EnvironmentField["options"], brief?: string): EnvironmentField =>
+  ({ key: `engine.${name}`, label, options, brief, visible: ({ platform }) => settingChangesDefines(platform, name) });
+const assumed = (name: keyof EnvironmentValues["scene"], more: More = {}): EnvironmentField => ({ key: `scene.${name}`, label: null, ...more });
+const deferred = ({ settings }: Seen) => settings.renderingPath === "deferred" || settings.renderingPath === "deferred-plus";
+const hasDecal = ({ settings }: Seen) => settings.decal !== "none";
 
 export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
   { id: "platform", scope: "platform", title: null, fields: [setting("xrMobile", "XR: mobile (Quest, HoloLens)")] },
@@ -49,7 +54,7 @@ export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
       setting("mainLightShadows", "Main Light: Cast Shadows"),
       setting("additionalLights", "Additional Lights", { options: [["disabled", "Disabled"], ["per-vertex", "Per Vertex"], ["per-pixel", "Per Pixel"]], brief: "Additional Lights" }),
       setting("additionalLightShadows", "Additional Lights: Cast Shadows"),
-      setting("cascadeCount", "Cascade Count", { options: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]], visible: ({ settings }) => settings.mainLightShadows, brief: "Cascades" }),
+      setting("cascadeCount", "Cascade Count", { options: [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], visible: ({ settings }) => settings.mainLightShadows, brief: "Cascades" }),
       setting("softShadows", "Soft Shadows", { brief: "Soft Shadows" }),
       setting("softShadowQuality", "Soft Shadow Quality", { options: [["low", "Low"], ["medium", "Medium"], ["high", "High"]], visible: ({ settings }) => settings.softShadows }),
       setting("renderingLayers", "Use Rendering Layers"),
@@ -59,7 +64,7 @@ export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
       setting("reflectionProbeBoxProjection", "Reflection Probe Box Projection"),
       setting("reflectionProbeAtlas", "Reflection Probe Atlas"),
       setting("adaptiveProbeVolumes", "Light Probe System: Adaptive Probe Volumes"),
-      setting("probeVolumeShBands", "SH Bands", { options: [["1", "L1"], ["2", "L2"]], visible: ({ settings }) => settings.adaptiveProbeVolumes }),
+      setting("probeVolumeShBands", "SH Bands", { options: [[1, "L1"], [2, "L2"]], visible: ({ settings }) => settings.adaptiveProbeVolumes }),
       setting("shEvaluation", "SH Evaluation Mode", { options: [["auto", "Auto"], ["per-vertex", "Per Vertex"], ["mixed", "Mixed"], ["per-pixel", "Per Pixel"]] }),
     ],
   },
@@ -146,28 +151,44 @@ export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
   },
 ];
 
+export const ENVIRONMENT_FIELDS: readonly EnvironmentField[] = ENVIRONMENT_SECTIONS.flatMap(({ fields }) => fields);
+const BY_KEY: ReadonlyMap<string, EnvironmentField> = new Map(ENVIRONMENT_FIELDS.map((field) => [field.key, field]));
+
+/** The value a field has, by its key; undefined where the values lack it. */
+export function settingAt(values: SomeEnvironmentValues, key: string): SettingValue | undefined {
+  const [group, name] = key.split(".");
+  return (values as Record<string, Record<string, SettingValue> | undefined>)[group]?.[name];
+}
+
+/** The values with another one for a field, by its key. */
+export function withSetting<Values extends SomeEnvironmentValues>(values: Values, key: string, value: SettingValue): Values {
+  const [group, name] = key.split(".") as [keyof EnvironmentValues, string];
+  return { ...values, [group]: { ...values[group], [name]: value } };
+}
+
+/** The values a field can have. */
+export const fieldValues = ({ options }: EnvironmentField): SettingValue[] => options?.map(([value]) => value) ?? [true, false];
+export const optionLabel = ({ options }: EnvironmentField, value: SettingValue) => options?.find(([option]) => option === value)?.[1] ?? String(value);
+/** Whether a value turns its setting off. */
+export const isOff = (value: SettingValue) => value === false || value === "none" || value === "disabled";
+
+/** Whether there is a field with that key, and it can have the value. */
+export function environmentFieldAccepts(key: string, value: unknown): boolean {
+  const field = BY_KEY.get(key);
+  return field !== undefined && (fieldValues(field) as unknown[]).includes(value);
+}
+
+/** The fields of a section that mean something under these values. */
+export const visibleFields = ({ fields }: EnvironmentSection, seen: Seen) => fields.filter(({ visible }) => !visible || visible(seen));
+
 /** A part of the line that sums up a section. `label`: null for the name the field has where it is shown; `value`: null for a switch. */
 export type EnvironmentBrief = { key: string; label: string | null; value: string | null };
 
 /** What sums up a section while it is folded: its main settings, but for those that are off. */
-export function environmentBrief(fields: readonly EnvironmentField[], valueOf: (field: EnvironmentField) => Value | null | undefined): EnvironmentBrief[] {
+export function environmentBrief(fields: readonly EnvironmentField[], values: SomeEnvironmentValues): EnvironmentBrief[] {
   return fields.flatMap((field) => {
-    const { group, key, brief: label, options } = field;
-    const value = valueOf(field);
-    if (label === undefined || value === undefined || value === null || value === false || value === "none" || value === "disabled") return [];
-    return [{ key: `${group}.${key}`, label, value: options ? optionLabel(field, value) : null }];
+    const value = settingAt(values, field.key);
+    if (field.brief === undefined || value === undefined || isOff(value)) return [];
+    return [{ key: field.key, label: field.brief, value: field.options ? optionLabel(field, value) : null }];
   });
-}
-
-export const optionLabel = ({ options }: EnvironmentField, value: Value) => options?.find(([option]) => option === String(value))?.[1] ?? String(value);
-/** The values a field can have, as an environment has them. */
-export const fieldValues = ({ options }: EnvironmentField): Value[] =>
-  (options ? options.map(([value]) => (/^\d+$/.test(value) ? Number(value) : value)) : [true, false]);
-
-const FIELDS = new Map(ENVIRONMENT_SECTIONS.flatMap(({ fields }) => fields.map((field) => [`${field.group}.${field.key}`, field] as const)));
-
-/** Whether a setting can have the value. */
-export function environmentFieldAccepts(group: EnvironmentField["group"], key: string, value: unknown): boolean {
-  const field = FIELDS.get(`${group}.${key}`);
-  return field !== undefined && (fieldValues(field) as unknown[]).includes(value);
 }

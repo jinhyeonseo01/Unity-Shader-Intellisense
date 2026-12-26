@@ -15,8 +15,9 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "../src/profile/rendering-environment";
-import { ENVIRONMENT_SECTIONS, environmentBrief } from "../src/profile/environment-fields";
+import { ENVIRONMENT_FIELDS, ENVIRONMENT_SECTIONS, environmentBrief, fieldValues, withSetting } from "../src/profile/environment-fields";
 import { keywordReasons } from "../src/profile/environment-reasons";
+import { briefText, reasonsText } from "../src/profile/environment-text";
 import { passKindKeywordTokens, splitProfileKeywords } from "../src/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
@@ -99,13 +100,12 @@ test("XR mobile uses soft shadow tiers; WebGL drops APV", () => {
 
 test("the keywords the rules turn on are the ones listed as the environment's", () => {
   // Every pair of values, since one setting often counts only with another.
-  const changes = ENVIRONMENT_SECTIONS.flatMap(({ fields }) => fields).flatMap(({ group, key, options }) => (group === "engine" ? []
-    : (options?.map(([value]) => (/^\d+$/.test(value) ? Number(value) : value)) ?? [true, false]).map((value) => ({ group, key, value }))));
+  const changes = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")).flatMap((field) => fieldValues(field).map((value) => [field.key, value] as const));
   const found = new Set<string>();
   for (const first of changes) {
     for (const second of changes) {
-      const environment: RenderingEnvironment = { settings: { ...PC_TEMPLATE_SETTINGS }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS } };
-      for (const { group, key, value } of [first, second]) Object.assign(environment[group], { [key]: value });
+      const environment = [first, second].reduce<RenderingEnvironment>((values, [key, value]) => withSetting(values, key, value),
+        { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS });
       for (const pass of ["forward", "gbuffer", "depth-normals"] as const) {
         for (const name of resolveRenderingKeywords(environment, "d3d12", pass)) found.add(name);
       }
@@ -127,16 +127,27 @@ test("a keyword's reasons are the settings that have it on, or that alone would 
   // In a pass of another kind no setting turns it on, and two settings that each do are no single reason.
   assert.deepEqual(reasons({}, "gbuffer")(["_SCREEN_SPACE_OCCLUSION"], null), []);
   assert.deepEqual(reasons({ gpuResidentDrawer: true })(["_REFLECTION_PROBE_BLENDING"], "_REFLECTION_PROBE_BLENDING"), []);
-  assert.deepEqual(reasons({ shEvaluation: "auto" }, "forward", "vulkan-android")(["EVALUATE_SH_VERTEX"], "EVALUATE_SH_VERTEX"), [["platform"], ["settings.shEvaluation"]]);
+  assert.deepEqual(reasons({ shEvaluation: "auto" }, "forward", "vulkan-android")(["EVALUATE_SH_VERTEX"], "EVALUATE_SH_VERTEX"), [["platform", "vulkan-android"], ["settings.shEvaluation"]]);
+});
+
+test("the reasons read as a line of the main ones and one of all", () => {
+  const environment = { settings: { ...PC_TEMPLATE_SETTINGS, ssaoAfterOpaque: true }, scene: DEFAULT_SCENE_ASSUMPTIONS };
+  const of = keywordReasons(environment, "d3d12", "forward");
+  const text = (name: string, value: string | null) => reasonsText(of([name], value), { nameOf: (key) => key, off: "Off" });
+  const shadows = "Main Light: Per Pixel, Main Light: Cast Shadows";
+  assert.deepEqual(text("_MAIN_LIGHT_SHADOWS_CASCADE", "_MAIN_LIGHT_SHADOWS_CASCADE"), { short: `${shadows} +2`, full: `${shadows}, Cascade Count, scene.mainLightCastsShadows` });
+  assert.equal(text("_SCREEN_SPACE_OCCLUSION", null).full, "SSAO: After Opaque: Off");
+  assert.equal(text("_ADDITIONAL_LIGHTS", null).full, "Rendering Path: Forward / Deferred");
 });
 
 test("a folded section is summed up by its main settings that are on", () => {
   const brief = (id: string, settings: Partial<RenderingEnvironmentSettings> = {}) => {
-    const values = { settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: DEFAULT_SCENE_ASSUMPTIONS, engine: {} } as unknown as Record<string, Record<string, string | number | boolean>>;
-    return environmentBrief(ENVIRONMENT_SECTIONS.find((section) => section.id === id)!.fields, ({ group, key }) => values[group][key]).map(({ label, value }) => [label, value]);
+    const { fields } = ENVIRONMENT_SECTIONS.find((section) => section.id === id)!;
+    return briefText(environmentBrief(fields, { settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: DEFAULT_SCENE_ASSUMPTIONS }), { nameOf: (key) => key });
   };
-  assert.deepEqual(brief("urpAsset"), [["Additional Lights", "Per Pixel"], ["Cascades", "4"], ["Soft Shadows", null]]);
-  assert.deepEqual([brief("renderer"), brief("rendererFeatures", { ssao: false })], [[["", "Forward+"]], []]);
+  assert.equal(brief("urpAsset"), "Additional Lights Per Pixel, Cascades 4, Soft Shadows");
+  assert.deepEqual([brief("renderer"), brief("rendererFeatures", { ssao: false }), brief("lights")],
+    ["Forward+", "", "scene.mainLightCastsShadows, scene.additionalLightsVisible"]);
 });
 
 test("the versions of URP with rules are those whose C# the rules were read against", () => {

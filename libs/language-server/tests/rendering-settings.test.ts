@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { settingChangesDefines, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { ProjectAnalyses } from "../src/project/project-analyses";
-import { engineSettings } from "../src/project/editor-platform";
+import { engineSettings } from "../src/project/player-settings";
 import { environmentKeywords, environmentTokens, readProjectRendering, readQualityLevel } from "../src/project/rendering-settings";
 import { parseUnityYaml } from "../src/project/unity-yaml";
 import { fixtureTree, testProject, unityProject } from "./fixture-tree";

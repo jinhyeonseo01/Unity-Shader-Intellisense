@@ -1,9 +1,9 @@
 // The words the client has for the server's values, one place for all views.
 import * as path from "node:path";
 import { l10n } from "vscode";
-import type {
-  EnvironmentBrief, EnvironmentItem, KeywordSectionId, KeywordValue, MaterialContext, PassKeywordGroup, RenderingNotice, ShaderContext, UnityProject,
-  UrpPresetId,
+import {
+  reasonsText, type EnvironmentItem, type KeywordSectionId, type KeywordValue, type MaterialContext, type PassKeywordGroup, type RenderingNotice,
+  type ShaderContext, type UnityProject, type UrpPresetId,
 } from "@clerin/shader-language-server/protocol";
 import type { Elsewhere } from "./shader-context";
 
@@ -172,10 +172,6 @@ export function sceneLabel(key: string): string {
   }
 }
 
-/** The line that sums up the settings of a place, empty while all of the main ones are off. */
-export const briefText = (brief: EnvironmentBrief[]) =>
-  brief.map(({ key, label, value }) => [label ?? sceneLabel(key), value].filter(Boolean).join(" ")).join(", ");
-
 /**
  * What has a group of the rendering environment on, or would turn it on; null
  * where no single setting does. `short`: the main ones and how many there are more.
@@ -186,13 +182,7 @@ export function reasonText({ reasons, applied, owner }: PassKeywordGroup, contex
     return { short: text, full: text };
   }
   if (!reasons.length) return null;
-  const nameOf = ({ key, label, values }: PassKeywordGroup["reasons"][number]) => {
-    const name = label ?? sceneLabel(key);
-    if (key === "platform") return `${name}: ${context.platform.id}`;
-    return values.length === 0 || values[0] === true ? name : `${name}: ${values.map((value) => (value === false ? l10n.t("Off") : value)).join(" / ")}`;
-  };
   const sentence = (list: string) => (applied.value === null ? l10n.t("Off · turned on by {0}", list) : l10n.t("On · {0}", list));
-  const first = reasons.filter(({ main }) => main);
-  const more = reasons.length - first.length;
-  return { short: sentence(first.map(nameOf).join(", ") + (more ? ` +${more}` : "")), full: sentence(reasons.map(nameOf).join(", ")) };
+  const { short, full } = reasonsText(reasons, { nameOf: sceneLabel, off: l10n.t("Off") });
+  return { short: sentence(short), full: sentence(full) };
 }

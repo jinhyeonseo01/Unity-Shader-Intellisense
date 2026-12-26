@@ -128,6 +128,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 - 일부 프로파일에만 있는 행은 마지막 원소로 마스크를 단다(`index-client/chunk.ts` `encodeProfileMask`: `null` 모두, `"-1,7"` 이 비트만 빼고, `"+3"` 이 비트에만). 여러 키워드를 고르면 서로 독립이라고 보고 근사한다(`rowInProfile`, 키워드 하나면 정확). 화면에 칠하는 결과는 근사를 쓰지 않는다: 키워드를 고르면 워커가 그 조합으로 다시 분석한다.
 - 렌더링 환경(URP 에셋·렌더러·씬 가정 → 켜지는 키워드, `profile/rendering-environment.ts`. 화면이 아니라 규칙이라 분석 코어에 있다)과 머티리얼 키워드 프리셋은 결국 이 키워드 선택이 된다. 근거: `docs/reviews/urp-settings-keywords-2026-12-01.md`, `docs/reviews/unity-injected-defines-2026-12-01.md`.
   - 설정 하나는 네 곳에 있다: 규칙과 템플릿 값(`profile/rendering-environment.ts`), 화면에 보일 이름·값·정해지는 곳(`profile/environment-fields.ts`), 프로젝트 파일에서 읽기(서버 `rendering-settings.ts`), 확인할 C# 이름(서버 `urp-source.ts` `NAMES`). 빠뜨리면 타입 검사나 `rendering-environment.test.ts`가 실패한다.
+  - 설정은 어디서나 `settings.ssao` 같은 키 하나로 가리킨다. 키로 값을 읽고 바꾸는 것, 지금 뜻이 있는 항목, 받아 주는 값은 `environment-fields.ts`가, 요약과 이유의 문장은 `profile/environment-text.ts`가 정한다. 사이트와 서버, 확장은 그것을 쓰고, Unity에 이름이 없는 말만 각자 번역해 넘긴다.
   - 규칙이 켜는 키워드는 모두 `RENDERING_ENVIRONMENT_KEYWORDS`에 있고, 목록의 키워드는 모두 어떤 설정에서 켜진다(같은 시험). URP C#의 전역 키워드와는 `pnpm check:urp-keywords`가 비교한다.
   - 환경의 키워드는 Pass 종류(forward, gbuffer, depth-normals, other)마다 다를 수 있어 프로필의 키워드 목록에 토큰으로 싣는다: 모든 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`(`unit/unity-pass-unit.ts` `passKindKeywordTokens`, 나눌 때는 `splitProfileKeywords`). 사이트와 VS Code 확장(VSCODE_EXTENSION.md §2.4)이 같은 규칙을 쓴다.
 

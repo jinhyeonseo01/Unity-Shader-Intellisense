@@ -2,10 +2,11 @@
 // serialized files without Unity: the quality level the editor uses, that
 // level's URP Asset (else the Graphics settings' one), the asset's default
 // renderer with its renderer features, URP's graphics settings, and the
-// Player settings with the platform the editor draws with (editor-platform.ts). A field a file does not
-// have takes the value URP's C# gives it, as Unity does when it loads the
-// file. The rest of the environment stays the engine's default: the scene
-// (fog, mixed lighting) and XR are not project settings.
+// Player settings (player-settings.ts) with the platform the editor draws with
+// (editor-platform.ts). A field a file does not have takes the value URP's C#
+// gives it, as Unity does when it loads the file. The rest of the environment
+// stays the engine's default: the scene (fog, mixed lighting) and XR are not
+// project settings.
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -15,10 +16,11 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "@clerin/shader-engine/profile/rendering-environment";
-import { passKindKeywordTokens, platformToken, settingToken, UNITY_SETTING_DEFAULTS, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { passKindKeywordTokens, platformToken, settingTokens, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, RenderingNotice } from "../protocol";
-import { engineSettings, projectPlatform, readPlayer } from "./editor-platform";
+import { projectPlatform } from "./editor-platform";
 import { readText } from "./files";
+import { engineSettings, readPlayer } from "./player-settings";
 import type { UnityEnvironment } from "./unity-bridge";
 import { isMap, metaGuid, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
 
@@ -48,6 +50,8 @@ class Unreadable extends Error {
     this.notice = notice;
   }
 }
+
+type ReferencedAsset = { file: string; objects: UnityObject[] };
 
 class ProjectReader {
   readonly root: string;
@@ -84,7 +88,7 @@ class ProjectReader {
    * The objects of the asset a reference (`{fileID, guid, type}`) names; null
    * for no reference, and for an asset that is not there unless `required`.
    */
-  referenced(reference: YamlValue | undefined, from: string, required = true): { file: string; objects: UnityObject[] } | null {
+  referenced(reference: YamlValue | undefined, from: string, required = true): ReferencedAsset | null {
     const guid = isMap(reference) && typeof reference.guid === "string" && reference.fileID !== "0" ? reference.guid : null;
     if (!guid) return null;
     const file = this.assetPath(guid);
@@ -143,41 +147,70 @@ function readQualityLevels(reader: ProjectReader): { levels: YamlMap[]; current:
 
 const urpAsset = (objects: UnityObject[] | undefined) => objects?.find((object) => scriptOf(object) === SCRIPTS.asset)?.fields;
 
+/** The pipeline asset of a level; one without its own uses the Graphics settings' one. */
+function pipelineOf(reader: ProjectReader, graphics: YamlMap, level: YamlMap | undefined): ReferencedAsset | null {
+  const own = level?.customRenderPipeline;
+  return isMap(own) && own.fileID !== "0"
+    ? reader.referenced(own, "ProjectSettings/QualitySettings.asset")
+    : reader.referenced(graphics.m_CustomRenderPipeline, "ProjectSettings/GraphicsSettings.asset");
+}
+
+/** The default renderer of a URP Asset. `feature`: the fields of a renderer feature that is on, by its script. */
+function readRenderer(reader: ProjectReader, asset: YamlMap, pipelineFile: string) {
+  const renderers = Array.isArray(asset.m_RendererDataList) ? asset.m_RendererDataList : [];
+  const found = reader.referenced(renderers[int(asset.m_DefaultRendererIndex, 0)], pipelineFile);
+  const fields = found?.objects.find((object) => scriptOf(object) === SCRIPTS.renderer)?.fields ?? {};
+  // A renderer's features are objects of its own file, listed by file id.
+  const listed = new Set((Array.isArray(fields.m_RendererFeatures) ? fields.m_RendererFeatures : []).flatMap((item) =>
+    isMap(item) && typeof item.fileID === "string" ? [item.fileID] : []));
+  const feature = (script: string) => found?.objects.find((object) =>
+    listed.has(object.fileId) && scriptOf(object) === script && bool(object.fields.m_Active, true))?.fields;
+  return { file: found?.file ?? null, fields, feature };
+}
+
+/** URP's graphics settings, which its global settings asset has. `setting`: the fields of one, by its C# class. */
+function readGlobalSettings(reader: ProjectReader, graphics: YamlMap) {
+  const assets = graphics.m_RenderPipelineGlobalSettingsMap;
+  const reference = isMap(assets) ? assets["UnityEngine.Rendering.Universal.UniversalRenderPipeline"] : undefined;
+  // Unity makes new global settings when they are missing, with URP's defaults.
+  const found = reader.referenced(reference, "ProjectSettings/GraphicsSettings.asset", false);
+  const references = found?.objects[0]?.fields.references;
+  const listed = isMap(references) && Array.isArray(references.RefIds) ? references.RefIds.filter(isMap) : [];
+  const setting = (className: string) => {
+    const data = listed.find(({ type }) => isMap(type) && type.class === className)?.data;
+    return isMap(data) ? data : null;
+  };
+  return { file: found?.file ?? null, setting };
+}
+
+/**
+ * Whether a project from before the falloff was a graphics setting had it
+ * quadratic. It was a field of each URP Asset then, and Unity adds the setting
+ * as Quadratic when any URP Asset in Assets/ was
+ * (URPLightFalloffSettings.MigrateLightFalloffMode); this looks at the assets
+ * the quality levels use.
+ */
+function hadQuadraticFalloff(reader: ProjectReader, graphics: YamlMap, levels: YamlMap[]): boolean {
+  return [undefined, ...levels].some((level) => {
+    try {
+      const asset = urpAsset(pipelineOf(reader, graphics, level)?.objects);
+      return int(asset?.m_ObsoleteLightFalloffMode ?? asset?.m_LightFalloffMode, 0) === 1;
+    } catch (error) {
+      if (error instanceof Unreadable) return false;
+      throw error;
+    }
+  });
+}
+
 function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | null): QualityLevelEnvironment {
   const graphics = reader.objects("ProjectSettings/GraphicsSettings.asset")?.[0]?.fields ?? {};
-  // A level without its own pipeline asset uses the Graphics settings' one.
-  const pipelineOf = (level: YamlMap | undefined) => {
-    const own = level?.customRenderPipeline;
-    return isMap(own) && own.fileID !== "0"
-      ? reader.referenced(own, "ProjectSettings/QualitySettings.asset")
-      : reader.referenced(graphics.m_CustomRenderPipeline, "ProjectSettings/GraphicsSettings.asset");
-  };
   const quality = index === null ? undefined : levels[index];
-  const pipeline = pipelineOf(quality);
+  const pipeline = pipelineOf(reader, graphics, quality);
   const asset = urpAsset(pipeline?.objects);
   if (!pipeline || !asset) return { ...NO_ASSETS, pipelineAsset: pipeline?.file ?? null, environment: null };
 
-  const renderers = Array.isArray(asset.m_RendererDataList) ? asset.m_RendererDataList : [];
-  const rendererFile = reader.referenced(renderers[int(asset.m_DefaultRendererIndex, 0)], pipeline.file);
-  const rendererObject = rendererFile?.objects.find((object) => scriptOf(object) === SCRIPTS.renderer);
-  const renderer = rendererObject?.fields ?? {};
-  // A renderer's features are objects of its own file, listed by file id.
-  const listed = new Set((Array.isArray(renderer.m_RendererFeatures) ? renderer.m_RendererFeatures : []).flatMap((item) =>
-    isMap(item) && typeof item.fileID === "string" ? [item.fileID] : []));
-  const feature = (script: string) => rendererFile?.objects.find((object) =>
-    listed.has(object.fileId) && scriptOf(object) === script && bool(object.fields.m_Active, true))?.fields;
-
-  const globals = graphics.m_RenderPipelineGlobalSettingsMap;
-  const urpGlobals = isMap(globals) ? globals["UnityEngine.Rendering.Universal.UniversalRenderPipeline"] : undefined;
-  // Unity makes new global settings when they are missing, with URP's defaults.
-  const globalsFile = reader.referenced(urpGlobals, "ProjectSettings/GraphicsSettings.asset", false);
-  const global = globalsFile?.objects[0]?.fields;
-  const references = isMap(global?.references) && Array.isArray(global.references.RefIds) ? global.references.RefIds.filter(isMap) : [];
-  const graphicsSetting = (className: string) => {
-    const reference = references.find((item) => isMap(item.type) && item.type.class === className);
-    return reference && isMap(reference.data) ? reference.data : null;
-  };
-
+  const { file: renderer, fields: rendererFields, feature } = readRenderer(reader, asset, pipeline.file);
+  const { file: globalSettings, setting: graphicsSetting } = readGlobalSettings(reader, graphics);
   const ssao = feature(SCRIPTS.ssao);
   const reflection = feature(SCRIPTS.screenSpaceReflection);
   const decal = feature(SCRIPTS.decal);
@@ -185,27 +218,18 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
   const decalTechnique = (["automatic", "dbuffer", "screen-space"] as const)[int(decalSettings.technique, 0)] ?? "automatic";
   const dbuffer = isMap(decalSettings.dBufferSettings) ? decalSettings.dBufferSettings : {};
   const falloff = graphicsSetting("URPLightFalloffSettings");
-  // Before the graphics setting existed the falloff was a field of each URP
-  // Asset. Unity adds the setting as Quadratic when any URP Asset in Assets/
-  // was (URPLightFalloffSettings.MigrateLightFalloffMode); this looks at the
-  // assets the quality levels use.
-  const quadratic = falloff
-    ? int(falloff.m_LightFalloffMode, 0) === 1
-    : [undefined, ...levels].some((level) => {
-      try {
-        const old = urpAsset(pipelineOf(level)?.objects);
-        return int(old?.m_ObsoleteLightFalloffMode ?? old?.m_LightFalloffMode, 0) === 1;
-      } catch (error) {
-        if (error instanceof Unreadable) return false;
-        throw error;
-      }
-    });
+  const quadratic = falloff ? int(falloff.m_LightFalloffMode, 0) === 1 : hadQuadraticFalloff(reader, graphics, levels);
   const settings: RenderingEnvironmentSettings = {
-    renderingPath: (["forward", "deferred", "forward-plus", "deferred-plus"] as const)[int(renderer.m_RenderingMode, 0)] ?? "forward",
-    accurateGbufferNormals: bool(renderer.m_AccurateGbufferNormals, false),
+    // URP Asset
+    gpuResidentDrawer: int(asset.m_GPUResidentDrawerMode, 0) !== 0,
     msaa: int(asset.m_MSAA, 1) > 1,
     mainLightPerPixel: int(asset.m_MainLightRenderingMode, 1) === 1,
+    mainLightShadows: bool(asset.m_MainLightShadowsSupported, true),
     additionalLights: ({ 0: "disabled", 1: "per-pixel", 2: "per-vertex" } as const)[int(asset.m_AdditionalLightsRenderingMode, 1)] ?? "per-pixel",
+    additionalLightShadows: bool(asset.m_AdditionalLightShadowsSupported, false),
+    cascadeCount: Math.min(Math.max(int(asset.m_ShadowCascadeCount, 1), 1), 4) as 1 | 2 | 3 | 4,
+    softShadows: bool(asset.m_SoftShadowsSupported, false),
+    softShadowQuality: ({ 1: "low", 2: "medium", 3: "high" } as const)[int(asset.m_SoftShadowQuality, 2)] ?? "medium",
     renderingLayers: bool(asset.m_SupportsLightLayers, false),
     lightCookies: bool(asset.m_SupportsLightCookies, true),
     mixedLighting: bool(asset.m_MixedLightingSupported, true),
@@ -215,11 +239,10 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
     adaptiveProbeVolumes: int(asset.m_LightProbeSystem, 0) === 1,
     probeVolumeShBands: int(asset.m_ProbeVolumeSHBands, 1) === 2 ? 2 : 1,
     shEvaluation: (["auto", "per-vertex", "mixed", "per-pixel"] as const)[int(asset.m_ShEvalMode, 0)] ?? "auto",
-    mainLightShadows: bool(asset.m_MainLightShadowsSupported, true),
-    cascadeCount: Math.min(Math.max(int(asset.m_ShadowCascadeCount, 1), 1), 4) as 1 | 2 | 3 | 4,
-    additionalLightShadows: bool(asset.m_AdditionalLightShadowsSupported, false),
-    softShadows: bool(asset.m_SoftShadowsSupported, false),
-    softShadowQuality: ({ 1: "low", 2: "medium", 3: "high" } as const)[int(asset.m_SoftShadowQuality, 2)] ?? "medium",
+    // Renderer
+    renderingPath: (["forward", "deferred", "forward-plus", "deferred-plus"] as const)[int(rendererFields.m_RenderingMode, 0)] ?? "forward",
+    accurateGbufferNormals: bool(rendererFields.m_AccurateGbufferNormals, false),
+    // Renderer Features
     ssao: ssao !== undefined,
     ssaoAfterOpaque: isMap(ssao?.m_Settings) && bool(ssao.m_Settings.AfterOpaque, false),
     screenSpaceShadows: feature(SCRIPTS.screenSpaceShadows) !== undefined,
@@ -232,16 +255,18 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
       : (["albedo", "albedo-normal", "albedo-normal-maos"] as const)[int(dbuffer.surfaceData, 2)] ?? "albedo-normal-maos",
     decalLayers: bool(decalSettings.decalLayers, false),
     volumetricFog: feature(SCRIPTS.volumetricFog) !== undefined,
+    // Quality
     shadowmaskMode: int(quality?.shadowmaskMode, 1) === 0 ? "shadowmask" : "distance-shadowmask",
     billboardsFaceCameraPosition: bool(quality?.billboardsFaceCameraPosition, true),
-    gpuResidentDrawer: int(asset.m_GPUResidentDrawerMode, 0) !== 0,
-    lightmapBicubicSampling: bool(graphicsSetting("LightmapSamplingSettings")?.m_UseBicubicLightmapSampling, false),
-    reflectionProbeRotation: bool(graphicsSetting("URPReflectionProbeSettings")?.useReflectionProbeRotation, true),
+    // Graphics
     exposure: bool(graphicsSetting("URPExposureSettings")?.m_UseExposure, true),
     lightFalloff: quadratic ? "quadratic" : "inverse-squared",
+    lightmapBicubicSampling: bool(graphicsSetting("LightmapSamplingSettings")?.m_UseBicubicLightmapSampling, false),
+    reflectionProbeRotation: bool(graphicsSetting("URPReflectionProbeSettings")?.useReflectionProbeRotation, true),
+    // XR
     xrMobile: false,
   };
-  return { pipelineAsset: pipeline.file, renderer: rendererFile?.file ?? null, globalSettings: globalsFile?.file ?? null, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
+  return { pipelineAsset: pipeline.file, renderer, globalSettings, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
 }
 
 /**
@@ -256,8 +281,7 @@ export function readQualityLevel(root: string, level: number | null, unity: Unit
 
 /** The profile tokens of an environment on a platform: the platform, the Player settings, then the keywords it turns on. */
 export function environmentTokens(environment: RenderingEnvironment | null, platform: string, engine: Required<UnitySettings>): string[] {
-  const settings = (Object.keys(engine) as (keyof UnitySettings)[]).filter((name) => engine[name] !== UNITY_SETTING_DEFAULTS[name]);
-  return [platformToken(platform), ...settings.map((name) => settingToken(name, engine[name])), ...(environment ? environmentKeywords(environment, platform) : [])];
+  return [platformToken(platform), ...settingTokens(engine), ...(environment ? environmentKeywords(environment, platform) : [])];
 }
 
 /** The keywords an environment turns on on a platform, as profile tokens. */
@@ -296,23 +320,22 @@ export function readProjectRendering(
   const playerSettings = readPlayerSettings(reader);
   const platform = projectPlatform(choice.setting, choice.os, playerSettings, unity?.graphicsApi);
   const player = readPlayer(playerSettings);
-  const tokens = (environment: RenderingEnvironment | null) => environmentTokens(environment, platform.id, engineSettings(platform.id, player));
   let qualityLevels: string[] = [];
   let quality: number | null = null;
+  const as = (source: ProjectRendering["source"], { environment, ...assets }: QualityLevelEnvironment, notice: RenderingNotice | null): ProjectRendering => ({
+    qualityLevels, quality, ...assets, source, notice, platform, environment, player,
+    keywords: environmentTokens(environment, platform.id, engineSettings(platform.id, player)), files: reader.files,
+  });
   try {
     const { levels, current } = readQualityLevels(reader);
     qualityLevels = levels.map((level) => (typeof level.name === "string" ? level.name : ""));
     quality = current;
-    const { environment, ...assets } = readLevel(reader, levels, current);
-    return {
-      qualityLevels, quality, ...assets, source: environment ? "project" : "none", notice: null, platform, environment,
-      player, keywords: tokens(environment), files: reader.files,
-    };
+    const level = readLevel(reader, levels, current);
+    return as(level.environment ? "project" : "none", level, null);
   } catch (error) {
     if (!(error instanceof Unreadable)) throw error;
     const urp = packages?.some((unityPackage) => unityPackage.name === URP_PACKAGE) ?? false;
     const environment = urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null;
-    return { qualityLevels, quality, ...NO_ASSETS, source: urp ? "preset" : "none", notice: error.notice, platform, environment,
-      player, keywords: tokens(environment), files: reader.files };
+    return as(urp ? "preset" : "none", { ...NO_ASSETS, environment }, error.notice);
   }
 }

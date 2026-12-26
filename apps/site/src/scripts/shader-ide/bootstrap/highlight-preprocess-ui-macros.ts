@@ -1,6 +1,6 @@
 import { createRowBadge, createSelectorRow } from "./highlight-selector-row";
 import { keywordReasons } from "@clerin/shader-engine/profile/environment-reasons";
-import { keywordReasonText } from "./rendering-environment-controls";
+import { keywordReasonText } from "./rendering-environment-text";
 import {
   HIGHLIGHT_MACRO_PRESETS,
   HIGHLIGHT_MACRO_SECTION_ORDER,

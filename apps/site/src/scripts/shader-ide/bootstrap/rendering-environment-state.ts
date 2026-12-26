@@ -9,12 +9,12 @@ import {
   UNITY_SETTING_DEFAULTS,
   passKindKeywordTokens,
   platformToken,
-  settingToken,
+  settingTokens,
   type UnityPassKind,
   type UnitySettings,
 } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { resolveHighlightPresetMacros, type HighlightMacroPresetId } from "../highlight-macro-controls";
-import { environmentFieldAccepts, type EnvironmentField } from "@clerin/shader-engine/profile/environment-fields";
+import { environmentFieldAccepts, type EnvironmentValues } from "@clerin/shader-engine/profile/environment-fields";
 import {
   DEFAULT_SCENE_ASSUMPTIONS,
   MOBILE_TEMPLATE_SETTINGS,
@@ -72,11 +72,11 @@ export function createDefaultRenderingEnvironment(): RenderingEnvironmentState {
 
 // Stored values are merged field by field over the defaults; one the field
 // cannot have (older or edited storage) keeps the default.
-function mergeKnown<T extends Record<string, unknown>>(group: EnvironmentField["group"], defaults: T, stored: unknown): T {
+function mergeKnown<T extends Record<string, unknown>>(group: keyof EnvironmentValues, defaults: T, stored: unknown): T {
   const out: Record<string, unknown> = { ...defaults };
   if (!stored || typeof stored !== "object") return out as T;
   for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
-    if (environmentFieldAccepts(group, key, value)) out[key] = value;
+    if (environmentFieldAccepts(`${group}.${key}`, value)) out[key] = value;
   }
   return out as T;
 }
@@ -167,9 +167,7 @@ export function profileKeywordTokens(enabled: Iterable<string>, environment: Ren
   const out = new Set([...enabled].filter((name) => !RENDERING_ENVIRONMENT_KEYWORDS.has(name)));
   for (const token of passKindKeywordTokens((kind) => environmentKeywords(environment, kind))) out.add(token);
   if (environment.platform !== DEFAULT_UNITY_PLATFORM) out.add(platformToken(environment.platform));
-  for (const [name, value] of Object.entries(environment.engine) as Array<[keyof UnitySettings, string]>) {
-    if (value !== UNITY_SETTING_DEFAULTS[name]) out.add(settingToken(name, value));
-  }
+  for (const token of settingTokens(environment.engine)) out.add(token);
   return [...out].sort();
 }
 

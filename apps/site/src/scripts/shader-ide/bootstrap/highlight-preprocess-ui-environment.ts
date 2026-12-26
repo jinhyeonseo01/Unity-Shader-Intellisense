@@ -4,23 +4,30 @@
 // in the editor too); the scene assumptions and the frame are this tool's own
 // words, so they are translated.
 // Rules: rendering-environment.ts; evidence: docs/reviews/urp-settings-keywords-2026-12-01.md.
-import { environmentBrief, type EnvironmentScope } from "@clerin/shader-engine/profile/environment-fields";
+import {
+  ENVIRONMENT_SECTIONS,
+  environmentBrief,
+  fieldValues,
+  isOff,
+  optionLabel,
+  settingAt,
+  visibleFields,
+  withSetting,
+  type EnvironmentField,
+  type EnvironmentScope,
+  type SettingValue,
+} from "@clerin/shader-engine/profile/environment-fields";
+import { briefText } from "@clerin/shader-engine/profile/environment-text";
 import { UNITY_PLATFORM_IDS, unityPlatformSource } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
 import { createHighlightSettingsSwitch } from "./highlight-preprocess-ui-macros";
 import { createSelectorRow } from "./highlight-selector-row";
 import {
-  SECTIONS,
-  valuesOf,
-  withValue,
-  type Control,
-  type Section,
-} from "./rendering-environment-controls";
-import {
   RENDERING_QUALITY_PRESETS,
   detectRenderingQualityPresetId,
   environmentKeywords,
 } from "./rendering-environment-state";
+import { settingName } from "./rendering-environment-text";
 import type { RuntimeState } from "./runtime-state-types";
 import type { TextFn } from "./controller-types";
 
@@ -47,24 +54,23 @@ function createSwitchRow(state: RuntimeState, text: TextFn, label: string, on: b
   return rowEl;
 }
 
-function createControlRow(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks, control: Control): HTMLElement {
+function createFieldRow(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks, field: EnvironmentField): HTMLElement {
   const env = state.renderingEnvironment;
-  const label = control.labelKey ? text(state, control.label as never) : control.label;
-  const current = valuesOf(env, control.group)[control.key];
-  const commit = (value: string | number | boolean) => callbacks.onChangeRenderingEnvironment(withValue(env, control.group, control.key, value));
-  if (!control.options) return createSwitchRow(state, text, label, Boolean(current), () => commit(!current));
-  const selected = String(current);
-  const selectedLabel = control.options.find(([value]) => value === selected)?.[1] ?? selected;
+  const label = field.label ?? settingName(state, text, field.key);
+  const current = settingAt(env, field.key)!;
+  const commit = (value: SettingValue) => callbacks.onChangeRenderingEnvironment(withSetting(env, field.key, value));
+  if (!field.options) return createSwitchRow(state, text, label, Boolean(current), () => commit(!current));
+  const selectedLabel = optionLabel(field, current);
   return createSelectorRow({
-    key: `env:${control.group}:${control.key}`,
+    key: `env:${field.key}`,
     title: label,
     chip: selectedLabel,
-    on: selected !== "none" && selected !== "disabled",
-    options: control.options.map(([value, optionLabel]) => ({ value, label: optionLabel, muted: value === "none" })),
-    selected,
+    on: !isOff(current),
+    options: field.options.map(([value, valueLabel]) => ({ value: String(value), label: valueLabel, muted: value === "none" })),
+    selected: String(current),
     busy: state.highlightAnalysisBusy,
     ariaLabel: `${label}: ${selectedLabel}`,
-    onSelect: (value) => commit(typeof current === "number" ? Number(value) : value),
+    onSelect: (picked) => commit(fieldValues(field).find((value) => String(value) === picked)!),
   });
 }
 
@@ -100,24 +106,22 @@ const SCOPES: readonly Exclude<EnvironmentScope, "platform">[] = ["level", "proj
 function renderPlaces(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks, hostEl: HTMLElement): void {
   const env = state.renderingEnvironment;
   const find = state.environmentSearchQuery.trim().toLowerCase();
-  const labelOf = (control: Control) => (control.labelKey ? text(state, control.label as never) : control.label);
-  const shownIn = (section: Section) => section.controls.filter((control) => !control.visible || control.visible(env));
-  const briefOf = (section: Section) => {
-    const parts = environmentBrief(shownIn(section), ({ group, key }) => valuesOf(env, group)[key]);
-    const nameOf = (key: string) => text(state, `layout.highlightSettings.environment.${key}` as never);
-    return parts.map(({ key, label, value }) => [label ?? nameOf(key), value].filter(Boolean).join(" ")).join(", ") || text(state, "layout.highlightSettings.environment.brief.none");
-  };
+  const nameOf = (key: string) => settingName(state, text, key);
   hostEl.replaceChildren();
   for (const scope of SCOPES) {
     const { groupEl, bodyEl } = createGroup(`scope:${scope}`, text(state, `layout.highlightSettings.environment.scope.${scope}`), { open: true, sought: find !== "" });
-    for (const section of SECTIONS.filter((candidate) => candidate.scope === scope)) {
-      const controls = shownIn(section).filter((control) => labelOf(control).toLowerCase().includes(find));
-      if (controls.length === 0) continue;
-      const place = createGroup(section.id, section.titleKey ? text(state, section.title as never) : section.title, { brief: briefOf(section), sought: find !== "" });
+    for (const section of ENVIRONMENT_SECTIONS.filter((candidate) => candidate.scope === scope)) {
+      const visible = visibleFields(section, env);
+      const found = visible.filter(({ key, label }) => (label ?? nameOf(key)).toLowerCase().includes(find));
+      if (found.length === 0) continue;
+      const place = createGroup(section.id, section.title ?? nameOf(`section.${section.id}`), {
+        brief: briefText(environmentBrief(visible, env), { nameOf }) || text(state, "layout.highlightSettings.environment.brief.none"),
+        sought: find !== "",
+      });
       place.groupEl.classList.add("shader-ide-rendering-environment-place");
       const listEl = document.createElement("div");
       listEl.className = "shader-ide-highlight-settings-macro-list";
-      listEl.append(...controls.map((control) => createControlRow(state, text, callbacks, control)));
+      listEl.append(...found.map((field) => createFieldRow(state, text, callbacks, field)));
       place.bodyEl.appendChild(listEl);
       bodyEl.appendChild(place.groupEl);
     }
@@ -209,8 +213,8 @@ export function renderRenderingEnvironmentControls(
       if (preset) void callbacks.onChangeRenderingEnvironment({ ...env, settings: { ...preset } });
     },
   }));
-  for (const control of SECTIONS.filter(({ scope }) => scope === "platform").flatMap(({ controls }) => controls)) {
-    topEl.appendChild(createControlRow(state, text, callbacks, control));
+  for (const field of ENVIRONMENT_SECTIONS.filter(({ scope }) => scope === "platform").flatMap(({ fields }) => fields)) {
+    topEl.appendChild(createFieldRow(state, text, callbacks, field));
   }
   hostEl.appendChild(topEl);
 

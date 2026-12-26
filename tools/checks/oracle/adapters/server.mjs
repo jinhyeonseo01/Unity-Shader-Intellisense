@@ -10,8 +10,6 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { CASES, SETTING_VARIATIONS } from "../../../oracle/environment-cases.mjs";
 
-const engineOf = new Map(SETTING_VARIATIONS);
-
 /** The lines that reach the compiler and are not drawn as skipped. */
 async function compiledLines({ service, profile }, view, fileId) {
   // The unit is not part of the service's interface; its lines are what a view cannot tell.
@@ -78,7 +76,7 @@ export async function createAdapter({ repoRoot, readSource }) {
             platform,
             settings: { ...RENDERING_QUALITY_PRESETS[spec.environment], ...spec.settings },
             scene: { ...createDefaultRenderingEnvironment().scene, ...spec.scene },
-            ...(variation === "default" ? {} : { engine: engineOf.get(variation) }),
+            engine: SETTING_VARIATIONS[variation],
           },
         });
       }

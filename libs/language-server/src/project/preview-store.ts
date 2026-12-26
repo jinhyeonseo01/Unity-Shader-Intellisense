@@ -2,7 +2,7 @@
 // outside the analyses, which are rebuilt when a project changes, and apart
 // from the indexes, which never read it. Every change makes new objects, so a
 // reader that kept one sees the state it started with.
-import { environmentFieldAccepts } from "@clerin/shader-engine/profile/environment-fields";
+import { environmentFieldAccepts, withSetting, type SettingValue } from "@clerin/shader-engine/profile/environment-fields";
 import { withoutSelection, withSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import { URP_PRESET_IDS } from "@clerin/shader-engine/profile/urp-presets";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
@@ -61,7 +61,7 @@ function environmentOf(value: unknown): EnvironmentChange {
   if (!isRecord(value)) return {};
   const fields = (group: "settings" | "scene" | "engine") => {
     const given = value[group];
-    const known = isRecord(given) ? Object.entries(given).filter(([key, field]) => environmentFieldAccepts(group, key, field)) : [];
+    const known = isRecord(given) ? Object.entries(given).filter(([key, field]) => environmentFieldAccepts(`${group}.${key}`, field)) : [];
     return known.length ? { [group]: Object.fromEntries(known) } : {};
   };
   return {
@@ -81,21 +81,16 @@ function hostOf(value: unknown): HostPass | null {
 }
 
 /** The items of an environment change, by `EnvironmentItem.key`. */
-export function environmentItems(change: EnvironmentChange | undefined): Map<string, string | number | boolean> {
-  const { platform, quality, settings, scene, engine } = change ?? {};
-  return new Map<string, string | number | boolean>([
+export function environmentItems({ platform, quality, ...groups }: EnvironmentChange = {}): Map<string, SettingValue> {
+  return new Map<string, SettingValue>([
     ...(platform === undefined ? [] : [["platform", platform] as const]),
     ...(quality === undefined ? [] : [["quality", quality] as const]),
-    ...Object.entries(settings ?? {}).map(([key, value]) => [`settings.${key}`, value] as const),
-    ...Object.entries(scene ?? {}).map(([key, value]) => [`scene.${key}`, value] as const),
-    ...Object.entries(engine ?? {}).map(([key, value]) => [`engine.${key}`, value] as const),
+    ...Object.entries(groups).flatMap(([group, values]) => Object.entries(values ?? {}).map(([name, value]) => [`${group}.${name}`, value] as const)),
   ]);
 }
 
-function fromItems(items: ReadonlyMap<string, unknown>): EnvironmentChange {
-  const group = (name: string) => Object.fromEntries([...items].filter(([key]) => key.startsWith(`${name}.`)).map(([key, value]) => [key.slice(name.length + 1), value]));
-  return environmentOf({ platform: items.get("platform"), quality: items.get("quality"), settings: group("settings"), scene: group("scene"), engine: group("engine") });
-}
+const fromItems = (items: ReadonlyMap<string, SettingValue>): EnvironmentChange => environmentOf([...items].reduce<EnvironmentChange>(
+  (change, [key, value]) => (key.includes(".") ? withSetting(change, key, value) : { ...change, [key]: value }), {}));
 
 /** A shader's preview without the parts that say nothing; undefined when none is left. */
 function tidyShader({ material, follow, keywords }: ShaderPreview): ShaderPreview | undefined {

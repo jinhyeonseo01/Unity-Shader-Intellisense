@@ -1,12 +1,12 @@
 // What a project's shaders are analyzed under: its rendering environment with
 // the previewed values, then the shader's material, then its previewed
 // keywords (`KeywordLayers`). A shader's headers take the shader's profile.
+import { settingAt, type EnvironmentValues, type SettingValue } from "@clerin/shader-engine/profile/environment-fields";
 import { layeredKeywords, type KeywordLayers } from "@clerin/shader-engine/profile/keyword-layers";
 import type { RenderingEnvironment } from "@clerin/shader-engine/profile/rendering-environment";
-import type { UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { EnvironmentChange, EnvironmentItem, ProjectPlatform, ProjectRendering, UnityConnection, UnityProject } from "../protocol";
-import { engineSettings } from "./editor-platform";
+import { engineSettings } from "./player-settings";
 import { environmentItems, type PreviewStore } from "./preview-store";
 import { projectKeywords } from "./project-keywords";
 import { environmentTokens, readProjectRendering, readQualityLevel, type QualityLevelEnvironment } from "./rendering-settings";
@@ -17,7 +17,7 @@ import type { UnityBridge } from "./unity-bridge";
 type AppliedEnvironment = QualityLevelEnvironment & {
   platform: ProjectPlatform;
   quality: string | null;
-  engine: Required<UnitySettings>;
+  engine: EnvironmentValues["engine"];
   items: EnvironmentItem[];
   tokens: string[];
 };
@@ -70,10 +70,10 @@ export class ShaderProfiles {
   }
 
   /** The value of a setting in the files, where the editor has another that is not saved; else undefined. By `EnvironmentItem.key`. */
-  savedValue(key: string): string | number | boolean | undefined {
+  savedValue(key: string): SettingValue | undefined {
     const { rendering, saved } = this.now();
-    const [now, before] = [environmentValue(rendering.environment, key), environmentValue(saved, key)];
-    return now === null || before === null || now === before ? undefined : before;
+    const [now, before] = [rendering.environment, saved].map((environment) => environment ? settingAt(environment, key) : undefined);
+    return now === undefined || now === before ? undefined : before;
   }
 
   /** Unity's editor told again of itself. Returns whether its settings are others than before. */
@@ -170,7 +170,7 @@ export class ShaderProfiles {
     const baseValue = (key: string) => {
       if (key === "platform") return rendering.platform.id;
       if (key === "quality") return editorLevel;
-      return environmentValue({ ...base.environment, engine: player }, key);
+      return settingAt({ ...base.environment, engine: player }, key) ?? null;
     };
     const items = [...environmentItems(change)].flatMap(([key, applied]): EnvironmentItem[] => {
       // Without URP there are no settings to change, and a level that is gone changes nothing.
@@ -200,10 +200,4 @@ export class ShaderProfiles {
     }
     return this.levels.get(index) ?? null;
   }
-}
-
-/** `key`: a group's name and a value's, such as `settings.ssao`. */
-function environmentValue(environment: Partial<RenderingEnvironment & Pick<AppliedEnvironment, "engine">> | null, key: string): string | number | boolean | null {
-  const [group, name] = key.split(".") as ["settings" | "scene" | "engine", string];
-  return (environment?.[group] as Record<string, string | number | boolean> | undefined)?.[name] ?? null;
 }

@@ -145,7 +145,9 @@ const SETTING_VALUES: Readonly<Record<keyof UnitySettings, readonly string[]>> =
   shaderPrecision: ["platformDefault", "unified"],
 };
 export const platformToken = (id: UnityPlatformId) => `@platform:${id}`;
-export const settingToken = (name: keyof UnitySettings, value: string) => `@setting:${name}=${value}`;
+/** The settings that are not the engine's own, as tokens. */
+export const settingTokens = (settings: Required<UnitySettings>): string[] => (Object.keys(settings) as (keyof UnitySettings)[])
+  .filter((name) => settings[name] !== UNITY_SETTING_DEFAULTS[name]).map((name) => `@setting:${name}=${settings[name]}`);
 export const passKeywordToken = (keyword: string, kind: UnityPassKind) => `${keyword}@${kind}`;
 export const UNITY_PASS_KINDS: readonly UnityPassKind[] = ["forward", "gbuffer", "depth-normals", "other"];
 

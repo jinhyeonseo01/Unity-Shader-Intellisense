@@ -5,12 +5,13 @@ import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profi
 import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
-import type { EnvironmentBrief, EnvironmentScope } from "@clerin/shader-engine/profile/environment-fields";
+import type { EnvironmentBrief, EnvironmentScope, SettingValue, SomeEnvironmentValues } from "@clerin/shader-engine/profile/environment-fields";
 import type { KeywordReason } from "@clerin/shader-engine/profile/environment-reasons";
-import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
+import type { RenderingEnvironment } from "@clerin/shader-engine/profile/rendering-environment";
 import type { UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { SHADER_TEMPLATES, type ShaderTemplateId } from "@clerin/shader-engine/shaderlab/shader-template-list";
-export type { EnvironmentBrief } from "@clerin/shader-engine/profile/environment-fields";
+export type { EnvironmentBrief, SettingValue } from "@clerin/shader-engine/profile/environment-fields";
+export { briefText, reasonsText } from "@clerin/shader-engine/profile/environment-text";
 export type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
 export type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
@@ -418,19 +419,16 @@ export type MaterialContext = {
 export type MaterialOrigin = { kind: "drawers"; customEditor: string | null } | { kind: "urp"; version: string; exact: boolean };
 
 /** Values to preview over a project's environment; an absent one follows the project. */
-export type EnvironmentChange = {
+export type EnvironmentChange = SomeEnvironmentValues & {
   platform?: string;
   /** A quality level, by name. */
   quality?: string;
-  settings?: Partial<RenderingEnvironmentSettings>;
-  scene?: Partial<SceneAssumptions>;
-  engine?: UnitySettings;
 };
 /** `key`: `platform`, `quality`, `settings.<name>`, `scene.<name>` or `engine.<name>`. */
 export type EnvironmentItem = {
   key: string;
-  base: string | number | boolean | null;
-  applied: string | number | boolean | null;
+  base: SettingValue | null;
+  applied: SettingValue | null;
 };
 
 /**
@@ -537,7 +535,7 @@ export type QualitySummary = { renderingPath: string; shadowCascades: number; so
  * own. `saved`: the one in the project's files, where Unity has another that
  * is not saved.
  */
-export type EnvironmentValue = EnvironmentItem & { previewed: boolean; saved?: string | number | boolean };
+export type EnvironmentValue = EnvironmentItem & { previewed: boolean; saved?: SettingValue };
 /**
  * The settings of one place in Unity. Titles and labels are Unity's. Those of
  * the scene assumptions, which Unity has no name for, are null: the client

@@ -6,9 +6,10 @@
 import path from "node:path";
 import { DEFAULT_SCENE_ASSUMPTIONS, MOBILE_TEMPLATE_SETTINGS, PC_TEMPLATE_SETTINGS, type RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
 import type { ProjectRendering, UnityProject } from "../protocol";
-import { engineSettings, projectPlatform, readPlayer } from "./editor-platform";
+import { projectPlatform } from "./editor-platform";
 import { isRecord, readJson } from "./files";
 import { pathKey } from "./path-key";
+import { engineSettings, readPlayer } from "./player-settings";
 import { environmentTokens, NO_ASSETS, type QualityLevelEnvironment } from "./rendering-settings";
 import { installedEditors, type Host } from "./unity-editor";
 import { readBuiltInPackages } from "./unity-packages";

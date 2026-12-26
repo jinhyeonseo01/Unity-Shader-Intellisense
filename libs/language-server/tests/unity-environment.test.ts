@@ -113,9 +113,9 @@ test("a setting whose name the project's URP does not have is marked", async (t)
   const { project } = live(t);
   const folder = fixtureTree(t, { "Runtime/Data/Asset.cs": "bool m_SoftShadowsSupported; int m_ShadowCascadeCountNew;", "Runtime/Keywords.cs": '"_SHADOWS_SOFT" "_MAIN_LIGHT_SHADOWS_CASCADE"' });
   const unknown = await unknownSettings({ ...project, packages: [urp("17.8.0", folder)] });
-  assert.deepEqual([unknown.has("softShadows"), unknown.has("cascadeCount")], [false, true]);
+  assert.deepEqual([unknown.has("settings.softShadows"), unknown.has("settings.cascadeCount")], [false, true]);
   // Unity's own copy of a measured version is not read.
   assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder)] })).size, 0);
-  assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder, false)] })).has("cascadeCount"), true);
+  assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder, false)] })).has("settings.cascadeCount"), true);
   assert.equal((await unknownSettings({ ...project, packages: [urp("17.8.0", path.join(folder, "gone"))] })).size, 0);
 });
