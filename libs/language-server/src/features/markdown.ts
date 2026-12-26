@@ -13,6 +13,16 @@ export const shaderLabBlock = (text: string): string => ["```shaderlab", text, "
 /** A comment above a declaration as plain text: markdown characters escaped, its line breaks kept. */
 export const commentMarkdown = (text: string): string => text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&").replace(/\n/g, "  \n");
 
+/**
+ * What is said about a name: its reviewed description, then the comment above
+ * its declaration as a quote, so that the two are told apart. The description
+ * is a sentence or two on what the name is; a comment can be long or only a side note.
+ */
+export function aboutMarkdown(description: string | null | undefined, comment: string | null | undefined): string[] {
+  if (!description) return comment ? [commentMarkdown(comment)] : [];
+  return [commentMarkdown(description), ...(comment ? ["> " + commentMarkdown(comment).replace(/\n/g, "\n> ")] : [])];
+}
+
 /** The link to all the definitions of a name in the client's explorer of symbols; none for a client without one. */
 export const symbolDetails = (title: string | undefined, projectRoot: string, name: string, kind: string): string[] =>
   title ? [`[${title}](command:unityShader.showSymbol?${encodeURIComponent(JSON.stringify([{ projectRoot, name, kind }]))})`] : [];

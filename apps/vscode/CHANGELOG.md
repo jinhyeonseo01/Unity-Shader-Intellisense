@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Hover and the symbol explorer show the description of a Unity symbol also where Unity's source has a comment above it, with the comment below. Before, only the comment was shown, for about a third of the described symbols.
+
 ## 1.1.2
 
 - Rename (F2) works on local variables and parameters in packages inside the project's `Packages/` folder, not only under `Assets/`.

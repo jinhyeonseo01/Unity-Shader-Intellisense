@@ -6,7 +6,7 @@
 import { MarkupKind, type Hover, type Location, type Position } from "vscode-languageserver/node";
 import type { IndexedDefinition } from "../indexing/symbol-search";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
-import { codeBlock, commentMarkdown, declaredAt, symbolDetails } from "./markdown";
+import { aboutMarkdown, codeBlock, commentMarkdown, declaredAt, symbolDetails } from "./markdown";
 import { enginePosition, lspLocations } from "./positions";
 
 /** More would push what else the hover says out of sight. */
@@ -39,9 +39,9 @@ export async function candidateHover(analyses: ProjectAnalyses, context: Documen
   if (!found) return null;
   const titles = new Map<string, IndexedDefinition[]>();
   for (const definition of found.definitions) titles.set(definition.title, [...titles.get(definition.title) ?? [], definition]);
-  const shown = [...titles].slice(0, MAX_HOVER_DECLARATIONS).map(([title, [{ kind, fileId, line, about }, ...others]]) => [
+  const shown = [...titles].slice(0, MAX_HOVER_DECLARATIONS).map(([title, [{ kind, fileId, line, about, comment }, ...others]]) => [
     codeBlock([title]),
-    ...(about && titles.size === 1 ? [commentMarkdown(about)] : []),
+    ...(titles.size === 1 ? aboutMarkdown(about, comment) : []),
     [kind, declaredAt(context, fileId, line), ...(others.length ? [`+${others.length}`] : [])].join(" · "),
   ].join("\n\n"));
   const more = titles.size - shown.length;

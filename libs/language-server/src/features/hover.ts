@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { reviewedDescription, translatedBuiltin } from "../indexing/symbol-description";
 import type { DocumentContext } from "../project/project-analyses";
-import { codeBlock, commentMarkdown, declaredAt, shaderLabBlock, symbolDetails } from "./markdown";
+import { aboutMarkdown, codeBlock, declaredAt, shaderLabBlock, symbolDetails } from "./markdown";
 import { enginePosition, fileUri } from "./positions";
 
 /** More would push what else the hover says out of sight. */
@@ -22,8 +22,8 @@ export async function hover(context: DocumentContext, position: Position, { skip
   const parts = [SHADERLAB_KINDS.has(answer.kind) ? shaderLabBlock(answer.title) : codeBlock([answer.title])];
   if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLabBlock(answer.linked));
   if (answer.activation && !skippedShown) parts.unshift("`#if` " + answer.activation.map((each) => `\`${each}\``).join(" "));
-  const text = (answer.describedAs && translatedBuiltin(answer.describedAs)) ?? answer.doc ?? (answer.name ? reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text : null);
-  if (text) parts.push(commentMarkdown(text));
+  if (answer.describedAs) parts.push(...aboutMarkdown(translatedBuiltin(answer.describedAs) ?? answer.doc, null));
+  else parts.push(...aboutMarkdown(answer.name && reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text, answer.doc));
   if (answer.page) parts.push(`[Microsoft HLSL](<${answer.page}>)`);
   if (answer.manualPage) {
     const { editorPath, editorVersion } = context.project;

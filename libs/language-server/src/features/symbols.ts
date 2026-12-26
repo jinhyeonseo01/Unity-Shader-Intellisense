@@ -7,8 +7,8 @@ import type { ProjectFiles } from "../project/project-files";
 import type { DocumentPlace, IncludeProgram, SymbolDefinition, SymbolDetail, SymbolParams, SymbolSearch, SymbolSearchParams } from "../protocol";
 import { fileUri } from "./positions";
 
-const definition = (files: ProjectFiles, { fileId, line, col, length, kind, title, about, code }: IndexedDefinition): SymbolDefinition =>
-  ({ kind, file: fileId, uri: fileUri(files, fileId), line: line - 1, character: col - 1, length, title, about, code });
+const definition = (files: ProjectFiles, { fileId, line, col, length, kind, title, about, comment, code }: IndexedDefinition): SymbolDefinition =>
+  ({ kind, file: fileId, uri: fileUri(files, fileId), line: line - 1, character: col - 1, length, title, about, comment, code });
 
 export async function symbolSearch(analyses: ProjectAnalyses, { projectRoot, ...search }: SymbolSearchParams, signal: AbortSignal): Promise<SymbolSearch | null> {
   const scope = analyses.indexScope(projectRoot, true);
