@@ -7,18 +7,27 @@ import path from "node:path";
 import { getHeapStatistics } from "node:v8";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  BulkRegistration,
   createConnection,
   DidChangeConfigurationNotification,
   DidChangeWatchedFilesNotification,
+  DocumentFormattingRequest,
+  DocumentRangeFormattingRequest,
   FileChangeType,
   ProposedFeatures,
   CodeActionKind,
+  MessageType,
+  ShowMessageNotification,
+  type BulkUnregistration,
   type FileEvent,
   TextDocuments,
   TextDocumentSyncKind,
   type CancellationToken,
   type CallHierarchyItem,
   type ClientCapabilities,
+  type Hover,
+  type HoverParams,
+  type Position,
   type TextDocumentIdentifier,
   type WorkspaceFolder,
 } from "vscode-languageserver/node";
@@ -29,6 +38,8 @@ import {
   CHECK_VARIANTS_NOTIFICATION,
   CLEAR_ANALYSES_REQUEST,
   CLOSED_PROJECT_REQUEST,
+  COMPARE_PREPROCESSED_REQUEST,
+  COMPILE_VARIANT_REQUEST,
   CONTEXT_REQUEST,
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
@@ -36,6 +47,8 @@ import {
   ENVIRONMENT_REQUEST,
   FILE_VIEW_CAPABILITY,
   FILE_VIEW_NOTIFICATION,
+  GRAPH_SHADER_NOTIFICATION,
+  GRAPH_SHADER_REQUEST,
   HOST_CHOICES_REQUEST,
   INCLUDE_GRAPH_REQUEST,
   INCLUDE_TRACE_REQUEST,
@@ -50,6 +63,7 @@ import {
   REBUILD_INDEX_REQUEST,
   RESOURCE_USAGE_REQUEST,
   SEARCH_SCOPE_NOTIFICATION,
+  SELECT_IN_UNITY_REQUEST,
   SERVER_STATUS_REQUEST,
   SET_PREVIEW_REQUEST,
   SHADER_FILES_NOTIFICATION,
@@ -66,6 +80,7 @@ import {
   VARIANT_REPORT_REQUEST,
   type ClosedProject,
   type ClosedProjectParams,
+  type CompileVariantParams,
   type ContextParams,
   type DebugDumpParams,
   type DocumentAnalysis,
@@ -73,6 +88,7 @@ import {
   type EnteredParams,
   type EnvironmentForm,
   type EnvironmentParams,
+  type GraphShaderParams,
   type HostChoices,
   type HostChoicesParams,
   type IncludeGraph,
@@ -81,6 +97,7 @@ import {
   type IncludeTraceParams,
   type IndexStatus,
   type KeywordCatalog,
+  type PreprocessedComparison,
   type PreprocessedOutput,
   type PreprocessedParams,
   type PreviewNotification,
@@ -90,6 +107,7 @@ import {
   type ProjectShaderMaterialsParams,
   type ResourceUsage,
   type SearchScope,
+  type SelectInUnityParams,
   type ServerInitialization,
   type ServerStatus,
   type SetPreviewParams,
@@ -109,6 +127,7 @@ import {
   type TemplateFile,
   type TemplateFilesParams,
   type UnityProject,
+  type UnityRefusal,
   type VariantReport,
   type VariantReportParams,
 } from "./protocol";
@@ -120,12 +139,15 @@ import { documentSymbols } from "./features/document-symbols";
 import { callEdges, callOrigin, prepareCalls, prepareRename, renameAcrossFiles } from "./features/editing";
 import { colorPresentations, documentColors } from "./features/colors";
 import { unresolvedSeverity, type UnresolvedSeverity } from "./features/file-view";
+import { documentFormatting } from "./features/formatting";
 import { hover } from "./features/hover";
 import { inlayHints } from "./features/inlay-hints";
 import { skippedBranchAt, skippedBranches } from "./features/keywords";
+import { candidateHover, candidateLocations } from "./features/name-candidates";
 import { declaration, definition } from "./features/navigation";
 import { includeGraph, includeTrace } from "./features/include-graph";
 import { preprocessedOutput } from "./features/preprocessed";
+import { preprocessedComparison } from "./features/preprocessed-comparison";
 import { projectReferences, workspaceSymbols } from "./features/project-search";
 import { SEMANTIC_TOKENS_LEGEND, semanticTokens } from "./features/semantic-tokens";
 import { shaderContext } from "./features/shader-context";
@@ -138,19 +160,24 @@ import { answerDocumentRequest } from "./document-request";
 import { IndexWorker } from "./indexing/index-worker-client";
 import { isBuildVariantsFile } from "./project/build-variants";
 import { PROJECT_CACHE_BYTES, ProjectAnalyses, type DocumentContext } from "./project/project-analyses";
-import { isProjectIndexFile, isSourceFile, normalizedSource, withoutByteOrderMark } from "./project/project-files";
+import { isCSharpFile, isProjectIndexFile, isSourceFile, normalizedSource, withoutByteOrderMark } from "./project/project-files";
 import { pathKey } from "./project/path-key";
 import { PreviewStore } from "./project/preview-store";
 import { projectMaterial, projectShaderMaterials } from "./features/materials";
 import { completeCSharpNames } from "./features/csharp-names";
+import { prepareKeyword, renameKeyword } from "./features/keyword-rename";
+import { nameDefinition, nameHover, nameReferences } from "./features/name-uses";
+import { inCSharpString } from "./indexing/csharp-lexer";
 import { completeShaderName, prepareShaderName, queryShaderName, renameShaderName, shaderNameLocations } from "./features/shader-names";
-import { shaderFiles } from "./project/shader-files";
+import { isListedFile, shaderFiles } from "./project/shader-files";
 import { readStandaloneFolder, standaloneFolders } from "./project/standalone-folder";
-import { UnityBridge } from "./project/unity-bridge";
+import { UnityBridge, type UnityAnswer, type UnityOperation } from "./project/unity-bridge";
 import { enclosingProject, findUnityProjects, readEditorVersion, readUnityProject, type ProjectOptions } from "./project/unity-project";
 import { isWatchedFile, WatchedFolders, WATCHERS } from "./project/watched-files";
 
 const connection = createConnection(ProposedFeatures.all);
+// Node ends the process otherwise, and with it every feature, for one piece of work in the background.
+process.on("unhandledRejection", (error) => connection.console.error(error instanceof Error ? error.stack ?? error.message : String(error)));
 // The open documents, kept equal to the editor's buffers by incremental edits.
 const documents = new TextDocuments(TextDocument);
 
@@ -174,7 +201,7 @@ let reportsShaderFiles = false;
 let reportsUnityConnection = false;
 // The client draws inactive code itself, and explains it.
 let drawsSkipped = false;
-let links: { preprocessedLink?: string; symbolLink?: string } = {};
+let hoverTexts: Pick<ServerInitialization, "preprocessedLink" | "symbolLink" | "candidatesNote"> = {};
 // It outlives the analyses: reading the projects again keeps what the user previews.
 const preview = new PreviewStore(process.platform, (reach, dropped) => {
   analysisGeneration++;
@@ -193,6 +220,7 @@ const unity = new UnityBridge(process.platform, {
     void currentAnalyses().then((built) => {
       const scope = built.indexScope(projectRoot);
       if (scope && files.includes("compile-messages")) void unityMessages.update(scope);
+      if (files.includes("shaders")) built.unityImported(projectRoot);
       if (files.includes("shaders")) views?.contextChanged(documents.all().flatMap(({ uri }) => built.nameContext(uri)?.scope.root === projectRoot ? [uri] : []));
       const following = built.selectionChanged(projectRoot);
       if (files.includes("editor") && built.editorChanged(projectRoot)) preview.unityChanged(projectRoot, null);
@@ -200,6 +228,7 @@ const unity = new UnityBridge(process.platform, {
     }, () => undefined);
   },
   connected: (state) => {
+    void analyses?.then((built) => built.unityConnected(state.projectRoot), () => undefined);
     if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
   },
 });
@@ -226,6 +255,7 @@ const variantChecks = new VariantChecks(currentAnalyses, {
 }, {
   delayMs: VARIANT_DELAY_MS,
   unity: (projectRoot) => unityMessages.compiled(projectRoot),
+  unsaved: unsavedFiles,
   setting: async (uri) => variantSetting(capabilities.workspace?.configuration
     ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.diagnostics.variants" }) : undefined),
 });
@@ -238,7 +268,7 @@ function folderPaths(folders: WorkspaceFolder[] | null | undefined): string[] {
 async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
   if (!capabilities.workspace?.configuration) return { editorPath: null, platform: "auto" };
   const scopeUri = pathToFileURL(projectRoot).href;
-  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp, unityVersion]: unknown[] = await connection.workspace.getConfiguration([
+  const [editorPath, platform, unifiedRayTracingBackend, indexEnabled, autoInclude, csharp, unityVersion, formatGenerated]: unknown[] = await connection.workspace.getConfiguration([
     { scopeUri, section: "unityShader.editorPath" },
     { scopeUri, section: "unityShader.platform" },
     { scopeUri, section: "unityShader.unifiedRayTracingBackend" },
@@ -246,6 +276,7 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
     { scopeUri, section: "unityShader.completion.autoInclude" },
     { scopeUri, section: "unityShader.csharp.enabled" },
     { scopeUri, section: "unityShader.standalone.unityVersion" },
+    { scopeUri, section: "unityShader.format.generatedCode" },
   ]);
   return {
     editorPath: typeof editorPath === "string" && editorPath.trim() !== "" ? editorPath.trim() : null,
@@ -255,7 +286,28 @@ async function projectOptions(projectRoot: string): Promise<ProjectOptions> {
     autoInclude: autoInclude !== false,
     csharp: csharp !== false,
     unityVersion: typeof unityVersion === "string" && unityVersion.trim() !== "" ? unityVersion.trim() : "auto",
+    formatGenerated: formatGenerated !== false,
   };
+}
+
+const registersFormatting = () => capabilities.textDocument?.formatting?.dynamicRegistration === true;
+let formatting: Promise<BulkUnregistration> | null = null;
+
+/** Offers formatting while its setting is on, for shader files alone: an editor asks the user to choose between two formatters of a language. */
+async function offerFormatting(): Promise<void> {
+  if (!registersFormatting()) return;
+  const on = !capabilities.workspace?.configuration || await connection.workspace.getConfiguration("unityShader.format.enabled") !== false;
+  if (on === (formatting !== null)) return;
+  if (!on) {
+    void formatting!.then((registered) => registered.dispose());
+    formatting = null;
+    return;
+  }
+  const registration = BulkRegistration.create();
+  const documentSelector = ["hlsl", "shaderlab"].map((language) => ({ scheme: "file", language }));
+  registration.add(DocumentFormattingRequest.type, { documentSelector });
+  registration.add(DocumentRangeFormattingRequest.type, { documentSelector });
+  formatting = connection.client.register(registration);
 }
 
 /** The most memory the analyses of a project may take. */
@@ -322,7 +374,12 @@ function currentAnalyses(): Promise<ProjectAnalyses<ProjectIndexSummary>> {
           if (status.state !== previous) variantChecks.indexChanged();
         },
         error: (message) => connection.console.error(message),
-      }, preview, unity);
+      }, preview, unity, (projectRoot, graph) => {
+        if (analyses !== building) return;
+        const uri = built.graphShaderUri(projectRoot, graph);
+        if (uri && documents.get(uri)) void connection.sendNotification(GRAPH_SHADER_NOTIFICATION, { uri } satisfies GraphShaderParams);
+        views?.contextChanged(documents.all().flatMap((open) => built.graphReaches(open.uri, projectRoot) ? [open.uri] : []));
+      });
       for (const document of documents.all()) built.setDocument(document.uri, document.getText(), document.version);
       if (analyses === building) {
         built.startIndexing();
@@ -431,6 +488,16 @@ async function answerSearch<R>(token: CancellationToken,
   }
 }
 
+async function askUnity(token: CancellationToken, projectRoot: string, operation: UnityOperation): Promise<UnityAnswer> {
+  const cancel = new AbortController();
+  const subscription = token.onCancellationRequested(() => cancel.abort());
+  try {
+    return await unity.ask(projectRoot, operation, cancel.signal);
+  } finally {
+    subscription.dispose();
+  }
+}
+
 connection.onInitialize((params) => {
   const client = params.clientInfo ? `${params.clientInfo.name} ${params.clientInfo.version ?? ""}`.trim() : "an LSP client";
   connection.console.info(`Started for ${client} on Node ${process.version}.`);
@@ -445,7 +512,7 @@ connection.onInitialize((params) => {
   reportsVariantChecks = initialization?.variantChecks === true;
   reportsShaderFiles = initialization?.shaderFiles === true;
   reportsUnityConnection = initialization?.unityConnection === true;
-  links = { preprocessedLink: initialization?.preprocessedLink, symbolLink: initialization?.symbolLink };
+  hoverTexts = { preprocessedLink: initialization?.preprocessedLink, symbolLink: initialization?.symbolLink, candidatesNote: initialization?.candidatesNote };
   preview.restore(initialization?.preview);
   // A client without workspace folders sends only the folder it opened.
   workspaceFolders = folderPaths(params.workspaceFolders ?? (params.rootUri ? [{ uri: params.rootUri, name: "" }] : []));
@@ -484,6 +551,8 @@ connection.onInitialize((params) => {
       colorProvider: true,
       renameProvider: { prepareProvider: true },
       callHierarchyProvider: true,
+      documentFormattingProvider: !registersFormatting(),
+      documentRangeFormattingProvider: !registersFormatting(),
       semanticTokensProvider: { legend: SEMANTIC_TOKENS_LEGEND, full: true },
       workspace: { workspaceFolders: { supported: true, changeNotifications: true } },
     },
@@ -496,7 +565,8 @@ connection.onInitialized(() => {
   if (capabilities.workspace?.didChangeConfiguration?.dynamicRegistration) {
     const section = ["unityShader.editorPath", "unityShader.platform", "unityShader.unifiedRayTracingBackend", "unityShader.diagnostics.unresolved",
       "unityShader.diagnostics.variants", "unityShader.index.enabled", "unityShader.completion.autoInclude", "unityShader.csharp.enabled", "unityShader.standalone.unityVersion",
-      "unityShader.inlayHints.endif", "unityShader.inlayHints.macroTypes", "unityShader.analysis.cacheLimit"];
+      "unityShader.inlayHints.endif", "unityShader.inlayHints.macroTypes", "unityShader.analysis.cacheLimit",
+      "unityShader.format.enabled", "unityShader.format.generatedCode"];
     void connection.client.register(DidChangeConfigurationNotification.type, { section });
   }
   if (capabilities.workspace?.workspaceFolders) {
@@ -505,6 +575,7 @@ connection.onInitialized(() => {
       projectsChanged();
     });
   }
+  void offerFormatting();
   startBackgroundIndex();
 });
 connection.onShutdown(() => {
@@ -525,13 +596,13 @@ async function filesChanged(changes: FileEvent[]): Promise<void> {
     return;
   }
   // Open documents too: a file can be deleted while the editor shows it.
-  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isSourceFile(uri))) shaderFilesChanged();
+  if (changes.some(({ uri, type }) => type !== FileChangeType.Changed && isListedFile(uri))) shaderFilesChanged();
   const sources = changes.filter((change) => isProjectIndexFile(change.uri) && !documents.get(change.uri));
   for (const { uri } of changes) if (isSourceFile(uri)) compiledFileChanged(uri);
   if (sources.length) whenAnalyzed((built) => {
     sources.forEach((change) => built.fileChanged(change.uri));
     // A material or its .meta can turn on other keywords.
-    if (sources.some(({ uri }) => !isSourceFile(uri) && !/\.cs$/i.test(uri))) variantChecks.contextChanged(null);
+    if (sources.some(({ uri }) => !isSourceFile(uri) && !isCSharpFile(uri))) variantChecks.contextChanged(null);
     for (const { uri } of sources) if (isSourceFile(uri)) variantChecks.diskChanged(uri);
   });
   // An open document is analyzed from its buffer, so saving it changes nothing.
@@ -546,7 +617,10 @@ connection.onDidChangeWatchedFiles(async ({ changes }) => {
   await Promise.all([filesChanged([...files.values()]), watchedFolders.filesOf(changes).then(filesChanged)]);
 });
 // Whichever setting changed: the projects are read again, and every view is sent again.
-connection.onDidChangeConfiguration(projectsChanged);
+connection.onDidChangeConfiguration(() => {
+  void offerFormatting();
+  projectsChanged();
+});
 
 // Whether a document has the text of its file: opening or closing it then changes nothing that was read.
 function sameAsDisk(document: TextDocument): boolean {
@@ -555,6 +629,11 @@ function sameAsDisk(document: TextDocument): boolean {
   } catch {
     return false;
   }
+}
+
+/** The open shader files Unity would not compile as they are shown. */
+function unsavedFiles(): string[] {
+  return documents.all().filter((document) => document.uri.startsWith("file:") && isSourceFile(document.uri) && !sameAsDisk(document)).map(({ uri }) => uri);
 }
 
 const justOpened = new Set<string>();
@@ -584,18 +663,34 @@ documents.onDidSave(({ document }) => {
   if (!watchesFiles()) compiledFileChanged(document.uri);
 });
 
+/**
+ * Whether the place can only be the C# extension's. The editor shows no
+ * definition before every extension answered, so a name of C# code must not
+ * wait for the index.
+ */
+function outsideCSharpString({ uri }: TextDocumentIdentifier, position: Position): boolean {
+  const document = isCSharpFile(uri) && documents.get(uri);
+  return !!document && !inCSharpString(document.getText(), document.offsetAt(position));
+}
+
 connection.onDefinition(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return [];
   const names = built.nameContext(textDocument.uri);
   const named = names && await queryShaderName(built, names, position, "definition", signal, current);
   if (names && named) return shaderNameLocations(names, named, true);
+  if (names && isCSharpFile(textDocument.uri)) return nameDefinition(built, names, position, signal, current);
   const context = await built.documentContext(textDocument.uri, current);
-  return context && current() ? definition(context, position, current) : [];
+  if (!context || !current()) return [];
+  const found = await definition(context, position, current);
+  return found.length || !current() ? found : candidateLocations(built, context, position, signal, current);
 }));
 connection.onDeclaration(aboutDocument((context, { position }, current) => declaration(context, position, current), []));
 connection.onReferences(({ textDocument, position, context }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return [];
   const names = built.nameContext(textDocument.uri);
   const named = names && await queryShaderName(built, names, position, "references", signal, current);
   if (names && named) return shaderNameLocations(names, named, context.includeDeclaration);
+  if (names && isCSharpFile(textDocument.uri)) return nameReferences(built, names, position, context.includeDeclaration, signal, current);
   const { locations, scope } = await projectReferences(built, textDocument.uri, position, context.includeDeclaration, signal, current);
   if (scope && current()) reportSearchScope(scope);
   return locations;
@@ -605,9 +700,20 @@ connection.onWorkspaceSymbol(({ query }, token) => answerSearch(token, async (bu
   if (current()) reportSearchScope(scope);
   return symbols;
 }));
-connection.onHover(aboutDocument((context, { position }, current) => hover(context, position, { skippedShown: drawsSkipped, ...links }, current), null));
+const shaderHover = ({ textDocument, position }: HoverParams, token: CancellationToken) => answerSearch(token, async (built, signal, current) => {
+  const context = await built.documentContext(textDocument.uri, current);
+  if (!context || !current()) return null;
+  const known = await hover(context, position, { skippedShown: drawsSkipped, ...hoverTexts }, current);
+  // Without a client that says itself what a skipped line depends on, that is all a hover there may have.
+  return known && drawsSkipped || !current() ? known : await candidateHover(built, context, position, hoverTexts, signal, current) ?? known;
+});
+const csharpHover = ({ textDocument, position }: HoverParams, token: CancellationToken) => answerSearch(token, async (built, signal, current) => {
+  const names = outsideCSharpString(textDocument, position) ? null : built.nameContext(textDocument.uri);
+  return names?.scope.csharp ? nameHover(built, names, position, signal, current) : null;
+});
+connection.onHover((params, token) => (isCSharpFile(params.textDocument.uri) ? csharpHover : shaderHover)(params, token));
 connection.onCompletion(({ textDocument, position, context: request }, token) => answerSearch(token, async (built, signal, current) => {
-  if (/\.cs$/i.test(textDocument.uri)) {
+  if (isCSharpFile(textDocument.uri)) {
     const names = built.nameContext(textDocument.uri, "completion");
     const text = documents.get(textDocument.uri)?.getText();
     if (!names?.scope.csharp || !text?.includes("UnityEngine")) return { items: [], isIncomplete: false };
@@ -624,6 +730,8 @@ connection.onCompletion(({ textDocument, position, context: request }, token) =>
   return context && current() ? projectCompletion(built, context, position, linePrefix, current, signal, request?.triggerCharacter,
     capabilities.textDocument?.completion?.completionItem) : { items: [], isIncomplete: false };
 }));
+connection.onDocumentFormatting(({ textDocument, options }) => documentFormatting(documents.get(textDocument.uri), options));
+connection.onDocumentRangeFormatting(({ textDocument, options, range }) => documentFormatting(documents.get(textDocument.uri), options, range));
 connection.onCompletionResolve((item, token) => {
   const uri = completionUri(item);
   return uri === null ? item : whereAnalyzed(uri, token, (context, current) => resolveCompletion(context, item, current), item);
@@ -647,25 +755,36 @@ connection.onColorPresentation(({ textDocument, color, range }) => colorPresenta
 connection.onSignatureHelp(aboutDocument((context, { position }, current) => signatureHelp(context, position, current), null));
 connection.onDocumentSymbol(aboutDocument((context, _params, current) => documentSymbols(context, current), []));
 connection.onFoldingRanges(aboutDocument(async (context, _params, current) =>
-  (await context.service.foldingRanges(context.fileId, context.profile, current)).map(({ startLine, endLine }) =>
-    ({ startLine: startLine - 1, endLine: endLine - 1 })), []));
+  (await context.service.foldingRanges(context.fileId, current)).map(({ startLine, endLine, kind }) =>
+    ({ startLine: startLine - 1, endLine: endLine - 1, kind })), []));
 connection.onPrepareRename(({ textDocument, position }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return null;
   const versioned = capabilities.workspace?.workspaceEdit?.documentChanges === true;
   const names = built.nameContext(textDocument.uri);
   if (names) {
     const named = await prepareShaderName(built, names, position, versioned, signal, current);
     if (named !== undefined) return named;
   }
+  if (isCSharpFile(textDocument.uri)) return null;
+  const keyword = await prepareKeyword(built, textDocument.uri, position, documents, versioned, signal, current);
+  if (keyword) return keyword;
   const context = await built.documentContext(textDocument.uri, current);
   return context && current() ? prepareRename(built, context, position, versioned, current) : null;
 }));
 connection.onRenameRequest(({ textDocument, position, newName }, token) => answerSearch(token, async (built, signal, current) => {
+  if (outsideCSharpString(textDocument, position)) return null;
   const versioned = capabilities.workspace?.workspaceEdit?.documentChanges === true;
   const names = built.nameContext(textDocument.uri);
   if (names) {
     const named = await renameShaderName(built, names, position, newName, documents, versioned, signal, current);
     if (named !== undefined) return named;
   }
+  if (isCSharpFile(textDocument.uri)) return null;
+  const keyword = await renameKeyword(built, textDocument.uri, position, newName, documents, {
+    versioned, annotations: !!capabilities.workspace?.workspaceEdit?.changeAnnotationSupport && capabilities.textDocument?.rename?.honorsChangeAnnotations === true,
+    warn: (text) => void connection.sendNotification(ShowMessageNotification.type, { type: MessageType.Warning, message: text }),
+  }, signal, current);
+  if (keyword !== undefined) return keyword;
   const context = await built.documentContext(textDocument.uri, current);
   return context && current() ? renameAcrossFiles(built, context, textDocument.uri, position, newName, documents,
     versioned, signal, current) : null;
@@ -700,8 +819,13 @@ connection.onRequest(PROJECT_MATERIAL_REQUEST, (params: ProjectMaterialParams, t
 connection.onRequest(PROJECT_SHADER_MATERIALS_REQUEST, (params: ProjectShaderMaterialsParams, token) =>
   answerSearch(token, (built, signal, current) => projectShaderMaterials(built, params, signal, current)));
 
+connection.onRequest(SELECT_IN_UNITY_REQUEST, async ({ projectRoot, guid, fileId }: SelectInUnityParams, token): Promise<UnityRefusal | null> =>
+  (await askUnity(token, projectRoot, { operation: "select", guid, fileId })).error);
+connection.onRequest(GRAPH_SHADER_REQUEST, async ({ uri }: GraphShaderParams): Promise<string | null> => (await currentAnalyses()).graphDocument(uri));
 connection.onRequest(VARIANT_REPORT_REQUEST, async ({ uri }: VariantReportParams): Promise<VariantReport | null> =>
   variantChecks.report(uri, await unresolvedSetting(uri)));
+connection.onRequest(COMPILE_VARIANT_REQUEST, (params: CompileVariantParams, token): Promise<UnityRefusal | null> =>
+  variantChecks.compile(params, (projectRoot, stage) => askUnity(token, projectRoot, { operation: "compile", ...stage })));
 
 connection.onNotification(ENTERED_NOTIFICATION, ({ uri, from }: EnteredParams) => {
   currentAnalyses().then((built) => built.enter(uri, from)).catch((error: unknown) => connection.console.error(String(error)));
@@ -721,6 +845,10 @@ connection.onRequest(CONTEXT_REQUEST, ({ uri, line }: ContextParams, token): Pro
   whereAnalyzed<ShaderContext | null>(uri, token, (context, current) => shaderContext(context, line, current), null));
 connection.onRequest(PREPROCESSED_REQUEST, ({ uri, line }: PreprocessedParams, token): Promise<PreprocessedOutput | null> =>
   whereAnalyzed<PreprocessedOutput | null>(uri, token, (context, current) => preprocessedOutput(context, line, current), null));
+connection.onRequest(COMPARE_PREPROCESSED_REQUEST, ({ uri, line }: PreprocessedParams, token): Promise<PreprocessedComparison | null> =>
+  whereAnalyzed<PreprocessedComparison | null>(uri, token, (context, current) => preprocessedComparison(context, line, {
+    unsaved: unsavedFiles(), ask: (projectRoot, stage) => askUnity(token, projectRoot, { operation: "preprocess", ...stage }),
+  }, current), null));
 connection.onRequest(INCLUDE_GRAPH_REQUEST, ({ projectRoot }: IncludeGraphParams, token): Promise<IncludeGraph | null> =>
   answerSearch(token, (built, signal) => includeGraph(built, projectRoot, signal)));
 connection.onRequest(INCLUDE_TRACE_REQUEST, (params: IncludeTraceParams, token): Promise<IncludeTrace | null> =>

@@ -226,6 +226,8 @@ const IMPLICIT_KEYWORD_SET = new Set(UNITY_IMPLICIT_KEYWORDS);
 
 /** Keywords Unity's shortcut pragmas declare (multi_compile_fog ...). */
 export const UNITY_SHORTCUT_PRAGMA_KEYWORDS: Readonly<Record<string, readonly string[]>> = MEASURED.shortcuts;
+/** Whether the arguments of a `#pragma` are keywords it declares. */
+export const declaresKeywords = (directive: string): boolean => /^(?:multi_compile|shader_feature|dynamic_branch)(?:_|$)/.test(directive);
 
 /** Keywords whose variants compile for a higher shader target, and the defines that follow the target. */
 export const SHADER_TARGET_KEYWORDS: readonly string[] = Object.keys(MEASURED.keywordTargetMinimum);
@@ -531,7 +533,7 @@ export function readPragmaFacts(result: PreprocessResult, enabled: ReadonlySet<s
     if (!pragma.honored) continue;
     const words = pragma.text.split(/\s+/).filter(Boolean);
     const directive = words[0] ?? "";
-    if (pragma.otherPlatform && directive !== "target" && !UNITY_SHORTCUT_PRAGMA_KEYWORDS[directive] && !/^(multi_compile|shader_feature|dynamic_branch)/.test(directive)) continue;
+    if (pragma.otherPlatform && directive !== "target" && !UNITY_SHORTCUT_PRAGMA_KEYWORDS[directive] && !declaresKeywords(directive)) continue;
     if (directive === "target" && words[1]) {
       const m = /^(\d+)\.(\d+)$/.exec(words[1]);
       const required = words.slice(2);
@@ -558,8 +560,7 @@ export function readPragmaFacts(result: PreprocessResult, enabled: ReadonlySet<s
       for (const keyword of shortcut) declaredKeywords.add(keyword);
       continue;
     }
-    const isKeywordPragma = /^(multi_compile|shader_feature|dynamic_branch)/.test(directive);
-    if (!isKeywordPragma) continue;
+    if (!declaresKeywords(directive)) continue;
     const target = directive.startsWith("dynamic_branch") ? dynamicKeywords : declaredKeywords;
     const stage = STAGE_PRAGMA_SUFFIX.exec(directive)?.[1] as UnityStage | undefined;
     if (target === declaredKeywords) {

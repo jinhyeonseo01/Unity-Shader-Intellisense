@@ -68,7 +68,7 @@ body:has([data-view="symbols"]) { box-sizing: border-box; height: 100vh; overflo
 .symbols-detail.old { opacity: 0.6; }
 .symbols-detail h2 { margin: 0 0 4px; font-family: var(--vscode-editor-font-family); font-size: 1.45em; font-weight: 600; overflow-wrap: anywhere; }
 .symbols-detail h3 { margin: 20px 0 8px; font-size: 1.05em; font-weight: 600; }
-.symbols-detail .about { white-space: pre-line; }
+.symbols-detail .about, .definition .comment { white-space: pre-line; }
 .definition { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--vscode-editorWidget-background); }
 .definition p { margin: 4px 0 0; }
 .definition .link { margin-right: 14px; }
@@ -188,11 +188,12 @@ function detailHtml({ selected, detail, projects }: SymbolsView): string {
   // Those of the kind that was chosen, and of the pass, come first.
   const order = detail.definitions.map((definition, at) => ({ definition, at }))
     .sort((a, b) => Number(b.definition.kind === selected.kind) - Number(a.definition.kind === selected.kind) || Number(b.definition.inPass) - Number(a.definition.inPass));
-  const about = order.find(({ definition }) => definition.about)?.definition.about;
+  const said = order.find(({ definition }) => definition.about ?? definition.comment)?.definition;
+  const about = said?.about ?? said?.comment;
   const inPass = order.filter(({ definition }) => definition.inPass);
-  const cards = order.slice(0, MAX_DEFINITIONS).map(({ definition: { kind, file, line, uri, title: signature, code, about: own }, at }) => {
+  const cards = order.slice(0, MAX_DEFINITIONS).map(({ definition: { kind, file, line, uri, title: signature, code, about: described, comment }, at }) => {
     const place = `${fileName(file)}:${line + 1}`;
-    return `<div class="definition"><code>${h(code ?? signature)}</code>${own && own !== about ? `<p>${h(own)}</p>` : ""}<p>${uri ? link("symbols:open", place, { key: String(at), title: `${pathText(file)}:${line + 1}` }) : h(place)}<small>${
+    return `<div class="definition"><code>${h(code ?? signature)}</code>${[described, comment].map((text) => text && text !== about ? `<p class="comment">${h(text)}</p>` : "").join("")}<p>${uri ? link("symbols:open", place, { key: String(at), title: `${pathText(file)}:${line + 1}` }) : h(place)}<small>${
       h([kindText(kind), pathText(file.slice(0, file.lastIndexOf("/")))].join(" · "))}</small></p><p>${
       uri ? link("symbols:references", l10n.t("Find references"), { key: String(at) }) : ""}${link("symbols:graph", detail.definitions[at].inPass ? l10n.t("Show the includes that lead here") : l10n.t("Show in the include graph"), { key: String(at) })}</p></div>`;
   });

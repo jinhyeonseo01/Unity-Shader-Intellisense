@@ -59,7 +59,7 @@ export const branchAt = (file: SourceFile, line: number): Branch | null =>
   conditionalBranches(file).filter((branch) => branch.line < line && line <= branch.end).at(-1) ?? null;
 
 /** The branches around and including this one, outermost first. */
-const enclosing = (branch: Branch | null): Branch[] => (branch ? [...enclosing(branch.parent), branch] : []);
+export const enclosing = (branch: Branch | null): Branch[] => (branch ? [...enclosing(branch.parent), branch] : []);
 
 /** A file, and the branches around the skipped includes that lead to it, outermost first; none for a file of the unit. */
 export type ReachableFile = { file: SourceFile; gates: Branch[] };

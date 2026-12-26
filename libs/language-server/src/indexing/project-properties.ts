@@ -5,7 +5,7 @@ import type { ReferenceTarget } from "@clerin/shader-engine/language-service/lan
 import { propertySites, type PropertySite } from "@clerin/shader-engine/shaderlab/material-properties";
 import { isShaderFile, parseShaderLab, type ShaderDocument } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
-import type { ProjectFiles } from "../project/project-files";
+import { isCSharpFile, type ProjectFiles } from "../project/project-files";
 import type { ProjectIndex } from "./project-index";
 
 export type PropertyShader = { file: SourceFile; doc: ShaderDocument; sites: PropertySite[] };
@@ -28,7 +28,7 @@ export function propertyShaders(index: ProjectIndex, target: ReferenceTarget): P
 /** Text assets that can hold a material's values or animate them. */
 const isValueHolder = (id: string) => /\.(?:anim|playable|prefab|unity|asset)$/i.test(id);
 /** What the search of those assets reads at most. Above it, a use can go unseen. */
-const MAX_HOLDER_BYTES = 1 << 30;
+export const MAX_HOLDER_BYTES = 1 << 30;
 
 /**
  * A file outside shader code that names the property: its path, or the empty
@@ -38,7 +38,7 @@ export async function outsidePropertyUse(index: ProjectIndex, files: ProjectFile
   current: () => boolean, maxBytes = MAX_HOLDER_BYTES,
 ): Promise<string | null> {
   const { assets, inventory } = index.observations;
-  for (const [id, text] of assets) if (/\.cs$/i.test(id) && text?.includes(`"${name}"`)) return id;
+  for (const [id, text] of assets) if (isCSharpFile(id) && text?.includes(`"${name}"`)) return id;
   if (!shaders.length) return null;
 
   const saved = new RegExp(`^\\s*- ${name}:`, "m");

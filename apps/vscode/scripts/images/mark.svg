@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Shader IntelliSense for Unity">
+  <!-- A shaded ball in an open cube, lit from the upper left. For 48 px and up;
+       apps/site/public/favicon.svg is the same mark for small sizes. -->
+  <path fill="#cce7fd" d="M16.14 19.96L8.95 15.81 32 2.5 55.05 15.81 47.86 19.96 32 10.8Z" />
+  <path fill="#86c5fa" d="M29.5 51.76L29.5 60.06 6.45 46.75 6.45 20.14 13.64 24.29 13.64 42.6Z" />
+  <path fill="#2491ee" d="M50.36 24.29L57.55 20.14 57.55 46.75 34.5 60.06 34.5 51.76 50.36 42.6Z" />
+  <path fill="#cce7fd" d="M35.98 18.16A14.4 14.4 0 0 0 18.16 35.98A12.6 12.6 0 0 0 35.98 18.16Z" />
+  <path fill="#2491ee" d="M41.7 21.36A14.4 14.4 0 1 1 21.36 41.7A15.8 15.8 0 0 0 41.7 21.36Z" />
+  <ellipse cx="25.6" cy="25.2" rx="4.4" ry="2.7" transform="rotate(-42 25.6 25.2)" fill="#fff" />
+</svg>

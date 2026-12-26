@@ -1,5 +1,6 @@
-// Messages of this server beyond LSP. Only names and types: the VS Code client
-// imports this module too, and must not bundle the server's code with it.
+// Messages of this server beyond LSP. Only names, types and small rules both
+// sides apply: the VS Code client imports this module too, and must not bundle
+// the server's code with it.
 import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profile";
 import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
@@ -249,6 +250,15 @@ export type PreprocessedOutput = {
 };
 
 /**
+ * Request: the same program as Unity's preprocessor makes it too. Both texts
+ * are laid out the same way, so that only what differs in them is a
+ * difference. Null when no pass compiles the line. `unity` is empty where
+ * Unity does not give the text for the platform.
+ */
+export const COMPARE_PREPROCESSED_REQUEST = "unityShader/comparePreprocessed";
+export type PreprocessedComparison = { shader: string; pass: string | null; own: string; unity: string } | { refusal: UnityRefusal };
+
+/**
  * Request: the includes the files of a project write, whatever their
  * conditions. Null while the project has no index.
  */
@@ -310,7 +320,7 @@ export type SymbolSearch = {
   kinds: { id: SymbolKind; count: number }[];
   symbols: FoundSymbol[];
 };
-/** `count`: its definitions, of which `definitions` has the first. `about`: what it does, if anything says so. */
+/** `count`: its definitions, of which `definitions` has the first. `about`: what the first of them with a description or a comment says. */
 export type FoundSymbol = { name: string; kind: SymbolKind; count: number; about: string | null; definitions: SymbolDefinition[] };
 export type SymbolDefinition = {
   kind: SymbolKind;
@@ -323,7 +333,10 @@ export type SymbolDefinition = {
   length: number;
   /** The declaration in one line. */
   title: string;
+  /** The reviewed description, in the language of the editor. */
   about: string | null;
+  /** The comment above it. */
+  comment: string | null;
   /** A macro's directive as it is written. Only in `SymbolDetail`. */
   code: string | null;
 };
@@ -465,6 +478,9 @@ export type PreviewChange =
   | { kind: "resetShader"; projectRoot: string; shader: string }
   /** Every keyword, environment and condition value of the workspace; materials stay. */
   | { kind: "resetAll" };
+
+/** Whether shaders include the file, which is not compiled alone. */
+export const isShaderHeader = (fileId: string): boolean => /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(fileId);
 
 /** A group's keywords, without the option for none. */
 export const keywordsOf = ({ options }: Pick<KeywordGroupContext, "options">): string[] => options.filter((option) => option !== "_");
@@ -656,6 +672,19 @@ export type VariantCombination = {
   problems: number[];
 };
 
+/** What Unity's compiler made of stages of a combination. More than one: the platform's compiler takes them together. */
+export type CompiledStage = {
+  stages: string[];
+  success: boolean;
+  /** Of the program, in bytes. */
+  size: number;
+  /** `count`: 0 for a constant that is no array. */
+  constantBuffers: { name: string; size: number; constants: { type: string; name: string; offset: number; count: number }[] }[];
+  /** `slot` and `sampler` are null for none, and where the platform does not number them so. */
+  bindings: { kind: string; name: string; slot: number | null; sampler: number | null; writable: boolean }[];
+  messages: Omit<VariantProblem, "character" | "code">[];
+};
+
 /** How many variants the pragmas allow for a stage, as decimal digits: the numbers can be larger than a number holds. */
 export type VariantStage = {
   stage: string;
@@ -684,7 +713,10 @@ export type VariantPass = {
   observed: number;
   /** Combinations the limit left out. */
   skipped: number;
-  combinations: VariantCombination[];
+  /** `compiled`: what Unity made of it when the user asked; null until then. */
+  combinations: (VariantCombination & { compiled: CompiledStage[] | null })[];
+  /** Whether Unity can be asked to compile a combination: it can not where it makes the passes itself, as of a surface shader. */
+  compilable: boolean;
   /** Of the last build. None when it had no variant of the pass, or its file does not tell the pass from another. */
   built: BuiltStage[];
   /** What Unity's compiler said of the pass. It is no part of what the check did, and none is no word of Unity that the pass compiles. */
@@ -698,6 +730,15 @@ export type UnityVariant = { stage: string; keywords: string[]; combination: num
 export type VariantProblem = { fileId: string; uri: string | null; line: number; character: number; severity: "error" | "warning" | "info"; code: string; message: string };
 
 export type UnityVariantMessage = Omit<VariantProblem, "code"> & { platforms: string[]; variants: UnityVariant[] };
+
+/**
+ * Request: have Unity compile the stages of a checked combination, named by
+ * the `id` of its report and the places in it. Null when the report has what
+ * came of it, which the state of the check tells again, or is no longer the
+ * last one. Waits while Unity is busy, until it is cancelled.
+ */
+export const COMPILE_VARIANT_REQUEST = "unityShader/compileVariant";
+export type CompileVariantParams = { uri: string; report: number; pass: number; combination: number };
 
 /** Request: what the last check of a file found, or null. It starts no check. */
 export const VARIANT_REPORT_REQUEST = "unityShader/variantReport";
@@ -764,10 +805,38 @@ export const UNITY_CONNECTION_NOTIFICATION = "unityShader/unityConnection";
  * absent: the project does not have the package (unity-bridge/) that tells of
  * the editor. closed: it has, and no editor runs or it sends nothing. update:
  * the package writes files this server does not read.
- * `opened`: the asset of the shader file that was last opened in VS Code from
- * the editor that runs; null for none.
+ * `opened`: the asset of the shader file or Shader Graph that was last opened in
+ * VS Code from the editor that runs, and when; null for none. A graph is opened
+ * by the client.
  */
-export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update"; opened: string | null };
+export type UnityConnection = ProjectIndexParams & { state: "absent" | "closed" | "connected" | "update"; opened: { asset: string; time: number } | null };
+
+/**
+ * Why the Unity editor did not do what it was asked. closed: none is
+ * connected, or it quit. missing: it has no such asset. unknown: the package
+ * cannot do that. unread: it has not read a file as it is on the disk now.
+ * unsaved: nor can it, as the file has unsaved changes. pass: it counts the
+ * passes of the shader in another way. platform: it cannot compile for the
+ * platform. Else what Unity said.
+ */
+export type UnityRefusal = "closed" | "missing" | "unknown" | "unread" | "unsaved" | "pass" | "platform" | (string & {});
+
+/** Request: select a material in the Unity editor that has the project open. Null once it is selected. Waits while Unity is busy, until it is cancelled. */
+export const SELECT_IN_UNITY_REQUEST = "unityShader/selectInUnity";
+export type SelectInUnityParams = ProjectIndexParams & { guid: string; fileId: string };
+
+/**
+ * Request: the text of the document `uri`, whose scheme is `GRAPH_SCHEME`: the
+ * shader Unity makes of the Shader Graph at that path without its last
+ * `.shader`, or without a connected editor what the graph's file tells of it.
+ * Null for a graph in no project. It waits while a connected Unity is busy.
+ */
+export const GRAPH_SHADER_REQUEST = "unityShader/graphShader";
+export type GraphShaderParams = { uri: string };
+/** The scheme of the read-only documents of `GRAPH_SHADER_REQUEST`, which the client opens in the server as it does files. */
+export const GRAPH_SCHEME = "unity-shader-graph";
+/** Notification: the document `uri` of `GRAPH_SHADER_REQUEST` has another text now. */
+export const GRAPH_SHADER_NOTIFICATION = "unityShader/graphShaderChanged";
 
 export const SEARCH_SCOPE_NOTIFICATION = "unityShader/searchScope";
 
@@ -790,6 +859,8 @@ export type ServerInitialization = {
   preprocessedLink?: string;
   /** The title of a hover's link to the explorer of symbols, which runs `unityShader.showSymbol`; none without it. */
   symbolLink?: string;
+  /** What a hover says above declarations of the project that only share the name; in English without it. */
+  candidatesNote?: string;
   /** The preview to start with, as the last `PREVIEW_NOTIFICATION` had it. Its presence asks for that notification. */
   preview?: PreviewState;
 };
@@ -857,6 +928,8 @@ export type UnityProject = {
   autoInclude?: boolean;
   /** Whether to complete and check the names in the strings of C# files. Defaults to true. */
   csharp?: boolean;
+  /** Whether to show the preprocessed output and the code of Shader Graphs formatted. Defaults to true. */
+  formatGenerated?: boolean;
   /** Set for a workspace folder that is in no Unity project; `root` is then the folder itself. */
   standalone?: StandaloneFolder;
 };

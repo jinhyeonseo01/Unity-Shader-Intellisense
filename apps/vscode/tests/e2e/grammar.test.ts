@@ -67,7 +67,7 @@ test("shader files keep VS Code's languages and take the extension's colors when
   await activateExtension();
   assert.ok((await vscode.languages.getLanguages()).includes("UnityShader"), "the other extension is there");
   for (const [name, language] of [
-    ["Claimed.shader", "shaderlab"], ["Claimed.hlsl", "hlsl"], ["Claimed.hlsli", "hlsl"], ["Claimed.cginc", "hlsl"],
+    ["Claimed.shader", "shaderlab"], ["Claimed.hlsl", "hlsl"], ["Claimed.hlsli", "hlsl"], ["Claimed.hlslinc", "hlsl"], ["Claimed.cginc", "hlsl"],
     ["Claimed.compute", "hlsl"], ["Claimed.raytrace", "hlsl"], ["Claimed.urtshader", "hlsl"],
   ]) {
     const file = projectFile("Assets", "Shaders", name);

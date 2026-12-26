@@ -7,7 +7,7 @@ import { LanguageClient, State, TransportKind, type LanguageClientOptions, type 
 import {
   DEBUG_DUMP_REQUEST,
   DOCUMENT_ANALYSIS_REQUEST,
-  FILE_VIEW_NOTIFICATION,
+  FILE_VIEW_NOTIFICATION, GRAPH_SCHEME,
   INDEX_STATUS_NOTIFICATION,
   PREVIEW_NOTIFICATION,
   PROJECT_INDEX_REQUEST,
@@ -57,13 +57,14 @@ import { ContextModel } from "./shader-context";
 import { ShaderPanel } from "./shader-panel";
 import { StatusItems } from "./status-items";
 import { symbolTabs } from "./symbols-page";
+import { GraphShaders } from "./graph-shaders";
 import { Problems } from "./problems";
 import { connectUnity } from "./unity-package";
 import { UnityWelcome } from "./unity-welcome";
 import { VariantReports } from "./variant-report";
 
-// Shader files on disk, in the languages VS Code gives them: `hlsl` (.hlsl,
-// .hlsli, .cginc, .compute, and files the server leaves alone, such as .fx
+// Shader files on disk and the shaders Unity makes of graphs, in the languages VS Code gives them: `hlsl` (.hlsl,
+// .hlsli, .hlslinc, .cginc, .compute, and files the server leaves alone, such as .fx
 // and the ray tracing shaders this extension adds) and `shaderlab` (.shader).
 // Other Unity extensions, Microsoft's too, give the files a language of their
 // own: the manifest's `files.associations` go before those.
@@ -71,6 +72,7 @@ import { VariantReports } from "./variant-report";
 const SHADER_DOCUMENTS: { scheme: string; language: string }[] = [
   { scheme: "file", language: "hlsl" },
   { scheme: "file", language: "shaderlab" },
+  { scheme: GRAPH_SCHEME, language: "shaderlab" },
 ];
 const shaderDocument = (document: TextDocument) => SHADER_DOCUMENTS.some(({ language }) => language === document.languageId);
 
@@ -92,7 +94,8 @@ export async function activate(context: ExtensionContext): Promise<void> {
       provideSignatureHelp: (document, position, options, token, next) =>
         shaderDocument(document) ? next(document, position, options, token) : undefined,
       provideInlayHints: (document, range, token, next) => shaderDocument(document) ? next(document, range, token) : undefined,
-      provideHover: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
+      provideHover: (document, position, token, next) =>
+        shaderDocument(document) || document.languageId === "csharp" ? next(document, position, token) : undefined,
       provideDeclaration: (document, position, token, next) => shaderDocument(document) ? next(document, position, token) : undefined,
       prepareCallHierarchy: (document, position, token, next) =>
         shaderDocument(document) ? next(document, position, token) : undefined,
@@ -110,6 +113,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
       unityConnection: true,
       preprocessedLink: l10n.t("Show in the preprocessed output"),
       symbolLink: l10n.t("Details"),
+      candidatesNote: l10n.t("Not declared in what this file reads here. The project has these with the same name:"),
       preview: preview.state,
     } satisfies ServerInitialization),
   };
@@ -127,16 +131,18 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const filesView = new FilesView(languageClient, fileIcon);
   const includeGraphs = new IncludeGraphs(languageClient, model);
   const includesView = new IncludesView(includeGraphs, model, fileIcon);
+  const tabIcon = Uri.joinPath(context.extensionUri, "media", "tab.svg");
   const graphScript = Uri.joinPath(context.extensionUri, ...GRAPH_SCRIPT);
-  const graphs = graphTabs(includeGraphs, model, context.workspaceState, graphScript);
-  const symbols = symbolTabs(languageClient, model, context.workspaceState);
+  const graphs = graphTabs(includeGraphs, model, context.workspaceState, graphScript, tabIcon);
+  const symbols = symbolTabs(languageClient, model, context.workspaceState, tabIcon);
   const dashboard = new Dashboard(languageClient, model, {
-    problems, graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
+    problems, graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, icon: tabIcon, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
   });
+  const graphShaders = new GraphShaders(languageClient, context.workspaceState);
   const unityWelcome = new UnityWelcome(model, dashboard, context.workspaceState);
   const symbolFinder = new SymbolFinder(languageClient, model);
   const newShader = new NewShader(languageClient, model);
-  const variantReports = new VariantReports(languageClient, model.variantChecks, SHADER_DOCUMENTS);
+  const variantReports = new VariantReports(languageClient, model, SHADER_DOCUMENTS, tabIcon);
   context.subscriptions.push(
     fileViews,
     problems,
@@ -154,6 +160,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     graphs,
     symbols,
     dashboard,
+    graphShaders,
     unityWelcome,
     symbolFinder,
     variantReports,
@@ -186,7 +193,9 @@ export async function activate(context: ExtensionContext): Promise<void> {
     languageClient.onNotification(INDEX_STATUS_NOTIFICATION, (status: IndexStatus) => model.indexed(status)),
     languageClient.onNotification(UNITY_CONNECTION_NOTIFICATION, (connection: UnityConnection) => {
       unityWelcome.connected(connection);
+      graphShaders.connected(connection);
       model.unityConnected(connection);
+      variantReports.redraw();
     }),
     languageClient.onNotification(VARIANT_CHECK_NOTIFICATION, (check: VariantCheck) => {
       model.variantChecked(check);
@@ -227,7 +236,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     ),
     commands.registerCommand("unityShader.inactiveCode", (uri: string) => inactiveCode.drawnOver(uri)),
     commands.registerCommand("unityShader.statusItems", () => statusItems.shown()),
-    commands.registerCommand("unityShader.variantReports", () => variantReports.shown()),
+    commands.registerCommand("unityShader.variantReports", (message?: PageMessage) => variantReports.shown(message)),
     commands.registerCommand("unityShader.sidebar", (message?: PageMessage) => {
       if (message) shaderPanel.received(message);
       return { dashboard: dashboardView.shown(), files: filesView.shown(), shader: shaderPanel.shown(), includes: includesView.shown() };

@@ -14,6 +14,7 @@ const USED_WITHOUT_IMPORT = {
   "@types/node": "Node type definitions",
   "@types/sanitize-html": "types for sanitize-html",
   "@types/vscode": "types of the `vscode` module VS Code gives extensions",
+  ovsx: "`ovsx publish` in .github/workflows/release-vscode.yml",
 };
 
 // Each workspace package with the code that imports its dependencies.

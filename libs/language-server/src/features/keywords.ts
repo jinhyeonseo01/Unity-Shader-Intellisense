@@ -1,7 +1,6 @@
 // The shader keywords of a document: the groups its passes declare with the
 // value each has now, where the document names them, and what turns on the
 // code they skip.
-import { pathToFileURL } from "node:url";
 import type { FileCondition, SkippedBranch as FoundBranch } from "@clerin/shader-engine/language-service/language-service";
 import type { KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
 import { keywordOwner } from "@clerin/shader-engine/profile/keyword-catalog";
@@ -9,7 +8,7 @@ import { keywordGroupValue } from "@clerin/shader-engine/profile/keyword-layers"
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { DocumentContext } from "../project/project-analyses";
 import { keywordChange, keywordsOf, type ConditionContext, type DocumentKeywords, type KeywordGroupContext, type ShaderContext, type SkippedBranch } from "../protocol";
-import { lspRange } from "./positions";
+import { fileUri, lspRange } from "./positions";
 
 /** The .shader whose material and preview the document is analyzed with; only a .shader has them. */
 export function previewOwner({ fileId, profile }: DocumentContext): string | null {
@@ -21,20 +20,18 @@ export function previewOwner({ fileId, profile }: DocumentContext): string | nul
 export function groupContext({ files, profiles }: DocumentContext, owner: string | null, passName: string | null) {
   const layers = profiles.layers(owner);
   return ({ directive, kind, options, fileId, line }: KeywordGroup): KeywordGroupContext => {
-    const path = files.pathOf(fileId);
     return {
       directive, kind, owner: keywordOwner({ kind, options }), options, ...keywordGroupValue({ options }, layers, passName),
-      declared: { uri: path && pathToFileURL(path).href, fileId, line: line - 1 },
+      declared: { uri: fileUri(files, fileId), fileId, line: line - 1 },
       previewed: layers.selections.some((selection) => selection.options.some((option) => options.includes(option))),
     };
   };
 }
 
 const conditionContext = ({ files }: DocumentContext) => ({ name, tests, toggle, values, given, fallback, defined }: FileCondition): ConditionContext => {
-  const path = defined && files.pathOf(defined.location.fileId);
   return {
     name, ranges: tests.map((at) => lspRange({ ...at, length: name.length })), toggle, values, given, fallback,
-    defined: defined && { value: defined.value, uri: path && pathToFileURL(path).href, fileId: defined.location.fileId, line: defined.location.line - 1 },
+    defined: defined && { value: defined.value, uri: fileUri(files, defined.location.fileId), fileId: defined.location.fileId, line: defined.location.line - 1 },
   };
 };
 

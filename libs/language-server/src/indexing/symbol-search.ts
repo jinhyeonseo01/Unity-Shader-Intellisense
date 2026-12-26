@@ -10,8 +10,8 @@ import type { ProjectIndex } from "./project-index";
 import { reviewedDescription } from "./symbol-description";
 
 export type SymbolQuery = { kind: "symbolSearch"; search: Omit<SymbolSearchParams, "projectRoot"> } | { kind: "symbol"; name: string };
-/** `about`: what the comment above it or the reviewed descriptions say. `code`: a macro's directive as it is written. */
-export type IndexedDefinition = FileLocation & { kind: SymbolKind; title: string; about: string | null; code: string | null };
+/** `about`: what the reviewed descriptions say. `comment`: what is written above it. `code`: a macro's directive as it is written. */
+export type IndexedDefinition = FileLocation & { kind: SymbolKind; title: string; about: string | null; comment: string | null; code: string | null };
 type IndexedSymbol = Omit<SymbolSearch["symbols"][number], "definitions"> & { definitions: IndexedDefinition[] };
 export type SymbolQueryResult =
   | ({ kind: "symbolSearch"; incomplete: boolean; symbols: IndexedSymbol[] } & Pick<SymbolSearch, "total" | "unfiltered" | "places" | "kinds">)
@@ -24,7 +24,7 @@ const GROUP_ROWS = 20;
 const MAX_CODE_LINES = 12;
 
 /** `aboutEnglish`: the English text of a translated `about`, which a search finds too. */
-type Definition = FileLocation & { title: string; about: string | null; aboutEnglish: string | null };
+type Definition = FileLocation & { title: string; about: string | null; aboutEnglish: string | null; comment: string | null };
 type Row = { name: string; lower: string; kind: SymbolKind; definitions: Definition[]; text: string };
 
 const tables = new WeakMap<ProjectIndex, Row[]>();
@@ -50,11 +50,10 @@ function table(index: ProjectIndex, project: UnityProject): Row[] {
       const from = Math.max(0, line - 2 - MAX_DOC_LINES);
       // What is written above a #pragma is about the lines that follow, not about one keyword.
       const comment = kind === "keyword" ? null : docCommentAbove(text.slice(from, line).join("\n"), line - from);
-      const reviewed = comment === null ? reviewedDescription(kind, name, fileId) : null;
-      const about = comment ?? reviewed?.text ?? null;
+      const reviewed = reviewedDescription(kind, name, fileId);
       const id = `${kind}|${name}`;
       const row = rows.get(id) ?? { name, lower: name.toLowerCase(), kind, definitions: [], text: "" };
-      row.definitions.push({ fileId, line, col, length, title, about, aboutEnglish: reviewed?.en ?? null });
+      row.definitions.push({ fileId, line, col, length, title, about: reviewed?.text ?? null, aboutEnglish: reviewed?.en ?? null, comment });
       rows.set(id, row);
     }
   }
@@ -71,7 +70,7 @@ function table(index: ProjectIndex, project: UnityProject): Row[] {
   const all = [...rows.values()];
   for (const row of all) {
     row.definitions.sort((a, b) => order(a, b) || Number(isDeprecated(a)) - Number(isDeprecated(b)) || compare(a.fileId, b.fileId) || a.line - b.line || a.col - b.col);
-    row.text = [row.name, row.kind, ...new Set(row.definitions.flatMap(({ fileId, title, about, aboutEnglish }) => [fileId, title, about ?? "", aboutEnglish ?? ""]))].join("\n").toLowerCase();
+    row.text = [row.name, row.kind, ...new Set(row.definitions.flatMap(({ fileId, title, about, aboutEnglish, comment }) => [fileId, title, about ?? "", aboutEnglish ?? "", comment ?? ""]))].join("\n").toLowerCase();
   }
   all.sort((a, b) => Number(a.kind === "keyword") - Number(b.kind === "keyword") || order(a.definitions[0], b.definitions[0]) || compare(a.lower, b.lower) || kindRank(a) - kindRank(b) || compare(a.name, b.name));
   tables.set(index, all);
@@ -122,7 +121,8 @@ function searchSymbols(index: ProjectIndex, project: UnityProject, { query, plac
     kinds: counted(matching.filter(inPlaces), ({ kind }) => [kind]).sort((a, b) => kindRank({ kind: a.id }) - kindRank({ kind: b.id })),
     symbols: shown.map((row) => {
       const definitions = row.definitions.filter(({ fileId }) => !places.length || places.includes(fileIdRoot(fileId)));
-      return { name: row.name, kind: row.kind, count: definitions.length, about: definitions.find(({ about }) => about)?.about ?? null,
+      const said = definitions.find(({ about, comment }) => about ?? comment);
+      return { name: row.name, kind: row.kind, count: definitions.length, about: said?.about ?? said?.comment ?? null,
         definitions: definitions.slice(0, ROW_DEFINITIONS).map((definition) => ({ ...definition, kind: row.kind, code: null })) };
     }),
   };

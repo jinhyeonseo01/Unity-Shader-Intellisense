@@ -67,7 +67,7 @@ test("the installed extension follows Shader.Find and UsePass and renames closed
   }
 });
 
-test("the installed extension completes and checks keywords and properties in C# strings", async () => {
+test("the installed extension follows, completes and checks keywords and properties in C# strings", async () => {
   await activateExtension();
   const shader = projectFile("Assets", "Shaders", "ScriptNames.shader");
   const script = projectFile("Assets", "ScriptNames.cs");
@@ -95,6 +95,18 @@ test("the installed extension completes and checks keywords and properties in C#
     };
     assert.deepEqual(await labels("_ScriptGlwo"), ["_ScriptGlow"]);
     assert.deepEqual(await labels("_SCRIPT_RMI"), ["_SCRIPT_RIM"]);
+    const inScript = (text: string) => code.positionAt(code.getText().indexOf(text) + 2);
+    const definitions = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>("vscode.executeDefinitionProvider", script, inScript("_SCRIPT_RIM"));
+    assert.deepEqual(definitions.map((row) => ("uri" in row ? row.uri : row.targetUri).toString()), [shader.toString()]);
+    const hovers = async (text: string) => (await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", script, inScript(text)))
+      .flatMap(({ contents }) => contents.map((content) => (typeof content === "string" ? content : content.value))).join("\n");
+    assert.match(await hovers("_ScriptGlow"), /_ScriptGlow \("Glow", Float\) = 0/);
+    assert.equal(await hovers("SetFloat"), "");
+    const source = await vscode.workspace.openTextDocument(shader);
+    const renamed = await vscode.commands.executeCommand<vscode.WorkspaceEdit>("vscode.executeDocumentRenameProvider", shader,
+      source.positionAt(source.getText().indexOf("_SCRIPT_RIM") + 2), "_SCRIPT_EDGE");
+    assert.deepEqual(renamed.entries().map(([uri, edits]) => [uri.toString(), edits.map(({ newText }) => newText)]).sort(),
+      [[script.toString(), ["_SCRIPT_EDGE"]], [shader.toString(), ["_SCRIPT_EDGE"]]].sort());
     await settings.update("csharp.enabled", false, vscode.ConfigurationTarget.Global);
     await waitFor(reported, (codes) => !codes.length, "the setting turns the checks off");
     assert.deepEqual(await labels("_ScriptGlwo"), []);

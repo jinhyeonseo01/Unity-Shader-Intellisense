@@ -1,5 +1,5 @@
-// What a hover says about a name: the comment above its declaration, else the
-// reviewed description, in the language of the page where it is translated.
+// What a hover says about a name: the reviewed description, in the language of
+// the page where it is translated, and the comment above its declaration.
 
 import { isDescribedSymbol } from "@clerin/shader-engine/services/described-symbols";
 import type { ViewerLocale } from "../i18n-types";
@@ -23,10 +23,12 @@ async function lookUp(load: Load | undefined, name: string): Promise<string | nu
   return descriptions && Object.hasOwn(descriptions, name) ? descriptions[name] : null;
 }
 
-export async function hoverDescription(hover: CoreHover, locale: ViewerLocale): Promise<string | null> {
+export async function hoverDescription(hover: CoreHover, locale: ViewerLocale): Promise<{ description: string | null; comment: string | null }> {
   const translated = TRANSLATED[locale];
-  if (hover.describedAs) return await lookUp(translated?.builtins, hover.describedAs) ?? hover.doc ?? null;
-  if (hover.doc) return hover.doc;
-  if (!hover.name || !isDescribedSymbol(hover.kind, hover.location?.fileId ?? null, hover.global === true)) return null;
-  return await lookUp(translated?.symbols, hover.name) ?? lookUp(SYMBOLS, hover.name);
+  if (hover.describedAs) return { description: await lookUp(translated?.builtins, hover.describedAs) ?? hover.doc ?? null, comment: null };
+  const described = hover.name && isDescribedSymbol(hover.kind, hover.location?.fileId ?? null, hover.global === true);
+  return {
+    description: described ? await lookUp(translated?.symbols, hover.name!) ?? await lookUp(SYMBOLS, hover.name!) : null,
+    comment: hover.doc ?? null,
+  };
 }

@@ -11,7 +11,8 @@ namespace Clerin.ShaderIntelliSense
 {
     /// <summary>
     /// shaders.json: the names of the shaders that no .shader file of the
-    /// project declares, which are Unity's own and those of Shader Graph.
+    /// project declares, which are Unity's own and those of Shader Graph, and
+    /// what Unity last made of each graph.
     /// ShaderUtil.GetAllShaderInfo knows them too, but loads every shader of
     /// the project.
     /// </summary>
@@ -34,6 +35,16 @@ namespace Clerin.ShaderIntelliSense
         class Names : Content
         {
             public string[] names;
+            /// <summary>Those that Unity made a shader of. The extension asks again for the code of one that changed.</summary>
+            public Graph[] graphs;
+        }
+
+        [Serializable]
+        class Graph
+        {
+            public string asset;
+            /// <summary>Of everything its import read.</summary>
+            public string hash;
         }
 
         readonly Dictionary<string, (DateTime changed, string[] names)> graphs = new();
@@ -46,7 +57,11 @@ namespace Clerin.ShaderIntelliSense
         {
             var files = AssetDatabase.FindAssets("t:Shader").Select(AssetDatabase.GUIDToAssetPath).Where(path => path.EndsWith(".shadergraph", StringComparison.OrdinalIgnoreCase)).Distinct().ToArray();
             foreach (var gone in graphs.Keys.Except(files).ToArray()) graphs.Remove(gone);
-            return new Names { names = BuiltIn().Concat(files.SelectMany(NamesOf)).Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray() };
+            return new Names
+            {
+                names = BuiltIn().Concat(files.SelectMany(NamesOf)).Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray(),
+                graphs = files.Select(asset => new Graph { asset = asset, hash = AssetDatabase.GetAssetDependencyHash(asset).ToString() }).ToArray(),
+            };
         }
 
         /// <summary>They are the same until Unity quits.</summary>

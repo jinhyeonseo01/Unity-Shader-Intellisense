@@ -1,5 +1,5 @@
-// The shader files of the workspace's projects, and only those: what the index
-// reads in Assets/, in the project's packages and in the editor. A native tree,
+// The shader files and Shader Graphs of the workspace's projects, and only those: what is
+// in Assets/, in the project's packages and in the editor. A native tree,
 // so that its keyboard, search and decorations are the Explorer's.
 import * as path from "node:path";
 import {
@@ -9,7 +9,9 @@ import {
 import type { LanguageClient } from "vscode-languageclient/node";
 import { SHADER_FILES_REQUEST, type ShaderFileList, type ShaderFileRoot } from "@clerin/shader-language-server/protocol";
 import { iconName, type FileIcon } from "./file-icons";
+import { graphDocument, isGraph } from "./graph-shaders";
 import type { GraphTarget } from "./graph-page";
+import { NEW_SHADER } from "./new-shader";
 import { projectName } from "./labels";
 
 // Unity and version control tools write many files at once.
@@ -24,17 +26,21 @@ type Node = {
   /** Null for a file. */
   children: Node[] | null;
   uri?: Uri;
+  /** What opens for the file; of a Shader Graph the code Unity makes of it. */
+  document?: Uri;
   /** The path to include a file by. */
   include?: string;
   /** The file in the include graph. */
   target?: GraphTarget;
+  /** Of a folder, whether Unity would take a new shader in it. */
+  canAdd?: boolean;
   description?: string;
   icon?: ThemeIcon;
   expanded?: boolean;
 };
 
 /** A node as the e2e tests read it. */
-export type ShownNode = { label: string; description?: string; icon?: string; children?: ShownNode[] };
+export type ShownNode = { label: string; description?: string; icon?: string; menu?: string; children?: ShownNode[] };
 
 const GROUPS: { kind: ShaderFileRoot["kind"]; label: string }[] = [
   { kind: "assets", label: "Assets" },
@@ -48,6 +54,16 @@ const byName = (a: Node, b: Node) => Number(!a.children) - Number(!b.children) |
 // Windows and macOS do not tell the case of a path's letters apart, and the editor can be given either.
 const fileKey = ({ fsPath }: Uri) => process.platform === "linux" ? fsPath : fsPath.toLowerCase();
 
+const inWorkspace = (uri: Uri) => workspace.getWorkspaceFolder(uri) !== undefined;
+
+/** What the manifest's menus tell the nodes apart by: the kind, then what more can be done with it. */
+function menuOf({ uri, document, include, canAdd }: Node): string | undefined {
+  return uri && [include ? "file" : document ? "graph" : "folder", ...(inWorkspace(uri) ? ["workspace"] : []), ...(canAdd ? ["add"] : [])].join(" ");
+}
+
+/** Opens the search in a folder. Its whole path also finds what is outside the workspace, or in a folder git ignores as it does Library. */
+const findIn = ({ fsPath }: Uri) => commands.executeCommand("workbench.action.findInFiles", { filesToInclude: fsPath.replace(/[?*[\]]/g, "[$&]"), triggerSearch: false });
+
 function branch(parent: Node | null, id: string, label: string, more: Partial<Node> = {}): Node {
   const node: Node = { id: parent ? `${parent.id}/${id}` : id, label, parent, children: [], ...more };
   parent?.children!.push(node);
@@ -55,14 +71,14 @@ function branch(parent: Node | null, id: string, label: string, more: Partial<No
 }
 
 /** Puts the files of a root, and the folders they are in, below its node. */
-function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadable }: ShaderFileRoot, projectRoot: string, byFile: Map<string, Node>): void {
+function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadable }: ShaderFileRoot, canAdd: boolean, projectRoot: string, byFile: Map<string, Node>): void {
   const folders = new Map([["", top]]);
   const folderOf = (relative: string): Node => {
     let node = folders.get(relative);
     if (!node) {
       const slash = relative.lastIndexOf("/");
       const name = relative.slice(slash + 1);
-      node = branch(folderOf(relative.slice(0, Math.max(0, slash))), name, name, { uri: Uri.file(path.join(rootPath, relative)) });
+      node = branch(folderOf(relative.slice(0, Math.max(0, slash))), name, name, { uri: Uri.file(path.join(rootPath, relative)), canAdd });
       folders.set(relative, node);
     }
     return node;
@@ -71,10 +87,11 @@ function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadab
     const slash = file.lastIndexOf("/");
     const name = file.slice(slash + 1);
     const uri = Uri.file(path.join(rootPath, file));
+    const document = isGraph(file) ? graphDocument(uri) : uri;
     // Unity finds the editor's headers by their name alone.
-    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, include: kind === "builtin" ? file : `${rootId}/${file}`,
-      target: { projectRoot, file: `${rootId}/${file}`, program: null } });
-    if (!byFile.has(fileKey(uri))) byFile.set(fileKey(uri), node);
+    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, document,
+      ...(isGraph(file) ? {} : { include: kind === "builtin" ? file : `${rootId}/${file}`, target: { projectRoot, file: `${rootId}/${file}`, program: null } }) });
+    if (!byFile.has(fileKey(document))) byFile.set(fileKey(document), node);
   }
   for (const relative of unreadable) {
     Object.assign(folderOf(relative), { description: l10n.t("could not be read"), icon: new ThemeIcon("warning", new ThemeColor("list.warningForeground")) });
@@ -91,17 +108,20 @@ function projectNodes(roots: ShaderFileRoot[], projectRoot: string, project: Nod
     const group = branch(project, project ? kind : `${projectRoot}|${kind}`, label, {
       uri: Uri.file(single ? held[0].path : path.join(projectRoot, ...(kind === "packages" ? ["Packages"] : ["Library", "PackageCache"]))),
       expanded: kind === "assets",
+      canAdd: kind === "assets" && !readOnly,
       ...(readOnly ? { description: l10n.t("read-only") } : {}),
     });
     if (single) {
-      addFiles(group, held[0], projectRoot, byFile);
+      addFiles(group, held[0], !readOnly, projectRoot, byFile);
       return [group];
     }
     for (const root of held) {
       const place = root.elsewhere ? (root.readOnly ? l10n.t("the editor's copy") : l10n.t("outside the project")) : null;
+      // A new shader is made in the project's own folder.
+      const canAdd = !root.readOnly && !root.elsewhere;
       addFiles(branch(group, root.id, root.id.slice("Packages/".length), {
-        uri: Uri.file(root.path), icon: new ThemeIcon("package"), description: [root.version, place].filter(Boolean).join(" · "),
-      }), root, projectRoot, byFile);
+        uri: Uri.file(root.path), icon: new ThemeIcon("package"), description: [root.version, place].filter(Boolean).join(" · "), canAdd,
+      }), root, canAdd, projectRoot, byFile);
     }
     group.children!.sort(byName);
     return [group];
@@ -139,10 +159,22 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
         if (visible) this.refresh();
       }),
       window.onDidChangeActiveTextEditor(() => this.follow()),
-      onFile("unityShader.files.openToSide", ({ uri }) => commands.executeCommand("vscode.open", uri, ViewColumn.Beside)),
+      onFile("unityShader.files.openToSide", ({ document }) => commands.executeCommand("vscode.open", document, ViewColumn.Beside)),
       onFile("unityShader.files.copyIncludePath", ({ include }) => include && env.clipboard.writeText(include)),
       onFile("unityShader.files.showInGraph", ({ target }) => target && commands.executeCommand("unityShader.showInGraph", target)),
       onFile("unityShader.files.reveal", ({ uri }) => commands.executeCommand("revealFileInOS", uri)),
+      onFile("unityShader.files.revealInExplorer", ({ uri }) => commands.executeCommand("revealInExplorer", uri)),
+      // VS Code's own commands for these two can copy what is selected in the Explorer or in the tabs instead.
+      onFile("unityShader.files.copyPath", ({ uri }) => env.clipboard.writeText(uri.fsPath)),
+      onFile("unityShader.files.copyRelativePath", ({ uri }) => {
+        const folder = workspace.getWorkspaceFolder(uri);
+        return folder && env.clipboard.writeText(path.relative(folder.uri.fsPath, uri.fsPath));
+      }),
+      // VS Code's own, so that a file chosen in the Explorer can be compared with one from here.
+      onFile("unityShader.files.selectForCompare", ({ uri }) => commands.executeCommand("selectForCompare", uri)),
+      onFile("unityShader.files.compareWithSelected", ({ uri }) => commands.executeCommand("compareFiles", uri)),
+      onFile("unityShader.files.findInFolder", ({ uri }) => findIn(uri)),
+      onFile("unityShader.files.newShader", ({ uri }) => commands.executeCommand(NEW_SHADER, uri)),
     ];
   }
 
@@ -178,7 +210,8 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     return node.parent;
   }
 
-  getTreeItem({ id, label, children, uri, include, description, icon, expanded }: Node): TreeItem {
+  getTreeItem(node: Node): TreeItem {
+    const { id, label, children, uri, document, description, icon, expanded } = node;
     const item = new TreeItem(label, !children?.length ? TreeItemCollapsibleState.None
       : expanded ? TreeItemCollapsibleState.Expanded : TreeItemCollapsibleState.Collapsed);
     item.id = id;
@@ -186,15 +219,15 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     item.tooltip = uri?.fsPath;
     item.iconPath = icon ?? (children ? ThemeIcon.Folder : this.fileIcon(label));
     item.resourceUri = uri;
-    if (uri) item.contextValue = include ? "file" : "folder";
-    if (include) item.command = { command: "vscode.open", title: "", arguments: [uri] };
+    item.contextValue = menuOf(node);
+    if (document) item.command = { command: "vscode.open", title: "", arguments: [document] };
     return item;
   }
 
   /** What the view holds, for the e2e tests. */
   shown(): { visible: boolean; message: string | undefined; selected: string[]; nodes: ShownNode[] } {
-    const outline = ({ label, description, children }: Node): ShownNode => ({
-      label, ...(description ? { description } : {}), ...(children ? { children: children.map(outline) } : { icon: iconName(this.fileIcon(label)) }),
+    const outline = (node: Node): ShownNode => ({
+      label: node.label, menu: menuOf(node), ...(node.description ? { description: node.description } : {}), ...(node.children ? { children: node.children.map(outline) } : { icon: iconName(this.fileIcon(node.label)) }),
     });
     return { visible: this.view.visible, message: this.view.message, selected: this.view.selection.map(({ id }) => id), nodes: this.nodes.map(outline) };
   }

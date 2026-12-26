@@ -1,6 +1,7 @@
-import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
+import { locationIn, type FileLocation } from "@clerin/shader-engine/language-service/locations";
 import { isShaderFile, parseShaderLab, type ShaderLabString } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
+import { isCSharpFile } from "../project/project-files";
 import { scanShaderFind, type ShaderFindScan } from "./csharp-shader-find";
 
 type Kind = "shader" | "pass" | "fallback" | "dependency" | "useShader" | "usePass" | "find" | "badUsePass";
@@ -37,10 +38,6 @@ function plain(token: ShaderLabString | null): token is ShaderLabString {
   return !!token?.closed && !/["\\\x00-\x1f]/.test(token.value);
 }
 
-function location(file: SourceFile, start: number, end: number): FileLocation {
-  return { fileId: file.fileId, ...file.positionOf(start), length: end - start };
-}
-
 function findBindings(scripts: Iterable<ShaderFindScan>) {
   let declaresUnityShader = false;
   let shadowsImport = false;
@@ -53,7 +50,7 @@ function findBindings(scripts: Iterable<ShaderFindScan>) {
 
 function findSites(file: SourceFile, scan: ShaderFindScan, { declaresUnityShader, shadowsImport }: ReturnType<typeof findBindings>) {
   return scan.calls.map((call) => ({
-    site: { ...location(file, call.start, call.end), kind: "find", shader: call.name } satisfies NameSite,
+    site: { ...locationIn(file, call.start, call.end), kind: "find", shader: call.name } satisfies NameSite,
     uncertain: declaresUnityShader || (call.receiver === "import" && shadowsImport),
     receiver: call.receiver,
   }));
@@ -67,7 +64,7 @@ function shaderFile(file: SourceFile): ShaderFile {
   const add = (token: ShaderLabString, kind: Kind, shader: string, offset = 0, length = token.value.length,
     pass?: string, subShader?: number) => {
     const start = token.start + 1 + offset;
-    sites.push({ ...location(file, start, start + length), kind, shader, pass, subShader });
+    sites.push({ ...locationIn(file, start, start + length), kind, shader, pass, subShader });
   };
   if (complete && doc.nameToken) add(doc.nameToken, "shader", doc.nameToken.value);
   for (const sub of doc.subShaders) {
@@ -135,7 +132,7 @@ export function indexShaderLinks(inventory: ReadonlyMap<string, string | null>, 
   }
   for (const [id, text] of assets) {
     if (!current()) return null;
-    if (!/\.cs$/i.test(id)) continue;
+    if (!isCSharpFile(id)) continue;
     if (text === null) {
       complete = false;
       continue;
@@ -186,7 +183,7 @@ export function commandNameAt(fileId: string, text: string, line: number, col: n
   const find = (tokens: (ShaderLabString | null)[]) => tokens.find((token) => plain(token) && token.start < offset && offset < token.end);
   const used = find(doc.subShaders.flatMap(({ passes }) => passes.map(({ usePassToken }) => usePassToken)));
   const token = used ?? find([...doc.fallbacks.map(({ nameToken }) => nameToken), ...doc.dependencies.map(({ shaderToken }) => shaderToken)]);
-  return token ? { site: { ...location(file, token.start + 1, token.end - 1), kind: used ? "badUsePass" : "fallback", shader: token.value },
+  return token ? { site: { ...locationIn(file, token.start + 1, token.end - 1), kind: used ? "badUsePass" : "fallback", shader: token.value },
     typed: file.text.slice(token.start + 1, offset), pass: !!used } : undefined;
 }
 

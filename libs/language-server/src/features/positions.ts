@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import type { Location, Position, Range } from "vscode-languageserver/node";
 import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
 import type { Position as EnginePosition } from "@clerin/shader-engine/text/source-file";
+import { graphOfShader, graphUri } from "../project/graph-shaders";
 import type { ProjectFiles } from "../project/project-files";
 
 export const enginePosition = (position: Position): EnginePosition => ({ line: position.line + 1, col: position.character + 1 });
@@ -18,10 +19,10 @@ export function lspSpan(at: { line: number; col: number; endLine: number; endCol
   return { start: { line: at.line - 1, character: at.col - 1 }, end: { line: at.endLine - 1, character: at.endCol - 1 } };
 }
 
-/** The file:// URI of a file id; null for a file with no place on disk (what Unity adds to every pass). */
+/** The URI of a file id, file:// unless Unity made it of a graph; null for a file with no place on disk (what Unity adds to every pass). */
 export function fileUri(files: ProjectFiles, fileId: string): string | null {
   const filePath = files.pathOf(fileId);
-  return filePath ? pathToFileURL(filePath).href : null;
+  return !filePath ? null : graphOfShader(fileId) ? graphUri(filePath) : pathToFileURL(filePath).href;
 }
 
 export function lspLocations(files: ProjectFiles, found: FileLocation[]): Location[] {

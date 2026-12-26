@@ -706,6 +706,17 @@
     border-radius: 0;
   }
 
+  .shader-code-viewer-root .monaco-editor .monaco-hover .markdown-hover blockquote {
+    margin: 0.5rem 0;
+    padding-left: 0.6rem;
+    border-left: 2px solid #4b515c;
+  }
+
+  .shader-code-viewer-root .monaco-editor .monaco-hover .markdown-hover blockquote p {
+    margin: 0;
+    color: #a8adb5;
+  }
+
   .shader-code-viewer-root .monaco-editor .monaco-hover a {
     color: #6cb5ff;
   }

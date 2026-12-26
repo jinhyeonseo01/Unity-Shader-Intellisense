@@ -10,9 +10,9 @@ import type { ContextModel } from "./shader-context";
 export const GRAPH_SCRIPT = ["dist", "graph.js"] as const;
 export type GraphTabs = PageTabs<GraphPage, GraphStart>;
 
-export function graphTabs(graphs: IncludeGraphs, model: ContextModel, memory: Memento, script: Uri): GraphTabs {
+export function graphTabs(graphs: IncludeGraphs, model: ContextModel, memory: Memento, script: Uri, icon: Uri): GraphTabs {
   const tabs: GraphTabs = new PageTabs({
-    type: "unityShader.graph", view: "graph", style: GRAPH_STYLE, script, start: graphStart,
+    type: "unityShader.graph", icon, view: "graph", style: GRAPH_STYLE, script, start: graphStart,
     content: (owner, start) => new GraphPage(graphs, model, memory, { ...owner, mayFollow: () => !tabs.reveal(({ state }) => !state.pinned) }, start),
   });
   return tabs;

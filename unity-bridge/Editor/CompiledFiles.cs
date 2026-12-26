@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Unity.Scripting.LifecycleManagement;
 using UnityEditor;
+using UnityEditor.PackageManager;
 using UnityEditor.Rendering;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
@@ -26,15 +27,33 @@ namespace Clerin.ShaderIntelliSense
         static readonly Dictionary<string, (string asset, string disk)[]> Read = new();
         static readonly Dictionary<(string shader, string file, int line, string message), string> Told = new();
 
+        const string StartedKey = "Clerin.ShaderIntelliSense.Started";
+        const string ReadKey = "Clerin.ShaderIntelliSense.Read:";
+
+        /// <summary>Unity has read every file by the time it runs this code first.</summary>
+        [InitializeOnLoadMethod]
+        static void Start()
+        {
+            if (SessionState.GetString(StartedKey, "") == "") SessionState.SetString(StartedKey, DateTime.UtcNow.Ticks.ToString());
+        }
+
         public static void Imported(IEnumerable<string> files)
         {
             // What is known of the files stays until then: the user can save a change that Unity has not compiled yet.
-            foreach (var file in files) Hashes.Remove(file);
+            foreach (var file in files)
+            {
+                Hashes.Remove(file);
+                if (ShaderOpener.IsShaderSource(file) || ShaderOpener.IsShaderGraph(file)) SessionState.SetString(ReadKey + file, WrittenAt(OnDisk(file)).ToString());
+            }
             Read.Clear();
             Told.Clear();
         }
 
         public static bool IsAsset(string path) => path.StartsWith("Assets/", StringComparison.Ordinal) || path.StartsWith("Packages/", StringComparison.Ordinal);
+
+        /// <summary>Whether the user can change it: not so in a package that Unity manages.</summary>
+        public static bool IsEditable(string asset) =>
+            !asset.StartsWith("Packages/", StringComparison.Ordinal) || PackageInfo.FindForAssetPath(asset)?.source is PackageSource.Embedded or PackageSource.Local;
 
         /// <summary>The asset, or the name of a file that is none or cannot be told.</summary>
         public static string AssetOf(ShaderMessage message, string shader)
@@ -74,6 +93,16 @@ namespace Clerin.ShaderIntelliSense
             return Hashes[asset] = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(disk))).Replace("-", "").ToLowerInvariant();
         }
 
+        static long WrittenAt(string disk) => File.GetLastWriteTimeUtc(disk).Ticks;
+
+        /// <summary>
+        /// Whether Unity has read these files as they are now. It compiles what it
+        /// read when it last imported them, and does that when its window is used.
+        /// </summary>
+        public static bool AreRead(IEnumerable<(string asset, string disk)> files) => files.All(file =>
+            long.TryParse(SessionState.GetString(ReadKey + file.asset, ""), out var read) ? WrittenAt(file.disk) == read
+                : WrittenAt(file.disk) <= long.Parse(SessionState.GetString(StartedKey, "0")));
+
         static bool IsEndOf(string path, string end) => end != "" && (path.Equals(end, StringComparison.OrdinalIgnoreCase) || path.EndsWith(" " + end, StringComparison.OrdinalIgnoreCase));
 
         static bool Mentions(string disk, ShaderMessage message)
@@ -84,9 +113,12 @@ namespace Clerin.ShaderIntelliSense
         }
 
         /// <summary>The shader and what it includes, under any condition.</summary>
-        static (string asset, string disk)[] FilesOf(string shader)
+        static (string asset, string disk)[] FilesOf(string shader) =>
+            Read.TryGetValue(shader, out var known) ? known : Read[shader] = FilesOf(shader, null);
+
+        /// <summary>`code`: what Unity compiles of the shader, which is not in the file of a graph; null for its file.</summary>
+        public static (string asset, string disk)[] FilesOf(string shader, string code)
         {
-            if (Read.TryGetValue(shader, out var known)) return known;
             var files = new List<(string asset, string disk)>();
             var seen = new HashSet<string> { shader };
             var next = new Queue<string>(seen);
@@ -96,14 +128,14 @@ namespace Clerin.ShaderIntelliSense
                 var disk = OnDisk(asset);
                 if (!File.Exists(disk)) continue;
                 files.Add((asset, disk));
-                foreach (Match include in Include.Matches(File.ReadAllText(disk)))
+                foreach (Match include in Include.Matches(asset == shader && code != null ? code : File.ReadAllText(disk)))
                 {
                     var path = include.Groups[1].Value;
                     if (!IsAsset(path)) path = Combined(asset, path);
                     if (seen.Add(path)) next.Enqueue(path);
                 }
             }
-            return Read[shader] = files.ToArray();
+            return files.ToArray();
         }
 
         static string Combined(string asset, string relative)

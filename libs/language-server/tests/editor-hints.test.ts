@@ -39,7 +39,7 @@ async function opened(t: Parameters<typeof testProject>[0]) {
   return { analyses, uri, context, position };
 }
 
-test("hover describes intrinsics and Unity's functions, and shows a comment instead where there is one", async (t) => {
+test("hover describes intrinsics and Unity's functions, and shows a comment below as a quote", async (t) => {
   const { uri, context, position } = await opened(t);
   const shown = async (text: string, options = {}) => ((await hover(context, position(text), options))!.contents as MarkupContent).value;
   const intrinsic = await shown("atan2(");
@@ -52,8 +52,7 @@ test("hover describes intrinsics and Unity's functions, and shows a comment inst
   setLanguage(undefined);
   assert.match(await shown("AdditionalLightShadow("), /Returns the shadow/);
   const commented = await shown("AdditionalLightRealtimeShadow(");
-  assert.match(commented, /Written here/);
-  assert.doesNotMatch(commented, /Samples an additional light/);
+  assert.match(commented, /\n\nSamples an additional light[^\n]*\n\n> Written here\\\.\n\nfunction · /);
   // The user's own function has the name of a described one by chance.
   assert.doesNotMatch(await shown("ASU2(1"), /AMD/);
 

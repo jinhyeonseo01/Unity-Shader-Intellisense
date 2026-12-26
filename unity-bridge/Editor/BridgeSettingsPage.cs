@@ -6,11 +6,12 @@ namespace Clerin.ShaderIntelliSense
     /// <summary>Preferences > Shader IntelliSense.</summary>
     internal static class BridgeSettingsPage
     {
+        public const string Path = "Preferences/Shader IntelliSense";
         const string Repository = "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense";
         const string Extension = "https://marketplace.visualstudio.com/items?itemName=clerin.shader-intellisense-for-unity";
 
         [SettingsProvider]
-        static SettingsProvider Create() => new SettingsProvider("Preferences/Shader IntelliSense", SettingsScope.User)
+        static SettingsProvider Create() => new SettingsProvider(Path, SettingsScope.User)
         {
             guiHandler = _ => Draw(),
             keywords = new[] { "shader", "VS Code", "HLSL", "GitHub" },
@@ -37,7 +38,7 @@ namespace Clerin.ShaderIntelliSense
         static void DrawState()
         {
             var send = EditorGUILayout.Toggle(
-                new GUIContent("Send state to VS Code", "Rendering settings, the selected material and compile errors go to Library/ShaderIntelliSense, where the extension reads them."),
+                new GUIContent("Send state to VS Code", "Rendering settings, the selected material and compile errors go to Library/ShaderIntelliSense, where the extension reads them and leaves what it asks of Unity."),
                 BridgeSettings.SendState);
             if (send != BridgeSettings.SendState) BridgeSettings.SendState = send;
             using (new EditorGUI.DisabledScope(!send)) EditorGUILayout.LabelField("Last sent", send && EditorSession.LastSent != "" ? EditorSession.LastSent : "Never");

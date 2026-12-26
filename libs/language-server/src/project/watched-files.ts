@@ -25,8 +25,8 @@ export const WATCHERS: FileSystemWatcher[] = [
   "**/Packages/packages-lock.json",
   "**/Library/PackageCache/*/package.json",
   "**/*.asset",
-  `**/*.{${SOURCE_EXTENSIONS.join(",")},cs,mat,shadergraph}`,
-  "**/*.{shader,shadergraph,mat}.meta",
+  `**/*.{${SOURCE_EXTENSIONS.join(",")},cs,mat,shadergraph,shadersubgraph}`,
+  "**/*.{shader,shadergraph,shadersubgraph,mat,hlsl,cginc}.meta",
   "**/Temp/shader-stripping.json",
 ].map((globPattern): FileSystemWatcher => ({ globPattern })).concat({
   // Unity deletes the whole folder when it quits.

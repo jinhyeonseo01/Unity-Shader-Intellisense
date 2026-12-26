@@ -3,7 +3,7 @@
 // makes text from the values it is given and changes nothing.
 import { l10n } from "vscode";
 import {
-  keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
+  isShaderHeader, keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { attribute, button, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
@@ -258,7 +258,7 @@ function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, { di
   const passText = pass ?? l10n.t("No pass");
   const index = indexes.get(project.root)?.state;
   // Until the index is ready, a shader that includes the header can still be found.
-  const alone = shader === null && /\.(?:hlsl|hlsli|cginc)$/i.test(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
+  const alone = shader === null && isShaderHeader(file) && (index === "ready" || index === "off" || index === "failed" || project.standalone !== undefined);
   return `<div class="about"><div><strong title="${h(`${file}\n${project.root}`)}">${h(fileName(file))}</strong></div>
 ${live ? "" : `<small>${h(l10n.t("last shader, locked while another file is edited"))}</small>`}
 ${status.map(({ kind, label, description, tooltip, action }) => `<button class="link state ${STATUS_CLASSES[kind]}" data-action="${action}" title="${h(tooltip ?? label)}"><i aria-hidden="true">${STATUS_ICONS[kind]}</i><span>${h(label)}${
@@ -487,7 +487,8 @@ function materialHtml(sections: MaterialSection[], context: ShaderContext, live:
       const chosen = key === applied;
       const about = chosen ? [materialOrigin(material) || description, material.keywords.join(" ")] : [description];
       return optionHtml("material", key, h(label), about.filter(Boolean).map(breakable),
-        { chosen, live, end: slot.kind === "saved" && live ? link("deletePreset", l10n.t("Delete"), { key: slot.id, title: l10n.t("Delete this preset") }) : "" });
+        { chosen, live, end: slot.kind === "saved" && live ? link("deletePreset", l10n.t("Delete"), { key: slot.id, title: l10n.t("Delete this preset") })
+          : slot.kind === "project" && chosen && connection === "connected" && material.follow !== "applied" ? link("selectInUnity", l10n.t("Select in Unity"), { title: l10n.t("Select this material in the Unity editor") }) : "" });
     }).join("")}`).join("")
     + (live ? `<p class="actions"><button data-action="savePreset">${h(l10n.t("Save these keywords…"))}</button></p><p class="actions">${
       link("importPresets", l10n.t("Import saved keywords…"))} ${sections.some(({ choices }) => choices.some(({ slot }) => slot.kind === "saved")) ? link("exportPresets", l10n.t("Export…")) : ""}</p>` : "");

@@ -2,7 +2,14 @@ import type { Location, Position, SymbolInformation } from "vscode-languageserve
 import type { ProjectAnalyses } from "../project/project-analyses";
 import type { SearchScope } from "../protocol";
 import { symbolKind } from "./document-symbols";
+import { nameReferences } from "./name-uses";
 import { enginePosition, fileUri, lspLocations, lspRange } from "./positions";
+
+function distinct(found: Location[]): Location[] {
+  const locations = new Map(found.map((loc) => [JSON.stringify([loc.uri, loc.range.start]), loc]));
+  return [...locations.values()].sort((a, b) => a.uri.localeCompare(b.uri) ||
+    a.range.start.line - b.range.start.line || a.range.start.character - b.range.start.character);
+}
 
 export async function projectReferences(analyses: ProjectAnalyses, uri: string, position: Position, includeDeclaration: boolean,
   signal: AbortSignal, current: () => boolean,
@@ -12,20 +19,18 @@ export async function projectReferences(analyses: ProjectAnalyses, uri: string, 
   const { fileId, files, profile, project, service } = context;
   const local = await service.referenceSearch(fileId, enginePosition(position), profile, includeDeclaration, current);
   if (!local || !current()) return { locations: [] };
-  if (!local.target) return { locations: lspLocations(files, local.locations) };
   const index = analyses.indexScope(project.root);
+  // Another variable can have the name of a property in its own scope.
+  const outside = !index || (local.target?.kind === "hlsl" && !local.target.property) ? []
+    : await nameReferences(analyses, { scope: index, fileId }, position, includeDeclaration, signal, current);
+  if (!local.target) return { locations: distinct([...lspLocations(files, local.locations), ...outside]) };
   const indexed = index?.signal ? await analyses.searchIndex(index, { kind: "references", target: local.target, includeDeclaration }, signal) : null;
   if (indexed?.kind !== "references") return {
-    locations: lspLocations(files, local.locations),
+    locations: distinct([...lspLocations(files, local.locations), ...outside]),
     scope: { kind: "references", state: !index || index.status === "ready" ? "failed" : index.status, checked: 1, total: null },
   };
-  const locations = new Map<string, Location>();
-  for (const loc of lspLocations(files, [...local.locations, ...indexed.locations])) {
-    locations.set(JSON.stringify([loc.uri, loc.range.start]), loc);
-  }
   return {
-    locations: [...locations.values()].sort((a, b) => a.uri.localeCompare(b.uri) ||
-      a.range.start.line - b.range.start.line || a.range.start.character - b.range.start.character),
+    locations: distinct([...lspLocations(files, [...local.locations, ...indexed.locations]), ...outside]),
     scope: { kind: "references", state: indexed.incomplete ? "partial" : "ready", checked: indexed.checkedUnits, total: indexed.totalUnits },
   };
 }

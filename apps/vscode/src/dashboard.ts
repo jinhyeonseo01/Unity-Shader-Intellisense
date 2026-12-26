@@ -35,7 +35,7 @@ type State = { page: DashboardPage; project: string | null };
 type Saved = State & { graph: GraphState; symbols: SymbolsState };
 
 /** `user`: kept in every workspace. */
-export type DashboardParts = { problems: Problems; graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
+export type DashboardParts = { problems: Problems; graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; icon: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
 
 function stateOf(saved: unknown): State {
   const { page, project } = (saved ?? {}) as Partial<State>;
@@ -167,6 +167,7 @@ export class Dashboard implements Disposable {
     // A restored tab can come after one was opened: there is only one.
     this.tab?.panel.dispose();
     panel.title = l10n.t("Unity Shader Dashboard");
+    panel.iconPath = this.parts.icon;
     const page = new Page(panel.webview, `${DASHBOARD_STYLE}${MAIN_SHADERS_STYLE}${GRAPH_STYLE}${SYMBOLS_STYLE}`, (message) => this.received(message), { bundle: this.parts.script, started: () => this.graph.started() });
     this.tab = { panel, page };
     panel.onDidDispose(() => {
@@ -228,6 +229,7 @@ export class Dashboard implements Disposable {
       setting("inactiveCode.enabled", l10n.t("Dim inactive code"), l10n.t("code that is not compiled with these keywords")),
       setting("diagnostics.enabled", l10n.t("Show errors and warnings"), l10n.t("those of this extension; the shader panel has a switch to hide them for a while")),
       setting("shaderPanel.secondarySideBar", l10n.t("Shader panel in the Secondary Side Bar"), l10n.t("while its tab is shown there; otherwise on the left")),
+      setting("format.generatedCode", l10n.t("Format generated code"), l10n.t("the preprocessed output and the code of Shader Graphs")),
       setting("inlayHints.keywords", l10n.t("Active keywords after #pragma lines"), "multi_compile, shader_feature"),
       setting("inlayHints.inactiveBranches", l10n.t("Keyword that turns on a skipped branch"), l10n.t("after #if, #elif and #else"),
         [["project", l10n.t("Project files")], ["all", l10n.t("All files")], ["off", l10n.t("Off")]]),

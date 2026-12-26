@@ -6,6 +6,7 @@ import type { IndexRunner } from "../indexing/index-job";
 import type { IndexedHosts, IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { IndexedHost } from "../indexing/project-index";
 import type { IndexStatus, UnityProject } from "../protocol";
+import { graphOfShader } from "./graph-shaders";
 import type { ProjectFiles } from "./project-files";
 
 export type IndexScope = {
@@ -251,7 +252,7 @@ export class ProjectIndexing<T> {
     // A run that is not cancelled is of use to the next one, though a change made it out of date.
     const valid = () => !this.disposed && !cancel.signal.aborted;
     const result = Promise.resolve().then(() => valid() ? options.runner.run({
-      project, platform, openDocuments: service.snapshotOpenDocuments(), openAssets: new Map(assets), fresh,
+      project, platform, openDocuments: new Map([...service.snapshotOpenDocuments()].filter(([id]) => graphOfShader(id) === null)), openAssets: new Map(assets), fresh,
     }, cancel.signal, valid, (progress) => {
       if (valid() && !this.ready) this.tell({ projectRoot: project.root, ...progress });
     }) : null).then((index) => {

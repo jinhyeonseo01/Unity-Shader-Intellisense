@@ -1,4 +1,5 @@
 import type { BoundSymbol, MacroSymbol } from "../bind/binder";
+import { locationIn } from "../language-service/locations";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import {
   appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, unknownMacroNames, visitUnitFileOccurrences,
@@ -64,7 +65,7 @@ export function collectUnitDeclarations(services: UnitServices): Map<string, Uni
     if (!rows || symbol.container !== null) continue;
     const spelling = nameRow(services, symbol, fileId);
     const at = spelling ? { fileId: spelling[3] ?? fileId, line: spelling[0], col: spelling[1], length: spelling[2] }
-      : { fileId, ...result.files.get(fileId)!.positionOf(start), length: end - start };
+      : locationIn(result.files.get(fileId)!, start, end);
     rows.push({ ...at, kind: symbol.kind, name: symbol.name,
       title: symbolTitle(symbol.kind, symbol.name, typeToString(symbol.type), symbol.params ? titleParams(symbol) : null).text });
   }

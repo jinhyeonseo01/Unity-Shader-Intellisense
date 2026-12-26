@@ -66,9 +66,10 @@ test("a material property is renamed with its variable, unless a script names it
     await vscode.window.showTextDocument(document);
     const undeclared = async () => vscode.languages.getDiagnostics(uri).find(({ code }) => code === "SL_TOGGLE_KEYWORD");
     const found = await waitFor(undeclared, (d) => d !== undefined, "a toggle no pass declares is said");
-    const actions = await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", uri, found!.range, vscode.CodeActionKind.QuickFix.value);
-    const fix = actions.find(({ edit, title }) => edit && title.includes("_LINK_GLOW"));
-    assert.ok(fix?.edit && await vscode.workspace.applyEdit(fix.edit));
+    // None is given while the index takes the new file in.
+    const fix = await waitFor(async () => (await vscode.commands.executeCommand<vscode.CodeAction[]>("vscode.executeCodeActionProvider", uri, found!.range, vscode.CodeActionKind.QuickFix.value))
+      .find(({ edit, title }) => edit && title.includes("_LINK_GLOW")), (action) => action !== undefined, "a fix declares it");
+    assert.ok(await vscode.workspace.applyEdit(fix!.edit!));
     await waitFor(undeclared, (d) => d === undefined, "the fix clears it");
     assert.match(document.getText(), /#pragma shader_feature_local _LINK_GLOW\n/);
     await document.save();

@@ -30,7 +30,7 @@ namespace Clerin.ShaderIntelliSense
         }
 
         [Serializable]
-        class Message
+        public class Message
         {
             /// <summary>The asset of the shader that was compiled, and the asset the message is about.</summary>
             public string shader, file;
@@ -48,11 +48,13 @@ namespace Clerin.ShaderIntelliSense
             public string file, sha256;
         }
 
-        int reports;
+        static int reports;
         /// <summary>By shader asset. A shader that was unloaded keeps its messages until it is imported again.</summary>
-        static readonly Dictionary<string, Message[]> Known = new();
+        static readonly Dictionary<string, Message[]> ByShader = new();
         static readonly List<Object> Reported = new();
         static readonly HashSet<string> Imported = new();
+
+        public Message[] Known => (Latest as Messages)?.messages ?? Array.Empty<Message>();
 
         public CompileMessages() : base("compile-messages")
         {
@@ -62,12 +64,15 @@ namespace Clerin.ShaderIntelliSense
             };
         }
 
+        /// <summary>A variant was compiled without being drawn, which Unity tells nobody of.</summary>
+        public static void Compiled() => reports++;
+
         class Imports : AssetPostprocessor
         {
             static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
             {
                 var changed = imported.Concat(deleted).Concat(movedFrom).ToArray();
-                foreach (var file in changed) Known.Remove(file);
+                foreach (var file in changed) ByShader.Remove(file);
                 CompiledFiles.Imported(changed);
                 Imported.UnionWith(imported);
             }
@@ -87,7 +92,7 @@ namespace Clerin.ShaderIntelliSense
             foreach (var shader in Resources.FindObjectsOfTypeAll<Shader>()) Collect(shader);
             foreach (var shader in Resources.FindObjectsOfTypeAll<ComputeShader>()) Collect(shader);
             foreach (var shader in Resources.FindObjectsOfTypeAll<RayTracingShader>()) Collect(shader);
-            var messages = Known.OrderBy(entry => entry.Key, StringComparer.Ordinal).SelectMany(entry => entry.Value).Take(Limit).ToArray();
+            var messages = ByShader.OrderBy(entry => entry.Key, StringComparer.Ordinal).SelectMany(entry => entry.Value).Take(Limit).ToArray();
             var files = messages.Select(message => message.file).Where(CompiledFiles.IsAsset).Distinct();
             return new Messages { messages = messages, sources = files.Select(file => new Source { file = file, sha256 = CompiledFiles.Hash(file) }).ToArray() };
         }
@@ -118,7 +123,7 @@ namespace Clerin.ShaderIntelliSense
             if (!CompiledFiles.IsAsset(asset)) return;
             if (Count(shader) == 0)
             {
-                Known.Remove(asset);
+                ByShader.Remove(asset);
                 return;
             }
             Reported.Add(shader);
@@ -129,8 +134,12 @@ namespace Clerin.ShaderIntelliSense
                 RayTracingShader rays => ShaderUtil.GetRayTracingShaderMessages(rays),
                 _ => Array.Empty<ShaderMessage>(),
             };
-            // One mistake comes again with every variant, stage and platform.
-            Known[asset] = messages.GroupBy(message => (file: CompiledFiles.AssetOf(message, asset), message.line, message.severity, message.message)).Select(same => new Message
+            ByShader[asset] = Grouped(messages, asset);
+        }
+
+        /// <summary>One mistake comes again with every variant, stage and platform.</summary>
+        public static Message[] Grouped(IEnumerable<ShaderMessage> messages, string asset) =>
+            messages.GroupBy(message => (file: CompiledFiles.AssetOf(message, asset), message.line, message.severity, message.message)).Select(same => new Message
             {
                 shader = asset,
                 file = same.Key.file,
@@ -140,6 +149,5 @@ namespace Clerin.ShaderIntelliSense
                 variants = same.Select(message => message.messageDetails.Split('\n')[0]).Where(details => details != "").Distinct().Take(VariantLimit).ToArray(),
                 platforms = same.Select(message => message.platform.ToString()).Where(platform => !int.TryParse(platform, out _)).Distinct().ToArray(),
             }).ToArray();
-        }
     }
 }

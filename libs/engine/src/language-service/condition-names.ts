@@ -150,6 +150,25 @@ const valuesOf = ({ truth, compared }: Asked): string[] => {
   return [...numbers.map(([, text]) => text), ...[...all].filter(([key]) => typeof key === "string").map(([, text]) => text)];
 };
 
+// Each preprocesses the pass once.
+const MAX_SINGLE_TRIALS = 16;
+const MAX_SEVERAL_TRIALS = 24;
+
+/** Other values to try for the names that the code leaves open, null for none: one name's at a time, then those of several, the fewest names first. */
+export function* otherValues(names: readonly ConditionName[]): Generator<Record<string, string | null>> {
+  const choices = names.filter(({ defined }) => !defined).map(({ name, values, given }) =>
+    [...values.filter((value) => value !== given), ...(given === null ? [] : [null])].map((value) => ({ [name]: value })));
+  yield* choices.flat().slice(0, MAX_SINGLE_TRIALS);
+  const several: Record<string, string | null>[] = [];
+  let smaller = choices.flatMap((values, index) => values.map((value) => ({ value, next: index + 1 })));
+  while (smaller.length && several.length < MAX_SEVERAL_TRIALS) {
+    smaller = smaller.flatMap(({ value, next }) => choices.slice(next).flatMap((values, i) => values.map((more) => ({ value: { ...value, ...more }, next: next + i + 1 }))))
+      .slice(0, MAX_SEVERAL_TRIALS - several.length);
+    several.push(...smaller.map(({ value }) => value));
+  }
+  yield* several;
+}
+
 /** What the file's conditions ask, by name, in source order. */
 function readTests(file: SourceFile, owned: (line: number) => boolean, decided: (name: string) => boolean): Map<string, Asked> {
   const asked = new Map<string, Asked>();

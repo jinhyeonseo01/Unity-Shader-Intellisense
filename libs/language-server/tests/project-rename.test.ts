@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ResponseError } from "vscode-languageserver/node";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import { renameAcrossFiles } from "../src/features/editing";
+import { prepareRename, renameAcrossFiles } from "../src/features/editing";
 import { IndexWorker } from "../src/indexing/index-worker-client";
 import type { IndexRunner } from "../src/indexing/index-job";
 import { ProjectAnalyses } from "../src/project/project-analyses";
@@ -131,6 +131,24 @@ test("rename refuses incomplete scope, an unsafe shared spelling, and macro-gene
     assert.ok(await at.analyses.projectIndex(project.root));
     assert.equal(await at.refusal("Scaled"), why, body);
   }
+});
+
+test("a local is renamed in a package of the project, and a name of another package says where it is declared", async (t) => {
+  const own = "Packages/com.mine.shaders/Own.hlsl";
+  const text = '#include "Packages/com.unity.shared/Shared.hlsl"\nfloat Own(float value) { return Shared(value); }';
+  const cached = "Library/PackageCache/com.unity.shared@1";
+  const project = testProject(t, { [`Project/${own}`]: text, [`Project/${cached}/Shared.hlsl`]: "float Shared(float x) { return x; }" });
+  project.packages = [
+    { name: "com.mine.shaders", version: "1.0.0", source: "embedded", path: path.join(project.root, path.dirname(own)), readOnly: false },
+    { name: "com.unity.shared", version: "1.0.0", source: "registry", path: path.join(project.root, cached), readOnly: true },
+  ];
+  const at = editor(t, project);
+  assert.ok(await at.analyses.projectIndex(project.root));
+  const prepare = async (id: string, line: number, character: number) =>
+    prepareRename(at.analyses, (await at.analyses.documentContext(at.uri(id)))!, { line, character }, true, current);
+  at.set(own, text, 1);
+  assert.equal((await prepare(own, 1, 17))?.placeholder, "value");
+  await assert.rejects(prepare(own, 1, 33), { message: "'Shared' is declared in Packages/com.unity.shared/Shared.hlsl, which cannot be edited." });
 });
 
 test("package code that cannot change where the name is used does not prevent a rename", async (t) => {

@@ -23,6 +23,7 @@ import type { Problems } from "./problems";
 import type { ContextModel } from "./shader-context";
 import { AUTOMATIC, ENTER, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml } from "./shader-panel-html";
 import { shaderStatus } from "./shader-status";
+import { selectInUnity } from "./unity-requests";
 import { SHOW_VARIANT_REPORT } from "./variant-report";
 
 const VIEW = "unityShader.shader";
@@ -239,6 +240,10 @@ export class ShaderPanel extends FormView {
       const defined = this.condition(key)?.defined;
       if (defined?.uri) void window.showTextDocument(Uri.parse(defined.uri), { selection: new Range(defined.line, 0, defined.line, 0) });
       return;
+    }
+    if (action === "selectInUnity") {
+      const slot = context.material?.slot;
+      return slot?.kind === "project" ? void selectInUnity(this.client, { projectRoot, guid: slot.guid, fileId: slot.fileId }) : undefined;
     }
     if (!this.live) return;
     if (action === "definingPass") {

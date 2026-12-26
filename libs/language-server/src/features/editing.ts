@@ -1,11 +1,19 @@
 import { fileURLToPath } from "node:url";
 import { LSPErrorCodes, ResponseError, SymbolKind, type CallHierarchyItem, type Position, type TextEdit, type WorkspaceEdit } from "vscode-languageserver/node";
 import type { FileSpan } from "@clerin/shader-engine/language-service/locations";
+import { message, type Message } from "@clerin/shader-engine/text/message";
 import { messageText } from "../messages";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
 import type { IndexScope } from "../project/project-indexing";
 import { diskProjectHost, isProjectIndexFile, normalizedSource, type ProjectFiles } from "../project/project-files";
 import { enginePosition, fileUri, lspSpan } from "./positions";
+
+/** An answer to a rename that the editor shows at the name. */
+export const refuse = (reason: Message) => new ResponseError(LSPErrorCodes.RequestFailed, messageText(reason));
+
+/** Why a rename that needs the project index cannot have it. */
+export const indexMissing = ({ standalone }: DocumentContext["project"], scope: IndexScope | undefined): Message =>
+  message(standalone ? "rename.needsProject" : !scope || scope.status === "off" || scope.status === "failed" ? "rename.noIndex" : "rename.needsIndex");
 
 /** A rename edits what Unity compiles: a pass that is only assumed to include the header must not lead it to that pass's code. */
 const withoutAssumedHost = (context: DocumentContext): DocumentContext =>
@@ -18,20 +26,31 @@ export async function prepareRename(analyses: ProjectAnalyses, shown: DocumentCo
   const global = await context.service.projectRenameTarget(context.fileId, enginePosition(position), context.profile, current);
   if (global) {
     const scope = analyses.indexScope(context.project.root);
-    const declaration = fileUri(context.files, global.target.declaration.fileId);
-    if (!versioned || !scope?.signal || !declaration || !analyses.hasSingleProjectFile(declaration, context.project.root) ||
-      !await context.files.writableSource(global.target.declaration.fileId) || !current() || scope.signal.aborted) return null;
+    const { declaration: { fileId: declared }, name } = global.target;
+    const declaration = fileUri(context.files, declared);
+    const writable = await context.files.writableSource(declared);
+    if (!versioned || !current()) return null;
+    if (!writable) throw refuse(message("rename.declaredReadOnly", { name, file: declared }));
+    if (!scope?.signal) throw refuse(indexMissing(context.project, scope));
+    if (!declaration || !analyses.hasSingleProjectFile(declaration, context.project.root) || scope.signal.aborted) return null;
     return { range: lspSpan(global.selection), placeholder: global.target.name };
   }
-  if (context.files.readOnly(context.fileId)) return null;
-  const result = await context.service.rename(context.fileId, enginePosition(position), context.profile, undefined, current);
-  return result ? { range: lspSpan(result.selection), placeholder: result.name } : null;
+  const result = await localRename(context, position, undefined, current);
+  return result && { range: lspSpan(result.selection), placeholder: result.name };
+}
+
+/** The places of a name only this file uses; null where there is none, and an error that says why it cannot be renamed. */
+async function localRename(context: DocumentContext, position: Position, newName: string | undefined, current: () => boolean) {
+  const result = await context.service.rename(context.fileId, enginePosition(position), context.profile, newName, current);
+  if (!result || !current()) return null;
+  if ("refused" in result) throw refuse(result.refused);
+  if (context.files.readOnly(context.fileId)) throw refuse(message("rename.declaredReadOnly", { name: result.name, file: context.fileId }));
+  return result;
 }
 
 export async function rename(context: DocumentContext, uri: string, version: number, position: Position, newName: string,
   versioned: boolean, current: () => boolean): Promise<WorkspaceEdit | null> {
-  if (context.files.readOnly(context.fileId)) return null;
-  const result = await context.service.rename(context.fileId, enginePosition(position), context.profile, newName, current);
+  const result = await localRename(context, position, newName, current);
   if (!result) return null;
   const edits = result.locations.map((span) => ({ range: lspSpan(span), newText: newName }));
   return versioned ? { documentChanges: [{ textDocument: { uri, version }, edits }] } : { changes: { [uri]: edits } };
@@ -67,7 +86,7 @@ export async function renameAcrossFiles(analyses: ProjectAnalyses, shown: Docume
     kind: "rename", target: global.target, newName, openDocuments: context.service.snapshotOpenDocuments(),
   }, signal);
   if (result?.kind !== "rename") return null;
-  if (result.heldBy) throw new ResponseError(LSPErrorCodes.RequestFailed, messageText(result.heldBy));
+  if (result.heldBy) throw refuse(result.heldBy);
   if (!result.files?.length) return null;
   return versionedProjectEdit(analyses, scope, documents, open,
     result.files.map(({ fileId, text, locations }) => ({ fileId, text,

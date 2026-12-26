@@ -53,7 +53,7 @@ export async function includeCompletions(file: SourceFile, line: number, col: nu
   for (const { directory, entries } of children) {
     for (const entry of entries) {
       if (!entry.name.toLowerCase().startsWith(word.toLowerCase())) continue;
-      if (entry.directory || (/\.(?:hlsl|hlsli|cginc|glslinc|inc)$/i.test(entry.name)
+      if (entry.directory || (/\.(?:hlsl|hlsli|hlslinc|cginc|glslinc|inc)$/i.test(entry.name)
         && resolve(folder + entry.name, file.fileId) === directory + "/" + entry.name)) add(entry);
     }
   }

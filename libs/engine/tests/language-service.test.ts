@@ -132,7 +132,7 @@ test("ShaderLab diagnostics, hover and folds work before any pass can compile", 
     ["SL_PROPERTY_DEFAULT", 3], ["SL_BAD_VALUE", 6], ["SL_UNKNOWN_COMMAND", 9],
   ]);
   assert.equal((await ls.hover(SHADER_ID, at(text, 6, "ZWrite"), noProfile))?.manualPage, "SL-ZWrite");
-  assert.deepEqual(await ls.foldingRanges(SHADER_ID, noProfile), [
+  assert.deepEqual(await ls.foldingRanges(SHADER_ID), [
     { startLine: 1, endLine: 10 }, { startLine: 2, endLine: 3 }, { startLine: 5, endLine: 9 },
   ]);
 });
@@ -152,16 +152,71 @@ test("ShaderLab accepts a fixed-function Pass color and completes its material p
     .map(({ label }) => label), ["_Color"]);
 });
 
-test("rename respects shadowing, refuses captures and leaves unproven branches alone", async () => {
+type Renamed = Awaited<ReturnType<LanguageService["rename"]>>;
+const linesOf = (answer: Renamed) => (answer && "locations" in answer ? answer.locations.map(({ line }) => line) : answer?.refused.key);
+
+test("rename respects shadowing and refuses captures", async () => {
   const { service: ls } = service();
   const text = "float Test(float value) {\n    { float value = 1; value += 2; }\n    return value;\n}";
   ls.setDocument(LIB_ID, text, 1);
   const query = (name: string) => ls.rename(LIB_ID, at(text, 1, "value"), noProfile, name);
-  assert.deepEqual((await query("inputValue"))?.locations.map(({ line }) => line), [1, 3]);
-  assert.equal(await query("return"), null);
-  assert.equal(await query("Test"), null);
-  ls.setDocument(LIB_ID, text.replace("    return value;", "#if UNKNOWN\n    value += 3;\n#endif\n    return value;"), 2);
-  assert.equal(await query("inputValue"), null);
+  assert.deepEqual(linesOf(await query("inputValue")), [1, 3]);
+  assert.equal(linesOf(await query("return")), "rename.invalidName");
+  assert.equal(linesOf(await query("Test")), "rename.nameInUse");
+});
+
+test("renaming a local follows it into macro arguments and code no variant compiles, and stops where it could be another name", async () => {
+  const { service: ls } = service();
+  const id = "Packages/com.mine.shaders/Lib.hlsl";
+  let version = 0;
+  const rename = async (body: string, before = "", name = "value") => {
+    const text = `${before}float Test(float2 value) {\n${body}\n}`;
+    ls.setDocument(id, text, ++version);
+    const line = text.split("\n").findIndex((each) => !each.startsWith("#") && new RegExp(String.raw`\b${name}\b`).test(each)) + 1;
+    return linesOf(await ls.rename(id, at(text, line, name), noProfile, "renamed"));
+  };
+  // Lines count from the function: it is on line 1 when nothing is before it.
+  assert.deepEqual(await rename("#if UNKNOWN\n    value += 3;\n    Data.value = Use(value);\n#endif\n    return value;"), [1, 3, 4, 6]);
+  assert.deepEqual(await rename("    SETUP(value);\n    return TILE(value, _Map);", "#define SETUP(v)\n#define TILE(uv, map) (uv.xy * map##_ST.xy)\nfloat4 _Map_ST;\n"), [4, 5, 6]);
+  // What a macro does with the spelling is only right for the old name.
+  assert.equal(await rename("    return FIELD(o, value);", "#define FIELD(o, f) 1.0\n#if UNKNOWN\n#undef FIELD\n#define FIELD(o, f) o.f\n#endif\n"), "rename.macroUse");
+  assert.equal(await rename("    PASS(value);\n    return value;", "#define PASTE(a) a##_ST\n#define PASS(a) PASTE(a)\n#undef PASS\n#define PASS(a)\n"), "rename.macroUse");
+  assert.equal(await rename("#if UNKNOWN\n    ADD;\n#endif\n    return value;", "#define INNER value += 1\n#define ADD INNER\n"), "rename.macroUse");
+  // Another variable of the name, a call, and a place outside the block.
+  for (const line of ["float value = 1;", "float a, value;", "Buffer<float> value;", "value(1);"]) {
+    assert.equal(await rename(`#if UNKNOWN\n    ${line}\n#endif\n    return value;`), "rename.skippedUse", line);
+  }
+  assert.equal(await rename("    { float inner = 1; inner += 1; }\n#if UNKNOWN\n    inner = 2;\n#endif", "", "inner"), "rename.skippedUse");
+  assert.equal(await rename("    for (int k = 0; k < 2; k++) {\n#if UNKNOWN\n    k++;\n#endif\n    }", "", "k").then((lines) => String(lines)), "2,2,2,4");
+
+  // The function starts with a macro, or each branch has a head for the one body.
+  ls.setDocument(id, "#define fixed float\nfixed Test(fixed value) { return value; }", ++version);
+  assert.deepEqual(linesOf(await ls.rename(id, { line: 2, col: 18 }, noProfile, "renamed")), [2, 2]);
+  ls.setDocument(id, "#if UNKNOWN\nfloat Test(float value, float more)\n#else\nfloat Test(float value)\n#endif\n{ return value; }", ++version);
+  assert.equal(linesOf(await ls.rename(id, { line: 4, col: 18 }, noProfile, "renamed")), "rename.skippedUse");
+
+  // The same variable, declared once in each branch.
+  const branches = (other: string) => `#if UNKNOWN\n    ${other}\n#else\n    float alpha = 1;\n#endif\n#if MORE\n    alpha *= 2;\n#endif\n    return alpha;`;
+  const pick = async (body: string, before = "") => {
+    const text = `${before}float Test() {\n${body}\n}`;
+    ls.setDocument(id, text, ++version);
+    const line = text.split("\n").indexOf("    float alpha = 1;") + 1;
+    return linesOf(await ls.rename(id, at(text, line, "alpha"), noProfile, "renamed"));
+  };
+  assert.deepEqual(await pick(branches("float alpha = 2; alpha += 1;")), [3, 3, 5, 8, 10]);
+  assert.equal(await pick(branches("alpha += 1;")), "rename.skippedUse");
+  assert.equal(await pick(branches("{ float alpha = 2; }")), "rename.skippedUse");
+  assert.equal(await pick(branches(""), "float alpha;\n"), "rename.skippedUse");
+});
+
+test("a refused rename says what the name is", async () => {
+  const { service: ls } = service();
+  const text = ["#define SCALE 2", "struct Data { float size; };", "float Test(Data data) {", "#if UNKNOWN", "    data.size = off;", "#endif",
+    "    return saturate(data.size * SCALE);", "}"].join("\n");
+  ls.setDocument(LIB_ID, text, 1);
+  const why = async (line: number, word: string) => linesOf(await ls.rename(LIB_ID, at(text, line, word), noProfile));
+  assert.deepEqual([await why(7, "SCALE"), await why(7, "size"), await why(7, "saturate"), await why(5, "off"), await why(5, "=")],
+    ["rename.macro", "rename.member", "rename.language", "rename.skippedCode", undefined]);
 });
 
 test("rename includes a shader's entry pragma and leaves distinct overloads alone", async () => {
@@ -171,9 +226,9 @@ test("rename includes a shader's entry pragma and leaves distinct overloads alon
     "float4 Shade() : SV_Target { return Scale(1.0); }", "ENDHLSL", "} } }"].join("\n");
   ls.setDocument(SHADER_ID, text, 1);
   const entry = await ls.rename(SHADER_ID, at(text, 3, "Shade"), noProfile, "Render");
-  assert.deepEqual(entry?.locations.map(({ line }) => line), [3, 6]);
+  assert.deepEqual(linesOf(entry), [3, 6]);
   const overload = await ls.rename(SHADER_ID, at(text, 4, "Scale"), noProfile, "ScaleScalar");
-  assert.deepEqual(overload?.locations.map(({ line }) => line), [4, 6]);
+  assert.deepEqual(linesOf(overload), [4, 6]);
 });
 
 test("a project rename target at a call names its original global declaration", async () => {
@@ -202,7 +257,7 @@ test("rename rejects an overload whose call can bind to a different declaration 
   const call = at(text, 11, "Scale");
   assert.equal((await ls.definition(SHADER_ID, call, noProfile))[0]?.line, 9);
   assert.equal((await ls.definition(SHADER_ID, call, { ...noProfile, keywords: ["WIDE"] }))[0]?.line, 10);
-  assert.equal(await ls.rename(SHADER_ID, at(text, 9, "Scale"), noProfile, "ScaleScalar"), null);
+  assert.equal(linesOf(await ls.rename(SHADER_ID, at(text, 9, "Scale"), noProfile, "ScaleScalar")), "rename.unconfirmed");
 });
 
 test("call hierarchy groups resolved calls and folds nested conditionals in source order", async () => {
@@ -216,8 +271,32 @@ test("call hierarchy groups resolved calls and folds nested conditionals in sour
   assert.deepEqual(outgoing?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Value", 2]]);
   const incoming = await ls.callHierarchy(LIB_ID, at(text, 1, "Value"), noProfile, "incoming");
   assert.deepEqual(incoming?.edges.map(({ node, sites }) => [node.name, sites.length]), [["Read", 2]]);
-  assert.deepEqual(await ls.foldingRanges(LIB_ID, noProfile),
+  assert.deepEqual(await ls.foldingRanges(LIB_ID),
     [{ startLine: 2, endLine: 7 }, { startLine: 3, endLine: 4 }, { startLine: 5, endLine: 6 }]);
+});
+
+test("HLSL folds blocks from their header line, buffers between macros, and regions", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const folds = async (lines: string[]) => {
+    ls.setDocument(LIB_ID, lines.join("\n"), ++version);
+    return (await ls.foldingRanges(LIB_ID)).map(({ startLine, endLine, kind }) => [startLine, endLine, ...(kind ? [kind] : [])]);
+  };
+  assert.deepEqual(await folds([
+    "//#region Input", "struct Varyings", "{", "    float2 uv : TEXCOORD0;", "};",
+    "GLOBAL_CBUFFER_START(Material, b0)", "    float4 _Color;", "CBUFFER_END", "//#endregion",
+  ]), [[1, 9, "region"], [2, 4], [6, 7]]);
+  assert.deepEqual(await folds([
+    "float4 Frag(", "    Varyings input,", "    float x) : SV_Target", "{",
+    "    for (int i = 0; i < 4; i++)", "    {", "        x += i;", "    }", "    return x;", "}",
+  ]), [[1, 9], [5, 7]]);
+  // Both branches open the function that one brace closes, and a macro's braces are not blocks.
+  assert.deepEqual(await folds([
+    "#define OPEN(x) { \\", "    x", "#if A", "void Run(int a) {", "#else", "void Run() {", "#endif", "    Go();", "}",
+  ]), [[3, 4], [5, 6], [6, 8]]);
+  // A header inside a branch cannot start the fold of a block outside it.
+  assert.deepEqual(await folds(["#if A", "half4 Get()", "#else", "half3 Get()", "#endif", "{", "    return 0;", "}"]), [[1, 2], [3, 4], [6, 7]]);
+  assert.deepEqual(await folds(["}", "//#endregion", "CBUFFER_END", "void Open() {", "    Go();"]), []);
 });
 
 test("a unified ray tracing shader uses the compute branch, user source and kernel include in order", async () => {
@@ -302,6 +381,7 @@ test("semantic and pragma proposals use declarations and replace only the active
   assert.equal(outputs[0].label, "SV_Target");
   assert.ok(outputs.some(({ label, edit }) => label === "SV_Target7" && edit?.endCol === edit!.startCol + "SV_Target0".length));
   assert.ok((await query("float4 Unfinished() : SV_|")).some(({ label }) => label === "SV_Target"));
+  assert.ok((await query("struct Skinned { float4 weights : BLENDW|; };")).some(({ label }) => label === "BLENDWEIGHTS"));
   assert.ok(!(await query("float Demo() { return true ? 1 : SV_|; }")).some(({ label }) => label === "SV_Target"));
   assert.deepEqual((await query(source.replace("fragment Paint", "fragment Pa|int"))).map(({ label }) => label), ["Paint"]);
   assert.equal((await query(source + "#pragma target 4.|0\n")).find(({ label }) => label === "4.5")?.edit?.endCol, 19);
@@ -356,6 +436,23 @@ test("ShaderLab completion follows blocks, quotes and property slots before a pa
   assert.ok(!blends.some(({ label }) => label === "Pass ForwardLit"));
 });
 
+test("a property is offered as a snippet where a declaration starts, and each one is valid", async () => {
+  const { service: ls } = service();
+  let version = 0;
+  const query = (body: string) => markedCompletion(ls, SHADER_ID, 'Shader "Test/Properties" { Properties {\n' + body + "\n} }", ++version);
+  const snippets = await query("    |");
+  assert.ok(snippets.length > 0 && snippets.every((item) => item.snippet));
+  const written = snippets.map(({ edit }, i) => edit!.text.replace(/\$\{\d:([^}]*)\}/g, "$1").replace(/_\w+/, "$&" + i));
+  ls.setDocument(SHADER_ID, 'Shader "Test/Properties" { Properties {\n' + written.join("\n") + "\n} SubShader { Pass { } } }", ++version);
+  assert.deepEqual((await ls.fileView(SHADER_ID, noProfile))?.diagnostics, []);
+  assert.deepEqual((await query('    [HDR]\n    Col|')).find(({ label }) => label === "Property Color")?.edit?.startCol, 5);
+  assert.ok((await query('    _A ("A", 2D) = "white" {}\n    |')).length > 0);
+  for (const open of ["_A|", "_A\n|", '_A ("A",\n|', '_A ("A", Float) =\n|']) {
+    const items = await query(open);
+    assert.equal(items.some((item) => item.snippet), open === "_A|", open);
+  }
+});
+
 test("ShaderLab property completion follows command argument forms in their owning blocks", async () => {
   const { service: ls } = service();
   let version = 0;
@@ -398,6 +495,25 @@ test("HLSL snippets are offered on blank declaration lines with the correspondin
   assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "|\nfloat value;")),
     ["CBUFFER_START(UnityPerMaterial)", "TEXTURE2D / SAMPLER"]);
   assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "float f() {\n    |\n    return 0;\n}", 2)), []);
+  const typed = (await markedCompletion(ls, LIB_ID, macros + "  CBUF|", 3)).find(({ label }) => label === "CBUFFER_START(UnityPerMaterial)");
+  assert.deepEqual([typed?.edit?.startCol, typed?.edit?.endCol], [3, 7]);
+  assert.deepEqual(labels(await markedCompletion(ls, LIB_ID, macros + "float CBUF|", 4)), []);
+});
+
+test("snippets for URP's lights are offered where they compile and are not written yet", async () => {
+  const { service: ls } = service();
+  const lights = "#define LIGHT_LOOP_BEGIN(n) for (uint lightIndex = 0; lightIndex < n; lightIndex++) {\n#define LIGHT_LOOP_END }\n"
+    + "struct InputData { float3 positionWS; };\nfloat4 TransformObjectToHClip(float3 p) { return float4(p, 1); }\n"
+    + "float GetMainLight() { return 1; }\nint GetAdditionalLightsCount() { return 1; }\nfloat2 GetNormalizedScreenSpaceUV(float4 p) { return p.xy; }\n";
+  const shader = (code: string) => `Shader "Test/Lights" { SubShader { Pass {\nHLSLPROGRAM\n#pragma vertex vert\n#pragma fragment frag\n${lights}${code}\nENDHLSL\n} } }`;
+  let version = 0;
+  const offered = async (code: string) => (await markedCompletion(ls, "Assets/Lights.shader", shader(code), ++version)).filter((item) => item.snippet);
+  const labels = async (code: string) => (await offered(code)).map(({ label }) => label);
+  assert.deepEqual(await labels("|\nfloat4 frag() : SV_Target { return 1; }"), ["struct Attributes / Varyings", "#pragma URP main light shadows", "#pragma URP additional lights"]);
+  assert.deepEqual(await labels("#pragma multi_compile _ _MAIN_LIGHT_SHADOWS\nstruct Varyings { float4 a : SV_POSITION; };\n|\n"), ["#pragma URP additional lights"]);
+  const body = (before: string) => `float4 frag() : SV_Target {\n${before}    |\n    return 1;\n}`;
+  assert.match((await offered(body("")))[0].edit!.text, /^InputData inputData/);
+  assert.match((await offered(body("    InputData inputData = (InputData)0;\n")))[0].edit!.text, /^#if defined/);
 });
 
 test("cursor queries confirm the smallest declared keyword combination without changing the view", async () => {
@@ -426,7 +542,7 @@ test("cursor queries confirm the smallest declared keyword combination without c
   assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, noProfile), ["DETAIL", "NORMAL"]);
   const hovered = await ls.hover(SHADER_ID, branch, noProfile);
   assert.equal(hovered?.title, "float branchValue");
-  assert.deepEqual(hovered?.activationKeywords, ["DETAIL", "NORMAL"]);
+  assert.deepEqual(hovered?.activation, ["+DETAIL", "+NORMAL"]);
   assert.ok((await ls.completion(SHADER_ID, { ...branch, col: branch.col + 4 }, noProfile)).some((item) => item.label === "branchValue"));
   assert.ok((await ls.signatureHelp(SHADER_ID, { line: 7, col: at(shader, 7, "sin(").col + 4 }, noProfile))?.signatures.length);
   for (const found of [await ls.definition(SHADER_ID, at(shader, 8, "branchValue"), noProfile), await ls.declarations(SHADER_ID, at(shader, 8, "branchValue"), noProfile)]) {
@@ -441,6 +557,46 @@ test("cursor queries confirm the smallest declared keyword combination without c
   const never = at(shader, 12, "never");
   assert.equal(await ls.requiredKeywords(SHADER_ID, never, noProfile), null);
   assert.equal((await ls.hover(SHADER_ID, never, noProfile))?.title, "#if defined(UNDECLARED)");
+});
+
+test("a skipped line whose keywords no pass declares is read with the names it tests given values", async () => {
+  const { service: ls } = service();
+  const header = "Assets/Alone.hlsl";
+  const text = [
+    "float Fog(float x) { return x; }",
+    "float frag(float color) {",
+    "    float glow = 1;",
+    "#if defined(_TRANSPARENT) && defined(_FOG)",
+    "    float mixed = Fog(glow);",
+    "    #if !defined(_FAST) && QUALITY > 1",
+    "    mixed = Missing(mixed) + color.gone;",
+    "    #endif",
+    "#endif",
+    "#if 0",
+    "    float never = Lost(glow, color);",
+    "#endif",
+    "    return Missing(glow) + color;",
+    "}",
+  ].join("\n");
+  ls.setDocument(header, text, 1);
+  const view = await ls.fileView(header, noProfile);
+  const defined = { _TRANSPARENT: "1", _FOG: "1" };
+  const hovered = await ls.hover(header, at(text, 5, "Fog("), noProfile);
+  assert.deepEqual([hovered?.title, hovered?.activation], ["float Fog(float x)", ["_TRANSPARENT = 1", "_FOG = 1"]]);
+  assert.deepEqual((await ls.definition(header, at(text, 5, "glow"), noProfile)).map(({ line }) => line), [3]);
+  // The conditions around a nested branch need their names too.
+  assert.deepEqual((await ls.definition(header, at(text, 7, "mixed)"), noProfile)).map(({ line }) => line), [5]);
+  assert.deepEqual((await ls.skippedBranchAt(header, 7, noProfile))?.defines, { ...defined, QUALITY: "2" });
+  assert.ok((await ls.completion(header, { ...at(text, 5, "glow"), col: at(text, 5, "glow").col + 3 }, noProfile)).some(({ label }) => label === "glow"));
+  assert.ok((await ls.signatureHelp(header, at(text, 5, "glow"), noProfile))?.signatures.length);
+  assert.deepEqual(await ls.fileView(header, noProfile), view);
+
+  // What is left for a search by name: not a member, not a variable of the file, not a name that is known.
+  const unresolved = (line: number, name: string) => ls.unresolvedName(header, at(text, line, name), noProfile);
+  assert.deepEqual(await unresolved(7, "Missing"), { name: "Missing", called: true });
+  assert.deepEqual(await unresolved(13, "Missing"), { name: "Missing", called: true });
+  assert.deepEqual(await unresolved(11, "Lost"), { name: "Lost", called: true });
+  for (const [line, name] of [[7, "gone"], [11, "glow"], [11, "color"], [5, "Fog("], [4, "_FOG"]] as const) assert.equal(await unresolved(line, name), null, name);
 });
 
 test("a macro that a skipped include defines names its conditions and the two keywords it needs", async () => {
@@ -1298,4 +1454,20 @@ test("the preprocessed program has the layout of its sources, and each line know
   assert.deepEqual([17, 9, 8, 12].map((line) => rows[first.get(SHADER_ID)?.get(line) ?? -1]?.trim()),
     ["float first; float second", "float first; float second", "; first = - -v;", undefined]);
   assert.match((await ls.preprocessed(SHADER_ID, 14, { keywords: ["_ON"], host: null }))!.text, /^float on;$/m);
+});
+
+test("the formatted preprocessed program has each statement of a macro on a line, and its lines still know their sources", async () => {
+  const { service: ls } = service();
+  const text = programOf("#define BOTH(name) float name(float v) { return v; } half name(half v) { return v; }", "#define DECLARE(a, b) float a; float b;",
+    "#define ADD(a, b) { a += b; if (a > 1) { a = 1; } b = a; }", "BOTH(Same)", "float Late(float v)", "{", "#if defined(_ON)", "    v = 0;", "#endif", "  DECLARE(first, second);", "v = 1; v = 2;", "ADD(first, v)", "", "", "for (int i=0; i < 2; i++) { v++; }", "    return v;", "    // a comment", "}");
+  ls.setDocument(SHADER_ID, text, 1);
+  const line = text.split("\n").indexOf("float Late(float v)") + 1;
+  const { text: output, sources, first } = (await ls.preprocessed(SHADER_ID, line, noProfile, undefined, true))!;
+  const rows = output.split("\n");
+  const from = rows.findIndex((row) => row.startsWith("float Same"));
+  assert.deepEqual(rows.slice(from), ["float Same(float v) { return v; }", "half Same(half v) { return v; }", "float Late(float v)", "{",
+    "    float first;", "    float second;;", "    v = 1; v = 2;", "    {", "        first += v;", "        if (first > 1) { first = 1; }", "        v = first;", "    }", "", "    for (int i = 0; i < 2; i++) { v++; }", "    return v;", "}"]);
+  assert.equal(rows.length, sources.length);
+  assert.deepEqual(sources.slice(from).map((source) => source && source.line - line), [-1, -1, 0, 1, 5, 5, 6, 7, 7, 7, 7, 7, null, 10, 11, 13]);
+  assert.deepEqual([-1, 5, 11].map((offset) => rows[first.get(SHADER_ID)!.get(line + offset)!]), [rows[from], "    float first;", "    return v;"]);
 });

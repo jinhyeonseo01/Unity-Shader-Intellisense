@@ -6,8 +6,8 @@ import { fileUri } from "./positions";
 import { shaderContext } from "./shader-context";
 
 export async function preprocessedOutput(context: DocumentContext, line: number, current: () => boolean): Promise<PreprocessedOutput | null> {
-  const { service, files, fileId, profile } = context;
-  const found = await service.preprocessed(fileId, line + 1, profile, current);
+  const { service, files, fileId, profile, project } = context;
+  const found = await service.preprocessed(fileId, line + 1, profile, current, project.formatGenerated !== false);
   if (!found || !current()) return null;
   const { shader, pass, platform, keywords } = await shaderContext(context, line, current);
   // The conditions the text holds for, which tell two of them apart.

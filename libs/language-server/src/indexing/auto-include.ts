@@ -4,8 +4,7 @@ import { completionsAt, nameFit } from "@clerin/shader-engine/language-service/c
 import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { Position } from "@clerin/shader-engine/text/source-file";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
-import { isShaderHeader } from "../project/project-files";
-import type { UnityProject } from "../protocol";
+import { isShaderHeader, type UnityProject } from "../protocol";
 import type { ProjectIndex } from "./project-index";
 import { TrialSources } from "./trial-sources";
 

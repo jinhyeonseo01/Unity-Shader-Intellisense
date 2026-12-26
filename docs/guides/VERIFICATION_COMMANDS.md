@@ -1,12 +1,12 @@
 ---
 title: 검증·빌드 명령 사용법
 status: active
-updated: 2026-12-17
+updated: 2026-12-26
 ---
 
 # 검증·빌드 명령 사용법
 
-어떤 상황에서 어떤 명령을 어떤 순서로 돌리는지 정리한다. 시간은 i7-14700KF(28 스레드)에서 잰 값이다(2026-11-26, `pnpm verify` 실측). 무거운 검사는 CPU 코어에 나눠 돌기 때문에 코어 수가 적으면 더 오래 걸린다.
+어떤 상황에서 어떤 명령을 어떤 순서로 돌리는지 정리한다. 시간은 i7-14700KF(28 스레드)에서 잰 값이다(2026-12-26. Unity가 필요한 명령은 만든 때의 값). 무거운 검사는 CPU 코어에 나눠 돌기 때문에 코어 수가 적으면 더 오래 걸린다.
 
 ## 1. 먼저 알아둘 것
 
@@ -23,8 +23,9 @@ updated: 2026-12-17
 
 | 명령 | 시간 | 무엇을 잡나 |
 |---|---|---|
-| `pnpm check:file-view --profiles` | 77초 | 패키지 파일 519개의 색·어둡게 표시가 색인과 실시간 분석에서 같은지 확인한다. 키워드 프로파일 6,721개도 함께 본다 |
-| `pnpm check:index` | 34초 | 새로 만든 색인과 현재 색인이 바이트 단위로 같은지(결정성) 본다. 파일 수, 중복 심볼 id, 색인만으로 답하는 골든 조회도 검사한다 |
+| `pnpm verify:vscode` | 2분 | VS Code 확장: 언어 서버 단위 테스트(`test:server`), esbuild 번들, VSIX 파일 목록 확인과 묶기, VSIX를 설치한 VS Code(지원하는 가장 오래된 버전)에서 e2e 시험. 처음에는 그 VS Code를 `apps/vscode/.vscode-test/`에 받는다(131MB). e2e 시험 파일의 이름을 주면(`pnpm verify:vscode dashboard symbols`) 번들과 VSIX만 다시 만들고 그 시험만 돌린다. 고치는 중에는 이것으로 확인하고, 이름 없이 전체를 돌리는 것은 커밋이나 릴리스 전에 한다 |
+| `pnpm check:file-view --profiles` | 92초 | 패키지 파일 598개의 색·어둡게 표시가 색인과 실시간 분석에서 같은지 확인한다. 키워드 프로파일 10,322개도 함께 본다 |
+| `pnpm check:index` | 42초 | 새로 만든 색인과 현재 색인이 바이트 단위로 같은지(결정성) 본다. 파일 수, 중복 심볼 id, 색인만으로 답하는 골든 조회도 검사한다 |
 | `pnpm build` | 31초 | 사이트 정적 빌드다. 색인이 낡았으면 36초가 더 걸린다 |
 | `pnpm build:index` | 36초 | 색인을 무조건 다시 만든다. `--parse-errors`를 주면 파싱이 실패한 위치를 모두 보여 준다 |
 | `pnpm check:environment-oracle` | 42초 | 렌더링 환경(플랫폼·URP 설정·엔진 설정)별 활성·비활성 줄 판단을 Unity 실측과 대조한다 |
@@ -33,32 +34,45 @@ updated: 2026-12-17
 
 | 명령 | 시간 | 무엇을 잡나 |
 |---|---|---|
-| `pnpm check:site` | 19초 | 타입 검사(astro check), SEO(sitemap·canonical·noindex·페이지 누락), IDE 레이아웃, Cloudflare Pages 파일 수 한도. 빌드한 뒤에 돌린다 |
+| `pnpm check:site` | 10초 | 타입 검사(astro check), SEO(sitemap·canonical·noindex·페이지 누락), IDE 레이아웃, Cloudflare Pages 파일 수 한도. 빌드한 뒤에 돌린다 |
 | `pnpm check` | 12초 | astro check(타입)만 |
-| `pnpm check:host-bridge` | 14초 | 헤더를 혼자 해석할 때와 호스트 Pass 안에서 해석할 때의 미해석 비율을 비교한다 |
-| `pnpm check:core-preprocess` | 13초 | 패키지 전체를 전처리·파싱하고 진단 통계를 낸다 |
-| `pnpm check:file-view` | 7초 | `--profiles`에서 키워드 프로파일을 뺀 기본 검사 |
-| `pnpm check:keywords` | 7초 | 키워드 목록·프리셋이 패키지에 실제로 선언된 키워드와 맞는지 본다 |
-| `pnpm check:runtime` | 12초 | 뷰어 런타임 검사 11개: 모델 수명, 진행 표시, 색인 재시도, 최근 기록, 워크스페이스 템플릿, 워크스페이스 저장(여러 탭 포함), include 그래프 모델, Monaco 기능 포함 여부, ShaderLab 토큰, 쓰지 않는 의존성, 번역(`check:i18n`) |
+| `pnpm test:core` | 11초 | 분석 코어 단위·골든 테스트(`libs/engine/tests/`). 색인이 낡았으면 처음에 36초가 붙는다(테스트 파일이 동시에 필요로 해도 한 번만 만든다) |
+| `pnpm typecheck` | 10초 | 타입 검사 다섯 번: 엔진만 DOM·Node 타입 없이(`libs/engine/tsconfig.json`), 언어 서버와 VS Code 확장, 확장의 그래프 화면(`apps/vscode/webview`)을 각자의 설정으로, 그리고 나머지 저장소(`tsconfig.json`) |
+| `pnpm test:server` | 9초 | 언어 서버 단위 테스트(`libs/language-server/tests/`): Unity 프로젝트·에디터·패키지 찾기, 색인, 언어 기능. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다 |
+| `pnpm check:host-bridge` | 16초 | 헤더를 혼자 해석할 때와 호스트 Pass 안에서 해석할 때의 미해석 비율을 비교한다 |
+| `pnpm check:core-preprocess` | 16초 | 패키지 전체를 전처리·파싱하고 진단 통계를 낸다 |
+| `pnpm check:file-view` | 8초 | `--profiles`에서 키워드 프로파일을 뺀 기본 검사 |
+| `pnpm check:keywords` | 9초 | 키워드 목록·프리셋이 패키지에 실제로 선언된 키워드와 맞는지 본다 |
+| `pnpm check:runtime` | 13초 | 뷰어 런타임 검사 11개: 모델 수명, 진행 표시, 색인 재시도, 최근 기록, 워크스페이스 템플릿, 워크스페이스 저장(여러 탭 포함), include 그래프 모델, Monaco 기능 포함 여부, ShaderLab 토큰, 쓰지 않는 의존성, 번역(`check:i18n`) |
+
+### 설치한 Unity나 오라클 프로젝트가 필요한 것
+
+`verify`에 들지 않는다. 오라클 프로젝트는 `tools/oracle/unity-project`이고, Unity로 한 번 열어 `Library/PackageCache`가 있어야 한다.
+
+| 명령 | 시간 | 무엇을 하나 |
+|---|---|---|
+| `pnpm check:unity-bridge --unity <Unity.exe>` | — | 임시 프로젝트에 Unity 패키지를 설치하고 에디터를 띄워 확장과 주고받는 값을 확인한다 |
+| `pnpm check:server-environment` | — | 렌더링 환경 사례를 언어 서버의 경로로 재생해 활성 줄을 Unity와 대조한다 |
+| `pnpm check:server-latency` | — | 색인과 변형 검사가 도는 동안 완성이 답하는 시간을 잰다. 목표를 넘으면 실패한다 |
+| `pnpm review:server-sample` | — | 정의 이동 표본의 검토 표와 응답 시간을 만든다. `docs/reviews/`에 파일이 생긴다(`--out`으로 바꾼다) |
+| `pnpm check:urtshader`, `pnpm check:raytrace` | — | 설치된 패키지의 `.urtshader`와 HDRP의 `.raytrace`를 분석해 오류 진단이 없는지 본다 |
+| `pnpm oracle:rendering-settings --unity <Unity.exe>` | — | URP 설정 fixture를 Unity가 읽은 값으로 고정 자료를 다시 만든다. 대조는 `pnpm test:server`가 한다 |
+| `pnpm oracle:material-defaults --unity <Unity.exe>` | — | 새 머티리얼의 키워드와 URP 프리셋을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
+| `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
+| `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
+| `pnpm oracle:material-keywords --unity <Unity.exe>` | 약 5분 | 머티리얼과 변형이 켜는 키워드를 Unity로 다시 재서 언어 서버 시험의 고정 자료를 만든다. 대조는 `pnpm test:server`가 한다 |
+| `pnpm oracle:shader-properties --unity <Unity.exe>` | 약 2분 | 머티리얼 속성이 HLSL 변수에 닿는 값과 SRP Batcher 판정을 Unity로 다시 잰다. 대조는 `pnpm test:core`가 한다 |
+| `pnpm oracle:variant-counts --unity <Unity.exe>` | 약 2분 | 작은 셰이더를 빌드할 때 Unity가 스테이지마다 만드는 변형을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
 
 ### 가벼움 (5초 미만)
 
 | 명령 | 시간 | 무엇을 잡나 |
 |---|---|---|
 | `pnpm check:i18n` | 1초 | 번역 검사: 레지스트리와 언어 폴더(`apps/site/src/i18n/<code>/`, 도움말 `content/<code>/`)가 맞는지, 영어에 없는 키·문서, 빈 값, `{자리표시자}` 불일치, 도움말의 section·order·이미지. 빠진 항목(영어로 보이는 것)은 실패가 아니라 언어별 개수로 알린다 |
-| `pnpm check:perf-core` | 3초 | 분석 코어 성능 표본(첫 분석, 편집 후 재분석, 정의·hover 조회) |
+| `pnpm check:perf-core` | 4초 | 분석 코어 성능 표본(첫 분석, 편집 후 재분석, 정의·hover 조회) |
 | `pnpm check:oracle` | 3초 | 활성·비활성 줄 판단과 매크로를 펼친 글을 Unity 전처리 정답 데이터와 대조한다. 글이 다르면 사례를 알리고, Unity의 원시 출력(`tools/oracle/unity-project/OracleOutput/raw`)이 이 컴퓨터에 있으면 처음 다른 자리도 보여 준다 |
 | `pnpm check:unity-defines` | 1초 | 분석 코어가 넣는 Unity 주입 define을 Unity 실측(`tools/checks/oracle/unity-defines.json`)과 대조한다 |
-| `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
-| `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
-| `pnpm oracle:material-keywords --unity <Unity.exe>` | 약 5분 | 머티리얼과 변형이 켜는 키워드를 Unity로 다시 재서 언어 서버 시험의 고정 자료를 만든다. 대조는 `pnpm test:server`가 한다 |
-| `pnpm oracle:shader-properties --unity <Unity.exe>` | 약 2분 | 머티리얼 속성이 HLSL 변수에 닿는 값과 SRP Batcher 판정을 Unity로 다시 잰다. 대조는 `pnpm test:core`가 한다 |
-| `pnpm oracle:variant-counts --unity <Unity.exe>` | 약 2분 | 작은 셰이더를 빌드할 때 Unity가 스테이지마다 만드는 변형을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
-| `pnpm test:core` | 1초 | 분석 코어 단위·골든 테스트(`libs/engine/tests/`). 색인이 낡았으면 처음에 36초가 붙는다(테스트 파일이 동시에 필요로 해도 한 번만 만든다) |
 | `pnpm test:site` | 1초 미만 | 사이트 상태 테스트(`apps/site/tests/`): 렌더링 환경 상태, 워크스페이스 include 간선 |
-| `pnpm test:server` | 1초 미만 | 언어 서버 단위 테스트(`libs/language-server/tests/`): Unity 프로젝트·에디터·패키지 찾기. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다 |
-| `pnpm typecheck` | 5초 | 타입 검사 네 번: 엔진만 DOM·Node 타입 없이(`libs/engine/tsconfig.json`), 언어 서버와 VS Code 확장을 각자의 설정으로(Node·VS Code 타입), 그리고 나머지 저장소(`tsconfig.json`) |
-| `pnpm verify:vscode` | 20초(2026-12-17) | VS Code 확장: 언어 서버 단위 테스트(`test:server`), esbuild 번들, VSIX 파일 목록 확인과 묶기, VSIX를 설치한 VS Code(지원하는 가장 오래된 버전)에서 e2e 시험. 처음에는 그 VS Code를 `apps/vscode/.vscode-test/`에 받는다(131MB). e2e 시험 파일의 이름을 주면(`pnpm verify:vscode dashboard symbols`) 번들과 VSIX만 다시 만들고 그 시험만 돌린다. 고치는 중에는 이것으로 확인하고, 이름 없이 전체를 돌리는 것은 커밋이나 릴리스 전에 한다 |
 | `pnpm review:sample` | 1초 | 사람이 검수할 정의·hover 표본표를 만든다. `docs/reviews/`에 파일이 생긴다 |
 | `pnpm check:cf-pages-limits` | 1초 | `dist/` 파일 수·크기를 Cloudflare Pages 한도와 비교한다 |
 | `pnpm check:ide-layout` | 1초 미만 | IDE 화면 레이아웃 구조 |
@@ -70,7 +84,7 @@ updated: 2026-12-17
 
 | 고친 곳 | 돌릴 명령 | 시간 |
 |---|---|---|
-| 분석 코어(`libs/engine/src/`) | `pnpm test:core` → `pnpm check:file-view` | 약 45초(색인 재생성 포함) |
+| 분석 코어(`libs/engine/src/`) | `pnpm test:core` → `pnpm check:file-view` | 약 55초(색인 재생성 포함) |
 | 전처리·키워드·`#if` 처리 | 위 명령 + `pnpm check:oracle` + `pnpm check:file-view --profiles` | 약 2분 |
 | 렌더링 환경·주입 define(`rendering-environment.ts`, `unity-pass-unit.ts`) | 위 명령 + `pnpm check:unity-defines` + `pnpm check:environment-oracle` | 약 3분 |
 | 생성기(`tools/build-index.mjs`) | `pnpm test:core` → `pnpm check:index` | 약 1.2분 |
@@ -78,11 +92,12 @@ updated: 2026-12-17
 | 워크스페이스 템플릿(`libs/engine/src/shaderlab/file-templates.ts`) | 위 명령 + `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 |
 | ShaderLab 오라클 프로브(`tools/checks/oracle/shaderlab/probes/`) | `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core` | 약 1분 |
 | 페이지·레이아웃·SEO(`apps/site/src/pages/`, `apps/site/src/components/`, `apps/site/src/lib/`) | `pnpm build` → `pnpm check:site` | 약 50초 |
-| VS Code 확장·언어 서버(`apps/vscode/`, `libs/language-server/`) | `pnpm typecheck` → `pnpm verify:vscode` | 약 26초 |
+| VS Code 확장·언어 서버(`apps/vscode/`, `libs/language-server/`) | `pnpm typecheck` → 고친 기능의 시험만(`pnpm verify:vscode dashboard`), 커밋 전에 한 번 `pnpm verify:vscode` | 전체는 약 2분 10초 |
+| Unity 패키지(`unity-bridge/`) | `pnpm check:unity-bridge --unity <Unity.exe>` | Unity를 띄운다 |
 | 검사 도구만(`tools/checks/`) | 고친 검사 자체 | 그 검사의 시간 |
 | 문서만 | 없음 | — |
 
-**전체 검증(`pnpm verify`, 약 3분).** 한 단계를 끝냈을 때, 여러 곳을 고쳤을 때, 브랜치를 마무리하거나 배포하기 전에 돌린다. 겹치는 일 없이 이 순서로 돌고 단계마다 시간을 찍는다.
+**전체 검증(`pnpm verify`, 약 6분).** 한 단계를 끝냈을 때, 여러 곳을 고쳤을 때, 브랜치를 마무리하거나 배포하기 전에 돌린다. 겹치는 일 없이 이 순서로 돌고 단계마다 시간을 찍는다.
 
 ```powershell
 pnpm verify

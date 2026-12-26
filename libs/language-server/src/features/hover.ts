@@ -6,23 +6,24 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { reviewedDescription, translatedBuiltin } from "../indexing/symbol-description";
 import type { DocumentContext } from "../project/project-analyses";
-import { codeBlock, commentMarkdown, declaredAt } from "./markdown";
+import { aboutMarkdown, codeBlock, declaredAt, shaderLabBlock, symbolDetails } from "./markdown";
 import { enginePosition, fileUri } from "./positions";
 
 /** More would push what else the hover says out of sight. */
 const MAX_EXPANSION_LINES = 10;
+
+const SHADERLAB_KINDS = new Set(["shaderlab", "property", "drawer", "tag"]);
 
 /** `skippedShown`: the client itself says what turns on a skipped line. `preprocessedLink`, `symbolLink`: the titles of links to the preprocessed output and to all the definitions of a name. */
 export async function hover(context: DocumentContext, position: Position, { skippedShown = false, preprocessedLink, symbolLink }: { skippedShown?: boolean; preprocessedLink?: string; symbolLink?: string } = {},
   current?: () => boolean): Promise<Hover | null> {
   const answer = await context.service.hover(context.fileId, enginePosition(position), context.profile, current);
   if (!answer || (skippedShown && answer.kind === "condition")) return null;
-  const shaderLab = (text: string) => "```shaderlab\n" + text + "\n```";
-  const parts = [answer.kind === "shaderlab" || answer.kind === "property" ? shaderLab(answer.title) : codeBlock([answer.title])];
-  if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLab(answer.linked));
-  if (answer.activationKeywords?.length && !skippedShown) parts.unshift("`#if` " + answer.activationKeywords.map((keyword) => `\`+${keyword}\``).join(" "));
-  const text = (answer.describedAs && translatedBuiltin(answer.describedAs)) ?? answer.doc ?? (answer.name ? reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text : null);
-  if (text) parts.push(commentMarkdown(text));
+  const parts = [SHADERLAB_KINDS.has(answer.kind) ? shaderLabBlock(answer.title) : codeBlock([answer.title])];
+  if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLabBlock(answer.linked));
+  if (answer.activation && !skippedShown) parts.unshift("`#if` " + answer.activation.map((each) => `\`${each}\``).join(" "));
+  if (answer.describedAs) parts.push(...aboutMarkdown(translatedBuiltin(answer.describedAs) ?? answer.doc, null));
+  else parts.push(...aboutMarkdown(answer.name && reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text, answer.doc));
   if (answer.page) parts.push(`[Microsoft HLSL](<${answer.page}>)`);
   if (answer.manualPage) {
     const { editorPath, editorVersion } = context.project;
@@ -35,9 +36,8 @@ export async function hover(context: DocumentContext, position: Position, { skip
   }
   if (answer.location) {
     const kind = answer.title.startsWith("#pragma") ? "keyword" : answer.kind;
-    const target = answer.global && context.project.indexEnabled !== false && { projectRoot: context.project.root, name: answer.name, kind };
-    const details = symbolLink && target ? ` · [${symbolLink}](command:unityShader.showSymbol?${encodeURIComponent(JSON.stringify([target]))})` : "";
-    parts.push(`${answer.kind} · ${declaredAt(context, answer.location.fileId, answer.location.line)}${details}`);
+    const details = answer.global && answer.name && context.project.indexEnabled !== false ? symbolDetails(symbolLink, context.project.root, answer.name, kind) : [];
+    parts.push([answer.kind, declaredAt(context, answer.location.fileId, answer.location.line), ...details].join(" · "));
   }
   // VS Code has no API to expand a hover, so the other overloads are listed below the one the call uses.
   const others = (answer.overloads ?? []).filter((_, index) => index !== answer.overloadIndex);

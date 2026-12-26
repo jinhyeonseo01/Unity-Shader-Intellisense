@@ -72,9 +72,9 @@ export class SymbolFinder implements Disposable {
       const found = await questions.search({ projectRoot, query: list.value, places: [], kinds: [], byKind: false, limit: ROWS });
       if (found === undefined) return;
       list.busy = false;
-      list.items = (found?.symbols ?? []).flatMap(({ name, kind, definitions }) => definitions.flatMap(({ uri, file, line, character, title: signature, about }): Row[] => uri ? [{
+      list.items = (found?.symbols ?? []).flatMap(({ name, kind, definitions }) => definitions.flatMap(({ uri, file, line, character, title: signature, about, comment }): Row[] => uri ? [{
         symbol: { name, kind }, uri, line, character, alwaysShow: true, buttons: [explorer], label: `$(${ICONS[kind]}) ${name}`,
-        description: [kindText(kind), symbolPlace(place(file)), `${fileName(file)}:${line + 1}`].join(" · "), detail: about ? `${signature} — ${about.replaceAll("\n", " ")}` : signature,
+        description: [kindText(kind), symbolPlace(place(file)), `${fileName(file)}:${line + 1}`].join(" · "), detail: [signature, (about ?? comment)?.replaceAll("\n", " ")].filter(Boolean).join(" — "),
       }] : []));
       const again = wanted && list.items.find((each) => same(each, wanted));
       if (again) list.activeItems = [again];

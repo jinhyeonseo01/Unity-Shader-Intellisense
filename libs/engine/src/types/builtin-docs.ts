@@ -1,5 +1,7 @@
 // What the HLSL intrinsics and object methods do, in a sentence of our own
-// each, and the page of Microsoft's reference that describes them.
+// each, and the page of Microsoft's reference that describes them. The words
+// of the languages (language-hover.ts) are described in the same file, under
+// keys that no function can have.
 import descriptions from "../../data/builtin-descriptions.json" with { type: "json" };
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = descriptions;
@@ -10,7 +12,23 @@ export function builtinDescription(name: string): { name: string; text: string }
   return described === undefined ? null : { name: described, text: DESCRIPTIONS[described] };
 }
 
+/** The names described under keys that start with the prefix, without it. */
+export const describedNames = (prefix: string): string[] => Object.keys(DESCRIPTIONS).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
+
 const REFERENCE = "https://learn.microsoft.com/windows/win32/direct3dhlsl/";
+export const SEMANTICS_PAGE = `${REFERENCE}dx-graphics-hlsl-semantics`;
+/** The attributes that the page of a statement describes; the others have pages of their own. */
+const ATTRIBUTE_PAGES: Record<string, string> = {
+  unroll: "dx-graphics-hlsl-for", loop: "dx-graphics-hlsl-for", fastopt: "dx-graphics-hlsl-for", allow_uav_condition: "dx-graphics-hlsl-for",
+  branch: "dx-graphics-hlsl-if", flatten: "dx-graphics-hlsl-if", call: "dx-graphics-hlsl-switch",
+  maxvertexcount: "dx-graphics-hlsl-geometry-shader", clipplanes: "user-clip-planes-on-10level9",
+};
+
+/** The page of Microsoft's reference that describes the attribute; ray tracing and `reducetempregusage` have none. */
+export function attributePage(name: string): string | undefined {
+  return name === "shader" || name === "reducetempregusage" ? undefined : REFERENCE + (ATTRIBUTE_PAGES[name] ?? `sm5-attributes-${name}`);
+}
+
 // The pages whose names are not made as the others' are.
 const PAGES: Record<string, string> = {
   WaveActiveAnyTrue: "waveanytrue", WaveActiveAllTrue: "wavealltrue", WaveActiveBallot: "waveballot", WaveReadLaneFirst: "wavereadfirstlane",

@@ -4,6 +4,7 @@
 import { commands, window, type Disposable, type Memento } from "vscode";
 import type { UnityConnection } from "@clerin/shader-language-server/protocol";
 import type { Dashboard } from "./dashboard";
+import { isGraph } from "./graph-shaders";
 import type { ContextModel } from "./shader-context";
 
 const WELCOMED = "unityWelcome.projects";
@@ -23,7 +24,7 @@ export class UnityWelcome implements Disposable {
   }
 
   connected({ projectRoot, opened }: UnityConnection): void {
-    if (opened !== null && !this.welcomed.includes(projectRoot)) this.opened = { projectRoot, asset: opened };
+    if (opened !== null && !this.welcomed.includes(projectRoot)) this.opened = { projectRoot, asset: isGraph(opened.asset) ? `${opened.asset}.shader` : opened.asset };
   }
 
   dispose(): void {
