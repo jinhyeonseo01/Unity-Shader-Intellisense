@@ -11,8 +11,8 @@ import type { Location } from "../preprocess/preprocessor";
 import type { UnitServices } from "../services/services";
 import { message, type Message } from "../text/message";
 import type { SourceFile } from "../text/source-file";
-import { branchAt, macroSources, type Branch } from "./cursor-profile";
-import { directLocation } from "./source-structure";
+import { branchAt, enclosing, macroSources, type Branch } from "./cursor-profile";
+import { codeTokens, directLocation } from "./source-structure";
 
 type Range = { start: number; end: number };
 
@@ -20,15 +20,6 @@ type Range = { start: number; end: number };
 const BEFORE_EXPRESSION = new Set(["return", "case", "else", "do"]);
 const OPENING = /^[([{]$/;
 const CLOSING = /^[)\]}]$/;
-
-/** The tokens that are not part of a directive. */
-export function codeTokens(tokens: readonly Token[]): Token[] {
-  let directive = false;
-  return tokens.filter((token) => {
-    if (token.atLineStart) directive = token.kind === "hash";
-    return !directive;
-  });
-}
 
 /** What each `#define` of the macro in the files stands for: the names of its parameters and the tokens of its body. */
 function macroBodies(files: readonly SourceFile[], name: string): { parameters: string[]; body: readonly Token[] }[] {
@@ -118,11 +109,7 @@ function statementAround(body: Block, token: number): Stmt {
 }
 
 /** The branches around the place, innermost first. */
-function branchesAround(file: SourceFile, place: number): Branch[] {
-  const branches: Branch[] = [];
-  for (let branch = branchAt(file, file.lineOf(place)); branch; branch = branch.parent) branches.push(branch);
-  return branches;
-}
+const branchesAround = (file: SourceFile, place: number): Branch[] => enclosing(branchAt(file, file.lineOf(place))).reverse();
 
 /** Whether brackets opened since the branch began are closed again before the position. */
 function atBranchLevel(tokens: readonly Token[], file: SourceFile, branch: Branch, position: number): boolean {

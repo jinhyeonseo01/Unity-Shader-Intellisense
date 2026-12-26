@@ -41,7 +41,7 @@ import {
   enclosing, skippedIncludes, undefinedNames, unitPassName, unitShader, withKeywords,
   type Branch, type MacroDefinition, type ReachableFile,
 } from "./cursor-profile";
-import { conditionNames, type ConditionName } from "./condition-names";
+import { conditionNames, otherValues, type ConditionName } from "./condition-names";
 import { directiveAt, directiveCompletions } from "./directive-completion";
 import { hlslSnippets, semanticCompletions } from "./hlsl-context-completion";
 import { includeCompletions, includeDirectoryEntries, type IncludeDirectoryEntry } from "./include-completion";
@@ -73,10 +73,10 @@ export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonl
 /**
  * `linked`: the other side of a name in both Properties and HLSL, as it is
  * declared there. `expansion`: what the macro becomes there (`macroExpansion`).
- * `page`: the URL of what describes a builtin function. `activationKeywords`,
- * `activationDefines`: what a skipped line was compiled with to answer.
+ * `page`: the URL of what describes a builtin function. `activation`: what a
+ * skipped line was compiled with to answer, as `+KEYWORD`, `NAME = value` or `!NAME`.
  */
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activationKeywords?: string[]; activationDefines?: Record<string, string | null>; manualPage?: string; linked?: string; expansion?: string; page?: string; describedAs?: string };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activation?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string; describedAs?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**
@@ -119,27 +119,9 @@ export type LanguageServiceHost = ProjectHost & {
   ready(): Promise<void>;
 };
 
-// Each preprocesses the pass once.
-const MAX_DEFINE_TRIALS = 16;
-const MAX_DEFINE_SETS = 24;
 const MAX_SKIPPED_NAMES = 8;
 // What the skipped includes of a pass lead to, read to find a macro's #define.
 const MAX_SKIPPED_FILES = 64;
-
-/** Values of two names or more at a time, one for each, the fewest names first. */
-function combinations(choices: readonly Record<string, string | null>[][], limit: number): Record<string, string | null>[] {
-  const found: Record<string, string | null>[] = [];
-  let smaller = choices.flatMap((values, index) => values.map((value) => ({ value, next: index + 1 })));
-  while (smaller.length && found.length < limit) {
-    const larger = [];
-    for (const { value, next } of smaller) {
-      for (let i = next; i < choices.length && found.length + larger.length < limit; i++) for (const more of choices[i]) larger.push({ value: { ...value, ...more }, next: i + 1 });
-    }
-    found.push(...larger.map(({ value }) => value));
-    smaller = larger;
-  }
-  return found.slice(0, limit);
-}
 
 const unitFiles = ({ unit }: UnitServices): ReachableFile[] => [...unit.result.files.values()].map((file) => ({ file, gates: [] }));
 
@@ -386,11 +368,13 @@ export class LanguageService {
     }
     const { unit, condition, keywords, defines } = await this.cursorUnit(fileId, at.line, profile, current);
     if (!current()) return null;
-    const activation = { ...(keywords?.length ? { activationKeywords: keywords } : {}), ...(defines ? { activationDefines: defines } : {}) };
+    const activation = [...(keywords ?? []).map((keyword) => `+${keyword}`),
+      ...Object.entries(defines ?? {}).map(([name, value]) => (value === null ? `!${name}` : `${name} = ${value}`))];
+    const activated = activation.length ? { activation } : {};
     if (!unit?.unit.result.files.has(fileId)) return hlslWordHover(file, offset);
     const h = unit.hover(fileId, offset);
     const builtin = !h || h.kind === "expression" ? builtinHover(unit, fileId, offset) : null;
-    if (builtin) return { ...builtin, ...activation };
+    if (builtin) return { ...builtin, ...activated };
     const shader = h?.kind === "variable" ? unitShader(unit) : null;
     const symbol = shader && unit.boundNameAt(fileId, offset)?.symbol;
     const entry = shader && symbol && uniformNamed(unit, symbol.name) === symbol
@@ -399,7 +383,7 @@ export class LanguageService {
     if (h) return { ...h, location: h.location ? this.position(unit, h.location) : null,
       ...(expansion ? { expansion } : {}),
       ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}),
-      ...activation };
+      ...activated };
     const word = hlslWordHover(file, offset);
     if (word) return word;
     const definitions = await this.skippedDefinitions(unit, fileId, offset, current);
@@ -539,14 +523,11 @@ export class LanguageService {
     return null;
   }
 
-  /** Values that compile the branch for the names that it and the skipped branches around it test: one name's, or else those of several. Found by trying them. */
+  /** Values that compile the branch for the names that it and the skipped branches around it test, found by trying them (`otherValues`). */
   private async definesFor(branch: Branch, unit: UnitServices, file: SourceFile, profile: QueryProfile, current: () => boolean): Promise<Record<string, string | null> | null> {
     const compiles = this.trial(branch, unit, file, profile, current);
-    const given = definesOf(profile);
     const lines = new Set(enclosing(branch).filter(({ line }) => lineIsInactive(unit, file.fileId, line + 1)).flatMap(({ testLines }) => testLines));
-    const choices = conditionNames(unit, file, (line) => lines.has(line), given).filter(({ defined }) => !defined)
-      .map(({ name, values, given: value }) => [...values.filter((other) => other !== value), ...(value === null ? [] : [null])].map((other) => ({ [name]: other })));
-    for (const choice of [...choices.flat().slice(0, MAX_DEFINE_TRIALS), ...combinations(choices, MAX_DEFINE_SETS)]) {
+    for (const choice of otherValues(conditionNames(unit, file, (line) => lines.has(line), definesOf(profile)))) {
       if (await compiles(JSON.stringify(choice), withDefines(profile.keywords, choice))) return choice;
       if (!current()) return null;
     }

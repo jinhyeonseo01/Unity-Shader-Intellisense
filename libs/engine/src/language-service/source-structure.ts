@@ -16,6 +16,24 @@ export function sourceTokens(file: SourceFile): readonly Token[] {
     : fileTokens(file);
 }
 
+/** The tokens that are not part of a directive. */
+export function codeTokens(tokens: readonly Token[]): Token[] {
+  let directive = false;
+  return tokens.filter((token) => {
+    if (token.atLineStart) directive = token.kind === "hash";
+    return !directive;
+  });
+}
+
+/** The index of the name at the offset that stands for something by itself: not in a directive, and not a member. -1 without one. */
+export function codeNameAt(tokens: readonly Token[], offset: number): number {
+  const at = tokens.findIndex(({ kind, start, end }) => kind === "identifier" && start <= offset && offset <= end);
+  if (at < 0 || /^(?:\.|::)$/.test(tokens[at - 1]?.text ?? "")) return -1;
+  let first = at;
+  while (first > 0 && !tokens[first].atLineStart) first--;
+  return tokens[first].kind === "hash" ? -1 : at;
+}
+
 export function functionDeclarations(services: UnitServices): FunctionDecl[] {
   return services.unit.ast.decls.flatMap((decl) =>
     decl.kind === "FunctionDecl" ? [decl] : decl.kind === "StructDecl" ? decl.methods : []);

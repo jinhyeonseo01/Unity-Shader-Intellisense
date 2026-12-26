@@ -11,10 +11,9 @@ import { message, type Message } from "../text/message";
 import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
 import { lineIsInactive, macroSources } from "./cursor-profile";
-import { codeTokens, heldByMacro, uncompiledUses } from "./local-uses";
+import { heldByMacro, uncompiledUses } from "./local-uses";
 import { uniformNamed } from "./shader-properties";
-import { directLocation, ENTRY_PRAGMAS, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
-
+import { codeTokens, directLocation, ENTRY_PRAGMAS, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
 
 const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),

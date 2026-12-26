@@ -6,6 +6,7 @@ import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { Position, SourceFile } from "../text/source-file";
 import type { PassId } from "../unit/unity-pass-unit";
 import { completionsAt } from "./completion";
+import { codeNameAt } from "./source-structure";
 
 export type IncludeEditSite = {
   pass: PassId | null;
@@ -35,12 +36,8 @@ export function includeEditSite(file: SourceFile, at: Position): IncludeEditSite
     if (!pass) return null;
   }
   const tokens = fileTokens(file, start, end);
-  const i = tokens.findIndex((token) => token.kind === "identifier" && token.start <= offset && offset <= token.end);
-  const word = tokens[i];
-  if (!word || tokens[i - 1]?.text === "." || tokens[i - 1]?.text === "::") return null;
-  let first = i;
-  while (first > 0 && !tokens[first].atLineStart) first--;
-  if (tokens[first].kind === "hash") return null;
+  const word = tokens[codeNameAt(tokens, offset)];
+  if (!word) return null;
 
   // Stay in the leading unconditional directives. A guard itself belongs
   // outside any include we add to a standalone header.
