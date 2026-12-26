@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2
 
 - Rename (F2) works on local variables and parameters in packages inside the project's `Packages/` folder, not only under `Assets/`.
 - Renaming a local variable includes its uses in `#if` branches that are off now and in macro arguments, a declaration of it in each branch, and functions that start with a macro such as `fixed4` or `real`. It is refused, with the line, where the name could be another variable.
