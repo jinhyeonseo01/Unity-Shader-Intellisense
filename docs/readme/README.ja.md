@@ -83,6 +83,10 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 
 <img src="../../apps/vscode/images/diagnostics.webp" alt="Mathf.Lerp は C# で、HLSL では lerp と書くことを知らせる診断とクイックフィックス" width="100%" />
 
+### フォーマット
+
+**ドキュメントのフォーマット**と**選択範囲のフォーマット**で、インデント、演算子の前後の空白、行末、連続する空行を整えます。桁揃え、波かっこ、マクロは書かれたままです。プリプロセス結果も整形して開きます。
+
 ### コードナビゲーション
 
 定義へ移動、参照の検索、名前の変更、呼び出し階層が、マクロを越えて URP と Core の中まで働きます。`UsePass`、`Fallback`、C# の文字列にあるシェーダー名・プロパティ名・キーワード名からもシェーダーへ移動できます。キーワードの名前を変えると、変わる場所を確認したうえで、マテリアルと C# の文字列も変更されます。
@@ -159,160 +163,89 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 
 </details>
 
-## 拡張機能のコマンド
-
-すべてのコマンドは、コマンドパレットの **Unity Shader** の下にあります。macOS では `Ctrl` の代わりに `Cmd` を使います。
-
-### `ダッシュボードを開く`
-
-プロジェクトの状態、グラフ、シンボル、設定。
-
-### `新しいシェーダー...`
-
-テンプレートから新しいファイルを作る。
-
-### `ホスト Pass を選択...`
-
-ファイルを解析するシェーダーと Pass。
-
-### `キーワードをプレビュー...` (`Ctrl+K K`)
-
-キーワードのオン・オフ。
-
-### `プラットフォームをプレビュー...`、`品質レベルをプレビュー...`、`マテリアルを選択...`
-
-その状態でシェーダーを見る。
-
-### `プレビューを元に戻す...` (`Ctrl+K Backspace`)
-
-プロジェクトの状態に戻す。
-
-### `キーワードをプリセットとして保存...`、`保存したキーワードを書き出す...`、`保存したキーワードを読み込む...`
-
-プレビューを残す、または誰かに渡す。
-
-### `プリプロセス結果を開く`
-
-プリプロセス後の Pass をソースの横に。
-
-### `ドキュメントのフォーマット`、`選択範囲のフォーマット`
-
-エディターのコマンドで、右クリックメニューにもあります。インデント、演算子の前後の空白、行末、連続する空行を整えます。桁揃え、波かっこ、マクロは書かれたままです。
-
-### `バリアント (Variants) レポートを表示`
-
-チェックした組み合わせとバリアントの数。
-
-### `include グラフを表示`、`シンボル エクスプローラーを開く`、`シンボルを検索`
-
-プロジェクトとパッケージを調べる。
-
-### `非アクティブなコードの薄い表示を切り替え`
-
-コンパイルされないコードを暗くするかどうか。
-
-### `Unity を接続`
-
-任意の Unity パッケージの URL とインストール方法。
-
-## 拡張機能の設定
-
-主な設定はダッシュボードの**設定**ページにあります。
-
-### `unityShader.editorPath`
-
-Unity エディターのインストールフォルダー。**既定値: 自動で検出**
-
-### `unityShader.platform`
-
-シェーダーを読むグラフィックス API とビルドターゲット。**既定値: `auto`**
-
-### `unityShader.preview.scope`
-
-環境のプレビューを 1 つのシェーダーに適用するか、プロジェクト全体に適用するか。**既定値: `shader`**
-
-### `unityShader.completion.autoInclude`
-
-まだ include していない名前を提案し、include を追加する。**既定値: `true`**
-
-### `unityShader.diagnostics.enabled`
-
-この拡張機能のエラーと警告を表示します。シェーダーパネルのスイッチで一時的に隠せます。**既定値: `true`**
-
-### `unityShader.diagnostics.variants`
-
-別のキーワードの組み合わせをチェックするとき: `onSave`、`background`、`off`。**既定値: `onSave`**
-
-### `unityShader.diagnostics.unresolved`
-
-宣言のない名前を知らせる方法。**既定値: `warning`**
-
-### `unityShader.inactiveCode.enabled`
-
-非アクティブなコードを暗くする。**既定値: `true`**
-
-### `unityShader.inactiveCode.opacity`
-
-非アクティブなコードの見え方。**既定値: `0.5`**
-
-### `unityShader.inactiveCode.background`
-
-暗くする代わりに背景色で示す。**既定値: `false`**
-
-### `unityShader.shaderPanel.secondarySideBar`
-
-セカンダリサイドバーにタブが表示されている間、シェーダーパネルをそこに表示。**既定値: `true`**
-
-### `unityShader.inlayHints.keywords`
-
-`#pragma` 行の末尾に、いまオンのキーワード。**既定値: `true`**
-
-### `unityShader.inlayHints.inactiveBranches`
-
-スキップされた分岐を有効にするキーワード。**既定値: `project`**
-
-### `unityShader.inlayHints.endif`
-
-離れた `#endif` が閉じる条件。**既定値: `true`**
-
-### `unityShader.inlayHints.macroTypes`
-
-`real3` のようなマクロが表す型。**既定値: `false`**
-
-### `unityShader.format.enabled`
-
-**ドキュメントのフォーマット**と**選択範囲のフォーマット**でシェーダーファイルを整形。**既定値: `true`**
-
-### `unityShader.format.generatedCode`
-
-プリプロセス結果と Shader Graph のコードを整形して表示。**既定値: `true`**
-
-### `unityShader.csharp.enabled`
-
-C# の文字列内のシェーダー名、キーワード名、プロパティ名。**既定値: `true`**
-
-### `unityShader.unifiedRayTracingBackend`
-
-`.urtshader` の読み方: `compute` または `hardware`。**既定値: `compute`**
-
-### `unityShader.standalone.unityVersion`
-
-Unity プロジェクトではないフォルダーで使う Unity バージョン。**既定値: `auto`**
-
-### `unityShader.index.enabled`
-
-プロジェクトをバックグラウンドでインデックス化。**既定値: `true`**
-
-### `unityShader.analysis.cacheLimit`
-
-保持する解析のメモリー(プロジェクトごとの MiB)。**既定値: `768`**
+## コマンドと設定
+
+すべてのコマンドはコマンドパレット(`Ctrl+Shift+P`)の **Unity Shader** にあります。macOS では `Ctrl` の代わりに `Cmd` を使います。
+
+| コマンド | 内容 |
+|---|---|
+| **ダッシュボードを開く** | プロジェクトの状態、グラフ、シンボル、設定 |
+| **キーワードをプレビュー...** (`Ctrl+K K`) | キーワードのオン・オフ |
+| **プレビューを元に戻す...** (`Ctrl+K Backspace`) | プロジェクトの状態に戻す |
+| **ホスト Pass を選択...** | ファイルを解析するシェーダーと Pass |
+| **プリプロセス結果を開く** | プリプロセス後の Pass をソースの横に開く |
+
+<details>
+<summary><b>すべてのコマンド</b></summary>
+
+<br />
+
+| コマンド | 内容 |
+|---|---|
+| **ダッシュボードを開く** | プロジェクトの状態、グラフ、シンボル、設定 |
+| **ダッシュボードの設定** | ダッシュボードの設定ページ |
+| **新しいシェーダー...** | テンプレートから新しいファイルを作る |
+| **ホスト Pass を選択...** | ファイルを解析するシェーダーと Pass |
+| **キーワードをプレビュー...** (`Ctrl+K K`) | キーワードのオン・オフ |
+| **プラットフォームをプレビュー...**, **品質レベルをプレビュー...**, **マテリアルを選択...** | その状態でシェーダーを見る |
+| **プレビューを元に戻す...** (`Ctrl+K Backspace`) | プロジェクトの状態に戻す |
+| **キーワードをプリセットとして保存...**, **保存したキーワードを書き出す...**, **保存したキーワードを読み込む...** | プレビューを残す、または誰かに渡す |
+| **プリプロセス結果を開く** | プリプロセス後の Pass をソースの横に開く |
+| **プリプロセス結果のこの行へ移動** | カーソルのある行の位置で開く |
+| **プリプロセス結果を Unity と比較** | 同じ Pass を Unity がプリプロセスした結果と並べて表示。Unity パッケージが必要です |
+| **バリアント (Variants) レポートを表示** | チェックした組み合わせとバリアントの数。Unity パッケージがあれば、選んだ組み合わせを Unity でコンパイルできます |
+| **include グラフを表示**, **シンボル エクスプローラーを開く**, **シンボルを検索** | プロジェクトとパッケージを調べる |
+| **前回のシンボル検索をもう一度開く** | 最後の検索語で**シンボルを検索**を開く |
+| **エラーと警告の表示を切り替え** | このウィンドウで拡張機能の問題を隠す、または再び表示する |
+| **非アクティブなコードの薄い表示を切り替え** | コンパイルされないコードを暗くするかどうか |
+| **シェーダーフォルダーの Unity バージョンを選択** | Unity プロジェクトではないフォルダーで使う Unity バージョン |
+| **Unity を接続** | 任意の Unity パッケージの URL とインストール方法 |
+| **インデックスを再試行** | 失敗したプロジェクトのインデックスを作り直す |
+| **解析状態を表示** | 開いているファイルをどう解析したか。バグ報告に添えるときに使います |
+| **ドキュメントのフォーマット**, **選択範囲のフォーマット** | エディターのコマンドで、右クリックメニューにもあります |
+
+</details>
+
+よく変更する設定は、ダッシュボードの**設定**ページにあります。
+
+<details>
+<summary><b>すべての設定</b></summary>
+
+<br />
+
+| 設定 | 内容 | 既定値 |
+|---|---|---|
+| `unityShader.editorPath` | Unity エディターのインストールフォルダー | 自動で検出 |
+| `unityShader.platform` | シェーダーを読むグラフィックス API とビルドターゲット | `auto` |
+| `unityShader.preview.scope` | 環境のプレビューを 1 つのシェーダーに適用するか、プロジェクト全体に適用するか | `shader` |
+| `unityShader.completion.autoInclude` | まだ include していない名前を提案し、include を追加する | `true` |
+| `unityShader.diagnostics.enabled` | この拡張機能のエラーと警告を表示します。シェーダーパネルのスイッチで一時的に隠せます | `true` |
+| `unityShader.diagnostics.variants` | 別のキーワードの組み合わせをチェックするとき: `onSave`、`background`、`off` | `onSave` |
+| `unityShader.diagnostics.unresolved` | 宣言のない名前を知らせる方法 | `warning` |
+| `unityShader.inactiveCode.enabled` | 非アクティブなコードを暗くする | `true` |
+| `unityShader.inactiveCode.opacity` | 非アクティブなコードの見え方 | `0.5` |
+| `unityShader.inactiveCode.background` | 暗くする代わりに背景色で示す | `false` |
+| `unityShader.shaderPanel.secondarySideBar` | セカンダリサイドバーにタブが表示されている間、シェーダーパネルをそこに表示 | `true` |
+| `unityShader.inlayHints.keywords` | `#pragma` 行の末尾に、いまオンのキーワード | `true` |
+| `unityShader.inlayHints.inactiveBranches` | スキップされた分岐を有効にするキーワード | `project` |
+| `unityShader.inlayHints.endif` | 離れた `#endif` が閉じる条件 | `true` |
+| `unityShader.inlayHints.macroTypes` | `real3` のようなマクロが表す型 | `false` |
+| `unityShader.format.enabled` | **ドキュメントのフォーマット**と**選択範囲のフォーマット**でシェーダーファイルを整形 | `true` |
+| `unityShader.format.generatedCode` | プリプロセス結果と Shader Graph のコードを整形して表示 | `true` |
+| `unityShader.csharp.enabled` | C# の文字列内のシェーダー名、キーワード名、プロパティ名 | `true` |
+| `unityShader.unifiedRayTracingBackend` | `.urtshader` の読み方: `compute` または `hardware` | `compute` |
+| `unityShader.standalone.unityVersion` | Unity プロジェクトではないフォルダーで使う Unity バージョン | `auto` |
+| `unityShader.index.enabled` | プロジェクトをバックグラウンドでインデックス化 | `true` |
+| `unityShader.analysis.cacheLimit` | 保持する解析のメモリー(プロジェクトごとの MiB) | `768` |
+
+</details>
 
 ## トラブルシューティング
 
 おかしいと感じたら、次の点を確認してください。
 
 - ダッシュボードを開きます。**ホーム**に、プロジェクトに足りないもの(エディター、パッケージ、レンダーパイプライン、インデックス)と直し方が表示されます。
-- Unity エディターが見つからない場合は、[`unityShader.editorPath`](#unityshadereditorpath) にインストールフォルダーを設定します。
+- Unity エディターが見つからない場合は、`unityShader.editorPath` にインストールフォルダーを設定します。
 - URP や Core の名前が見つからない場合は、Unity でプロジェクトを一度開いてください。`Library/PackageCache` にパッケージが作られます。
 - `.hlsl` ファイルの名前が見つからない場合は、想定と違う Pass で読まれている可能性があります。**Unity Shader: ホスト Pass を選択...** で選んでください。
 - ブロックが薄いのにプロジェクトではコンパイルされる場合は、**シェーダー**パネルで Pass とキーワードを確認し、プレビューを元に戻してください。
@@ -359,61 +292,88 @@ Unity プロジェクトではないフォルダーで使う Unity バージョ�
 
 ## 仕組み
 
+`Lighting.hlsl` のようなヘッダーは、それだけでは意味が決まりません。どの Pass が include するか、どのキーワードとプラットフォームかで内容が変わります。そのため、解析の単位はファイルではなく、**Unity がコンパイルする 1 つの Pass** です。
+
+### ソースから答えまで
+
 ```mermaid
-flowchart LR
-  E["解析エンジン<br/>(libs/engine)"] --> S["言語サーバー<br/>(libs/language-server)"]
-  U["自分の Unity プロジェクト<br/>Assets/ + パッケージ + 設定"] --> S
-  B["Unity エディター<br/>(unity-bridge、任意)"] -.-> S
-  S --> V["🧩 VS Code 拡張機能"]
-  E --> K["Web Worker"] --> W["🌐 Web 版"]
-  E --> G["インデックス生成<br/>(tools/)"] --> W
-  P["Unity のシェーダーソース<br/>(Packages/)"] --> G
+flowchart TB
+  subgraph IN["コードを決めるもの"]
+    direction TB
+    SRC["シェーダーとヘッダー"]
+    KEY["キーワード<br/>URP アセット、<br/>品質レベル、<br/>マテリアル、<br/>自分のプレビュー"]
+    ENV["Unity バージョン、<br/>プラットフォーム、<br/>シェーダーターゲット"]
+  end
+  IN --> UNIT["① Pass を組み立てる<br/>HLSLINCLUDE +<br/>プログラム +<br/>Unity の define"]
+  UNIT --> PRE["② プリプロセス<br/>include、if、マクロ"]
+  PRE --> PARSE["③ 構文解析<br/>入力途中のコードも"]
+  PARSE --> BIND["④ 名前と型の解決<br/>スコープ、<br/>オーバーロード、<br/>メンバー"]
+  BIND --> A["ホバー、補完、<br/>ナビゲーション"]
+  BIND --> B["エラーと<br/>クイックフィックス"]
+  PRE --> C["暗く表示するコード、<br/>プリプロセス結果"]
 ```
 
-1 つのエンジンが両方を動かします。字句解析 → プリプロセッサー(マクロ展開、Unity の Pass 規則、注入される define) → HLSL・ShaderLab パーサー → バインダーと型 → 言語サービスの順です。Unity が注入する define は Unity で実測し、プリプロセスの結果は Unity 自身のプリプロセッサーの出力と比較して検証しています。
+1. **Pass を組み立てる。** ShaderLab を解析して Pass を見つけ、Unity が注入する define を加えます。
+2. **プリプロセス。** すべてのトークンが、元のファイル、位置、マクロを覚えています。そのため、プリプロセス結果はソースと行単位でつながり、マクロを越えても定義へ移動できます。
+3. **構文解析。** エラーに強いパーサーなので、書きかけの行があってもファイルの残りはそのまま解析されます。
+4. **名前と型の解決。** 名前は HLSL のスコープに従って探し、オーバーロードは文字の一致ではなく引数の型で選びます。
+
+ヘッダーは、それを include する Pass の中で読まれます。別の Pass で読むには **ホスト Pass を選択...** を使ってください。
+
+### 1 つのエンジン、2 つの製品
+
+```mermaid
+flowchart LR
+  P["自分の Unity プロジェクト"] --> LS
+  U["Unity エディター<br/>(任意のパッケージ)"] -.-> LS
+  subgraph EXT["🧩 VS Code 拡張機能"]
+    LS["言語サーバー"] <--> VS["エディター、<br/>シェーダーパネル、<br/>ダッシュボード"]
+    LS <--> IW["バックグラウンドワーカー<br/>インデックス、<br/>バリアントのチェック"]
+  end
+  S["Unity のシェーダーソース"] --> G["インデックス生成"]
+  subgraph WEB["🌐 Web 版"]
+    IDX["作成済みのインデックス"] --> M["ブラウザーのエディター"]
+    WW["Web Worker<br/>別のキーワード、<br/>自分のファイル"] <--> M
+  end
+  G --> IDX
+```
+
+言語サーバーとそのワーカー、インデックス生成、Web Worker は、すべて同じエンジン(`libs/engine`)で動きます。同じコードと同じ設定なら、どこでも同じ規則で解析されます。
+
+### Unity との照合
+
+define の値は Unity で実測したもので、解析の結果は Unity 自身のプリプロセッサーの出力を記録したものと比較しています。
+
+- **アクティブな行と非アクティブな行**: プラットフォーム、URP 設定、キーワードを変えて記録した URP の Lit シェーダーの 500 以上のケースで、すべて一致します。
+- **展開後のコード**: Lit、Simple Lit、Complex Lit、Unlit、Terrain Lit の約 50 のケースで、空白とディレクティブを除いてすべて一致します。
+
+これは記録したケースについての結果で、すべてのシェーダーを確認したものではありません。違いを見つけたら[知らせてください](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)。
 
 ## コントリビュート
 
-バグ報告、アイデア、翻訳、コードを歓迎します。英語か韓国語で書いてください。
+コードを書かなくても参加できます。英語か韓国語で書いてください。
 
-- **まず Issue を作成します**: [バグ報告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)または[機能の提案](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)。拡張機能と Web 版のどちらかを書いてください。機能は `accepted` ラベルが付いてからプルリクエストを送ってください。誤字や翻訳は直接プルリクエストを送って構いません。
-- **プルリクエストはデフォルトブランチの `main` へ**。`production` は公開中のサイトで、デプロイ時にのみ更新されます。
-- **AI ツールの利用は可能です**: プルリクエストで利用を明記し、Issue に必要な最小限の変更にとどめ、[AGENTS.md](../../AGENTS.md) の規約に従ってください。
-- 質問やアイデアは [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions)、セキュリティの問題は [SECURITY.md](../../SECURITY.md) へ。
+| したいこと | 行き先 |
+|---|---|
+| 間違いを知らせる | [バグ報告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose) |
+| 機能を提案する | [機能の提案](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml) |
+| 質問やアイデアを話す | [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) |
+| シンボルの説明を翻訳する | [翻訳の Issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/2): 数項目だけでも十分です |
+| コードを送る | [CONTRIBUTING.md](../../CONTRIBUTING.md)(英語): プルリクエストは `main` へ。機能は Issue に `accepted` ラベルが付いてから送ってください |
 
-詳しくは [CONTRIBUTING.md](../../CONTRIBUTING.md)(英語)にあります。
+AI ツールを使っても構いません。送る前に自分で読み、使ったことをプルリクエストに書いてください。セキュリティの問題は Issue にせず、[SECURITY.md](../../SECURITY.md) に従ってください。
 
 ## 開発
 
-必要なもの: Node.js 22.18 以上(または 24.12 以上)、pnpm 11。リポジトリは pnpm workspace で、コマンドはルートで実行します。
+必要なもの: Node.js 22.18 以上(または 24.12 以上)、pnpm 11。
 
 ```bash
 pnpm install
 pnpm verify:vscode  # 拡張機能をビルド・テストし、apps/vscode/out/ にパッケージ化
 pnpm dev            # http://localhost:4321/ の Web 版 (必要ならシェーダーインデックスを先に作る)
-pnpm build          # dist/ に静的サイト
-pnpm typecheck      # すべてのパッケージの型チェック
-pnpm test:core      # 解析器のテスト
-pnpm verify         # すべてのチェック
-pnpm shots:vscode   # この README の画像を撮り直す
 ```
 
-ビルドした拡張機能は `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.1.2.vsix` でインストールします。
-
-| パス | 内容 |
-|---|---|
-| `libs/engine/` | 解析エンジン(`@clerin/shader-engine`) |
-| `libs/language-server/` | 言語サーバー: LSP アダプター、プロジェクトモデル、インデックス |
-| `libs/include-graph/` | 両方の製品が描く include グラフ |
-| `apps/vscode/` | VS Code 拡張機能: クライアント、Webview、文法、e2e テスト |
-| `apps/site/` | Web 版(`@clerin/shader-site`)、Astro + Monaco Editor |
-| `unity-bridge/` | 任意の Unity パッケージ |
-| `tools/` | シェーダーインデックス生成、チェック、Unity オラクルのツール |
-| `Packages/` | Web 版が表示する Unity のシェーダーソース |
-
-リリース: 拡張機能は `main` の `vscode-vX.Y.Z` タグから、同じ VSIX を VS Code Marketplace と Open VSX に公開します。Web 版は `production` ブランチからデプロイし、`vX.Y.Z` タグを付けます。
-
-開発ドキュメントは韓国語です。[docs/README.md](../README.md) と [docs/architecture/OVERVIEW.md](../architecture/OVERVIEW.md) から始めてください。
+準備とチェックは [CONTRIBUTING.md](../../CONTRIBUTING.md)、リポジトリの構成とコードの規則は [AGENTS.md](../../AGENTS.md) にあります(英語)。開発ドキュメントは韓国語で、[docs/README.md](../README.md) から始まります。
 
 ## ライセンスとクレジット
 

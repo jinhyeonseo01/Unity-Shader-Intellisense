@@ -83,6 +83,10 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 <img src="../../apps/vscode/images/diagnostics.webp" alt="提示 Mathf.Lerp 是 C# 写法、HLSL 写作 lerp 的诊断及其快速修复" width="100%" />
 
+### 格式化
+
+**格式化文档**和**格式化选定内容**会整理缩进、运算符两侧的空格、行尾和连续空行。对齐、大括号和宏保持原样。预处理结果打开时也已格式化。
+
 ### 代码导航
 
 转到定义、查找引用、重命名和调用层次结构可以穿过宏，一直进入 URP 和 Core。`UsePass`、`Fallback` 以及 C# 字符串中的着色器、属性和关键字名称也能跳转到对应的着色器。重命名关键字时，会先显示将要更改的位置，并同时修改材质和 C# 字符串。
@@ -159,160 +163,89 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 </details>
 
-## 扩展命令
-
-所有命令都在命令面板的 **Unity Shader** 下。在 macOS 上用 `Cmd` 代替 `Ctrl`。
-
-### `打开仪表板`
-
-项目状态、图、符号和设置。
-
-### `新建着色器...`
-
-用模板新建文件。
-
-### `选择宿主 Pass...`
-
-用来分析文件的着色器和 Pass。
-
-### `预览关键字...` (`Ctrl+K K`)
-
-开启或关闭关键字。
-
-### `预览平台...`、`预览质量级别...`、`选择材质...`
-
-在该条件下查看着色器。
-
-### `重置预览...` (`Ctrl+K Backspace`)
-
-回到项目本来的状态。
-
-### `将关键字保存为预设...`、`导出保存的关键字...`、`导入保存的关键字...`
-
-保留预览，或交给别人。
-
-### `打开预处理结果`
-
-预处理后的 Pass，显示在源码旁边。
-
-### `格式化文档`、`格式化选定内容`
-
-编辑器自带的命令，右键菜单中也有。整理缩进、运算符两侧的空格、行尾和连续空行。对齐、大括号和宏保持原样。
-
-### `显示变体（Variants）报告`
-
-检查过的组合和变体数量。
-
-### `显示 include 图谱`、`打开符号浏览器`、`查找符号`
-
-浏览项目及其包。
-
-### `切换未激活代码变暗显示`
-
-是否让不编译的代码变暗。
-
-### `连接 Unity`
-
-可选 Unity 包的 URL 和安装方法。
-
-## 扩展设置
-
-重要的设置都在仪表板的**设置**页面。
-
-### `unityShader.editorPath`
-
-Unity 编辑器的安装文件夹。**默认值：自动查找**
-
-### `unityShader.platform`
-
-读取着色器时使用的图形 API 和构建目标。**默认值：`auto`**
-
-### `unityShader.preview.scope`
-
-环境预览只用于一个着色器，还是用于整个项目。**默认值：`shader`**
-
-### `unityShader.completion.autoInclude`
-
-提供尚未 include 的名称，并加入 include。**默认值：`true`**
-
-### `unityShader.diagnostics.enabled`
-
-显示此扩展的错误和警告。着色器面板中的开关可以暂时隐藏它们。**默认值：`true`**
-
-### `unityShader.diagnostics.variants`
-
-何时检查其他关键字组合：`onSave`、`background` 或 `off`。**默认值：`onSave`**
-
-### `unityShader.diagnostics.unresolved`
-
-如何报告没有声明的名称。**默认值：`warning`**
-
-### `unityShader.inactiveCode.enabled`
-
-让未激活代码变暗。**默认值：`true`**
-
-### `unityShader.inactiveCode.opacity`
-
-未激活代码的可见程度。**默认值：`0.5`**
-
-### `unityShader.inactiveCode.background`
-
-改用背景色标记未激活代码。**默认值：`false`**
-
-### `unityShader.shaderPanel.secondarySideBar`
-
-辅助侧边栏中显示其选项卡时，在那里显示着色器面板。**默认值：`true`**
-
-### `unityShader.inlayHints.keywords`
-
-在 `#pragma` 行末显示当前开启的关键字。**默认值：`true`**
-
-### `unityShader.inlayHints.inactiveBranches`
-
-开启被跳过分支的关键字。**默认值：`project`**
-
-### `unityShader.inlayHints.endif`
-
-较远的 `#endif` 所结束的条件。**默认值：`true`**
-
-### `unityShader.inlayHints.macroTypes`
-
-`real3` 之类的宏所代表的类型。**默认值：`false`**
-
-### `unityShader.format.enabled`
-
-用**格式化文档**和**格式化选定内容**整理着色器文件。**默认值：`true`**
-
-### `unityShader.format.generatedCode`
-
-将预处理结果和 Shader Graph 的代码格式化后显示。**默认值：`true`**
-
-### `unityShader.csharp.enabled`
-
-C# 字符串中的着色器、关键字和属性名称。**默认值：`true`**
-
-### `unityShader.unifiedRayTracingBackend`
-
-`.urtshader` 文件的读取方式：`compute` 或 `hardware`。**默认值：`compute`**
-
-### `unityShader.standalone.unityVersion`
-
-不是 Unity 项目的文件夹所用的 Unity 版本。**默认值：`auto`**
-
-### `unityShader.index.enabled`
-
-在后台为项目建立索引。**默认值：`true`**
-
-### `unityShader.analysis.cacheLimit`
-
-保留分析结果的内存，每个项目的 MiB 数。**默认值：`768`**
+## 命令与设置
+
+所有命令都在命令面板（`Ctrl+Shift+P`）的 **Unity Shader** 下。在 macOS 上，请用 `Cmd` 代替 `Ctrl`。
+
+| 命令 | 作用 |
+|---|---|
+| **打开仪表板** | 项目状态、图、符号和设置 |
+| **预览关键字...** (`Ctrl+K K`) | 开启或关闭关键字 |
+| **重置预览...** (`Ctrl+K Backspace`) | 回到项目本来的状态 |
+| **选择宿主 Pass...** | 分析文件时使用的着色器和 Pass |
+| **打开预处理结果** | 在源码旁边打开预处理后的 Pass |
+
+<details>
+<summary><b>所有命令</b></summary>
+
+<br />
+
+| 命令 | 作用 |
+|---|---|
+| **打开仪表板** | 项目状态、图、符号和设置 |
+| **仪表板设置** | 仪表板的设置页面 |
+| **新建着色器...** | 从模板新建文件 |
+| **选择宿主 Pass...** | 分析文件时使用的着色器和 Pass |
+| **预览关键字...** (`Ctrl+K K`) | 开启或关闭关键字 |
+| **预览平台...**, **预览质量级别...**, **选择材质...** | 在该条件下查看着色器 |
+| **重置预览...** (`Ctrl+K Backspace`) | 回到项目本来的状态 |
+| **将关键字保存为预设...**, **导出保存的关键字...**, **导入保存的关键字...** | 保留预览，或交给别人 |
+| **打开预处理结果** | 在源码旁边打开预处理后的 Pass |
+| **转到此行的预处理结果** | 在光标所在行的位置打开 |
+| **将预处理结果与 Unity 比较** | 与 Unity 对同一个 Pass 的预处理结果并排显示。需要 Unity 包 |
+| **显示变体（Variants）报告** | 检查过的组合和变体数量。安装 Unity 包后，可以让 Unity 编译选定的组合 |
+| **显示 include 图谱**, **打开符号浏览器**, **查找符号** | 浏览项目及其包 |
+| **重新打开上次的符号查找** | 用上次的搜索词打开**查找符号** |
+| **切换错误和警告的显示** | 在此窗口中隐藏或重新显示扩展报告的问题 |
+| **切换未激活代码变暗显示** | 是否让不编译的代码变暗 |
+| **选择着色器文件夹的 Unity 版本** | 不是 Unity 项目的文件夹所用的 Unity 版本 |
+| **连接 Unity** | 可选 Unity 包的 URL 和安装方法 |
+| **重试索引** | 索引失败后重新为项目建立索引 |
+| **显示分析状态** | 当前文件是如何分析的，可附在缺陷报告中 |
+| **格式化文档**, **格式化选定内容** | 编辑器自带的命令，右键菜单中也有 |
+
+</details>
+
+常用的设置在仪表板的**设置**页面。
+
+<details>
+<summary><b>所有设置</b></summary>
+
+<br />
+
+| 设置 | 作用 | 默认值 |
+|---|---|---|
+| `unityShader.editorPath` | Unity 编辑器的安装文件夹 | 自动查找 |
+| `unityShader.platform` | 读取着色器时使用的图形 API 和构建目标 | `auto` |
+| `unityShader.preview.scope` | 环境预览只用于一个着色器，还是用于整个项目 | `shader` |
+| `unityShader.completion.autoInclude` | 提供尚未 include 的名称，并加入 include | `true` |
+| `unityShader.diagnostics.enabled` | 显示此扩展的错误和警告。着色器面板中的开关可以暂时隐藏它们 | `true` |
+| `unityShader.diagnostics.variants` | 何时检查其他关键字组合：`onSave`、`background` 或 `off` | `onSave` |
+| `unityShader.diagnostics.unresolved` | 如何报告没有声明的名称 | `warning` |
+| `unityShader.inactiveCode.enabled` | 让未激活代码变暗 | `true` |
+| `unityShader.inactiveCode.opacity` | 未激活代码的可见程度 | `0.5` |
+| `unityShader.inactiveCode.background` | 改用背景色标记未激活代码 | `false` |
+| `unityShader.shaderPanel.secondarySideBar` | 辅助侧边栏中显示其选项卡时，在那里显示着色器面板 | `true` |
+| `unityShader.inlayHints.keywords` | 在 `#pragma` 行末显示当前开启的关键字 | `true` |
+| `unityShader.inlayHints.inactiveBranches` | 开启被跳过分支的关键字 | `project` |
+| `unityShader.inlayHints.endif` | 较远的 `#endif` 所结束的条件 | `true` |
+| `unityShader.inlayHints.macroTypes` | `real3` 之类的宏所代表的类型 | `false` |
+| `unityShader.format.enabled` | 用**格式化文档**和**格式化选定内容**整理着色器文件 | `true` |
+| `unityShader.format.generatedCode` | 将预处理结果和 Shader Graph 的代码格式化后显示 | `true` |
+| `unityShader.csharp.enabled` | C# 字符串中的着色器、关键字和属性名称 | `true` |
+| `unityShader.unifiedRayTracingBackend` | `.urtshader` 文件的读取方式：`compute` 或 `hardware` | `compute` |
+| `unityShader.standalone.unityVersion` | 不是 Unity 项目的文件夹所用的 Unity 版本 | `auto` |
+| `unityShader.index.enabled` | 在后台为项目建立索引 | `true` |
+| `unityShader.analysis.cacheLimit` | 保留分析结果的内存，每个项目的 MiB 数 | `768` |
+
+</details>
 
 ## 故障排查
 
 如果有什么不对，可以检查以下几点：
 
 - 打开仪表板。**主页**会列出项目中缺少的内容（编辑器、包、渲染管线、索引）以及修复方法。
-- 如果找不到 Unity 编辑器，请把 [`unityShader.editorPath`](#unityshadereditorpath) 设为其安装文件夹。
+- 如果找不到 Unity 编辑器，请把 `unityShader.editorPath` 设为其安装文件夹。
 - 如果提示 URP 或 Core 的名称未知，请用 Unity 打开一次项目，这样 `Library/PackageCache` 中才会有包。
 - 如果 `.hlsl` 文件中的名称未知，它可能不是在你预期的 Pass 中读取的。用 **Unity Shader: 选择宿主 Pass...** 选择。
 - 如果某段代码变暗，但在你的项目中会编译，请在**着色器**面板中检查 Pass 和关键字，并重置预览。
@@ -359,61 +292,88 @@ C# 字符串中的着色器、关键字和属性名称。**默认值：`true`**
 
 ## 工作原理
 
+像 `Lighting.hlsl` 这样的头文件，单独看并没有确定的含义：它的内容取决于哪个 Pass 引入了它，以及关键字和平台。因此分析的单位不是文件，而是 **Unity 所编译的一个 Pass**。
+
+### 从源码到答案
+
 ```mermaid
-flowchart LR
-  E["分析引擎<br/>(libs/engine)"] --> S["语言服务器<br/>(libs/language-server)"]
-  U["你的 Unity 项目<br/>Assets/ + 包 + 设置"] --> S
-  B["Unity 编辑器<br/>（unity-bridge，可选）"] -.-> S
-  S --> V["🧩 VS Code 扩展"]
-  E --> K["Web Worker"] --> W["🌐 网页版"]
-  E --> G["索引生成器<br/>(tools/)"] --> W
-  P["Unity 着色器源码<br/>(Packages/)"] --> G
+flowchart TB
+  subgraph IN["决定代码的因素"]
+    direction TB
+    SRC["着色器和头文件"]
+    KEY["关键字<br/>URP 资源、质量级别、<br/>材质、你的预览"]
+    ENV["Unity 版本、平台、<br/>着色器目标"]
+  end
+  IN --> UNIT["① 组成 Pass<br/>HLSLINCLUDE + 程序 + Unity 的 define"]
+  UNIT --> PRE["② 预处理<br/>include、if、宏"]
+  PRE --> PARSE["③ 语法解析<br/>包括正在输入的代码"]
+  PARSE --> BIND["④ 解析名称和类型<br/>作用域、重载、成员"]
+  BIND --> A["悬停、补全、<br/>导航"]
+  BIND --> B["错误和<br/>快速修复"]
+  PRE --> C["变暗的代码、<br/>预处理结果"]
 ```
 
-同一个引擎驱动两者：词法分析 → 预处理器（宏展开、Unity 的 Pass 规则、注入的 define）→ HLSL 和 ShaderLab 解析器 → 绑定器和类型 → 语言服务。Unity 注入的 define 是在 Unity 中实测得到的，预处理结果会与 Unity 自己的预处理器输出进行比对。
+1. **组成 Pass。** 解析 ShaderLab 找到 Pass，并加入 Unity 会注入的 define。
+2. **预处理。** 每个标记（token）都记得自己来自哪个文件、哪个位置和哪个宏。因此预处理结果能与源码逐行对应，也能穿过宏进行导航。
+3. **语法解析。** 解析器能容忍错误，没写完的一行不会影响文件的其余部分。
+4. **解析名称和类型。** 名称按 HLSL 的作用域查找，重载按参数类型选择，而不是靠文字匹配。
+
+头文件会在引入它的 Pass 中读取。要换一个 Pass，请使用 **选择宿主 Pass...**。
+
+### 一个引擎，两个产品
+
+```mermaid
+flowchart LR
+  P["你的 Unity 项目"] --> LS
+  U["Unity 编辑器<br/>（可选的包）"] -.-> LS
+  subgraph EXT["🧩 VS Code 扩展"]
+    LS["语言服务器"] <--> VS["编辑器、着色器面板、<br/>仪表板"]
+    LS <--> IW["后台工作线程<br/>项目索引、变体检查"]
+  end
+  S["Unity 着色器源码"] --> G["索引生成器"]
+  subgraph WEB["🌐 网页版"]
+    IDX["预先生成的索引"] --> M["浏览器中的编辑器"]
+    WW["Web Worker<br/>其他关键字、你的文件"] <--> M
+  end
+  G --> IDX
+```
+
+语言服务器及其工作线程、索引生成器和 Web Worker 都运行同一个引擎（`libs/engine`），因此同样的代码在同样的设置下，在任何地方都遵循同样的规则。
+
+### 与 Unity 对照
+
+define 的值来自在 Unity 中的实测，分析结果会与记录下来的 Unity 自身预处理器的输出进行比对：
+
+- **激活和未激活的行**：在 URP Lit 着色器的 500 多个记录用例中（涵盖不同平台、URP 设置和关键字）全部一致。
+- **展开后的代码**：在 Lit、Simple Lit、Complex Lit、Unlit 和 Terrain Lit 的约 50 个记录用例中，除空白和指令外全部一致。
+
+这只涵盖已记录的用例，并非所有着色器。如果发现差异，请[告诉我们](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)。
 
 ## 参与贡献
 
-欢迎提交缺陷报告、想法、翻译和代码，请使用英语或韩语。
+不写代码也可以参与。请使用英语或韩语。
 
-- **先提交 Issue**：[缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)或[功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml)，并注明是扩展还是网页版。功能建议需等到加上 `accepted` 标签后再提交拉取请求；错别字和翻译可以直接提交拉取请求。
-- **拉取请求请提交到默认分支 `main`**。`production` 是已发布的网站，只在部署时更新。
-- **可以使用 AI 工具**：请在拉取请求中说明，只做 Issue 所需的最小修改，并遵循 [AGENTS.md](../../AGENTS.md) 中的约定。
-- 问题和想法请到 [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions)，安全问题见 [SECURITY.md](../../SECURITY.md)。
+| 你想… | 前往 |
+|---|---|
+| 报告问题 | [缺陷报告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose) |
+| 建议新功能 | [功能建议](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml) |
+| 提问或分享想法 | [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) |
+| 翻译符号说明 | [翻译 Issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/2)：只翻译几条也可以 |
+| 提交代码 | [CONTRIBUTING.md](../../CONTRIBUTING.md)（英文）：拉取请求提交到 `main`；新功能需等 Issue 加上 `accepted` 标签 |
 
-详细说明见 [CONTRIBUTING.md](../../CONTRIBUTING.md)（英文）。
+可以使用 AI 工具：提交前请自己读一遍，并在拉取请求中说明。安全问题请不要提交 Issue，而是按照 [SECURITY.md](../../SECURITY.md) 处理。
 
 ## 开发
 
-环境要求：Node.js 22.18 及以上（或 24.12 及以上），pnpm 11。仓库是一个 pnpm workspace，请在根目录运行命令。
+环境要求：Node.js 22.18 及以上（或 24.12 及以上），pnpm 11。
 
 ```bash
 pnpm install
 pnpm verify:vscode  # 构建并测试扩展，打包到 apps/vscode/out/
 pnpm dev            # 在 http://localhost:4321/ 运行网页版 (需要时会先生成着色器索引)
-pnpm build          # 在 dist/ 生成静态站点
-pnpm typecheck      # 检查所有包的类型
-pnpm test:core      # 分析器测试
-pnpm verify         # 全部检查
-pnpm shots:vscode   # 重新截取本 README 的图片
 ```
 
-用 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.1.2.vsix` 安装构建好的扩展。
-
-| 路径 | 内容 |
-|---|---|
-| `libs/engine/` | 分析引擎（`@clerin/shader-engine`） |
-| `libs/language-server/` | 语言服务器：LSP 适配层、项目模型和索引 |
-| `libs/include-graph/` | 两个产品共用的 include 图 |
-| `apps/vscode/` | VS Code 扩展：客户端、Webview、语法、e2e 测试 |
-| `apps/site/` | 网页版（`@clerin/shader-site`），Astro + Monaco Editor |
-| `unity-bridge/` | 可选的 Unity 包 |
-| `tools/` | 着色器索引生成器、检查和 Unity 预言机（oracle）工具 |
-| `Packages/` | 网页版展示的 Unity 着色器源码 |
-
-发布：扩展从 `main` 上的 `vscode-vX.Y.Z` 标签发布，同一个 VSIX 同时发布到 VS Code Marketplace 和 Open VSX。网页版从 `production` 分支部署，并打 `vX.Y.Z` 标签。
-
-开发文档使用韩语编写，请从 [docs/README.md](../README.md) 和 [docs/architecture/OVERVIEW.md](../architecture/OVERVIEW.md) 开始。
+环境搭建和检查见 [CONTRIBUTING.md](../../CONTRIBUTING.md)，仓库结构和代码规则见 [AGENTS.md](../../AGENTS.md)（英文）。开发文档使用韩语编写，请从 [docs/README.md](../README.md) 开始。
 
 ## 许可与致谢
 

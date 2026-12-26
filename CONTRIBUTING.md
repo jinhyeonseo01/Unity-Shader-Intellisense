@@ -62,7 +62,7 @@ pnpm verify:vscode          # the extension or the language server changed
 pnpm check:unity-bridge     # the Unity package changed (needs --unity <path to Unity.exe>)
 ```
 
-`pnpm verify` runs everything (about 3 minutes).
+`pnpm verify` runs everything (about 6 minutes).
 
 ## 6. Using AI
 
