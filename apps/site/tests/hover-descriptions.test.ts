@@ -14,16 +14,16 @@ const unitys = "Packages/com.unity.render-pipelines.core/ShaderLibrary/SpaceTran
 
 test("a hover describes HLSL's and Unity's names in the page's language, else in English", async () => {
   const saturate = hoverOf("function", "saturate", null, { doc: "What the analyzer says", describedAs: "saturate" });
-  assert.equal(await hoverDescription(saturate, "ko"), KOREAN_BUILTINS.saturate);
-  assert.equal(await hoverDescription(saturate, "de"), "What the analyzer says");
+  assert.deepEqual(await hoverDescription(saturate, "ko"), { description: KOREAN_BUILTINS.saturate, comment: null });
+  assert.deepEqual(await hoverDescription(saturate, "de"), { description: "What the analyzer says", comment: null });
   const transform = hoverOf("function", "TransformObjectToHClip", unitys, { global: true });
-  assert.equal(await hoverDescription(transform, "ko"), KOREAN_SYMBOLS.TransformObjectToHClip);
-  assert.equal(await hoverDescription(transform, "de"), SYMBOLS.TransformObjectToHClip);
+  assert.deepEqual(await hoverDescription(transform, "ko"), { description: KOREAN_SYMBOLS.TransformObjectToHClip, comment: null });
+  assert.deepEqual(await hoverDescription(transform, "de"), { description: SYMBOLS.TransformObjectToHClip, comment: null });
 });
 
-test("a comment in the source comes first, and another declaration of the name gets no description", async () => {
+test("a comment in the source is shown with the description, and another declaration of the name gets no description", async () => {
   const name = "TransformObjectToHClip";
-  assert.equal(await hoverDescription(hoverOf("function", name, unitys, { global: true, doc: "Its comment" }), "ko"), "Its comment");
-  assert.equal(await hoverDescription(hoverOf("function", name, "Assets/Own.hlsl", { global: true }), "ko"), null);
-  assert.equal(await hoverDescription(hoverOf("variable", "unity_ObjectToWorld", unitys), "ko"), null);
+  assert.deepEqual(await hoverDescription(hoverOf("function", name, unitys, { global: true, doc: "Its comment" }), "ko"), { description: KOREAN_SYMBOLS[name], comment: "Its comment" });
+  assert.deepEqual(await hoverDescription(hoverOf("function", name, "Assets/Own.hlsl", { global: true, doc: "Its comment" }), "ko"), { description: null, comment: "Its comment" });
+  assert.deepEqual(await hoverDescription(hoverOf("variable", "unity_ObjectToWorld", unitys), "ko"), { description: null, comment: null });
 });

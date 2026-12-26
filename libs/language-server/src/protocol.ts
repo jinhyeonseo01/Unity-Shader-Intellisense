@@ -320,7 +320,7 @@ export type SymbolSearch = {
   kinds: { id: SymbolKind; count: number }[];
   symbols: FoundSymbol[];
 };
-/** `count`: its definitions, of which `definitions` has the first. `about`: what it does, if anything says so. */
+/** `count`: its definitions, of which `definitions` has the first. `about`: what the first of them with a description or a comment says. */
 export type FoundSymbol = { name: string; kind: SymbolKind; count: number; about: string | null; definitions: SymbolDefinition[] };
 export type SymbolDefinition = {
   kind: SymbolKind;
@@ -333,7 +333,10 @@ export type SymbolDefinition = {
   length: number;
   /** The declaration in one line. */
   title: string;
+  /** The reviewed description, in the language of the editor. */
   about: string | null;
+  /** The comment above it. */
+  comment: string | null;
   /** A macro's directive as it is written. Only in `SymbolDetail`. */
   code: string | null;
 };

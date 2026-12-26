@@ -19,6 +19,12 @@ function commentMarkdown(text: string): string {
   return text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&").replace(/\n/g, "  \n");
 }
 
+/** The description of a name, then the comment above its declaration as a quote. The description is a sentence or two on what the name is; a comment can be long or only a side note. */
+function aboutMarkdown({ description, comment }: { description: string | null; comment: string | null }): string {
+  if (!description) return commentMarkdown(comment ?? "");
+  return commentMarkdown(description) + (comment ? `\n\n> ${commentMarkdown(comment).replace(/\n/g, "\n> ")}` : "");
+}
+
 function toMonacoRange(
   monaco: MonacoLike,
   range: { start: { line: number; col: number }; end: { line: number; col: number } },
@@ -102,7 +108,7 @@ export function createMonacoProviderRegistry(
           const fileId = tryGetModelFileId(model);
           if (!fileId) return null;
           const indexedHover = await hoverAt(fileId, String(model?.getValue?.() ?? ""), position.lineNumber, position.column);
-          const description = indexedHover && await hoverDescription(indexedHover, state.locale);
+          const said = indexedHover && await hoverDescription(indexedHover, state.locale);
           // An argument that does not survive the macro's expansion in the current
           // view's profile, with the definition in effect.
           const applied = state.fileViewByFileId.get(fileId);
@@ -123,7 +129,7 @@ export function createMonacoProviderRegistry(
                 ...(activation.length ? [{ value: activation.map((each) => `\`${each}\``).join(" ") }] : []),
                 code([indexedHover]),
                 ...(indexedHover.linked ? [code([{ title: indexedHover.linked }])] : []),
-                ...(description ? [{ value: commentMarkdown(description) }] : []),
+                ...(said?.description || said?.comment ? [{ value: aboutMarkdown(said) }] : []),
                 ...(indexedHover.page ? [{ value: `[Microsoft HLSL](${indexedHover.page})` }] : []),
                 ...(indexedHover.kind === "condition" ? [] : [indexedHover.location && !activation.length
                   ? {
