@@ -164,7 +164,7 @@ export function passKindKeywordTokens(keywordsOf: (kind: UnityPassKind) => Reado
 }
 
 /** Pass kind from a URP pass name (ForwardLit, GBuffer, DepthNormals ...); a file analyzed alone counts as forward. */
-function unityPassKindOf(passName: string | null): UnityPassKind {
+export function unityPassKindOf(passName: string | null): UnityPassKind {
   if (passName === null) return "forward";
   const name = passName.replace(/\s+/g, "").toLowerCase();
   if (name.startsWith("forward") || name === "universalforward") return "forward";

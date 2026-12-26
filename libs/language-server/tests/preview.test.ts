@@ -486,7 +486,7 @@ test("choices saved under a name are the shader's base, over which a preview sta
   assert.deepEqual(restored.state(), preview.state());
   // A project without URP has a platform to choose and the Player settings.
   const form = (await analyses.environmentForm(project.root))!;
-  assert.deepEqual([form.sections.map(({ id }) => id), form.platform.applied], [["engine"], shown.platform.id]);
+  assert.deepEqual([form.sections.map(({ id }) => id), form.platform.applied], [["player"], shown.platform.id]);
 });
 
 test("a chosen material gives its keywords, follows its file and is dropped with it", async (t) => {
@@ -563,8 +563,14 @@ test("the previewed environment replaces single values of the project's, for eve
   assert.equal(field("settings.ssaoAfterOpaque"), undefined);
   assert.deepEqual(field("settings.cascadeCount")?.options?.[1], [2, "2"]);
   assert.ok(field("scene.fog") && form.qualityLevels.some(({ name }) => name === "Deferred") && form.platforms.includes("metal-ios"));
+  // Each place names the project's file with its settings, and a level brings its own.
+  const files = async () => Object.fromEntries((await analyses.environmentForm(root))!.sections.map(({ id, file }) => [id, file?.id ?? null]));
+  assert.deepEqual(await files(), {
+    platform: null, urpAsset: "Assets/Settings/PC_RPAsset.asset", renderer: "Assets/Settings/PC_Renderer.asset", rendererFeatures: null, quality: "ProjectSettings/QualitySettings.asset",
+    graphics: "Assets/Settings/UniversalRenderPipelineGlobalSettings.asset", player: "ProjectSettings/ProjectSettings.asset", lights: null, volumes: null,
+  });
   // The Player settings too, by the previewed platform; without a value of its own the project's holds.
-  const player = () => form.sections.find(({ id }) => id === "engine")!.fields.map(({ key, applied }) => [key, applied]);
+  const player = () => form.sections.find(({ id }) => id === "player")!.fields.map(({ key, applied }) => [key, applied]);
   assert.deepEqual(player(), [["engine.colorSpace", "gamma"], ["engine.lightmapEncoding", "low"], ["engine.normalMapEncoding", "dxt5nm"], ["engine.shaderPrecision", "unified"]]);
   assert.ok(applied.has("@setting:normalMapEncoding=dxt5nm"));
   assert.ok(set({ engine: { colorSpace: "linear", normalMapEncoding: "xyz" } }));
@@ -575,10 +581,24 @@ test("the previewed environment replaces single values of the project's, for eve
   assert.ok(set({ quality: "Deferred" }));
   assert.equal((await context(uri)).rendering.quality, "Deferred");
   assert.notEqual((await context(uri)).rendering.pipelineAsset, project.rendering.pipelineAsset);
+  assert.equal((await files()).renderer, "Assets/Settings/Deferred_Renderer.asset");
   assert.ok(preview.apply({ kind: "revert", projectRoot: root, environment: ["platform", "quality"] }));
   assert.deepEqual((await context(uri)).environment.map(({ key }) => key), ["settings.ssao"]);
   assert.ok(preview.apply({ kind: "resetAll" }));
   assert.deepEqual((await context(uri)).environment, []);
+});
+
+test("a keyword of the environment says which setting has it on or would turn it on, in the pass and unless a preview decides it", async (t) => {
+  const root = path.join(fixtureTree(t, { ...unityProject("Project"), ...FILES }), "Project");
+  cpSync(fileURLToPath(new URL("./fixtures/urp-settings", import.meta.url)), root, { recursive: true });
+  const project: UnityProject = { root, editorVersion: null, editorPath: null, packages: [], rendering: readProjectRendering(root, [], { setting: "auto", os: "win32" }) };
+  const { preview, open, context } = server(t, [project]);
+  const text = MAIN.replace("_ _DETAIL _DETAIL_HIGH", "_ _DETAIL _DETAIL_HIGH\n#pragma multi_compile _ _SHADOWS_SOFT\n#pragma multi_compile _ _LIGHT_COOKIES");
+  const uri = open(project, shader, text);
+  const reasons = async () => (await context(uri, 3)).keywords.filter(({ owner }) => owner === "environment").map(({ options, reasons: found }) => [options[1], ...found.map(({ key }) => key)]);
+  assert.deepEqual(await reasons(), [["_SHADOWS_SOFT", "settings.softShadows", "scene.mainLightSoftShadows"], ["_LIGHT_COOKIES", "scene.cookieLights"]]);
+  assert.ok(preview.apply({ kind: "keywords", projectRoot: root, shader, selections: [{ options: ["_SHADOWS_SOFT"], value: null }], follow: [] }));
+  assert.deepEqual((await reasons())[0], ["_SHADOWS_SOFT"]);
 });
 
 test("a change or a stored state with values a preview cannot have is refused or cleaned", () => {

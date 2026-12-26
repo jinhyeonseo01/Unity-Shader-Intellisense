@@ -36,7 +36,8 @@ const SCRIPTS = {
 export const URP_PACKAGE = "com.unity.render-pipelines.universal";
 
 /** One quality level's environment: null when it renders without URP (the Built-in Render Pipeline or another pipeline). */
-export type QualityLevelEnvironment = { pipelineAsset: string | null; environment: RenderingEnvironment | null };
+export type QualityLevelEnvironment = Pick<ProjectRendering, "pipelineAsset" | "renderer" | "globalSettings" | "environment">;
+export const NO_ASSETS = { pipelineAsset: null, renderer: null, globalSettings: null };
 
 // A file the environment needs and cannot be read; the project then gets a preset.
 class Unreadable extends Error {
@@ -154,7 +155,7 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
   const quality = index === null ? undefined : levels[index];
   const pipeline = pipelineOf(quality);
   const asset = urpAsset(pipeline?.objects);
-  if (!pipeline || !asset) return { pipelineAsset: pipeline?.file ?? null, environment: null };
+  if (!pipeline || !asset) return { ...NO_ASSETS, pipelineAsset: pipeline?.file ?? null, environment: null };
 
   const renderers = Array.isArray(asset.m_RendererDataList) ? asset.m_RendererDataList : [];
   const rendererFile = reader.referenced(renderers[int(asset.m_DefaultRendererIndex, 0)], pipeline.file);
@@ -169,7 +170,8 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
   const globals = graphics.m_RenderPipelineGlobalSettingsMap;
   const urpGlobals = isMap(globals) ? globals["UnityEngine.Rendering.Universal.UniversalRenderPipeline"] : undefined;
   // Unity makes new global settings when they are missing, with URP's defaults.
-  const global = reader.referenced(urpGlobals, "ProjectSettings/GraphicsSettings.asset", false)?.objects[0]?.fields;
+  const globalsFile = reader.referenced(urpGlobals, "ProjectSettings/GraphicsSettings.asset", false);
+  const global = globalsFile?.objects[0]?.fields;
   const references = isMap(global?.references) && Array.isArray(global.references.RefIds) ? global.references.RefIds.filter(isMap) : [];
   const graphicsSetting = (className: string) => {
     const reference = references.find((item) => isMap(item.type) && item.type.class === className);
@@ -239,7 +241,7 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
     lightFalloff: quadratic ? "quadratic" : "inverse-squared",
     xrMobile: false,
   };
-  return { pipelineAsset: pipeline.file, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
+  return { pipelineAsset: pipeline.file, renderer: rendererFile?.file ?? null, globalSettings: globalsFile?.file ?? null, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
 }
 
 /**
@@ -301,16 +303,16 @@ export function readProjectRendering(
     const { levels, current } = readQualityLevels(reader);
     qualityLevels = levels.map((level) => (typeof level.name === "string" ? level.name : ""));
     quality = current;
-    const { pipelineAsset, environment } = readLevel(reader, levels, current);
+    const { environment, ...assets } = readLevel(reader, levels, current);
     return {
-      qualityLevels, quality, pipelineAsset, source: environment ? "project" : "none", notice: null, platform, environment,
+      qualityLevels, quality, ...assets, source: environment ? "project" : "none", notice: null, platform, environment,
       player, keywords: tokens(environment), files: reader.files,
     };
   } catch (error) {
     if (!(error instanceof Unreadable)) throw error;
     const urp = packages?.some((unityPackage) => unityPackage.name === URP_PACKAGE) ?? false;
     const environment = urp ? { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS } : null;
-    return { qualityLevels, quality, pipelineAsset: null, source: urp ? "preset" : "none", notice: error.notice, platform, environment,
+    return { qualityLevels, quality, ...NO_ASSETS, source: urp ? "preset" : "none", notice: error.notice, platform, environment,
       player, keywords: tokens(environment), files: reader.files };
   }
 }

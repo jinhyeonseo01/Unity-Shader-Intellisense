@@ -3,17 +3,17 @@
 // makes text from the values it is given and changes nothing.
 import { l10n } from "vscode";
 import {
-  isShaderHeader, keywordsOf, type EnvironmentForm, type EnvironmentFormField, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
-  type KeywordSelection, type ShaderContext, type UnityConnection, type UnityProject,
+  isShaderHeader, keywordsOf, type EnvironmentForm, type EnvironmentFormField, type EnvironmentFormSection, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
+  type KeywordSelection, type PassKeywordGroup, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { attribute, button, CONTROL_STYLE, link, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
 import { offeredValues, passText, unsetText, valueText } from "./conditions";
 import { indexLabel } from "./index-status";
 import { canBeOff, changeable } from "./keyword-target";
 import {
-  elsewhereText,
+  briefText, elsewhereText,
   environmentValueText, fileName, followNotice, keywordSection, keywordText, keywordValueText, materialName, materialOrigin, platformSource, projectName, projectWarnings,
-  qualitySource, qualityText, sceneLabel, urpVersion, versionsText,
+  qualitySource, qualityText, reasonText, sceneLabel, urpVersion, versionsText,
 } from "./labels";
 import { materialKey, type MaterialSection } from "./material-choices";
 import { escapeHtml as h } from "./page";
@@ -119,6 +119,15 @@ button.name:hover { background: none; text-decoration: underline; }
 .one.on .name { font-weight: 600; color: var(--vscode-foreground); }
 .one:has(:disabled) { cursor: default; }
 .mine { color: var(--mine); }
+.scope { border-top: 1px solid var(--line); }
+.scope > summary { padding: 9px 12px 6px; font-size: 1em; color: var(--vscode-foreground); }
+.place > summary { padding: 4px 12px 4px 38px; text-indent: -14px; font-size: 1em; font-weight: 400; color: var(--vscode-foreground); }
+.place > summary:hover { background: var(--vscode-list-hoverBackground); }
+.place > .row { padding-left: 38px; }
+.scope .mine, .place .mine { font-size: 0.92em; font-weight: 400; }
+.place .link { margin-left: 4px; font-size: 0.92em; overflow-wrap: anywhere; }
+.brief { display: block; overflow: hidden; text-indent: 0; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+.place[open] .brief { display: none; }
 summary { padding: 9px 12px 3px; font-size: 0.92em; font-weight: 600; color: var(--dim); cursor: pointer; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 28px; padding: 1px 12px; }
 .row label { overflow-wrap: anywhere; }
@@ -173,15 +182,47 @@ function show() {
     document.getElementById(tab.getAttribute("aria-controls")).hidden = !on;
   }
 }
+let soughtSetting = "";
+let onlyChanged = false;
+// While settings are sought their sections are open, and go back afterwards.
+function filterSettings() {
+  const find = soughtSetting.trim().toLowerCase();
+  const seeking = find !== "" || onlyChanged;
+  let any = false;
+  for (const row of root.querySelectorAll(".place [data-setting]")) {
+    row.hidden = !row.dataset.setting.toLowerCase().includes(find) || (onlyChanged && !row.classList.contains("changed"));
+    any ||= !row.hidden;
+  }
+  for (const section of root.querySelectorAll("details.scope, details.place")) {
+    section.hidden = seeking && !section.querySelector("[data-setting]:not([hidden])");
+    if (seeking) section.dataset.unkept = "";
+    else if (section.dataset.unkept === undefined) continue;
+    else delete section.dataset.unkept;
+    section.open = seeking || (kept.open[section.dataset.key] ?? section.classList.contains("scope"));
+  }
+  const none = root.querySelector("[data-no-setting]");
+  if (none) none.hidden = any || !seeking;
+}
 drawn = () => {
   Object.assign(seen, kept.state);
   const find = root.querySelector("[data-find]");
   if (find) find.value = sought;
+  const findSetting = root.querySelector("[data-find-setting]");
+  if (findSetting) {
+    findSetting.value = soughtSetting;
+    root.querySelector("[data-only-changed]").checked = onlyChanged;
+    filterSettings();
+  }
   for (const choice of root.querySelectorAll("[data-show]")) choice.checked = choice.value === seen.show;
   show();
   filter();
 };
 root.addEventListener("input", ({ target }) => {
+  if ("findSetting" in target.dataset || "onlyChanged" in target.dataset) {
+    if (target.type === "checkbox") onlyChanged = target.checked;
+    else soughtSetting = target.value;
+    return filterSettings();
+  }
   if ("find" in target.dataset) sought = target.value;
   else if ("show" in target.dataset) see("show", target.value);
   else return;
@@ -309,7 +350,7 @@ function conditionsHtml({ file, conditions }: ShaderContext, live: boolean): str
 }
 
 function keywordsHtml({ catalog, advanced }: Panel, context: ShaderContext, live: boolean): string {
-  const { keywords, selections, material } = context;
+  const { keywords, selections } = context;
   const locked = !live || previewedShader(context) === null;
   const show = (value: string, text: string) => `<label><input type="radio" name="show" data-show value="${value}">${h(text)}</label>`;
   const head = `<div class="tools"><input type="search" id="find" data-find placeholder="${h(l10n.t("Find a keyword"))}" aria-label="${h(l10n.t("Find a keyword"))}">
@@ -336,7 +377,7 @@ ${selections.length && live ? link("resetKeywords", l10n.t("Undo changes ({0})",
   const owners: [KeywordOwner, string][] = [["environment", l10n.t("Rendering environment")], ["material", l10n.t("Material")], ["scene", l10n.t("Object and scene")]];
   const others = selections.filter((selection) => !selection.options.some((option) => declared.has(option)));
   return [head, noOwner, conditions,
-    ...owners.map(([owner, title]) => section(title, keywords.filter((group) => group.owner === owner).map((group) => groupRow(group, material, locked)), owner)),
+    ...owners.map(([owner, title]) => section(title, keywords.filter((group) => group.owner === owner).map((group) => groupRow(group, context, locked)), owner)),
     section(l10n.t("Not declared by this pass"), others.map((selection) => otherRow(selection, catalog, locked))), none].join("");
 }
 
@@ -359,7 +400,7 @@ const nameHtml = (name: string, group: KeywordGroupContext | undefined, title: s
 const rowHtml = (names: string[], { on, changed }: { on: boolean; changed: boolean }, about: string, control: string) =>
   `<div class="${["kw", on && "on", changed && "changed"].filter(Boolean).join(" ")}" data-names="${h(names.join(" "))}"><i></i><div>${about}</div>${control}</div>`;
 
-function groupRow(group: KeywordGroupContext, material: ShaderContext["material"], locked: boolean): string {
+function groupRow(group: PassKeywordGroup, context: ShaderContext, locked: boolean): string {
   const names = keywordsOf(group);
   const { applied, base, previewed } = group;
   const start = names.length > 1 ? commonStart(names) : "";
@@ -370,7 +411,9 @@ function groupRow(group: KeywordGroupContext, material: ShaderContext["material"
   const control = names.length === 1 ? switchHtml(key, title, applied.value !== null, disabled)
     : `<select data-key="${h(key)}" aria-label="${h(title)}"${attribute("disabled", disabled)}>${options([...(canBeOff(group) ? [["", short(null)] as const] : []), ...names.map((name) => [name, short(name)] as const)], applied.value ?? "")}</select>`;
   const change = previewed ? `<small>${h(l10n.t("Originally {0}", short(base.value)))} ${locked ? "" : link("revertKeywords", l10n.t("Revert"), { key: names.join(" "), mine: true, title: l10n.t("Revert {0}", title) })}</small>` : "";
-  return rowHtml(names, { on: applied.value !== null, changed: previewed }, nameHtml(title, group, groupTooltip(group, material)) + change, control);
+  const reason = previewed ? null : reasonText(group, context, names.length === 1);
+  const about = reason === null ? change : `<small title="${h(reason.full)}">${h(reason.short)}</small>`;
+  return rowHtml(names, { on: applied.value !== null, changed: previewed }, nameHtml(title, group, groupTooltip(group, context.material)) + about, control);
 }
 
 function otherRow({ options: names, value }: KeywordSelection, catalog: KeywordCatalog | null, locked: boolean): string {
@@ -423,6 +466,11 @@ const optionHtml = (key: string, value: string, name: string, lines: string[], {
   `<label class="option"><input type="radio" name="${key}" data-key="${key}" value="${h(value)}"${attribute("checked", chosen)}${attribute("disabled", !live)}>
 <span>${name}</span>${end}${lines.map((line) => `<small class="line">${line}</small>`).join("")}</label>`;
 
+function changedText(fields: EnvironmentFormField[]): string {
+  const changed = fields.filter(({ previewed }) => previewed).length;
+  return changed ? ` <span class="mine">${h(l10n.t("{0} changed", changed))}</span>` : "";
+}
+
 function environmentHtml({ form, projectRoot }: NonNullable<Panel["environment"]>, context: ShaderContext, live: boolean): string {
   const { quality, platform, qualityLevels, sections } = form;
   const changed = context.environment.some(({ key }) => key !== "quality" && key !== "platform");
@@ -449,21 +497,36 @@ function environmentHtml({ form, projectRoot }: NonNullable<Panel["environment"]
     ].map((text) => `<span class="change">${h(text)}</span>`).join("");
     const change = !previewed ? "" : `<span class="change"><span>${h(l10n.t("Originally {0}", baseText))}</span>${
       live ? link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) }) : ""}</span>`;
-    return `<div class="row"><label for="${id}"${previewed ? ' class="mine"' : ""}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${about}${change}</div>`;
+    return `<div class="row${previewed ? " changed" : ""}" data-setting="${h(name)}"><label for="${id}"${previewed ? ' class="mine"' : ""}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${about}${change}</div>`;
   };
   const where = l10n.t("Changes apply to the whole project {0}.", projectName(projectRoot));
   const notes = [
     ...(context.rendering.connected ? [l10n.t("The values are those Unity has now, saved or not.")] : []),
     ...context.project.unmeasured.map(({ product, version, used }) => l10n.t("{0} {1} is not measured yet: the rules of {0} {2} are used.", product, version, used)),
   ];
+  const place = ({ id, title, fields, brief, file }: EnvironmentFormSection) => `<details class="place" data-key="section:${id}"><summary>${h(title ?? sceneLabel(id))}${
+    file ? link("environmentFile", fileName(file.id).replace(/\.asset$/, ""), { key: id, title: l10n.t("Open {0}", file.id) }) : ""}${changedText(fields)}<small class="brief">${
+    h(briefText(brief) || l10n.t("None"))}</small></summary>${fields.map((field) => row(field)).join("")}</details>`;
+  const scope = (id: EnvironmentFormSection["scope"], title: string) => {
+    const places = sections.filter((section) => section.scope === id && section.fields.length);
+    return places.length ? `<details class="scope" data-key="scope:${id}" open><summary>${h(title)}${changedText(places.flatMap(({ fields }) => fields))}</summary>${places.map(place).join("")}</details>` : "";
+  };
+  const find = l10n.t("Find a setting");
   return [
     notes.length ? `<p class="note">${notes.map(h).join("<br>")}</p>` : "",
+    row({ ...platform, label: null, options: form.platforms.map((id) => [id, id]) }, platformSource(context)),
+    ...sections.filter((section) => section.scope === "platform").flatMap(({ fields }) => fields.map((field) => row(field))),
     qualityLevels.length ? `<h3>${h(l10n.t("Quality level"))}</h3><div role="radiogroup" aria-label="${h(l10n.t("Quality level"))}">${qualityLevels.map(level).join("")}</div>` : "",
-    `<p class="note">${h(l10n.t("Quality level: {0}, {1}", qualityText(context), qualitySource(context)))}<br>${h(where)}${
-      context.environment.length && live ? `<br>${link("resetEnvironment", l10n.t("Undo changes ({0})", context.environment.length), { mine: true })}` : ""}</p>`,
-    row({ ...platform, label: l10n.t("Platform"), options: form.platforms.map((id) => [id, id]) }, platformSource(context)),
-    sections.length ? "" : `<p class="note">${h(l10n.t("The project does not use URP: there are no settings to preview."))}</p>`,
-    ...sections.map(({ id, title, fields }) => `<details data-key="section:${id}" open><summary>${h(title ?? sceneLabel(id))}</summary>${fields.map((field) => row(field)).join("")}</details>`),
+    `<p class="note">${h(l10n.t("Quality level: {0}, {1}", qualityText(context), qualitySource(context)))}<br>${h(where)}</p>`,
+    `<div class="tools"><input type="search" id="find-setting" data-find-setting placeholder="${h(find)}" aria-label="${h(find)}">
+<div class="line"><label class="advanced">${h(l10n.t("Changed only"))} <input type="checkbox" role="switch" class="switch" data-only-changed></label>${
+  context.environment.length && live ? link("resetEnvironment", l10n.t("Undo changes ({0})", context.environment.length), { mine: true }) : ""}</div></div>`,
+    scope("level", l10n.t("Quality level · {0}", qualityText(context))),
+    sections.some((section) => section.scope === "level" && section.fields.length) ? ""
+      : `<p class="note">${h(l10n.t("The project does not use URP: only the Player settings change its shaders."))}</p>`,
+    scope("project", l10n.t("The whole project")),
+    scope("scene", l10n.t("Scene and camera, assumed")),
+    `<p class="note" data-no-setting hidden>${h(l10n.t("No setting matches."))}</p>`,
   ].join("");
 }
 

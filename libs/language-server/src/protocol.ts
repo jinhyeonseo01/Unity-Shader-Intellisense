@@ -5,9 +5,12 @@ import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profi
 import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
+import type { EnvironmentBrief, EnvironmentScope } from "@clerin/shader-engine/profile/environment-fields";
+import type { KeywordReason } from "@clerin/shader-engine/profile/environment-reasons";
 import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
 import type { UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { SHADER_TEMPLATES, type ShaderTemplateId } from "@clerin/shader-engine/shaderlab/shader-template-list";
+export type { EnvironmentBrief } from "@clerin/shader-engine/profile/environment-fields";
 export type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
 export type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
@@ -193,7 +196,7 @@ export type ShaderContext = {
   /** The material whose keywords the shader is analyzed with; null without a shader. */
   material: MaterialContext | null;
   /** The keyword groups the pass declares, in source order. */
-  keywords: KeywordGroupContext[];
+  keywords: PassKeywordGroup[];
   /** Everything previewed of the shader's keywords, also what the pass does not declare. */
   selections: KeywordSelection[];
   /** The names of `ConditionContext` in the lines of the pass, those without a #define first. `passes`: others the file is in that define the name. */
@@ -231,6 +234,9 @@ export type KeywordGroupContext = KeywordGroupValue & {
   /** Whether the user previews a value here. */
   previewed: boolean;
 };
+
+/** `reasons`: the settings that have a group on, or that alone would turn it on, where the rendering environment decides it. */
+export type PassKeywordGroup = KeywordGroupContext & { reasons: KeywordReason[] };
 
 /** Request: the program a line of an open document is compiled in, preprocessed as it is shown now. Null when no pass compiles the line. */
 export const PREPROCESSED_REQUEST = "unityShader/preprocessed";
@@ -532,8 +538,16 @@ export type QualitySummary = { renderingPath: string; shadowCascades: number; so
  * is not saved.
  */
 export type EnvironmentValue = EnvironmentItem & { previewed: boolean; saved?: string | number | boolean };
-/** Titles and labels are Unity's. Those of the scene assumptions, which Unity has no name for, are null: the client names them by `id` and `key`. */
-export type EnvironmentFormSection = { id: string; title: string | null; fields: EnvironmentFormField[] };
+/**
+ * The settings of one place in Unity. Titles and labels are Unity's. Those of
+ * the scene assumptions, which Unity has no name for, are null: the client
+ * names them by `id` and `key`. `brief`: what sums the section up. `file`: the
+ * project's file with the settings, as a file id with its URI; null when they
+ * are not a file's.
+ */
+export type EnvironmentFormSection = {
+  id: string; scope: EnvironmentScope; title: string | null; fields: EnvironmentFormField[]; brief: EnvironmentBrief[]; file: { id: string; uri: string } | null;
+};
 /** `options`: value and label of each choice; null for a switch. `unknown`: the project's URP does not have the setting or its keywords under the names that are read. */
 export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: true };
 
@@ -970,6 +984,9 @@ export type ProjectRendering = {
   quality: number | null;
   /** The render pipeline asset of that level as a path in the project, or null when it has none (the Built-in Render Pipeline). */
   pipelineAsset: string | null;
+  /** The URP asset's default renderer and URP's global settings, likewise. */
+  renderer: string | null;
+  globalSettings: string | null;
   /**
    * Where the environment comes from: the project's URP settings; URP's PC
    * template, in place of settings that could not be read (`notice`); or

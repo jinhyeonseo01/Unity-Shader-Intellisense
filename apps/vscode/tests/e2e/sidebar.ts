@@ -41,7 +41,7 @@ export function rowOf({ shader: { html } }: Sidebar, option: string) {
 
 /** What a line of the form says: its value, and the value it is previewed instead of. */
 export function fieldOf({ shader: { html } }: Sidebar, key: string) {
-  const row = html.split('<div class="row">').slice(1).find((part) => part.includes(`id="value-${key}"`));
+  const row = html.split(/<div class="row(?: changed)?" /).slice(1).find((part) => part.includes(`id="value-${key}"`));
   return row === undefined ? undefined : { value: valueOf(row), change: text(row, /class="change"><span>([^<]*)/) };
 }
 

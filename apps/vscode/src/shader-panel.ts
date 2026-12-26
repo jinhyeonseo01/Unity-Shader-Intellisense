@@ -240,6 +240,10 @@ export class ShaderPanel extends FormView {
       if (defined?.uri) void window.showTextDocument(Uri.parse(defined.uri), { selection: new Range(defined.line, 0, defined.line, 0) });
       return;
     }
+    if (action === "environmentFile") {
+      const file = this.environment?.form.sections.find(({ id }) => id === key)?.file;
+      return file ? void window.showTextDocument(Uri.parse(file.uri)) : undefined;
+    }
     if (action === "selectInUnity") {
       const slot = context.material?.slot;
       return slot?.kind === "project" ? void selectInUnity(this.client, { projectRoot, guid: slot.guid, fileId: slot.fileId }) : undefined;

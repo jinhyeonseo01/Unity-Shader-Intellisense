@@ -9,7 +9,7 @@ import type { ProjectRendering, UnityProject } from "../protocol";
 import { engineSettings, projectPlatform, readPlayer } from "./editor-platform";
 import { isRecord, readJson } from "./files";
 import { pathKey } from "./path-key";
-import { environmentTokens, type QualityLevelEnvironment } from "./rendering-settings";
+import { environmentTokens, NO_ASSETS, type QualityLevelEnvironment } from "./rendering-settings";
 import { installedEditors, type Host } from "./unity-editor";
 import { readBuiltInPackages } from "./unity-packages";
 import type { ProjectOptions } from "./unity-project";
@@ -65,7 +65,7 @@ function packageName(folder: string): string | null {
 export function presetLevel(name: string): QualityLevelEnvironment | null {
   if (!Object.hasOwn(PRESETS, name)) return null;
   const settings = PRESETS[name];
-  return { pipelineAsset: null, environment: settings && { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
+  return { ...NO_ASSETS, environment: settings && { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
 }
 
 function presetRendering(platformSetting: string, os: NodeJS.Platform): ProjectRendering {
@@ -73,6 +73,6 @@ function presetRendering(platformSetting: string, os: NodeJS.Platform): ProjectR
   const qualityLevels = Object.keys(PRESETS);
   const { environment } = presetLevel(qualityLevels[0])!;
   const player = readPlayer(undefined);
-  return { qualityLevels, quality: 0, pipelineAsset: null, source: "preset", notice: null, platform, environment,
+  return { qualityLevels, quality: 0, ...NO_ASSETS, source: "preset", notice: null, platform, environment,
     player, keywords: environmentTokens(environment, platform.id, engineSettings(platform.id, player)), files: [] };
 }

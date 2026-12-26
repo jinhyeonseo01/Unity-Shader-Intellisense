@@ -173,6 +173,12 @@ export function createHighlightPreprocessUi(
       syncUi();
     });
 
+    state.layout.highlightSettingsEnvironmentSearchInputEl.addEventListener("input", (event) => {
+      event.stopPropagation();
+      state.environmentSearchQuery = state.layout.highlightSettingsEnvironmentSearchInputEl.value;
+      syncUi();
+    });
+
     for (const rangeToggle of state.layout.inactiveRangeToggleEls) {
       rangeToggle.addEventListener("click", (event) => {
         event.stopPropagation();

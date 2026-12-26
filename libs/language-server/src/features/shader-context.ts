@@ -3,14 +3,15 @@
 // pass's keyword groups with the layer that decides each. It reads the state
 // and changes nothing.
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
-import { passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { keywordReasons } from "@clerin/shader-engine/profile/environment-reasons";
+import { passKey, unityPassKindOf } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
 import { packageOf } from "../project/unity-packages";
 import { unmeasuredVersions } from "../project/urp-source";
-import type { ShaderContext } from "../protocol";
+import { keywordsOf, type ShaderContext } from "../protocol";
 import { fileConditions, groupContext, previewOwner } from "./keywords";
 
 /** What Unity calls a program without passes. */
@@ -47,7 +48,13 @@ export async function shaderContext(context: DocumentContext, line: number, curr
   const environment = profiles.environment();
   const layers = profiles.layers(owner);
   const declared = current() ? await service.passKeywords(fileId, line + 1, profile, current) : null;
-  const keywords = (declared?.groups ?? []).map(groupContext(context, owner, declared?.passName ?? null));
+  const passName = declared?.passName ?? null;
+  const reasonsOf = environment.environment && keywordReasons(environment.environment, environment.platform.id, unityPassKindOf(passName));
+  const keywords = (declared?.groups ?? []).map(groupContext(context, owner, passName)).map((group) => {
+    const { value, source } = group.applied;
+    const decides = source === "environment" || (source === "default" && value === null);
+    return { ...group, reasons: reasonsOf && decides ? reasonsOf(keywordsOf(group), value) : [] };
+  });
   const cursorKeywords = current() ? await service.requiredKeywords(fileId, { line: line + 1, col: 1 }, profile, current) : null;
   const defines = profiles.defines(fileId);
   const conditions = current() ? await fileConditions(context, line, defines, current) : [];

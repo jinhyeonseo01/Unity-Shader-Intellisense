@@ -15,7 +15,8 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "../src/profile/rendering-environment";
-import { ENVIRONMENT_SECTIONS } from "../src/profile/environment-fields";
+import { ENVIRONMENT_SECTIONS, environmentBrief } from "../src/profile/environment-fields";
+import { keywordReasons } from "../src/profile/environment-reasons";
 import { passKindKeywordTokens, splitProfileKeywords } from "../src/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
@@ -111,6 +112,31 @@ test("the keywords the rules turn on are the ones listed as the environment's", 
     }
   }
   assert.deepEqual([...found].sort(), [...RENDERING_ENVIRONMENT_KEYWORDS].sort());
+});
+
+test("a keyword's reasons are the settings that have it on, or that alone would turn it on", () => {
+  const reasons = (settings: Partial<RenderingEnvironmentSettings>, pass: "forward" | "gbuffer" = "forward", platform = "d3d12") => {
+    const of = keywordReasons({ settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: DEFAULT_SCENE_ASSUMPTIONS }, platform, pass);
+    return (options: string[], value: string | null) => of(options, value).map(({ key, values }) => [key, ...values]);
+  };
+  const template = reasons({});
+  assert.deepEqual(template(["_SHADOWS_SOFT"], "_SHADOWS_SOFT"), [["settings.softShadows"], ["scene.mainLightSoftShadows"]]);
+  assert.deepEqual(template(["_LIGHT_COOKIES"], null), [["scene.cookieLights", true]]);
+  assert.deepEqual(reasons({ renderingPath: "forward" })(["_CLUSTER_LIGHT_LOOP"], null), [["settings.renderingPath", "Forward+", "Deferred+"]]);
+  assert.deepEqual(reasons({ ssaoAfterOpaque: true })(["_SCREEN_SPACE_OCCLUSION"], null), [["settings.ssaoAfterOpaque", false]]);
+  // In a pass of another kind no setting turns it on, and two settings that each do are no single reason.
+  assert.deepEqual(reasons({}, "gbuffer")(["_SCREEN_SPACE_OCCLUSION"], null), []);
+  assert.deepEqual(reasons({ gpuResidentDrawer: true })(["_REFLECTION_PROBE_BLENDING"], "_REFLECTION_PROBE_BLENDING"), []);
+  assert.deepEqual(reasons({ shEvaluation: "auto" }, "forward", "vulkan-android")(["EVALUATE_SH_VERTEX"], "EVALUATE_SH_VERTEX"), [["platform"], ["settings.shEvaluation"]]);
+});
+
+test("a folded section is summed up by its main settings that are on", () => {
+  const brief = (id: string, settings: Partial<RenderingEnvironmentSettings> = {}) => {
+    const values = { settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: DEFAULT_SCENE_ASSUMPTIONS, engine: {} } as unknown as Record<string, Record<string, string | number | boolean>>;
+    return environmentBrief(ENVIRONMENT_SECTIONS.find((section) => section.id === id)!.fields, ({ group, key }) => values[group][key]).map(({ label, value }) => [label, value]);
+  };
+  assert.deepEqual(brief("urpAsset"), [["Additional Lights", "Per Pixel"], ["Cascades", "4"], ["Soft Shadows", null]]);
+  assert.deepEqual([brief("renderer"), brief("rendererFeatures", { ssao: false })], [[["", "Forward+"]], []]);
 });
 
 test("the versions of URP with rules are those whose C# the rules were read against", () => {

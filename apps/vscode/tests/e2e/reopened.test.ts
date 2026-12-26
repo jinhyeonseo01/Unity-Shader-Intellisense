@@ -79,7 +79,7 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "first") {
   test("the environment previews a setting of the project's URP asset, in the line of its quality level", async () => {
     let shown = await waitForSidebar((now) => fieldOf(now, "settings.ssao") !== undefined, "the form has the settings");
     assert.equal(fieldOf(shown, "settings.ssao")!.value, "On");
-    assert.ok(shown.shader.html.includes("<summary>Scene assumptions</summary>") && shown.shader.html.includes("Fog"));
+    assert.ok(shown.shader.html.includes('data-key="scope:scene"') && shown.shader.html.includes("Fog"));
     const level = () => /<label class="option"><input type="radio" name="quality"[^>]* checked>[^]*?<\/label>/.exec(shown.shader.html)![0];
     assert.match(level(), /<small>the project&#39;s<\/small><small class="line">[^<]* · SSAO on<\/small>/);
     assert.ok(!level().includes("changed"));

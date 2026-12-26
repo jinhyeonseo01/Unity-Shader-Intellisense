@@ -13,7 +13,8 @@ export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (character)
 // `data-key` on a control, button or section names what it is about;
 // `data-action` what a button does. `data-focus` takes the focus,
 // `data-scroll` names an element that scrolls, and the arrow keys move
-// between the buttons of `data-list`. A page with a script of its own can
+// between the buttons of `data-list`. A section with `data-unkept` is open or
+// closed for now, which is not kept. A page with a script of its own can
 // set `drawn`, which runs when the content was put in.
 const SCRIPT = `
 const vscode = acquireVsCodeApi();
@@ -81,7 +82,11 @@ addEventListener("scroll", () => {
   keep();
 }, true);
 root.addEventListener("focusin", ({ target }) => { kept.focus = mark(target); keep(); });
-root.addEventListener("toggle", ({ target }) => { kept.open[target.dataset.key] = target.open; keep(); }, true);
+root.addEventListener("toggle", ({ target }) => {
+  if (target.dataset.unkept !== undefined) return;
+  kept.open[target.dataset.key] = target.open;
+  keep();
+}, true);
 root.addEventListener("change", ({ target }) => {
   if (target.dataset.key && target.dataset.live === undefined) vscode.postMessage({ type: "set", key: target.dataset.key, value: target.type === "checkbox" ? target.checked : target.value });
 });

@@ -14,11 +14,9 @@ import { ShaderMaterials } from "./shader-materials";
 import { presetLevel } from "./standalone-folder";
 import type { UnityBridge } from "./unity-bridge";
 
-type AppliedEnvironment = {
+type AppliedEnvironment = QualityLevelEnvironment & {
   platform: ProjectPlatform;
   quality: string | null;
-  pipelineAsset: string | null;
-  environment: RenderingEnvironment | null;
   engine: Required<UnitySettings>;
   items: EnvironmentItem[];
   tokens: string[];
@@ -179,7 +177,8 @@ export class ShaderProfiles {
       const applies = key === "platform" || key.startsWith("engine.") || (key === "quality" ? level !== null : environment !== null);
       return applies ? [{ key, base: baseValue(key), applied }] : [];
     });
-    return { platform, quality, pipelineAsset: base.pipelineAsset, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine) };
+    const { pipelineAsset, renderer, globalSettings } = base;
+    return { platform, quality, pipelineAsset, renderer, globalSettings, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine) };
   }
 
   /** The environment of a quality level; null when its files cannot be read. */

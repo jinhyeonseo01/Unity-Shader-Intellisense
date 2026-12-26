@@ -1389,6 +1389,40 @@
     gap: 0.4rem;
   }
 
+  .shader-code-viewer-root--ide .shader-ide-rendering-environment-places .shader-ide-highlight-settings-macro-group-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .shader-code-viewer-root--ide .shader-ide-rendering-environment-place {
+    border-top: 0;
+    padding-left: 0.7rem;
+  }
+
+  .shader-code-viewer-root--ide .shader-ide-rendering-environment-place > summary {
+    padding-block: 0.2rem;
+  }
+
+  .shader-code-viewer-root--ide .shader-ide-rendering-environment-place .shader-ide-highlight-settings-macro-group-title {
+    flex: none;
+    font-weight: 400;
+  }
+
+  .shader-code-viewer-root--ide .shader-ide-rendering-environment-brief {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    color: #8a8a8a;
+    font-size: 0.64rem;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shader-code-viewer-root--ide .shader-ide-rendering-environment-place[open] .shader-ide-rendering-environment-brief {
+    display: none;
+  }
+
 
   .shader-code-viewer-root--ide .shader-ide-choice-meta {
     margin: 0.12rem 0 0;

@@ -86,6 +86,8 @@ export type ViewerLayout = {
   analyzerKeywordSummaryEl: HTMLElement;
   analyzerHelpLinkEls: HTMLAnchorElement[];
   highlightSettingsEnvironmentEl: HTMLElement;
+  highlightSettingsEnvironmentSearchInputEl: HTMLInputElement;
+  highlightSettingsEnvironmentPlacesEl: HTMLElement;
   highlightSettingsBridgeResetEl: HTMLButtonElement;
   editorEl: HTMLElement;
   quickStartEl: HTMLElement;

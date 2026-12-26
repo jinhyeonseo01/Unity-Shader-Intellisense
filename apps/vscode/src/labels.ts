@@ -2,7 +2,8 @@
 import * as path from "node:path";
 import { l10n } from "vscode";
 import type {
-  EnvironmentItem, KeywordSectionId, KeywordValue, MaterialContext, RenderingNotice, ShaderContext, UnityProject, UrpPresetId,
+  EnvironmentBrief, EnvironmentItem, KeywordSectionId, KeywordValue, MaterialContext, PassKeywordGroup, RenderingNotice, ShaderContext, UnityProject,
+  UrpPresetId,
 } from "@clerin/shader-language-server/protocol";
 import type { Elsewhere } from "./shader-context";
 
@@ -152,10 +153,12 @@ export function environmentValueText(value: EnvironmentItem["applied"]): string 
   return value === true ? l10n.t("On") : value === false ? l10n.t("Off") : value === null ? l10n.t("None") : String(value);
 }
 
-/** The scene assumptions, which Unity has no setting and no name for. */
+/** The places and assumptions Unity has no name for. */
 export function sceneLabel(key: string): string {
   switch (key) {
-    case "scene": return l10n.t("Scene assumptions");
+    case "platform": return l10n.t("Platform");
+    case "lights": return l10n.t("Lights");
+    case "volumes": return l10n.t("Fog and volumes");
     case "scene.mainLightCastsShadows": return l10n.t("Main light casts shadows");
     case "scene.mainLightSoftShadows": return l10n.t("Main light shadow type: Soft");
     case "scene.additionalLightsVisible": return l10n.t("Additional lights are visible");
@@ -167,4 +170,29 @@ export function sceneLabel(key: string): string {
     case "scene.screenSpaceReflection": return l10n.t("Screen Space Reflection volume override");
     default: return key;
   }
+}
+
+/** The line that sums up the settings of a place, empty while all of the main ones are off. */
+export const briefText = (brief: EnvironmentBrief[]) =>
+  brief.map(({ key, label, value }) => [label ?? sceneLabel(key), value].filter(Boolean).join(" ")).join(", ");
+
+/**
+ * What has a group of the rendering environment on, or would turn it on; null
+ * where no single setting does. `short`: the main ones and how many there are more.
+ */
+export function reasonText({ reasons, applied, owner }: PassKeywordGroup, context: ShaderContext, single: boolean): { short: string; full: string } | null {
+  if (owner === "environment" && applied.source === "material") {
+    const text = keywordValueText(applied, context.material, single);
+    return { short: text, full: text };
+  }
+  if (!reasons.length) return null;
+  const nameOf = ({ key, label, values }: PassKeywordGroup["reasons"][number]) => {
+    const name = label ?? sceneLabel(key);
+    if (key === "platform") return `${name}: ${context.platform.id}`;
+    return values.length === 0 || values[0] === true ? name : `${name}: ${values.map((value) => (value === false ? l10n.t("Off") : value)).join(" / ")}`;
+  };
+  const sentence = (list: string) => (applied.value === null ? l10n.t("Off · turned on by {0}", list) : l10n.t("On · {0}", list));
+  const first = reasons.filter(({ main }) => main);
+  const more = reasons.length - first.length;
+  return { short: sentence(first.map(nameOf).join(", ") + (more ? ` +${more}` : "")), full: sentence(reasons.map(nameOf).join(", ")) };
 }
