@@ -2,11 +2,14 @@
 // (docs/reviews/urp-settings-keywords-2026-12-01.md).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   DEFAULT_SCENE_ASSUMPTIONS,
   MOBILE_TEMPLATE_SETTINGS,
   PC_TEMPLATE_SETTINGS,
   RENDERING_ENVIRONMENT_KEYWORDS,
+  URP_RULE_VERSIONS,
   resolveDecalTechnique,
   resolveRenderingKeywords,
   type RenderingEnvironment,
@@ -88,6 +91,12 @@ test("the keywords the rules turn on are the ones listed as the environment's", 
     }
   }
   assert.deepEqual([...found].sort(), [...RENDERING_ENVIRONMENT_KEYWORDS].sort());
+});
+
+test("the versions of URP with rules are those whose C# the rules were read against", () => {
+  // `pnpm check:urp-keywords --update` records a version once its keywords are sorted out.
+  const record = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "../../../tools/checks/urp-keywords.json"), "utf8")) as { versions: string[] };
+  assert.deepEqual(record.versions, [...URP_RULE_VERSIONS].sort());
 });
 
 // ---- profile tokens: the environment travels inside the keyword list ----
