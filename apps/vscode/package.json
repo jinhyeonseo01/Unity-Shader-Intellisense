@@ -225,7 +225,7 @@
         },
         "unityShader.analysis.cacheLimit": {
           "type": "integer",
-          "default": 384,
+          "default": 768,
           "minimum": 200,
           "maximum": 4096,
           "markdownDescription": "%unityShader.analysis.cacheLimit.description%"
