@@ -542,7 +542,7 @@ test("cursor queries confirm the smallest declared keyword combination without c
   assert.deepEqual(await ls.requiredKeywords(SHADER_ID, branch, noProfile), ["DETAIL", "NORMAL"]);
   const hovered = await ls.hover(SHADER_ID, branch, noProfile);
   assert.equal(hovered?.title, "float branchValue");
-  assert.deepEqual(hovered?.activationKeywords, ["DETAIL", "NORMAL"]);
+  assert.deepEqual(hovered?.activation, ["+DETAIL", "+NORMAL"]);
   assert.ok((await ls.completion(SHADER_ID, { ...branch, col: branch.col + 4 }, noProfile)).some((item) => item.label === "branchValue"));
   assert.ok((await ls.signatureHelp(SHADER_ID, { line: 7, col: at(shader, 7, "sin(").col + 4 }, noProfile))?.signatures.length);
   for (const found of [await ls.definition(SHADER_ID, at(shader, 8, "branchValue"), noProfile), await ls.declarations(SHADER_ID, at(shader, 8, "branchValue"), noProfile)]) {
@@ -582,7 +582,7 @@ test("a skipped line whose keywords no pass declares is read with the names it t
   const view = await ls.fileView(header, noProfile);
   const defined = { _TRANSPARENT: "1", _FOG: "1" };
   const hovered = await ls.hover(header, at(text, 5, "Fog("), noProfile);
-  assert.deepEqual([hovered?.title, hovered?.activationDefines, hovered?.activationKeywords], ["float Fog(float x)", defined, undefined]);
+  assert.deepEqual([hovered?.title, hovered?.activation], ["float Fog(float x)", ["_TRANSPARENT = 1", "_FOG = 1"]]);
   assert.deepEqual((await ls.definition(header, at(text, 5, "glow"), noProfile)).map(({ line }) => line), [3]);
   // The conditions around a nested branch need their names too.
   assert.deepEqual((await ls.definition(header, at(text, 7, "mixed)"), noProfile)).map(({ line }) => line), [5]);

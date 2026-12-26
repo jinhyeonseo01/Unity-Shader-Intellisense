@@ -274,7 +274,7 @@ Index the project in the background. **Default: `true`**
 
 ### `unityShader.analysis.cacheLimit`
 
-Memory for kept analyses, in MiB for each project. **Default: `384`**
+Memory for kept analyses, in MiB for each project. **Default: `768`**
 
 ## Troubleshooting
 

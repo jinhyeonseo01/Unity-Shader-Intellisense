@@ -13,9 +13,9 @@ export const shaderLabBlock = (text: string): string => ["```shaderlab", text, "
 /** A comment above a declaration as plain text: markdown characters escaped, its line breaks kept. */
 export const commentMarkdown = (text: string): string => text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&").replace(/\n/g, "  \n");
 
-/** The link to all the definitions of a name in the client's explorer of symbols, after what else the line says; nothing for a client without one. */
-export const symbolDetails = (title: string | undefined, projectRoot: string, name: string, kind: string): string =>
-  title ? ` · [${title}](command:unityShader.showSymbol?${encodeURIComponent(JSON.stringify([{ projectRoot, name, kind }]))})` : "";
+/** The link to all the definitions of a name in the client's explorer of symbols; none for a client without one. */
+export const symbolDetails = (title: string | undefined, projectRoot: string, name: string, kind: string): string[] =>
+  title ? [`[${title}](command:unityShader.showSymbol?${encodeURIComponent(JSON.stringify([{ projectRoot, name, kind }]))})`] : [];
 
 /**
  * Where a declaration is: the file name and line, linked to that line, and

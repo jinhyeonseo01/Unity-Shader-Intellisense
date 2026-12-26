@@ -62,7 +62,7 @@ const openText = ({ service, assets, fileId }: Located<unknown>) =>
 const heldTexts = (files: ProjectFiles, service: LanguageService): ReadonlyMap<string, string> => new Map([...files.generated, ...service.snapshotOpenDocuments()]);
 
 /** The most memory the analyses of one project take by default, and those of all projects together. */
-export const PROJECT_CACHE_BYTES = 384 * 1024 ** 2;
+export const PROJECT_CACHE_BYTES = 768 * 1024 ** 2;
 const SERVER_CACHE_BYTES = 4 * 1024 ** 3;
 
 export class ProjectAnalyses<T = unknown> {

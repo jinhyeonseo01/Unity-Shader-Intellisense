@@ -7,6 +7,7 @@
 - A rename that is refused says why, instead of "The element can't be renamed".
 - Hover, completion, parameter hints and go to definition work in skipped `#if` code of a header whose keywords are declared elsewhere, for example in a Shader Graph: the line is analyzed as if the names in its condition were defined. The section can be turned on in the preview the same way, also when its condition needs several names.
 - A name that a file's own includes do not explain, such as a function that only the shader or graph around it includes, shows the project's declarations of the same name in the hover and in go to definition. The hover says that they only share the name.
+- The analysis cache of a project (`unityShader.analysis.cacheLimit`) is 768 MiB by default, was 384: the files of URP you have open stay ready when you switch between them. The memory is used only as files need it.
 
 ## 1.1.1
 

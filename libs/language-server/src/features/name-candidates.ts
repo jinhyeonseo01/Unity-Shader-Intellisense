@@ -30,7 +30,7 @@ export async function candidateLocations(analyses: ProjectAnalyses, context: Doc
   return lspLocations(context.files, (await candidates(analyses, context, position, signal, current))?.definitions ?? []);
 }
 
-/** `note`: what says that these only share the name. */
+/** `candidatesNote`: what says that these only share the name. */
 export async function candidateHover(analyses: ProjectAnalyses, context: DocumentContext, position: Position,
   { candidatesNote = "Not declared in what this file reads here. The project has these with the same name:", symbolLink }: { candidatesNote?: string; symbolLink?: string },
   signal: AbortSignal, current: () => boolean,
@@ -42,10 +42,10 @@ export async function candidateHover(analyses: ProjectAnalyses, context: Documen
   const shown = [...titles].slice(0, MAX_HOVER_DECLARATIONS).map(([title, [{ kind, fileId, line, about }, ...others]]) => [
     codeBlock([title]),
     ...(about && titles.size === 1 ? [commentMarkdown(about)] : []),
-    `${kind} · ${declaredAt(context, fileId, line)}${others.length ? ` · +${others.length}` : ""}`,
+    [kind, declaredAt(context, fileId, line), ...(others.length ? [`+${others.length}`] : [])].join(" · "),
   ].join("\n\n"));
   const more = titles.size - shown.length;
-  const details = symbolDetails(symbolLink, context.project.root, found.name, found.definitions[0].kind);
-  if (more || details) shown.push([...(more ? [`+${more}`] : []), ...(details ? [details.slice(" · ".length)] : [])].join(" · "));
+  const last = [...(more ? [`+${more}`] : []), ...symbolDetails(symbolLink, context.project.root, found.name, found.definitions[0].kind)];
+  if (last.length) shown.push(last.join(" · "));
   return { contents: { kind: MarkupKind.Markdown, value: [commentMarkdown(candidatesNote), ...shown].join("\n\n") } };
 }
