@@ -254,7 +254,7 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 ## 限制
 
-- Shader Graph：只分析用 **View Generated Shader** 打开的生成着色器。
+- Shader Graph：在 Unity 中打开已安装 Unity 包的项目时，会显示 Unity 由图生成的代码；否则只显示图的属性、关键字和函数。
 - HDRP 文件支持转到定义、悬停和补全，但没有渲染环境。
 - 不展开表面着色器。
 - 格式化只改动空白：不移动大括号、不拆分长行、不对齐代码。
