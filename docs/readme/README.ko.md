@@ -83,6 +83,10 @@ URP, Core, 내 헤더의 모든 함수·매크로·타입을 제안합니다. �
 
 <img src="../../apps/vscode/images/diagnostics.webp" alt="Mathf.Lerp는 C#이고 HLSL은 lerp라고 알려 주는 진단과 빠른 수정" width="100%" />
 
+### 서식 정리
+
+**문서 서식**과 **선택 영역 서식**으로 들여쓰기, 연산자 둘레의 공백, 줄 끝, 이어진 빈 줄을 정리합니다. 줄 맞춤, 중괄호, 매크로는 적은 그대로 둡니다. 전처리 결과도 정리된 모습으로 열립니다.
+
 ### 코드 탐색
 
 정의 이동, 참조 찾기, 이름 바꾸기, 호출 계층이 매크로를 지나 URP와 Core 안까지 이어집니다. `UsePass`, `Fallback`, C# 문자열의 셰이더·속성·키워드 이름에서도 셰이더로 이동합니다. 키워드 이름을 바꾸면 바뀔 곳을 먼저 보여 주고 머티리얼과 C# 문자열도 함께 바꿉니다.
@@ -159,160 +163,89 @@ URP, Core, 내 헤더의 모든 함수·매크로·타입을 제안합니다. �
 
 </details>
 
-## 확장 명령
-
-모든 명령은 명령 팔레트의 **Unity Shader** 아래에 있습니다. macOS에서는 `Ctrl` 대신 `Cmd`를 씁니다.
-
-### `대시보드 열기`
-
-프로젝트 상태, 그래프, 심볼, 설정.
-
-### `새 셰이더...`
-
-템플릿으로 새 파일 만들기.
-
-### `호스트 Pass 고르기...`
-
-파일을 분석할 셰이더와 Pass.
-
-### `키워드 미리보기...` (`Ctrl+K K`)
-
-키워드 켜고 끄기.
-
-### `플랫폼 미리보기...`, `품질 레벨 미리보기...`, `머티리얼 고르기...`
-
-그 상태에서 셰이더 보기.
-
-### `미리보기 되돌리기...` (`Ctrl+K Backspace`)
-
-프로젝트의 상태로 되돌리기.
-
-### `키워드를 프리셋으로 저장...`, `저장한 키워드 내보내기...`, `저장한 키워드 가져오기...`
-
-미리보기를 남기거나 다른 사람에게 주기.
-
-### `전처리 결과 보기`
-
-전처리한 Pass를 원문 옆에.
-
-### `문서 서식`, `선택 영역 서식`
-
-에디터의 명령이고 우클릭 메뉴에도 있습니다. 들여쓰기, 연산자 둘레의 공백, 줄 끝, 이어진 빈 줄을 정리합니다. 줄 맞춤, 중괄호, 매크로는 적은 그대로 둡니다.
-
-### `변형(Variants) 보고서 보기`
-
-검사한 조합과 변형 수.
-
-### `include 그래프 보기`, `심볼 탐색기 열기`, `심볼 찾기`
-
-프로젝트와 패키지 둘러보기.
-
-### `비활성 코드 흐리게 표시 켜기/끄기`
-
-컴파일되지 않는 코드를 흐리게 할지.
-
-### `Unity 연결`
-
-선택 사항인 Unity 패키지의 URL과 설치 방법.
-
-## 확장 설정
-
-중요한 설정은 대시보드의 **설정** 화면에 있습니다.
-
-### `unityShader.editorPath`
-
-Unity 에디터 설치 폴더. **기본값: 자동으로 찾음**
-
-### `unityShader.platform`
-
-셰이더를 읽을 그래픽 API와 빌드 대상. **기본값: `auto`**
-
-### `unityShader.preview.scope`
-
-환경 미리보기를 셰이더 하나에 적용할지, 프로젝트 전체에 적용할지. **기본값: `shader`**
-
-### `unityShader.completion.autoInclude`
-
-아직 include하지 않은 이름을 제안하고 include를 넣는다. **기본값: `true`**
-
-### `unityShader.diagnostics.enabled`
-
-이 확장의 오류와 경고를 표시한다. 셰이더 패널의 스위치로 잠시 숨길 수 있다. **기본값: `true`**
-
-### `unityShader.diagnostics.variants`
-
-다른 키워드 조합을 검사할 때: `onSave`, `background`, `off`. **기본값: `onSave`**
-
-### `unityShader.diagnostics.unresolved`
-
-선언이 없는 이름을 알리는 방식. **기본값: `warning`**
-
-### `unityShader.inactiveCode.enabled`
-
-비활성 코드를 흐리게. **기본값: `true`**
-
-### `unityShader.inactiveCode.opacity`
-
-비활성 코드가 보이는 정도. **기본값: `0.5`**
-
-### `unityShader.inactiveCode.background`
-
-흐리게 하는 대신 배경색으로 표시. **기본값: `false`**
-
-### `unityShader.shaderPanel.secondarySideBar`
-
-보조 사이드바에 탭이 보이는 동안 셰이더 패널을 그곳에 표시. **기본값: `true`**
-
-### `unityShader.inlayHints.keywords`
-
-`#pragma` 줄 끝에 지금 켜진 키워드. **기본값: `true`**
-
-### `unityShader.inlayHints.inactiveBranches`
-
-건너뛴 갈래를 켜는 키워드. **기본값: `project`**
-
-### `unityShader.inlayHints.endif`
-
-멀리 떨어진 `#endif`가 닫는 조건. **기본값: `true`**
-
-### `unityShader.inlayHints.macroTypes`
-
-`real3` 같은 매크로가 뜻하는 타입. **기본값: `false`**
-
-### `unityShader.format.enabled`
-
-**문서 서식**과 **선택 영역 서식**으로 셰이더 파일 정리. **기본값: `true`**
-
-### `unityShader.format.generatedCode`
-
-전처리 결과와 Shader Graph의 코드를 정리해서 보기. **기본값: `true`**
-
-### `unityShader.csharp.enabled`
-
-C# 문자열의 셰이더·키워드·속성 이름. **기본값: `true`**
-
-### `unityShader.unifiedRayTracingBackend`
-
-`.urtshader`를 읽는 방식: `compute` 또는 `hardware`. **기본값: `compute`**
-
-### `unityShader.standalone.unityVersion`
-
-Unity 프로젝트가 아닌 폴더에 쓸 Unity 버전. **기본값: `auto`**
-
-### `unityShader.index.enabled`
-
-프로젝트를 백그라운드로 색인. **기본값: `true`**
-
-### `unityShader.analysis.cacheLimit`
-
-남겨 둘 분석의 메모리, 프로젝트마다 MiB. **기본값: `768`**
+## 명령과 설정
+
+모든 명령은 명령 팔레트(`Ctrl+Shift+P`)의 **Unity Shader** 아래에 있습니다. macOS에서는 `Ctrl` 대신 `Cmd`를 씁니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| **대시보드 열기** | 프로젝트의 상태, 그래프, 심볼, 설정 |
+| **키워드 미리보기...** (`Ctrl+K K`) | 키워드 켜고 끄기 |
+| **미리보기 되돌리기...** (`Ctrl+K Backspace`) | 프로젝트의 상태로 되돌리기 |
+| **호스트 Pass 고르기...** | 파일을 분석할 셰이더와 Pass |
+| **전처리 결과 보기** | 전처리한 Pass를 원문 옆에 열기 |
+
+<details>
+<summary><b>모든 명령</b></summary>
+
+<br />
+
+| 명령 | 하는 일 |
+|---|---|
+| **대시보드 열기** | 프로젝트의 상태, 그래프, 심볼, 설정 |
+| **대시보드 설정** | 대시보드의 설정 화면 |
+| **새 셰이더...** | 템플릿으로 새 파일 만들기 |
+| **호스트 Pass 고르기...** | 파일을 분석할 셰이더와 Pass |
+| **키워드 미리보기...** (`Ctrl+K K`) | 키워드 켜고 끄기 |
+| **플랫폼 미리보기...**, **품질 레벨 미리보기...**, **머티리얼 고르기...** | 그 상태에서 셰이더 보기 |
+| **미리보기 되돌리기...** (`Ctrl+K Backspace`) | 프로젝트의 상태로 되돌리기 |
+| **키워드를 프리셋으로 저장...**, **저장한 키워드 내보내기...**, **저장한 키워드 가져오기...** | 미리보기를 남기거나 다른 사람에게 주기 |
+| **전처리 결과 보기** | 전처리한 Pass를 원문 옆에 열기 |
+| **이 줄의 전처리 결과로 이동** | 커서가 있는 줄의 자리에서 열기 |
+| **전처리 결과를 Unity와 비교** | 같은 Pass를 Unity가 전처리한 결과와 나란히 보기. Unity 패키지가 필요합니다 |
+| **변형(Variants) 보고서 보기** | 검사한 조합과 변형 수. Unity 패키지가 있으면 고른 조합을 Unity에서 컴파일해 볼 수 있습니다 |
+| **include 그래프 보기**, **심볼 탐색기 열기**, **심볼 찾기** | 프로젝트와 패키지 둘러보기 |
+| **이전 심볼 검색 다시 열기** | 마지막 검색어로 **심볼 찾기** 열기 |
+| **오류와 경고 표시 켜기/끄기** | 이 창에서 확장의 문제를 숨기거나 다시 보기 |
+| **비활성 코드 흐리게 표시 켜기/끄기** | 컴파일되지 않는 코드를 흐리게 할지 |
+| **셰이더 폴더의 Unity 버전 고르기** | Unity 프로젝트가 아닌 폴더에 쓸 Unity 버전 |
+| **Unity 연결** | 선택 사항인 Unity 패키지의 URL과 설치 방법 |
+| **색인 다시 시도** | 실패한 프로젝트 색인을 다시 만들기 |
+| **분석 상태 보기** | 열린 파일을 어떻게 분석했는지. 버그 신고에 붙일 때 씁니다 |
+| **문서 서식**, **선택 영역 서식** | 에디터의 명령이고 우클릭 메뉴에도 있습니다 |
+
+</details>
+
+자주 바꾸는 설정은 대시보드의 **설정** 화면에 있습니다.
+
+<details>
+<summary><b>모든 설정</b></summary>
+
+<br />
+
+| 설정 | 하는 일 | 기본값 |
+|---|---|---|
+| `unityShader.editorPath` | Unity 에디터 설치 폴더 | 자동으로 찾음 |
+| `unityShader.platform` | 셰이더를 읽을 그래픽 API와 빌드 대상 | `auto` |
+| `unityShader.preview.scope` | 환경 미리보기를 셰이더 하나에 적용할지, 프로젝트 전체에 적용할지 | `shader` |
+| `unityShader.completion.autoInclude` | 아직 include하지 않은 이름을 제안하고 include를 넣는다 | `true` |
+| `unityShader.diagnostics.enabled` | 이 확장의 오류와 경고를 표시한다. 셰이더 패널의 스위치로 잠시 숨길 수 있다 | `true` |
+| `unityShader.diagnostics.variants` | 다른 키워드 조합을 검사할 때: `onSave`, `background`, `off` | `onSave` |
+| `unityShader.diagnostics.unresolved` | 선언이 없는 이름을 알리는 방식 | `warning` |
+| `unityShader.inactiveCode.enabled` | 비활성 코드를 흐리게 | `true` |
+| `unityShader.inactiveCode.opacity` | 비활성 코드가 보이는 정도 | `0.5` |
+| `unityShader.inactiveCode.background` | 흐리게 하는 대신 배경색으로 표시 | `false` |
+| `unityShader.shaderPanel.secondarySideBar` | 보조 사이드바에 탭이 보이는 동안 셰이더 패널을 그곳에 표시 | `true` |
+| `unityShader.inlayHints.keywords` | `#pragma` 줄 끝에 지금 켜진 키워드 | `true` |
+| `unityShader.inlayHints.inactiveBranches` | 건너뛴 갈래를 켜는 키워드 | `project` |
+| `unityShader.inlayHints.endif` | 멀리 떨어진 `#endif`가 닫는 조건 | `true` |
+| `unityShader.inlayHints.macroTypes` | `real3` 같은 매크로가 뜻하는 타입 | `false` |
+| `unityShader.format.enabled` | **문서 서식**과 **선택 영역 서식**으로 셰이더 파일 정리 | `true` |
+| `unityShader.format.generatedCode` | 전처리 결과와 Shader Graph의 코드를 정리해서 보기 | `true` |
+| `unityShader.csharp.enabled` | C# 문자열의 셰이더·키워드·속성 이름 | `true` |
+| `unityShader.unifiedRayTracingBackend` | `.urtshader`를 읽는 방식: `compute` 또는 `hardware` | `compute` |
+| `unityShader.standalone.unityVersion` | Unity 프로젝트가 아닌 폴더에 쓸 Unity 버전 | `auto` |
+| `unityShader.index.enabled` | 프로젝트를 백그라운드로 색인 | `true` |
+| `unityShader.analysis.cacheLimit` | 남겨 둘 분석의 메모리, 프로젝트마다 MiB | `768` |
+
+</details>
 
 ## 문제 해결
 
 무언가 이상하면 다음을 확인해 보세요.
 
 - 대시보드를 엽니다. **홈**에 프로젝트에서 빠진 것(에디터, 패키지, 렌더 파이프라인, 색인)과 고치는 방법이 나옵니다.
-- Unity 에디터를 못 찾으면 [`unityShader.editorPath`](#unityshadereditorpath)에 설치 폴더를 적습니다.
+- Unity 에디터를 못 찾으면 `unityShader.editorPath`에 설치 폴더를 적습니다.
 - URP나 Core의 이름을 모른다고 나오면 Unity로 프로젝트를 한 번 여세요. 그래야 `Library/PackageCache`에 패키지가 생깁니다.
 - `.hlsl` 파일의 이름을 모른다고 나오면 생각한 것과 다른 Pass로 읽고 있을 수 있습니다. **Unity Shader: 호스트 Pass 고르기...** 명령으로 고르세요.
 - 블록이 흐린데 내 프로젝트에서는 컴파일된다면, **셰이더** 패널에서 Pass와 키워드를 확인하고 미리보기를 되돌려 보세요.
@@ -359,61 +292,88 @@ Unity 프로젝트가 아닌 폴더에 쓸 Unity 버전. **기본값: `auto`**
 
 ## 동작 방식
 
+`Lighting.hlsl` 같은 헤더는 혼자서는 뜻이 정해지지 않습니다. 어느 Pass가 include하는지, 어떤 키워드와 플랫폼인지에 따라 내용이 달라집니다. 그래서 분석의 단위는 파일이 아니라 **Unity가 컴파일하는 Pass 하나**입니다.
+
+### 소스에서 답까지
+
 ```mermaid
-flowchart LR
-  E["분석 엔진<br/>(libs/engine)"] --> S["언어 서버<br/>(libs/language-server)"]
-  U["내 Unity 프로젝트<br/>Assets/ + 패키지 + 설정"] --> S
-  B["Unity 에디터<br/>(unity-bridge, 선택)"] -.-> S
-  S --> V["🧩 VS Code 확장"]
-  E --> K["Web Worker"] --> W["🌐 웹 버전"]
-  E --> G["색인 생성기<br/>(tools/)"] --> W
-  P["Unity 셰이더 소스<br/>(Packages/)"] --> G
+flowchart TB
+  subgraph IN["코드를 정하는 것"]
+    direction TB
+    SRC["셰이더와 헤더"]
+    KEY["키워드<br/>URP 에셋, 품질 레벨,<br/>머티리얼, 내 미리보기"]
+    ENV["Unity 버전, 플랫폼,<br/>셰이더 타깃"]
+  end
+  IN --> UNIT["① Pass 만들기<br/>HLSLINCLUDE + 프로그램 + Unity의 define"]
+  UNIT --> PRE["② 전처리<br/>include, if, 매크로"]
+  PRE --> PARSE["③ 파싱<br/>아직 쓰는 중인 코드도"]
+  PARSE --> BIND["④ 이름과 타입 찾기<br/>스코프, 오버로드, 멤버"]
+  BIND --> A["호버, 완성,<br/>탐색"]
+  BIND --> B["오류와<br/>빠른 수정"]
+  PRE --> C["흐린 코드,<br/>전처리 결과"]
 ```
 
-엔진 하나가 둘을 모두 움직입니다. 렉서 → 전처리기(매크로 확장, Unity의 Pass 규칙, 주입되는 define) → HLSL·ShaderLab 파서 → 바인더와 타입 → 언어 서비스 순서입니다. Unity가 주입하는 define은 Unity에서 직접 쟀고, 전처리 결과는 Unity 전처리기의 출력과 비교해 검사합니다.
+1. **Pass 만들기.** ShaderLab을 파싱해 Pass를 찾고, Unity가 넣을 define을 더합니다.
+2. **전처리.** 모든 토큰이 자기가 나온 파일, 위치, 매크로를 기억합니다. 그래서 전처리 결과가 원문과 줄 단위로 이어지고, 매크로를 지나서도 정의로 이동할 수 있습니다.
+3. **파싱.** 오류를 견디는 파서라서, 쓰다 만 줄이 있어도 파일의 나머지는 그대로 분석합니다.
+4. **이름과 타입 찾기.** 이름은 HLSL의 스코프를 따라 찾고, 오버로드는 글자가 아니라 인자 타입으로 고릅니다.
+
+헤더는 그것을 include하는 Pass 안에서 읽습니다. 다른 Pass로 읽으려면 **호스트 Pass 고르기...** 를 쓰세요.
+
+### 엔진 하나, 제품 둘
+
+```mermaid
+flowchart LR
+  P["내 Unity 프로젝트"] --> LS
+  U["Unity 에디터<br/>(선택 패키지)"] -.-> LS
+  subgraph EXT["🧩 VS Code 확장"]
+    LS["언어 서버"] <--> VS["편집기, 셰이더 패널,<br/>대시보드"]
+    LS <--> IW["백그라운드 작업 스레드<br/>프로젝트 색인, 변형 검사"]
+  end
+  S["Unity 셰이더 소스"] --> G["색인 생성기"]
+  subgraph WEB["🌐 웹 버전"]
+    IDX["미리 만든 색인"] --> M["브라우저의 편집기"]
+    WW["Web Worker<br/>다른 키워드, 내 파일"] <--> M
+  end
+  G --> IDX
+```
+
+언어 서버와 그 작업 스레드, 색인 생성기, Web Worker가 모두 같은 엔진(`libs/engine`)을 돌립니다. 그래서 같은 코드와 같은 설정이면 어디서나 같은 규칙으로 분석합니다.
+
+### Unity와 대조
+
+define의 값은 Unity에서 잰 것이고, 분석 결과는 Unity 전처리기의 출력을 기록한 것과 비교합니다.
+
+- **활성·비활성 줄**: 플랫폼, URP 설정, 키워드를 바꿔 가며 기록한 URP Lit 셰이더의 500여 사례에서 모두 같습니다.
+- **펼친 코드**: Lit, Simple Lit, Complex Lit, Unlit, Terrain Lit의 약 50개 사례에서 공백과 지시문을 빼면 모두 같습니다.
+
+기록한 사례에 대한 결과이고, 모든 셰이더를 확인한 것은 아닙니다. 다른 점을 찾으면 [알려 주세요](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose).
 
 ## 기여하기
 
-버그 신고, 아이디어, 번역, 코드 모두 환영합니다. 영어나 한국어로 쓰면 됩니다.
+코드를 쓰지 않아도 도울 수 있습니다. 영어나 한국어로 쓰면 됩니다.
 
-- **이슈부터 엽니다**: [버그 신고](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose) 또는 [기능 제안](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml). 확장인지 웹 버전인지 적어 주세요. 기능은 `accepted` 라벨이 붙은 뒤에 PR을 보내 주세요. 오타와 번역은 바로 PR을 보내도 됩니다.
-- **PR은 기본 브랜치인 `main`으로** 보냅니다. `production`은 배포된 사이트라 배포할 때만 바뀝니다.
-- **AI 도구를 써도 됩니다**: PR에 사용 여부를 밝히고, 이슈에 필요한 만큼만 작게 고치고, [AGENTS.md](../../AGENTS.md)의 컨벤션을 따라 주세요.
-- 질문과 아이디어는 [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions), 보안 문제는 [SECURITY.md](../../SECURITY.md)를 봐 주세요.
+| 하고 싶은 일 | 갈 곳 |
+|---|---|
+| 잘못된 점 알리기 | [버그 신고](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose) |
+| 기능 제안하기 | [기능 제안](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=feature_request.yml) |
+| 질문하거나 아이디어 나누기 | [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) |
+| 심볼 설명 번역하기 | [번역 이슈](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/2): 몇 항목만 해도 충분합니다 |
+| 코드 보내기 | [CONTRIBUTING.md](../../CONTRIBUTING.md)(영어): PR은 `main`으로 보내고, 기능은 이슈에 `accepted` 라벨이 붙은 뒤에 보냅니다 |
 
-자세한 내용은 [CONTRIBUTING.md](../../CONTRIBUTING.md)에 있습니다(영어).
+AI 도구를 써도 됩니다. 보내기 전에 직접 읽고, PR에 썼다고 적어 주세요. 보안 문제는 이슈로 올리지 말고 [SECURITY.md](../../SECURITY.md)를 따라 주세요.
 
 ## 개발
 
-필요한 것: Node.js 22.18 이상(또는 24.12 이상), pnpm 11. 저장소는 pnpm workspace이고, 명령은 루트에서 실행합니다.
+필요한 것: Node.js 22.18 이상(또는 24.12 이상), pnpm 11.
 
 ```bash
 pnpm install
 pnpm verify:vscode  # 확장을 빌드·시험하고 apps/vscode/out/에 묶는다
 pnpm dev            # http://localhost:4321/ 의 웹 버전 (필요하면 셰이더 색인부터 만든다)
-pnpm build          # dist/에 정적 사이트
-pnpm typecheck      # 모든 패키지의 타입 검사
-pnpm test:core      # 분석기 테스트
-pnpm verify         # 전체 검사
-pnpm shots:vscode   # 이 README의 이미지를 다시 찍는다
 ```
 
-빌드한 확장은 `code --install-extension apps/vscode/out/shader-intellisense-for-unity-1.1.2.vsix`로 설치합니다.
-
-| 경로 | 내용 |
-|---|---|
-| `libs/engine/` | 분석 엔진(`@clerin/shader-engine`) |
-| `libs/language-server/` | 언어 서버: LSP 어댑터, 프로젝트 모델, 색인 |
-| `libs/include-graph/` | 두 제품이 함께 쓰는 include 그래프 |
-| `apps/vscode/` | VS Code 확장: 클라이언트, 웹뷰, 문법, e2e 테스트 |
-| `apps/site/` | 웹 버전(`@clerin/shader-site`), Astro + Monaco Editor |
-| `unity-bridge/` | 선택 사항인 Unity 패키지 |
-| `tools/` | 셰이더 색인 생성기, 검사, Unity 오라클 도구 |
-| `Packages/` | 웹 버전이 보여 주는 Unity 셰이더 소스 |
-
-배포: 확장은 `main`의 `vscode-vX.Y.Z` 태그에서 같은 VSIX를 VS Code Marketplace와 Open VSX에 냅니다. 웹 버전은 `production` 브랜치에서 배포하고 `vX.Y.Z` 태그를 답니다.
-
-개발 문서는 [docs/README.md](../README.md)와 [docs/architecture/OVERVIEW.md](../architecture/OVERVIEW.md)부터 보면 됩니다.
+준비와 검사는 [CONTRIBUTING.md](../../CONTRIBUTING.md), 저장소 구조와 코드 규칙은 [AGENTS.md](../../AGENTS.md)에 있습니다(영어). 개발 문서는 [docs/README.md](../README.md)부터 보면 됩니다.
 
 ## 라이선스와 출처
 
