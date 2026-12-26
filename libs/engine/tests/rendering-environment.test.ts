@@ -6,10 +6,13 @@ import {
   DEFAULT_SCENE_ASSUMPTIONS,
   MOBILE_TEMPLATE_SETTINGS,
   PC_TEMPLATE_SETTINGS,
+  RENDERING_ENVIRONMENT_KEYWORDS,
   resolveDecalTechnique,
   resolveRenderingKeywords,
+  type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "../src/profile/rendering-environment";
+import { ENVIRONMENT_SECTIONS } from "../src/profile/environment-fields";
 import { passKindKeywordTokens, splitProfileKeywords } from "../src/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 
@@ -68,6 +71,23 @@ test("XR mobile uses soft shadow tiers; WebGL drops APV", () => {
   assert.ok(keywords(apv, "d3d11").includes("PROBE_VOLUMES_L2"));
   assert.ok(!keywords(apv, "gles3-web").includes("PROBE_VOLUMES_L2"));
   assert.ok(keywords(apv, "webgpu-web").includes("PROBE_VOLUMES_L2"));
+});
+
+test("the keywords the rules turn on are the ones listed as the environment's", () => {
+  // Every pair of values, since one setting often counts only with another.
+  const changes = ENVIRONMENT_SECTIONS.flatMap(({ fields }) => fields).flatMap(({ group, key, options }) => (group === "engine" ? []
+    : (options?.map(([value]) => (/^\d+$/.test(value) ? Number(value) : value)) ?? [true, false]).map((value) => ({ group, key, value }))));
+  const found = new Set<string>();
+  for (const first of changes) {
+    for (const second of changes) {
+      const environment: RenderingEnvironment = { settings: { ...PC_TEMPLATE_SETTINGS }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS } };
+      for (const { group, key, value } of [first, second]) Object.assign(environment[group], { [key]: value });
+      for (const pass of ["forward", "gbuffer", "depth-normals"] as const) {
+        for (const name of resolveRenderingKeywords(environment, "d3d12", pass)) found.add(name);
+      }
+    }
+  }
+  assert.deepEqual([...found].sort(), [...RENDERING_ENVIRONMENT_KEYWORDS].sort());
 });
 
 // ---- profile tokens: the environment travels inside the keyword list ----
