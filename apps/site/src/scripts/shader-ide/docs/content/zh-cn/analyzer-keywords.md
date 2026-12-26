@@ -3,7 +3,7 @@ title: 分析器与关键字
 summary: 着色器与 Pass、渲染环境、材质预设与关键字，以及弱化的代码
 section: analysis
 order: 10
-updated: 2026-12-10
+updated: 2026-12-27
 aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros, intellisense-detailed-settings]
 ---
 
@@ -46,8 +46,9 @@ Unity 着色器会针对每一种关键字组合分别编译。像 `#pragma mult
 在这里像 Unity 的 URP Asset Inspector 一样选择设置。IDE 会使用这些设置开启的 URP 关键字和平台 define 进行分析。
 
 - **平台**：构建目标的图形 API（D3D11、Vulkan Android、Metal iOS 等）。每个平台会改变 Unity 添加的 define（`SHADER_API_*`、`UNITY_NO_DXT5nm` 等）。无法直接测量的平台标有**推断**。默认为 D3D12：在这些源码所属的 Unity 版本中，Windows 编辑器用它绘制新项目。
-- **环境预设**：URP 模板的 **PC Forward+**（PC_RPAsset）、同一资源只换渲染路径的 **PC Forward**、**PC Deferred**、**PC Deferred+**、**Mobile Forward**（Mobile_RPAsset），以及关闭所有 URP 关键字的**关闭**。修改下方分组中的任一值，预设就会变为**自定义**。场景假设、平台和 Player · Graphics 设置保持不变。
-- 下方分组初始为折叠状态，点击标题即可展开。**Rendering / Lighting / Shadows / Renderer Features / Other** 是 URP Asset 与 Renderer 的设置（渲染路径、附加光源、阴影级联、SSAO、贴花等）。**Player · Graphics** 是颜色空间、法线贴图编码这类不是关键字的引擎设置。**场景假设**是仅靠设置无法决定的内容：主光源是否投射阴影、是否有带 cookie 的光源、Mixed 光源的光照模式、雾等。
+- **环境预设**：URP 模板的 **PC Forward+**（PC_RPAsset）、同一资源只换渲染路径的 **PC Forward**、**PC Deferred**、**PC Deferred+**、**Mobile Forward**（Mobile_RPAsset），以及关闭所有 URP 关键字的**关闭**。修改下方分组中的任一值，预设就会变为**自定义**。场景假设、平台和 Player 设置保持不变。
+- 下方的设置按它们在 Unity 中由哪里决定来分组。**质量级别**是随质量级别变化的设置：**URP Asset**（光源、阴影、探针、MSAA）、**Renderer**（渲染路径）、**Renderer Features**（SSAO、贴花、屏幕空间反射等）和 **Quality**。**整个项目**是所有质量级别共用一个值的设置：**Graphics**（曝光、光源衰减、反射探针旋转）和 **Player**（颜色空间、法线贴图编码），其中 Player 的设置改变的不是关键字，而是 Unity 添加的 define。**场景与相机（假定）**是仅靠设置无法决定的内容：主光源是否投射阴影、是否有带 cookie 的光源、Mixed 光源的光照模式、雾等。
+- 分组内的各项初始为折叠状态，折叠的标题会概括主要的值。在顶部的**查找设置**中输入，只保留名称匹配的设置。
 
 GBuffer、DepthNormals 等其他 Pass 会用适合它们的关键字单独分析（例如 Deferred 只在 GBuffer Pass 中开启 `_RENDER_PASS_ENABLED`）。
 
@@ -72,7 +73,7 @@ GBuffer、DepthNormals 等其他 Pass 会用适合它们的关键字单独分析
 | Particles Lit | ParticlesLit ForwardLit | 透明表面，法线贴图，软粒子 |
 | SpeedTree8 | SpeedTree8 ForwardLit | GPU 实例化，最高风质量，法线贴图，色调变化 |
 
-其他配置由环境预设加设置组成：Deferred 和 Deferred+ 是环境预设，贴花在 **Renderer Features**，反射探针旋转在 **Other**，Adaptive Probe Volumes 在 **Lighting**，带 cookie 的光源是场景假设。
+其他配置由环境预设加设置组成：Deferred 和 Deferred+ 是环境预设，贴花在 **Renderer Features**，反射探针旋转在 **Graphics**，Adaptive Probe Volumes 在 **URP Asset**，带 cookie 的光源是场景假设。
 
 选择预设后再修改关键字，预设名称会变为**自定义**。
 
@@ -84,7 +85,7 @@ GBuffer、DepthNormals 等其他 Pass 会用适合它们的关键字单独分析
 
 - 搜索框按名称查找关键字，并展开有匹配项的分组。
 - 点击分组标题可折叠或展开；旁边的数字是条目数。只有**此着色器的关键字**初始为展开状态。
-- **此着色器的关键字**按 `#pragma` 行（关键字组）列出。只有一个关键字的组（`multi_compile _ _FOG`）是开关；有多个关键字的组是单选列表（**关闭**会关闭整个组）。渲染环境开启的关键字下方会显示**由以下设置开启**。
+- **此着色器的关键字**按 `#pragma` 行（关键字组）列出。只有一个关键字的组（`multi_compile _ _FOG`）是开关；有多个关键字的组是单选列表（**关闭**会关闭整个组）。由渲染环境决定的关键字会显示原因：**开**旁边是开启它的设置，**关**旁边是只改其中一个就能开启它的设置。
 - 手动开启或关闭由渲染环境决定的关键字后，该行会带上**已更改**标记，以及说明改动方向的一行。摘要会统计这些更改，**还原**可撤销它们。
 
 | 分区 | 内容 |

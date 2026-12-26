@@ -1,7 +1,7 @@
 ---
 title: Unity 셰이더 패키지 갱신 절차
 status: active
-updated: 2026-12-19
+updated: 2026-12-27
 current: Unity 6000.7.1f1 / URP·Core 17.7.0
 ---
 
@@ -77,7 +77,7 @@ IDE가 보여주고 색인하는 셰이더 원본(`Packages/`)을 새 Unity 버�
     - `README.md`의 웹 버전 소개(본문, 비교표, 패키지 표)와 번역본, `apps/vscode/README.md`의 웹 버전 소개. 저장소에서 손으로 고치는 버전 표기는 이것뿐이다
     - 키워드 목록(`libs/engine/src/profile/keyword-catalog.ts`)과 프리셋(`highlight-macro-controls.ts`): 새로 생긴 키워드나 없어진 키워드를 반영한다. `pnpm check:keywords`가 어긋난 곳을 알려 준다. 없어진 키워드는 지운다(옛 이름을 남기지 않는다)
     - 심볼 설명(`libs/engine/data/symbol-descriptions.json`): 새 버전에서 페이지가 없어진 이름은 지운다. `pnpm check:site`(`check:seo-indexability`)가 "symbol description has no symbol page"로 알려 준다. 함수가 지워졌거나, 정의가 기본 프로파일에서 비활성인 분기로 옮겨진 경우다(17.7.0의 `_MIXED_LIGHTING_SUBTRACTIVE`)
-    - 렌더링 환경(`rendering-environment.ts`): 새 전역 키워드가 URP 설정이나 Renderer Feature에서 켜지면 규칙과 근거(C# 파일)를 더하고 `RENDERING_ENVIRONMENT_KEYWORDS`, 설정 컨트롤(`rendering-environment-controls.ts`), 환경 실측 사례(`environment-cases.mjs`)에 넣는다. 켜는 곳은 에디터의 `BuiltInPackages/com.unity.render-pipelines.universal/Runtime`에서 `ShaderGlobalKeywords.<이름>`과 `SetKeyword`로 찾는다
+    - 렌더링 환경의 규칙과 설정: §4를 따른다. 패키지 버전이 그대로인 에디터 패치에서도 한다
 12. 다음은 버전마다 고치지 않는다. 고칠 일이 생기면 그 코드를 버전에서 떼어 낸다.
     - 색인 폴더 이름(생성기가 URP `package.json`의 버전과 내용 해시로 정한다), 사이트에 보이는 에디터·패키지 버전(색인 manifest에서 읽는다), `UNITY_SOURCE_EDITOR_VERSION`(실측 define 표의 `unityVersion`)
     - 테스트와 검사 도구의 패키지 줄 번호. 줄 번호를 적지 않고 그 줄의 글자로 찾는다(`tools/_lib/package-lines.ts`의 `packageLineWith`). 코드가 옮겨지기만 했으면 그대로 통과하고, 글자가 없어졌으면 어느 글자를 못 찾았는지 알려 준다. 새 테스트도 패키지 줄은 이렇게 가리킨다
@@ -118,7 +118,110 @@ Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 
     - `Regenerate shader index for URP/Core <패키지 버전>`
 18. 배포할 때 사이트 버전의 MINOR를 올리고, 같은 production 커밋에 패키지 태그 `unity-<에디터 버전>`을 단다. 태그 메시지에는 3.4에서 메모한 변경을 적는다(`DEPLOYMENT.md` §7).
 
-## 4. 문제 해결
+## 4. 렌더링 환경 규칙 검토
+
+"이 설정이면 이 키워드가 켜진다"는 규칙은 사람이 URP C#을 읽고 적은 것이다(`libs/engine/src/profile/rendering-environment.ts`). 셰이더 소스를 새 버전으로 바꿔도 규칙은 저절로 바뀌지 않으므로 따로 검토한다. 왜 이렇게 하는지는 [VSCODE_DECISIONS.md](../architecture/VSCODE_DECISIONS.md) §3 "Unity 버전"에 있다.
+
+### 4.1 무엇이 올랐는가에 따라 할 일
+
+| 오른 것 | 예 | 할 일 |
+|---|---|---|
+| 에디터 패치, URP 버전 그대로 | 6000.7.1 → 6000.7.2, URP 17.7.0 | 4.2와 4.3. 같은 패키지 버전이라도 C#이 바뀔 수 있고, 확장은 `17.7`까지만 비교해서 알아채지 못한다. 바뀐 자리가 없으면 4.7만 하고 끝낸다 |
+| URP 패치 | 17.7.0 → 17.7.1 | 위와 같다 |
+| 마이너 | 6000.7 → 6000.8, URP 17.7 → 17.8 | 4.2부터 4.7까지 모두 |
+| 주 버전 | URP 17 → 18 | 모두 하고, 4.5의 버전 조건으로 감당되는지부터 정한다. 설정 파일의 구조가 바뀌었으면 규칙을 고치기 전에 계획을 적는다 |
+
+앞 버전의 에디터는 검토가 끝날 때까지 지우지 않는다. C#을 비교할 때 쓴다.
+
+### 4.2 키워드 검사
+
+Unity를 실행하지 않고 C#을 글자로 읽는다. 플랫폼 모듈은 필요 없다. 새 에디터에 든 패키지를 준다.
+
+```powershell
+pnpm check:urp-keywords --packages "D:/Files/Unity/Unity Editor/<버전>/Editor/Data/Resources/PackageManager/BuiltInPackages"
+```
+
+| 나온 말 | 뜻 | 할 일 |
+|---|---|---|
+| `no rule, and not in LEFT_OUT` | URP가 켜는 새 키워드다 | 설정, 플랫폼, 장면에 따라 켜지면 규칙을 더한다(4.4). 디버그, XR, 광원이나 그리기 하나에만 쓰이면 `check-urp-keywords.mjs`의 `LEFT_OUT`에 이유와 함께 적는다 |
+| `has a rule, but URP no longer switches it` | 키워드가 없어졌거나 켜는 방법이 바뀌었다 | 이름을 URP 전체에서 찾는다. 이름만 바뀌었으면 새 이름의 규칙을 더한다. 앞 버전에는 아직 있으므로 규칙을 지우지 않고 버전 조건을 단다(4.5) |
+| `in LEFT_OUT, but URP does not switch it` | 뺀 키워드가 없어졌다 | `LEFT_OUT`에서 지운다 |
+| `new`, `changed`, `gone` | 키워드를 켜는 함수가 마지막으로 읽은 것과 다르다 | 그 함수를 앞 버전과 비교해 조건이 달라졌는지 본다(4.3). 여백과 주석만 바뀐 것은 나오지 않는다 |
+
+`--update`는 바뀐 자리를 모두 읽고 규칙과 맞춘 뒤에만 준다. 먼저 주면 무엇이 바뀌었는지 볼 수 없다.
+
+### 4.3 C# 비교
+
+```powershell
+git diff --no-index --ignore-cr-at-eol -- "<앞 버전>/com.unity.render-pipelines.universal/Runtime" "<새 버전>/com.unity.render-pipelines.universal/Runtime"
+```
+
+검사가 알린 자리에서 조건이 무엇에 달렸는지 정한다: 설정(어느 에셋의 어느 필드), 플랫폼, 다른 설정, 장면, Pass 종류.
+
+**검사는 키워드를 켜는 함수만 본다.** 조건을 다른 곳에서 계산하면 놓친다. 예를 들어 `DrawObjectsPass.cs`의 `useSSR`은 텍스처가 있는지만 보고, 그 텍스처를 만들지는 화면 공간 반사의 Feature와 Pass가 정한다. 그래서 마이너 버전부터는 검사가 통과해도 아래 파일의 차이를 읽는다.
+
+| 볼 파일(`Runtime/`) | 볼 것 |
+|---|---|
+| `Data/UniversalRenderPipelineAsset.cs`, `UniversalRendererData.cs` | 새 필드, 없어진 필드, 바뀐 초기값과 이름(`FormerlySerializedAs`). 파일에 없는 필드는 초기값으로 읽으므로 초기값도 규칙이다 |
+| `Settings/` | Graphics 설정(노출, 광원 감쇠 등)의 새 항목과 기본값, 에셋에서 옮겨 온 설정 |
+| `RendererFeatures/` | 새 Feature, 설정 필드, `After Opaque` 같은 조건. `#if`로 막혀 있던 실험 기능이 풀렸는지 |
+| `UniversalRenderPipeline.cs`, `ForwardLights.cs`, `DeferredLights.cs`, `RenderingLayerUtils.cs` | 광원, 그림자, 렌더링 레이어의 조건 |
+| `Overrides/`, Feature 폴더의 `*VolumeSettings.cs` | 키워드에 영향을 주는 Volume의 기본값(예: 화면 공간 반사의 `mode`) |
+
+Feature의 스크립트 GUID(`rendering-settings.ts` `SCRIPTS`)는 Unity가 버전이 바뀌어도 지키지만, 새 Feature면 `.cs.meta`에서 읽어 더한다. Unity 쪽 설정(Quality, Player)은 C#에 없으므로 릴리스 노트와 새 에디터의 `ProjectSettings/*.asset`에서 새 필드를 찾는다.
+
+### 4.4 설정이나 규칙을 더할 때
+
+| 고칠 곳 | 넣을 것 | 빠뜨리면 |
+|---|---|---|
+| `libs/engine/src/profile/rendering-environment.ts` | 설정의 타입, PC·Mobile 템플릿 값, 규칙과 근거(C# 파일과 줄), `RENDERING_ENVIRONMENT_KEYWORDS` | 타입 검사나 엔진 시험이 실패한다 |
+| `libs/engine/src/profile/environment-fields.ts` | 화면의 이름(인스펙터의 글자), 값, 정해지는 곳 | 엔진 시험이 실패한다 |
+| `libs/language-server/src/project/rendering-settings.ts` | 프로젝트 파일의 필드. 필드가 없을 때의 값은 C#의 초기값 | 타입 검사가 실패한다 |
+| `libs/language-server/src/project/urp-source.ts` `NAMES` | 확인하지 않은 URP에서 찾아볼 필드와 키워드의 이름 | 타입 검사가 실패한다 |
+| `libs/language-server/tests/fixtures/urp-settings` | 그 설정을 기본과 다르게 둔 품질 레벨이나 에셋 | 알려 주는 검사가 없다. 4.6의 표를 본다 |
+| `tools/oracle/environment-cases.mjs` | Lit의 코드가 달라지는 설정이면 실측 사례 | 알려 주는 검사가 없다 |
+| 장면 가정이면 `apps/site/src/i18n/`과 `apps/vscode/src/labels.ts` | 번역한 이름 | 타입 검사나 번역 검사가 실패한다 |
+| `docs/reviews/urp-settings-keywords-2026-12-01.md` | 규칙의 근거와 확인한 버전 | — |
+
+### 4.5 앞 버전의 결과를 지키기
+
+확장은 저절로 갱신되지만 프로젝트의 Unity는 그렇지 않다. 새 규칙이 6000.7 프로젝트의 결과를 바꾸면 안 된다. 사이트는 늘 최신 하나만 보인다.
+
+- 조건이 같으면 아무것도 나누지 않는다. 규칙은 한 벌이다.
+- 조건이 달라진 규칙과 설정에만 시작한 버전을 단다. 끝난 버전은 실제로 바뀐 것을 확인했을 때만 적는다.
+- 필드 이름만 바뀌었으면 읽는 쪽에서 새 이름과 옛 이름을 차례로 찾는다.
+
+지금은 확인한 버전이 하나뿐이라 아래 두 가지가 아직 없다. **첫 마이너 갱신 때 먼저 만든다.**
+
+1. 규칙은 프로젝트의 URP 버전을 모른다. 조건이 달라진 첫 규칙이 나오면 서버가 프로젝트의 마이너 버전을 `resolveRenderingKeywords`에 넘기고, 사이트와 색인은 최신 버전을 넘긴다. 새 URP에서 없어진 키워드의 규칙을 남길 때는 `check-urp-keywords.mjs`에도 앞 버전의 것이라고 적어야 검사가 통과한다.
+2. 확인한 Unity 버전은 define을 잰 에디터 하나다(`urp-source.ts`의 `UNITY_SOURCE_EDITOR_VERSION`). 그대로 6000.8로 올리면 6000.7 프로젝트가 "확인하지 않은 버전"으로 표시된다. 측정한 마이너 버전의 목록으로 바꾸고, 주입 define의 차이도 §1의 원칙대로 남긴다.
+
+### 4.6 Unity와 대조
+
+| 확인할 것 | 방법 |
+|---|---|
+| 설정 파일을 Unity와 같게 읽는가 | `pnpm oracle:rendering-settings --unity <Unity.exe>` 뒤에 `git diff -- libs/language-server/tests/fixtures/urp-settings.unity.json`. 값이 바뀌었으면 초기값이나 필드가 바뀐 것이다. 이어서 `pnpm test:server` |
+| 키워드와 define으로 코드가 똑같이 갈라지는가 | 3.6의 순서로 다시 잰 뒤 `pnpm check:unity-defines`, `pnpm check:environment-oracle`, `pnpm check:server-environment`. 셋 다 100%여야 한다 |
+| 새로 적었거나 바꾼 규칙이 실제 프레임에서도 맞는가 | 실행 중인 Unity에서 한 번 그려 본다(아래) |
+
+앞의 둘은 "키워드가 이러면 코드가 이렇다"를 본다. **설정이 정말 그 키워드를 켜는지는 셋째만 확인한다.** 새 규칙이나 조건이 바뀐 규칙마다 한다.
+
+- 키워드마다 다른 색을 내는 작은 셰이더를 만든다. 확인할 Pass 종류의 `LightMode`를 쓰고 키워드를 `multi_compile_fragment`로 선언한다.
+- URP Asset과 Renderer를 메모리에서 복제해 설정을 바꾸고, 카메라 하나로 그려(`RenderPipeline.SubmitRenderRequest`) 픽셀을 읽는다. 켬, 끔, 조건이 어긋난 경우를 모두 본다.
+- `Shader.enabledGlobalKeywords`는 쓰지 않는다. Pass 안에서 켰다가 끄는 키워드가 보이지 않고, 마지막에 그린 카메라의 값이다.
+- 프로젝트의 에셋과 설정은 저장하지 않고, 바꾼 `QualitySettings`는 되돌린다.
+
+### 4.7 마무리
+
+1. `pnpm check:urp-keywords --packages <폴더> --update`로 읽은 코드를 기록한다(`tools/checks/urp-keywords.json`).
+2. 새 마이너면 `URP_RULE_VERSIONS`에 더한다. 앞 버전은 지우지 않는다. 기록과 다르면 `pnpm test:core`가 실패하므로 번호만 올릴 수 없다.
+3. `docs/reviews/urp-settings-keywords-2026-12-01.md`에 확인한 버전과 달라진 규칙을 적는다.
+4. 결과가 달라지는 프로젝트가 있으면 `apps/vscode/CHANGELOG.md`에 적는다. 분석 키워드가 바뀐 프로젝트는 색인을 한 번 다시 만든다.
+5. §6의 갱신 기록에 새 키워드, 없어진 키워드, 바뀐 조건을 적는다. 바뀐 것이 없으면 없다고 적는다.
+
+끝난 것으로 보는 기준: 4.2의 검사가 `--update` 없이 통과하고, 4.6의 대조가 모두 맞고, 새 규칙마다 근거와 실제로 그려 본 결과가 있다.
+
+## 5. 문제 해결
 
 | 증상 | 원인과 대처 |
 |---|---|
@@ -129,7 +232,7 @@ Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 
 | `pnpm test:core`가 "has no line with ..."로 실패한다 | 테스트가 가리킨 패키지 코드가 바뀌었다. 새 코드에서 같은 뜻의 줄을 찾아 글자를 고친다. 동작이 바뀌었으면 테스트의 기대값도 고친다 |
 | 패키지 버전이 같은데 내용이 바뀌었다 | 같은 패키지 버전이라도 에디터 패치 버전마다 sha1이 다를 수 있다. `UNITY_PACKAGE_SOURCE.json`의 sha1로 구분한다 |
 
-## 5. 갱신 기록
+## 6. 갱신 기록
 
 | 날짜 | 에디터 | URP / Core | 셰이더 파일 수 | 비고 |
 |---|---|---|---|---|

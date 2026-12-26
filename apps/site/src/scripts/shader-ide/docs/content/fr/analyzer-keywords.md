@@ -3,7 +3,7 @@ title: Analyseur et mots-clés
 summary: Shader et passe, environnement de rendu, préréglages de matériau et mots-clés, et code estompé
 section: analysis
 order: 10
-updated: 2026-12-10
+updated: 2026-12-27
 aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros, intellisense-detailed-settings]
 ---
 
@@ -46,8 +46,9 @@ Un en-tête `.hlsl` ne connaît pas ses mots-clés tout seul : c’est la passe 
 Ici, vous choisissez des réglages comme dans l’inspecteur de l’URP Asset d’Unity. L’IDE analyse avec les mots-clés URP et les defines de plateforme que ces réglages activent.
 
 - **Plateforme** : l’API graphique ciblée (D3D11, Vulkan Android, Metal iOS…). Chaque plateforme change les defines qu’Unity ajoute (`SHADER_API_*`, `UNITY_NO_DXT5nm`, etc.). Les plateformes qui n’ont pas pu être mesurées directement sont marquées **déduit**. Par défaut, D3D12 : c’est l’API avec laquelle l’éditeur Windows de la version d’Unity de ces sources dessine un nouveau projet.
-- **Préréglage d’environnement** : **PC Forward+** (le PC_RPAsset du modèle URP), le même asset sur un autre chemin de rendu (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) et **Désactivé** (aucun mot-clé URP). Modifiez une valeur des groupes ci-dessous et il devient **Personnalisé**. Les hypothèses de scène, la plateforme et les réglages Player · Graphics restent tels quels.
-- Les groupes ci-dessous sont repliés au départ ; cliquez sur un titre pour le déplier. **Rendering / Lighting / Shadows / Renderer Features / Other** sont les réglages de l’URP Asset et du renderer : chemin de rendu, lumières additionnelles, cascades d’ombres, SSAO, decals, etc. **Player · Graphics** regroupe des réglages du moteur qui ne sont pas des mots-clés, comme l’espace colorimétrique et l’encodage des normal maps. **Hypothèses de scène** couvre ce que les réglages seuls ne décident pas : si la lumière principale projette des ombres, si une lumière a un cookie, le mode d’éclairage des lumières mixtes, le brouillard, etc.
+- **Préréglage d’environnement** : **PC Forward+** (le PC_RPAsset du modèle URP), le même asset sur un autre chemin de rendu (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) et **Désactivé** (aucun mot-clé URP). Modifiez une valeur des groupes ci-dessous et il devient **Personnalisé**. Les hypothèses de scène, la plateforme et les réglages Player restent tels quels.
+- Les réglages ci-dessous sont regroupés selon l’endroit où Unity les décide. **Niveau de qualité** rassemble ce qui change avec le niveau de qualité : **URP Asset** (lumières, ombres, probes, MSAA), **Renderer** (chemin de rendu), **Renderer Features** (SSAO, decals, réflexions en espace écran, etc.) et **Quality**. **Tout le projet** a une seule valeur pour tous les niveaux de qualité : **Graphics** (exposition, atténuation de la lumière, rotation des reflection probes) et **Player** (espace colorimétrique, encodage des normal maps), dont les réglages ne changent pas des mots-clés mais les defines qu’Unity ajoute. **Scène et caméra (supposées)** couvre ce que les réglages seuls ne décident pas : si la lumière principale projette des ombres, si une lumière a un cookie, le mode d’éclairage des lumières mixtes, le brouillard, etc.
+- Les rubriques d’un groupe sont repliées au départ, et un titre replié résume ses principales valeurs. **Rechercher un réglage**, en haut, ne garde que les réglages dont le nom correspond.
 
 Les autres passes, comme GBuffer et DepthNormals, sont analysées avec les mots-clés qui leur correspondent (Deferred n’active `_RENDER_PASS_ENABLED` que dans la passe GBuffer, par exemple).
 
@@ -72,7 +73,7 @@ Le **Préréglage de matériau** en haut de **Mots-clés** choisit les mots-clé
 | Particles Lit | ParticlesLit ForwardLit | Surface transparente, normal map, particules douces |
 | SpeedTree8 | SpeedTree8 ForwardLit | GPU instancing, meilleure qualité de vent, normal map, variation de teinte |
 
-Les autres configurations sont un préréglage d'environnement plus un réglage : Deferred et Deferred+ sont des préréglages d'environnement, les décalques sont sous **Renderer Features**, la rotation des reflection probes sous **Other**, les Adaptive Probe Volumes sous **Lighting**, et une lumière à cookie est une hypothèse sur la scène.
+Les autres configurations sont un préréglage d'environnement plus un réglage : Deferred et Deferred+ sont des préréglages d'environnement, les décalques sont sous **Renderer Features**, la rotation des reflection probes sous **Graphics**, les Adaptive Probe Volumes sous **URP Asset**, et une lumière à cookie est une hypothèse sur la scène.
 
 Si vous changez un mot-clé après avoir choisi un préréglage, son nom devient **Personnalisé**.
 
@@ -84,7 +85,7 @@ Sous le préréglage de matériau, vous activez et désactivez les mots-clés un
 
 - La zone de recherche trouve les mots-clés par nom et déplie les groupes qui ont une correspondance.
 - Cliquez sur le titre d’un groupe pour le replier ou le déplier ; le nombre à côté compte ses entrées. Seul **Mots-clés de ce shader** est déplié au départ.
-- **Mots-clés de ce shader** liste les mots-clés par ligne `#pragma` (groupe de mots-clés). Un groupe à un seul mot-clé (`multi_compile _ _FOG`) est un interrupteur ; un groupe à plusieurs mots-clés est une liste où l’on en choisit un (**Désactivé** désactive tout le groupe). Sous un mot-clé activé par l’environnement de rendu figure **Activé par**, avec les réglages qui l’ont activé.
+- **Mots-clés de ce shader** liste les mots-clés par ligne `#pragma` (groupe de mots-clés). Un groupe à un seul mot-clé (`multi_compile _ _FOG`) est un interrupteur ; un groupe à plusieurs mots-clés est une liste où l’on en choisit un (**Désactivé** désactive tout le groupe). Un mot-clé que l’environnement de rendu décide indique pourquoi : **Activé** avec les réglages qui l’ont activé, ou **Désactivé** avec les réglages dont un seul changement l’activerait.
 - Si vous activez ou désactivez un mot-clé que l’environnement de rendu décide, sa ligne est marquée **modifié**, avec une ligne qui indique dans quel sens. Le résumé compte ces modifications et **Rétablir** les annule.
 
 | Section | Contenu |

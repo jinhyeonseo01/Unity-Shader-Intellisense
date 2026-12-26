@@ -3,7 +3,7 @@ title: Analyzer und Schlüsselwörter
 summary: Shader und Pass, Rendering-Umgebung, Material-Voreinstellungen und Schlüsselwörter sowie abgeblendeter Code
 section: analysis
 order: 10
-updated: 2026-12-10
+updated: 2026-12-27
 aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros, intellisense-detailed-settings]
 ---
 
@@ -46,8 +46,9 @@ Ein `.hlsl`-Header kennt seine Schlüsselwörter nicht von selbst: Sie werden im
 Hier wählen Sie Einstellungen so, wie im Inspector des URP Asset in Unity. Die IDE analysiert mit den URP-Schlüsselwörtern und Plattform-Defines, die diese Einstellungen einschalten.
 
 - **Plattform**: die Grafik-API, für die Sie bauen (D3D11, Vulkan Android, Metal iOS …). Jede Plattform ändert die Defines, die Unity hinzufügt (`SHADER_API_*`, `UNITY_NO_DXT5nm` usw.). Plattformen, die nicht direkt gemessen werden konnten, sind als **abgeleitet** markiert. Standard ist D3D12: Damit zeichnet der Windows-Editor der Unity-Version dieser Quellen ein neues Projekt.
-- **Umgebungs-Voreinstellung**: **PC Forward+** (das PC_RPAsset der URP-Vorlage), dasselbe Asset mit anderem Rendering-Pfad (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) und **Aus** (keine URP-Schlüsselwörter). Ändern Sie einen Wert in den Gruppen darunter, wird daraus **Benutzerdefiniert**. Szenenannahmen, Plattform und die Player · Graphics-Einstellungen bleiben, wie sie sind.
-- Die Gruppen darunter sind anfangs zugeklappt; ein Klick auf den Titel klappt sie auf. **Rendering / Lighting / Shadows / Renderer Features / Other** sind Einstellungen des URP Asset und des Renderers: Rendering-Pfad, zusätzliche Lichter, Shadow-Cascades, SSAO, Decals und mehr. **Player · Graphics** enthält Engine-Einstellungen, die keine Schlüsselwörter sind, etwa Farbraum und Normal-Map-Kodierung. **Szenenannahmen** ist, was die Einstellungen allein nicht festlegen: ob das Hauptlicht Schatten wirft, ob ein Licht ein Cookie hat, der Lighting-Modus gemischter Lichter, Nebel und so weiter.
+- **Umgebungs-Voreinstellung**: **PC Forward+** (das PC_RPAsset der URP-Vorlage), dasselbe Asset mit anderem Rendering-Pfad (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) und **Aus** (keine URP-Schlüsselwörter). Ändern Sie einen Wert in den Gruppen darunter, wird daraus **Benutzerdefiniert**. Szenenannahmen, Plattform und die Player-Einstellungen bleiben, wie sie sind.
+- Die Einstellungen darunter sind danach geordnet, wo Unity sie festlegt. **Qualitätsstufe** enthält, was sich mit der Qualitätsstufe ändert: **URP Asset** (Lichter, Schatten, Probes, MSAA), **Renderer** (Rendering-Pfad), **Renderer Features** (SSAO, Decals, Screen-Space-Reflexionen und mehr) und **Quality**. **Das ganze Projekt** hat einen Wert für alle Qualitätsstufen: **Graphics** (Belichtung, Lichtabfall, Rotation von Reflection Probes) und **Player** (Farbraum, Normal-Map-Kodierung); die Player-Einstellungen ändern keine Schlüsselwörter, sondern die Defines, die Unity hinzufügt. **Szene und Kamera (angenommen)** ist, was die Einstellungen allein nicht festlegen: ob das Hauptlicht Schatten wirft, ob ein Licht ein Cookie hat, der Lighting-Modus gemischter Lichter, Nebel und so weiter.
+- Die Abschnitte innerhalb einer Gruppe sind anfangs zugeklappt; ein zugeklappter Titel fasst die wichtigsten Werte zusammen. **Einstellung suchen** ganz oben lässt nur Einstellungen mit passendem Namen stehen.
 
 Andere Passes wie GBuffer und DepthNormals werden mit den Schlüsselwörtern analysiert, die zu ihnen passen (Deferred schaltet `_RENDER_PASS_ENABLED` zum Beispiel nur im GBuffer-Pass ein).
 
@@ -72,7 +73,7 @@ Die **Material-Voreinstellung** oben unter **Schlüsselwörter** wählt die Schl
 | Particles Lit | ParticlesLit ForwardLit | Transparente Oberfläche, Normal-Map, weiche Partikel |
 | SpeedTree8 | SpeedTree8 ForwardLit | GPU Instancing, beste Windqualität, Normal-Map, Farbtonvariation |
 
-Andere Konfigurationen sind eine Umgebungs-Voreinstellung plus eine Einstellung: Deferred und Deferred+ sind Umgebungs-Voreinstellungen, Decals stehen unter **Renderer Features**, die Rotation von Reflection Probes unter **Other**, Adaptive Probe Volumes unter **Lighting**, und ein Licht mit Cookie ist eine Annahme zur Szene.
+Andere Konfigurationen sind eine Umgebungs-Voreinstellung plus eine Einstellung: Deferred und Deferred+ sind Umgebungs-Voreinstellungen, Decals stehen unter **Renderer Features**, die Rotation von Reflection Probes unter **Graphics**, Adaptive Probe Volumes unter **URP Asset**, und ein Licht mit Cookie ist eine Annahme zur Szene.
 
 Ändern Sie nach der Wahl einer Voreinstellung ein Schlüsselwort, wird ihr Name zu **Benutzerdefiniert**.
 
@@ -84,7 +85,7 @@ Unter der Material-Voreinstellung schalten Sie Schlüsselwörter einzeln ein und
 
 - Das Suchfeld findet Schlüsselwörter nach Namen und klappt die Gruppen mit einem Treffer auf.
 - Ein Klick auf einen Gruppentitel klappt die Gruppe zu oder auf; die Zahl daneben zählt ihre Einträge. Nur **Schlüsselwörter dieses Shaders** ist anfangs aufgeklappt.
-- **Schlüsselwörter dieses Shaders** listet die Schlüsselwörter je `#pragma`-Zeile (Schlüsselwortgruppe). Eine Gruppe mit einem Schlüsselwort (`multi_compile _ _FOG`) ist ein Schalter; eine Gruppe mit mehreren ist eine Liste, aus der Sie eines wählen (**Aus** schaltet die ganze Gruppe aus). Unter einem Schlüsselwort, das die Rendering-Umgebung eingeschaltet hat, steht **Eingeschaltet durch** mit den Einstellungen, die es eingeschaltet haben.
+- **Schlüsselwörter dieses Shaders** listet die Schlüsselwörter je `#pragma`-Zeile (Schlüsselwortgruppe). Eine Gruppe mit einem Schlüsselwort (`multi_compile _ _FOG`) ist ein Schalter; eine Gruppe mit mehreren ist eine Liste, aus der Sie eines wählen (**Aus** schaltet die ganze Gruppe aus). Bei einem Schlüsselwort, das die Rendering-Umgebung festlegt, steht der Grund: **Ein** mit den Einstellungen, die es eingeschaltet haben, oder **Aus** mit den Einstellungen, von denen eine einzige Änderung es einschalten würde.
 - Schalten Sie ein Schlüsselwort, das die Rendering-Umgebung festlegt, ein oder aus, wird seine Zeile als **geändert** markiert, mit einer Zeile, die sagt, in welche Richtung. Die Zusammenfassung zählt diese Änderungen, und **Zurücksetzen** macht sie rückgängig.
 
 | Abschnitt | Inhalt |

@@ -8,6 +8,19 @@
 - 줄 번호의 `URP/`는 `com.unity.render-pipelines.universal`, `Core/`는 `com.unity.render-pipelines.core` 패키지 루트다
 - 템플릿 값: `PackageLoader/Assets/Settings/PC_RPAsset.asset`·`PC_Renderer.asset`·`Mobile_RPAsset.asset`·`Mobile_Renderer.asset`(URP 3D 템플릿)
 
+## 17.7.0에서 다시 본 것 (2026-12-27)
+
+아래 표들은 17.6.0에서 읽은 것이다. 17.7.0의 C#에서 `pnpm check:urp-keywords`로 전역 키워드 78개를 모두 규칙이나 뺀 이유로 나눴고, 다음이 달라졌거나 새로 들어갔다. 줄 번호는 17.7.0 기준이다.
+
+| 설정 | 켜지는 키워드 | 조건 | 근거 |
+|---|---|---|---|
+| Screen Space Reflection Feature | 불투명 Forward·GBuffer: `_SCREEN_SPACE_REFLECTION` · DepthNormals: `_WRITE_SMOOTHNESS` | 이제 실험 기능이 아니다(스크립팅 define이 없다). Volume의 `mode`가 Disabled면 둘 다 꺼진다. After Opaque면 `_WRITE_SMOOTHNESS`만 켜진다 | `URP/Runtime/Passes/DrawObjectsPass.cs:364-365`, `GBufferPass.cs:75-76`, `DepthNormalOnlyPass.cs:94` |
+| Quality · Billboards Face Camera Position | `BILLBOARD_FACE_CAMERA_POS` | 켬 | `URP/Runtime/ScriptableRenderer.cs:672`, `UniversalRendererRenderGraph.cs:847` |
+| Forward+·Deferred+ | 옛 이름 `_FORWARD_PLUS`도 켠다 | 셰이더는 더 선언하지 않지만 C#은 아직 켠다 | `URP/Runtime/ForwardLights.cs:625` |
+| Mixed 광원이 Subtractive | 옛 이름 `_MIXED_LIGHTING_SUBTRACTIVE`도 켠다 | 〃 | `URP/Runtime/ForwardLights.cs:632`, `DeferredLights.cs:364` |
+
+화면 공간 반사의 네 경우(없음, 켬, After Opaque, Volume 끔)를 Forward와 Forward+에서, `_FORWARD_PLUS`와 빌보드 키워드를 켬과 끔에서 Unity 6000.7.1f1로 그려 확인했고 규칙과 모두 같았다. `_MIXED_LIGHTING_SUBTRACTIVE`는 C#만 읽었다.
+
 ## 읽는 법: 세 층
 
 키워드가 켜지려면 세 가지가 다 맞아야 한다. 이 표는 셋을 나눠 적는다.
