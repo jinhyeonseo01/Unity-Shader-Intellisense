@@ -19,11 +19,10 @@ import {
   DEFAULT_SCENE_ASSUMPTIONS,
   MOBILE_TEMPLATE_SETTINGS,
   PC_TEMPLATE_SETTINGS,
-  RENDERING_ENVIRONMENT_KEYWORDS,
-  resolveRenderingKeywords,
   type RenderingEnvironmentSettings,
   type SceneAssumptions,
 } from "@clerin/shader-engine/profile/rendering-environment";
+import { RENDERING_ENVIRONMENT_KEYWORDS, resolveRenderingKeywords } from "@clerin/shader-engine/profile/environment-rules";
 
 const RENDERING_ENVIRONMENT_STORAGE_KEY = "shader-ide.renderingEnvironment.v1";
 

@@ -8,13 +8,15 @@ import {
   DEFAULT_SCENE_ASSUMPTIONS,
   MOBILE_TEMPLATE_SETTINGS,
   PC_TEMPLATE_SETTINGS,
+  type RenderingEnvironment,
+  type RenderingEnvironmentSettings,
+} from "../src/profile/rendering-environment";
+import {
   RENDERING_ENVIRONMENT_KEYWORDS,
   URP_RULE_VERSIONS,
   resolveDecalTechnique,
   resolveRenderingKeywords,
-  type RenderingEnvironment,
-  type RenderingEnvironmentSettings,
-} from "../src/profile/rendering-environment";
+} from "../src/profile/environment-rules";
 import { ENVIRONMENT_FIELDS, ENVIRONMENT_SECTIONS, environmentBrief, fieldValues, withSetting } from "../src/profile/environment-fields";
 import { keywordReasons } from "../src/profile/environment-reasons";
 import { briefText, reasonsText } from "../src/profile/environment-text";

@@ -12,9 +12,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { ENVIRONMENT_FIELDS, fieldValues, withSetting, type SettingValue } from "../src/profile/environment-fields";
 import {
-  DEFAULT_SCENE_ASSUMPTIONS, MOBILE_TEMPLATE_SETTINGS, PC_TEMPLATE_SETTINGS, URP_RULE_VERSIONS, resolveRenderingKeywords,
-  type RenderingEnvironment, type RenderingEnvironmentSettings,
+  DEFAULT_SCENE_ASSUMPTIONS,
+  MOBILE_TEMPLATE_SETTINGS,
+  PC_TEMPLATE_SETTINGS,
+  type RenderingEnvironment,
+  type RenderingEnvironmentSettings,
 } from "../src/profile/rendering-environment";
+import { URP_RULE_VERSIONS, resolveRenderingKeywords } from "../src/profile/environment-rules";
 import { passKindKeywordTokens } from "../src/unit/unity-pass-unit";
 
 // One platform of each kind the rules tell apart, first the one they mostly say nothing of.

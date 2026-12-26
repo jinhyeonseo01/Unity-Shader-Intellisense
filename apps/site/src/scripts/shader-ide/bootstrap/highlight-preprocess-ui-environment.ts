@@ -3,7 +3,7 @@
 // or, assumed, the scene. Setting names are Unity's inspector labels (English
 // in the editor too); the scene assumptions and the frame are this tool's own
 // words, so they are translated.
-// Rules: rendering-environment.ts; evidence: docs/reviews/urp-settings-keywords-2026-12-01.md.
+// Rules: environment-rules.ts; evidence: docs/reviews/urp-settings-keywords-2026-12-01.md.
 import {
   ENVIRONMENT_SECTIONS,
   environmentBrief,

@@ -26,6 +26,7 @@
     "./profile/build-profile": "./src/profile/build-profile.ts",
     "./profile/environment-fields": "./src/profile/environment-fields.ts",
     "./profile/environment-reasons": "./src/profile/environment-reasons.ts",
+    "./profile/environment-rules": "./src/profile/environment-rules.ts",
     "./profile/environment-text": "./src/profile/environment-text.ts",
     "./profile/keyword-catalog": "./src/profile/keyword-catalog.ts",
     "./profile/keyword-layers": "./src/profile/keyword-layers.ts",

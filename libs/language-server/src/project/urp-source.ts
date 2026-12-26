@@ -4,7 +4,8 @@
 // which its C# then does not have.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { URP_RULE_VERSIONS, type RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
+import type { RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
+import { URP_RULE_VERSIONS } from "@clerin/shader-engine/profile/environment-rules";
 import { UNITY_SOURCE_EDITOR_VERSION } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { UnityPackage, UnityProject, UnmeasuredVersion } from "../protocol";
 import { URP_PACKAGE } from "./rendering-settings";

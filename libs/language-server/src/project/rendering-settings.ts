@@ -12,10 +12,10 @@ import path from "node:path";
 import {
   DEFAULT_SCENE_ASSUMPTIONS,
   PC_TEMPLATE_SETTINGS,
-  resolveRenderingKeywords,
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
 } from "@clerin/shader-engine/profile/rendering-environment";
+import { resolveRenderingKeywords } from "@clerin/shader-engine/profile/environment-rules";
 import { passKindKeywordTokens, platformToken, settingTokens, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ProjectRendering, RenderingNotice } from "../protocol";
 import { projectPlatform } from "./editor-platform";

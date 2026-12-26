@@ -1,5 +1,5 @@
 // The keywords URP's C# turns on and off for every shader, against the rules
-// of the rendering environment (libs/engine/src/profile/rendering-environment.ts).
+// of the rendering environment (libs/engine/src/profile/environment-rules.ts).
 // Fails on a keyword that has no rule and is not in LEFT_OUT, on a rule whose
 // keyword is no longer switched, and on code that switches keywords and is not
 // what it was when the rules were last read against it (urp-keywords.json).
@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { RENDERING_ENVIRONMENT_KEYWORDS } from "../../libs/engine/src/profile/rendering-environment.ts";
+import { RENDERING_ENVIRONMENT_KEYWORDS } from "../../libs/engine/src/profile/environment-rules.ts";
 import { resolveRepoRootFromTool } from "../_lib/tool-paths.mjs";
 
 const REPO_ROOT = resolveRepoRootFromTool(import.meta.url);

@@ -2,7 +2,8 @@
 // with its other values, and those that change the keyword are the reason.
 import { DEFAULT_UNITY_PLATFORM } from "../unit/unity-pass-unit";
 import { ENVIRONMENT_FIELDS, fieldValues, optionLabel, settingAt, withSetting } from "./environment-fields";
-import { resolveRenderingKeywords, type RenderingEnvironment, type RenderingPassKind } from "./rendering-environment";
+import type { RenderingEnvironment, RenderingPassKind } from "./rendering-environment";
+import { resolveRenderingKeywords } from "./environment-rules";
 
 /**
  * A setting that decides a keyword, by its `key` in the environment, or the

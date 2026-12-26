@@ -1,5 +1,5 @@
 import { KEYWORD_SECTIONS, type KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
-import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/rendering-environment";
+import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/environment-rules";
 export const HIGHLIGHT_EXTERNAL_MACRO_STORAGE_KEY = "shader-ide.highlight.externalMacros.v1";
 // 3: keyword lists hold `#pragma` keywords only (platform defines removed),
 // presets select one option per keyword group.
