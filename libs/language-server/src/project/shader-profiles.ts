@@ -33,8 +33,8 @@ export class ShaderProfiles {
   private readonly preview: PreviewStore;
   private readonly platform: NodeJS.Platform;
   private readonly unity: UnityState | undefined;
-  // By shader, or "" for the whole project; of the preview's `revision`.
-  private readonly environments = new Map<string, AppliedEnvironment>();
+  // Of the preview's `revision`.
+  private applied: AppliedEnvironment | undefined;
   private revision = -1;
   // A level another than the editor's is read when it is first previewed;
   // null: its files cannot be read.
@@ -84,7 +84,7 @@ export class ShaderProfiles {
     const before = told();
     this.inUse = undefined;
     this.levels.clear();
-    this.environments.clear();
+    this.applied = undefined;
     return told() !== before;
   }
 
@@ -113,23 +113,20 @@ export class ShaderProfiles {
     rendering.files.push(...files.filter((file) => !rendering.files.includes(file)));
   }
 
-  /** The environment of a shader, or with null the one the whole project has. */
-  environment(shader: string | null): AppliedEnvironment {
+  /** The project's environment with the previewed values. */
+  environment(): AppliedEnvironment {
     if (this.revision !== this.preview.revision) {
-      this.environments.clear();
+      this.applied = undefined;
       this.revision = this.preview.revision;
     }
-    const key = shader ?? "";
-    let applied = this.environments.get(key);
-    if (!applied) this.environments.set(key, applied = this.apply(shader));
-    return applied;
+    return this.applied ??= this.apply();
   }
 
   /** The layers a shader's keywords come from; without a shader, the project's environment. */
   layers(shader: string | null): KeywordLayers {
     const material = shader === null ? null : this.materials.material(shader);
     return {
-      environment: this.environment(shader).tokens,
+      environment: this.environment().tokens,
       material: material?.keywords ?? [],
       materialSelections: material?.slot.kind === "saved" ? material.slot.selections : [],
       selections: shader === null ? [] : this.preview.project(this.project.root).shaders[shader]?.keywords ?? [],
@@ -150,16 +147,14 @@ export class ShaderProfiles {
   /** The profile tokens of a file under other materials, without its previewed keywords: a new one's, and none's. */
   otherKeywords(fileId: string): { initial: string[]; environment: string[] } {
     const shader = isShaderFile(fileId) ? fileId : null;
-    const environment = projectKeywords(this.project, fileId, this.environment(shader).tokens);
+    const environment = projectKeywords(this.project, fileId, this.environment().tokens);
     const material = shader === null ? [] : this.materials.newMaterial(shader).keywords;
     return { initial: layeredKeywords({ environment, material, selections: [] }), environment };
   }
 
-  private apply(shader: string | null): AppliedEnvironment {
+  private apply(): AppliedEnvironment {
     const { rendering } = this;
-    const previewed = this.preview.project(this.project.root);
-    const own = (shader !== null && previewed.shaders[shader]?.environment) || undefined;
-    const change: EnvironmentChange = fromBoth(previewed.environment, own);
+    const change: EnvironmentChange = this.preview.project(this.project.root).environment ?? {};
     const editorLevel = rendering.quality === null ? null : rendering.qualityLevels[rendering.quality] ?? null;
     const level = change.quality === undefined ? null : this.level(change.quality);
     const base = level ?? rendering;
@@ -174,11 +169,10 @@ export class ShaderProfiles {
       if (key === "quality") return editorLevel;
       return environmentValue(base.environment, key);
     };
-    const ownItems = environmentItems(own);
     const items = [...environmentItems(change)].flatMap(([key, applied]): EnvironmentItem[] => {
       // Without URP there are no settings to change, and a level that is gone changes nothing.
       const applies = key === "platform" || (key === "quality" ? level !== null : environment !== null);
-      return applies ? [{ key, base: baseValue(key), applied, scope: ownItems.has(key) ? "shader" : "project" }] : [];
+      return applies ? [{ key, base: baseValue(key), applied }] : [];
     });
     return { platform, quality, pipelineAsset: base.pipelineAsset, environment, items, tokens: environmentTokens(environment, platform.id, rendering.lightmapEncodings) };
   }
@@ -208,8 +202,4 @@ export class ShaderProfiles {
 function environmentValue(environment: RenderingEnvironment | null, key: string): string | number | boolean | null {
   const [group, name] = key.split(".") as ["settings" | "scene", string];
   return (environment?.[group] as Record<string, string | number | boolean> | undefined)?.[name] ?? null;
-}
-
-function fromBoth(project: EnvironmentChange | undefined, shader: EnvironmentChange | undefined): EnvironmentChange {
-  return { ...project, ...shader, settings: { ...project?.settings, ...shader?.settings }, scene: { ...project?.scene, ...shader?.scene } };
 }

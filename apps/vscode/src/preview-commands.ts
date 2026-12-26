@@ -16,7 +16,7 @@ import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword
 import { fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
 import { materialKey, materialSections } from "./material-choices";
 import { exportPresets, importPresets, pickShader } from "./preset-files";
-import { environmentChange, environmentScope, previewedShader, type Preview, type SavedPreset } from "./preview";
+import { environmentChange, previewedShader, type Preview, type SavedPreset } from "./preview";
 import type { ContextModel } from "./shader-context";
 
 type Choice<T> = QuickPickItem & { value?: T };
@@ -156,8 +156,7 @@ export class PreviewCommands implements Disposable {
     const context = await this.active();
     if (!context) return;
     const projectRoot = context.project.root;
-    const shader = previewedShader(context);
-    const form = await this.client.sendRequest<EnvironmentForm | null>(ENVIRONMENT_REQUEST, { projectRoot, shader } satisfies EnvironmentParams);
+    const form = await this.client.sendRequest<EnvironmentForm | null>(ENVIRONMENT_REQUEST, { projectRoot } satisfies EnvironmentParams);
     if (!form) return;
     const { base, applied }: EnvironmentValue = form[key];
     const values = key === "platform" ? form.platforms : form.qualityLevels.map(({ name }) => name);
@@ -165,12 +164,11 @@ export class PreviewCommands implements Disposable {
       void window.showInformationMessage(l10n.t("The project has no quality levels."));
       return;
     }
-    const target = environmentScope(projectRoot, shader);
-    const where = target === null ? projectName(projectRoot) : fileName(target);
+    const where = projectName(projectRoot);
     const picked = await pick<string>(values.map((value) => ({ label: value, value, description: value === base ? l10n.t("the project's") : "" })),
       key === "platform" ? l10n.t("Platform to preview in {0}", where) : l10n.t("Quality level to preview in {0}", where), (value) => value === applied);
     if (picked === undefined) return;
-    await this.preview.change(environmentChange(projectRoot, shader, form[key], picked));
+    await this.preview.change(environmentChange(projectRoot, form[key], picked));
   }
 
   /** Whose packages a folder outside a Unity project is analyzed with. A setting keeps it, so that others who open the folder get the same. */
@@ -299,15 +297,14 @@ export class PreviewCommands implements Disposable {
     const { projects } = this.preview.state;
     const environmentCount = (change: object | undefined) => Object.values(change ?? {}).reduce<number>((sum, value) => sum + (typeof value === "object" ? Object.keys(value).length : 1), 0);
     const total = projects.reduce((sum, { environment, shaders, defines }) => sum + environmentCount(environment) + environmentCount(defines) +
-      Object.values(shaders).reduce((all, shader) => all + (shader.keywords?.length ?? 0) + environmentCount(shader.environment), 0), 0);
+      Object.values(shaders).reduce((all, shader) => all + (shader.keywords?.length ?? 0), 0), 0);
     if (!total) {
       void window.showInformationMessage(l10n.t("Nothing is previewed."));
       return;
     }
     const context = this.model.active;
     const shader = context && previewedShader(context);
-    const own = context && shader ? this.preview.shader(context.project.root, shader) : null;
-    const ownCount = (own?.keywords?.length ?? 0) + environmentCount(own?.environment);
+    const ownCount = context && shader ? this.preview.shader(context.project.root, shader).keywords?.length ?? 0 : 0;
     const picked = await pick<"shader" | "all">([
       ...(context && shader && ownCount ? [{ label: l10n.t("This shader: {0}", fileName(shader)), value: "shader" as const,
         description: l10n.t("{0} changes", ownCount), detail: projectName(context.project.root) }] : []),

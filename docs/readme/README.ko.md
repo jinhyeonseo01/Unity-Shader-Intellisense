@@ -217,7 +217,6 @@ URP, Core, 내 헤더의 모든 함수·매크로·타입을 제안합니다. �
 |---|---|---|
 | `unityShader.editorPath` | Unity 에디터 설치 폴더 | 자동으로 찾음 |
 | `unityShader.platform` | 셰이더를 읽을 그래픽 API와 빌드 대상 | `auto` |
-| `unityShader.preview.scope` | 환경 미리보기를 셰이더 하나에 적용할지, 프로젝트 전체에 적용할지 | `shader` |
 | `unityShader.completion.autoInclude` | 아직 include하지 않은 이름을 제안하고 include를 넣는다 | `true` |
 | `unityShader.diagnostics.enabled` | 이 확장의 오류와 경고를 표시한다. 셰이더 패널의 스위치로 잠시 숨길 수 있다 | `true` |
 | `unityShader.diagnostics.variants` | 다른 키워드 조합을 검사할 때: `onSave`, `background`, `off` | `onSave` |

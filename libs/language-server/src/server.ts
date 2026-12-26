@@ -867,8 +867,8 @@ connection.onRequest(SKIPPED_BRANCHES_REQUEST, ({ uri, first, last }: SkippedBra
 connection.onRequest(SKIPPED_BRANCH_REQUEST, ({ uri, line }: SkippedBranchParams, token): Promise<SkippedBranch | null> =>
   whereAnalyzed(uri, token, (context, current) => skippedBranchAt(context, line, current), null));
 
-connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: EnvironmentParams): Promise<EnvironmentForm | null> =>
-  (await currentAnalyses()).environmentForm(projectRoot, shader));
+connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot }: EnvironmentParams): Promise<EnvironmentForm | null> =>
+  (await currentAnalyses()).environmentForm(projectRoot));
 
 connection.onRequest(KEYWORD_CATALOG_REQUEST, (): KeywordCatalog => ({ sections: [...KEYWORD_SECTIONS], undeclared: UNDECLARED_KEYWORDS, choices: KEYWORD_CHOICES }));
 

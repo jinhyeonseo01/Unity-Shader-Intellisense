@@ -127,14 +127,6 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.platform.description%"
         },
-        "unityShader.preview.scope": {
-          "type": "string",
-          "enum": ["shader", "project"],
-          "enumDescriptions": ["%unityShader.preview.scope.shader%", "%unityShader.preview.scope.project%"],
-          "default": "shader",
-          "scope": "resource",
-          "markdownDescription": "%unityShader.preview.scope.description%"
-        },
         "unityShader.unifiedRayTracingBackend": {
           "type": "string",
           "enum": ["compute", "hardware"],

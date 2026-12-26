@@ -404,7 +404,7 @@ test("a previewed environment turns on an include of a closed shader, which then
   const extra = open(project, "Assets/Extra.hlsl", "float extra;\n");
   await analyses.projectIndex(project.root);
   assert.equal((await context(extra)).shader, null);
-  preview.apply({ kind: "environment", projectRoot: project.root, shader: null, set: { platform: "vulkan-windows" } });
+  preview.apply({ kind: "environment", projectRoot: project.root, set: { platform: "vulkan-windows" } });
   assert.equal((await context(extra)).shader, shader);
   assert.deepEqual((await analyses.hostChoices(extra))?.choices.map(({ name }) => name), ["ForwardLit"]);
   preview.apply({ kind: "resetAll" });
@@ -485,7 +485,7 @@ test("choices saved under a name are the shader's base, over which a preview sta
   restored.restore(JSON.parse(JSON.stringify(preview.state())));
   assert.deepEqual(restored.state(), preview.state());
   // A project without URP has a platform to choose and no settings.
-  const form = (await analyses.environmentForm(project.root, shader))!;
+  const form = (await analyses.environmentForm(project.root))!;
   assert.deepEqual([form.sections, form.platform.applied], [[], shown.platform.id]);
 });
 
@@ -529,7 +529,7 @@ test("a chosen material gives its keywords, follows its file and is dropped with
   assert.deepEqual(dropped, [{ projectRoot: project.root, shader, name: "Sample", reason: "missing" }]);
 });
 
-test("the previewed environment replaces single values of the project's, for one shader or all of them", async (t) => {
+test("the previewed environment replaces single values of the project's, for every shader", async (t) => {
   const root = path.join(fixtureTree(t, { ...unityProject("Project"), ...FILES }), "Project");
   cpSync(fileURLToPath(new URL("./fixtures/urp-settings", import.meta.url)), root, { recursive: true });
   const urp = [{ name: "com.unity.render-pipelines.universal", version: "17.7.0", source: "builtin", path: null, readOnly: true }];
@@ -537,23 +537,24 @@ test("the previewed environment replaces single values of the project's, for one
   const { preview, analyses, open, context } = server(t, [project]);
   const uri = open(project, shader, MAIN);
   const keywords = async () => new Set((await analyses.documentContext(uri))!.profile.keywords);
-  const set = (target: string | null, value: Extract<PreviewChange, { kind: "environment" }>["set"]) =>
-    preview.apply({ kind: "environment", projectRoot: root, shader: target, set: value });
+  const set = (value: Extract<PreviewChange, { kind: "environment" }>["set"]) => preview.apply({ kind: "environment", projectRoot: root, set: value });
   assert.ok((await keywords()).has("_SCREEN_SPACE_OCCLUSION@forward"));
-  assert.ok(set(null, { settings: { ssao: false }, platform: "vulkan-android" }));
-  assert.ok(set(shader, { platform: "metal-ios" }));
+  assert.ok(set({ settings: { ssao: false }, platform: "vulkan-android" }));
+  assert.ok(set({ platform: "metal-ios" }));
   const applied = await keywords();
   assert.ok(!applied.has("_SCREEN_SPACE_OCCLUSION@forward") && applied.has("@platform:metal-ios"));
+  const other = open(project, "Assets/Other.shader", MAIN.replace("Test/Main", "Test/Other"));
+  assert.ok((await analyses.documentContext(other))!.profile.keywords.includes("@platform:metal-ios"));
   const shown = await context(uri);
   assert.deepEqual(shown.environment, [
-    { key: "platform", base: "d3d12", applied: "metal-ios", scope: "shader" },
-    { key: "settings.ssao", base: true, applied: false, scope: "project" },
+    { key: "platform", base: "d3d12", applied: "metal-ios" },
+    { key: "settings.ssao", base: true, applied: false },
   ]);
   assert.deepEqual([shown.changes, shown.platform], [2, { id: "metal-ios", source: "preview" }]);
-  const form = (await analyses.environmentForm(root, shader))!;
+  const form = (await analyses.environmentForm(root))!;
   const field = (key: string) => form.sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key);
-  assert.deepEqual([form.platform, form.quality.scope], [{ key: "platform", base: "d3d12", applied: "metal-ios", scope: "shader" }, null]);
-  assert.deepEqual(field("settings.ssao"), { key: "settings.ssao", base: true, applied: false, scope: "project", label: "Screen Space Ambient Occlusion", options: null });
+  assert.deepEqual([form.platform, form.quality.previewed], [{ key: "platform", base: "d3d12", applied: "metal-ios", previewed: true }, false]);
+  assert.deepEqual(field("settings.ssao"), { key: "settings.ssao", base: true, applied: false, previewed: true, label: "Screen Space Ambient Occlusion", options: null });
   // A level is summed up by its own values, whatever is previewed.
   assert.deepEqual(form.qualityLevels.find(({ name }) => name === project.rendering.qualityLevels[project.rendering.quality!])?.summary,
     { renderingPath: "Forward+", shadowCascades: 4, softShadows: true, ssao: true });
@@ -563,12 +564,11 @@ test("the previewed environment replaces single values of the project's, for one
   assert.deepEqual(field("settings.cascadeCount")?.options?.[1], [2, "2"]);
   assert.ok(field("scene.fog") && form.qualityLevels.some(({ name }) => name === "Deferred") && form.platforms.includes("metal-ios"));
   // Another level brings its own settings; those previewed stay over them.
-  assert.ok(set(null, { quality: "Deferred" }));
+  assert.ok(set({ quality: "Deferred" }));
   assert.equal((await context(uri)).rendering.quality, "Deferred");
   assert.notEqual((await context(uri)).rendering.pipelineAsset, project.rendering.pipelineAsset);
-  // The shader goes back to what the project previews.
-  assert.ok(preview.apply({ kind: "resetShader", projectRoot: root, shader }));
-  assert.equal((await context(uri)).platform.id, "vulkan-android");
+  assert.ok(preview.apply({ kind: "revert", projectRoot: root, environment: ["platform", "quality"] }));
+  assert.deepEqual((await context(uri)).environment.map(({ key }) => key), ["settings.ssao"]);
   assert.ok(preview.apply({ kind: "resetAll" }));
   assert.deepEqual((await context(uri)).environment, []);
 });
@@ -581,8 +581,8 @@ test("a change or a stored state with values a preview cannot have is refused or
     { kind: "keywords", projectRoot, shader: header, selections: [detail("_DETAIL")], follow: [] },
     { kind: "keywords", projectRoot, shader, selections: [{ options: ["_A"], value: "_B" }], follow: [] },
     { kind: "keywords", projectRoot, shader, selections: [{ options: ["@platform:d3d12"], value: null }], follow: [] },
-    { kind: "environment", projectRoot, shader, set: { platform: "gamecube" } },
-    { kind: "environment", projectRoot, shader: null, set: { settings: { cascadeCount: 9 } as never } },
+    { kind: "environment", projectRoot, set: { platform: "gamecube" } },
+    { kind: "environment", projectRoot, set: { settings: { cascadeCount: 9 } as never } },
     { kind: "material", projectRoot, shader, material: { kind: "project", guid: "x", fileId: "1", name: "M" } },
     { kind: "host", projectRoot, file: header, host: { shader: header, subShader: 0, pass: 0, name: null } },
     { kind: "defines", projectRoot, file: header, set: {} },

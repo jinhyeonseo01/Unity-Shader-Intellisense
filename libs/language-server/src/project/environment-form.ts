@@ -17,14 +17,14 @@ function qualitySummary(profiles: ShaderProfiles, name: string): QualitySummary 
   return { renderingPath: RENDERING_PATHS.get(renderingPath) ?? renderingPath, shadowCascades: mainLightShadows ? cascadeCount : 0, softShadows, ssao };
 }
 
-export async function environmentForm(project: UnityProject, profiles: ShaderProfiles, shader: string | null, revision: number): Promise<EnvironmentForm> {
+export async function environmentForm(project: UnityProject, profiles: ShaderProfiles, revision: number): Promise<EnvironmentForm> {
   const unknown = await unknownSettings(project);
-  const { platform, quality, environment, items } = profiles.environment(shader);
+  const { platform, quality, environment, items } = profiles.environment();
   const valueOf = (key: string, applied: Value | null): EnvironmentValue => {
     const item = items.find((candidate) => candidate.key === key);
     // Another quality level is as the files have it.
     const saved = items.some((candidate) => candidate.key === "quality") ? undefined : profiles.savedValue(key);
-    return { key, base: item ? item.base : applied, applied, scope: item?.scope ?? null, ...(saved === undefined ? {} : { saved }) };
+    return { key, base: item ? item.base : applied, applied, previewed: item !== undefined, ...(saved === undefined ? {} : { saved }) };
   };
   const fieldOf = ({ group, key, label, options }: EnvironmentField): EnvironmentFormField => {
     const applied = (environment?.[group as "settings" | "scene"] as Record<string, Value> | undefined)?.[key] ?? null;

@@ -23,7 +23,7 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "first") {
     await openShader();
     const projectRoot = workspaceFolder().uri.fsPath;
     assert.ok(await changePreview({ kind: "keywords", projectRoot, shader: SHADER_ID, selections: [{ options: ["_DETAIL_A", "_DETAIL_B"], value: "_DETAIL_A" }], follow: [] }));
-    assert.ok(await changePreview({ kind: "environment", projectRoot, shader: SHADER_ID, set: { platform: "vulkan-android" } }));
+    assert.ok(await changePreview({ kind: "environment", projectRoot, set: { platform: "vulkan-android" } }));
     assert.ok(await changePreview({ kind: "material", projectRoot, shader: SHADER_ID, material: ROCK }));
     await waitForSidebar((shown) => rowOf(shown, "_DETAIL_A")?.changed === true && !!fieldOf(shown, "platform")?.change, "both are previewed");
     await vscode.commands.executeCommand("unityShader.openDashboard", "settings");

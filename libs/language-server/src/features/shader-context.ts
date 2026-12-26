@@ -44,7 +44,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     pass = (host && hostPass && host.choices.find((choice) => passKey(choice) === passKey(hostPass))?.label) || null;
   }
   const owner = previewOwner(context);
-  const environment = profiles.environment(owner);
+  const environment = profiles.environment();
   const layers = profiles.layers(owner);
   const declared = current() ? await service.passKeywords(fileId, line + 1, profile, current) : null;
   const keywords = (declared?.groups ?? []).map(groupContext(context, owner, declared?.passName ?? null));

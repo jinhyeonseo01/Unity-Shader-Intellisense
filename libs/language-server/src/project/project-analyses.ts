@@ -423,9 +423,9 @@ export class ProjectAnalyses<T = unknown> {
     return [...keywords, ...UNDECLARED_KEYWORDS];
   }
 
-  async environmentForm(root: string, shader: string | null): Promise<EnvironmentForm | null> {
+  async environmentForm(root: string): Promise<EnvironmentForm | null> {
     const project = this.projectAtRoot(root);
-    return project ? environmentForm(project.project, project.profiles, shader, this.preview.revision) : null;
+    return project ? environmentForm(project.project, project.profiles, this.preview.revision) : null;
   }
 
   // The materials a preview names are files of the project: a new index can

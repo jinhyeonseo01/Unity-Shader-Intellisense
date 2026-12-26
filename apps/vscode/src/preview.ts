@@ -1,7 +1,7 @@
 // What the user previews, on the client's side: it sends each change against
 // the state it is made on, and keeps the server's state in the workspace so
 // that a new window starts from it. The presets the user saved are only here.
-import { EventEmitter, l10n, window, workspace, Uri, type Disposable, type Memento } from "vscode";
+import { EventEmitter, l10n, window, type Disposable, type Memento } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
   SET_PREVIEW_REQUEST, type EnvironmentChange, type EnvironmentValue, type KeywordSelection, type PreviewChange, type PreviewNotification, type PreviewState,
@@ -17,16 +17,9 @@ export type SavedPreset = { id: string; name: string; projectRoot: string; shade
 /** The shader whose material and keywords a change made here is for; null for a file that has neither. */
 export const previewedShader = (context: ShaderContext): string | null => (context.material ? context.shader : null);
 
-/** What `unityShader.preview.scope` makes of a platform, quality or scene value. */
-export function environmentScope(projectRoot: string, shader: string | null): string | null {
-  const scope = workspace.getConfiguration("unityShader", Uri.file(projectRoot)).get("preview.scope");
-  return scope === "project" ? null : shader;
-}
-
 /** What gives an environment field the value. Its own value again is no preview. */
-export const environmentChange = (projectRoot: string, shader: string | null, { key, base, scope }: EnvironmentValue, value: string | number | boolean): PreviewChange =>
-  (value === base ? { kind: "revert", projectRoot, shader: scope === "project" ? null : shader, environment: [key] }
-    : { kind: "environment", projectRoot, shader: environmentScope(projectRoot, shader), set: environmentSet(key, value) });
+export const environmentChange = (projectRoot: string, { key, base }: EnvironmentValue, value: string | number | boolean): PreviewChange =>
+  (value === base ? { kind: "revert", projectRoot, environment: [key] } : { kind: "environment", projectRoot, set: environmentSet(key, value) });
 
 /** One value by its `EnvironmentItem.key`. */
 function environmentSet(key: string, value: string | number | boolean): EnvironmentChange {

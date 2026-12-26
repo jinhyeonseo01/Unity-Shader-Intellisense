@@ -39,14 +39,14 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "folders") {
   test("its version and preview do not reach the project in the same window", async () => {
     const projects = () => vscode.commands.executeCommand<UnityProject[]>("unityShader.projects");
     const [before] = await projects();
-    assert.ok(await changePreview({ kind: "environment", projectRoot: loose().fsPath, shader: null, set: { quality: "Mobile", platform: "vulkan-android" } }));
+    assert.ok(await changePreview({ kind: "environment", projectRoot: loose().fsPath, set: { quality: "Mobile", platform: "vulkan-android" } }));
     await waitForSidebar((shown) => tabOf(shown, "environment").startsWith("Mobile"), "the preset is previewed");
 
     await openShader();
     const shown = await waitForSidebar((now) => fileOf(now) === "Sidebar.shader" && fieldOf(now, "platform") !== undefined, "the project's shader is shown");
     assert.ok(!(await statusItems()).context?.text.includes("Preview"));
     assert.notEqual(fieldOf(shown, "platform")!.value, "vulkan-android");
-    assert.ok(await changePreview({ kind: "environment", projectRoot: workspaceFolder().uri.fsPath, shader: SHADER_ID, set: { platform: "metal-macos" } }));
+    assert.ok(await changePreview({ kind: "environment", projectRoot: workspaceFolder().uri.fsPath, set: { platform: "metal-macos" } }));
 
     // The choice is a setting of the folder.
     await vscode.workspace.getConfiguration("unityShader", loose()).update("standalone.unityVersion", "none", vscode.ConfigurationTarget.WorkspaceFolder);

@@ -36,8 +36,7 @@ export type Panel = {
   catalog: KeywordCatalog | null;
   /** Lists every keyword by its name, with Unity's that the pass does not declare. */
   advanced: boolean;
-  /** `target`: the one shader that takes a change, or null for the whole project. */
-  environment: { form: EnvironmentForm; target: string | null; projectRoot: string } | null;
+  environment: { form: EnvironmentForm; projectRoot: string } | null;
   materials: MaterialSection[];
 };
 
@@ -424,7 +423,7 @@ const optionHtml = (key: string, value: string, name: string, lines: string[], {
   `<label class="option"><input type="radio" name="${key}" data-key="${key}" value="${h(value)}"${attribute("checked", chosen)}${attribute("disabled", !live)}>
 <span>${name}</span>${end}${lines.map((line) => `<small class="line">${line}</small>`).join("")}</label>`;
 
-function environmentHtml({ form, target, projectRoot }: NonNullable<Panel["environment"]>, context: ShaderContext, live: boolean): string {
+function environmentHtml({ form, projectRoot }: NonNullable<Panel["environment"]>, context: ShaderContext, live: boolean): string {
   const { quality, platform, qualityLevels, sections } = form;
   const changed = context.environment.some(({ key }) => key !== "quality" && key !== "platform");
   const level = ({ name, summary }: EnvironmentForm["qualityLevels"][number]) => {
@@ -438,7 +437,7 @@ function environmentHtml({ form, target, projectRoot }: NonNullable<Panel["envir
     return optionHtml("quality", name, `${h(name)}${chosen && changed ? ` <span class="mine">${h(l10n.t("changed"))}</span>` : ""}`, [h(about.join(" · "))],
       { chosen, live, end: name === quality.base ? `<small>${h(l10n.t("the project's"))}</small>` : "" });
   };
-  const row = ({ key, label, options: values, base, applied, scope, saved, unknown }: EnvironmentFormField, title = "") => {
+  const row = ({ key, label, options: values, base, applied, previewed, saved, unknown }: EnvironmentFormField, title = "") => {
     const name = label ?? sceneLabel(key);
     const id = `value-${key}`;
     const control = values ? `<select id="${id}" data-key="${key}"${attribute("disabled", !live)}>${options(values, applied)}</select>` : switchHtml(key, name, applied === true, !live, id);
@@ -448,11 +447,11 @@ function environmentHtml({ form, target, projectRoot }: NonNullable<Panel["envir
       ...(saved === undefined ? [] : [l10n.t("Not saved in Unity, the file has {0}", textOf(saved))]),
       ...(unknown ? [l10n.t("The project's URP has no setting of a name that is known")] : []),
     ].map((text) => `<span class="change">${h(text)}</span>`).join("");
-    const change = scope === null ? "" : `<span class="change"><span>${h(scope === "project" ? l10n.t("Changed in the whole project, originally {0}", baseText) : l10n.t("Originally {0}", baseText))}</span>${
+    const change = !previewed ? "" : `<span class="change"><span>${h(l10n.t("Originally {0}", baseText))}</span>${
       live ? link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) }) : ""}</span>`;
-    return `<div class="row"><label for="${id}"${scope === null ? "" : ' class="mine"'}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${about}${change}</div>`;
+    return `<div class="row"><label for="${id}"${previewed ? ' class="mine"' : ""}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${about}${change}</div>`;
   };
-  const where = target === null ? l10n.t("Changes apply to the whole project {0}.", projectName(projectRoot)) : l10n.t("Changes apply to {0}.", fileName(target));
+  const where = l10n.t("Changes apply to the whole project {0}.", projectName(projectRoot));
   const notes = [
     ...(context.rendering.connected ? [l10n.t("The values are those Unity has now, saved or not.")] : []),
     ...context.project.unmeasured.map(({ product, version, used }) => l10n.t("{0} {1} is not measured yet: the rules of {0} {2} are used.", product, version, used)),

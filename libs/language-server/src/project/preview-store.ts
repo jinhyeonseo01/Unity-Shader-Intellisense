@@ -96,12 +96,11 @@ function fromItems(items: ReadonlyMap<string, unknown>): EnvironmentChange {
 }
 
 /** A shader's preview without the parts that say nothing; undefined when none is left. */
-function tidyShader({ material, follow, keywords, environment }: ShaderPreview): ShaderPreview | undefined {
+function tidyShader({ material, follow, keywords }: ShaderPreview): ShaderPreview | undefined {
   const tidy: ShaderPreview = {
     ...(material && material.kind !== "new" ? { material } : {}),
     ...(follow ? { follow } : {}),
     ...(keywords?.length ? { keywords } : {}),
-    ...(environment && !isEmpty(environment) ? { environment } : {}),
   };
   return isEmpty(tidy) ? undefined : tidy;
 }
@@ -143,7 +142,7 @@ export class PreviewStore {
           const selection = selectionOf(found);
           if (selection) keywords = withSelection(keywords, selection);
         }
-        const preview = tidyShader({ keywords, environment: environmentOf(value.environment), material: materialOf(value.material) ?? undefined,
+        const preview = tidyShader({ keywords, material: materialOf(value.material) ?? undefined,
           ...(value.follow === true ? { follow: true } : {}) });
         if (preview) kept.shaders[shader] = preview;
       }
@@ -208,7 +207,7 @@ export class PreviewStore {
     const next = this.next(change);
     if (!next) return false;
     this.put(change.projectRoot, next);
-    this.commit({ projectRoot: change.projectRoot, file: "file" in change ? change.file : change.shader }, []);
+    this.commit({ projectRoot: change.projectRoot, file: "file" in change ? change.file : "shader" in change ? change.shader : null }, []);
     return true;
   }
 
@@ -240,16 +239,24 @@ export class PreviewStore {
       const values = set.reduce((all, [name, value]) => withEntry(all, name, value ?? undefined), project.defines[change.file] ?? {});
       return { ...project, defines: withEntry(project.defines, change.file, isEmpty(values) ? undefined : values) };
     }
+    if (change.kind === "environment") {
+      const set = environmentItems(change.set);
+      const known = environmentItems(environmentOf(change.set));
+      if (!set.size || set.size !== known.size) return null;
+      return { ...project, environment: fromItems(new Map([...environmentItems(project.environment), ...known])) };
+    }
+    if (change.kind === "revert") {
+      const items = environmentItems(project.environment);
+      for (const key of change.environment) items.delete(key);
+      return { ...project, environment: fromItems(items) };
+    }
     const { shader } = change;
-    if (shader !== null && !isShaderId(shader)) return null;
-    const before: ShaderPreview = shader === null ? { environment: project.environment } : project.shaders[shader] ?? {};
-    const edited = this.edited(before, change);
-    if (!edited) return null;
-    return shader === null ? { ...project, environment: edited.environment }
-      : { ...project, shaders: withEntry(project.shaders, shader, tidyShader(edited)) };
+    if (!isShaderId(shader)) return null;
+    const edited = this.edited(project.shaders[shader] ?? {}, change);
+    return edited && { ...project, shaders: withEntry(project.shaders, shader, tidyShader(edited)) };
   }
 
-  private edited(before: ShaderPreview, change: Exclude<Change, { kind: "host" | "defines" }>): ShaderPreview | null {
+  private edited(before: ShaderPreview, change: Exclude<Change, { kind: "host" | "defines" | "environment" | "revert" }>): ShaderPreview | null {
     switch (change.kind) {
       case "keywords": {
         const selections = change.selections.map(selectionOf);
@@ -262,17 +269,6 @@ export class PreviewStore {
       }
       case "follow":
         return { ...before, follow: change.on === true || undefined };
-      case "environment": {
-        const set = environmentItems(change.set);
-        const known = environmentItems(environmentOf(change.set));
-        if (!set.size || set.size !== known.size) return null;
-        return { ...before, environment: fromItems(new Map([...environmentItems(before.environment), ...known])) };
-      }
-      case "revert": {
-        const items = environmentItems(before.environment);
-        for (const key of change.environment) items.delete(key);
-        return { ...before, environment: fromItems(items) };
-      }
       case "resetShader":
         return { material: before.material, follow: before.follow };
     }

@@ -418,12 +418,11 @@ export type EnvironmentChange = {
   settings?: Partial<RenderingEnvironmentSettings>;
   scene?: Partial<SceneAssumptions>;
 };
-/** `key`: `platform`, `quality`, `settings.<name>` or `scene.<name>`. `scope`: whether the shader or the whole project previews it. */
+/** `key`: `platform`, `quality`, `settings.<name>` or `scene.<name>`. */
 export type EnvironmentItem = {
   key: string;
   base: string | number | boolean | null;
   applied: string | number | boolean | null;
-  scope: "shader" | "project";
 };
 
 /**
@@ -448,7 +447,7 @@ export type ProjectPreview = {
   defines: Record<string, Record<string, string>>;
 };
 /** `follow`: the material selected in Unity goes before `material`. */
-export type ShaderPreview = { material?: MaterialSlot; follow?: true; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
+export type ShaderPreview = { material?: MaterialSlot; follow?: true; keywords?: KeywordSelection[] };
 
 /**
  * Notification from the client: the user moved to the document from the last
@@ -461,20 +460,20 @@ export type EnteredParams = { uri: string; from: DocumentPlace };
 
 export const SET_PREVIEW_REQUEST = "unityShader/setPreview";
 
-/** `shader`: null for the values the whole project previews. */
+/** The environment is the whole project's; materials and keywords are one shader's. */
 export type PreviewChange =
   /** `follow`: keywords whose groups go back to their base. */
   | { kind: "keywords"; projectRoot: string; shader: string; selections: KeywordSelection[]; follow: string[] }
   /** It ends following Unity's selection. */
   | { kind: "material"; projectRoot: string; shader: string; material: MaterialSlot }
   | { kind: "follow"; projectRoot: string; shader: string; on: boolean }
-  | { kind: "environment"; projectRoot: string; shader: string | null; set: EnvironmentChange }
+  | { kind: "environment"; projectRoot: string; set: EnvironmentChange }
   | { kind: "host"; projectRoot: string; file: string; host: HostPass | null }
   /** Null takes the value of the name away. */
   | { kind: "defines"; projectRoot: string; file: string; set: Record<string, string | null> }
   /** Back to the base, by `EnvironmentItem.key`. */
-  | { kind: "revert"; projectRoot: string; shader: string | null; environment: string[] }
-  /** The shader's keywords and its own environment; its material and the project's environment stay. */
+  | { kind: "revert"; projectRoot: string; environment: string[] }
+  /** The shader's keywords; its material stays. */
   | { kind: "resetShader"; projectRoot: string; shader: string }
   /** Every keyword, environment and condition value of the workspace; materials stay. */
   | { kind: "resetAll" };
@@ -506,12 +505,11 @@ export type PreviewNotification = { revision: number; state: PreviewState; dropp
 export type DroppedMaterial = { projectRoot: string; shader: string; name: string; reason: "missing" | "otherShader" };
 
 /**
- * Request: the environment of a shader, or with null of the whole project, as
- * a form shows it: every value it can preview, with the choices. Null for a
- * project the server does not have.
+ * Request: the environment of a project as a form shows it: every value it can
+ * preview, with the choices. Null for a project the server does not have.
  */
 export const ENVIRONMENT_REQUEST = "unityShader/environment";
-export type EnvironmentParams = { projectRoot: string; shader: string | null };
+export type EnvironmentParams = { projectRoot: string };
 export type EnvironmentForm = {
   revision: number;
   platforms: readonly string[];
@@ -527,11 +525,11 @@ export type QualityLevel = { name: string; summary: QualitySummary | null };
 /** `renderingPath`: Unity's label. `shadowCascades`: 0 when the main light casts no shadows. */
 export type QualitySummary = { renderingPath: string; shadowCascades: number; softShadows: boolean; ssao: boolean };
 /**
- * The value without the preview and with it; `scope` is where it is previewed,
- * null where it is not. `saved`: the one in the project's files, where Unity
- * has another that is not saved.
+ * `previewed`: whether the value is a preview, also where it is the project's
+ * own. `saved`: the one in the project's files, where Unity has another that
+ * is not saved.
  */
-export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null; saved?: string | number | boolean };
+export type EnvironmentValue = EnvironmentItem & { previewed: boolean; saved?: string | number | boolean };
 /** Titles and labels are Unity's. Those of the scene assumptions, which Unity has no name for, are null: the client names them by `id` and `key`. */
 export type EnvironmentFormSection = { id: string; title: string | null; fields: EnvironmentFormField[] };
 /** `options`: value and label of each choice; null for a switch. `unknown`: the project's URP does not have the setting or its keywords under the names that are read. */

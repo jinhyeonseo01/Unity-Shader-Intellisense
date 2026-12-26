@@ -29,7 +29,7 @@ function live(t: TestContext, platform = "auto") {
   const unity: { told: UnityEnvironment | null } = { told: null };
   const preview = new PreviewStore(process.platform);
   const profiles = new ShaderProfiles(project, preview, () => "", "win32", { state: () => "connected", environment: () => unity.told, selectedMaterials: () => null, shaderNames: () => null });
-  const field = async (key: string) => (await environmentForm(project, profiles, null, 0)).sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key)!;
+  const field = async (key: string) => (await environmentForm(project, profiles, 0)).sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key)!;
   return { root, project, unity, preview, profiles, field };
 }
 
@@ -81,9 +81,9 @@ test("the editor's level and graphics API go before the files, and a preview and
   const { project, unity, preview, profiles } = live(t);
   unity.told = { graphicsApi: 21, quality: 0, assets: [] };
   profiles.editorChanged();
-  const shown = () => [profiles.environment(null).platform, profiles.environment(null).quality];
+  const shown = () => [profiles.environment().platform, profiles.environment().quality];
   assert.deepEqual(shown(), [{ id: "vulkan-windows", source: "unity" }, "Mobile"]);
-  assert.ok(preview.apply({ kind: "environment", projectRoot: project.root, shader: null, set: { quality: "Deferred", platform: "metal-ios" } }));
+  assert.ok(preview.apply({ kind: "environment", projectRoot: project.root, set: { quality: "Deferred", platform: "metal-ios" } }));
   assert.deepEqual(shown(), [{ id: "metal-ios", source: "preview" }, "Deferred"]);
   // The index keeps to the files.
   assert.equal(project.rendering.quality, 1);
@@ -96,7 +96,7 @@ test("the editor's level and graphics API go before the files, and a preview and
   const chosen = live(t, "metal-macos");
   chosen.unity.told = { graphicsApi: 21, quality: 0, assets: [] };
   chosen.profiles.editorChanged();
-  assert.deepEqual(chosen.profiles.environment(null).platform, { id: "metal-macos", source: "setting" });
+  assert.deepEqual(chosen.profiles.environment().platform, { id: "metal-macos", source: "setting" });
 });
 
 test("versions without measured rules are told with the nearest measured one", (t) => {

@@ -30,7 +30,7 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/keywordCatalog` | Unity의 키워드 이름을 정하는 곳으로 묶은 목록과, 선언하지 않아도 적용되는 이름, Pass가 하나만 쓰는 이름의 묶음(엔진의 `profile/keyword-catalog.ts`). 사이드바의 고급 목록이 쓴다 |
 | `unityShader/setPreview` | 미리보기 하나를 바꾸거나 되돌린다(§3.5). 화면이 본 리비전을 함께 보내고, 그 뒤에 다른 변경이 있었으면 적용하지 않고 `stale`을 준다 |
 | `unityShader/previewChanged` | 초기화 옵션 `preview`를 보낸 클라이언트에 보내는 알림. 미리보기가 바뀔 때마다 전체 상태와 리비전, 빠진 머티리얼을 담는다. 클라이언트가 저장했다가 다음 초기화 때 돌려준다 |
-| `unityShader/environment` | 렌더링 환경 폼에 그릴 값(§4.7): 고를 수 있는 플랫폼, 품질 레벨과 그 요약(렌더링 경로, 그림자, SSAO), 항목마다 기준값·적용값·미리보기 범위. 셰이더를 주지 않으면 프로젝트 전체의 값이다 |
+| `unityShader/environment` | 렌더링 환경 폼에 그릴 값(§4.7): 고를 수 있는 플랫폼, 품질 레벨과 그 요약(렌더링 경로, 그림자, SSAO), 항목마다 기준값·적용값과 미리보기 중인지 |
 | `unityShader/shaderKeywords` | 프로젝트의 셰이더 하나를 바꾸는 키워드 이름들. 선언하지 않아도 적용되는 이름을 포함한다. 없는 셰이더면 `null`이다. 프리셋을 가져올 때 쓴다 |
 | `unityShader/hostChoices` | 헤더를 include하는 Pass 목록과 지금 쓰는 Pass. 목록마다 헤더로 이어지는 첫 include의 줄이 있다. `assumable`은 include하지 않는 Pass도 고를 수 있는지다(§3.5) |
 | `unityShader/shaderPasses` | 프로젝트의 `.shader` 하나에서 프로그램이 있는 Pass 목록. 헤더가 들어 있다고 가정할 Pass를 고를 때 쓴다 |
@@ -67,7 +67,6 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - `unityShader.diagnostics.enabled`: 이 확장의 오류와 경고를 표시할지. 기본값은 `true`다. 확장이 읽는다(§4.4).
   - `unityShader.diagnostics.unresolved`: 선언을 못 찾은 이름(`HLSL_UNRESOLVED`)의 심각도. `error`, `warning`(기본), `information`, `hint`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.4).
   - `unityShader.diagnostics.variants`: 다른 키워드로 검사할 때. `onSave`(기본), `background`, `off`. 범위는 `resource`다. 서버가 읽는다(§4.9).
-  - `unityShader.preview.scope`: 미리보기한 플랫폼·품질 레벨·환경 값을 적용할 범위. `shader`(기본) 또는 `project`다. 범위는 `resource`다. 확장이 읽는다(§4.7).
   - `unityShader.inlayHints.keywords`: `#pragma` 줄 끝의 키워드 값 힌트. 기본값은 `true`다. 확장이 읽는다(§4.8).
   - `unityShader.inlayHints.inactiveBranches`: 건너뛴 갈래를 켜는 키워드 힌트. `project`(기본, Unity가 관리하는 파일은 뺌), `all`, `off`다. 확장이 읽는다(§4.8).
   - `unityShader.inlayHints.endif`(기본 `true`), `unityShader.inlayHints.macroTypes`(기본 `false`): `#endif`가 닫는 조건과 매크로 타입의 실제 타입 힌트. 서버가 읽는다(§4.2).
@@ -539,7 +538,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **키워드 탭**: 값을 주로 정하는 쪽(렌더링 환경, 머티리얼, 오브젝트와 장면)으로 묶는다. 키워드가 하나인 그룹은 스위치, 여럿이면 목록이다. 목록의 값은 공통 앞부분을 뺀 이름이다. "꺼짐"은 `_`가 있는 그룹에만 있다. 바꾼 줄에는 원래 값과 되돌리기가 있다. 이름을 누르면 선언으로 가고, 도움말에 `#pragma`와 값의 출처가 있다. 이 Pass가 선언하지 않는 미리보기 키워드는 따로 모은다.
 - **이 파일의 조건**: 키워드 탭의 맨 위에 파일의 조건이 검사하는 이름(§3.5)을 보인다. 셰이더에 연결되지 않은 헤더에도 있다. 켜고 끄는 이름은 스위치, 비교하는 이름은 "정의 안 함"과 값, "직접 입력"이 있는 목록이다. 정의하는 Pass가 있으면 이름 아래에 링크가 있고, 누르면 그 Pass로 본다. 코드가 정의한 이름은 접힌 목록에 값과 함께 모으고, 누르면 `#define`으로 간다.
 - **고급**: 모든 키워드를 이름으로 보인다. 홀로 선언된 키워드는 자동·켜짐·꺼짐을 고르고, 한 그룹의 키워드는 한 묶음에서 자동·꺼짐·키워드 가운데 하나만 고른다. 묶음은 Pass가 선언한 그룹이다. 선언하지 않은 키워드는 Unity 셰이더가 함께 선언하는 것끼리 묶고(`KEYWORD_CHOICES`, `pnpm check:keywords`가 패키지와 비교), Pass가 그 가운데 일부만 선언했으면 나머지도 같은 묶음에 둔다. 셰이더 고유 키워드 다음에 Unity의 키워드(`unityShader/keywordCatalog`)를 사이트의 고급 설정과 같은 구역으로 보이고, Pass가 선언하지 않은 것은 그렇다고 적는다. 고급 여부는 작업 공간 저장소에 남는다.
-- **렌더링 환경 탭**: 품질 레벨을 머티리얼 탭과 같은 세로 목록에서 고른다. 줄마다 그 레벨의 렌더링 경로, 그림자, SSAO가 있고, 프로젝트가 쓰는 레벨에는 "프로젝트 값", 설정을 바꾸면 고른 레벨에 "수정됨"이 붙는다. 그 아래 플랫폼과 항목은 서버가 준 값이다(`unityShader/environment`, 서버의 `project/environment-form.ts`). 항목 표는 사이트와 같은 `profile/environment-fields.ts`다. 엔진 내부 값과 지금 의미가 없는 항목은 뺀다. 바꾼 값은 `unityShader.preview.scope`가 정한 범위에 적용한다. 원래 값을 고르면 미리보기에서 빠진다.
+- **렌더링 환경 탭**: 품질 레벨을 머티리얼 탭과 같은 세로 목록에서 고른다. 줄마다 그 레벨의 렌더링 경로, 그림자, SSAO가 있고, 프로젝트가 쓰는 레벨에는 "프로젝트 값", 설정을 바꾸면 고른 레벨에 "수정됨"이 붙는다. 그 아래 플랫폼과 항목은 서버가 준 값이다(`unityShader/environment`, 서버의 `project/environment-form.ts`). 항목 표는 사이트와 같은 `profile/environment-fields.ts`다. 엔진 내부 값과 지금 의미가 없는 항목은 뺀다. 렌더링 환경은 프로젝트 전체의 설정이므로 바꾼 값도 프로젝트의 모든 셰이더에 적용한다. 원래 값을 고르면 미리보기에서 빠진다.
 - **머티리얼 탭**: 새 머티리얼, URP 프리셋, 저장한 프리셋, 이 셰이더를 쓰는 프로젝트 머티리얼에서 하나를 고른다. 목록은 명령의 고르기 목록과 같다(`material-choices.ts`).
 - **프로젝트**: 맨 아래에 프로젝트와 폴더마다 버전, 경고, 색인 상태가 있고, 실패한 색인은 이유와 다시 시도를 보여 준다.
 - 웹뷰는 보이는 동안만 그린다. 확장이 HTML을 만들고 페이지는 바뀐 값의 키만 돌려준다. 탭, 찾기, 거르기는 보이는 것만 바꾸므로 페이지가 스스로 하고 다시 그려도 남는다. 스크립트와 스타일은 nonce로 막아 둔 CSP 안에 있다.
