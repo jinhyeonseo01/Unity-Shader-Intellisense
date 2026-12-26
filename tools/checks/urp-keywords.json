@@ -4,70 +4,909 @@
   ],
   "read": "universal 17.7.0, core 17.7.0",
   "places": {
-    "core/Runtime/GPUDriven/GPUResidentDrawer.cs Dispose": "5fac9b81fce8 USE_LEGACY_LIGHTMAPS",
-    "core/Runtime/GPUDriven/GPUResidentDrawer.cs GPUResidentDrawer": "d0badc74f167 USE_LEGACY_LIGHTMAPS",
-    "core/Runtime/PostProcessing/LensFlareCommonSRP.cs ComputeOcclusion": "b63665a55a15 FLARE_COMPUTE_OCCLUSION",
-    "core/Runtime/PostProcessing/LensFlareCommonSRP.cs DoLensFlareDataDrivenCommon": "34499119ad8c FLARE_HAS_OCCLUSION FLARE_OPENGL3_OR_OPENGLCORE",
-    "core/Runtime/PostProcessing/LensFlareCommonSRP.cs ProcessLensFlareSRPElementsSingle": "bc72cf3533ae FLARE_INVERSE_SDF",
-    "core/Runtime/Utilities/Blitter.cs CopyTexture": "8b65b3734728 DISABLE_TEXTURE2D_X_ARRAY",
-    "core/Runtime/Utilities/MaterialQuality.cs SetGlobalShaderKeywords": "e73934f4444f (KeywordNames[i])",
-    "core/Runtime/Utilities/MaterialQuality.cs SetGlobalShaderKeywords (2)": "06be09e5fe88 (KeywordNames[i])",
-    "core/Runtime/XR/XRMirrorView.cs RenderMirrorView": "df4b1811c412 _FOVEATED_RENDERING_NON_UNIFORM_RASTER DISABLE_TEXTURE2D_X_ARRAY",
-    "core/Runtime/XR/XROcclusionMesh.cs RenderOcclusionMesh": "b089f8d429cc XR_OCCLUSION_MESH_COMBINED",
-    "core/Runtime/XR/XRPass.cs StartSinglePass": "96beabe33da9 STEREO_MULTIVIEW_ON STEREO_INSTANCING_ON",
-    "core/Runtime/XR/XRPass.cs StopSinglePass": "7e440080fac5 STEREO_MULTIVIEW_ON STEREO_INSTANCING_ON",
-    "universal/Runtime/2D/Passes/Utility/RendererLighting.cs DisableAllKeywords": "019acabb57d1 (keyword)",
-    "universal/Runtime/2D/Passes/Utility/RendererLighting.cs EnableBlendStyle": "58d611596f35 (keyword)",
-    "universal/Runtime/2D/Rendergraph/DrawLight2DPass.cs Execute": "448897a6a922 _LIGHT_LAYERS",
-    "universal/Runtime/2D/Shadows/ShadowRendering.cs SetShadowProjectionGlobals": "ace79f4c1678 NOT_TRANSFORMABLE",
-    "universal/Runtime/Debug/DebugHandler.cs Setup": "7e65c12ca355 DEBUG_DISPLAY",
-    "universal/Runtime/Debug/DebugHandler.cs SetupShaderProperties": "f471a34e75c0 _DEBUG_ENVIRONMENTREFLECTIONS_OFF DEBUG_DISPLAY",
-    "universal/Runtime/Debug/DebugHandler.cs UpdateShaderGlobalPropertiesForFinalValidationPass": "9b40e2399f07 DEBUG_DISPLAY",
-    "universal/Runtime/Decal/DBuffer/DBufferRenderPass.cs OnCameraCleanup": "5f0663964fd0 _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3 _DECAL_LAYERS",
-    "universal/Runtime/Decal/DBuffer/DBufferRenderPass.cs SetKeywords": "04d65e1e4f5a _DBUFFER_MRT1 _DBUFFER_MRT2 _DBUFFER_MRT3 _DECAL_LAYERS",
-    "universal/Runtime/Decal/ScreenSpace/DecalGBufferRenderPass.cs ExecutePass": "5f8e3c1e85f9 _DECAL_NORMAL_BLEND_LOW _DECAL_NORMAL_BLEND_MEDIUM _DECAL_NORMAL_BLEND_HIGH _DECAL_LAYERS",
-    "universal/Runtime/Decal/ScreenSpace/DecalGBufferRenderPass.cs OnCameraCleanup": "fef196c9ab31 _DECAL_NORMAL_BLEND_LOW _DECAL_NORMAL_BLEND_MEDIUM _DECAL_NORMAL_BLEND_HIGH _DECAL_LAYERS",
-    "universal/Runtime/Decal/ScreenSpace/DecalScreenSpaceRenderPass.cs ExecutePass": "6a1297825c7d _DECAL_NORMAL_BLEND_LOW _DECAL_NORMAL_BLEND_MEDIUM _DECAL_NORMAL_BLEND_HIGH _DECAL_LAYERS",
-    "universal/Runtime/Decal/ScreenSpace/DecalScreenSpaceRenderPass.cs OnCameraCleanup": "fef196c9ab31 _DECAL_NORMAL_BLEND_LOW _DECAL_NORMAL_BLEND_MEDIUM _DECAL_NORMAL_BLEND_HIGH _DECAL_LAYERS",
-    "universal/Runtime/DeferredLights.cs ExecuteDeferredPass": "e4390870e965 _DEFERRED_MIXED_LIGHTING _ADDITIONAL_LIGHT_SHADOWS _LIGHT_COOKIES",
-    "universal/Runtime/DeferredLights.cs OnCameraCleanup": "e3cc12bfff0a _GBUFFER_NORMALS_OCT",
-    "universal/Runtime/DeferredLights.cs RenderStencilDirectionalLights": "24526f871999 _DIRECTIONAL _DEFERRED_FIRST_LIGHT _DEFERRED_MAIN_LIGHT",
-    "universal/Runtime/DeferredLights.cs RenderStencilPointLights": "9bdadb930f38 _POINT",
-    "universal/Runtime/DeferredLights.cs RenderStencilSpotLights": "62661c5a7ae1 _SPOT",
-    "universal/Runtime/DeferredLights.cs SetAdditionalLightsShadowsKeyword": "2b71cffda506 _ADDITIONAL_LIGHT_SHADOWS",
-    "universal/Runtime/DeferredLights.cs SetLightCookiesKeyword": "aec659c91f06 _LIGHT_COOKIES",
-    "universal/Runtime/DeferredLights.cs SetupLights": "e47fb9507657 _GBUFFER_NORMALS_OCT LIGHTMAP_SHADOW_MIXING SHADOWS_SHADOWMASK _MIXED_LIGHTING_SUBTRACTIVE _RENDER_PASS_ENABLED _LIGHT_LAYERS",
-    "universal/Runtime/ForwardLights.cs SetupLights": "930c2a3a0467 _EXPOSURE _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS _CLUSTER_LIGHT_LOOP _FORWARD_PLUS LIGHTMAP_SHADOW_MIXING SHADOWS_SHADOWMASK _MIXED_LIGHTING_SUBTRACTIVE _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION _REFLECTION_PROBE_ATLAS META_QUEST_LIGHTUNROLL PROBE_VOLUMES_L1 PROBE_VOLUMES_L2 EVALUATE_SH_MIXED EVALUATE_SH_VERTEX _LIGHT_FALLOFF_QUADRATIC _LIGHT_LAYERS _LIGHT_COOKIES LIGHTMAP_BICUBIC_SAMPLING REFLECTION_PROBE_ROTATION",
-    "universal/Runtime/LightCookieManager.cs Setup": "60365f62b2db _LIGHT_COOKIES",
-    "universal/Runtime/Passes/AdditionalLightsShadowCasterPass.cs ApplyEmptyShadowmapGlobals": "5576b6e9ab88 _ADDITIONAL_LIGHT_SHADOWS",
-    "universal/Runtime/Passes/AdditionalLightsShadowCasterPass.cs RenderAdditionalShadowmapAtlas": "ba36df3848b4 _CASTING_PUNCTUAL_LIGHT_SHADOW",
-    "universal/Runtime/Passes/AdditionalLightsShadowCasterPass.cs SetShadowGlobalKeywordsAndConstants": "d028e7dc9b52 _ADDITIONAL_LIGHT_SHADOWS",
-    "universal/Runtime/Passes/CopyDepthPass.cs ExecutePass": "3255042e18b1 _DEPTH_MSAA_2 _DEPTH_MSAA_4 _DEPTH_MSAA_8 _OUTPUT_DEPTH",
-    "universal/Runtime/Passes/DepthNormalOnlyPass.cs ExecutePass": "763cdd3ff65e _WRITE_RENDERING_LAYERS _WRITE_SMOOTHNESS",
-    "universal/Runtime/Passes/DrawObjectsPass.cs ExecutePass": "3c0d537c6ac1 _SCREEN_SPACE_IRRADIANCE",
-    "universal/Runtime/Passes/DrawObjectsPass.cs Render": "a6ef200db6ca _SCREEN_SPACE_IRRADIANCE _SCREEN_SPACE_REFLECTION",
-    "universal/Runtime/Passes/DrawObjectsPass.cs Render (2)": "50758b087e6e _WRITE_RENDERING_LAYERS",
-    "universal/Runtime/Passes/DrawSkyboxPass.cs ExecutePass": "d8f353048ebc PRE_EXPOSE_SKY",
-    "universal/Runtime/Passes/FinalBlitPass.cs Render": "044c5a44b343 _LINEAR_TO_SRGB_CONVERSION",
-    "universal/Runtime/Passes/GBufferPass.cs ExecutePass": "181671d070e3 _WRITE_RENDERING_LAYERS _SCREEN_SPACE_IRRADIANCE _SCREEN_SPACE_REFLECTION",
-    "universal/Runtime/Passes/MainLightShadowCasterPass.cs ApplyEmptyShadowmapGlobals": "dda96c8b50ca _MAIN_LIGHT_SHADOWS",
-    "universal/Runtime/Passes/MainLightShadowCasterPass.cs RenderMainLightCascadeShadowmap": "2b8ac49c2dd6 _CASTING_PUNCTUAL_LIGHT_SHADOW",
-    "universal/Runtime/Passes/MainLightShadowCasterPass.cs SetShadowGlobalKeywordsAndConstants": "b7fe7daf86ee _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE",
-    "universal/Runtime/Passes/RenderObjectsPass.cs RecordRenderGraph": "e622a7228ecb _DEPTH_AS_INPUT_ATTACHMENT _DEPTH_AS_INPUT_ATTACHMENT_MSAA",
-    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/AAOPass.cs OnCameraCleanup": "a1ec0bf56e1a _SCREEN_SPACE_OCCLUSION",
-    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/GTAOPass.cs OnCameraCleanup": "a1ec0bf56e1a _SCREEN_SPACE_OCCLUSION",
-    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/GTAOPass.cs RecordFinalBlitPass": "fb7d32a39f32 _SCREEN_SPACE_OCCLUSION",
-    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/SSAOUtils.cs RecordCleanupPass": "bf4627469631 _SCREEN_SPACE_OCCLUSION",
-    "universal/Runtime/Passes/XRDepthMotionPass.cs Render": "7d6ddca6da13 APPLICATION_SPACE_WARP_MOTION_TRANSPARENT",
-    "universal/Runtime/RendererFeatures/Fog/Passes/VolumetricFogGlobalsPass.cs RecordRenderGraph": "e179a81a17de _VOLUMETRIC_FOG _FOG_ANALYTIC _FOG_VOLUMETRIC",
-    "universal/Runtime/RendererFeatures/ScreenSpaceShadows.cs ExecutePass": "6b3f9f208c72 _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN",
-    "universal/Runtime/RendererFeatures/ScreenSpaceShadows.cs ExecutePass (2)": "c59a97595b57 _MAIN_LIGHT_SHADOWS_SCREEN _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE",
-    "universal/Runtime/ScriptableRenderer.cs BeginRenderGraphXRRendering": "57e18afb88e7 _FOVEATED_RENDERING_NON_UNIFORM_RASTER",
-    "universal/Runtime/ScriptableRenderer.cs EndRenderGraphXRRendering": "87bf8234e4d9 _FOVEATED_RENDERING_NON_UNIFORM_RASTER",
-    "universal/Runtime/ScriptableRenderer.cs InitDefaultGlobalKeywords": "7e09472cefc9 _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS _ADDITIONAL_LIGHT_SHADOWS _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH _LINEAR_TO_SRGB_CONVERSION _LIGHT_LAYERS META_QUEST_ORTHO_PROJ SCREEN_COORD_OVERRIDE BILLBOARD_FACE_CAMERA_POS",
-    "universal/Runtime/ShadowUtils.cs SetPerLightSoftShadowKeyword": "4aa85847a936 _SHADOWS_SOFT",
-    "universal/Runtime/ShadowUtils.cs SetSoftShadowQualityShaderKeywords": "d142299cb424 _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH",
-    "universal/Runtime/UniversalRenderPipeline.cs UniversalRenderPipeline": "559923919f10 _FOG_ANALYTIC _FOG_VOLUMETRIC",
-    "universal/Runtime/UniversalRendererRenderGraph.cs InitGlobalKeywords": "04e1cd99f1b4 _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS _CLUSTER_LIGHT_LOOP _FORWARD_PLUS _ADDITIONAL_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION _REFLECTION_PROBE_ATLAS _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH _MIXED_LIGHTING_SUBTRACTIVE LIGHTMAP_SHADOW_MIXING SHADOWS_SHADOWMASK _LINEAR_TO_SRGB_CONVERSION _LIGHT_LAYERS _SCREEN_SPACE_OCCLUSION _VOLUMETRIC_FOG _FOG_ANALYTIC _FOG_VOLUMETRIC META_QUEST_ORTHO_PROJ SCREEN_COORD_OVERRIDE BILLBOARD_FACE_CAMERA_POS"
+    "core/Runtime/GPUDriven/GPUResidentDrawer.cs Dispose": {
+      "hash": "5fac9b81fce8",
+      "conditions": {
+        "USE_LEGACY_LIGHTMAPS": [
+          "false"
+        ]
+      }
+    },
+    "core/Runtime/GPUDriven/GPUResidentDrawer.cs GPUResidentDrawer": {
+      "hash": "d0badc74f167",
+      "conditions": {
+        "USE_LEGACY_LIGHTMAPS": [
+          "true"
+        ]
+      }
+    },
+    "core/Runtime/PostProcessing/LensFlareCommonSRP.cs ComputeOcclusion": {
+      "hash": "b63665a55a15",
+      "conditions": {
+        "FLARE_COMPUTE_OCCLUSION": [
+          "true | foreach (LensFlareCompInfo info in instance.m_Data)"
+        ]
+      }
+    },
+    "core/Runtime/PostProcessing/LensFlareCommonSRP.cs DoLensFlareDataDrivenCommon": {
+      "hash": "34499119ad8c",
+      "conditions": {
+        "FLARE_HAS_OCCLUSION": [
+          "true | foreach (LensFlareCompInfo info in instance.m_Data) | if (comp.useOcclusion && IsOcclusionRTCompatible())",
+          "true | foreach (LensFlareCompInfo info in instance.m_Data) | if (comp.useOcclusion && IsOcclusionRTCompatible()) else if (comp.useOcclusion && !IsOcclusionRTCompatible())",
+          "false | foreach (LensFlareCompInfo info in instance.m_Data) | if (comp.useOcclusion && IsOcclusionRTCompatible()) else if (comp.useOcclusion && !IsOcclusionRTCompatible()) else"
+        ],
+        "FLARE_OPENGL3_OR_OPENGLCORE": [
+          "false | foreach (LensFlareCompInfo info in instance.m_Data) | if (IsOcclusionRTCompatible())",
+          "true | foreach (LensFlareCompInfo info in instance.m_Data) | if (comp.useOcclusion && IsOcclusionRTCompatible()) else if (comp.useOcclusion && !IsOcclusionRTCompatible()) else else"
+        ]
+      }
+    },
+    "core/Runtime/PostProcessing/LensFlareCommonSRP.cs ProcessLensFlareSRPElementsSingle": {
+      "hash": "bc72cf3533ae",
+      "conditions": {
+        "FLARE_INVERSE_SDF": [
+          "true | if (element.flareType == SRPLensFlareType.Circle || element.flareType == SRPLensFlareType.Polygon || element.flareType == SRPLensFlareType.Ring) | if (element.inverseSDF)",
+          "false | if (element.flareType == SRPLensFlareType.Circle || element.flareType == SRPLensFlareType.Polygon || element.flareType == SRPLensFlareType.Ring) | if (element.inverseSDF) else",
+          "false | if (element.flareType == SRPLensFlareType.Circle || element.flareType == SRPLensFlareType.Polygon || element.flareType == SRPLensFlareType.Ring) else"
+        ]
+      }
+    },
+    "core/Runtime/Utilities/Blitter.cs CopyTexture": {
+      "hash": "8b65b3734728",
+      "conditions": {
+        "DISABLE_TEXTURE2D_X_ARRAY": [
+          "true | if (force2DForXR)",
+          "false | if (force2DForXR)"
+        ]
+      }
+    },
+    "core/Runtime/Utilities/MaterialQuality.cs SetGlobalShaderKeywords": {
+      "hash": "e73934f4444f",
+      "conditions": {
+        "(KeywordNames[i])": [
+          "true | if ((level & (MaterialQuality)(1 << i)) != 0)",
+          "false | else"
+        ]
+      }
+    },
+    "core/Runtime/Utilities/MaterialQuality.cs SetGlobalShaderKeywords (2)": {
+      "hash": "06be09e5fe88",
+      "conditions": {
+        "(KeywordNames[i])": [
+          "true | if ((level & (MaterialQuality)(1 << i)) != 0)",
+          "false | else"
+        ]
+      }
+    },
+    "core/Runtime/XR/XRMirrorView.cs RenderMirrorView": {
+      "hash": "df4b1811c412",
+      "conditions": {
+        "_FOVEATED_RENDERING_NON_UNIFORM_RASTER": [
+          "true | if (display.GetMirrorViewBlitDesc(null, out var blitDesc, mirrorBlitMode)) | if (blitDesc.nativeBlitAvailable) else | if (XRSystem.foveatedRenderingCaps.HasFlag(FoveatedRenderingCaps.NonUniformRaster) && blitParam.foveatedRenderingInfo != IntPtr.Zero)",
+          "false | if (XRSystem.foveatedRenderingCaps.HasFlag(FoveatedRenderingCaps.NonUniformRaster))"
+        ],
+        "DISABLE_TEXTURE2D_X_ARRAY": [
+          "true | if (display.GetMirrorViewBlitDesc(null, out var blitDesc, mirrorBlitMode)) | if (blitDesc.nativeBlitAvailable) else | if (blitParam.srcTex.dimension != TextureDimension.Tex2DArray)",
+          "false | if (display.GetMirrorViewBlitDesc(null, out var blitDesc, mirrorBlitMode)) | if (blitDesc.nativeBlitAvailable) else | if (blitParam.srcTex.dimension != TextureDimension.Tex2DArray && TextureXR.useTexArray)"
+        ]
+      }
+    },
+    "core/Runtime/XR/XROcclusionMesh.cs RenderOcclusionMesh": {
+      "hash": "b089f8d429cc",
+      "conditions": {
+        "XR_OCCLUSION_MESH_COMBINED": [
+          "true | if (IsOcclusionMeshSupported()) | if (m_Pass.singlePassEnabled) | if (m_CombinedMesh != null && SystemInfo.supportsMultiview)",
+          "false | if (IsOcclusionMeshSupported()) | if (m_Pass.singlePassEnabled) | if (m_CombinedMesh != null && SystemInfo.supportsMultiview)",
+          "true | if (IsOcclusionMeshSupported()) | if (m_Pass.singlePassEnabled) | if (m_CombinedMesh != null && SystemInfo.supportsMultiview) else if (m_CombinedMesh != null && SystemInfo.supportsRenderTargetArrayIndexFromVertexShader)",
+          "false | if (IsOcclusionMeshSupported()) | if (m_Pass.singlePassEnabled) | if (m_CombinedMesh != null && SystemInfo.supportsMultiview) else if (m_CombinedMesh != null && SystemInfo.supportsRenderTargetArrayIndexFromVertexShader)"
+        ]
+      }
+    },
+    "core/Runtime/XR/XRPass.cs StartSinglePass": {
+      "hash": "96beabe33da9",
+      "conditions": {
+        "STEREO_MULTIVIEW_ON": [
+          "true | if (enabled) | if (singlePassEnabled) | if (viewCount <= TextureXR.slices) | if (SystemInfo.supportsMultiview)"
+        ],
+        "STEREO_INSTANCING_ON": [
+          "true | if (enabled) | if (singlePassEnabled) | if (viewCount <= TextureXR.slices) | if (SystemInfo.supportsMultiview) else"
+        ]
+      }
+    },
+    "core/Runtime/XR/XRPass.cs StopSinglePass": {
+      "hash": "7e440080fac5",
+      "conditions": {
+        "STEREO_MULTIVIEW_ON": [
+          "false | if (enabled) | if (singlePassEnabled) | if (SystemInfo.supportsMultiview)"
+        ],
+        "STEREO_INSTANCING_ON": [
+          "false | if (enabled) | if (singlePassEnabled) | if (SystemInfo.supportsMultiview) else"
+        ]
+      }
+    },
+    "universal/Runtime/2D/Passes/Utility/RendererLighting.cs DisableAllKeywords": {
+      "hash": "019acabb57d1",
+      "conditions": {
+        "(keyword)": [
+          "false | foreach (var keyword in k_UseBlendStyleKeywords)"
+        ]
+      }
+    },
+    "universal/Runtime/2D/Passes/Utility/RendererLighting.cs EnableBlendStyle": {
+      "hash": "58d611596f35",
+      "conditions": {
+        "(keyword)": [
+          "true | if (enabled)",
+          "false | else"
+        ]
+      }
+    },
+    "universal/Runtime/2D/Rendergraph/DrawLight2DPass.cs Execute": {
+      "hash": "448897a6a922",
+      "conditions": {
+        "_LIGHT_LAYERS": [
+          "true | if (passData.useRenderingLayers)",
+          "false | if (passData.useRenderingLayers)"
+        ]
+      }
+    },
+    "universal/Runtime/2D/Shadows/ShadowRendering.cs SetShadowProjectionGlobals": {
+      "hash": "ace79f4c1678",
+      "conditions": {
+        "NOT_TRANSFORMABLE": [
+          "true | if (!shadowCaster.isTransformable)",
+          "false | else"
+        ]
+      }
+    },
+    "universal/Runtime/Debug/DebugHandler.cs Setup": {
+      "hash": "7e65c12ca355",
+      "conditions": {
+        "DEBUG_DISPLAY": [
+          "true | if (passData.isActiveForCamera)",
+          "false | if (passData.isActiveForCamera) else"
+        ]
+      }
+    },
+    "universal/Runtime/Debug/DebugHandler.cs SetupShaderProperties": {
+      "hash": "f471a34e75c0",
+      "conditions": {
+        "_DEBUG_ENVIRONMENTREFLECTIONS_OFF": [
+          "true | if (LightingSettings.lightingDebugMode == DebugLightingMode.ShadowCascades)",
+          "false | if (LightingSettings.lightingDebugMode == DebugLightingMode.ShadowCascades) else"
+        ],
+        "DEBUG_DISPLAY": [
+          "false | switch (RenderingSettings.sceneOverrideMode) | case DebugSceneOverrideMode.ShadedWireframe: | if (passIndex == 0)",
+          "true | switch (RenderingSettings.sceneOverrideMode) | case DebugSceneOverrideMode.ShadedWireframe: | if (passIndex == 0) else if (passIndex == 1)"
+        ]
+      }
+    },
+    "universal/Runtime/Debug/DebugHandler.cs UpdateShaderGlobalPropertiesForFinalValidationPass": {
+      "hash": "9b40e2399f07",
+      "conditions": {
+        "DEBUG_DISPLAY": [
+          "false | if (!isFinal)",
+          "true | if (data.isActiveForCamera)",
+          "false | if (data.isActiveForCamera) else"
+        ]
+      }
+    },
+    "universal/Runtime/Decal/DBuffer/DBufferRenderPass.cs OnCameraCleanup": {
+      "hash": "5f0663964fd0",
+      "conditions": {
+        "_DBUFFER_MRT1": [
+          "false"
+        ],
+        "_DBUFFER_MRT2": [
+          "false"
+        ],
+        "_DBUFFER_MRT3": [
+          "false"
+        ],
+        "_DECAL_LAYERS": [
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/Decal/DBuffer/DBufferRenderPass.cs SetKeywords": {
+      "hash": "04d65e1e4f5a",
+      "conditions": {
+        "_DBUFFER_MRT1": [
+          "passData.settings.surfaceData == DecalSurfaceData.Albedo"
+        ],
+        "_DBUFFER_MRT2": [
+          "passData.settings.surfaceData == DecalSurfaceData.AlbedoNormal"
+        ],
+        "_DBUFFER_MRT3": [
+          "passData.settings.surfaceData == DecalSurfaceData.AlbedoNormalMAOS"
+        ],
+        "_DECAL_LAYERS": [
+          "passData.decalLayers"
+        ]
+      }
+    },
+    "universal/Runtime/Decal/ScreenSpace/DecalGBufferRenderPass.cs ExecutePass": {
+      "hash": "5f8e3c1e85f9",
+      "conditions": {
+        "_DECAL_NORMAL_BLEND_LOW": [
+          "passData.settings.normalBlend == DecalNormalBlend.Low"
+        ],
+        "_DECAL_NORMAL_BLEND_MEDIUM": [
+          "passData.settings.normalBlend == DecalNormalBlend.Medium"
+        ],
+        "_DECAL_NORMAL_BLEND_HIGH": [
+          "passData.settings.normalBlend == DecalNormalBlend.High"
+        ],
+        "_DECAL_LAYERS": [
+          "passData.decalLayers"
+        ]
+      }
+    },
+    "universal/Runtime/Decal/ScreenSpace/DecalGBufferRenderPass.cs OnCameraCleanup": {
+      "hash": "fef196c9ab31",
+      "conditions": {
+        "_DECAL_NORMAL_BLEND_LOW": [
+          "false"
+        ],
+        "_DECAL_NORMAL_BLEND_MEDIUM": [
+          "false"
+        ],
+        "_DECAL_NORMAL_BLEND_HIGH": [
+          "false"
+        ],
+        "_DECAL_LAYERS": [
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/Decal/ScreenSpace/DecalScreenSpaceRenderPass.cs ExecutePass": {
+      "hash": "6a1297825c7d",
+      "conditions": {
+        "_DECAL_NORMAL_BLEND_LOW": [
+          "passData.settings.normalBlend == DecalNormalBlend.Low"
+        ],
+        "_DECAL_NORMAL_BLEND_MEDIUM": [
+          "passData.settings.normalBlend == DecalNormalBlend.Medium"
+        ],
+        "_DECAL_NORMAL_BLEND_HIGH": [
+          "passData.settings.normalBlend == DecalNormalBlend.High"
+        ],
+        "_DECAL_LAYERS": [
+          "passData.decalLayers | if (!passData.isGLDevice)"
+        ]
+      }
+    },
+    "universal/Runtime/Decal/ScreenSpace/DecalScreenSpaceRenderPass.cs OnCameraCleanup": {
+      "hash": "fef196c9ab31",
+      "conditions": {
+        "_DECAL_NORMAL_BLEND_LOW": [
+          "false"
+        ],
+        "_DECAL_NORMAL_BLEND_MEDIUM": [
+          "false"
+        ],
+        "_DECAL_NORMAL_BLEND_HIGH": [
+          "false"
+        ],
+        "_DECAL_LAYERS": [
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs ExecuteDeferredPass": {
+      "hash": "e4390870e965",
+      "conditions": {
+        "_DEFERRED_MIXED_LIGHTING": [
+          "this.UseShadowMask",
+          "false"
+        ],
+        "_ADDITIONAL_LIGHT_SHADOWS": [
+          "shadowData.isKeywordAdditionalLightShadowsEnabled"
+        ],
+        "_LIGHT_COOKIES": [
+          "m_LightCookieManager != null && m_LightCookieManager.IsKeywordLightCookieEnabled"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs OnCameraCleanup": {
+      "hash": "e3cc12bfff0a",
+      "conditions": {
+        "_GBUFFER_NORMALS_OCT": [
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs RenderStencilDirectionalLights": {
+      "hash": "24526f871999",
+      "conditions": {
+        "_DIRECTIONAL": [
+          "true",
+          "false"
+        ],
+        "_DEFERRED_FIRST_LIGHT": [
+          "isFirstLight"
+        ],
+        "_DEFERRED_MAIN_LIGHT": [
+          "isMainLight"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs RenderStencilPointLights": {
+      "hash": "9bdadb930f38",
+      "conditions": {
+        "_POINT": [
+          "true",
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs RenderStencilSpotLights": {
+      "hash": "62661c5a7ae1",
+      "conditions": {
+        "_SPOT": [
+          "true",
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs SetAdditionalLightsShadowsKeyword": {
+      "hash": "2b71cffda506",
+      "conditions": {
+        "_ADDITIONAL_LIGHT_SHADOWS": [
+          "shouldEnable"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs SetLightCookiesKeyword": {
+      "hash": "aec659c91f06",
+      "conditions": {
+        "_LIGHT_COOKIES": [
+          "newState | if (shouldOverride || newState != lastLightCookieState)"
+        ]
+      }
+    },
+    "universal/Runtime/DeferredLights.cs SetupLights": {
+      "hash": "e47fb9507657",
+      "conditions": {
+        "_GBUFFER_NORMALS_OCT": [
+          "this.AccurateGbufferNormals"
+        ],
+        "LIGHTMAP_SHADOW_MIXING": [
+          "isSubtractive || isShadowMaskAlways"
+        ],
+        "SHADOWS_SHADOWMASK": [
+          "isShadowMask"
+        ],
+        "_MIXED_LIGHTING_SUBTRACTIVE": [
+          "isSubtractive"
+        ],
+        "_RENDER_PASS_ENABLED": [
+          "true"
+        ],
+        "_LIGHT_LAYERS": [
+          "UseLightLayers && !CoreUtils.IsSceneLightingDisabled(camera)"
+        ]
+      }
+    },
+    "universal/Runtime/ForwardLights.cs SetupLights": {
+      "hash": "930c2a3a0467",
+      "conditions": {
+        "_EXPOSURE": [
+          "useExposure"
+        ],
+        "_ADDITIONAL_LIGHTS_VERTEX": [
+          "lightCountCheck && additionalLightsPerVertex && !m_UseForwardPlus"
+        ],
+        "_ADDITIONAL_LIGHTS": [
+          "lightCountCheck && !additionalLightsPerVertex && !m_UseForwardPlus"
+        ],
+        "_CLUSTER_LIGHT_LOOP": [
+          "m_UseForwardPlus"
+        ],
+        "_FORWARD_PLUS": [
+          "m_UseForwardPlus"
+        ],
+        "LIGHTMAP_SHADOW_MIXING": [
+          "isSubtractive || isShadowMaskAlways"
+        ],
+        "SHADOWS_SHADOWMASK": [
+          "isShadowMask"
+        ],
+        "_MIXED_LIGHTING_SUBTRACTIVE": [
+          "isSubtractive"
+        ],
+        "_REFLECTION_PROBE_BLENDING": [
+          "lightData.reflectionProbeBlending"
+        ],
+        "_REFLECTION_PROBE_BOX_PROJECTION": [
+          "lightData.reflectionProbeBoxProjection"
+        ],
+        "_REFLECTION_PROBE_ATLAS": [
+          "lightData.reflectionProbeAtlas && m_UseForwardPlus && lightData.reflectionProbeBlending"
+        ],
+        "META_QUEST_LIGHTUNROLL": [
+          "asset.maxAdditionalLightsCount == 1 && asset.additionalLightsRenderingMode != LightRenderingMode.Disabled | if (asset != null)"
+        ],
+        "PROBE_VOLUMES_L1": [
+          "apvIsEnabled && probeVolumeSHBands == ProbeVolumeSHBands.SphericalHarmonicsL1"
+        ],
+        "PROBE_VOLUMES_L2": [
+          "apvIsEnabled && probeVolumeSHBands == ProbeVolumeSHBands.SphericalHarmonicsL2"
+        ],
+        "EVALUATE_SH_MIXED": [
+          "shMode == ShEvalMode.Mixed"
+        ],
+        "EVALUATE_SH_VERTEX": [
+          "shMode == ShEvalMode.PerVertex"
+        ],
+        "_LIGHT_FALLOFF_QUADRATIC": [
+          "UniversalRenderPipeline.IsQuadraticFalloffEnabled()"
+        ],
+        "_LIGHT_LAYERS": [
+          "lightData.supportsLightLayers && !CoreUtils.IsSceneLightingDisabled(cameraData.camera)"
+        ],
+        "_LIGHT_COOKIES": [
+          "false | if (m_LightCookieManager != null) else"
+        ],
+        "LIGHTMAP_BICUBIC_SAMPLING": [
+          "lightmapSamplingSettings.useBicubicLightmapSampling | if (GraphicsSettings.TryGetRenderPipelineSettings<LightmapSamplingSettings>(out var lightmapSamplingSettings))",
+          "false | if (m_LightCookieManager != null) else else"
+        ],
+        "REFLECTION_PROBE_ROTATION": [
+          "reflectionProbeSettings.UseReflectionProbeRotation | if (GraphicsSettings.TryGetRenderPipelineSettings<URPReflectionProbeSettings>(out var reflectionProbeSettings))",
+          "false | if (m_LightCookieManager != null) else else"
+        ]
+      }
+    },
+    "universal/Runtime/LightCookieManager.cs Setup": {
+      "hash": "60365f62b2db",
+      "conditions": {
+        "_LIGHT_COOKIES": [
+          "IsKeywordLightCookieEnabled"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/AdditionalLightsShadowCasterPass.cs ApplyEmptyShadowmapGlobals": {
+      "hash": "5576b6e9ab88",
+      "conditions": {
+        "_ADDITIONAL_LIGHT_SHADOWS": [
+          "true | if (m_SetKeywordForEmptyShadowmap)"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/AdditionalLightsShadowCasterPass.cs RenderAdditionalShadowmapAtlas": {
+      "hash": "ba36df3848b4",
+      "conditions": {
+        "_CASTING_PUNCTUAL_LIGHT_SHADOW": [
+          "true | if (shadowSlicesCount > 0)"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/AdditionalLightsShadowCasterPass.cs SetShadowGlobalKeywordsAndConstants": {
+      "hash": "d028e7dc9b52",
+      "conditions": {
+        "_ADDITIONAL_LIGHT_SHADOWS": [
+          "data.shadowData.isKeywordAdditionalLightShadowsEnabled"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/CopyDepthPass.cs ExecutePass": {
+      "hash": "3255042e18b1",
+      "conditions": {
+        "_DEPTH_MSAA_2": [
+          "false | switch (cameraSamples) | case 8:",
+          "false | switch (cameraSamples) | case 4:",
+          "true | switch (cameraSamples) | case 2:",
+          "false | switch (cameraSamples)"
+        ],
+        "_DEPTH_MSAA_4": [
+          "false | switch (cameraSamples)",
+          "true | switch (cameraSamples)"
+        ],
+        "_DEPTH_MSAA_8": [
+          "true | switch (cameraSamples)",
+          "false | switch (cameraSamples)"
+        ],
+        "_OUTPUT_DEPTH": [
+          "passData.copyToDepth"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/DepthNormalOnlyPass.cs ExecutePass": {
+      "hash": "763cdd3ff65e",
+      "conditions": {
+        "_WRITE_RENDERING_LAYERS": [
+          "true | if (passData.enableRenderingLayers)",
+          "false | if (passData.enableRenderingLayers)"
+        ],
+        "_WRITE_SMOOTHNESS": [
+          "true | if (passData.outputSmoothness)",
+          "false | if (passData.outputSmoothness)"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/DrawObjectsPass.cs ExecutePass": {
+      "hash": "3c0d537c6ac1",
+      "conditions": {
+        "_SCREEN_SPACE_IRRADIANCE": [
+          "useScreenSpaceIrradiance"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/DrawObjectsPass.cs Render": {
+      "hash": "a6ef200db6ca",
+      "conditions": {
+        "_SCREEN_SPACE_IRRADIANCE": [
+          "useScreenSpaceIrradiance"
+        ],
+        "_SCREEN_SPACE_REFLECTION": [
+          "useSSR"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/DrawObjectsPass.cs Render (2)": {
+      "hash": "50758b087e6e",
+      "conditions": {
+        "_WRITE_RENDERING_LAYERS": [
+          "true",
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/DrawSkyboxPass.cs ExecutePass": {
+      "hash": "d8f353048ebc",
+      "conditions": {
+        "PRE_EXPOSE_SKY": [
+          "renderExposure",
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/FinalBlitPass.cs Render": {
+      "hash": "044c5a44b343",
+      "conditions": {
+        "_LINEAR_TO_SRGB_CONVERSION": [
+          "data.requireSrgbConversion"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/GBufferPass.cs ExecutePass": {
+      "hash": "181671d070e3",
+      "conditions": {
+        "_WRITE_RENDERING_LAYERS": [
+          "true | if (usesRenderingLayers)",
+          "false | if (usesRenderingLayers)"
+        ],
+        "_SCREEN_SPACE_IRRADIANCE": [
+          "useScreenSpaceIrradiance"
+        ],
+        "_SCREEN_SPACE_REFLECTION": [
+          "useSSR"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/MainLightShadowCasterPass.cs ApplyEmptyShadowmapGlobals": {
+      "hash": "dda96c8b50ca",
+      "conditions": {
+        "_MAIN_LIGHT_SHADOWS": [
+          "true | if (m_SetKeywordForEmptyShadowmap)"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/MainLightShadowCasterPass.cs RenderMainLightCascadeShadowmap": {
+      "hash": "2b8ac49c2dd6",
+      "conditions": {
+        "_CASTING_PUNCTUAL_LIGHT_SHADOW": [
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/MainLightShadowCasterPass.cs SetShadowGlobalKeywordsAndConstants": {
+      "hash": "b7fe7daf86ee",
+      "conditions": {
+        "_MAIN_LIGHT_SHADOWS": [
+          "shadowData.mainLightShadowCascadesCount == 1"
+        ],
+        "_MAIN_LIGHT_SHADOWS_CASCADE": [
+          "shadowData.mainLightShadowCascadesCount > 1"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/RenderObjectsPass.cs RecordRenderGraph": {
+      "hash": "e622a7228ecb",
+      "conditions": {
+        "_DEPTH_AS_INPUT_ATTACHMENT": [
+          "false | if (data.depthInputAttachment) | switch (data.cameraData.cameraTargetDescriptor.msaaSamples) | case 8: case 4: case 2:",
+          "true | if (data.depthInputAttachment) | switch (data.cameraData.cameraTargetDescriptor.msaaSamples)",
+          "false | if (data.depthInputAttachment) else"
+        ],
+        "_DEPTH_AS_INPUT_ATTACHMENT_MSAA": [
+          "true | if (data.depthInputAttachment) | switch (data.cameraData.cameraTargetDescriptor.msaaSamples)",
+          "false | if (data.depthInputAttachment) | switch (data.cameraData.cameraTargetDescriptor.msaaSamples)",
+          "false | if (data.depthInputAttachment) else"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/AAOPass.cs OnCameraCleanup": {
+      "hash": "a1ec0bf56e1a",
+      "conditions": {
+        "_SCREEN_SPACE_OCCLUSION": [
+          "false | if (!m_CurrentSettings.AfterOpaque)"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/GTAOPass.cs OnCameraCleanup": {
+      "hash": "a1ec0bf56e1a",
+      "conditions": {
+        "_SCREEN_SPACE_OCCLUSION": [
+          "false | if (!m_CurrentSettings.AfterOpaque)"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/GTAOPass.cs RecordFinalBlitPass": {
+      "hash": "fb7d32a39f32",
+      "conditions": {
+        "_SCREEN_SPACE_OCCLUSION": [
+          "true"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/ScreenSpaceAmbientOcclusion/SSAOUtils.cs RecordCleanupPass": {
+      "hash": "bf4627469631",
+      "conditions": {
+        "_SCREEN_SPACE_OCCLUSION": [
+          "true"
+        ]
+      }
+    },
+    "universal/Runtime/Passes/XRDepthMotionPass.cs Render": {
+      "hash": "7d6ddca6da13",
+      "conditions": {
+        "APPLICATION_SPACE_WARP_MOTION_TRANSPARENT": [
+          "true",
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/RendererFeatures/Fog/Passes/VolumetricFogGlobalsPass.cs RecordRenderGraph": {
+      "hash": "e179a81a17de",
+      "conditions": {
+        "_VOLUMETRIC_FOG": [
+          "data.analyticFogKeyword || data.volumetricFogKeyword"
+        ],
+        "_FOG_ANALYTIC": [
+          "!data.volumetricFogKeyword"
+        ],
+        "_FOG_VOLUMETRIC": [
+          "data.volumetricFogKeyword"
+        ]
+      }
+    },
+    "universal/Runtime/RendererFeatures/ScreenSpaceShadows.cs ExecutePass": {
+      "hash": "6b3f9f208c72",
+      "conditions": {
+        "_MAIN_LIGHT_SHADOWS": [
+          "false"
+        ],
+        "_MAIN_LIGHT_SHADOWS_CASCADE": [
+          "false"
+        ],
+        "_MAIN_LIGHT_SHADOWS_SCREEN": [
+          "true"
+        ]
+      }
+    },
+    "universal/Runtime/RendererFeatures/ScreenSpaceShadows.cs ExecutePass (2)": {
+      "hash": "c59a97595b57",
+      "conditions": {
+        "_MAIN_LIGHT_SHADOWS_SCREEN": [
+          "false"
+        ],
+        "_MAIN_LIGHT_SHADOWS": [
+          "receiveShadowsNoCascade"
+        ],
+        "_MAIN_LIGHT_SHADOWS_CASCADE": [
+          "receiveShadowsCascades"
+        ]
+      }
+    },
+    "universal/Runtime/ScriptableRenderer.cs BeginRenderGraphXRRendering": {
+      "hash": "57e18afb88e7",
+      "conditions": {
+        "_FOVEATED_RENDERING_NON_UNIFORM_RASTER": [
+          "true | if (data.cameraData.xr.enabled) | if (data.cameraData.xr.supportsFoveatedRendering) | if ((XRSystem.foveatedRenderingCaps & FoveatedRenderingCaps.NonUniformRaster) != 0)"
+        ]
+      }
+    },
+    "universal/Runtime/ScriptableRenderer.cs EndRenderGraphXRRendering": {
+      "hash": "87bf8234e4d9",
+      "conditions": {
+        "_FOVEATED_RENDERING_NON_UNIFORM_RASTER": [
+          "false | if (XRSystem.foveatedRenderingCaps != FoveatedRenderingCaps.None) | if ((XRSystem.foveatedRenderingCaps & FoveatedRenderingCaps.NonUniformRaster) != 0)"
+        ]
+      }
+    },
+    "universal/Runtime/ScriptableRenderer.cs InitDefaultGlobalKeywords": {
+      "hash": "7e09472cefc9",
+      "conditions": {
+        "_MAIN_LIGHT_SHADOWS": [
+          "false"
+        ],
+        "_MAIN_LIGHT_SHADOWS_CASCADE": [
+          "false"
+        ],
+        "_ADDITIONAL_LIGHTS_VERTEX": [
+          "false"
+        ],
+        "_ADDITIONAL_LIGHTS": [
+          "false"
+        ],
+        "_ADDITIONAL_LIGHT_SHADOWS": [
+          "false"
+        ],
+        "_SHADOWS_SOFT": [
+          "false"
+        ],
+        "_SHADOWS_SOFT_LOW": [
+          "false"
+        ],
+        "_SHADOWS_SOFT_MEDIUM": [
+          "false"
+        ],
+        "_SHADOWS_SOFT_HIGH": [
+          "false"
+        ],
+        "_LINEAR_TO_SRGB_CONVERSION": [
+          "false"
+        ],
+        "_LIGHT_LAYERS": [
+          "false"
+        ],
+        "META_QUEST_ORTHO_PROJ": [
+          "camera.orthographic"
+        ],
+        "SCREEN_COORD_OVERRIDE": [
+          "cameraData.useScreenCoordOverride"
+        ],
+        "BILLBOARD_FACE_CAMERA_POS": [
+          "QualitySettings.billboardsFaceCameraPosition"
+        ]
+      }
+    },
+    "universal/Runtime/ShadowUtils.cs SetPerLightSoftShadowKeyword": {
+      "hash": "4aa85847a936",
+      "conditions": {
+        "_SHADOWS_SOFT": [
+          "hasSoftShadows | if (SupportsPerLightSoftShadowQuality())"
+        ]
+      }
+    },
+    "universal/Runtime/ShadowUtils.cs SetSoftShadowQualityShaderKeywords": {
+      "hash": "d142299cb424",
+      "conditions": {
+        "_SHADOWS_SOFT": [
+          "enabled",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.High)"
+        ],
+        "_SHADOWS_SOFT_LOW": [
+          "false | if (SupportsPerLightSoftShadowQuality())",
+          "true | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.High)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.High) else"
+        ],
+        "_SHADOWS_SOFT_MEDIUM": [
+          "false | if (SupportsPerLightSoftShadowQuality())",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low)",
+          "true | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.High)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.High) else"
+        ],
+        "_SHADOWS_SOFT_HIGH": [
+          "false | if (SupportsPerLightSoftShadowQuality())",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium)",
+          "true | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.High)",
+          "false | if (SupportsPerLightSoftShadowQuality()) else | if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Low) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.Medium) else if (enabled && UniversalRenderPipeline.asset?.softShadowQuality == SoftShadowQuality.High) else"
+        ]
+      }
+    },
+    "universal/Runtime/UniversalRenderPipeline.cs UniversalRenderPipeline": {
+      "hash": "559923919f10",
+      "conditions": {
+        "_FOG_ANALYTIC": [
+          "true"
+        ],
+        "_FOG_VOLUMETRIC": [
+          "false"
+        ]
+      }
+    },
+    "universal/Runtime/UniversalRendererRenderGraph.cs InitGlobalKeywords": {
+      "hash": "04e1cd99f1b4",
+      "conditions": {
+        "_MAIN_LIGHT_SHADOWS": [
+          "false"
+        ],
+        "_MAIN_LIGHT_SHADOWS_CASCADE": [
+          "false"
+        ],
+        "_ADDITIONAL_LIGHTS_VERTEX": [
+          "false"
+        ],
+        "_ADDITIONAL_LIGHTS": [
+          "false"
+        ],
+        "_CLUSTER_LIGHT_LOOP": [
+          "false"
+        ],
+        "_FORWARD_PLUS": [
+          "false"
+        ],
+        "_ADDITIONAL_LIGHT_SHADOWS": [
+          "false"
+        ],
+        "_REFLECTION_PROBE_BLENDING": [
+          "false"
+        ],
+        "_REFLECTION_PROBE_BOX_PROJECTION": [
+          "false"
+        ],
+        "_REFLECTION_PROBE_ATLAS": [
+          "false"
+        ],
+        "_SHADOWS_SOFT": [
+          "false"
+        ],
+        "_SHADOWS_SOFT_LOW": [
+          "false"
+        ],
+        "_SHADOWS_SOFT_MEDIUM": [
+          "false"
+        ],
+        "_SHADOWS_SOFT_HIGH": [
+          "false"
+        ],
+        "_MIXED_LIGHTING_SUBTRACTIVE": [
+          "false"
+        ],
+        "LIGHTMAP_SHADOW_MIXING": [
+          "false"
+        ],
+        "SHADOWS_SHADOWMASK": [
+          "false"
+        ],
+        "_LINEAR_TO_SRGB_CONVERSION": [
+          "false"
+        ],
+        "_LIGHT_LAYERS": [
+          "false"
+        ],
+        "_SCREEN_SPACE_OCCLUSION": [
+          "false"
+        ],
+        "_VOLUMETRIC_FOG": [
+          "false"
+        ],
+        "_FOG_ANALYTIC": [
+          "true"
+        ],
+        "_FOG_VOLUMETRIC": [
+          "false"
+        ],
+        "META_QUEST_ORTHO_PROJ": [
+          "camera.orthographic"
+        ],
+        "SCREEN_COORD_OVERRIDE": [
+          "cameraData.useScreenCoordOverride"
+        ],
+        "BILLBOARD_FACE_CAMERA_POS": [
+          "QualitySettings.billboardsFaceCameraPosition"
+        ]
+      }
+    }
   }
 }

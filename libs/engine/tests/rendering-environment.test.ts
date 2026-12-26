@@ -14,11 +14,12 @@ import {
 } from "../src/profile/rendering-environment";
 import { RENDERING_ENVIRONMENT_KEYWORDS, resolveDecalTechnique } from "../src/profile/environment-rules";
 import { NEWEST_URP, nearestMeasured, resolveRenderingKeywords, URP_VERSIONS } from "../src/profile/urp-versions";
-import { ENVIRONMENT_FIELDS, ENVIRONMENT_SECTIONS, environmentBrief, fieldValues, withSetting } from "../src/profile/environment-fields";
+import { ENVIRONMENT_SECTIONS, environmentBrief } from "../src/profile/environment-fields";
 import { keywordReasons } from "../src/profile/environment-reasons";
 import { briefText, reasonsText } from "../src/profile/environment-text";
 import { passKindKeywordTokens, splitProfileKeywords } from "../src/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
+import { ruleKeywords } from "../../../tools/_lib/rule-keywords";
 
 const enabled = (environment: RenderingEnvironment, platform: string, pass: RenderingPassKind = "forward") => resolveRenderingKeywords(environment, platform, pass, NEWEST_URP);
 const keywords = (settings: RenderingEnvironmentSettings, platform: string, pass: "forward" | "gbuffer" | "depth-normals" = "forward") =>
@@ -99,18 +100,7 @@ test("XR mobile uses soft shadow tiers; WebGL drops APV", () => {
 });
 
 test("the keywords the rules turn on are the ones listed as the environment's", () => {
-  // Every pair of values, since one setting often counts only with another.
-  const changes = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")).flatMap((field) => fieldValues(field).map((value) => [field.key, value] as const));
-  const found = new Set<string>();
-  for (const first of changes) {
-    for (const second of changes) {
-      const environment = [first, second].reduce<RenderingEnvironment>((values, [key, value]) => withSetting(values, key, value),
-        { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS });
-      for (const pass of ["forward", "gbuffer", "depth-normals"] as const) {
-        for (const name of enabled(environment, "d3d12", pass)) found.add(name);
-      }
-    }
-  }
+  const found = new Set(URP_VERSIONS.flatMap((urp) => [...ruleKeywords(urp)]));
   assert.deepEqual([...found].sort(), [...RENDERING_ENVIRONMENT_KEYWORDS].sort());
 });
 

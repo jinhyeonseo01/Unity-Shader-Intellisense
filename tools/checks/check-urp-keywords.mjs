@@ -3,6 +3,9 @@
 // Fails on a keyword that has no rule and is not in LEFT_OUT, on a rule whose
 // keyword is no longer switched, and on code that switches keywords and is not
 // what it was when the rules were last read against it (urp-keywords.json).
+// Of that code it tells first where the condition of a keyword is another one,
+// then where only the function around it changed: a value the condition uses
+// can be worked out otherwise there.
 //
 //   node tools/checks/check-urp-keywords.mjs [--packages <folder>] [--update]
 //
@@ -14,7 +17,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { RENDERING_ENVIRONMENT_KEYWORDS } from "../../libs/engine/src/profile/environment-rules.ts";
+import { urpVersionOf } from "../../libs/engine/src/profile/urp-versions.ts";
+import { ruleKeywords } from "../_lib/rule-keywords.ts";
 import { resolveRepoRootFromTool } from "../_lib/tool-paths.mjs";
 
 const REPO_ROOT = resolveRepoRootFromTool(import.meta.url);
@@ -58,7 +62,7 @@ function packageIn(folder, name) {
 const withoutComments = (text) => text.replace(/@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,
   (found) => (found.startsWith("/") ? found.replace(/[^\n]/g, " ") : found));
 
-/** The member of a type that has the place: its header without its body's braces, and its text. */
+/** The member of a type that has the place: its name, its text and where that starts. */
 function memberAt(text, at) {
   const open = [];
   let from = 0;
@@ -68,7 +72,7 @@ function memberAt(text, at) {
     if (/^[{};]$/.test(sign)) from = index + 1;
   }
   const member = open.find(({ header }) => !/\b(?:namespace|class|struct|interface|record)\b/.test(header));
-  if (!member) return { name: "", text: text.slice(text.lastIndexOf("\n", at) + 1, text.indexOf("\n", at)) };
+  if (!member) return { name: "", text: text.slice(text.lastIndexOf("\n", at) + 1, text.indexOf("\n", at)), start: text.lastIndexOf("\n", at) + 1 };
   let depth = 0;
   let end = text.length;
   for (const { 0: sign, index } of text.slice(member.brace).matchAll(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[{}]/g)) {
@@ -78,7 +82,38 @@ function memberAt(text, at) {
       break;
     }
   }
-  return { name: /(\w+)\s*(?:<[^()]*>)?\s*\(/.exec(member.header)?.[1] ?? member.header.split(" ").at(-1), text: text.slice(member.start, end) };
+  return { name: /(\w+)\s*(?:<[^()]*>)?\s*\(/.exec(member.header)?.[1] ?? member.header.split(" ").at(-1), text: text.slice(member.start, end), start: member.start };
+}
+
+const oneLine = (text) => text.replace(/^\s*#.*$/gm, "").replace(/\s+/g, " ").trim();
+
+/** The text up to the parenthesis that closes the one it is in. */
+function toClosing(text) {
+  let depth = 0;
+  for (const { 0: sign, index } of text.matchAll(/"(?:\\.|[^"\\\n])*"|[()]/g)) {
+    if (sign === "(") depth++;
+    else if (sign === ")" && depth-- === 0) return text.slice(0, index);
+  }
+  return text;
+}
+
+/** What the statements around a place in a member test, from the outside in. An `else` also has what was tested before it. */
+function testsAt(member, at) {
+  const open = [];
+  let from = 0;
+  // Of the block that closed last at each depth, for the `else` behind it.
+  const closed = [];
+  const header = (text, depth) => {
+    const statement = oneLine(text);
+    return /^else\b/.test(statement) && closed[depth] ? `${closed[depth]} ${statement}` : statement;
+  };
+  for (const { 0: sign, index } of member.slice(0, at).matchAll(/"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\([^(){};]*\)|[{};]/g)) {
+    if (!/^[{};]$/.test(sign)) continue;
+    if (sign === "{") open.push(header(member.slice(from, index), open.length));
+    else if (sign === "}") closed[open.length - 1] = open.pop();
+    from = index + 1;
+  }
+  return [...open.slice(1), header(member.slice(from, at).replace(/(?:\w+\.)+$/, ""), open.length)].filter((text) => /^(?:if|else|switch|case|for|foreach|while)\b/.test(text));
 }
 
 const packages = PACKAGES.map((name) => packageIn(options.packages, name));
@@ -120,6 +155,15 @@ const CALLS = [
   /\bCoreUtils\.SetKeyword\(\w*cmd\w*,\s*([^,()]+)/gi,
   /\b(?:cmd\w*)\.SetKeyword\((ShaderGlobalKeywords\.\w+)/gi,
 ];
+
+/** What a call sets the keyword to: the argument behind it, or what the name of the call says. */
+function valueOf(call, argument) {
+  const name = /(Enable|Disable|Set)(?:Shader)?Keyword\(/.exec(call);
+  if (name[1] !== "Set") return String(name[1] === "Enable");
+  const given = toClosing(call.slice(name.index + name[0].length));
+  return oneLine(given.slice(given.indexOf(argument) + argument.length).replace(/^\s*,/, ""));
+}
+
 const places = {};
 const switched = new Set();
 for (const { file, text } of sources) {
@@ -130,36 +174,57 @@ for (const { file, text } of sources) {
     const keyword = keywordOf(argument, text);
     if (keyword) switched.add(keyword);
     const member = memberAt(text, index);
+    const tests = testsAt(member.text, index - member.start);
+    const condition = `${valueOf(text.slice(index), argument)}${tests.length ? ` | ${tests.join(" | ")}` : ""}`;
     let place = `${file} ${member.name}`.trim();
     const hash = createHash("sha1").update(member.text.replace(/\s+/g, " ")).digest("hex").slice(0, 12);
     for (let next = 2; places[place] && places[place].hash !== hash; next++) place = `${file} ${member.name} (${next})`;
-    const known = (places[place] ??= { hash, keywords: [] }).keywords;
-    const name = keyword ?? `(${argument})`;
-    if (!known.includes(name)) known.push(name);
+    const { conditions } = (places[place] ??= { hash, conditions: {} });
+    const known = (conditions[keyword ?? `(${argument})`] ??= []);
+    if (!known.includes(condition)) known.push(condition);
   }
 }
 
 const leftOut = new Set(Object.values(LEFT_OUT).flat());
+/** By the rules of the version in the folder, or of the nearest one that has rules. */
+const rules = ruleKeywords(urpVersionOf(packages[0].version));
 const problems = [
-  ...[...switched].filter((name) => !RENDERING_ENVIRONMENT_KEYWORDS.has(name) && !leftOut.has(name)).sort().map((name) =>
-    `${name}: no rule, and not in LEFT_OUT. ${Object.entries(places).filter(([, { keywords }]) => keywords.includes(name)).map(([place]) => place).join(", ")}`),
-  ...[...RENDERING_ENVIRONMENT_KEYWORDS].filter((name) => !switched.has(name) && !BY_THE_ENGINE.includes(name)).map((name) => `${name}: has a rule, but URP no longer switches it`),
+  ...[...switched].filter((name) => !rules.has(name) && !leftOut.has(name)).sort().map((name) =>
+    `${name}: no rule, and not in LEFT_OUT. ${Object.entries(places).filter(([, { conditions }]) => name in conditions).map(([place]) => place).join(", ")}`),
+  ...[...rules].filter((name) => !switched.has(name) && !BY_THE_ENGINE.includes(name)).map((name) => `${name}: has a rule, but URP no longer switches it`),
   ...[...leftOut].filter((name) => !switched.has(name)).map((name) => `${name}: in LEFT_OUT, but URP does not switch it`),
-  ...[...leftOut].filter((name) => RENDERING_ENVIRONMENT_KEYWORDS.has(name)).map((name) => `${name}: in LEFT_OUT, but has a rule`),
+  ...[...leftOut].filter((name) => rules.has(name)).map((name) => `${name}: in LEFT_OUT, but has a rule`),
 ];
 
 const record = fs.existsSync(RECORD) ? JSON.parse(fs.readFileSync(RECORD, "utf8")) : { versions: [], places: {} };
-const read = Object.fromEntries(Object.entries(places).sort(([a], [b]) => (a < b ? -1 : 1)).map(([place, { hash, keywords }]) => [place, [hash, ...keywords].join(" ")]));
-const changed = [...new Set([...Object.keys(record.places), ...Object.keys(read)])].sort().flatMap((place) => {
-  const [before, now] = [record.places[place], read[place]];
-  return before === now ? [] : [`${!before ? "new" : !now ? "gone" : "changed"}: ${place}: ${(now ?? before).split(" ").slice(1).join(" ")}`];
+const read = Object.fromEntries(Object.entries(places).sort(([a], [b]) => (a < b ? -1 : 1)));
+const changed = [...new Set([...Object.keys(record.places), ...Object.keys(read)])].sort().filter((place) => record.places[place]?.hash !== read[place]?.hash);
+
+/** The conditions of a keyword in the changed places. Code that only moved to another place has the same ones. */
+const conditionsIn = (from, name) => changed.flatMap((place) => (from[place]?.conditions[name] ?? []).map((condition) => ({ place, condition })));
+const withoutThose = (these, those) => these.filter(({ condition }) => !those.some((other) => other.condition === condition));
+const otherwise = [...new Set(changed.flatMap((place) => [record.places, read].flatMap((from) => Object.keys(from[place]?.conditions ?? {}))))].sort().flatMap((name) => {
+  const [before, now] = [conditionsIn(record.places, name), conditionsIn(read, name)];
+  const [gone, added] = [withoutThose(before, now), withoutThose(now, before)];
+  return gone.length || added.length ? [{ name, gone, added }] : [];
 });
+const told = new Set(otherwise.flatMap(({ gone, added }) => [...gone, ...added].map(({ place }) => place)));
 
 const versions = packages.map(({ name, version }) => `${name} ${version}`).join(", ");
 console.log(`${versions}: ${switched.size} keywords switched in ${Object.keys(places).length} places`);
 if (problems.length) console.error(`\nKeywords to sort out:\n${problems.map((text) => `  ${text}`).join("\n")}`);
 if (changed.length && !options.update) {
-  console.error(`\nNot as they were read last. Compare them with the rules, then run with --update:\n${changed.map((text) => `  ${text}`).join("\n")}`);
+  const lines = (sign, found) => found.map(({ place, condition }) => `    ${sign} ${condition}    (${place})`);
+  console.error("\nNot as they were read last. Compare them with the rules, then run with --update.");
+  if (otherwise.length) {
+    console.error(`\nOther conditions, to be read first (- before, + now; the value, then what is tested around it):\n${
+      otherwise.flatMap(({ name, gone, added }) => [`  ${name}`, ...lines("-", gone), ...lines("+", added)]).join("\n")}`);
+  }
+  const around = changed.filter((place) => !told.has(place));
+  if (around.length) {
+    console.error(`\nThe same conditions in code that changed around them:\n${around.map((place) =>
+      `  ${!record.places[place] ? "new" : !read[place] ? "gone" : "changed"}: ${place}: ${Object.keys((read[place] ?? record.places[place]).conditions).join(" ")}`).join("\n")}`);
+  }
 }
 if (options.update && !problems.length) {
   const minor = packages[0].version.split(".").slice(0, 2).join(".");
