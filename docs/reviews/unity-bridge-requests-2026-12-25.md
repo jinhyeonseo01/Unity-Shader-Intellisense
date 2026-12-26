@@ -1,6 +1,6 @@
 # Unity 브리지에 보낸 요청의 응답 시간 (2026-12-25)
 
-VS Code가 `Library/ShaderIntelliSense/requests/`에 쓴 파일에 Unity가 답할 때까지를 쟀다([16 §5](../../apps/vscode/docs/16-UNITY-BRIDGE-NEXT.md#5-응답-시간-재기8a)). Windows 11, Unity 6000.7.1f1, URP 17.7.0의 거의 빈 임시 프로젝트, 창이 있는 에디터다. Unity는 0.1초마다 폴더를 보고, 요청을 읽어 바로 결과를 쓴다.
+VS Code가 `Library/ShaderIntelliSense/requests/`에 쓴 파일에 Unity가 답할 때까지를 쟀다. 이 결과로 요청 통로([VSCODE_EXTENSION.md §6.7](../architecture/VSCODE_EXTENSION.md#67-unity에-시키기))를 만들었다. Windows 11, Unity 6000.7.1f1, URP 17.7.0의 거의 빈 임시 프로젝트, 창이 있는 에디터다. Unity는 0.1초마다 폴더를 보고, 요청을 읽어 바로 결과를 쓴다.
 
 ## 응답 시간
 

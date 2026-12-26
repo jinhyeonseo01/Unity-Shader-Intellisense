@@ -24,7 +24,7 @@ Cloudflare Pages의 git 연동이 `production` push마다 **사이트만** 빌�
 
 ```bash
 git checkout main
-pnpm verify                 # 전체 검증(약 3분)
+pnpm verify                 # 전체 검증(약 6분)
 pnpm release:index          # 색인 입력이 바뀌었을 때만 무언가 바뀐다
 # package.json의 version을 새 버전으로(§7.1)
 git add release/index-v6 package.json && git commit   # "Release vX.Y.Z"

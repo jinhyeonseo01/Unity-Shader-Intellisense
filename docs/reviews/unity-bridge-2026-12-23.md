@@ -1,6 +1,6 @@
 # Unity 브리지가 읽을 수 있는 값 (2026-12-23)
 
-Unity 6000.7.1f1과 URP 17.7.0의 임시 프로젝트에서 쟀다. 언어 서버의 시험 fixture `urp-settings`를 복사한 프로젝트이고, 창 없이(`-batchmode`) 그래픽 장치를 켜고 돌렸다. 결과로 정한 형식은 [세부 계획 §6](../../apps/vscode/docs/15-STAGE-5-UNITY-BRIDGE.md#6-파일-형식)에 있다.
+Unity 6000.7.1f1과 URP 17.7.0의 임시 프로젝트에서 쟀다. 언어 서버의 시험 fixture `urp-settings`를 복사한 프로젝트이고, 창 없이(`-batchmode`) 그래픽 장치를 켜고 돌렸다. 결과로 정한 형식은 [VSCODE_EXTENSION.md §6](../architecture/VSCODE_EXTENSION.md#6-unity-패키지)에 있다.
 
 ## 전역 키워드
 

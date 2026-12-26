@@ -4,7 +4,7 @@ Instructions for AI coding assistants (and the people using them) working on thi
 
 ## What this project is
 
-Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine. The Unity Shader Web IDE (https://uslearn.clerindev.com) shows Unity's URP, Core and Built-in shader sources in a browser IDE: go to definition, hover, keyword-dependent dimming of `#if` blocks, an include graph, a symbol index and editable in-browser workspaces. It is a static Astro site with a Monaco editor; the analysis runs in a Web Worker and, ahead of time, in a Node index generator. Both use the same analyzer. The VS Code extension, Shader IntelliSense for Unity, runs that analyzer in a language server. It is being built from the plan in `apps/vscode/docs/`: the client in `apps/vscode/`, the server in `libs/language-server/`. It supports Unity 6000.7 and later, the versions from when it was started; add no code or data for older Unity versions. It is released on GitHub, the VS Code Marketplace and Open VSX (`docs/guides/DEPLOYMENT.md` §8). The README introduces the extension first and the web version second.
+Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine. The Unity Shader Web IDE (https://uslearn.clerindev.com) shows Unity's URP, Core and Built-in shader sources in a browser IDE: go to definition, hover, keyword-dependent dimming of `#if` blocks, an include graph, a symbol index and editable in-browser workspaces. It is a static Astro site with a Monaco editor; the analysis runs in a Web Worker and, ahead of time, in a Node index generator. Both use the same analyzer. The VS Code extension, Shader IntelliSense for Unity, runs that analyzer in a language server. The client is in `apps/vscode/`, the server in `libs/language-server/`; why they work the way they do is in `docs/architecture/VSCODE_DECISIONS.md`. It supports Unity 6000.7 and later, the versions from when it was started; add no code or data for older Unity versions. It is released on GitHub, the VS Code Marketplace and Open VSX (`docs/guides/DEPLOYMENT.md` §8). The README introduces the extension first and the web version second.
 
 ## Repository layout
 
@@ -19,11 +19,10 @@ Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine.
 | `apps/site/src/i18n/<locale>/` | UI text (`ui.ts`) and build-time text (`site.ts`) for 10 locales; English (`en`) is the source |
 | `apps/site/src/pages/`, `components/`, `layouts/` | Astro pages: the IDE pages and the static entry pages per shader file and symbol |
 | `tools/` | Index generator (`build-index.mjs`), checks (`tools/checks/`), Unity oracle tools, readers of `Packages/` on disk (`tools/_lib/`) |
-| `docs/architecture/` | How the code works now (Korean). Start at `OVERVIEW.md` |
+| `docs/architecture/` | How the code works now (Korean). Start at `OVERVIEW.md`. `VSCODE_DECISIONS.md` has the decisions behind the VS Code extension |
 | `libs/language-server/` | The language server (`@clerin/shader-language-server`): LSP over the engine, a Node process that the VS Code extension or another editor starts |
 | `apps/vscode/` | The VS Code extension: the client in `src/`, e2e tests in `tests/e2e/`, small Unity projects for them in `fixtures/`. Its own rules: `apps/vscode/AGENTS.md` |
 | `unity-bridge/` | The Unity package (C#, editor only) that opens shaders in VS Code and tells the extension what only the running editor knows; its checks run Unity from `tools/unity-bridge/` |
-| `apps/vscode/docs/` | Development plan for the VS Code extension (Korean) |
 | `Packages/` | Unity's shader sources, **third-party, never edit** |
 | `apps/site/public/generated/`, `release/index-v6/`, `dist/`, `apps/vscode/dist/` | **Generated, never edit by hand** |
 
@@ -41,7 +40,7 @@ pnpm build                  # static build
 pnpm verify:vscode          # VS Code extension: server tests, bundle, grammar check, VSIX, e2e tests in VS Code
 pnpm verify:vscode dashboard  # only build, pack and the named e2e test files (tests/e2e/dashboard.test.ts)
 pnpm check:unity-bridge     # the Unity package, in a temporary project (needs --unity <path to Unity.exe>)
-pnpm verify                 # everything, about 3 minutes
+pnpm verify                 # everything, about 6 minutes
 ```
 
 Node.js 22.18+ or 24.12+, pnpm 11. Run commands from the repository root, a pnpm workspace (`apps/*`, `libs/*`). The first `pnpm dev` or `pnpm build` generates the shader index from `Packages/`, which takes a few minutes.
@@ -74,4 +73,4 @@ The site imports the engine by package name (`@clerin/shader-engine/<module>`), 
 
 ## Branches
 
-`main` is the integration branch and the default. External contributors branch from `main` and open pull requests against `main`. For maintainer work, use `dev` and branch longer tasks such as `vscode/stage-2` from `dev`. Merge those branches back into `dev` before integrating verified changes into `main`. Only the maintainer updates `production` because a push deploys the site.
+`main` is the integration branch and the default. External contributors branch from `main` and open pull requests against `main`. For maintainer work, use `dev` and branch longer tasks such as `vscode/formatter` from `dev`. Merge those branches back into `dev` before integrating verified changes into `main`. Only the maintainer updates `production` because a push deploys the site.
