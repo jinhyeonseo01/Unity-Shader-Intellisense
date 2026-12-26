@@ -178,6 +178,8 @@ async function drawPages() {
       const page = await chrome.newPage(size);
       await page.goto(pathToFileURL(path.join(appDir, "scripts/images", `${name}.html`)).href);
       await page.sleep(500);
+      // Without this, Chrome puts white behind a page that has no background.
+      await page.call("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
       await page.screenshot(path.join(images, file), options);
       await page.close();
       console.log(`[shots:vscode] ${name}`);

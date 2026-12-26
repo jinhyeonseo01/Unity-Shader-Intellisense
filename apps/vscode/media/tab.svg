@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Shader IntelliSense for Unity">
+  <!-- The mark of apps/vscode/scripts/images/mark.svg for small sizes: wider gaps, no highlight. -->
+  <path fill="#cce7fd" d="M15.93 18.68L8.65 14.48 32 1 55.35 14.48 48.07 18.68 32 9.4Z" />
+  <path fill="#86c5fa" d="M28.5 52.58L28.5 60.98 5.15 47.5 5.15 20.54 12.43 24.74 12.43 43.3Z" />
+  <path fill="#2491ee" d="M51.57 24.74L58.85 20.54 58.85 47.5 35.5 60.98 35.5 52.58 51.57 43.3Z" />
+  <path fill="#cce7fd" d="M34.1 17.75A14.4 14.4 0 0 0 17.75 34.1A11.6 11.6 0 0 0 34.1 17.75Z" />
+  <path fill="#2491ee" d="M42.66 22.31A14.4 14.4 0 0 1 22.31 42.66A16.6 16.6 0 0 0 42.66 22.31Z" />
+</svg>

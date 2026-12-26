@@ -32,6 +32,7 @@ const EXPECTED_FILES = [
   "media/file-raytrace.svg",
   "media/file-shader.svg",
   "media/file-shadergraph.svg",
+  "media/tab.svg",
   "media/view-container.svg",
   "media/walkthrough-dashboard.svg",
   "media/walkthrough-explore.svg",

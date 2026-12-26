@@ -27,6 +27,7 @@ export type ContentOwner = {
 
 export type TabKind<Content extends PageContent, Start> = {
   type: string;
+  icon: Uri;
   /** Names the view for its style. */
   view: string;
   style: string;
@@ -76,6 +77,7 @@ export class PageTabs<Content extends PageContent, Start> implements Disposable 
 
   private take(panel: WebviewPanel, start: Start): void {
     const { kind } = this;
+    panel.iconPath = kind.icon;
     const draw = () => {
       if (!this.tabs.has(tab)) return;
       const title = content.title();

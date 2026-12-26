@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.1.3
 
+- A new icon: a shaded ball in an open cube. The sidebar, the tabs of the dashboard, graphs, symbols and variant reports, and the Unity package have it too.
 - Hover and the symbol explorer show the description of a Unity symbol also where Unity's source has a comment above it, with the comment below. Before, only the comment was shown, for about a third of the described symbols.
 
 ## 1.1.2

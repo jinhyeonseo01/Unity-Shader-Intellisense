@@ -239,8 +239,8 @@ export class SymbolsPage implements PageContent {
 
 export type SymbolTabs = PageTabs<SymbolsPage, SymbolsStart>;
 
-export const symbolTabs = (client: LanguageClient, model: ContextModel, memory: Memento): SymbolTabs => new PageTabs({
-  type: "unityShader.symbols", view: "symbols", style: SYMBOLS_STYLE,
+export const symbolTabs = (client: LanguageClient, model: ContextModel, memory: Memento, icon: Uri): SymbolTabs => new PageTabs({
+  type: "unityShader.symbols", icon, view: "symbols", style: SYMBOLS_STYLE,
   start: (saved) => symbolsStart(saved?.state),
   content: (owner, start) => new SymbolsPage(client, model, memory, owner, start),
 });
