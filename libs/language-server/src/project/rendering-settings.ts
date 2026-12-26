@@ -41,8 +41,8 @@ export const URP_PACKAGE = "com.unity.render-pipelines.universal";
 export const urpOf = (packages: readonly { name: string; version?: string | null }[] | null): UrpVersion => urpVersionOf(packages?.find(({ name }) => name === URP_PACKAGE)?.version);
 
 /** One quality level's environment: null when it renders without URP (the Built-in Render Pipeline or another pipeline). */
-export type QualityLevelEnvironment = Pick<ProjectRendering, "pipelineAsset" | "renderer" | "globalSettings" | "environment">;
-export const NO_ASSETS = { pipelineAsset: null, renderer: null, globalSettings: null };
+export type QualityLevelEnvironment = Pick<ProjectRendering, "pipelineAsset" | "renderer" | "globalSettings" | "environment" | "unknownValues">;
+export const NO_ASSETS = { pipelineAsset: null, renderer: null, globalSettings: null, unknownValues: [] };
 
 // A file the environment needs and cannot be read; the project then gets a preset.
 class Unreadable extends Error {
@@ -214,62 +214,74 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
 
   const { file: renderer, fields: rendererFields, feature } = readRenderer(reader, asset, pipeline.file);
   const { file: globalSettings, setting: graphicsSetting } = readGlobalSettings(reader, graphics);
+  const unknownValues: string[] = [];
+  // What a number means: by its place, `standard` where the file has none. A
+  // newer URP can have more of them; one that is not known is told of, since
+  // the analysis then goes by the standard one.
+  const oneOf = <const Meaning>(name: keyof RenderingEnvironmentSettings, meanings: Readonly<Record<number, Meaning>>, value: YamlValue | undefined, standard: number): Meaning => {
+    const number = int(value, standard);
+    if (Object.hasOwn(meanings, number)) return meanings[number];
+    unknownValues.push(`settings.${name}`);
+    return meanings[standard];
+  };
+  const on = (name: keyof RenderingEnvironmentSettings, value: YamlValue | undefined, standard: boolean) => oneOf(name, [false, true], value, standard ? 1 : 0);
   const ssao = feature(SCRIPTS.ssao);
   const reflection = feature(SCRIPTS.screenSpaceReflection);
   const decal = feature(SCRIPTS.decal);
   const decalSettings = isMap(decal?.m_Settings) ? decal.m_Settings : {};
-  const decalTechnique = (["automatic", "dbuffer", "screen-space"] as const)[int(decalSettings.technique, 0)] ?? "automatic";
+  const decalTechnique = oneOf("decal", ["automatic", "dbuffer", "screen-space"], decalSettings.technique, 0);
   const dbuffer = isMap(decalSettings.dBufferSettings) ? decalSettings.dBufferSettings : {};
   const falloff = graphicsSetting("URPLightFalloffSettings");
-  const quadratic = falloff ? int(falloff.m_LightFalloffMode, 0) === 1 : hadQuadraticFalloff(reader, graphics, levels);
   const settings: RenderingEnvironmentSettings = {
     // URP Asset
-    gpuResidentDrawer: int(asset.m_GPUResidentDrawerMode, 0) !== 0,
+    gpuResidentDrawer: oneOf("gpuResidentDrawer", [false, true], asset.m_GPUResidentDrawerMode, 0),
     msaa: int(asset.m_MSAA, 1) > 1,
-    mainLightPerPixel: int(asset.m_MainLightRenderingMode, 1) === 1,
-    mainLightShadows: bool(asset.m_MainLightShadowsSupported, true),
-    additionalLights: ({ 0: "disabled", 1: "per-pixel", 2: "per-vertex" } as const)[int(asset.m_AdditionalLightsRenderingMode, 1)] ?? "per-pixel",
-    additionalLightShadows: bool(asset.m_AdditionalLightShadowsSupported, false),
+    mainLightPerPixel: oneOf("mainLightPerPixel", { 0: false, 1: true, 2: false }, asset.m_MainLightRenderingMode, 1),
+    mainLightShadows: on("mainLightShadows", asset.m_MainLightShadowsSupported, true),
+    additionalLights: oneOf("additionalLights", { 0: "disabled", 1: "per-pixel", 2: "per-vertex" }, asset.m_AdditionalLightsRenderingMode, 1),
+    additionalLightShadows: on("additionalLightShadows", asset.m_AdditionalLightShadowsSupported, false),
     cascadeCount: Math.min(Math.max(int(asset.m_ShadowCascadeCount, 1), 1), 4) as 1 | 2 | 3 | 4,
-    softShadows: bool(asset.m_SoftShadowsSupported, false),
-    softShadowQuality: ({ 1: "low", 2: "medium", 3: "high" } as const)[int(asset.m_SoftShadowQuality, 2)] ?? "medium",
-    renderingLayers: bool(asset.m_SupportsLightLayers, false),
-    lightCookies: bool(asset.m_SupportsLightCookies, true),
-    mixedLighting: bool(asset.m_MixedLightingSupported, true),
-    reflectionProbeBlending: bool(asset.m_ReflectionProbeBlending, false),
-    reflectionProbeBoxProjection: bool(asset.m_ReflectionProbeBoxProjection, false),
-    reflectionProbeAtlas: bool(asset.m_ReflectionProbeAtlas, true),
-    adaptiveProbeVolumes: int(asset.m_LightProbeSystem, 0) === 1,
-    probeVolumeShBands: int(asset.m_ProbeVolumeSHBands, 1) === 2 ? 2 : 1,
-    shEvaluation: (["auto", "per-vertex", "mixed", "per-pixel"] as const)[int(asset.m_ShEvalMode, 0)] ?? "auto",
+    softShadows: on("softShadows", asset.m_SoftShadowsSupported, false),
+    softShadowQuality: oneOf("softShadowQuality", { 1: "low", 2: "medium", 3: "high" }, asset.m_SoftShadowQuality, 2),
+    renderingLayers: on("renderingLayers", asset.m_SupportsLightLayers, false),
+    lightCookies: on("lightCookies", asset.m_SupportsLightCookies, true),
+    mixedLighting: on("mixedLighting", asset.m_MixedLightingSupported, true),
+    reflectionProbeBlending: on("reflectionProbeBlending", asset.m_ReflectionProbeBlending, false),
+    reflectionProbeBoxProjection: on("reflectionProbeBoxProjection", asset.m_ReflectionProbeBoxProjection, false),
+    reflectionProbeAtlas: on("reflectionProbeAtlas", asset.m_ReflectionProbeAtlas, true),
+    adaptiveProbeVolumes: oneOf("adaptiveProbeVolumes", [false, true], asset.m_LightProbeSystem, 0),
+    probeVolumeShBands: oneOf("probeVolumeShBands", { 1: 1, 2: 2 }, asset.m_ProbeVolumeSHBands, 1),
+    shEvaluation: oneOf("shEvaluation", ["auto", "per-vertex", "mixed", "per-pixel"], asset.m_ShEvalMode, 0),
     // Renderer
-    renderingPath: (["forward", "deferred", "forward-plus", "deferred-plus"] as const)[int(rendererFields.m_RenderingMode, 0)] ?? "forward",
-    accurateGbufferNormals: bool(rendererFields.m_AccurateGbufferNormals, false),
+    renderingPath: oneOf("renderingPath", ["forward", "deferred", "forward-plus", "deferred-plus"], rendererFields.m_RenderingMode, 0),
+    accurateGbufferNormals: on("accurateGbufferNormals", rendererFields.m_AccurateGbufferNormals, false),
     // Renderer Features
     ssao: ssao !== undefined,
     ssaoAfterOpaque: isMap(ssao?.m_Settings) && bool(ssao.m_Settings.AfterOpaque, false),
     screenSpaceShadows: feature(SCRIPTS.screenSpaceShadows) !== undefined,
     screenSpaceReflection: reflection !== undefined,
-    screenSpaceReflectionAfterOpaque: bool(reflection?.afterOpaque, false),
+    screenSpaceReflectionAfterOpaque: on("screenSpaceReflectionAfterOpaque", reflection?.afterOpaque, false),
     decal: decal ? decalTechnique : "none",
     // Automatic always renders the DBuffer with all surface data (DecalRendererFeature.GetDBufferSettings).
     decalSurfaceData: decalTechnique === "automatic"
       ? "albedo-normal-maos"
-      : (["albedo", "albedo-normal", "albedo-normal-maos"] as const)[int(dbuffer.surfaceData, 2)] ?? "albedo-normal-maos",
-    decalLayers: bool(decalSettings.decalLayers, false),
+      : oneOf("decalSurfaceData", ["albedo", "albedo-normal", "albedo-normal-maos"], dbuffer.surfaceData, 2),
+    decalLayers: on("decalLayers", decalSettings.decalLayers, false),
     volumetricFog: feature(SCRIPTS.volumetricFog) !== undefined,
     // Quality
-    shadowmaskMode: int(quality?.shadowmaskMode, 1) === 0 ? "shadowmask" : "distance-shadowmask",
-    billboardsFaceCameraPosition: bool(quality?.billboardsFaceCameraPosition, true),
+    shadowmaskMode: oneOf("shadowmaskMode", ["shadowmask", "distance-shadowmask"], quality?.shadowmaskMode, 1),
+    billboardsFaceCameraPosition: on("billboardsFaceCameraPosition", quality?.billboardsFaceCameraPosition, true),
     // Graphics
-    exposure: bool(graphicsSetting("URPExposureSettings")?.m_UseExposure, true),
-    lightFalloff: quadratic ? "quadratic" : "inverse-squared",
-    lightmapBicubicSampling: bool(graphicsSetting("LightmapSamplingSettings")?.m_UseBicubicLightmapSampling, false),
-    reflectionProbeRotation: bool(graphicsSetting("URPReflectionProbeSettings")?.useReflectionProbeRotation, true),
+    exposure: on("exposure", graphicsSetting("URPExposureSettings")?.m_UseExposure, true),
+    lightFalloff: falloff
+      ? oneOf("lightFalloff", ["inverse-squared", "quadratic"], falloff.m_LightFalloffMode, 0)
+      : hadQuadraticFalloff(reader, graphics, levels) ? "quadratic" : "inverse-squared",
+    lightmapBicubicSampling: on("lightmapBicubicSampling", graphicsSetting("LightmapSamplingSettings")?.m_UseBicubicLightmapSampling, false),
+    reflectionProbeRotation: on("reflectionProbeRotation", graphicsSetting("URPReflectionProbeSettings")?.useReflectionProbeRotation, true),
     // XR
     xrMobile: false,
   };
-  return { pipelineAsset: pipeline.file, renderer, globalSettings, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS } };
+  return { pipelineAsset: pipeline.file, renderer, globalSettings, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS }, unknownValues };
 }
 
 /**

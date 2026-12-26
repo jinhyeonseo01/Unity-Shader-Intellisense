@@ -2,6 +2,7 @@
 // which one a project gets. This is the only place that compares versions: a
 // rule never asks for one, so that conditions of versions do not pile up in
 // the rules, and a version that is no longer supported goes with its entry.
+import { ENVIRONMENT_FIELDS, fieldValues, settingAt, type EnvironmentField, type SettingValue, type SomeEnvironmentValues } from "./environment-fields";
 import { decals, lighting, others, rendererFeatures, renderingPath, ruleFrame, shadows, type KeywordRule } from "./environment-rules";
 import type { RenderingEnvironment, RenderingPassKind } from "./rendering-environment";
 
@@ -13,14 +14,24 @@ export type UrpVersion = {
   /** The minor version. */
   version: string;
   rules: UrpRules;
+  /**
+   * The settings it does not have, each with the value that comes to the same
+   * as not having it. Every version lists its own, and none takes over those
+   * of another: a setting that the newest has no more, the older ones have.
+   */
+  absent: Pick<SomeEnvironmentValues, "settings" | "scene">;
+  /** The choices it does not have of the settings it has, likewise. */
+  absentOptions: Partial<Record<EnvironmentField["key"], readonly SettingValue[]>>;
 };
 
 const newest: UrpVersion = {
   version: "17.7",
   rules: { frame: ruleFrame, renderingPath, lighting, shadows, rendererFeatures, decals, others },
+  absent: {},
+  absentOptions: {},
 };
 
-/** Newest first. An older version takes the rules of the newest and names those that differ. */
+/** Newest first. An older version takes the rules of the newest and names those that differ: `{ ...newest.rules, shadows: shadows_17_7 }`. */
 export const URP_VERSIONS: readonly UrpVersion[] = [newest];
 export const NEWEST_URP = newest;
 
@@ -43,10 +54,29 @@ export function urpVersionOf(version: string | null | undefined): UrpVersion {
   return URP_VERSIONS.find((known) => known.version === used)!;
 }
 
+/** A setting as that version has it, with the choices it has there; null when it does not have it. */
+export function fieldIn({ absent, absentOptions }: UrpVersion, field: EnvironmentField): EnvironmentField | null {
+  if (settingAt(absent, field.key) !== undefined) return null;
+  const without = absentOptions[field.key];
+  return without ? { ...field, options: field.options?.filter(([value]) => !without.includes(value)) } : field;
+}
+
+/** Whether that version has a setting with that key, which can have the value. */
+export function acceptedIn(urp: UrpVersion, key: string, value: unknown): boolean {
+  const known = ENVIRONMENT_FIELDS.find((field) => field.key === key);
+  const field = known && fieldIn(urp, known);
+  return !!field && (fieldValues(field) as unknown[]).includes(value);
+}
+
+/** The environment without what that version does not have. */
+export function environmentIn({ absent }: UrpVersion, { settings, scene }: RenderingEnvironment): RenderingEnvironment {
+  return { settings: { ...settings, ...absent.settings }, scene: { ...scene, ...absent.scene } };
+}
+
 /** The global keywords that version of URP turns on for one pass of a frame in this environment. */
-export function resolveRenderingKeywords(environment: RenderingEnvironment, platform: string, pass: RenderingPassKind, { rules }: UrpVersion): Set<string> {
+export function resolveRenderingKeywords(environment: RenderingEnvironment, platform: string, pass: RenderingPassKind, urp: UrpVersion): Set<string> {
   const out = new Set<string>();
-  const frame = rules.frame(environment, platform, pass);
-  for (const topic of TOPICS) rules[topic](frame, (...names) => names.forEach((name) => out.add(name)));
+  const frame = urp.rules.frame(environmentIn(urp, environment), platform, pass);
+  for (const topic of TOPICS) urp.rules[topic](frame, (...names) => names.forEach((name) => out.add(name)));
   return out;
 }

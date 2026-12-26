@@ -4,10 +4,11 @@
 import { settingAt, type EnvironmentValues, type SettingValue } from "@clerin/shader-engine/profile/environment-fields";
 import { layeredKeywords, type KeywordLayers } from "@clerin/shader-engine/profile/keyword-layers";
 import type { RenderingEnvironment } from "@clerin/shader-engine/profile/rendering-environment";
+import { acceptedIn, type UrpVersion } from "@clerin/shader-engine/profile/urp-versions";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
-import type { EnvironmentChange, EnvironmentItem, ProjectPlatform, ProjectRendering, UnityConnection, UnityProject } from "../protocol";
+import type { EnvironmentItem, ProjectPlatform, ProjectRendering, UnityConnection, UnityProject } from "../protocol";
 import { engineSettings } from "./player-settings";
-import { environmentItems, type PreviewStore } from "./preview-store";
+import { environmentItems, keptItems, type PreviewStore } from "./preview-store";
 import { projectKeywords } from "./project-keywords";
 import { environmentTokens, readProjectRendering, readQualityLevel, urpOf, type QualityLevelEnvironment } from "./rendering-settings";
 import { ShaderMaterials } from "./shader-materials";
@@ -30,6 +31,8 @@ type RenderingNow = { rendering: ProjectRendering; connected: boolean; saved: Re
 
 export class ShaderProfiles {
   readonly materials: ShaderMaterials;
+  /** The version of URP whose settings and rules the project gets. */
+  readonly urp: UrpVersion;
   private readonly project: UnityProject;
   private readonly preview: PreviewStore;
   private readonly platform: NodeJS.Platform;
@@ -46,6 +49,7 @@ export class ShaderProfiles {
   /** `read`: the text of a shader now. */
   constructor(project: UnityProject, preview: PreviewStore, read: (shader: string) => string | null, platform: NodeJS.Platform, unity?: UnityState) {
     this.materials = new ShaderMaterials(project, preview, read, unity);
+    this.urp = urpOf(project.packages);
     this.project = project;
     this.preview = preview;
     this.platform = platform;
@@ -155,7 +159,9 @@ export class ShaderProfiles {
 
   private apply(): AppliedEnvironment {
     const { rendering } = this;
-    const change: EnvironmentChange = this.preview.project(this.project.root).environment ?? {};
+    // A preview kept from before the project changed its URP can have what this version does not.
+    const change = keptItems(this.preview.project(this.project.root).environment ?? {},
+      (key, value) => !/^(?:settings|scene)\./.test(key) || acceptedIn(this.urp, key, value));
     const editorLevel = rendering.quality === null ? null : rendering.qualityLevels[rendering.quality] ?? null;
     const level = change.quality === undefined ? null : this.level(change.quality);
     const base = level ?? rendering;
@@ -177,8 +183,8 @@ export class ShaderProfiles {
       const applies = key === "platform" || key.startsWith("engine.") || (key === "quality" ? level !== null : environment !== null);
       return applies ? [{ key, base: baseValue(key), applied }] : [];
     });
-    const { pipelineAsset, renderer, globalSettings } = base;
-    return { platform, quality, pipelineAsset, renderer, globalSettings, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine, urpOf(this.project.packages)) };
+    const { pipelineAsset, renderer, globalSettings, unknownValues } = base;
+    return { platform, quality, pipelineAsset, renderer, globalSettings, unknownValues, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine, this.urp) };
   }
 
   /** The environment of a quality level; null when its files cannot be read. */

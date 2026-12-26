@@ -359,6 +359,7 @@
   "the graphics API Unity draws with now": "Unity が現在描画に使っているグラフィックス API",
   "Not saved in Unity, the file has {0}": "Unity で未保存、ファイルの値は {0}",
   "The project's URP has no setting of a name that is known": "プロジェクトの URP に既知の名前の設定がありません",
+  "The project has a value that is not known, {0} is used": "プロジェクトの値が不明なため {0} を使用",
   "The values are those Unity has now, saved or not.": "値は Unity の現在のものです（未保存のものも含む）。",
   "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} はまだ測定していないため、{0} {2} の規則を使います。",
   "Choose the presets to write to a file": "ファイルに書き出すプリセットを選択",

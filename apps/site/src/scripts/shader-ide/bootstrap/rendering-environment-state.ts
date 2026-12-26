@@ -14,7 +14,7 @@ import {
   type UnitySettings,
 } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { resolveHighlightPresetMacros, type HighlightMacroPresetId } from "../highlight-macro-controls";
-import { environmentFieldAccepts, type EnvironmentValues } from "@clerin/shader-engine/profile/environment-fields";
+import type { EnvironmentValues } from "@clerin/shader-engine/profile/environment-fields";
 import {
   DEFAULT_SCENE_ASSUMPTIONS,
   MOBILE_TEMPLATE_SETTINGS,
@@ -23,7 +23,7 @@ import {
   type SceneAssumptions,
 } from "@clerin/shader-engine/profile/rendering-environment";
 import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/environment-rules";
-import { NEWEST_URP, resolveRenderingKeywords } from "@clerin/shader-engine/profile/urp-versions";
+import { acceptedIn, NEWEST_URP, resolveRenderingKeywords } from "@clerin/shader-engine/profile/urp-versions";
 
 const RENDERING_ENVIRONMENT_STORAGE_KEY = "shader-ide.renderingEnvironment.v1";
 
@@ -76,7 +76,7 @@ function mergeKnown<T extends Record<string, unknown>>(group: keyof EnvironmentV
   const out: Record<string, unknown> = { ...defaults };
   if (!stored || typeof stored !== "object") return out as T;
   for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
-    if (environmentFieldAccepts(`${group}.${key}`, value)) out[key] = value;
+    if (acceptedIn(NEWEST_URP, `${group}.${key}`, value)) out[key] = value;
   }
   return out as T;
 }

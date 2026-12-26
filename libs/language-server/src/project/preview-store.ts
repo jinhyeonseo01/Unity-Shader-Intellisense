@@ -92,6 +92,10 @@ export function environmentItems({ platform, quality, ...groups }: EnvironmentCh
 const fromItems = (items: ReadonlyMap<string, SettingValue>): EnvironmentChange => environmentOf([...items].reduce<EnvironmentChange>(
   (change, [key, value]) => (key.includes(".") ? withSetting(change, key, value) : { ...change, [key]: value }), {}));
 
+/** An environment change without the items that `keep` refuses. */
+export const keptItems = (change: EnvironmentChange, keep: (key: string, value: SettingValue) => boolean): EnvironmentChange =>
+  fromItems(new Map([...environmentItems(change)].filter(([key, value]) => keep(key, value))));
+
 /** A shader's preview without the parts that say nothing; undefined when none is left. */
 function tidyShader({ material, follow, keywords }: ShaderPreview): ShaderPreview | undefined {
   const tidy: ShaderPreview = {

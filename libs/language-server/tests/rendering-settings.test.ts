@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { NEWEST_URP } from "@clerin/shader-engine/profile/urp-versions";
+import { ENVIRONMENT_FIELDS } from "@clerin/shader-engine/profile/environment-fields";
+import { fieldIn, NEWEST_URP, urpVersionOf } from "@clerin/shader-engine/profile/urp-versions";
 import { settingChangesDefines, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { ProjectAnalyses } from "../src/project/project-analyses";
 import { engineSettings } from "../src/project/player-settings";
@@ -27,11 +28,14 @@ const URP = [{ name: "com.unity.render-pipelines.universal" }];
 const AUTO = { setting: "auto", os: "win32" as const };
 
 test("each quality level reads as Unity reads it", () => {
+  // The settings that only another version of URP has are not in what Unity read.
+  const measured = new Set<string>(ENVIRONMENT_FIELDS.filter((field) => fieldIn(urpVersionOf("17.7"), field)).map(({ key }) => key));
   assert.equal(UNITY.levels.length, 5);
   UNITY.levels.forEach((unity, level) => {
     const read = readQualityLevel(FIXTURE, level);
     assert.equal(read.pipelineAsset, unity.pipelineAsset, unity.name);
-    assert.deepEqual(read.environment?.settings ?? null, unity.settings, unity.name);
+    const settings = read.environment && Object.fromEntries(Object.entries(read.environment.settings).filter(([name]) => measured.has(`settings.${name}`)));
+    assert.deepEqual(settings, unity.settings, unity.name);
   });
 });
 

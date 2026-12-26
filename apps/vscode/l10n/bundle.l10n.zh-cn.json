@@ -359,6 +359,7 @@
   "the graphics API Unity draws with now": "Unity 当前绘制所用的图形 API",
   "Not saved in Unity, the file has {0}": "在 Unity 中未保存，文件中的值为 {0}",
   "The project's URP has no setting of a name that is known": "项目的 URP 中没有已知名称的设置",
+  "The project has a value that is not known, {0} is used": "项目中的值未知，使用 {0}",
   "The values are those Unity has now, saved or not.": "这些是 Unity 当前的值，无论是否已保存。",
   "{0} {1} is not measured yet: the rules of {0} {2} are used.": "{0} {1} 尚未测量：使用 {0} {2} 的规则。",
   "Choose the presets to write to a file": "选择要写入文件的预设",

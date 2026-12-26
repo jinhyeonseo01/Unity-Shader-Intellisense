@@ -8,6 +8,7 @@ import {
   ENVIRONMENT_FIELDS, ENVIRONMENT_SECTIONS, environmentBrief, optionLabel, settingAt, visibleFields, type EnvironmentField, type SettingValue,
 } from "@clerin/shader-engine/profile/environment-fields";
 import { PC_TEMPLATE_SETTINGS } from "@clerin/shader-engine/profile/rendering-environment";
+import { environmentIn, fieldIn } from "@clerin/shader-engine/profile/urp-versions";
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { ShaderProfiles } from "./shader-profiles";
 import { unknownSettings } from "./urp-source";
@@ -39,8 +40,8 @@ function sectionFiles(project: UnityProject, profiles: ShaderProfiles): (id: str
 }
 
 export async function environmentForm(project: UnityProject, profiles: ShaderProfiles, revision: number): Promise<EnvironmentForm> {
-  const unknown = await unknownSettings(project);
-  const { platform, quality, environment, engine, items } = profiles.environment();
+  const unknownNames = await unknownSettings(project);
+  const { platform, quality, environment, engine, items, unknownValues } = profiles.environment();
   const values = { ...environment, engine };
   const fileOf = sectionFiles(project, profiles);
   const valueOf = (key: string, applied: SettingValue | null): EnvironmentValue => {
@@ -51,14 +52,14 @@ export async function environmentForm(project: UnityProject, profiles: ShaderPro
   };
   const fieldOf = ({ key, label, options }: EnvironmentField): EnvironmentFormField => ({
     ...valueOf(key, settingAt(values, key) ?? null), label,
-    ...(unknown.has(key) ? { unknown: true } : {}),
+    ...(unknownNames.has(key) ? { unknown: "name" } : unknownValues.includes(key) ? { unknown: "value" } : {}),
     options: options ? options.map(([value, text]) => [value, text]) : null,
   });
-  const seen = { settings: environment?.settings ?? PC_TEMPLATE_SETTINGS, platform: platform.id };
+  const seen = { settings: environment ? environmentIn(profiles.urp, environment).settings : PC_TEMPLATE_SETTINGS, platform: platform.id };
   const sections = ENVIRONMENT_SECTIONS.flatMap((section): EnvironmentFormSection[] => {
     const { id, scope, title } = section;
     // Without URP only the Player settings change a shader.
-    const fields = visibleFields(section, seen).filter(({ key }) => settingAt(values, key) !== undefined);
+    const fields = visibleFields(section, seen).flatMap((field) => fieldIn(profiles.urp, field) ?? []).filter(({ key }) => settingAt(values, key) !== undefined);
     return fields.length ? [{ id, scope, title, fields: fields.map(fieldOf), brief: environmentBrief(fields, values), file: fileOf(id) }] : [];
   });
   return {

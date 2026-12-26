@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { NEWEST_URP } from "@clerin/shader-engine/profile/urp-versions";
 import { environmentForm } from "../src/project/environment-form";
 import { PreviewStore } from "../src/project/preview-store";
 import { readProjectRendering } from "../src/project/rendering-settings";
@@ -118,4 +119,33 @@ test("a setting whose name the project's URP does not have is marked", async (t)
   assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder)] })).size, 0);
   assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder, false)] })).has("settings.cascadeCount"), true);
   assert.equal((await unknownSettings({ ...project, packages: [urp("17.8.0", path.join(folder, "gone"))] })).size, 0);
+});
+
+test("a value the file has and that has no known meaning is marked, next to the one used instead", async (t) => {
+  const { root, project, unity, profiles, field } = live(t);
+  assert.deepEqual(project.rendering.unknownValues, []);
+  const renderer = "Assets/Settings/PC_Renderer.asset";
+  const { objects, ...asset } = inMemory(root, renderer, {});
+  unity.told = { graphicsApi: 18, quality: 1, assets: [{ ...asset, objects: objects.map((object) => ("m_RenderingMode" in object.fields ? { ...object, fields: { ...object.fields, m_RenderingMode: "4" } } : object)) }] };
+  profiles.editorChanged();
+  const { base, unknown } = await field("settings.renderingPath");
+  assert.deepEqual([base, unknown], ["forward", "value"]);
+  assert.equal("unknown" in await field("settings.ssao"), false);
+});
+
+test("a project's form and preview have only what its version of URP has", async (t) => {
+  const { project, preview, profiles, field } = live(t);
+  preview.apply({ kind: "environment", projectRoot: project.root, set: { platform: "metal-ios", settings: { exposure: false, renderingPath: "deferred-plus", ssao: false } } });
+  assert.equal(profiles.environment().items.length, 4);
+  // The preview stays when the project gets another version, here one without two of the values.
+  const older = new ShaderProfiles(project, preview, () => "", "win32");
+  Object.assign(older, { urp: { ...NEWEST_URP, absent: { settings: { exposure: false } }, absentOptions: { "settings.renderingPath": ["deferred-plus"] } } });
+  assert.deepEqual(older.environment().items.map(({ key }) => key), ["platform", "settings.ssao"]);
+  assert.equal(older.environment().environment!.settings.renderingPath, "forward-plus");
+  assert.ok(!older.environment().tokens.includes("_EXPOSURE") && older.environment().tokens.includes("_CLUSTER_LIGHT_LOOP"));
+  const fields = (await environmentForm(project, older, 0)).sections.flatMap((section) => section.fields);
+  assert.equal(fields.some(({ key }) => key === "settings.exposure"), false);
+  const options = (from: typeof fields[number]) => from.options!.map(([value]) => value);
+  assert.deepEqual(options(fields.find(({ key }) => key === "settings.renderingPath")!), ["forward", "forward-plus", "deferred"]);
+  assert.equal(options(await field("settings.renderingPath")).length, 4);
 });

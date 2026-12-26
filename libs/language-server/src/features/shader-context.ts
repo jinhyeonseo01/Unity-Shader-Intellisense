@@ -8,7 +8,7 @@ import { passKey, unityPassKindOf } from "@clerin/shader-engine/unit/unity-pass-
 import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
-import { URP_PACKAGE, urpOf } from "../project/rendering-settings";
+import { URP_PACKAGE } from "../project/rendering-settings";
 import { packageOf } from "../project/unity-packages";
 import { unmeasuredVersions } from "../project/urp-source";
 import { keywordsOf, type ShaderContext } from "../protocol";
@@ -49,7 +49,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
   const layers = profiles.layers(owner);
   const declared = current() ? await service.passKeywords(fileId, line + 1, profile, current) : null;
   const passName = declared?.passName ?? null;
-  const reasonsOf = environment.environment && keywordReasons(environment.environment, environment.platform.id, unityPassKindOf(passName), urpOf(project.packages));
+  const reasonsOf = environment.environment && keywordReasons(environment.environment, environment.platform.id, unityPassKindOf(passName), profiles.urp);
   const keywords = (declared?.groups ?? []).map(groupContext(context, owner, passName)).map((group) => {
     const { value, source } = group.applied;
     const decides = source === "environment" || (source === "default" && value === null);

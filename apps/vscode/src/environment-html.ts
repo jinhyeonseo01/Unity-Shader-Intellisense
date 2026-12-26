@@ -21,7 +21,8 @@ function settingRow({ key, label, options: values, base, applied, previewed, sav
   const textOf = (given: typeof base) => values?.find(([value]) => value === given)?.[1] ?? environmentValueText(given);
   const about = [
     ...(saved === undefined ? [] : [l10n.t("Not saved in Unity, the file has {0}", textOf(saved))]),
-    ...(unknown ? [l10n.t("The project's URP has no setting of a name that is known")] : []),
+    ...(unknown === "name" ? [l10n.t("The project's URP has no setting of a name that is known")] : []),
+    ...(unknown === "value" ? [l10n.t("The project has a value that is not known, {0} is used", textOf(base))] : []),
   ].map((text) => `<span class="change">${h(text)}</span>`).join("");
   const change = !previewed ? "" : `<span class="change"><span>${h(l10n.t("Originally {0}", textOf(base)))}</span>${
     live ? link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) }) : ""}</span>`;

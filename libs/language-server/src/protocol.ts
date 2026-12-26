@@ -546,8 +546,8 @@ export type EnvironmentValue = EnvironmentItem & { previewed: boolean; saved?: S
 export type EnvironmentFormSection = {
   id: string; scope: EnvironmentScope; title: string | null; fields: EnvironmentFormField[]; brief: EnvironmentBrief[]; file: { id: string; uri: string } | null;
 };
-/** `options`: value and label of each choice; null for a switch. `unknown`: the project's URP does not have the setting or its keywords under the names that are read. */
-export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: true };
+/** `options`: value and label of each choice; null for a switch. `unknown`: `name`, the project's URP does not have the setting or its keywords under the names that are read; `value`, its file has a value of no known meaning, and `base` is what stands in for it. */
+export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: "name" | "value" };
 
 /** Request: the keywords that change a shader in some pass, those Unity sets without a declaration included. Null for a shader the project does not have. */
 export const SHADER_KEYWORDS_REQUEST = "unityShader/shaderKeywords";
@@ -995,6 +995,8 @@ export type ProjectRendering = {
   platform: ProjectPlatform;
   /** The settings and the scene the keywords come from; null for a project without URP. */
   environment: RenderingEnvironment | null;
+  /** The settings, by key (`settings.<name>`), whose value in the files has no known meaning, and that have Unity's default in `environment` instead. */
+  unknownValues: string[];
   player: PlayerSettings;
   /**
    * The analysis profile tokens of the environment: the platform

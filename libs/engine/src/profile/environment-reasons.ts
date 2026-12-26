@@ -3,7 +3,7 @@
 import { DEFAULT_UNITY_PLATFORM } from "../unit/unity-pass-unit";
 import { ENVIRONMENT_FIELDS, fieldValues, optionLabel, settingAt, withSetting } from "./environment-fields";
 import type { RenderingEnvironment, RenderingPassKind } from "./rendering-environment";
-import { resolveRenderingKeywords, type UrpVersion } from "./urp-versions";
+import { fieldIn, resolveRenderingKeywords, type UrpVersion } from "./urp-versions";
 
 /**
  * A setting that decides a keyword, by its `key` in the environment, or the
@@ -26,7 +26,7 @@ const FIELDS = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")
 export function keywordReasons(environment: RenderingEnvironment, platform: string, pass: RenderingPassKind, urp: UrpVersion) {
   const now = resolveRenderingKeywords(environment, platform, pass, urp);
   const onDefault = resolveRenderingKeywords(environment, DEFAULT_UNITY_PLATFORM, pass, urp);
-  const tried = FIELDS.map((field) => ({
+  const tried = FIELDS.flatMap((field) => fieldIn(urp, field) ?? []).map((field) => ({
     field,
     others: fieldValues(field).filter((value) => value !== settingAt(environment, field.key))
       .map((value) => ({ value, keywords: resolveRenderingKeywords(withSetting(environment, field.key, value), platform, pass, urp) })),
