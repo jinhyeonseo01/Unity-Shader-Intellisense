@@ -35,7 +35,7 @@ type State = { page: DashboardPage; project: string | null };
 type Saved = State & { graph: GraphState; symbols: SymbolsState };
 
 /** `user`: kept in every workspace. */
-export type DashboardParts = { problems: Problems; graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
+export type DashboardParts = { problems: Problems; graphs: IncludeGraphs; memory: Memento; user: Memento; script: Uri; icon: Uri; detachGraph: (start: GraphStart) => void; detachSymbols: (start: SymbolsStart) => void };
 
 function stateOf(saved: unknown): State {
   const { page, project } = (saved ?? {}) as Partial<State>;
@@ -167,6 +167,7 @@ export class Dashboard implements Disposable {
     // A restored tab can come after one was opened: there is only one.
     this.tab?.panel.dispose();
     panel.title = l10n.t("Unity Shader Dashboard");
+    panel.iconPath = this.parts.icon;
     const page = new Page(panel.webview, `${DASHBOARD_STYLE}${MAIN_SHADERS_STYLE}${GRAPH_STYLE}${SYMBOLS_STYLE}`, (message) => this.received(message), { bundle: this.parts.script, started: () => this.graph.started() });
     this.tab = { panel, page };
     panel.onDidDispose(() => {

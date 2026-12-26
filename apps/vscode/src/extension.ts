@@ -131,17 +131,18 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const filesView = new FilesView(languageClient, fileIcon);
   const includeGraphs = new IncludeGraphs(languageClient, model);
   const includesView = new IncludesView(includeGraphs, model, fileIcon);
+  const tabIcon = Uri.joinPath(context.extensionUri, "media", "tab.svg");
   const graphScript = Uri.joinPath(context.extensionUri, ...GRAPH_SCRIPT);
-  const graphs = graphTabs(includeGraphs, model, context.workspaceState, graphScript);
-  const symbols = symbolTabs(languageClient, model, context.workspaceState);
+  const graphs = graphTabs(includeGraphs, model, context.workspaceState, graphScript, tabIcon);
+  const symbols = symbolTabs(languageClient, model, context.workspaceState, tabIcon);
   const dashboard = new Dashboard(languageClient, model, {
-    problems, graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
+    problems, graphs: includeGraphs, memory: context.workspaceState, user: context.globalState, script: graphScript, icon: tabIcon, detachGraph: (start) => graphs.open(start), detachSymbols: (start) => symbols.open(start),
   });
   const graphShaders = new GraphShaders(languageClient, context.workspaceState);
   const unityWelcome = new UnityWelcome(model, dashboard, context.workspaceState);
   const symbolFinder = new SymbolFinder(languageClient, model);
   const newShader = new NewShader(languageClient, model);
-  const variantReports = new VariantReports(languageClient, model, SHADER_DOCUMENTS);
+  const variantReports = new VariantReports(languageClient, model, SHADER_DOCUMENTS, tabIcon);
   context.subscriptions.push(
     fileViews,
     problems,

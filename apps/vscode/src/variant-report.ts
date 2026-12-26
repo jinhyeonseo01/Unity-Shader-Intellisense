@@ -91,12 +91,14 @@ type Tab = {
 export class VariantReports implements Disposable {
   private readonly client: LanguageClient;
   private readonly model: Pick<ContextModel, "variantChecks" | "connections">;
+  private readonly icon: Uri;
   private readonly tabs = new Map<string, Tab>();
   private readonly subscriptions: Disposable[];
 
-  constructor(client: LanguageClient, model: VariantReports["model"], selector: DocumentFilter[]) {
+  constructor(client: LanguageClient, model: VariantReports["model"], selector: DocumentFilter[], icon: Uri) {
     this.client = client;
     this.model = model;
+    this.icon = icon;
     this.subscriptions = [
       commands.registerCommand(SHOW_VARIANT_REPORT, (uri?: string, target?: VariantTarget) => {
         const file = uri ?? window.activeTextEditor?.document.uri.toString();
@@ -153,6 +155,7 @@ export class VariantReports implements Disposable {
 
   private create(uri: string): Tab {
     const panel = window.createWebviewPanel("unityShader.variantReport", l10n.t("Variants: {0}", fileName(Uri.parse(uri).path)), ViewColumn.Active);
+    panel.iconPath = this.icon;
     const page = new Page(panel.webview, STYLE, (message) => this.received(tab, message));
     const tab: Tab = { uri, panel, page, report: null, old: false, follow: true, target: null, pass: 0, combination: null, problemsOnly: false, compiling: false, detail: false, focus: null, html: "" };
     this.tabs.set(uri, tab);
