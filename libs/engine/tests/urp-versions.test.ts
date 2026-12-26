@@ -1,0 +1,70 @@
+// What the rules of the rendering environment answer for each version of URP,
+// kept in urp-keywords-<version>.json. A new version of URP changes the rules
+// of its own only: the results of the others stay as they are. The file says
+// what the rules answered when it was written, not that Unity agrees; the
+// environment oracle compares with Unity.
+//
+// A rule that was wrong changes the file. Write it again and read the diff:
+//   node --import ./tools/_lib/ts-register.mjs libs/engine/tests/urp-versions.test.ts --update
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { ENVIRONMENT_FIELDS, fieldValues, withSetting, type SettingValue } from "../src/profile/environment-fields";
+import {
+  DEFAULT_SCENE_ASSUMPTIONS, MOBILE_TEMPLATE_SETTINGS, PC_TEMPLATE_SETTINGS, URP_RULE_VERSIONS, resolveRenderingKeywords,
+  type RenderingEnvironment, type RenderingEnvironmentSettings,
+} from "../src/profile/rendering-environment";
+import { passKindKeywordTokens } from "../src/unit/unity-pass-unit";
+
+// One platform of each kind the rules tell apart, first the one they mostly say nothing of.
+const PLATFORMS = ["d3d12", "vulkan-android", "gles3-android", "gles3-web", "vulkan-quest", "switch"];
+// The deferred paths and decals decide several rules together, which two changes to a template do not reach.
+const STARTS: Record<string, RenderingEnvironmentSettings> = {
+  PC: PC_TEMPLATE_SETTINGS,
+  Mobile: MOBILE_TEMPLATE_SETTINGS,
+  "Deferred with decals": { ...PC_TEMPLATE_SETTINGS, renderingPath: "deferred", decal: "automatic", decalLayers: true },
+};
+
+type Change = { key: string; value: SettingValue };
+
+/** The keywords of an environment, then those that each setting, and two of them together where that is not both alone, add or take. */
+function results(): Record<string, string> {
+  const changes = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")).flatMap((field) => fieldValues(field).map((value): Change => ({ key: field.key, value })));
+  const out: Record<string, string> = {};
+  for (const [start, settings] of Object.entries(STARTS)) {
+    for (const platform of PLATFORMS) {
+      const keywords = (...made: Change[]) => {
+        const environment = made.reduce<RenderingEnvironment>((values, { key, value }) => withSetting(values, key, value), { settings, scene: DEFAULT_SCENE_ASSUMPTIONS });
+        return new Set(passKindKeywordTokens((kind) => resolveRenderingKeywords(environment, platform, kind)));
+      };
+      const base = keywords();
+      const difference = (now: ReadonlySet<string>) => [...[...now].filter((name) => !base.has(name)).map((name) => `+${name}`), ...[...base].filter((name) => !now.has(name)).map((name) => `-${name}`)].sort();
+      const alone = new Map(changes.map((change) => [change, difference(keywords(change))]));
+      out[`${start}, ${platform}`] = [...base].sort().join(" ");
+      for (const [change, found] of alone) {
+        if (found.length) out[`${start}, ${platform}: ${change.key} ${change.value}`] = found.join(" ");
+      }
+      // Two changes tell the same on each platform, but for the rules that the start and the platform decide.
+      if (platform !== PLATFORMS[0]) continue;
+      for (const [index, first] of changes.entries()) {
+        for (const second of changes.slice(index + 1)) {
+          if (first.key === second.key) continue;
+          const found = difference(keywords(first, second)).join(" ");
+          const both = [...new Set([...alone.get(first)!, ...alone.get(second)!])].sort().join(" ");
+          if (found !== both) out[`${start}, ${platform}: ${first.key} ${first.value}, ${second.key} ${second.value}`] = found;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+for (const version of URP_RULE_VERSIONS) {
+  test(`URP ${version}: settings give the keywords they gave before`, () => {
+    const file = path.join(import.meta.dirname, `urp-keywords-${version}.json`);
+    const now = results();
+    if (process.argv.includes("--update")) fs.writeFileSync(file, `${JSON.stringify(now, null, 1)}\n`);
+    assert.deepEqual(now, JSON.parse(fs.readFileSync(file, "utf8")));
+  });
+}
