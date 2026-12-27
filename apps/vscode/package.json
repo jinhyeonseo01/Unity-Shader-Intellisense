@@ -432,6 +432,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.pickVolumeProfile",
+        "title": "%unityShader.pickVolumeProfile.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.pickMaterial",
         "title": "%unityShader.pickMaterial.title%",
         "category": "%unityShader.category%"
@@ -670,6 +675,10 @@
         },
         {
           "command": "unityShader.pickQuality",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.pickVolumeProfile",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
         },
         {

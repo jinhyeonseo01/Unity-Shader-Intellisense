@@ -5,18 +5,11 @@ import * as vscode from "vscode";
 import { workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import {
-  changePreview, fileOf, lockedOf, openShader, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
+  changePreview, choose, fileOf, lockedOf, openShader, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
 } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Chooses the nth entry of the open list, counted from the one it starts at. */
-async function choose(downFromCurrent: number): Promise<void> {
-  await pause(400);
-  for (let step = 0; step < downFromCurrent; step++) await vscode.commands.executeCommand("workbench.action.quickOpenSelectNext");
-  await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
-}
 
 test("the sidebar shows a keyword's value, its declaration and what a preview makes of it", async () => {
   await openShader();

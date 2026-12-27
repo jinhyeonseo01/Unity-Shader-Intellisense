@@ -146,6 +146,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Mixed ライトのライティングモード",
   "layout.highlightSettings.environment.scene.fog": "フォグ",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog ボリュームオーバーライド",
+  "layout.highlightSettings.environment.scene.ssao": "Screen Space Ambient Occlusion ボリュームオーバーライド",
   "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection ボリュームオーバーライド",
   "layout.highlightSettings.environment.source": "オン · {list}",
   "layout.highlightSettings.environment.source.off": "オフ · オンにする設定: {list}",

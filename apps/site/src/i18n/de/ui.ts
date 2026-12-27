@@ -92,6 +92,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Beleuchtungsmodus für Mixed-Lichter",
   "layout.highlightSettings.environment.scene.fog": "Nebel",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog-Volume-Override",
+  "layout.highlightSettings.environment.scene.ssao": "Screen Space Ambient Occlusion-Volume-Override",
   "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection-Volume-Override",
   "layout.highlightSettings.environment.source": "Ein · {list}",
   "layout.highlightSettings.environment.source.off": "Aus · eingeschaltet durch {list}",

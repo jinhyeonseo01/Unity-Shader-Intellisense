@@ -68,7 +68,35 @@ public static class RenderingSettingsOracle
         // The Quality settings can be read for the level in use only.
         QualitySettings.SetQualityLevel(index, false);
         fields.Add(Pair("settings", asset ? Settings(asset) : "null"));
+        fields.Add(Pair("volumes", asset ? Volumes(asset, null) : "null"));
+        // With the profile a volume of a scene has.
+        fields.Add(Pair("sceneVolumes", asset ? Volumes(asset, AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Scene_Profile.asset")) : "null"));
         return "  {" + string.Join(", ", fields) + "}";
+    }
+
+    // What the profiles come to, set up as the constructor of UniversalRenderPipeline does.
+    static string Volumes(UniversalRenderPipelineAsset asset, VolumeProfile scene)
+    {
+        var manager = VolumeManager.instance;
+        if (manager.isInitialized) manager.Deinitialize();
+        manager.Initialize(GraphicsSettings.GetRenderPipelineSettings<URPDefaultVolumeProfileSettings>().volumeProfile, asset.volumeProfile);
+        var volume = new GameObject("Volume").AddComponent<Volume>();
+        volume.isGlobal = true;
+        volume.sharedProfile = scene;
+        var stack = manager.CreateStack();
+        manager.Update(stack, null, ~0);
+        var occlusion = stack.GetComponent<ScreenSpaceAmbientOcclusionVolumeOverride>();
+        // URP has it with the scripting define VOLUMETRIC_FOG only, which the fixture sets.
+        var fog = stack.GetComponent<FogVolumeComponent>();
+        var text = "{" + string.Join(", ", new[]
+        {
+            Pair("fogVolume", Text(fog.volumetricFogEnabled.value ? "volumetric" : fog.analyticFogEnabled.value ? "analytic" : "none")),
+            Pair("ssao", Text(!occlusion.IsActive() ? "none" : occlusion.afterOpaque ? "after-opaque" : "before-opaque")),
+            Pair("screenSpaceReflection", Text(new[] { "none", "opaque", "opaque-and-transparent" }[(int)stack.GetComponent<ScreenSpaceReflectionVolumeSettings>().mode.value])),
+        }) + "}";
+        manager.DestroyStack(stack);
+        Object.DestroyImmediate(volume.gameObject);
+        return text;
     }
 
     static string Settings(UniversalRenderPipelineAsset asset)
@@ -83,11 +111,9 @@ public static class RenderingSettingsOracle
         // The first active feature of a type, as URP allows one of each.
         ScriptableRendererFeature Feature(string type) =>
             data ? data.rendererFeatures.FirstOrDefault(feature => feature && feature.isActive && feature.GetType().Name == type) : null;
-        var ssao = Feature("ScreenSpaceAmbientOcclusion");
         var reflection = Feature("ScreenSpaceReflectionRendererFeature") as ScreenSpaceReflectionRendererFeature;
         var decal = Feature("DecalRendererFeature");
         var d = decal ? new SerializedObject(decal) : null;
-        var technique = d != null ? new[] { "automatic", "dbuffer", "screen-space" }[Int(d, "m_Settings.technique")] : "automatic";
 
         var exposure = GraphicsSettings.GetRenderPipelineSettings<URPExposureSettings>();
         var falloff = GraphicsSettings.GetRenderPipelineSettings<URPLightFalloffSettings>();
@@ -116,13 +142,12 @@ public static class RenderingSettingsOracle
             Pair("additionalLightShadows", Bool(asset.supportsAdditionalLightShadows)),
             Pair("softShadows", Bool(asset.supportsSoftShadows)),
             Pair("softShadowQuality", Text(new[] { "medium", "low", "medium", "high" }[Int(a, "m_SoftShadowQuality")])),
-            Pair("ssao", Bool(ssao)),
-            Pair("ssaoAfterOpaque", Bool(ssao && new SerializedObject(ssao).FindProperty("m_Settings.AfterOpaque").boolValue)),
+            Pair("ssao", Bool(Feature("ScreenSpaceAmbientOcclusion"))),
             Pair("screenSpaceShadows", Bool(Feature("ScreenSpaceShadows"))),
             Pair("screenSpaceReflection", Bool(reflection)),
             Pair("screenSpaceReflectionAfterOpaque", Bool(reflection && reflection.afterOpaque)),
-            Pair("decal", Text(decal ? technique : "none")),
-            Pair("decalSurfaceData", Text(technique == "automatic" ? "albedo-normal-maos"
+            Pair("decal", Text(d != null ? new[] { "automatic", "dbuffer", "screen-space" }[Int(d, "m_Settings.technique")] : "none")),
+            Pair("decalSurfaceData", Text(d == null ? "albedo-normal-maos"
                 : new[] { "albedo", "albedo-normal", "albedo-normal-maos" }[Int(d, "m_Settings.dBufferSettings.surfaceData")])),
             Pair("decalLayers", Bool(d != null && Flag(d, "m_Settings.decalLayers"))),
             Pair("volumetricFog", Bool(Feature("VolumetricFogRendererFeature"))),

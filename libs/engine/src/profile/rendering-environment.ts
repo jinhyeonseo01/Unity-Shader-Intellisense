@@ -13,6 +13,8 @@ export type MixedLightingScene = "none" | "baked-indirect" | "subtractive" | "sh
 export type ShadowmaskMode = "shadowmask" | "distance-shadowmask";
 /** The mode of the Screen Space Reflection volume override. */
 export type ScreenSpaceReflectionMode = "none" | "opaque" | "opaque-and-transparent";
+/** What the volume says of ambient occlusion: off (Intensity 0), or rendered before or after opaque objects. */
+export type SsaoMode = "none" | "before-opaque" | "after-opaque";
 export type FogMode = "none" | "linear" | "exp" | "exp2";
 /** The Fog volume override the Volumetric Fog renderer feature reads. */
 export type FogVolumeMode = "none" | "analytic" | "volumetric";
@@ -43,7 +45,6 @@ export type RenderingEnvironmentSettings = {
   accurateGbufferNormals: boolean;
   // Renderer Features
   ssao: boolean;
-  ssaoAfterOpaque: boolean;
   screenSpaceShadows: boolean;
   screenSpaceReflection: boolean;
   screenSpaceReflectionAfterOpaque: boolean;
@@ -73,6 +74,7 @@ export type SceneAssumptions = {
   mixedLighting: MixedLightingScene;
   fog: FogMode;
   fogVolume: FogVolumeMode;
+  ssao: SsaoMode;
   screenSpaceReflection: ScreenSpaceReflectionMode;
 };
 
@@ -110,7 +112,6 @@ export const PC_TEMPLATE_SETTINGS: RenderingEnvironmentSettings = {
   accurateGbufferNormals: false,
   // Renderer Features
   ssao: true,
-  ssaoAfterOpaque: false,
   screenSpaceShadows: false,
   screenSpaceReflection: false,
   screenSpaceReflectionAfterOpaque: false,
@@ -151,6 +152,7 @@ export const DEFAULT_SCENE_ASSUMPTIONS: SceneAssumptions = {
   mixedLighting: "none",
   fog: "none",
   fogVolume: "none",
-  // What the volume override says until a scene changes it; it does nothing without the renderer feature.
+  // What the volume overrides say until a profile changes them; they do nothing without their renderer features.
+  ssao: "before-opaque",
   screenSpaceReflection: "opaque",
 };

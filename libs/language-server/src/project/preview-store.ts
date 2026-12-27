@@ -67,6 +67,7 @@ function environmentOf(value: unknown): EnvironmentChange {
   return {
     ...(typeof value.platform === "string" && UNITY_PLATFORM_IDS.includes(value.platform) ? { platform: value.platform } : {}),
     ...(typeof value.quality === "string" ? { quality: value.quality } : {}),
+    ...(isFileId(value.volumeProfile) && /\.asset$/i.test(value.volumeProfile) ? { volumeProfile: value.volumeProfile } : {}),
     ...fields("settings"),
     ...fields("scene"),
     ...fields("engine"),
@@ -81,10 +82,11 @@ function hostOf(value: unknown): HostPass | null {
 }
 
 /** The items of an environment change, by `EnvironmentItem.key`. */
-export function environmentItems({ platform, quality, ...groups }: EnvironmentChange = {}): Map<string, SettingValue> {
+export function environmentItems({ platform, quality, volumeProfile, ...groups }: EnvironmentChange = {}): Map<string, SettingValue> {
   return new Map<string, SettingValue>([
     ...(platform === undefined ? [] : [["platform", platform] as const]),
     ...(quality === undefined ? [] : [["quality", quality] as const]),
+    ...(volumeProfile === undefined ? [] : [["volumeProfile", volumeProfile] as const]),
     ...Object.entries(groups).flatMap(([group, values]) => Object.entries(values ?? {}).map(([name, value]) => [`${group}.${name}`, value] as const)),
   ]);
 }

@@ -32,6 +32,7 @@
   "unityShader.pickPass.title": "选择宿主 Pass...",
   "unityShader.pickPlatform.title": "预览平台...",
   "unityShader.pickQuality.title": "预览质量级别...",
+  "unityShader.pickVolumeProfile.title": "预览场景的 Volume Profile...",
   "unityShader.pickMaterial.title": "选择材质...",
   "unityShader.pickKeyword.title": "预览关键字...",
   "unityShader.savePreset.title": "将关键字保存为预设...",

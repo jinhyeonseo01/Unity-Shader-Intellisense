@@ -93,6 +93,7 @@ export const VIEWER_TEXT = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Mixed light lighting mode",
   "layout.highlightSettings.environment.scene.fog": "Fog",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog volume override",
+  "layout.highlightSettings.environment.scene.ssao": "Screen Space Ambient Occlusion volume override",
   "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection volume override",
   "layout.highlightSettings.environment.source": "On · {list}",
   "layout.highlightSettings.environment.source.off": "Off · turned on by {list}",

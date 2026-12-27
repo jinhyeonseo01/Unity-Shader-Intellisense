@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { ENVIRONMENT_FIELDS } from "@clerin/shader-engine/profile/environment-fields";
+import { DEFAULT_SCENE_ASSUMPTIONS } from "@clerin/shader-engine/profile/rendering-environment";
 import { fieldIn, NEWEST_URP, urpVersionOf } from "@clerin/shader-engine/profile/urp-versions";
 import { settingChangesDefines, type UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { ProjectAnalyses } from "../src/project/project-analyses";
@@ -18,7 +19,7 @@ import { fixtureTree, testProject, unityProject } from "./fixture-tree";
 const FIXTURE = fileURLToPath(new URL("./fixtures/urp-settings", import.meta.url));
 // What Unity 6000.7 reads from it: pnpm oracle:rendering-settings.
 const UNITY = JSON.parse(fs.readFileSync(`${FIXTURE}.unity.json`, "utf8")) as {
-  levels: { name: string; pipelineAsset: string | null; settings: Record<string, unknown> | null }[];
+  levels: { name: string; pipelineAsset: string | null; settings: Record<string, unknown> | null; volumes: Record<string, string> | null; sceneVolumes: Record<string, string> | null }[];
   /** By platform. */
   player: Record<string, Record<string, string>>;
 };
@@ -36,6 +37,11 @@ test("each quality level reads as Unity reads it", () => {
     assert.equal(read.pipelineAsset, unity.pipelineAsset, unity.name);
     const settings = read.environment && Object.fromEntries(Object.entries(read.environment.settings).filter(([name]) => measured.has(`settings.${name}`)));
     assert.deepEqual(settings, unity.settings, unity.name);
+    // The profile of a scene lies over the project's. The rest of the scene is in no file.
+    const underScene = readQualityLevel(FIXTURE, level, null, "Assets/Settings/Scene_Profile.asset");
+    for (const [{ environment }, volumes] of [[read, unity.volumes], [underScene, unity.sceneVolumes]] as const) {
+      assert.deepEqual(environment && environment.scene, volumes && { ...DEFAULT_SCENE_ASSUMPTIONS, ...volumes }, unity.name);
+    }
   });
 });
 
@@ -61,7 +67,8 @@ test("the editor's quality level gives the keywords shaders are analyzed under",
   // Every file the environment came from, to read it again when one changes.
   const files = rendering.files.map((file) => path.relative(FIXTURE, file).split(path.sep).join("/"));
   for (const file of ["ProjectSettings/QualitySettings.asset", "ProjectSettings/GraphicsSettings.asset", "Assets/Settings/PC_RPAsset.asset",
-    "Assets/Settings/PC_Renderer.asset", "Assets/Settings/UniversalRenderPipelineGlobalSettings.asset"]) assert.ok(files.includes(file), file);
+    "Assets/Settings/PC_Renderer.asset", "Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
+    "Assets/Settings/DefaultVolumeProfile.asset", "Assets/Settings/SampleSceneProfile.asset"]) assert.ok(files.includes(file), file);
 });
 
 test("a file Unity did not write as text, or an asset that is not there, gives URP's PC template to a URP project", (t) => {

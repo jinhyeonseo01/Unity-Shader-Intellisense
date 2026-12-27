@@ -17,20 +17,20 @@ import type { EnvironmentForm, EnvironmentFormField, EnvironmentFormSection, Env
 const RENDERING_PATH = ENVIRONMENT_FIELDS.find(({ key }) => key === "settings.renderingPath")!;
 
 function qualitySummary(profiles: ShaderProfiles, name: string): QualitySummary | null {
-  const settings = profiles.level(name)?.environment?.settings;
-  if (!settings) return null;
-  const { renderingPath, mainLightShadows, cascadeCount, softShadows, ssao } = settings;
-  return { renderingPath: optionLabel(RENDERING_PATH, renderingPath), shadowCascades: mainLightShadows ? cascadeCount : 0, softShadows, ssao };
+  const environment = profiles.level(name)?.environment;
+  if (!environment) return null;
+  const { renderingPath, mainLightShadows, cascadeCount, softShadows, ssao } = environment.settings;
+  return { renderingPath: optionLabel(RENDERING_PATH, renderingPath), shadowCascades: mainLightShadows ? cascadeCount : 0, softShadows, ssao: ssao && environment.scene.ssao !== "none" };
 }
 
 /** The file of the project with the settings of a section, by the section's id. */
 function sectionFiles(project: UnityProject, profiles: ShaderProfiles): (id: string) => EnvironmentFormSection["file"] {
   // Settings that stand in for files that cannot be read are in no file.
   if (project.standalone || profiles.rendering.source === "preset") return () => null;
-  const { pipelineAsset, renderer, globalSettings } = profiles.environment();
+  const { pipelineAsset, renderer, globalSettings, volumeProfile } = profiles.environment();
   const files: Record<string, string | null> = {
     urpAsset: pipelineAsset, renderer, quality: "ProjectSettings/QualitySettings.asset",
-    graphics: globalSettings ?? "ProjectSettings/GraphicsSettings.asset", player: "ProjectSettings/ProjectSettings.asset",
+    graphics: globalSettings ?? "ProjectSettings/GraphicsSettings.asset", player: "ProjectSettings/ProjectSettings.asset", volumes: volumeProfile,
   };
   return (id) => {
     const file = files[id];
@@ -68,6 +68,8 @@ export async function environmentForm(project: UnityProject, profiles: ShaderPro
     qualityLevels: profiles.rendering.qualityLevels.map((name) => ({ name, summary: qualitySummary(profiles, name) })),
     platform: valueOf("platform", platform.id),
     quality: valueOf("quality", quality),
+    volumeProfile: profiles.rendering.source === "project" && environment
+      ? valueOf("volumeProfile", items.find(({ key }) => key === "volumeProfile")?.applied ?? null) : null,
     sections,
   };
 }

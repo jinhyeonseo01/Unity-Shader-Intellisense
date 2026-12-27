@@ -18,6 +18,12 @@ export const sidebar = (message?: PageMessage) => vscode.commands.executeCommand
 /** Sets a control to a value, as the page does. */
 export const setValue = (key: string, value: string | boolean) => sidebar({ type: "set", key, value });
 export const press = (action: string, key = "") => sidebar({ type: "action", action, key });
+/** Chooses the nth entry of the open list, counted from the one it starts at. */
+export async function choose(downFromCurrent: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  for (let step = 0; step < downFromCurrent; step++) await vscode.commands.executeCommand("workbench.action.quickOpenSelectNext");
+  await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+}
 export const statusItems = () => vscode.commands.executeCommand<ShownStatus>("unityShader.statusItems");
 export const changePreview = (change: PreviewChange) => vscode.commands.executeCommand<boolean>("unityShader.changePreview", change);
 

@@ -27,6 +27,7 @@ import { isShaderGraph, isSubGraph } from "./shader-graph";
 import { ShaderProfiles, type UnityState } from "./shader-profiles";
 import type { FindMaterial } from "./shader-materials";
 import type { UnityBridge } from "./unity-bridge";
+import { volumeProfileFiles } from "./volume-profiles";
 
 type Project<T> = {
   project: UnityProject;
@@ -426,6 +427,12 @@ export class ProjectAnalyses<T = unknown> {
   async environmentForm(root: string): Promise<EnvironmentForm | null> {
     const project = this.projectAtRoot(root);
     return project ? environmentForm(project.project, project.profiles, this.preview.revision) : null;
+  }
+
+  /** The Volume Profiles of the project at the root; none for a folder outside a project. */
+  async volumeProfiles(root: string): Promise<string[]> {
+    const project = this.projectAtRoot(root)?.project;
+    return project && !project.standalone ? volumeProfileFiles(project.root) : [];
   }
 
   // The materials a preview names are files of the project: a new index can

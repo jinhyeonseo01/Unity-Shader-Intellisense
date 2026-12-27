@@ -132,6 +132,7 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
   - 규칙은 주제별 함수다: 렌더링 경로, 조명, 그림자, Renderer Feature, 데칼, 그 밖. 여러 주제가 쓰는 값(클러스터 방식인지, Deferred인지, OpenGL인지)은 `ruleFrame`이 한 번 계산해 넘긴다. 규칙은 버전도 파일 형식도 모른다.
   - 버전은 `profile/urp-versions.ts`만 안다. URP의 마이너마다 `UrpVersion` 하나가 쓸 규칙(`rules`), 그 버전에 없는 설정(`absent`), 없는 선택지(`absentOptions`)를 적는다. 최신이 기준이고 앞 버전은 다른 점만 적는다. `urpVersionOf`가 프로젝트의 버전에 가장 가까운 것을 고르고, `resolveRenderingKeywords`와 `keywordReasons`는 그것을 인자로 받는다. 없는 설정은 "없을 때와 같은 값"으로 바꾼 뒤 규칙을 돌리므로 저장된 값이 남아 있어도 결과가 같다. 사이트는 늘 최신(`NEWEST_URP`)을 쓴다.
   - 버전마다 결과를 파일로 고정한다(`libs/engine/tests/urp-keywords-<버전>.json`, `urp-versions.test.ts`). 템플릿에서 값을 하나씩, 그리고 둘씩 바꾼 결과다. 새 버전을 더하다 앞 버전의 결과가 바뀌면 실패한다.
+  - 규칙이 맞는지는 Unity와 비교한다. `pnpm oracle:rendering-keywords`가 설정을 바꿔 가며 그려 보고 켜진 키워드를 `libs/engine/tests/urp-keywords-<버전>.unity.json`에 적고, `urp-versions.test.ts`가 같은 설정의 규칙 결과와 비교한다. Direct3D 11에서만 재므로 다른 플랫폼, XR, GPU Resident Drawer의 규칙은 C#을 읽은 것이다.
   - 규칙이 켜는 키워드는 모두(모든 버전의 합) `RENDERING_ENVIRONMENT_KEYWORDS`에 있고, 목록의 키워드는 모두 어떤 설정에서 켜진다(같은 시험). URP C#의 전역 키워드와는 `pnpm check:urp-keywords`가 비교한다.
   - 환경의 키워드는 Pass 종류(forward, gbuffer, depth-normals, other)마다 다를 수 있어 프로필의 키워드 목록에 토큰으로 싣는다: 모든 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`(`unit/unity-pass-unit.ts` `passKindKeywordTokens`, 나눌 때는 `splitProfileKeywords`). 사이트와 VS Code 확장(VSCODE_EXTENSION.md §2.4)이 같은 규칙을 쓴다.
 

@@ -32,6 +32,7 @@
   "unityShader.pickPass.title": "Choose Host Pass...",
   "unityShader.pickPlatform.title": "Preview Platform...",
   "unityShader.pickQuality.title": "Preview Quality Level...",
+  "unityShader.pickVolumeProfile.title": "Preview Volume Profile of the Scene...",
   "unityShader.pickMaterial.title": "Choose Material...",
   "unityShader.pickKeyword.title": "Preview Keyword...",
   "unityShader.savePreset.title": "Save Keywords as Preset...",

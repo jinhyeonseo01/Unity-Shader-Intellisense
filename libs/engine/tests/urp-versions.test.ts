@@ -1,8 +1,8 @@
 // What the rules of the rendering environment answer for each version of URP,
 // kept in urp-keywords-<version>.json. A new version of URP changes the rules
 // of its own only: the results of the others stay as they are. The file says
-// what the rules answered when it was written, not that Unity agrees; the
-// environment oracle compares with Unity.
+// what the rules answered when it was written; urp-keywords-<version>.unity.json
+// has what Unity answered, for the platform it was measured on.
 //
 // A rule that was wrong changes the file. Write it again and read the diff:
 //   node --import ./tools/_lib/ts-register.mjs libs/engine/tests/urp-versions.test.ts --update
@@ -18,6 +18,7 @@ import {
   PC_TEMPLATE_SETTINGS,
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
+  type RenderingPassKind,
 } from "../src/profile/rendering-environment";
 import { acceptedIn, fieldIn, NEWEST_URP, resolveRenderingKeywords, URP_VERSIONS, type UrpVersion } from "../src/profile/urp-versions";
 import { passKindKeywordTokens } from "../src/unit/unity-pass-unit";
@@ -71,6 +72,45 @@ for (const urp of URP_VERSIONS) {
     const now = results(urp);
     if (process.argv.includes("--update")) fs.writeFileSync(file, `${JSON.stringify(now, null, 1)}\n`);
     assert.deepEqual(now, JSON.parse(fs.readFileSync(file, "utf8")));
+  });
+}
+
+// `pnpm oracle:rendering-keywords` writes what Unity turned on.
+type UnityKeywords = {
+  graphicsApi: string;
+  keywords: string[];
+  /** What the changes are to. */
+  base: RenderingEnvironment;
+  /** `gtao`: which of the two kinds of occlusion ran. `on`: by pass, the places in `keywords`. */
+  cases: { change: Record<string, SettingValue>; gtao?: true; on: Partial<Record<RenderingPassKind, string>> }[];
+};
+
+// An editor has the variants of every light, so deferred goes by the lights
+// whatever Mixed Lighting says; a build goes by the setting, as the rules do
+// (DeferredLights.ResolveMixedLightingMode).
+const onlyInEditor = (name: string, { settings }: RenderingEnvironment) =>
+  !settings.mixedLighting && settings.renderingPath.startsWith("deferred") && /^(?:LIGHTMAP_SHADOW_MIXING|SHADOWS_SHADOWMASK|_MIXED_LIGHTING_SUBTRACTIVE)$/.test(name);
+// The first of a group without an off variant is on where no rule gives another: the analyzer takes it by itself.
+const UNSAID = "_FOG_ANALYTIC";
+// Keywords of passes that do not read them stay as the pass before left them.
+const DEPTH_NORMALS = new Set(["_WRITE_SMOOTHNESS", "_WRITE_RENDERING_LAYERS"]);
+
+for (const urp of URP_VERSIONS) {
+  test(`URP ${urp.version}: settings give the keywords that Unity turned on`, () => {
+    const unity = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, `urp-keywords-${urp.version}.unity.json`), "utf8")) as UnityKeywords;
+    assert.equal(unity.graphicsApi, "Direct3D11");
+    const base: RenderingEnvironment = { settings: { ...PC_TEMPLATE_SETTINGS, ...unity.base.settings }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, ...unity.base.scene } };
+    const others = unity.cases.flatMap(({ change, gtao, on }) => {
+      const environment = Object.entries(change).reduce((values, [key, value]) => withSetting(values, key, value), base);
+      return Object.entries(on).flatMap(([pass, places]) => {
+        const real = new Set(places.split(" ").filter(Boolean).map((place) => unity.keywords[Number(place)]));
+        const rules = resolveRenderingKeywords(environment, "d3d11", pass as RenderingPassKind, urp);
+        const wrong = unity.keywords.filter((name) => real.has(name) !== rules.has(name) && !(name === UNSAID && real.has(name))
+          && (pass !== "depth-normals" || DEPTH_NORMALS.has(name)) && !(real.has(name) && onlyInEditor(name, environment)));
+        return wrong.map((name) => `${name} is ${real.has(name) ? "on" : "off"} in ${pass}${gtao ? " with GTAO" : ""}: ${JSON.stringify(change)}`);
+      });
+    });
+    assert.deepEqual(others, []);
   });
 }
 

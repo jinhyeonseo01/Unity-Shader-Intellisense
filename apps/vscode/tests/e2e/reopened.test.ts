@@ -8,7 +8,7 @@ import type { Dashboard } from "../../src/dashboard";
 import type { GraphTabs } from "../../src/graph-tabs";
 import type { SymbolTabs } from "../../src/symbols-page";
 import { test, waitFor } from "./harness";
-import { changePreview, fieldOf, openShader, openSidebar, ROCK, rowOf, setValue, SHADER_ID, sidebarFile, tabOf, waitForSidebar } from "./sidebar";
+import { changePreview, choose, fieldOf, openShader, openSidebar, press, ROCK, rowOf, setValue, SHADER_ID, sidebarFile, tabOf, waitForSidebar } from "./sidebar";
 
 const graphTabs = () => vscode.commands.executeCommand<ReturnType<GraphTabs["shown"]>>("unityShader.graphTabs");
 const symbolTabs = () => vscode.commands.executeCommand<ReturnType<SymbolTabs["shown"]>>("unityShader.symbolTabs");
@@ -89,6 +89,13 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "first") {
     // Its own value again is no preview.
     await setValue("settings.ssao", true);
     await waitForSidebar((now) => fieldOf(now, "settings.ssao")!.change === "", "the setting is back");
+    // A Volume Profile of the scene, from the list of the project's: "None" and four.
+    await press("pickVolumeProfile");
+    await choose(4);
+    shown = await waitForSidebar((now) => fieldOf(now, "scene.ssao")!.value === "—", "the profile is previewed");
+    assert.match(shown.shader.html, />Scene_Profile</);
+    await press("revert", "volumeProfile");
+    await waitForSidebar((now) => fieldOf(now, "scene.ssao")!.value === "Before Opaque", "the project's profiles are back");
     await changePreview({ kind: "resetAll" });
     await waitForSidebar((now) => !rowOf(now, "_DETAIL_A")!.changed && !fieldOf(now, "platform")!.change, "everything is back");
   });

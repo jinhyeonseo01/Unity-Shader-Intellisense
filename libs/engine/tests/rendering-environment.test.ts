@@ -11,6 +11,7 @@ import {
   type RenderingEnvironment,
   type RenderingEnvironmentSettings,
   type RenderingPassKind,
+  type SceneAssumptions,
 } from "../src/profile/rendering-environment";
 import { RENDERING_ENVIRONMENT_KEYWORDS, resolveDecalTechnique } from "../src/profile/environment-rules";
 import { NEWEST_URP, nearestMeasured, resolveRenderingKeywords, URP_VERSIONS } from "../src/profile/urp-versions";
@@ -77,7 +78,7 @@ test("atlas needs a clustered path; deferred always enables the render pass keyw
   assert.ok(!keywords({ ...PC_TEMPLATE_SETTINGS, renderingPath: "forward" }, "d3d11").includes("_REFLECTION_PROBE_ATLAS"));
   const deferred = keywords({ ...PC_TEMPLATE_SETTINGS, renderingPath: "deferred", accurateGbufferNormals: true }, "d3d11", "gbuffer");
   for (const name of ["_RENDER_PASS_ENABLED", "_GBUFFER_NORMALS_OCT", "_WRITE_RENDERING_LAYERS"]) assert.ok(deferred.includes(name), name);
-  assert.ok(!deferred.includes("_SCREEN_SPACE_OCCLUSION"));
+  assert.ok(deferred.includes("_SCREEN_SPACE_OCCLUSION"));
 });
 
 test("decal technique follows path and platform", () => {
@@ -105,28 +106,28 @@ test("the keywords the rules turn on are the ones listed as the environment's", 
 });
 
 test("a keyword's reasons are the settings that have it on, or that alone would turn it on", () => {
-  const reasons = (settings: Partial<RenderingEnvironmentSettings>, pass: "forward" | "gbuffer" = "forward", platform = "d3d12") => {
-    const of = keywordReasons({ settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: DEFAULT_SCENE_ASSUMPTIONS }, platform, pass, NEWEST_URP);
+  const reasons = (settings: Partial<RenderingEnvironmentSettings>, pass: "forward" | "depth-normals" = "forward", platform = "d3d12", scene: Partial<SceneAssumptions> = {}) => {
+    const of = keywordReasons({ settings: { ...PC_TEMPLATE_SETTINGS, ...settings }, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, ...scene } }, platform, pass, NEWEST_URP);
     return (options: string[], value: string | null) => of(options, value).map(({ key, values }) => [key, ...values]);
   };
   const template = reasons({});
   assert.deepEqual(template(["_SHADOWS_SOFT"], "_SHADOWS_SOFT"), [["settings.softShadows"], ["scene.mainLightSoftShadows"]]);
   assert.deepEqual(template(["_LIGHT_COOKIES"], null), [["scene.cookieLights", true]]);
   assert.deepEqual(reasons({ renderingPath: "forward" })(["_CLUSTER_LIGHT_LOOP"], null), [["settings.renderingPath", "Forward+", "Deferred+"]]);
-  assert.deepEqual(reasons({ ssaoAfterOpaque: true })(["_SCREEN_SPACE_OCCLUSION"], null), [["settings.ssaoAfterOpaque", false]]);
+  assert.deepEqual(reasons({}, "forward", "d3d12", { ssao: "after-opaque" })(["_SCREEN_SPACE_OCCLUSION"], null), [["scene.ssao", "Before Opaque"]]);
   // In a pass of another kind no setting turns it on, and two settings that each do are no single reason.
-  assert.deepEqual(reasons({}, "gbuffer")(["_SCREEN_SPACE_OCCLUSION"], null), []);
+  assert.deepEqual(reasons({}, "depth-normals")(["_SCREEN_SPACE_OCCLUSION"], null), []);
   assert.deepEqual(reasons({ gpuResidentDrawer: true })(["_REFLECTION_PROBE_BLENDING"], "_REFLECTION_PROBE_BLENDING"), []);
   assert.deepEqual(reasons({ shEvaluation: "auto" }, "forward", "vulkan-android")(["EVALUATE_SH_VERTEX"], "EVALUATE_SH_VERTEX"), [["platform", "vulkan-android"], ["settings.shEvaluation"]]);
 });
 
 test("the reasons read as a line of the main ones and one of all", () => {
-  const environment = { settings: { ...PC_TEMPLATE_SETTINGS, ssaoAfterOpaque: true }, scene: DEFAULT_SCENE_ASSUMPTIONS };
+  const environment = { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS };
   const of = keywordReasons(environment, "d3d12", "forward", NEWEST_URP);
   const text = (name: string, value: string | null) => reasonsText(of([name], value), { nameOf: (key) => key, off: "Off" });
   const shadows = "Main Light: Per Pixel, Main Light: Cast Shadows";
   assert.deepEqual(text("_MAIN_LIGHT_SHADOWS_CASCADE", "_MAIN_LIGHT_SHADOWS_CASCADE"), { short: `${shadows} +2`, full: `${shadows}, Cascade Count, scene.mainLightCastsShadows` });
-  assert.equal(text("_SCREEN_SPACE_OCCLUSION", null).full, "SSAO: After Opaque: Off");
+  assert.equal(text("_MIXED_LIGHTING_SUBTRACTIVE", null).full, "scene.mixedLighting: Subtractive");
   assert.equal(text("_ADDITIONAL_LIGHTS", null).full, "Rendering Path: Forward / Deferred");
 });
 

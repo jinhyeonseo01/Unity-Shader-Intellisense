@@ -423,8 +423,10 @@ export type EnvironmentChange = SomeEnvironmentValues & {
   platform?: string;
   /** A quality level, by name. */
   quality?: string;
+  /** A Volume Profile that a volume of the scene has, by file id. */
+  volumeProfile?: string;
 };
-/** `key`: `platform`, `quality`, `settings.<name>`, `scene.<name>` or `engine.<name>`. */
+/** `key`: `platform`, `quality`, `volumeProfile`, `settings.<name>`, `scene.<name>` or `engine.<name>`. */
 export type EnvironmentItem = {
   key: string;
   base: SettingValue | null;
@@ -523,6 +525,8 @@ export type EnvironmentForm = {
   qualityLevels: QualityLevel[];
   platform: EnvironmentValue;
   quality: EnvironmentValue;
+  /** The Volume Profile taken as the scene's; null without project settings that it could lie over. */
+  volumeProfile: EnvironmentValue | null;
   /** Without URP, the Player settings alone. A field that means nothing under the applied values is left out. */
   sections: EnvironmentFormSection[];
 };
@@ -548,6 +552,10 @@ export type EnvironmentFormSection = {
 };
 /** `options`: value and label of each choice; null for a switch. `unknown`: `name`, the project's URP does not have the setting or its keywords under the names that are read; `value`, its file has a value of no known meaning, and `base` is what stands in for it. */
 export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: "name" | "value" };
+
+/** Request: the Volume Profiles of a project, as file ids. */
+export const VOLUME_PROFILES_REQUEST = "unityShader/volumeProfiles";
+export type VolumeProfilesParams = { projectRoot: string };
 
 /** Request: the keywords that change a shader in some pass, those Unity sets without a declaration included. Null for a shader the project does not have. */
 export const SHADER_KEYWORDS_REQUEST = "unityShader/shaderKeywords";
@@ -985,6 +993,8 @@ export type ProjectRendering = {
   /** The URP asset's default renderer and URP's global settings, likewise. */
   renderer: string | null;
   globalSettings: string | null;
+  /** The last of the Volume Profiles that were read, likewise: the URP asset's, else the project's default one. */
+  volumeProfile: string | null;
   /**
    * Where the environment comes from: the project's URP settings; URP's PC
    * template, in place of settings that could not be read (`notice`); or
@@ -995,7 +1005,7 @@ export type ProjectRendering = {
   platform: ProjectPlatform;
   /** The settings and the scene the keywords come from; null for a project without URP. */
   environment: RenderingEnvironment | null;
-  /** The settings, by key (`settings.<name>`), whose value in the files has no known meaning, and that have Unity's default in `environment` instead. */
+  /** The settings, by key (`settings.<name>`, `scene.<name>`), whose value in the files has no known meaning, and that have Unity's default in `environment` instead. */
   unknownValues: string[];
   player: PlayerSettings;
   /**

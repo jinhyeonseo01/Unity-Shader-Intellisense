@@ -220,6 +220,7 @@ export class ShaderPanel extends FormView {
       case "pickUnityVersion": return void commands.executeCommand("unityShader.pickUnityVersion", key);
       case "connectUnity": return void commands.executeCommand("unityShader.connectUnity");
       case "pickPass": return void commands.executeCommand("unityShader.pickPass");
+      case "pickVolumeProfile": return void commands.executeCommand("unityShader.pickVolumeProfile");
       case "savePreset":
       case "exportPresets":
       case "importPresets": return void commands.executeCommand(`unityShader.${action}`);

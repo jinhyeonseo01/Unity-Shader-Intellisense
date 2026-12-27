@@ -1,12 +1,13 @@
 // The rendering environment a Unity project sets, read from its text-
 // serialized files without Unity: the quality level the editor uses, that
 // level's URP Asset (else the Graphics settings' one), the asset's default
-// renderer with its renderer features, URP's graphics settings, and the
+// renderer with its renderer features, URP's graphics settings, the Volume
+// Profiles of both (volume-profiles.ts), and the
 // Player settings (player-settings.ts) with the platform the editor draws with
 // (editor-platform.ts). A field a file does not have takes the value URP's C#
 // gives it, as Unity does when it loads the file. The rest of the environment
-// stays the engine's default: the scene (fog, mixed lighting) and XR are not
-// project settings.
+// stays the engine's default: the lights, fog mode and mixed lighting of the
+// scene and XR are not project settings.
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -23,6 +24,7 @@ import { readText } from "./files";
 import { engineSettings, readPlayer } from "./player-settings";
 import type { UnityEnvironment } from "./unity-bridge";
 import { isMap, metaGuid, parseUnityYaml, type UnityObject, type YamlMap, type YamlValue } from "./unity-yaml";
+import { volumeValues } from "./volume-profiles";
 
 // The GUIDs of URP's scripts (their .cs.meta files in the package), which
 // Unity keeps from version to version so that assets keep their scripts.
@@ -41,8 +43,8 @@ export const URP_PACKAGE = "com.unity.render-pipelines.universal";
 export const urpOf = (packages: readonly { name: string; version?: string | null }[] | null): UrpVersion => urpVersionOf(packages?.find(({ name }) => name === URP_PACKAGE)?.version);
 
 /** One quality level's environment: null when it renders without URP (the Built-in Render Pipeline or another pipeline). */
-export type QualityLevelEnvironment = Pick<ProjectRendering, "pipelineAsset" | "renderer" | "globalSettings" | "environment" | "unknownValues">;
-export const NO_ASSETS = { pipelineAsset: null, renderer: null, globalSettings: null, unknownValues: [] };
+export type QualityLevelEnvironment = Pick<ProjectRendering, "pipelineAsset" | "renderer" | "globalSettings" | "volumeProfile" | "environment" | "unknownValues">;
+export const NO_ASSETS = { pipelineAsset: null, renderer: null, globalSettings: null, volumeProfile: null, unknownValues: [] };
 
 // A file the environment needs and cannot be read; the project then gets a preset.
 class Unreadable extends Error {
@@ -205,7 +207,7 @@ function hadQuadraticFalloff(reader: ProjectReader, graphics: YamlMap, levels: Y
   });
 }
 
-function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | null): QualityLevelEnvironment {
+function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | null, sceneProfile: string | null = null): QualityLevelEnvironment {
   const graphics = reader.objects("ProjectSettings/GraphicsSettings.asset")?.[0]?.fields ?? {};
   const quality = index === null ? undefined : levels[index];
   const pipeline = pipelineOf(reader, graphics, quality);
@@ -225,11 +227,9 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
     return meanings[standard];
   };
   const on = (name: keyof RenderingEnvironmentSettings, value: YamlValue | undefined, standard: boolean) => oneOf(name, [false, true], value, standard ? 1 : 0);
-  const ssao = feature(SCRIPTS.ssao);
   const reflection = feature(SCRIPTS.screenSpaceReflection);
   const decal = feature(SCRIPTS.decal);
   const decalSettings = isMap(decal?.m_Settings) ? decal.m_Settings : {};
-  const decalTechnique = oneOf("decal", ["automatic", "dbuffer", "screen-space"], decalSettings.technique, 0);
   const dbuffer = isMap(decalSettings.dBufferSettings) ? decalSettings.dBufferSettings : {};
   const falloff = graphicsSetting("URPLightFalloffSettings");
   const settings: RenderingEnvironmentSettings = {
@@ -256,16 +256,12 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
     renderingPath: oneOf("renderingPath", ["forward", "deferred", "forward-plus", "deferred-plus"], rendererFields.m_RenderingMode, 0),
     accurateGbufferNormals: on("accurateGbufferNormals", rendererFields.m_AccurateGbufferNormals, false),
     // Renderer Features
-    ssao: ssao !== undefined,
-    ssaoAfterOpaque: isMap(ssao?.m_Settings) && bool(ssao.m_Settings.AfterOpaque, false),
+    ssao: feature(SCRIPTS.ssao) !== undefined,
     screenSpaceShadows: feature(SCRIPTS.screenSpaceShadows) !== undefined,
     screenSpaceReflection: reflection !== undefined,
     screenSpaceReflectionAfterOpaque: on("screenSpaceReflectionAfterOpaque", reflection?.afterOpaque, false),
-    decal: decal ? decalTechnique : "none",
-    // Automatic always renders the DBuffer with all surface data (DecalRendererFeature.GetDBufferSettings).
-    decalSurfaceData: decalTechnique === "automatic"
-      ? "albedo-normal-maos"
-      : oneOf("decalSurfaceData", ["albedo", "albedo-normal", "albedo-normal-maos"], dbuffer.surfaceData, 2),
+    decal: decal ? oneOf("decal", ["automatic", "dbuffer", "screen-space"], decalSettings.technique, 0) : "none",
+    decalSurfaceData: oneOf("decalSurfaceData", ["albedo", "albedo-normal", "albedo-normal-maos"], dbuffer.surfaceData, 2),
     decalLayers: on("decalLayers", decalSettings.decalLayers, false),
     volumetricFog: feature(SCRIPTS.volumetricFog) !== undefined,
     // Quality
@@ -281,17 +277,29 @@ function readLevel(reader: ProjectReader, levels: YamlMap[], index: number | nul
     // XR
     xrMobile: false,
   };
-  return { pipelineAsset: pipeline.file, renderer, globalSettings, environment: { settings, scene: DEFAULT_SCENE_ASSUMPTIONS }, unknownValues };
+  // Unity goes on without a profile that is not there.
+  const sceneObjects = sceneProfile === null ? null : reader.objects(sceneProfile);
+  const profiles = [
+    reader.referenced(graphicsSetting("URPDefaultVolumeProfileSettings")?.m_VolumeProfile, globalSettings ?? "", false),
+    reader.referenced(asset.m_VolumeProfile, pipeline.file, false),
+    sceneObjects && { file: sceneProfile!, objects: sceneObjects },
+  ].filter((profile) => profile !== null);
+  const volumes = volumeValues(profiles.map(({ objects }) => objects));
+  return {
+    pipelineAsset: pipeline.file, renderer, globalSettings, volumeProfile: profiles.at(-1)?.file ?? null,
+    environment: { settings, scene: { ...DEFAULT_SCENE_ASSUMPTIONS, ...volumes.scene } }, unknownValues: [...unknownValues, ...volumes.unknown],
+  };
 }
 
 /**
  * The environment of a quality level, by index (null: the editor's level).
+ * `sceneProfile`: a Volume Profile of a scene, which lies over the project's.
  * Throws when a file it needs is binary or missing.
  */
-export function readQualityLevel(root: string, level: number | null, unity: UnityEnvironment | null = null): QualityLevelEnvironment & { files: string[] } {
+export function readQualityLevel(root: string, level: number | null, unity: UnityEnvironment | null = null, sceneProfile: string | null = null): QualityLevelEnvironment & { files: string[] } {
   const reader = new ProjectReader(root, unity);
   const { levels, current } = readQualityLevels(reader);
-  return { ...readLevel(reader, levels, level ?? current), files: reader.files };
+  return { ...readLevel(reader, levels, level ?? current, sceneProfile), files: reader.files };
 }
 
 /** The profile tokens of an environment on a platform: the platform, the Player settings, then the keywords it turns on. */

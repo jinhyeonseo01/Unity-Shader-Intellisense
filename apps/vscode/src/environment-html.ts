@@ -2,13 +2,13 @@
 // then the settings by where Unity decides them.
 import { l10n } from "vscode";
 import {
-  briefText, type EnvironmentForm, type EnvironmentFormField, type EnvironmentFormSection, type QualityLevel, type ShaderContext,
+  briefText, type EnvironmentForm, type EnvironmentFormField, type EnvironmentFormSection, type EnvironmentValue, type QualityLevel, type ShaderContext,
 } from "@clerin/shader-language-server/protocol";
 import { attribute, link, optionHtml, options, switchHtml } from "./controls";
 import { environmentValueText, fileName, platformSource, projectName, qualitySource, qualityText, sceneLabel } from "./labels";
 import { escapeHtml as h } from "./page";
 
-function changedText(fields: EnvironmentFormField[]): string {
+function changedText(fields: EnvironmentValue[]): string {
   const changed = fields.filter(({ previewed }) => previewed).length;
   return changed ? ` <span class="mine">${h(l10n.t("{0} changed", changed))}</span>` : "";
 }
@@ -42,27 +42,43 @@ function levelHtml({ name, summary }: QualityLevel, { applied, base }: Environme
     { chosen, live, end: name === base ? `<small>${h(l10n.t("the project's"))}</small>` : "" });
 }
 
-function placeHtml({ id, title, fields, brief, file }: EnvironmentFormSection, live: boolean): string {
+/** The Volume Profile that is taken as the scene's. A project can have many, so a list of its own asks for one. */
+function profileRow({ applied, previewed, key }: EnvironmentValue, live: boolean): string {
+  const name = l10n.t("Volume Profile of the scene");
+  const shown = typeof applied === "string" ? fileName(applied).replace(/\.asset$/i, "") : l10n.t("None");
+  const title = typeof applied === "string" ? applied : l10n.t("Choose a Volume Profile of the project");
+  const change = previewed && live ? `<span class="change">${link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) })}</span>` : "";
+  return `<div class="row${previewed ? " changed" : ""}" data-setting="${h(name)}"><span${previewed ? ' class="mine"' : ""}>${h(name)}</span>${
+    live ? link("pickVolumeProfile", shown, { title }) : `<span>${h(shown)}</span>`}${change}</div>`;
+}
+
+/** The section of the volumes also has the profile that decides them. */
+type Place = EnvironmentFormSection & { profile: EnvironmentValue | null };
+const valuesOf = ({ fields, profile }: Place): EnvironmentValue[] => [...(profile ? [profile] : []), ...fields];
+
+function placeHtml(place: Place, live: boolean): string {
+  const { id, title, fields, brief, file, profile } = place;
   return `<details class="place" data-key="section:${id}"><summary>${h(title ?? sceneLabel(id))}${
-    file ? link("environmentFile", fileName(file.id).replace(/\.asset$/, ""), { key: id, title: l10n.t("Open {0}", file.id) }) : ""}${changedText(fields)}<small class="brief">${
-    h(briefText(brief, { nameOf: sceneLabel }) || l10n.t("None"))}</small></summary>${fields.map((field) => settingRow(field, live)).join("")}</details>`;
+    file ? link("environmentFile", fileName(file.id).replace(/\.asset$/, ""), { key: id, title: l10n.t("Open {0}", file.id) }) : ""}${changedText(valuesOf(place))}<small class="brief">${
+    h(briefText(brief, { nameOf: sceneLabel }) || l10n.t("None"))}</small></summary>${profile ? profileRow(profile, live) : ""}${fields.map((field) => settingRow(field, live)).join("")}</details>`;
 }
 
 /** The places of a scope; nothing without one. */
-function scopeHtml(id: EnvironmentFormSection["scope"], title: string, places: EnvironmentFormSection[], live: boolean): string {
+function scopeHtml(id: EnvironmentFormSection["scope"], title: string, places: Place[], live: boolean): string {
   if (!places.length) return "";
-  return `<details class="scope" data-key="scope:${id}" open><summary>${h(title)}${changedText(places.flatMap(({ fields }) => fields))}</summary>${
+  return `<details class="scope" data-key="scope:${id}" open><summary>${h(title)}${changedText(places.flatMap(valuesOf))}</summary>${
     places.map((place) => placeHtml(place, live)).join("")}</details>`;
 }
 
-export function environmentHtml({ platform, platforms, quality, qualityLevels, sections }: EnvironmentForm, context: ShaderContext, live: boolean): string {
+export function environmentHtml({ platform, platforms, quality, qualityLevels, volumeProfile, sections }: EnvironmentForm, context: ShaderContext, live: boolean): string {
   const { environment: previewed, project, rendering } = context;
   const settingsChanged = previewed.some(({ key }) => key !== "quality" && key !== "platform");
   const notes = [
     ...(rendering.connected ? [l10n.t("The values are those Unity has now, saved or not.")] : []),
     ...project.unmeasured.map(({ product, version, used }) => l10n.t("{0} {1} is not measured yet: the rules of {0} {2} are used.", product, version, used)),
   ];
-  const of = (scope: EnvironmentFormSection["scope"]) => sections.filter((section) => section.scope === scope);
+  const of = (scope: EnvironmentFormSection["scope"]) => sections.filter((section) => section.scope === scope)
+    .map((section): Place => ({ ...section, profile: section.id === "volumes" ? volumeProfile : null }));
   const levelTitle = h(l10n.t("Quality level"));
   const find = h(l10n.t("Find a setting"));
   return [

@@ -32,6 +32,7 @@
   "unityShader.pickPass.title": "Host-Pass wählen...",
   "unityShader.pickPlatform.title": "Plattform in der Vorschau...",
   "unityShader.pickQuality.title": "Qualitätsstufe in der Vorschau...",
+  "unityShader.pickVolumeProfile.title": "Volume Profile der Szene in der Vorschau...",
   "unityShader.pickMaterial.title": "Material wählen...",
   "unityShader.pickKeyword.title": "Schlüsselwort in der Vorschau...",
   "unityShader.savePreset.title": "Schlüsselwörter als Vorgabe speichern...",

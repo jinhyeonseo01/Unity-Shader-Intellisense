@@ -40,9 +40,9 @@ export class ShaderProfiles {
   // Of the preview's `revision`.
   private applied: AppliedEnvironment | undefined;
   private revision = -1;
-  // A level another than the editor's is read when it is first previewed;
-  // null: its files cannot be read.
-  private readonly levels = new Map<number, QualityLevelEnvironment | null>();
+  // A level another than the editor's, or one under a Volume Profile of the
+  // scene, is read when it is first previewed; null: its files cannot be read.
+  private readonly levels = new Map<string, QualityLevelEnvironment | null>();
   // Made when first asked for, and again when Unity tells of other settings.
   private inUse: RenderingNow | undefined;
 
@@ -164,7 +164,9 @@ export class ShaderProfiles {
       (key, value) => !/^(?:settings|scene)\./.test(key) || acceptedIn(this.urp, key, value));
     const editorLevel = rendering.quality === null ? null : rendering.qualityLevels[rendering.quality] ?? null;
     const level = change.quality === undefined ? null : this.level(change.quality);
-    const base = level ?? rendering;
+    // A profile that is gone changes nothing.
+    const underProfile = change.volumeProfile === undefined ? null : this.underProfile(level ? change.quality! : null, change.volumeProfile);
+    const base = underProfile ?? level ?? rendering;
     const platform: ProjectPlatform = change.platform === undefined ? rendering.platform : { id: change.platform, source: "preview" };
     const environment = base.environment && {
       settings: { ...base.environment.settings, ...change.settings },
@@ -176,34 +178,48 @@ export class ShaderProfiles {
     const baseValue = (key: string) => {
       if (key === "platform") return rendering.platform.id;
       if (key === "quality") return editorLevel;
+      if (key === "volumeProfile") return null;
       return settingAt({ ...base.environment, engine: player }, key) ?? null;
     };
     const items = [...environmentItems(change)].flatMap(([key, applied]): EnvironmentItem[] => {
-      // Without URP there are no settings to change, and a level that is gone changes nothing.
-      const applies = key === "platform" || key.startsWith("engine.") || (key === "quality" ? level !== null : environment !== null);
+      // Without URP there are no settings to change, and a level or a profile that is gone changes nothing.
+      const applies = key === "platform" || key.startsWith("engine.") || (key === "quality" ? level !== null : key === "volumeProfile" ? underProfile !== null : environment !== null);
       return applies ? [{ key, base: baseValue(key), applied }] : [];
     });
-    const { pipelineAsset, renderer, globalSettings, unknownValues } = base;
-    return { platform, quality, pipelineAsset, renderer, globalSettings, unknownValues, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine, this.urp) };
+    const { pipelineAsset, renderer, globalSettings, volumeProfile, unknownValues } = base;
+    return { platform, quality, pipelineAsset, renderer, globalSettings, volumeProfile, unknownValues, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine, this.urp) };
   }
 
   /** The environment of a quality level; null when its files cannot be read. */
   level(name: string): QualityLevelEnvironment | null {
-    const { root } = this.project;
     const { rendering } = this;
     const index = rendering.qualityLevels.indexOf(name);
     if (index < 0) return null;
     if (index === rendering.quality && rendering.source !== "preset") return rendering;
     if (this.project.standalone) return presetLevel(name);
-    if (!this.levels.has(index)) {
+    return this.read(index, null);
+  }
+
+  /** The environment of a quality level (null: the editor's) with a Volume Profile of the scene; null when that says nothing. */
+  private underProfile(name: string | null, profile: string): QualityLevelEnvironment | null {
+    const { rendering } = this;
+    if (rendering.source !== "project") return null;
+    const level = this.read(name === null ? rendering.quality : rendering.qualityLevels.indexOf(name), profile);
+    return level?.volumeProfile === profile ? level : null;
+  }
+
+  private read(index: number | null, profile: string | null): QualityLevelEnvironment | null {
+    const { root } = this.project;
+    const key = `${index} ${profile ?? ""}`;
+    if (!this.levels.has(key)) {
       try {
-        const { files, ...level } = readQualityLevel(root, index, this.unity?.environment(root));
+        const { files, ...level } = readQualityLevel(root, index, this.unity?.environment(root), profile);
         this.watch(files);
-        this.levels.set(index, level);
+        this.levels.set(key, level);
       } catch {
-        this.levels.set(index, null);
+        this.levels.set(key, null);
       }
     }
-    return this.levels.get(index) ?? null;
+    return this.levels.get(key) ?? null;
   }
 }

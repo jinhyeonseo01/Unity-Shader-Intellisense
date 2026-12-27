@@ -146,6 +146,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "混合光源的光照模式",
   "layout.highlightSettings.environment.scene.fog": "雾",
   "layout.highlightSettings.environment.scene.fogVolume": "Fog 体积覆盖",
+  "layout.highlightSettings.environment.scene.ssao": "Screen Space Ambient Occlusion 体积覆盖",
   "layout.highlightSettings.environment.scene.screenSpaceReflection": "Screen Space Reflection 体积覆盖",
   "layout.highlightSettings.environment.source": "开 · {list}",
   "layout.highlightSettings.environment.source.off": "关 · 可由此开启：{list}",

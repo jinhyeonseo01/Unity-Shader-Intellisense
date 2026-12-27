@@ -30,7 +30,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
 | `unityShader/keywordCatalog` | Unity의 키워드 이름을 정하는 곳으로 묶은 목록과, 선언하지 않아도 적용되는 이름, Pass가 하나만 쓰는 이름의 묶음(엔진의 `profile/keyword-catalog.ts`). 사이드바의 고급 목록이 쓴다 |
 | `unityShader/setPreview` | 미리보기 하나를 바꾸거나 되돌린다(§3.5). 화면이 본 리비전을 함께 보내고, 그 뒤에 다른 변경이 있었으면 적용하지 않고 `stale`을 준다 |
 | `unityShader/previewChanged` | 초기화 옵션 `preview`를 보낸 클라이언트에 보내는 알림. 미리보기가 바뀔 때마다 전체 상태와 리비전, 빠진 머티리얼을 담는다. 클라이언트가 저장했다가 다음 초기화 때 돌려준다 |
-| `unityShader/environment` | 렌더링 환경 폼에 그릴 값(§4.7): 고를 수 있는 플랫폼, 품질 레벨과 그 요약(렌더링 경로, 그림자, SSAO), 설정이 정해지는 곳마다 요약과 프로젝트의 파일, 항목마다 기준값·적용값과 미리보기 중인지 |
+| `unityShader/environment` | 렌더링 환경 폼에 그릴 값(§4.7): 고를 수 있는 플랫폼, 품질 레벨과 그 요약(렌더링 경로, 그림자, SSAO), 설정이 정해지는 곳마다 요약과 프로젝트의 파일, 항목마다 기준값·적용값과 미리보기 중인지, 장면의 것으로 고른 Volume Profile |
+| `unityShader/volumeProfiles` | 프로젝트 `Assets/`의 Volume Profile. 고르기 목록이 쓴다 |
 | `unityShader/shaderKeywords` | 프로젝트의 셰이더 하나를 바꾸는 키워드 이름들. 선언하지 않아도 적용되는 이름을 포함한다. 없는 셰이더면 `null`이다. 프리셋을 가져올 때 쓴다 |
 | `unityShader/hostChoices` | 헤더를 include하는 Pass 목록과 지금 쓰는 Pass. 목록마다 헤더로 이어지는 첫 include의 줄이 있다. `assumable`은 include하지 않는 Pass도 고를 수 있는지다(§3.5) |
 | `unityShader/shaderPasses` | 프로젝트의 `.shader` 하나에서 프로그램이 있는 Pass 목록. 헤더가 들어 있다고 가정할 Pass를 고를 때 쓴다 |
@@ -141,7 +142,8 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   2. 그 레벨의 `customRenderPipeline`. 없으면 `ProjectSettings/GraphicsSettings.asset`의 `m_CustomRenderPipeline`. 둘 다 없거나 URP Asset이 아니면(Built-in, 다른 파이프라인) 환경 키워드가 없다
   3. URP Asset의 필드, `m_RendererDataList[m_DefaultRendererIndex]` Renderer의 렌더링 경로와 Accurate G-buffer normals, 그 Renderer에서 켜진(`m_Active`) Feature: SSAO, Decal, Screen Space Shadows, Screen Space Reflection, Volumetric Fog
   4. URP 전역 설정(GraphicsSettings의 `m_RenderPipelineGlobalSettingsMap`)의 그래픽 설정: 노출, 광원 감쇠, 바이큐빅 라이트맵, 반사 프로브 회전. 전역 설정 파일이 없으면 Unity처럼 기본값이다
-  5. `ProjectSettings/ProjectSettings.asset`(Player): 색 공간, 정밀도 모델, 라이트맵 인코딩, 노멀맵 인코딩(아래)
+  5. Volume Profile(`volume-profiles.ts`): 전역 설정의 기본 Profile, 그 위에 URP Asset의 Profile. Unity의 `VolumeManager`처럼 켜진(`active`) 컴포넌트에서 덮어쓴(`m_OverrideState`) 값만 차례로 얹고, 아무도 덮어쓰지 않은 값은 C#의 초기값이다. 오브젝트 셰이더의 키워드에 영향을 주는 셋만 읽는다: SSAO(세기, 반지름, 감쇠 거리가 모두 0보다 커야 켜진다. After Opaque), 화면 공간 반사의 `mode`, 볼륨 포그(둘 다 켜져 있으면 볼류메트릭). 볼륨 포그는 스크립팅 define `VOLUMETRIC_FOG`를 넣은 프로젝트에만 있고 Renderer Feature도 있어야 하므로, 그 밖의 프로젝트에서는 값이 있어도 아무것도 바꾸지 않는다. Profile이 없으면 건너뛴다
+  6. `ProjectSettings/ProjectSettings.asset`(Player): 색 공간, 정밀도 모델, 라이트맵 인코딩, 노멀맵 인코딩(아래)
 - 참조(`{fileID, guid}`)의 에셋은 `Assets/`와 `Packages/`(프로젝트 안 패키지)의 `.asset.meta`에서 GUID로 찾는다. 숨은 폴더와 `~`로 끝나는 폴더는 Unity처럼 건너뛴다. 객체의 종류(URP Asset, Renderer, Feature)는 스크립트 GUID로 가린다. Unity는 패키지 스크립트의 GUID를 버전이 바뀌어도 지킨다.
 - 파일에 없는 필드는 URP C#의 초기값이다. Unity가 파일을 읽을 때와 같다.
   - 광원 감쇠: 전역 설정에 항목이 없으면, 품질 레벨과 Graphics 설정이 가리키는 URP Asset 가운데 하나라도 예전 필드(`m_LightFalloffMode`)가 Quadratic이면 Quadratic이다. Unity는 `Assets/`의 URP Asset을 모두 본다(`URPLightFalloffSettings.MigrateLightFalloffMode`).
@@ -157,13 +159,13 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 활성 빌드 타깃은 쓰지 않는다. 에디터의 API를 바꾸지 않고, Unity는 그것을 `Library/`의 바이너리 파일(`EditorUserBuildSettings.asset`, `BuildProfileContext.asset`)에 둔다. 그래픽 하드웨어가 첫 API를 못 쓰면 Unity는 다음 API로 넘어가지만 서버는 알 수 없다. 명령줄 `-force-d3d11` 같은 강제도 모른다.
   - Player 설정 파일이 텍스트가 아니면 에디터가 고르는 API다. 그때는 다른 설정 파일도 텍스트가 아니라 알림이 나온다.
 - Player 설정(`player-settings.ts` `readPlayer`, `engineSettings`)은 키워드가 아니라 Unity가 넣는 define을 바꾼다. 색 공간(`m_ActiveColorSpace`)과 정밀도 모델(`shaderPrecisionModel`)은 프로젝트에 하나이고, 라이트맵 인코딩(`m_BuildTargetGroupLightmapEncodingQuality`)과 노멀맵 인코딩(`m_BuildTargetNormalMapEncoding`)은 빌드 타깃마다 있다. 목록에 없으면 그 타깃의 Unity 기본값이다. 엔진의 기본값과 다른 것만 `@setting` 토큰으로 준다.
-- 읽지 않는 것: 장면(광원, 포그, 혼합 조명, Volume)은 엔진의 기본 가정이고 XR 모바일은 끔이다. 화면 공간 반사는 Feature가 있으면 Volume의 기본값(불투명)대로 켜진 것으로 본다. 규칙은 투명 오브젝트만 받는 경우를 구분하지 않고 불투명을 기준으로 한다.
+- 읽지 않는 것: 장면(광원, 포그 모드, 혼합 조명)은 엔진의 기본 가정이고 XR 모바일은 끔이다. 장면의 Volume이 쓰는 Profile은 사용자가 고르면 프로젝트의 Profile 위에 얹는다(§4.7). 하나만 고르고, 온전히 섞인 것으로 본다. SSAO를 Renderer Feature에 저장한 예전 에셋의 값은 URP가 에디터에서 Profile로 한 번 옮긴 뒤에 읽힌다. 규칙은 투명 오브젝트만 받는 경우를 구분하지 않고 불투명을 기준으로 한다.
 - 필요한 파일이 텍스트 직렬화가 아니면(Asset Serialization이 Force Text가 아님) `binary`, 참조한 에셋이 없으면 `missing`을 `rendering.notice`에 담는다. 그때 URP 패키지가 있는 프로젝트는 URP 템플릿의 PC 설정으로, 없는 프로젝트는 환경 없이 분석한다. 파일 하나만 빠져도 환경 전체를 템플릿으로 바꾼다. 섞으면 어느 값이 프로젝트 것인지 알 수 없다. 알림은 서버 출력과 분석 상태 보기(§4.3)에 나온다.
 - 결과는 `UnityProject.rendering`이다: 품질 레벨 이름, 쓰는 레벨, 파이프라인 에셋 경로, 출처(`project`, `preset`, `none`), 알림, 플랫폼(ID와 출처), 키워드, 읽은 파일.
   - 키워드는 분석 프로필 토큰이다. 첫째가 플랫폼 `@platform:<ID>`다. URP 환경이 없어도 있다. 환경 키워드는 그 플랫폼에서 푼다(플랫폼마다 다른 키워드가 있다). 모든 Pass 종류에 같은 키워드는 이름만, 나머지는 `이름@종류`다(엔진 `passKindKeywordTokens`, 사이트와 같은 규칙).
   - 키워드는 선언한 단위에서만 정의되므로(엔진 `unity-pass-unit.ts`) URP 키워드를 선언하지 않는 셰이더에는 영향이 없다.
 - YAML 읽기(`unity-yaml.ts`)는 Unity가 쓰는 부분만 다룬다: `--- !u!<클래스> &<fileID>` 문서, 블록 맵과 목록(목록은 키와 같은 들여쓰기), 여러 줄로 감싼 흐름 맵, 따옴표 문자열. 모르는 줄(감싼 긴 문자열)은 건너뛴다. 의존성을 더하지 않으려고 직접 썼다.
-- 확인: 서버 시험 fixture `libs/language-server/tests/fixtures/urp-settings`를 Unity 6000.7.1f1이 읽은 값(`pnpm oracle:rendering-settings`가 쓰는 `urp-settings.unity.json`)과 비교한다. 품질 레벨 다섯(URP 템플릿의 Mobile과 PC, 설정 대부분을 바꾼 Deferred+, 필드를 쓰지 않은 에셋, 파이프라인 없는 레벨)이 모두 같다. 오라클은 Unity가 에셋을 고쳐 쓰므로 fixture의 복사본에서 돈다.
+- 확인: 서버 시험 fixture `libs/language-server/tests/fixtures/urp-settings`를 Unity 6000.7.1f1이 읽은 값(`pnpm oracle:rendering-settings`가 쓰는 `urp-settings.unity.json`)과 비교한다. 품질 레벨 다섯(URP 템플릿의 Mobile과 PC, 설정 대부분을 바꾼 Deferred+, 필드를 쓰지 않은 에셋, 파이프라인 없는 레벨)이 모두 같다. Volume 값도 프로젝트의 Profile만 있을 때와 장면의 Profile을 얹었을 때를 비교한다. 오라클은 Unity가 에셋을 고쳐 쓰므로 fixture의 복사본에서 돈다.
 
 ### 2.5 다시 읽기
 
@@ -543,8 +545,9 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - **고급**: 모든 키워드를 이름으로 보인다. 홀로 선언된 키워드는 자동·켜짐·꺼짐을 고르고, 한 그룹의 키워드는 한 묶음에서 자동·꺼짐·키워드 가운데 하나만 고른다. 묶음은 Pass가 선언한 그룹이다. 선언하지 않은 키워드는 Unity 셰이더가 함께 선언하는 것끼리 묶고(`KEYWORD_CHOICES`, `pnpm check:keywords`가 패키지와 비교), Pass가 그 가운데 일부만 선언했으면 나머지도 같은 묶음에 둔다. 셰이더 고유 키워드 다음에 Unity의 키워드(`unityShader/keywordCatalog`)를 사이트의 고급 설정과 같은 구역으로 보이고, Pass가 선언하지 않은 것은 그렇다고 적는다. 고급 여부는 작업 공간 저장소에 남는다.
 - **렌더링 환경 탭**: 위에서부터 플랫폼, 품질 레벨, 설정이다. 값은 서버가 준다(`unityShader/environment`, 서버의 `project/environment-form.ts`). 항목 표는 사이트와 같은 `profile/environment-fields.ts`다.
   - 품질 레벨은 머티리얼 탭과 같은 세로 목록에서 고른다. 줄마다 그 레벨의 렌더링 경로, 그림자, SSAO가 있고, 프로젝트가 쓰는 레벨에는 "프로젝트 값", 설정을 바꾸면 고른 레벨에 "수정됨"이 붙는다.
-  - 설정은 **어디서 정해지는가**로 묶는다: 품질 레벨(URP Asset, Renderer, Renderer Features, Quality), 프로젝트 전체(Graphics, Player), 장면과 카메라(조명, 포그와 Volume). 마지막은 프로젝트 설정으로 알 수 없어 가정이라고 적는다. 큰 묶음 셋은 펼치고 안쪽은 접은 채 시작하며, 접힌 줄에 주요 값을 요약한다. 바꾼 개수는 묶음 제목에 있다.
+  - 설정은 **어디서 정해지는가**로 묶는다: 품질 레벨(URP Asset, Renderer, Renderer Features, Quality), 프로젝트 전체(Graphics, Player), 장면과 카메라(조명, 포그와 Volume). 마지막은 프로젝트 설정으로 알 수 없어 가정이라고 적는다. 그 가운데 SSAO, 화면 공간 반사, 볼륨 포그는 프로젝트의 Volume Profile에서 읽은 값에서 시작한다. 큰 묶음 셋은 펼치고 안쪽은 접은 채 시작하며, 접힌 줄에 주요 값을 요약한다. 바꾼 개수는 묶음 제목에 있다.
   - 묶음 제목 옆의 파일 이름을 누르면 그 설정이 있는 프로젝트의 파일을 연다. 템플릿 값으로 분석하는 프로젝트와 프로젝트 밖의 폴더에는 없다.
+  - 볼륨 묶음의 첫 줄에서 장면의 Volume Profile을 고른다(명령 `unityShader.pickVolumeProfile`, 변경의 키 `volumeProfile`). 고르면 기준값이 그 Profile을 얹은 값이 되고, 하나씩 바꾼 값은 그 위에 남는다. 파일이 사라지면 고르지 않은 것과 같다. 품질 레벨 고르기와 같은 방식이다.
   - "설정 찾기"와 "바뀐 것만"은 보이는 줄만 거른다. 거르는 동안 펼친 묶음은 기억하지 않는다.
   - 목록은 어떤 셰이더를 열어도 같다. 지금 플랫폼이나 다른 설정 때문에 아무것도 바꾸지 않는 항목은 숨긴다. 바꾼 값은 프로젝트의 모든 셰이더에 적용되고, 원래 값을 고르면 미리보기에서 빠진다.
 - **머티리얼 탭**: 새 머티리얼, URP 프리셋, 저장한 프리셋, 이 셰이더를 쓰는 프로젝트 머티리얼에서 하나를 고른다. 목록은 명령의 고르기 목록과 같다(`material-choices.ts`).

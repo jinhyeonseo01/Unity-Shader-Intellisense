@@ -167,6 +167,7 @@ export function sceneLabel(key: string): string {
     case "scene.mixedLighting": return l10n.t("Mixed light lighting mode");
     case "scene.fog": return l10n.t("Fog");
     case "scene.fogVolume": return l10n.t("Fog volume override");
+    case "scene.ssao": return l10n.t("Screen Space Ambient Occlusion volume override");
     case "scene.screenSpaceReflection": return l10n.t("Screen Space Reflection volume override");
     default: return key;
   }

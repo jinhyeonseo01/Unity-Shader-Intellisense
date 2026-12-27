@@ -102,7 +102,7 @@ test("reading a project gives its version, editor, packages and rendering enviro
       quality: null,
       pipelineAsset: null,
       renderer: null,
-      globalSettings: null,
+      globalSettings: null, volumeProfile: null,
       source: "none",
       notice: null,
       platform: { id: "glcore-linux", source: "editor-default" },

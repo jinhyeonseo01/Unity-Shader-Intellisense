@@ -32,6 +32,7 @@
   "unityShader.pickPass.title": "ホスト Pass を選択...",
   "unityShader.pickPlatform.title": "プラットフォームをプレビュー...",
   "unityShader.pickQuality.title": "品質レベルをプレビュー...",
+  "unityShader.pickVolumeProfile.title": "シーンの Volume Profile をプレビュー...",
   "unityShader.pickMaterial.title": "マテリアルを選択...",
   "unityShader.pickKeyword.title": "キーワードをプレビュー...",
   "unityShader.savePreset.title": "キーワードをプリセットとして保存...",

@@ -126,10 +126,12 @@ Unity는 전처리 출력의 맨 앞에서 키워드 상수에 셰이더의 줄 
 
 | 오른 것 | 예 | 할 일 |
 |---|---|---|
-| 에디터 패치, URP 버전 그대로 | 6000.7.1 → 6000.7.2, URP 17.7.0 | 4.2와 4.3. 같은 패키지 버전이라도 C#이 바뀔 수 있고, 확장은 `17.7`까지만 비교해서 알아채지 못한다. 바뀐 자리가 없으면 4.7만 하고 끝낸다 |
+| 에디터 패치, URP 버전 그대로 | 6000.7.1 → 6000.7.2, URP 17.7.0 | 4.2, 4.3, 4.6의 키워드 실측. 같은 패키지 버전이라도 C#이 바뀔 수 있고, 확장은 `17.7`까지만 비교해서 알아채지 못한다. 셋 다 바뀐 것이 없으면 4.7만 하고 끝낸다 |
 | URP 패치 | 17.7.0 → 17.7.1 | 위와 같다 |
 | 마이너 | 6000.7 → 6000.8, URP 17.7 → 17.8 | 4.2부터 4.7까지 모두 |
 | 주 버전 | URP 17 → 18 | 모두 하고, 4.5의 자리로 감당되는지부터 정한다. 설정 파일의 구조가 바뀌었으면 규칙을 고치기 전에 계획을 적는다 |
+
+순서는 **더하고, 재고, 고친다**이다. 마이너면 새 버전을 먼저 더하고(4.5의 1·2), 규칙을 고치기 전에 새 에디터로 키워드를 잰다(4.6). 어긋난 자리가 고칠 규칙의 목록이다. C#만 읽고 고치면 놓친다. 17.7의 규칙을 처음 쟀을 때 C#을 읽어 적은 규칙에서 틀린 조건이 여럿 나왔다([기록](../reviews/urp-settings-keywords-2026-12-01.md)).
 
 앞 버전의 에디터는 검토가 끝날 때까지 지우지 않는다. C#을 비교할 때 쓴다.
 
@@ -167,7 +169,9 @@ git diff --no-index --ignore-cr-at-eol -- "<앞 버전>/com.unity.render-pipelin
 | `Settings/` | Graphics 설정(노출, 광원 감쇠 등)의 새 항목과 기본값, 에셋에서 옮겨 온 설정 |
 | `RendererFeatures/` | 새 Feature, 설정 필드, `After Opaque` 같은 조건. `#if`로 막혀 있던 실험 기능이 풀렸는지 |
 | `UniversalRenderPipeline.cs`, `ForwardLights.cs`, `DeferredLights.cs`, `RenderingLayerUtils.cs` | 광원, 그림자, 렌더링 레이어의 조건 |
-| `Overrides/`, Feature 폴더의 `*VolumeSettings.cs` | 키워드에 영향을 주는 Volume의 기본값(예: 화면 공간 반사의 `mode`) |
+| `Overrides/`, Feature 폴더의 `*VolumeSettings.cs` | 키워드에 영향을 주는 Volume의 필드와 기본값, 켜지는 조건(`IsActive`). 예: 화면 공간 반사의 `mode`, SSAO의 세기와 After Opaque |
+
+**값의 자리가 옮겨 가기도 한다.** 필드가 남아 있어도 이제 읽지 않는 값일 수 있다. 17.7의 SSAO Feature에는 After Opaque가 남아 있지만 URP는 Volume의 것을 쓴다. 필드가 아니라 키워드를 켜는 코드에서 거꾸로 따라가 값이 어디서 오는지 본다.
 
 Feature의 스크립트 GUID(`rendering-settings.ts` `SCRIPTS`)는 Unity가 버전이 바뀌어도 지키지만, 새 Feature면 `.cs.meta`에서 읽어 더한다. Unity 쪽 설정(Quality, Player)은 C#에 없으므로 릴리스 노트와 새 에디터의 `ProjectSettings/*.asset`에서 새 필드를 찾는다.
 
@@ -180,6 +184,8 @@ Feature의 스크립트 GUID(`rendering-settings.ts` `SCRIPTS`)는 Unity가 버�
 | `libs/engine/src/profile/urp-versions.ts` | 앞 버전마다 `absent` 또는 `absentOptions` | `urp-versions.test.ts`가 실패한다(결과가 달라질 때) |
 | `libs/engine/src/profile/environment-fields.ts` | 화면의 이름(인스펙터의 글자), 값, 정해지는 곳 | 엔진 시험이 실패한다 |
 | `libs/language-server/src/project/rendering-settings.ts` | 프로젝트 파일의 필드. 필드가 없을 때의 값은 C#의 초기값 | 타입 검사가 실패한다 |
+| `libs/language-server/src/project/volume-profiles.ts` | Volume에서 오는 값이면 컴포넌트의 스크립트 GUID와 필드, 초기값 | `urp-settings`의 대조가 실패한다(fixture에 그 값이 있을 때) |
+| `tools/oracle/rendering-keywords/RenderingKeywordsOracle.cs` | 그 설정을 Unity에서 바꾸는 코드 | 실측이 그 설정을 바꾸지 않는다 |
 | `libs/language-server/src/project/urp-source.ts` `NAMES` | 확인하지 않은 URP에서 찾아볼 필드와 키워드의 이름 | 타입 검사가 실패한다 |
 | `libs/language-server/tests/fixtures/urp-settings` | 그 설정을 기본과 다르게 둔 품질 레벨이나 에셋 | 알려 주는 검사가 없다. 4.6의 표를 본다 |
 | `tools/oracle/environment-cases.mjs` | Lit의 코드가 달라지는 설정이면 실측 사례 | 알려 주는 검사가 없다 |
@@ -220,14 +226,22 @@ URP가 다른 패키지로 바뀌거나 렌더링 파이프라인이 새로 만�
 |---|---|
 | 설정 파일을 Unity와 같게 읽는가 | `pnpm oracle:rendering-settings --unity <Unity.exe>` 뒤에 `git diff -- libs/language-server/tests/fixtures/urp-settings.unity.json`. 값이 바뀌었으면 초기값이나 필드가 바뀐 것이다. 이어서 `pnpm test:server` |
 | 키워드와 define으로 코드가 똑같이 갈라지는가 | 3.6의 순서로 다시 잰 뒤 `pnpm check:unity-defines`, `pnpm check:environment-oracle`, `pnpm check:server-environment`. 셋 다 100%여야 한다 |
-| 새로 적었거나 바꾼 규칙이 실제 프레임에서도 맞는가 | 실행 중인 Unity에서 한 번 그려 본다(아래) |
+| **설정이 정말 그 키워드를 켜는가** | `pnpm oracle:rendering-keywords --unity <Unity.exe>`(약 4분) 뒤에 `pnpm test:core`. 설정마다, 그리고 아무렇게나 섞은 환경 200개를 그려 켜진 키워드를 규칙과 비교한다. 어긋나면 설정과 키워드의 이름이 나온다 |
+| 그 실측이 재지 않는 것 | 실행 중인 Unity에서 한 번 그려 본다(아래) |
 
-앞의 둘은 "키워드가 이러면 코드가 이렇다"를 본다. **설정이 정말 그 키워드를 켜는지는 셋째만 확인한다.** 새 규칙이나 조건이 바뀐 규칙마다 한다.
+앞의 둘은 "키워드가 이러면 코드가 이렇다"를 본다. 설정에서 키워드까지는 셋째가 본다. 버전이 올라갈 때마다, 규칙을 고칠 때마다 다시 잰다.
+
+- 새 마이너면 결과가 `urp-keywords-<새 버전>.unity.json`에 새로 생긴다. 앞 버전의 파일은 그대로 두고, 시험은 버전마다 비교한다.
+- Volume은 `volume-profiles.ts`에 적힌 컴포넌트만 읽는다. 새 버전의 C#에서 `VolumeComponent`를 상속한 클래스를 모두 찾아, 새로 생긴 것이 오브젝트 셰이더의 키워드를 켜는지 본다. 후처리 셰이더의 키워드만 켜는 것은 읽지 않는다.
+- 새 에디터에서 컴파일되지 않으면 그 C#의 이름이 바뀐 것이다. 4.3의 비교에서 새 이름을 찾는다.
+- 재지 않는 것: Direct3D 11이 아닌 플랫폼, XR, GPU Resident Drawer. 이것들의 규칙을 바꾸면 아래처럼 직접 그려 보거나, 하지 못했으면 근거를 적는 곳에 C#만 읽었다고 적는다.
+
+직접 그려 볼 때:
 
 - 키워드마다 다른 색을 내는 작은 셰이더를 만든다. 확인할 Pass 종류의 `LightMode`를 쓰고 키워드를 `multi_compile_fragment`로 선언한다.
 - URP Asset과 Renderer를 메모리에서 복제해 설정을 바꾸고, 카메라 하나로 그려(`RenderPipeline.SubmitRenderRequest`) 픽셀을 읽는다. 켬, 끔, 조건이 어긋난 경우를 모두 본다.
 - `Shader.enabledGlobalKeywords`는 쓰지 않는다. Pass 안에서 켰다가 끄는 키워드가 보이지 않고, 마지막에 그린 카메라의 값이다.
-- 프로젝트의 에셋과 설정은 저장하지 않고, 바꾼 `QualitySettings`는 되돌린다.
+- 쓰고 있는 프로젝트가 아니라 임시 프로젝트에서 한다. 많은 설정을 이어서 그리면 에디터가 멈출 수 있다.
 
 ### 4.7 마무리
 
@@ -237,7 +251,7 @@ URP가 다른 패키지로 바뀌거나 렌더링 파이프라인이 새로 만�
 4. 결과가 달라지는 프로젝트가 있으면 `apps/vscode/CHANGELOG.md`에 적는다. 분석 키워드가 바뀐 프로젝트는 색인을 한 번 다시 만든다.
 5. §6의 갱신 기록에 새 키워드, 없어진 키워드, 바뀐 조건을 적는다. 바뀐 것이 없으면 없다고 적는다.
 
-끝난 것으로 보는 기준: 4.2의 검사가 `--update` 없이 통과하고, 4.6의 대조가 모두 맞고, 새 규칙마다 근거와 실제로 그려 본 결과가 있다.
+끝난 것으로 보는 기준: 4.2의 검사가 `--update` 없이 통과하고, 4.6의 대조가 모두 맞고, 실측이 재지 않는 새 규칙마다 근거가 있다.
 
 ## 5. 문제 해결
 

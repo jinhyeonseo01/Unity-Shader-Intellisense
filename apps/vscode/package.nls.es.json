@@ -32,6 +32,7 @@
   "unityShader.pickPass.title": "Elegir Pass anfitrión...",
   "unityShader.pickPlatform.title": "Previsualizar plataforma...",
   "unityShader.pickQuality.title": "Previsualizar nivel de calidad...",
+  "unityShader.pickVolumeProfile.title": "Previsualizar Volume Profile de la escena...",
   "unityShader.pickMaterial.title": "Elegir material...",
   "unityShader.pickKeyword.title": "Previsualizar palabra clave...",
   "unityShader.savePreset.title": "Guardar palabras clave como preajuste...",

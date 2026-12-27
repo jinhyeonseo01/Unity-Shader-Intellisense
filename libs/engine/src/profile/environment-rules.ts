@@ -37,12 +37,17 @@ export const ruleFrame = ({ settings, scene }: RenderingEnvironment, platform: s
   xrMobile: settings.xrMobile || resolveUnityPlatform(platform) === "vulkan-quest",
 });
 
-/** The rendering path (ForwardLights.cs:578-582, DeferredLights.cs:368-376). */
-export const renderingPath: KeywordRule = ({ settings: s, scene, clustered, deferred }, add) => {
+/**
+ * The rendering path (ForwardLights.cs:621-625, DeferredLights.cs:368-376).
+ * The keywords of additional lights stay on in a view without such lights,
+ * since builds leave out the variants without them; XR mobile keeps those.
+ */
+export const renderingPath: KeywordRule = ({ settings: s, scene, clustered, deferred, xrMobile }, add) => {
+  const additional = !xrMobile || scene.additionalLightsVisible;
   // URP still sets the old name of the keyword, for shaders that declare it.
   if (clustered) add("_CLUSTER_LIGHT_LOOP", "_FORWARD_PLUS");
-  else if (s.additionalLights === "per-pixel" && scene.additionalLightsVisible) add("_ADDITIONAL_LIGHTS");
-  else if (s.additionalLights === "per-vertex" && scene.additionalLightsVisible) add("_ADDITIONAL_LIGHTS_VERTEX");
+  else if (s.additionalLights === "per-pixel" && additional) add("_ADDITIONAL_LIGHTS");
+  else if (s.additionalLights === "per-vertex" && additional) add("_ADDITIONAL_LIGHTS_VERTEX");
   if (deferred) {
     add("_RENDER_PASS_ENABLED");
     if (s.accurateGbufferNormals) add("_GBUFFER_NORMALS_OCT");
@@ -50,11 +55,18 @@ export const renderingPath: KeywordRule = ({ settings: s, scene, clustered, defe
 };
 
 /** Lights other than their shadows, and light that is baked. */
-export const lighting: KeywordRule = ({ settings: s, scene, platform, clustered, xrMobile }, add) => {
+export const lighting: KeywordRule = ({ settings: s, scene, platform, clustered, deferred, xrMobile }, add) => {
   if (s.renderingLayers) add("_LIGHT_LAYERS");
-  if (s.lightCookies && scene.cookieLights) add("_LIGHT_COOKIES");
-  if (s.mixedLighting) {
-    // ForwardLights.cs:626-632; the second keyword of Subtractive is its old name.
+  // LightCookieManager.Setup: cookies of lights that light nothing do not count.
+  if (s.lightCookies && scene.cookieLights && (s.mainLightPerPixel || s.additionalLights !== "disabled")) add("_LIGHT_COOKIES");
+  // Only a light that casts shadows counts, and in forward only one that lights
+  // something (ForwardLights.UpdateMixedLightingSetup, DeferredLights.ResolveMixedLightingMode).
+  // Without a main light per pixel the brightest directional light is an additional one.
+  const additional = deferred || s.additionalLights !== "disabled";
+  const mixedLight = (scene.mainLightCastsShadows && (s.mainLightPerPixel || additional))
+    || (scene.additionalLightsVisible && scene.additionalLightsCastShadows && additional);
+  if (s.mixedLighting && mixedLight) {
+    // ForwardLights.cs:627-632; the second keyword of Subtractive is its old name.
     if (scene.mixedLighting === "subtractive") add("LIGHTMAP_SHADOW_MIXING", "_MIXED_LIGHTING_SUBTRACTIVE");
     if (scene.mixedLighting === "shadowmask") add("SHADOWS_SHADOWMASK", ...(s.shadowmaskMode === "shadowmask" ? ["LIGHTMAP_SHADOW_MIXING"] : []));
   }
@@ -72,16 +84,21 @@ export const lighting: KeywordRule = ({ settings: s, scene, platform, clustered,
   if (sh === "mixed") add("EVALUATE_SH_MIXED");
 };
 
-/** MainLightShadowCasterPass.cs:321-323, ShadowUtils.cs:662-708. */
-export const shadows: KeywordRule = ({ settings: s, scene, pass, clustered, xrMobile }, add) => {
-  const mainShadows = s.mainLightPerPixel && s.mainLightShadows && scene.mainLightCastsShadows;
-  const additionalShadows = s.additionalLightShadows && scene.additionalLightsCastShadows && scene.additionalLightsVisible
-    && (clustered || s.additionalLights === "per-pixel");
-  if (mainShadows) {
-    if (s.screenSpaceShadows && pass === "forward") add("_MAIN_LIGHT_SHADOWS_SCREEN");
-    else add(s.cascadeCount > 1 ? "_MAIN_LIGHT_SHADOWS_CASCADE" : "_MAIN_LIGHT_SHADOWS");
-  }
-  if (additionalShadows) add("_ADDITIONAL_LIGHT_SHADOWS");
+/**
+ * MainLightShadowCasterPass.cs:321-323, ShadowUtils.cs:662-708. A view whose
+ * lights cast no shadows keeps the plain keywords, with an empty shadow map,
+ * since builds leave out the variants without shadows
+ * (ShadowUtils.ShouldEnableKeywordForEmptyShadowmap).
+ */
+export const shadows: KeywordRule = ({ settings: s, scene, pass, xrMobile }, add) => {
+  const main = s.mainLightPerPixel && s.mainLightShadows;
+  const mainShadows = main && scene.mainLightCastsShadows;
+  // UniversalRenderPipeline.cs:2318: Forward+ has them whatever the mode of the lights, Deferred+ does not.
+  const additional = s.additionalLightShadows && (s.additionalLights === "per-pixel" || s.renderingPath === "forward-plus");
+  const additionalShadows = additional && scene.additionalLightsCastShadows && scene.additionalLightsVisible;
+  if (mainShadows && s.screenSpaceShadows && (pass === "forward" || pass === "gbuffer")) add("_MAIN_LIGHT_SHADOWS_SCREEN");
+  else if (main) add(mainShadows && s.cascadeCount > 1 ? "_MAIN_LIGHT_SHADOWS_CASCADE" : "_MAIN_LIGHT_SHADOWS");
+  if (additional) add("_ADDITIONAL_LIGHT_SHADOWS");
   if (s.softShadows && scene.mainLightSoftShadows && (mainShadows || additionalShadows)) {
     add(xrMobile ? `_SHADOWS_SOFT_${s.softShadowQuality.toUpperCase()}` : "_SHADOWS_SOFT");
   }
@@ -89,7 +106,8 @@ export const shadows: KeywordRule = ({ settings: s, scene, pass, clustered, xrMo
 
 /** Renderer Features but decals and fog. */
 export const rendererFeatures: KeywordRule = ({ settings: s, scene, pass }, add) => {
-  if (s.ssao && !s.ssaoAfterOpaque && pass === "forward") add("_SCREEN_SPACE_OCCLUSION");
+  // The volume decides over the feature's own settings (ScreenSpaceAmbientOcclusion.AddRenderPasses).
+  if (s.ssao && scene.ssao === "before-opaque" && (pass === "forward" || pass === "gbuffer")) add("_SCREEN_SPACE_OCCLUSION");
   // ScreenSpaceReflectionRendererFeature.AddRenderPasses. After Opaque leaves
   // the opaque pass without the texture (ScreenSpaceReflectionPass), so the
   // keyword is off, but the pass still reads the smoothness of depth normals.
@@ -120,14 +138,19 @@ export function resolveDecalTechnique(
 export const decals: KeywordRule = ({ settings: s, platform, pass, deferred, gl }, add) => {
   const decal = resolveDecalTechnique(s, platform);
   if (decal === "dbuffer" && !gl && (pass === "forward" || pass === "gbuffer")) {
-    add({ albedo: "_DBUFFER_MRT1", "albedo-normal": "_DBUFFER_MRT2", "albedo-normal-maos": "_DBUFFER_MRT3" }[s.decalSurfaceData]);
+    // Automatic renders all surface data, whatever the setting of the DBuffer says (GetDBufferSettings).
+    const data = s.decal === "automatic" ? "albedo-normal-maos" : s.decalSurfaceData;
+    add({ albedo: "_DBUFFER_MRT1", "albedo-normal": "_DBUFFER_MRT2", "albedo-normal-maos": "_DBUFFER_MRT3" }[data]);
   }
   // Rendering layers written (RenderingLayerUtils.cs:53-87); GL strips it.
-  const writesLayers = (decal !== "none" && s.decalLayers) || (deferred && s.renderingLayers);
-  if (writesLayers && !gl) {
-    const writer: RenderingPassKind = deferred ? "gbuffer" : decal === "dbuffer" || s.msaa ? "depth-normals" : "forward";
-    if (writer === pass) add("_WRITE_RENDERING_LAYERS");
-  }
+  const decalLayers = decal !== "none" && s.decalLayers;
+  // The DBuffer reads them before the opaque pass, in deferred also from what only the forward pass draws.
+  const inPrepass = decalLayers && (decal === "dbuffer" || (s.msaa && !deferred));
+  const writers: RenderingPassKind[] = [
+    ...(inPrepass ? ["depth-normals" as const] : []),
+    ...(deferred ? (decalLayers || s.renderingLayers ? ["gbuffer" as const] : []) : decalLayers && !inPrepass ? ["forward" as const] : []),
+  ];
+  if (!gl && writers.includes(pass)) add("_WRITE_RENDERING_LAYERS");
 };
 
 /** Fog, and the settings that turn on a keyword of their own. */

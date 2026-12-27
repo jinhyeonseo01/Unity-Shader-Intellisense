@@ -94,6 +94,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.environment.scene.mixedLighting": "Режим освещения для Mixed-света",
   "layout.highlightSettings.environment.scene.fog": "Туман",
   "layout.highlightSettings.environment.scene.fogVolume": "Переопределение тома Fog",
+  "layout.highlightSettings.environment.scene.ssao": "Переопределение тома Screen Space Ambient Occlusion",
   "layout.highlightSettings.environment.scene.screenSpaceReflection": "Переопределение тома Screen Space Reflection",
   "layout.highlightSettings.environment.source": "Вкл. · {list}",
   "layout.highlightSettings.environment.source.off": "Выкл. · включает {list}",

@@ -58,6 +58,7 @@ updated: 2026-12-26
 | `pnpm review:server-sample` | — | 정의 이동 표본의 검토 표와 응답 시간을 만든다. `docs/reviews/`에 파일이 생긴다(`--out`으로 바꾼다) |
 | `pnpm check:urtshader`, `pnpm check:raytrace` | — | 설치된 패키지의 `.urtshader`와 HDRP의 `.raytrace`를 분석해 오류 진단이 없는지 본다 |
 | `pnpm oracle:rendering-settings --unity <Unity.exe>` | — | URP 설정 fixture를 Unity가 읽은 값으로 고정 자료를 다시 만든다. 대조는 `pnpm test:server`가 한다 |
+| `pnpm oracle:rendering-keywords --unity <Unity.exe>` | 약 4분 | 렌더링 설정을 바꿔 가며 그려서 URP가 Pass마다 켜는 키워드를 잰다. 에디터 셋을 함께 띄우고 임시 프로젝트를 쓴다. Windows에서 돈다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:material-defaults --unity <Unity.exe>` | — | 새 머티리얼의 키워드와 URP 프리셋을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
 | `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |

@@ -6,9 +6,9 @@ import {
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST, SHADER_PASSES_REQUEST,
+  keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST, SHADER_PASSES_REQUEST, VOLUME_PROFILES_REQUEST,
   type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type HostPass, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
-  type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type ShaderPass, type ShaderPassesParams,
+  type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type ShaderPass, type ShaderPassesParams, type VolumeProfilesParams,
 } from "@clerin/shader-language-server/protocol";
 import { askAgain } from "./ask-again";
 import { pickCondition, type ConditionTarget } from "./conditions";
@@ -77,6 +77,7 @@ export class PreviewCommands implements Disposable {
       register("pickPass", () => this.pickPass()),
       register("pickPlatform", () => this.pickEnvironment("platform")),
       register("pickQuality", () => this.pickEnvironment("quality")),
+      register("pickVolumeProfile", () => this.pickVolumeProfile()),
       register("pickMaterial", () => this.pickMaterial()),
       named("savePreset", (name) => this.savePreset(name)),
       named("exportPresets", (file) => this.exchangePresets((root, shader) => exportPresets(this.preview, root, shader, file))),
@@ -169,6 +170,28 @@ export class PreviewCommands implements Disposable {
       key === "platform" ? l10n.t("Platform to preview in {0}", where) : l10n.t("Quality level to preview in {0}", where), (value) => value === applied);
     if (picked === undefined) return;
     await this.preview.change(environmentChange(projectRoot, form[key], picked));
+  }
+
+  private async pickVolumeProfile(): Promise<void> {
+    const context = await this.active();
+    if (!context) return;
+    const projectRoot = context.project.root;
+    const [form, profiles] = await Promise.all([
+      this.client.sendRequest<EnvironmentForm | null>(ENVIRONMENT_REQUEST, { projectRoot } satisfies EnvironmentParams),
+      this.client.sendRequest<string[]>(VOLUME_PROFILES_REQUEST, { projectRoot } satisfies VolumeProfilesParams),
+    ]);
+    if (!form?.volumeProfile || !profiles.length) {
+      void window.showInformationMessage(l10n.t("The project has no Volume Profile to preview."));
+      return;
+    }
+    const { applied } = form.volumeProfile;
+    const picked = await pick<string | null>([
+      { label: l10n.t("None"), value: null, description: l10n.t("the project's") },
+      ...profiles.map((file) => ({ label: fileName(file).replace(/\.asset$/i, ""), value: file, description: file })),
+    ], l10n.t("The Volume Profile of the scene to preview in {0}", projectName(projectRoot)), (value) => value === applied);
+    if (picked === undefined) return;
+    await this.preview.change(picked === null ? { kind: "revert", projectRoot, environment: ["volumeProfile"] }
+      : { kind: "environment", projectRoot, set: { volumeProfile: picked } });
   }
 
   /** Whose packages a folder outside a Unity project is analyzed with. A setting keeps it, so that others who open the folder get the same. */

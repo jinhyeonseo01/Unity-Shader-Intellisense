@@ -83,12 +83,11 @@ export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
     title: "Renderer Features",
     fields: [
       setting("ssao", "Screen Space Ambient Occlusion", { brief: "SSAO" }),
-      setting("ssaoAfterOpaque", "SSAO: After Opaque", { visible: ({ settings }) => settings.ssao }),
       setting("screenSpaceShadows", "Screen Space Shadows", { brief: "Screen Space Shadows" }),
       setting("screenSpaceReflection", "Screen Space Reflection", { brief: "Screen Space Reflection" }),
       setting("screenSpaceReflectionAfterOpaque", "Screen Space Reflection: After Opaque", { visible: ({ settings }) => settings.screenSpaceReflection }),
       setting("decal", "Decal: Technique", { options: [["none", "—"], ["automatic", "Automatic"], ["dbuffer", "DBuffer"], ["screen-space", "Screen Space"]], brief: "Decal" }),
-      setting("decalSurfaceData", "Decal: Surface Data", { options: [["albedo", "Albedo"], ["albedo-normal", "Albedo Normal"], ["albedo-normal-maos", "Albedo Normal MAOS"]], visible: hasDecal }),
+      setting("decalSurfaceData", "Decal: Surface Data", { options: [["albedo", "Albedo"], ["albedo-normal", "Albedo Normal"], ["albedo-normal-maos", "Albedo Normal MAOS"]], visible: ({ settings }) => settings.decal === "dbuffer" }),
       setting("decalLayers", "Decal: Use Rendering Layers", { visible: hasDecal }),
       setting("volumetricFog", "Volumetric Fog", { brief: "Volumetric Fog" }),
     ],
@@ -144,6 +143,7 @@ export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
     fields: [
       assumed("fog", { options: [["none", "—"], ["linear", "Linear"], ["exp", "Exponential"], ["exp2", "Exponential Squared"]], brief: null }),
       assumed("fogVolume", { options: [["none", "—"], ["analytic", "Analytic"], ["volumetric", "Volumetric"]], visible: ({ settings }) => settings.volumetricFog, brief: null }),
+      assumed("ssao", { options: [["none", "—"], ["before-opaque", "Before Opaque"], ["after-opaque", "After Opaque"]], visible: ({ settings }) => settings.ssao }),
       assumed("screenSpaceReflection", {
         options: [["none", "—"], ["opaque", "Opaques Only"], ["opaque-and-transparent", "Opaques And Transparents"]], visible: ({ settings }) => settings.screenSpaceReflection,
       }),

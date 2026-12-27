@@ -19,3 +19,5 @@ PlayerSettings:
     m_Encoding: 1
   - m_BuildTarget: iPhone
     m_Encoding: 1
+  scriptingDefineSymbols:
+    Standalone: VOLUMETRIC_FOG

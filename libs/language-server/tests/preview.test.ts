@@ -560,14 +560,14 @@ test("the previewed environment replaces single values of the project's, for eve
     { renderingPath: "Forward+", shadowCascades: 4, softShadows: true, ssao: true });
   assert.equal(form.qualityLevels.find(({ name }) => name === "Built-in")?.summary, null);
   // It would say nothing while the occlusion is off.
-  assert.equal(field("settings.ssaoAfterOpaque"), undefined);
+  assert.equal(field("scene.ssao"), undefined);
   assert.deepEqual(field("settings.cascadeCount")?.options?.[1], [2, "2"]);
   assert.ok(field("scene.fog") && form.qualityLevels.some(({ name }) => name === "Deferred") && form.platforms.includes("metal-ios"));
   // Each place names the project's file with its settings, and a level brings its own.
   const files = async () => Object.fromEntries((await analyses.environmentForm(root))!.sections.map(({ id, file }) => [id, file?.id ?? null]));
   assert.deepEqual(await files(), {
     platform: null, urpAsset: "Assets/Settings/PC_RPAsset.asset", renderer: "Assets/Settings/PC_Renderer.asset", rendererFeatures: null, quality: "ProjectSettings/QualitySettings.asset",
-    graphics: "Assets/Settings/UniversalRenderPipelineGlobalSettings.asset", player: "ProjectSettings/ProjectSettings.asset", lights: null, volumes: null,
+    graphics: "Assets/Settings/UniversalRenderPipelineGlobalSettings.asset", player: "ProjectSettings/ProjectSettings.asset", lights: null, volumes: "Assets/Settings/SampleSceneProfile.asset",
   });
   // The Player settings too, by the previewed platform; without a value of its own the project's holds.
   const player = () => form.sections.find(({ id }) => id === "player")!.fields.map(({ key, applied }) => [key, applied]);
@@ -586,6 +586,18 @@ test("the previewed environment replaces single values of the project's, for eve
   assert.deepEqual((await context(uri)).environment.map(({ key }) => key), ["settings.ssao"]);
   assert.ok(preview.apply({ kind: "resetAll" }));
   assert.deepEqual((await context(uri)).environment, []);
+  // A Volume Profile of the scene lies over the level's, and a value over the profile's.
+  assert.deepEqual(await analyses.volumeProfiles(root), ["DefaultVolumeProfile", "Deferred_Profile", "SampleSceneProfile", "Scene_Profile"].map((name) => `Assets/Settings/${name}.asset`));
+  const profile = "Assets/Settings/Scene_Profile.asset";
+  assert.ok(set({ volumeProfile: profile }));
+  assert.ok(!(await keywords()).has("_SCREEN_SPACE_OCCLUSION@forward"));
+  assert.equal((await files()).volumes, profile);
+  assert.ok(set({ scene: { ssao: "before-opaque" } }));
+  assert.ok((await keywords()).has("_SCREEN_SPACE_OCCLUSION@forward"));
+  assert.deepEqual((await context(uri)).environment, [{ key: "volumeProfile", base: null, applied: profile }, { key: "scene.ssao", base: "none", applied: "before-opaque" }]);
+  // One that is not there changes nothing.
+  assert.ok(set({ volumeProfile: "Assets/Settings/Gone.asset" }));
+  assert.deepEqual((await context(uri)).environment.map(({ key, base }) => [key, base]), [["scene.ssao", "before-opaque"]]);
 });
 
 test("a keyword of the environment says which setting has it on or would turn it on, in the pass and unless a preview decides it", async (t) => {
