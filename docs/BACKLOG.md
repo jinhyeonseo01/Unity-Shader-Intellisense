@@ -9,7 +9,6 @@
 | 작업 | 요약 | 추가 |
 |---|---|---|
 | 모바일: 스크롤 뒤 자판이 열림 | 드래그로 스크롤하고 손을 떼면 자판이 열린다. 고쳤고 기기 확인만 남았다 | 2026-12-10 |
-| 렌더링 환경 개편과 URP 버전 구조의 배포 | 개발과 검증은 끝났고 배포만 남았다. 확장의 버전 번호를 정한다: `unityShader.preview.scope` 설정이 없어졌으므로 `2.0.0`인지 `1.2.0`인지(DEPLOYMENT.md §8.1) | 2026-12-27 |
 | Unity 7.0 지원 | URP 규칙은 UNITY_PACKAGE_UPDATE.md §4의 순서로 더한다. Built-in 렌더링과 표면 셰이더의 지원이 꺼진 에디터의 진단, 템플릿, 문서는 따로 계획한다([베타 릴리스 노트](https://unity.com/releases/editor/beta/7000.0.0b2)). 이 차이는 URP가 아니라 Unity 버전으로 고른다 | 2026-12-27 |
 | 확장: 문법 검사의 토큰화기 버전 | 최소 VS Code 1.106에는 `vscode-textmate` 9.2.1이 들어 있는데 문법 검사는 1.91의 9.0.0으로 돈다. `apps/vscode/package.json`에서 올리고 `pnpm verify:vscode`를 돌린다. `vscode-oniguruma`는 1.7.0으로 같다 | 2026-12-26 |
 

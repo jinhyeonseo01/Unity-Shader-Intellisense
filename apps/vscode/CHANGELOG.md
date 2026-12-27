@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 - The Rendering Environment tab groups the settings by where Unity decides them: the quality level (URP Asset, Renderer, Renderer Features, Quality), the whole project (Graphics, Player), and the scene, which is assumed. A folded place sums up its values, and the name of its file opens it. **Find a setting** and **Changed only** narrow the list.
 - A keyword of the rendering environment says why it is on or off: the setting that turned it on, or the one that would turn it on if you changed it. The tooltip lists all of them.
