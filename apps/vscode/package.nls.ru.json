@@ -68,6 +68,7 @@
   "unityShader.views.includes": "Включения",
   "unityShader.openSymbols.title": "Открыть обозреватель символов",
   "unityShader.openSettings.title": "Настройки на панели",
+  "unityShader.findFile.title": "Найти файл шейдера",
   "unityShader.findSymbol.title": "Найти символ",
   "unityShader.findSymbolAgain.title": "Снова открыть последний поиск символа",
   "unityShader.newShader.title": "Новый шейдер...",

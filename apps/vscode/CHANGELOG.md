@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Find Shader File**, also a button on the title of the Files view, opens a shader file by a part of its name or path: those of the project, of its packages and of the editor's `CGIncludes`.
+- **Find Symbol** has a button there too.
+
 ## 1.2.0
 
 - The Rendering Environment tab groups the settings by where Unity decides them: the quality level (URP Asset, Renderer, Renderer Features, Quality), the whole project (Graphics, Player), and the scene, which is assumed. A folded place sums up its values, and the name of its file opens it. **Find a setting** and **Changed only** narrow the list.

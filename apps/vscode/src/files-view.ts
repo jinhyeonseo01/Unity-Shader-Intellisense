@@ -12,7 +12,7 @@ import { iconName, type FileIcon } from "./file-icons";
 import { graphDocument, isGraph } from "./graph-shaders";
 import type { GraphTarget } from "./graph-page";
 import { NEW_SHADER } from "./new-shader";
-import { projectName } from "./labels";
+import { pathText, projectName } from "./labels";
 
 // Unity and version control tools write many files at once.
 const REFRESH_DELAY_MS = 200;
@@ -28,6 +28,8 @@ type Node = {
   uri?: Uri;
   /** What opens for the file; of a Shader Graph the code Unity makes of it. */
   document?: Uri;
+  /** The ID of a file, by which the project knows it. */
+  fileId?: string;
   /** The path to include a file by. */
   include?: string;
   /** The file in the include graph. */
@@ -38,6 +40,9 @@ type Node = {
   icon?: ThemeIcon;
   expanded?: boolean;
 };
+
+/** A file of the tree for the search by name. `path`: as an include has it, after the project's name where there are several. */
+export type ListedFile = { name: string; path: string; icon: Uri | ThemeIcon; document: Uri };
 
 /** A node as the e2e tests read it. */
 export type ShownNode = { label: string; description?: string; icon?: string; menu?: string; children?: ShownNode[] };
@@ -88,9 +93,10 @@ function addFiles(top: Node, { id: rootId, path: rootPath, kind, files, unreadab
     const name = file.slice(slash + 1);
     const uri = Uri.file(path.join(rootPath, file));
     const document = isGraph(file) ? graphDocument(uri) : uri;
+    const fileId = `${rootId}/${file}`;
     // Unity finds the editor's headers by their name alone.
-    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, document,
-      ...(isGraph(file) ? {} : { include: kind === "builtin" ? file : `${rootId}/${file}`, target: { projectRoot, file: `${rootId}/${file}`, program: null } }) });
+    const node = branch(folderOf(file.slice(0, Math.max(0, slash))), name, name, { children: null, uri, document, fileId,
+      ...(isGraph(file) ? {} : { include: kind === "builtin" ? file : fileId, target: { projectRoot, file: fileId, program: null } }) });
     if (!byFile.has(fileKey(document))) byFile.set(fileKey(document), node);
   }
   for (const relative of unreadable) {
@@ -137,6 +143,8 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
   private readonly subscriptions: Disposable[];
   private nodes: Node[] = [];
   private byFile = new Map<string, Node>();
+  /** Whether the tree has a node for each project. */
+  private several = false;
   /** The answer that is shown; null before the first one. */
   private answer: string | null = null;
   private asked = 0;
@@ -224,6 +232,14 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     return item;
   }
 
+  /** Every file of the tree, once each. */
+  files(): ListedFile[] {
+    const projectOf = (node: Node): string => node.parent ? projectOf(node.parent) : node.label;
+    return [...this.byFile.values()].map((node) => ({
+      name: node.label, path: [...(this.several ? [projectOf(node)] : []), pathText(node.fileId!)].join(" · "), icon: this.fileIcon(node.label), document: node.document!,
+    }));
+  }
+
   /** What the view holds, for the e2e tests. */
   shown(): { visible: boolean; message: string | undefined; selected: string[]; nodes: ShownNode[] } {
     const outline = (node: Node): ShownNode => ({
@@ -232,7 +248,8 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
     return { visible: this.view.visible, message: this.view.message, selected: this.view.selection.map(({ id }) => id), nodes: this.nodes.map(outline) };
   }
 
-  private async read(): Promise<void> {
+  /** Asks the server for the files, and shows them where they are not those shown. */
+  async read(): Promise<void> {
     const ask = ++this.asked;
     const asking = this.client.sendRequest<ShaderFileList[]>(SHADER_FILES_REQUEST).catch(() => null);
     const lists = await (this.answer === null ? window.withProgress({ location: { viewId: VIEW } }, () => asking) : asking);
@@ -247,9 +264,9 @@ export class FilesView implements TreeDataProvider<Node>, Disposable {
 
   private show(lists: ShaderFileList[]): void {
     this.byFile = new Map();
-    const several = lists.length > 1;
+    this.several = lists.length > 1;
     this.nodes = lists.flatMap(({ projectRoot, roots }) => {
-      const project = several ? branch(null, projectRoot, projectName(projectRoot), { uri: Uri.file(projectRoot), expanded: true }) : null;
+      const project = this.several ? branch(null, projectRoot, projectName(projectRoot), { uri: Uri.file(projectRoot), expanded: true }) : null;
       if (project && !roots) project.description = l10n.t("folder outside a Unity project");
       const nodes = projectNodes(roots ?? [], projectRoot, project, this.byFile);
       return project ? [project] : nodes;

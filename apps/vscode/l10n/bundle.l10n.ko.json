@@ -578,6 +578,7 @@
   "Already included — first from {file}, line {line}": "이미 포함됨 — {file}의 {line}줄에서 먼저 들어옴",
   "Symbols": "심볼",
   "Show in the symbol explorer": "심볼 탐색기에서 보기",
+  "Name or path of a shader file": "셰이더 파일의 이름이나 경로",
   "Find Symbol": "심볼 찾기",
   "Name or English description": "이름이나 영어 설명",
   "Function": "함수",

@@ -68,6 +68,7 @@
   "unityShader.views.includes": "Includes",
   "unityShader.openSymbols.title": "Open Symbol Explorer",
   "unityShader.openSettings.title": "Dashboard Settings",
+  "unityShader.findFile.title": "Find Shader File",
   "unityShader.findSymbol.title": "Find Symbol",
   "unityShader.findSymbolAgain.title": "Open the Last Symbol Search Again",
   "unityShader.newShader.title": "New Shader...",

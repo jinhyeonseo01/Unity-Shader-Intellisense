@@ -578,6 +578,7 @@
   "Already included — first from {file}, line {line}": "Уже включён — впервые из {file}, строка {line}",
   "Symbols": "Символы",
   "Show in the symbol explorer": "Показать в обозревателе символов",
+  "Name or path of a shader file": "Имя или путь файла шейдера",
   "Find Symbol": "Найти символ",
   "Name or English description": "Имя или описание на английском",
   "Function": "Функция",

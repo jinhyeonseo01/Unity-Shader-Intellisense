@@ -578,6 +578,7 @@
   "Already included — first from {file}, line {line}": "已包含——最先來自 {file} 第 {line} 行",
   "Symbols": "符號",
   "Show in the symbol explorer": "在符號瀏覽器中顯示",
+  "Name or path of a shader file": "著色器檔案的名稱或路徑",
   "Find Symbol": "尋找符號",
   "Name or English description": "名稱或英文說明",
   "Function": "函式",

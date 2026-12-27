@@ -195,6 +195,7 @@ All commands are in the Command Palette (`Ctrl+Shift+P`) under **Unity Shader**.
 | **Compare Preprocessed Output with Unity** | The same pass as Unity preprocesses it, side by side. Needs the Unity package |
 | **Show Variant Report** | The combinations that were checked, and the number of variants. With the Unity package, Unity compiles a combination when you ask for it |
 | **Show Include Graph**, **Open Symbol Explorer**, **Find Symbol** | Explore the project and its packages |
+| **Find Shader File** | Open a shader file of the project, its packages or the editor by its name or path |
 | **Open the Last Symbol Search Again** | **Find Symbol** with the last search |
 | **Toggle Errors and Warnings** | Hide this extension's problems in this window, or show them again |
 | **Toggle Dimming of Inactive Code** | Dim code that does not compile, or do not |
