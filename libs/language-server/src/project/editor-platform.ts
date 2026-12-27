@@ -5,7 +5,7 @@
 // Graphics API on, or no list, it picks one for its OS. The active build
 // target does not change it: only the settings of the editor's OS do.
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
-import type { LightmapEncoding, ProjectPlatform } from "../protocol";
+import type { ProjectPlatform } from "../protocol";
 import { isMap, type YamlMap } from "./unity-yaml";
 
 // The Player settings list of each OS, and the APIs its editor can draw with
@@ -46,43 +46,6 @@ function playerSettingsPlatform(playerSettings: YamlMap | undefined, os: NodeJS.
   const words = /^(?:[0-9a-f]{8})*/i.exec(entry.m_APIs)?.[0].match(/.{8}/g) ?? [];
   const apis = words.map((word) => Number.parseInt(word.match(/../g)!.reverse().join(""), 16));
   return apis.map((api) => editor.platforms[api]).find((platform) => platform !== undefined) ?? null;
-}
-
-// LightmapEncodingQuality of the Unity editor, by its number.
-const LIGHTMAP_ENCODINGS: readonly LightmapEncoding[] = ["low", "normal", "high"];
-
-// The build target of the engine's platforms in Player settings, and how Unity
-// 6000.7 encodes its lightmaps with no entry there. The others are Standalone.
-const LIGHTMAP_TARGETS: readonly { platforms: RegExp; target: string; encoding: LightmapEncoding }[] = [
-  { platforms: /-android$|-quest$/, target: "Android", encoding: "normal" },
-  { platforms: /-ios$/, target: "iOS", encoding: "low" },
-  { platforms: /-tvos$/, target: "tvOS", encoding: "low" },
-  { platforms: /-visionos$/, target: "VisionOS", encoding: "low" },
-  { platforms: /-embedded-linux$/, target: "EmbeddedLinux", encoding: "low" },
-  { platforms: /-qnx$/, target: "QNX", encoding: "low" },
-  { platforms: /-web$/, target: "WebGL", encoding: "high" },
-  { platforms: /-uwp$/, target: "WindowsStoreApps", encoding: "high" },
-  { platforms: /^switch$/, target: "Switch", encoding: "normal" },
-  { platforms: /^switch2$/, target: "Switch2", encoding: "high" },
-  { platforms: /^ps4$/, target: "PS4", encoding: "high" },
-  { platforms: /^ps5$/, target: "PS5", encoding: "high" },
-  { platforms: /-xboxone$/, target: "GameCoreXboxOne", encoding: "high" },
-  { platforms: /-xboxseries$/, target: "GameCoreScarlett", encoding: "high" },
-];
-
-/** The lightmap encodings Player settings list, by build target. */
-export function lightmapEncodings(playerSettings: YamlMap | undefined): Record<string, LightmapEncoding> {
-  const list = playerSettings?.m_BuildTargetGroupLightmapEncodingQuality;
-  return Object.fromEntries((Array.isArray(list) ? list : []).filter(isMap).flatMap(({ m_BuildTarget: target, m_EncodingQuality: quality }) => {
-    const encoding = LIGHTMAP_ENCODINGS[Number(quality)];
-    return typeof target === "string" && encoding ? [[target, encoding]] : [];
-  }));
-}
-
-/** How lightmaps are encoded for a platform: as `listed` for its build target, else as Unity does. */
-export function lightmapEncoding(platform: string, listed: Readonly<Record<string, LightmapEncoding>>): LightmapEncoding {
-  const { target, encoding } = LIGHTMAP_TARGETS.find(({ platforms }) => platforms.test(platform)) ?? { target: "Standalone", encoding: "high" as const };
-  return listed[target] ?? encoding;
 }
 
 // Unity's own pick: Direct3D 12 on Windows (from Unity 6.1; the extension

@@ -100,7 +100,7 @@ test("a preset is previewed like a quality level, and only in its folder", async
   const inGame = uriOf(game.root, "Assets", "Lib.hlsl");
   const before = await viewOf(t, analyses, inGame, FILES["Shaders/Lib.hlsl"]);
   for (const [quality, cascades, soft] of [["Mobile", false, false], ["Built-in", false, false], ["PC", true, true]] as const) {
-    preview.apply({ kind: "environment", projectRoot: folder, shader: null, set: { quality } });
+    preview.apply({ kind: "environment", projectRoot: folder, set: { quality } });
     const { shown, context } = await viewOf(t, analyses, uriOf(folder, "Tint.hlsl"), TINT);
     assert.equal(shown.rendering.quality, quality);
     assert.deepEqual([context.profile.keywords.includes("_MAIN_LIGHT_SHADOWS_CASCADE"), context.profile.keywords.includes("_SHADOWS_SOFT")], [cascades, soft]);

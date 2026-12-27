@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { KEYWORD_CHOICES, keywordOwner, KEYWORD_SECTIONS } from "../src/profile/keyword-catalog";
 import { keywordGroupValue, layeredKeywords, withoutSelection, withSelection } from "../src/profile/keyword-layers";
-import { ENVIRONMENT_SECTIONS, environmentFieldAccepts } from "../src/profile/environment-fields";
+import { ENVIRONMENT_FIELDS, environmentFieldAccepts } from "../src/profile/environment-fields";
 import { DEFAULT_SCENE_ASSUMPTIONS, PC_TEMPLATE_SETTINGS } from "../src/profile/rendering-environment";
 import { UNITY_SETTING_DEFAULTS } from "../src/unit/unity-pass-unit";
 
@@ -77,13 +77,10 @@ test("a group belongs to the settings, the material or the scene, and each liste
 
 test("every rendering environment setting is a field that accepts its own values", () => {
   const values = { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS, engine: UNITY_SETTING_DEFAULTS };
-  const fields = ENVIRONMENT_SECTIONS.flatMap((section) => section.fields);
-  for (const [group, defaults] of Object.entries(values)) {
-    const keys = fields.filter((field) => field.group === group).map(({ key }) => key);
-    assert.deepEqual(keys.sort(), Object.keys(defaults).sort(), group);
-    for (const [key, value] of Object.entries(defaults)) assert.ok(environmentFieldAccepts(group as "settings", key, value), `${key}: ${value}`);
-  }
+  const entries = Object.entries(values).flatMap(([group, defaults]) => Object.entries(defaults).map(([name, value]) => [`${group}.${name}`, value] as const));
+  assert.deepEqual(ENVIRONMENT_FIELDS.map(({ key }) => key).sort(), entries.map(([key]) => key).sort());
+  for (const [key, value] of entries) assert.ok(environmentFieldAccepts(key, value), `${key}: ${value}`);
   for (const [key, value] of [["renderingPath", "raytraced"], ["cascadeCount", "4"], ["cascadeCount", 5], ["ssao", "true"], ["unknown", true]] as const) {
-    assert.equal(environmentFieldAccepts("settings", key, value), false, `${key}: ${value}`);
+    assert.equal(environmentFieldAccepts(`settings.${key}`, value), false, `${key}: ${value}`);
   }
 });

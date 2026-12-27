@@ -1,12 +1,46 @@
 # URP 설정 → 키워드 (2026-12-01)
 
-렌더링 환경 작업(R11) 1단계의 결과다. 규칙은 `libs/engine/src/profile/rendering-environment.ts`에 있다. URP Asset·Renderer·Renderer Feature·엔진 설정을 하나 바꾸면 어느 셰이더 키워드가 켜지는지, URP C# 소스에서 근거(파일:줄)를 찾아 적었다. 2단계 화면과 5단계 데이터가 이 표를 따른다.
+렌더링 환경 작업(R11) 1단계의 결과다. 규칙은 `libs/engine/src/profile/environment-rules.ts`에 있다. URP Asset·Renderer·Renderer Feature·엔진 설정을 하나 바꾸면 어느 셰이더 키워드가 켜지는지, URP C# 소스에서 근거(파일:줄)를 찾아 적었다. 2단계 화면과 5단계 데이터가 이 표를 따른다.
 
 - 근거 소스: URP·Core 17.6.0 C#. Unity 6000.6.11f1 프로젝트의 PackageCache(`tools/oracle/unity-project/Library/PackageCache/com.unity.render-pipelines.universal@dd3d9560a6c5`)에서 읽었다
   - 분석하는 셰이더는 6000.6.8f1의 17.6.0이다. 패키지 버전이 같으므로 C#도 같다고 본다
   - `PackageLoader/Packages/...universal`은 17.5.0이라 쓰지 않았다
 - 줄 번호의 `URP/`는 `com.unity.render-pipelines.universal`, `Core/`는 `com.unity.render-pipelines.core` 패키지 루트다
 - 템플릿 값: `PackageLoader/Assets/Settings/PC_RPAsset.asset`·`PC_Renderer.asset`·`Mobile_RPAsset.asset`·`Mobile_Renderer.asset`(URP 3D 템플릿)
+
+## 17.7.0에서 다시 본 것 (2026-12-27)
+
+아래 표들은 17.6.0에서 읽은 것이다. 17.7.0의 C#에서 `pnpm check:urp-keywords`로 전역 키워드 78개를 모두 규칙이나 뺀 이유로 나눴고, 다음이 달라졌거나 새로 들어갔다. 줄 번호는 17.7.0 기준이다.
+
+| 설정 | 켜지는 키워드 | 조건 | 근거 |
+|---|---|---|---|
+| Screen Space Reflection Feature | 불투명 Forward·GBuffer: `_SCREEN_SPACE_REFLECTION` · DepthNormals: `_WRITE_SMOOTHNESS` | 이제 실험 기능이 아니다(스크립팅 define이 없다). Volume의 `mode`가 Disabled면 둘 다 꺼진다. After Opaque면 `_WRITE_SMOOTHNESS`만 켜진다 | `URP/Runtime/Passes/DrawObjectsPass.cs:364-365`, `GBufferPass.cs:75-76`, `DepthNormalOnlyPass.cs:94` |
+| Quality · Billboards Face Camera Position | `BILLBOARD_FACE_CAMERA_POS` | 켬 | `URP/Runtime/ScriptableRenderer.cs:672`, `UniversalRendererRenderGraph.cs:847` |
+| Forward+·Deferred+ | 옛 이름 `_FORWARD_PLUS`도 켠다 | 셰이더는 더 선언하지 않지만 C#은 아직 켠다 | `URP/Runtime/ForwardLights.cs:625` |
+| Mixed 광원이 Subtractive | 옛 이름 `_MIXED_LIGHTING_SUBTRACTIVE`도 켠다 | 〃 | `URP/Runtime/ForwardLights.cs:632`, `DeferredLights.cs:364` |
+
+화면 공간 반사의 네 경우(없음, 켬, After Opaque, Volume 끔)를 Forward와 Forward+에서, `_FORWARD_PLUS`와 빌보드 키워드를 켬과 끔에서 Unity 6000.7.1f1로 그려 확인했고 규칙과 모두 같았다.
+
+### Unity로 재서 고친 규칙
+
+설정을 하나씩 바꾼 환경과 아무렇게나 섞은 환경 200개, 모두 448개를 Unity 6000.7.1f1(Direct3D 11)에서 그려 켜진 키워드를 규칙과 비교했다(`pnpm oracle:rendering-keywords`). 틀린 규칙을 아래처럼 고쳤고, 이제 모두 같다(아래의 혼합 조명 예외 하나를 빼고). **아래 표들과 다르면 이 표가 맞다.** 줄 번호는 17.7.0 기준이다.
+
+| 키워드 | 틀렸던 것 | 실제 |
+|---|---|---|
+| `_SCREEN_SPACE_OCCLUSION` | Feature의 After Opaque로 정하고 Forward에서만 켰다 | Feature가 있고, Volume의 SSAO가 켜져 있고(세기, 반지름, 감쇠 거리가 0보다 큼) After Opaque가 아닐 때 켜진다. GBuffer에서도 켜진다 |
+| `_ADDITIONAL_LIGHTS*` | 보이는 추가광이 있어야 켰다 | 설정이 끔이 아니면 켜진 채다. XR 모바일만 보이는 추가광을 본다(`UniversalRenderer.cs:330-335`) |
+| `_MAIN_LIGHT_SHADOWS*`, `_ADDITIONAL_LIGHT_SHADOWS` | 그림자를 드리우는 광원이 없으면 껐다 | 빈 그림자 맵으로 켜진 채다(`ShadowUtils.ShouldEnableKeywordForEmptyShadowmap`). 주광은 캐스케이드 없는 쪽이 된다. 추가광 그림자는 Per Pixel이거나 Forward+일 때만이다(`UniversalRenderPipeline.cs:2318`) |
+| `_MAIN_LIGHT_SHADOWS_SCREEN` | Forward에서만 켰다 | GBuffer에서도 켜진다 |
+| `_LIGHT_COOKIES` | 쿠키 달린 광원만 보았다 | 그 광원이 실제로 비춰야 한다. 주광이 Per Pixel이거나 추가광이 켜져 있을 때다 |
+| 혼합 조명 | 설정과 조명 모드만 보았다 | 그림자를 드리우는 Mixed 광원이 있어야 한다. Deferred의 에디터는 Mixed Lighting 설정을 보지 않고, 빌드는 본다(`DeferredLights.ResolveMixedLightingMode`). 규칙은 빌드를 따른다 |
+| `_DBUFFER_MRT*` | Automatic도 Surface Data를 따랐다 | Automatic은 늘 `_DBUFFER_MRT3`다 |
+| `_WRITE_RENDERING_LAYERS` | Deferred에서는 GBuffer만 | DBuffer 데칼 레이어면 DepthNormals에서도 켜진다 |
+
+`_FOG_ANALYTIC`은 볼륨 포그가 없어도 늘 켜져 있다(`UniversalRenderPipeline.cs:424-428`). 꺼짐이 없는 그룹의 첫 키워드라 분석기가 스스로 고르므로 규칙은 말하지 않는다.
+
+재지 않은 것: Direct3D 11이 아닌 플랫폼, XR, GPU Resident Drawer. 이 조건들은 C#만 읽었다.
+
+Volume 컴포넌트 24개를 하나씩 모두 켜고 그려, 오브젝트 셰이더의 전역 키워드 57개 가운데 바뀌는 것을 보았다(Direct3D 12, Forward+). SSAO, 화면 공간 반사, 볼륨 포그(`FogVolumeComponent`)만 바꾸었다. Surface Cache GI는 Renderer Feature 없이 그려 바뀌지 않았고, 그 키워드 `_SCREEN_SPACE_IRRADIANCE`는 규칙이 뺀 것이다(`check-urp-keywords.mjs`).
 
 ## 읽는 법: 세 층
 

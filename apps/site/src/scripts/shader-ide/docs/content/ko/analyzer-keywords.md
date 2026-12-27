@@ -3,7 +3,7 @@ title: 분석기와 키워드
 summary: 셰이더와 Pass, 렌더링 환경, 머티리얼 프리셋과 키워드, 흐려지는 코드
 section: analysis
 order: 10
-updated: 2026-12-10
+updated: 2026-12-27
 aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros, intellisense-detailed-settings]
 ---
 
@@ -46,8 +46,9 @@ Unity 셰이더는 같은 소스가 키워드 조합마다 다르게 컴파일�
 Unity의 URP Asset 인스펙터처럼 설정을 고르는 곳입니다. 고른 설정이 켜는 URP 키워드와 플랫폼 define으로 분석합니다.
 
 - **플랫폼**: 빌드 대상 그래픽 API(D3D11, Vulkan Android, Metal iOS 등). 플랫폼마다 Unity가 넣는 define(`SHADER_API_*`, `UNITY_NO_DXT5nm` 등)이 바뀝니다. 직접 측정하지 못한 플랫폼은 **추론** 표시가 붙습니다. 기본은 D3D12입니다. 이 소스의 Unity 버전에서 Windows 에디터가 새 프로젝트를 그리는 API입니다.
-- **환경 프리셋**: URP 템플릿의 **PC Forward+**(PC_RPAsset), 같은 Asset의 렌더링 경로만 바꾼 **PC Forward**·**PC Deferred**·**PC Deferred+**, **Mobile Forward**(Mobile_RPAsset), URP 키워드를 모두 끄는 **끔**. 아래 그룹의 값을 하나라도 바꾸면 **사용자 지정**이 됩니다. 장면 가정, 플랫폼, Player · Graphics 설정은 그대로 둡니다.
-- 아래 그룹은 접힌 채로 시작하며, 제목을 누르면 펼쳐집니다. **Rendering / Lighting / Shadows / Renderer Features / Other**는 URP Asset과 Renderer의 설정입니다(렌더링 경로, 추가광, 그림자 캐스케이드, SSAO, 데칼 등). **Player · Graphics**는 색 공간, 노멀맵 인코딩처럼 키워드가 아닌 엔진 설정입니다. **장면 가정**은 설정만으로는 정해지지 않는 것들입니다. 주광이 그림자를 드리우는지, 쿠키가 달린 광원이 있는지, Mixed 광원의 조명 모드, 포그 등.
+- **환경 프리셋**: URP 템플릿의 **PC Forward+**(PC_RPAsset), 같은 Asset의 렌더링 경로만 바꾼 **PC Forward**·**PC Deferred**·**PC Deferred+**, **Mobile Forward**(Mobile_RPAsset), URP 키워드를 모두 끄는 **끔**. 아래 그룹의 값을 하나라도 바꾸면 **사용자 지정**이 됩니다. 장면 가정, 플랫폼, Player 설정은 그대로 둡니다.
+- 아래 설정은 Unity에서 정해지는 곳에 따라 묶여 있습니다. **품질 레벨**은 품질 레벨마다 달라지는 설정입니다. **URP Asset**(광원, 그림자, 프로브, MSAA), **Renderer**(렌더링 경로), **Renderer Features**(SSAO, 데칼, 화면 공간 반사 등), **Quality**가 있습니다. **프로젝트 전체**는 품질 레벨과 상관없이 값이 하나인 설정입니다. **Graphics**(노출, 광원 감쇠, 반사 프로브 회전)와 **Player**(색 공간, 노멀맵 인코딩)가 있으며, Player 설정은 키워드가 아니라 Unity가 넣는 define을 바꿉니다. **장면과 카메라 (가정)**은 설정만으로는 정해지지 않는 것들입니다. 주광이 그림자를 드리우는지, 쿠키가 달린 광원이 있는지, Mixed 광원의 조명 모드, 포그 등.
+- 묶음 안의 항목은 접힌 채로 시작하고, 접힌 제목에 주요 값이 요약됩니다. 맨 위의 **설정 찾기**에 입력하면 이름이 맞는 설정만 남습니다.
 
 GBuffer·DepthNormals 같은 다른 패스는 그 패스에 맞는 키워드로 따로 분석합니다(예: Deferred는 GBuffer 패스에서만 `_RENDER_PASS_ENABLED`).
 
@@ -72,7 +73,7 @@ GBuffer·DepthNormals 같은 다른 패스는 그 패스에 맞는 키워드로 
 | Particles Lit | ParticlesLit ForwardLit | 반투명 표면, 노멀 맵, 소프트 파티클 |
 | SpeedTree8 | SpeedTree8 ForwardLit | GPU 인스턴싱, 가장 높은 바람 품질, 노멀 맵, 색조 변화 |
 
-그 밖의 구성은 환경 프리셋과 설정으로 만듭니다. Deferred·Deferred+는 환경 프리셋, 데칼은 **Renderer Features**, 반사 프로브 회전은 **Other**, Adaptive Probe Volumes는 **Lighting**, 쿠키가 달린 광원은 장면 가정에 있습니다.
+그 밖의 구성은 환경 프리셋과 설정으로 만듭니다. Deferred·Deferred+는 환경 프리셋, 데칼은 **Renderer Features**, 반사 프로브 회전은 **Graphics**, Adaptive Probe Volumes는 **URP Asset**, 쿠키가 달린 광원은 장면 가정에 있습니다.
 
 프리셋을 고른 뒤 키워드를 바꾸면 프리셋 이름이 **사용자 지정**으로 바뀝니다.
 
@@ -84,7 +85,7 @@ GBuffer·DepthNormals 같은 다른 패스는 그 패스에 맞는 키워드로 
 
 - 검색 상자는 이름으로 키워드를 찾고, 일치하는 키워드가 있는 그룹을 펼칩니다.
 - 그룹 제목을 누르면 접히고 펼쳐집니다. 옆의 숫자는 항목 수입니다. **이 셰이더의 키워드**만 펼쳐진 채로 시작합니다.
-- **이 셰이더의 키워드**는 `#pragma` 줄(키워드 그룹)마다 한 행입니다. 키워드가 하나인 그룹(`multi_compile _ _FOG`)은 스위치, 여러 개인 그룹은 하나를 고르는 목록입니다(**끔**은 그룹 전체를 끕니다). 렌더링 환경이 켠 키워드에는 아래에 **켠 설정**이 보입니다.
+- **이 셰이더의 키워드**는 `#pragma` 줄(키워드 그룹)마다 한 행입니다. 키워드가 하나인 그룹(`multi_compile _ _FOG`)은 스위치, 여러 개인 그룹은 하나를 고르는 목록입니다(**끔**은 그룹 전체를 끕니다). 렌더링 환경이 정하는 키워드에는 이유가 보입니다. **켜짐** 옆에는 켠 설정이, **꺼짐** 옆에는 하나만 바꾸면 켜지는 설정이 있습니다.
 - 렌더링 환경이 정한 키워드를 직접 켜거나 끄면 그 행에 **변경됨** 표시와 어느 쪽으로 바꿨는지 알려 주는 줄이 붙습니다. 요약이 이런 변경을 세고, **되돌리기**로 취소합니다.
 
 | 섹션 | 담긴 것 |

@@ -57,6 +57,7 @@ function renderingLines(rendering: ProjectRendering): string[] {
   return [
     `  Rendering environment: ${source}; ${level}, pipeline asset ${rendering.pipelineAsset ?? "none"}`,
     `  Platform: ${rendering.platform.id} (${PLATFORM_SOURCES[rendering.platform.source]})`,
+    ...(rendering.unknownValues.length ? [`  Values of no known meaning, read as the default: ${rendering.unknownValues.join(", ")}`] : []),
     ...(rendering.notice ? [`  Not read: ${rendering.notice.file} (${rendering.notice.reason})`] : []),
   ];
 }

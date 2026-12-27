@@ -78,6 +78,7 @@ import {
   UNITY_CONNECTION_NOTIFICATION,
   VARIANT_CHECK_NOTIFICATION,
   VARIANT_REPORT_REQUEST,
+  VOLUME_PROFILES_REQUEST,
   type ClosedProject,
   type ClosedProjectParams,
   type CompileVariantParams,
@@ -130,6 +131,7 @@ import {
   type UnityRefusal,
   type VariantReport,
   type VariantReportParams,
+  type VolumeProfilesParams,
 } from "./protocol";
 import { completionUri, projectCompletion, resolveCompletion, COMPLETION_TRIGGERS, signatureHelp, SIGNATURE_TRIGGERS } from "./features/completion";
 import { includeActions } from "./features/include-actions";
@@ -867,8 +869,11 @@ connection.onRequest(SKIPPED_BRANCHES_REQUEST, ({ uri, first, last }: SkippedBra
 connection.onRequest(SKIPPED_BRANCH_REQUEST, ({ uri, line }: SkippedBranchParams, token): Promise<SkippedBranch | null> =>
   whereAnalyzed(uri, token, (context, current) => skippedBranchAt(context, line, current), null));
 
-connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot, shader }: EnvironmentParams): Promise<EnvironmentForm | null> =>
-  (await currentAnalyses()).environmentForm(projectRoot, shader));
+connection.onRequest(ENVIRONMENT_REQUEST, async ({ projectRoot }: EnvironmentParams): Promise<EnvironmentForm | null> =>
+  (await currentAnalyses()).environmentForm(projectRoot));
+
+connection.onRequest(VOLUME_PROFILES_REQUEST, async ({ projectRoot }: VolumeProfilesParams): Promise<string[]> =>
+  (await currentAnalyses()).volumeProfiles(projectRoot));
 
 connection.onRequest(KEYWORD_CATALOG_REQUEST, (): KeywordCatalog => ({ sections: [...KEYWORD_SECTIONS], undeclared: UNDECLARED_KEYWORDS, choices: KEYWORD_CHOICES }));
 

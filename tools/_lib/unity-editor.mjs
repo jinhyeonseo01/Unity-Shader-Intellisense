@@ -4,7 +4,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { resolveRepoRootFromTool } from "./tool-paths.mjs";
 
 const repoRoot = resolveRepoRootFromTool(import.meta.url);
@@ -19,9 +20,11 @@ export function unityExecutable(tag) {
   process.exit(2);
 }
 
+const methodArguments = (project, method, logPath, options) => ["-batchmode", ...options, "-projectPath", project, "-executeMethod", method, "-logFile", logPath];
+
 /** Runs a static editor method in batch mode and gives Unity's exit code. */
 function runMethod(unity, project, method, logPath, options) {
-  return spawnSync(unity, ["-batchmode", ...options, "-projectPath", project, "-executeMethod", method, "-logFile", logPath], { stdio: "inherit" }).status;
+  return spawnSync(unity, methodArguments(project, method, logPath, options), { stdio: "inherit" }).status;
 }
 
 function fail(tag, status, logPath) {
@@ -56,8 +59,16 @@ export function createTemporaryProject(tag, unity) {
       if (status !== 0) fail(tag, status, logPath);
       return logPath;
     },
+    /** Like `run`, beside others. */
+    async start(method, options = ["-quit"]) {
+      const logPath = at(`${method}.log`);
+      console.log(`[${tag}] ${method}: running Unity on ${project} (a few minutes)`);
+      const [status] = await once(spawn(unity, methodArguments(project, method, logPath, options), { stdio: "inherit" }), "exit");
+      if (status !== 0) fail(tag, status, logPath);
+    },
     output: (name) => JSON.parse(fs.readFileSync(at("OracleOutput", `${name}.json`), "utf8")),
-    remove: () => fs.rmSync(project, { recursive: true, force: true }),
+    // Processes that Unity started hold the folder for a moment after it ends.
+    remove: () => fs.rmSync(project, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 }),
   };
 }
 

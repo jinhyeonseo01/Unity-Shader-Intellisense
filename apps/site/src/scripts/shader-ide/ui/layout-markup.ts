@@ -459,6 +459,19 @@ export function renderViewerLayoutMarkup(
         <section class="shader-ide-analyzer-section">
           ${analyzerSectionHead("layout.highlightSettings.environment.title")}
           <div class="shader-ide-rendering-environment" data-ide-rendering-environment></div>
+          <div class="shader-ide-files-search shader-ide-highlight-settings-macro-search">
+            <span class="shader-ide-search-icon" aria-hidden="true">⌕</span>
+            <input
+              type="search"
+              class="shader-ide-search-input"
+              data-ide-rendering-environment-search
+              placeholder="${text("layout.highlightSettings.environment.search.placeholder")}"
+              aria-label="${text("layout.highlightSettings.environment.search.placeholder")}"
+              spellcheck="false"
+              autocomplete="off"
+            />
+          </div>
+          <div class="shader-ide-rendering-environment-places" data-ide-rendering-environment-places></div>
         </section>
         <div class="shader-ide-highlight-settings-divider" role="presentation"></div>
         <section class="shader-ide-analyzer-section">

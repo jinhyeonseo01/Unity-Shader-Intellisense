@@ -5,8 +5,13 @@ import type { KeywordGroupKind } from "@clerin/shader-engine/profile/build-profi
 import type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 import type { KeywordGroupValue, KeywordSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
-import type { RenderingEnvironment, RenderingEnvironmentSettings, SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
+import type { EnvironmentBrief, EnvironmentScope, SettingValue, SomeEnvironmentValues } from "@clerin/shader-engine/profile/environment-fields";
+import type { KeywordReason } from "@clerin/shader-engine/profile/environment-reasons";
+import type { RenderingEnvironment } from "@clerin/shader-engine/profile/rendering-environment";
+import type { UnitySettings } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { SHADER_TEMPLATES, type ShaderTemplateId } from "@clerin/shader-engine/shaderlab/shader-template-list";
+export type { EnvironmentBrief, SettingValue } from "@clerin/shader-engine/profile/environment-fields";
+export { briefText, reasonsText } from "@clerin/shader-engine/profile/environment-text";
 export type { KeywordOwner, KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
 export type { KeywordGroupValue, KeywordSelection, KeywordValue } from "@clerin/shader-engine/profile/keyword-layers";
 export type { UrpPresetId } from "@clerin/shader-engine/profile/urp-presets";
@@ -192,7 +197,7 @@ export type ShaderContext = {
   /** The material whose keywords the shader is analyzed with; null without a shader. */
   material: MaterialContext | null;
   /** The keyword groups the pass declares, in source order. */
-  keywords: KeywordGroupContext[];
+  keywords: PassKeywordGroup[];
   /** Everything previewed of the shader's keywords, also what the pass does not declare. */
   selections: KeywordSelection[];
   /** The names of `ConditionContext` in the lines of the pass, those without a #define first. `passes`: others the file is in that define the name. */
@@ -230,6 +235,9 @@ export type KeywordGroupContext = KeywordGroupValue & {
   /** Whether the user previews a value here. */
   previewed: boolean;
 };
+
+/** `reasons`: the settings that have a group on, or that alone would turn it on, where the rendering environment decides it. */
+export type PassKeywordGroup = KeywordGroupContext & { reasons: KeywordReason[] };
 
 /** Request: the program a line of an open document is compiled in, preprocessed as it is shown now. Null when no pass compiles the line. */
 export const PREPROCESSED_REQUEST = "unityShader/preprocessed";
@@ -411,19 +419,18 @@ export type MaterialContext = {
 export type MaterialOrigin = { kind: "drawers"; customEditor: string | null } | { kind: "urp"; version: string; exact: boolean };
 
 /** Values to preview over a project's environment; an absent one follows the project. */
-export type EnvironmentChange = {
+export type EnvironmentChange = SomeEnvironmentValues & {
   platform?: string;
   /** A quality level, by name. */
   quality?: string;
-  settings?: Partial<RenderingEnvironmentSettings>;
-  scene?: Partial<SceneAssumptions>;
+  /** A Volume Profile that a volume of the scene has, by file id. */
+  volumeProfile?: string;
 };
-/** `key`: `platform`, `quality`, `settings.<name>` or `scene.<name>`. `scope`: whether the shader or the whole project previews it. */
+/** `key`: `platform`, `quality`, `volumeProfile`, `settings.<name>`, `scene.<name>` or `engine.<name>`. */
 export type EnvironmentItem = {
   key: string;
-  base: string | number | boolean | null;
-  applied: string | number | boolean | null;
-  scope: "shader" | "project";
+  base: SettingValue | null;
+  applied: SettingValue | null;
 };
 
 /**
@@ -448,7 +455,7 @@ export type ProjectPreview = {
   defines: Record<string, Record<string, string>>;
 };
 /** `follow`: the material selected in Unity goes before `material`. */
-export type ShaderPreview = { material?: MaterialSlot; follow?: true; keywords?: KeywordSelection[]; environment?: EnvironmentChange };
+export type ShaderPreview = { material?: MaterialSlot; follow?: true; keywords?: KeywordSelection[] };
 
 /**
  * Notification from the client: the user moved to the document from the last
@@ -461,20 +468,20 @@ export type EnteredParams = { uri: string; from: DocumentPlace };
 
 export const SET_PREVIEW_REQUEST = "unityShader/setPreview";
 
-/** `shader`: null for the values the whole project previews. */
+/** The environment is the whole project's; materials and keywords are one shader's. */
 export type PreviewChange =
   /** `follow`: keywords whose groups go back to their base. */
   | { kind: "keywords"; projectRoot: string; shader: string; selections: KeywordSelection[]; follow: string[] }
   /** It ends following Unity's selection. */
   | { kind: "material"; projectRoot: string; shader: string; material: MaterialSlot }
   | { kind: "follow"; projectRoot: string; shader: string; on: boolean }
-  | { kind: "environment"; projectRoot: string; shader: string | null; set: EnvironmentChange }
+  | { kind: "environment"; projectRoot: string; set: EnvironmentChange }
   | { kind: "host"; projectRoot: string; file: string; host: HostPass | null }
   /** Null takes the value of the name away. */
   | { kind: "defines"; projectRoot: string; file: string; set: Record<string, string | null> }
   /** Back to the base, by `EnvironmentItem.key`. */
-  | { kind: "revert"; projectRoot: string; shader: string | null; environment: string[] }
-  /** The shader's keywords and its own environment; its material and the project's environment stay. */
+  | { kind: "revert"; projectRoot: string; environment: string[] }
+  /** The shader's keywords; its material stays. */
   | { kind: "resetShader"; projectRoot: string; shader: string }
   /** Every keyword, environment and condition value of the workspace; materials stay. */
   | { kind: "resetAll" };
@@ -506,12 +513,11 @@ export type PreviewNotification = { revision: number; state: PreviewState; dropp
 export type DroppedMaterial = { projectRoot: string; shader: string; name: string; reason: "missing" | "otherShader" };
 
 /**
- * Request: the environment of a shader, or with null of the whole project, as
- * a form shows it: every value it can preview, with the choices. Null for a
- * project the server does not have.
+ * Request: the environment of a project as a form shows it: every value it can
+ * preview, with the choices. Null for a project the server does not have.
  */
 export const ENVIRONMENT_REQUEST = "unityShader/environment";
-export type EnvironmentParams = { projectRoot: string; shader: string | null };
+export type EnvironmentParams = { projectRoot: string };
 export type EnvironmentForm = {
   revision: number;
   platforms: readonly string[];
@@ -519,7 +525,9 @@ export type EnvironmentForm = {
   qualityLevels: QualityLevel[];
   platform: EnvironmentValue;
   quality: EnvironmentValue;
-  /** Empty for a project without URP. A field that means nothing under the applied values is left out. */
+  /** The Volume Profile taken as the scene's; null without project settings that it could lie over. */
+  volumeProfile: EnvironmentValue | null;
+  /** Without URP, the Player settings alone. A field that means nothing under the applied values is left out. */
   sections: EnvironmentFormSection[];
 };
 /** `summary`: what tells the level from the others, without the preview; null when it has no URP asset that can be read. */
@@ -527,15 +535,27 @@ export type QualityLevel = { name: string; summary: QualitySummary | null };
 /** `renderingPath`: Unity's label. `shadowCascades`: 0 when the main light casts no shadows. */
 export type QualitySummary = { renderingPath: string; shadowCascades: number; softShadows: boolean; ssao: boolean };
 /**
- * The value without the preview and with it; `scope` is where it is previewed,
- * null where it is not. `saved`: the one in the project's files, where Unity
- * has another that is not saved.
+ * `previewed`: whether the value is a preview, also where it is the project's
+ * own. `saved`: the one in the project's files, where Unity has another that
+ * is not saved.
  */
-export type EnvironmentValue = Pick<EnvironmentItem, "key" | "base" | "applied"> & { scope: EnvironmentItem["scope"] | null; saved?: string | number | boolean };
-/** Titles and labels are Unity's. Those of the scene assumptions, which Unity has no name for, are null: the client names them by `id` and `key`. */
-export type EnvironmentFormSection = { id: string; title: string | null; fields: EnvironmentFormField[] };
-/** `options`: value and label of each choice; null for a switch. `unknown`: the project's URP does not have the setting or its keywords under the names that are read. */
-export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: true };
+export type EnvironmentValue = EnvironmentItem & { previewed: boolean; saved?: SettingValue };
+/**
+ * The settings of one place in Unity. Titles and labels are Unity's. Those of
+ * the scene assumptions, which Unity has no name for, are null: the client
+ * names them by `id` and `key`. `brief`: what sums the section up. `file`: the
+ * project's file with the settings, as a file id with its URI; null when they
+ * are not a file's.
+ */
+export type EnvironmentFormSection = {
+  id: string; scope: EnvironmentScope; title: string | null; fields: EnvironmentFormField[]; brief: EnvironmentBrief[]; file: { id: string; uri: string } | null;
+};
+/** `options`: value and label of each choice; null for a switch. `unknown`: `name`, the project's URP does not have the setting or its keywords under the names that are read; `value`, its file has a value of no known meaning, and `base` is what stands in for it. */
+export type EnvironmentFormField = EnvironmentValue & { label: string | null; options: [string | number, string][] | null; unknown?: "name" | "value" };
+
+/** Request: the Volume Profiles of a project, as file ids. */
+export const VOLUME_PROFILES_REQUEST = "unityShader/volumeProfiles";
+export type VolumeProfilesParams = { projectRoot: string };
 
 /** Request: the keywords that change a shader in some pass, those Unity sets without a declaration included. Null for a shader the project does not have. */
 export const SHADER_KEYWORDS_REQUEST = "unityShader/shaderKeywords";
@@ -970,6 +990,11 @@ export type ProjectRendering = {
   quality: number | null;
   /** The render pipeline asset of that level as a path in the project, or null when it has none (the Built-in Render Pipeline). */
   pipelineAsset: string | null;
+  /** The URP asset's default renderer and URP's global settings, likewise. */
+  renderer: string | null;
+  globalSettings: string | null;
+  /** The last of the Volume Profiles that were read, likewise: the URP asset's, else the project's default one. */
+  volumeProfile: string | null;
   /**
    * Where the environment comes from: the project's URP settings; URP's PC
    * template, in place of settings that could not be read (`notice`); or
@@ -980,12 +1005,13 @@ export type ProjectRendering = {
   platform: ProjectPlatform;
   /** The settings and the scene the keywords come from; null for a project without URP. */
   environment: RenderingEnvironment | null;
-  /** The lightmap encoding the Player settings give a build target, by the name they have for it; Unity's own for the others. */
-  lightmapEncodings: Readonly<Record<string, LightmapEncoding>>;
+  /** The settings, by key (`settings.<name>`, `scene.<name>`), whose value in the files has no known meaning, and that have Unity's default in `environment` instead. */
+  unknownValues: string[];
+  player: PlayerSettings;
   /**
    * The analysis profile tokens of the environment: the platform
-   * (`@platform:<id>`), the lightmap encoding (`@setting:<name>=<value>`)
-   * where it is not the engine's own, then the keywords it turns on, `NAME`,
+   * (`@platform:<id>`), the Player settings (`@setting:<name>=<value>`)
+   * that are not the engine's own, then the keywords it turns on, `NAME`,
    * or `NAME@<pass kind>` in one kind of pass.
    */
   keywords: string[];
@@ -993,7 +1019,18 @@ export type ProjectRendering = {
   files: string[];
 };
 
-export type LightmapEncoding = "low" | "normal" | "high";
+type PlayerSetting<Name extends keyof UnitySettings> = Required<UnitySettings>[Name];
+/**
+ * The Player settings that give shaders other defines. The encodings are
+ * those the settings list for a build target, by the name they have for it;
+ * the others have Unity's own.
+ */
+export type PlayerSettings = {
+  colorSpace: PlayerSetting<"colorSpace">;
+  shaderPrecision: PlayerSetting<"shaderPrecision">;
+  lightmapEncodings: Readonly<Record<string, PlayerSetting<"lightmapEncoding">>>;
+  normalMapEncodings: Readonly<Record<string, PlayerSetting<"normalMapEncoding">>>;
+};
 
 /** The platform a project's shaders are analyzed for, and what chose it. */
 export type ProjectPlatform = {

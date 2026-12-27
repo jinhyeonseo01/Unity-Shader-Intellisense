@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Builds the rendering settings oracle: what Unity reads from the quality
-// levels, URP Assets, renderers and graphics settings of the language
+// levels, URP Assets, renderers, graphics and Player settings of the language
 // server's fixture project libs/language-server/tests/fixtures/urp-settings.
 //
 //   pnpm oracle:rendering-settings --unity "<path to Unity.exe>"   (or UNITY_EXE)
@@ -27,7 +27,7 @@ fs.cpSync(fixture, project.at(), { recursive: true });
 project.addEditorScript("tools/oracle/rendering-settings/RenderingSettingsOracle.cs");
 project.run("RenderingSettingsOracle.Run", ["-nographics", "-quit"]);
 
-const levels = project.output("rendering-settings");
-fs.writeFileSync(oraclePath, `${JSON.stringify(levels, null, 2)}\n`);
+const settings = project.output("rendering-settings");
+fs.writeFileSync(oraclePath, `${JSON.stringify(settings, null, 2)}\n`);
 project.remove();
-console.log(`[oracle:rendering-settings] ${levels.length} quality levels -> ${path.relative(repoRoot, oraclePath)}`);
+console.log(`[oracle:rendering-settings] ${settings.levels.length} quality levels -> ${path.relative(repoRoot, oraclePath)}`);

@@ -3,7 +3,7 @@ title: Analisador e palavras-chave
 summary: Shader e passe, ambiente de renderização, predefinições de material e palavras-chave, e código esmaecido
 section: analysis
 order: 10
-updated: 2026-12-10
+updated: 2026-12-27
 aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros, intellisense-detailed-settings]
 ---
 
@@ -46,8 +46,9 @@ Um cabeçalho `.hlsl` não conhece suas palavras-chave sozinho: quem as declara 
 Aqui você escolhe configurações como no inspetor do URP Asset no Unity. O IDE analisa com as palavras-chave da URP e os defines de plataforma que essas configurações ativam.
 
 - **Plataforma**: a API gráfica para a qual você compila (D3D11, Vulkan Android, Metal iOS…). Cada plataforma muda os defines que o Unity adiciona (`SHADER_API_*`, `UNITY_NO_DXT5nm` etc.). Plataformas que não puderam ser medidas diretamente são marcadas como **inferida**. O padrão é D3D12: é com ela que o editor do Windows da versão do Unity destas fontes desenha um projeto novo.
-- **Predefinição de ambiente**: **PC Forward+** (o PC_RPAsset do modelo da URP), o mesmo asset em outro caminho de renderização (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) e **Desativada** (sem palavras-chave da URP). Mude qualquer valor nos grupos abaixo e ela vira **Personalizada**. As suposições de cena, a plataforma e as configurações de Player · Graphics ficam como estão.
-- Os grupos abaixo começam recolhidos; clique num título para expandi-lo. **Rendering / Lighting / Shadows / Renderer Features / Other** são configurações do URP Asset e do renderer: caminho de renderização, luzes adicionais, cascatas de sombra, SSAO, decals e mais. **Player · Graphics** reúne configurações do motor que não são palavras-chave, como espaço de cor e codificação de normal maps. **Suposições de cena** é o que as configurações sozinhas não decidem: se a luz principal projeta sombras, se uma luz tem cookie, o modo de iluminação das luzes mistas, neblina e assim por diante.
+- **Predefinição de ambiente**: **PC Forward+** (o PC_RPAsset do modelo da URP), o mesmo asset em outro caminho de renderização (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) e **Desativada** (sem palavras-chave da URP). Mude qualquer valor nos grupos abaixo e ela vira **Personalizada**. As suposições de cena, a plataforma e as configurações de Player ficam como estão.
+- As configurações abaixo são agrupadas por onde o Unity as decide. **Nível de qualidade** reúne o que muda com o nível de qualidade: **URP Asset** (luzes, sombras, probes, MSAA), **Renderer** (caminho de renderização), **Renderer Features** (SSAO, decals, reflexos em espaço de tela e mais) e **Quality**. **Todo o projeto** tem um só valor para todos os níveis de qualidade: **Graphics** (exposição, atenuação da luz, rotação de reflection probes) e **Player** (espaço de cor, codificação de normal maps), cujas configurações não mudam palavras-chave, e sim os defines que o Unity adiciona. **Cena e câmera (supostas)** é o que as configurações sozinhas não decidem: se a luz principal projeta sombras, se uma luz tem cookie, o modo de iluminação das luzes mistas, neblina e assim por diante.
+- As seções dentro de um grupo começam recolhidas, e o título recolhido resume os valores principais. **Localizar uma configuração**, no topo, deixa só as configurações cujo nome corresponde.
 
 Outros passes, como GBuffer e DepthNormals, são analisados com as palavras-chave que combinam com eles (Deferred ativa `_RENDER_PASS_ENABLED` só no passe GBuffer, por exemplo).
 
@@ -72,7 +73,7 @@ A **Predefinição de material** no topo de **Palavras-chave** escolhe as palavr
 | Particles Lit | ParticlesLit ForwardLit | Superfície transparente, normal map, partículas suaves |
 | SpeedTree8 | SpeedTree8 ForwardLit | GPU instancing, melhor qualidade de vento, normal map, variação de matiz |
 
-Outras configurações são uma predefinição de ambiente mais um ajuste: Deferred e Deferred+ são predefinições de ambiente, decalques ficam em **Renderer Features**, a rotação de reflection probes em **Other**, os Adaptive Probe Volumes em **Lighting**, e uma luz com cookie é uma suposição sobre a cena.
+Outras configurações são uma predefinição de ambiente mais um ajuste: Deferred e Deferred+ são predefinições de ambiente, decalques ficam em **Renderer Features**, a rotação de reflection probes em **Graphics**, os Adaptive Probe Volumes em **URP Asset**, e uma luz com cookie é uma suposição sobre a cena.
 
 Se você mudar uma palavra-chave depois de escolher uma predefinição, o nome dela vira **Personalizada**.
 
@@ -84,7 +85,7 @@ Abaixo da predefinição de material você liga e desliga palavras-chave uma a u
 
 - A caixa de pesquisa encontra palavras-chave pelo nome e expande os grupos que têm correspondência.
 - Clique no título de um grupo para recolhê-lo ou expandi-lo; o número ao lado conta as entradas. Só **Palavras-chave deste shader** começa expandido.
-- **Palavras-chave deste shader** lista as palavras-chave por linha `#pragma` (grupo de palavras-chave). Um grupo com uma palavra-chave (`multi_compile _ _FOG`) é um interruptor; um grupo com várias é uma lista para escolher uma (**Desativado** desliga o grupo inteiro). Uma palavra-chave que o ambiente de renderização ativou mostra **Ativada por** abaixo dela, com as configurações que a ativaram.
+- **Palavras-chave deste shader** lista as palavras-chave por linha `#pragma` (grupo de palavras-chave). Um grupo com uma palavra-chave (`multi_compile _ _FOG`) é um interruptor; um grupo com várias é uma lista para escolher uma (**Desativado** desliga o grupo inteiro). Uma palavra-chave que o ambiente de renderização decide mostra o motivo: **Ligada** com as configurações que a ligaram, ou **Desligada** com as configurações das quais mudar só uma a ligaria.
 - Se você ligar ou desligar uma palavra-chave que o ambiente de renderização decide, a linha dela é marcada como **alterada**, com uma linha dizendo em que sentido. O resumo conta essas alterações e **Reverter** as desfaz.
 
 | Seção | O que contém |

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { NEWEST_URP } from "@clerin/shader-engine/profile/urp-versions";
 import { environmentForm } from "../src/project/environment-form";
 import { PreviewStore } from "../src/project/preview-store";
 import { readProjectRendering } from "../src/project/rendering-settings";
@@ -29,7 +30,7 @@ function live(t: TestContext, platform = "auto") {
   const unity: { told: UnityEnvironment | null } = { told: null };
   const preview = new PreviewStore(process.platform);
   const profiles = new ShaderProfiles(project, preview, () => "", "win32", { state: () => "connected", environment: () => unity.told, selectedMaterials: () => null, shaderNames: () => null });
-  const field = async (key: string) => (await environmentForm(project, profiles, null, 0)).sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key)!;
+  const field = async (key: string) => (await environmentForm(project, profiles, 0)).sections.flatMap(({ fields }) => fields).find((candidate) => candidate.key === key)!;
   return { root, project, unity, preview, profiles, field };
 }
 
@@ -81,9 +82,9 @@ test("the editor's level and graphics API go before the files, and a preview and
   const { project, unity, preview, profiles } = live(t);
   unity.told = { graphicsApi: 21, quality: 0, assets: [] };
   profiles.editorChanged();
-  const shown = () => [profiles.environment(null).platform, profiles.environment(null).quality];
+  const shown = () => [profiles.environment().platform, profiles.environment().quality];
   assert.deepEqual(shown(), [{ id: "vulkan-windows", source: "unity" }, "Mobile"]);
-  assert.ok(preview.apply({ kind: "environment", projectRoot: project.root, shader: null, set: { quality: "Deferred", platform: "metal-ios" } }));
+  assert.ok(preview.apply({ kind: "environment", projectRoot: project.root, set: { quality: "Deferred", platform: "metal-ios" } }));
   assert.deepEqual(shown(), [{ id: "metal-ios", source: "preview" }, "Deferred"]);
   // The index keeps to the files.
   assert.equal(project.rendering.quality, 1);
@@ -96,7 +97,7 @@ test("the editor's level and graphics API go before the files, and a preview and
   const chosen = live(t, "metal-macos");
   chosen.unity.told = { graphicsApi: 21, quality: 0, assets: [] };
   chosen.profiles.editorChanged();
-  assert.deepEqual(chosen.profiles.environment(null).platform, { id: "metal-macos", source: "setting" });
+  assert.deepEqual(chosen.profiles.environment().platform, { id: "metal-macos", source: "setting" });
 });
 
 test("versions without measured rules are told with the nearest measured one", (t) => {
@@ -113,9 +114,38 @@ test("a setting whose name the project's URP does not have is marked", async (t)
   const { project } = live(t);
   const folder = fixtureTree(t, { "Runtime/Data/Asset.cs": "bool m_SoftShadowsSupported; int m_ShadowCascadeCountNew;", "Runtime/Keywords.cs": '"_SHADOWS_SOFT" "_MAIN_LIGHT_SHADOWS_CASCADE"' });
   const unknown = await unknownSettings({ ...project, packages: [urp("17.8.0", folder)] });
-  assert.deepEqual([unknown.has("softShadows"), unknown.has("cascadeCount")], [false, true]);
+  assert.deepEqual([unknown.has("settings.softShadows"), unknown.has("settings.cascadeCount")], [false, true]);
   // Unity's own copy of a measured version is not read.
   assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder)] })).size, 0);
-  assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder, false)] })).has("cascadeCount"), true);
+  assert.equal((await unknownSettings({ ...project, packages: [urp("17.7.0", folder, false)] })).has("settings.cascadeCount"), true);
   assert.equal((await unknownSettings({ ...project, packages: [urp("17.8.0", path.join(folder, "gone"))] })).size, 0);
+});
+
+test("a value the file has and that has no known meaning is marked, next to the one used instead", async (t) => {
+  const { root, project, unity, profiles, field } = live(t);
+  assert.deepEqual(project.rendering.unknownValues, []);
+  const renderer = "Assets/Settings/PC_Renderer.asset";
+  const { objects, ...asset } = inMemory(root, renderer, {});
+  unity.told = { graphicsApi: 18, quality: 1, assets: [{ ...asset, objects: objects.map((object) => ("m_RenderingMode" in object.fields ? { ...object, fields: { ...object.fields, m_RenderingMode: "4" } } : object)) }] };
+  profiles.editorChanged();
+  const { base, unknown } = await field("settings.renderingPath");
+  assert.deepEqual([base, unknown], ["forward", "value"]);
+  assert.equal("unknown" in await field("settings.ssao"), false);
+});
+
+test("a project's form and preview have only what its version of URP has", async (t) => {
+  const { project, preview, profiles, field } = live(t);
+  preview.apply({ kind: "environment", projectRoot: project.root, set: { platform: "metal-ios", settings: { exposure: false, renderingPath: "deferred-plus", ssao: false } } });
+  assert.equal(profiles.environment().items.length, 4);
+  // The preview stays when the project gets another version, here one without two of the values.
+  const older = new ShaderProfiles(project, preview, () => "", "win32");
+  Object.assign(older, { urp: { ...NEWEST_URP, absent: { settings: { exposure: false } }, absentOptions: { "settings.renderingPath": ["deferred-plus"] } } });
+  assert.deepEqual(older.environment().items.map(({ key }) => key), ["platform", "settings.ssao"]);
+  assert.equal(older.environment().environment!.settings.renderingPath, "forward-plus");
+  assert.ok(!older.environment().tokens.includes("_EXPOSURE") && older.environment().tokens.includes("_CLUSTER_LIGHT_LOOP"));
+  const fields = (await environmentForm(project, older, 0)).sections.flatMap((section) => section.fields);
+  assert.equal(fields.some(({ key }) => key === "settings.exposure"), false);
+  const options = (from: typeof fields[number]) => from.options!.map(([value]) => value);
+  assert.deepEqual(options(fields.find(({ key }) => key === "settings.renderingPath")!), ["forward", "forward-plus", "deferred"]);
+  assert.equal(options(await field("settings.renderingPath")).length, 4);
 });

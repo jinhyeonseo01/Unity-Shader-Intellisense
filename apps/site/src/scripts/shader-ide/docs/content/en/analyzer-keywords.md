@@ -3,7 +3,7 @@ title: Analyzer and keywords
 summary: Shader and pass, rendering environment, material presets and keywords, and dimmed code
 section: analysis
 order: 10
-updated: 2026-12-10
+updated: 2026-12-27
 aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros, intellisense-detailed-settings]
 ---
 
@@ -46,8 +46,9 @@ An `.hlsl` header does not know its keywords on its own: the shader pass that in
 Here you pick settings the way the URP Asset inspector in Unity does. The IDE analyzes with the URP keywords and platform defines those settings turn on.
 
 - **Platform**: the graphics API you build for (D3D11, Vulkan Android, Metal iOS…). Each platform changes the defines Unity adds (`SHADER_API_*`, `UNITY_NO_DXT5nm` and so on). Platforms that could not be measured directly are marked **inferred**. The default is D3D12: in the Unity version these sources come from, the Windows editor draws a new project with it.
-- **Environment preset**: **PC Forward+** (the URP template's PC_RPAsset), the same asset on another rendering path (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) and **Off** (no URP keywords). Change any value in the groups below and it becomes **Custom**. The scene assumptions, the platform and the Player · Graphics settings stay as they are.
-- The groups below start folded; click a title to unfold it. **Rendering / Lighting / Shadows / Renderer Features / Other** are settings of the URP Asset and the renderer: rendering path, additional lights, shadow cascades, SSAO, decals and more. **Player · Graphics** holds engine settings that are not keywords, such as color space and normal map encoding. **Scene assumptions** are what the settings alone do not decide: whether the main light casts shadows, whether a light has a cookie, the lighting mode of mixed lights, fog and so on.
+- **Environment preset**: **PC Forward+** (the URP template's PC_RPAsset), the same asset on another rendering path (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) and **Off** (no URP keywords). Change any value in the groups below and it becomes **Custom**. The scene assumptions, the platform and the Player settings stay as they are.
+- The settings below are grouped by where Unity decides them. **Quality level** changes with the quality level: **URP Asset** (lights, shadows, probes, MSAA), **Renderer** (rendering path), **Renderer Features** (SSAO, decals, screen space reflections and more) and **Quality**. **The whole project** has one value for all quality levels: **Graphics** (exposure, light falloff, reflection probe rotation) and **Player** (color space, normal map encoding), whose settings change the defines Unity adds instead of keywords. **Scene and camera, assumed** is what the settings alone do not decide: whether the main light casts shadows, whether a light has a cookie, the lighting mode of mixed lights, fog and so on.
+- The places inside a group start folded, and a folded one sums up its main values. **Find a setting** at the top keeps only the settings with a matching name.
 
 Other passes such as GBuffer and DepthNormals are analyzed with the keywords that fit them (Deferred turns on `_RENDER_PASS_ENABLED` only in the GBuffer pass, for example).
 
@@ -72,7 +73,7 @@ The **Material preset** at the top of **Keywords** picks the keywords the materi
 | Particles Lit | ParticlesLit ForwardLit | Transparent surface, normal map, soft particles |
 | SpeedTree8 | SpeedTree8 ForwardLit | GPU instancing, best wind quality, normal map, hue variation |
 
-Other setups are an environment preset plus a setting: Deferred and Deferred+ are environment presets, decals are under **Renderer Features**, reflection probe rotation under **Other**, Adaptive Probe Volumes under **Lighting**, and a cookie light is a scene assumption.
+Other setups are an environment preset plus a setting: Deferred and Deferred+ are environment presets, decals are under **Renderer Features**, reflection probe rotation under **Graphics**, Adaptive Probe Volumes under **URP Asset**, and a cookie light is a scene assumption.
 
 Change a keyword after picking a preset and the preset name turns into **Custom**.
 
@@ -84,7 +85,7 @@ Under the material preset you turn keywords on and off one at a time. Click a ro
 
 - The search box finds keywords by name and unfolds the groups that have a match.
 - Click a group title to fold or unfold it; the number beside it counts its entries. Only **This shader's keywords** starts unfolded.
-- **This shader's keywords** lists keywords by `#pragma` line (keyword group). A group with one keyword (`multi_compile _ _FOG`) is a switch; a group with several is a list to pick one from (**Off** turns the whole group off). A keyword the rendering environment turned on shows **Enabled by** under it, with the settings that turned it on.
+- **This shader's keywords** lists keywords by `#pragma` line (keyword group). A group with one keyword (`multi_compile _ _FOG`) is a switch; a group with several is a list to pick one from (**Off** turns the whole group off). A keyword the rendering environment decides says why: **On** with the settings that turned it on, or **Off** with the settings that would turn it on if you changed one of them.
 - Turn a keyword the rendering environment decides on or off and its row is marked **changed**, with a line saying which way. The summary counts these changes and **Revert** undoes them.
 
 | Section | What it holds |

@@ -23,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
 const { UNITY_MEASURED_DEFINES } = await core("unit/unity-defines.generated.ts");
-const { unityPredefines, unityVersionDefine, UNITY_SOURCE_EDITOR_VERSION, UNITY_PLATFORM_IDS } = await core("unit/unity-pass-unit.ts");
+const { unityPredefines, unityVersionDefine, UNITY_SOURCE_EDITOR_VERSION, UNITY_MEASURED_VERSIONS, UNITY_PLATFORM_IDS } = await core("unit/unity-pass-unit.ts");
 const fixture = JSON.parse(fs.readFileSync(path.join(repoRoot, "tools", "checks", "oracle", "unity-defines.json"), "utf8"));
 const packageSource = JSON.parse(fs.readFileSync(path.join(repoRoot, "Packages", "UNITY_PACKAGE_SOURCE.json"), "utf8"));
 
@@ -120,6 +120,9 @@ for (const sample of fixture.compiledSamples ?? []) {
 // 4. Versions.
 if (unityVersionDefine(fixture.unityVersion) !== fixture.unityVersionDefine) {
   failures.push(`UNITY_VERSION layout: unityVersionDefine(${fixture.unityVersion}) = ${unityVersionDefine(fixture.unityVersion)}, Unity ${fixture.unityVersionDefine}`);
+}
+if (!UNITY_SOURCE_EDITOR_VERSION.startsWith(`${UNITY_MEASURED_VERSIONS[0]}.`)) {
+  failures.push(`UNITY_MEASURED_VERSIONS starts with ${UNITY_MEASURED_VERSIONS[0]}, not with the version of ${UNITY_SOURCE_EDITOR_VERSION}`);
 }
 if (UNITY_SOURCE_EDITOR_VERSION !== packageSource.editorVersion) {
   failures.push(`UNITY_SOURCE_EDITOR_VERSION ${UNITY_SOURCE_EDITOR_VERSION} != Packages/UNITY_PACKAGE_SOURCE.json editorVersion ${packageSource.editorVersion}`);

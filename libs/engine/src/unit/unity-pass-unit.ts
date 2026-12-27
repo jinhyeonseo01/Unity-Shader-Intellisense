@@ -106,6 +106,8 @@ export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" 
 // keeps them in step). UNITY_VERSION layout measured:
 // 6000.6.11 -> 60060011, i.e. (major + minor) * 10000 + patch.
 export const UNITY_SOURCE_EDITOR_VERSION: string = MEASURED.unityVersion;
+/** The minor versions of Unity the defines were measured with, newest first. What an older one has otherwise is in `previousPlatformDefines`. */
+export const UNITY_MEASURED_VERSIONS: readonly string[] = ["6000.7"];
 export function unityVersionDefine(editorVersion: string): string {
   const m = /^(\d+)\.(\d+)\.(\d+)/.exec(editorVersion);
   return m ? String((Number(m[1]) + Number(m[2])) * 10000 + Number(m[3])) : "0";
@@ -145,7 +147,9 @@ const SETTING_VALUES: Readonly<Record<keyof UnitySettings, readonly string[]>> =
   shaderPrecision: ["platformDefault", "unified"],
 };
 export const platformToken = (id: UnityPlatformId) => `@platform:${id}`;
-export const settingToken = (name: keyof UnitySettings, value: string) => `@setting:${name}=${value}`;
+/** The settings that are not the engine's own, as tokens. */
+export const settingTokens = (settings: Required<UnitySettings>): string[] => (Object.keys(settings) as (keyof UnitySettings)[])
+  .filter((name) => settings[name] !== UNITY_SETTING_DEFAULTS[name]).map((name) => `@setting:${name}=${settings[name]}`);
 export const passKeywordToken = (keyword: string, kind: UnityPassKind) => `${keyword}@${kind}`;
 export const UNITY_PASS_KINDS: readonly UnityPassKind[] = ["forward", "gbuffer", "depth-normals", "other"];
 
@@ -164,7 +168,7 @@ export function passKindKeywordTokens(keywordsOf: (kind: UnityPassKind) => Reado
 }
 
 /** Pass kind from a URP pass name (ForwardLit, GBuffer, DepthNormals ...); a file analyzed alone counts as forward. */
-function unityPassKindOf(passName: string | null): UnityPassKind {
+export function unityPassKindOf(passName: string | null): UnityPassKind {
   if (passName === null) return "forward";
   const name = passName.replace(/\s+/g, "").toLowerCase();
   if (name.startsWith("forward") || name === "universalforward") return "forward";
@@ -262,6 +266,12 @@ function settingDefines(platform: MeasuredPlatform, settings: UnitySettings | un
     Object.assign(out, options[chosen] ?? {});
   }
   return out;
+}
+
+/** Whether a setting's values give a platform different defines. */
+export function settingChangesDefines(platformId: UnityPlatformId, name: keyof UnitySettings): boolean {
+  const options = MEASURED.platforms[resolveUnityPlatform(platformId)].settings[name] ?? {};
+  return new Set(Object.values(options).map((defines) => JSON.stringify(defines))).size > 1;
 }
 
 /**

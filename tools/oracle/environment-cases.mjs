@@ -29,7 +29,7 @@ export const CASES = {
   "baseline-none": { keywords: "baseline-none", environment: "off" },
   "lit-default": { keywords: "lit-default", environment: "pc" },
   "lit-forwardplus": { keywords: "lit-default", environment: "pc", scene: { cookieLights: true } },
-  "lit-lightmapped": { keywords: "lit-lightmapped", environment: "pc", scene: { mixedLighting: "shadowmask" } },
+  "lit-lightmapped": { keywords: "lit-lightmapped", environment: "pc", settings: { shadowmaskMode: "shadowmask" }, scene: { mixedLighting: "shadowmask" } },
   "lit-deferred": { keywords: "lit-default", environment: "pc-deferred" },
   "lit-deferred-plus": { keywords: "lit-default", environment: "pc-deferred-plus" },
   "lit-deferred-decals": {
@@ -51,13 +51,13 @@ export const CASES = {
 };
 // Engine settings (DefineProbe.SettingVariations id -> UnitySettings value),
 // measured with lit-default on one desktop and one mobile platform.
-export const SETTING_VARIATIONS = [
-  ["colorspace-gamma", { colorSpace: "gamma" }],
-  ["normalmap-dxt5nm", { normalMapEncoding: "dxt5nm" }],
-  ["precision-unified", { shaderPrecision: "unified" }],
-  ["lightmap-encoding-low", { lightmapEncoding: "low" }],
-  ["lightmap-encoding-high", { lightmapEncoding: "high" }],
-];
+export const SETTING_VARIATIONS = {
+  "colorspace-gamma": { colorSpace: "gamma" },
+  "normalmap-dxt5nm": { normalMapEncoding: "dxt5nm" },
+  "precision-unified": { shaderPrecision: "unified" },
+  "lightmap-encoding-low": { lightmapEncoding: "low" },
+  "lightmap-encoding-high": { lightmapEncoding: "high" },
+};
 const SETTING_PLATFORMS = ["d3d11", "vulkan-android"];
 
 export async function buildEnvironmentCases() {
@@ -91,7 +91,7 @@ export async function buildEnvironmentCases() {
   const cases = [];
   for (const platform of PLATFORMS) for (const caseId of Object.keys(CASES)) cases.push(makeCase(caseId, platform, "", {}));
   for (const platform of SETTING_PLATFORMS) {
-    for (const [variation, engine] of SETTING_VARIATIONS) cases.push(makeCase("lit-default", platform, variation, engine));
+    for (const [variation, engine] of Object.entries(SETTING_VARIATIONS)) cases.push(makeCase("lit-default", platform, variation, engine));
   }
   return cases;
 }

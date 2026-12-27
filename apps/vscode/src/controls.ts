@@ -44,6 +44,11 @@ export const options = (values: (readonly [string | number, string])[], selected
 export const switchHtml = (key: string, label: string, on: boolean, disabled: boolean, id = "") =>
   `<input type="checkbox" role="switch" class="switch"${id && ` id="${h(id)}"`} data-key="${h(key)}" aria-label="${h(label)}"${attribute("checked", on)}${attribute("disabled", disabled)}>`;
 
+/** A choice of one, with lines about it under its name. `name`, `lines` and `end`: HTML. */
+export const optionHtml = (key: string, value: string, name: string, lines: string[], { chosen, live, end = "" }: { chosen: boolean; live: boolean; end?: string }) =>
+  `<label class="option"><input type="radio" name="${key}" data-key="${key}" value="${h(value)}"${attribute("checked", chosen)}${attribute("disabled", !live)}>
+<span>${name}</span>${end}${lines.map((line) => `<small class="line">${line}</small>`).join("")}</label>`;
+
 type ButtonOptions = { key?: string; className?: string; pressed?: boolean | null; disabled?: boolean; title?: string };
 export const button = (action: string, text: string, { key = "", className = "", pressed = null, disabled = false, title = "" }: ButtonOptions = {}) =>
   `<button data-action="${action}" data-key="${h(key)}"${className && ` class="${className}"`}${pressed === null ? "" : ` aria-pressed="${pressed}"`}${title && ` title="${h(title)}"`}${attribute("disabled", disabled)}>${h(text)}</button>`;

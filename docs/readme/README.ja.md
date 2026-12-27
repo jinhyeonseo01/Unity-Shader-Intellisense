@@ -217,7 +217,6 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 |---|---|---|
 | `unityShader.editorPath` | Unity エディターのインストールフォルダー | 自動で検出 |
 | `unityShader.platform` | シェーダーを読むグラフィックス API とビルドターゲット | `auto` |
-| `unityShader.preview.scope` | 環境のプレビューを 1 つのシェーダーに適用するか、プロジェクト全体に適用するか | `shader` |
 | `unityShader.completion.autoInclude` | まだ include していない名前を提案し、include を追加する | `true` |
 | `unityShader.diagnostics.enabled` | この拡張機能のエラーと警告を表示します。シェーダーパネルのスイッチで一時的に隠せます | `true` |
 | `unityShader.diagnostics.variants` | 別のキーワードの組み合わせをチェックするとき: `onSave`、`background`、`off` | `onSave` |

@@ -52,11 +52,13 @@ updated: 2026-12-26
 | 명령 | 시간 | 무엇을 하나 |
 |---|---|---|
 | `pnpm check:unity-bridge --unity <Unity.exe>` | — | 임시 프로젝트에 Unity 패키지를 설치하고 에디터를 띄워 확장과 주고받는 값을 확인한다 |
+| `pnpm check:urp-keywords` | 약 1초 | URP와 Core의 C#이 켜고 끄는 전역 키워드를 렌더링 환경의 규칙과 비교한다. Unity를 실행하지 않는다. 다른 위치의 패키지는 `--packages <폴더>`로 준다. 쓰는 때와 결과를 읽는 법은 [UNITY_PACKAGE_UPDATE.md](UNITY_PACKAGE_UPDATE.md) §4 |
 | `pnpm check:server-environment` | — | 렌더링 환경 사례를 언어 서버의 경로로 재생해 활성 줄을 Unity와 대조한다 |
 | `pnpm check:server-latency` | — | 색인과 변형 검사가 도는 동안 완성이 답하는 시간을 잰다. 목표를 넘으면 실패한다 |
 | `pnpm review:server-sample` | — | 정의 이동 표본의 검토 표와 응답 시간을 만든다. `docs/reviews/`에 파일이 생긴다(`--out`으로 바꾼다) |
 | `pnpm check:urtshader`, `pnpm check:raytrace` | — | 설치된 패키지의 `.urtshader`와 HDRP의 `.raytrace`를 분석해 오류 진단이 없는지 본다 |
 | `pnpm oracle:rendering-settings --unity <Unity.exe>` | — | URP 설정 fixture를 Unity가 읽은 값으로 고정 자료를 다시 만든다. 대조는 `pnpm test:server`가 한다 |
+| `pnpm oracle:rendering-keywords --unity <Unity.exe>` | 약 4분 | 렌더링 설정을 바꿔 가며 그려서 URP가 Pass마다 켜는 키워드를 잰다. 에디터 셋을 함께 띄우고 임시 프로젝트를 쓴다. Windows에서 돈다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:material-defaults --unity <Unity.exe>` | — | 새 머티리얼의 키워드와 URP 프리셋을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
 | `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
@@ -86,7 +88,7 @@ updated: 2026-12-26
 |---|---|---|
 | 분석 코어(`libs/engine/src/`) | `pnpm test:core` → `pnpm check:file-view` | 약 55초(색인 재생성 포함) |
 | 전처리·키워드·`#if` 처리 | 위 명령 + `pnpm check:oracle` + `pnpm check:file-view --profiles` | 약 2분 |
-| 렌더링 환경·주입 define(`rendering-environment.ts`, `unity-pass-unit.ts`) | 위 명령 + `pnpm check:unity-defines` + `pnpm check:environment-oracle` | 약 3분 |
+| 렌더링 환경·주입 define(`environment-rules.ts`, `urp-versions.ts`, `unity-pass-unit.ts`) | 위 명령 + `pnpm check:unity-defines` + `pnpm check:environment-oracle`. 오라클 프로젝트가 있으면 `pnpm check:urp-keywords` + `pnpm check:server-environment` | 약 3분 |
 | 생성기(`tools/build-index.mjs`) | `pnpm test:core` → `pnpm check:index` | 약 1.2분 |
 | 뷰어·IDE 스크립트(`apps/site/src/scripts/`) | `pnpm test:site` → `pnpm check:runtime` → `pnpm check` | 약 16초 |
 | 워크스페이스 템플릿(`libs/engine/src/shaderlab/file-templates.ts`) | 위 명령 + `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 |
