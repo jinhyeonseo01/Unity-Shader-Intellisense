@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1
 
 - **Find Shader File**, also a button on the title of the Files view, opens a shader file by a part of its name or path: those of the project, of its packages and of the editor's `CGIncludes`.
 - **Find Symbol** has a button there too.
