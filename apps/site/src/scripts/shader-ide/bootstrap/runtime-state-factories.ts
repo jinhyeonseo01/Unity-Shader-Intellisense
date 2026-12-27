@@ -66,6 +66,7 @@ export function createHighlightSettingsState(args: CreateRuntimeStateArgs) {
     inactiveDimStrength: args.inactiveDimStrength,
     lineWrapEnabled: args.lineWrapEnabled,
     highlightMacroSearchQuery: "",
+    environmentSearchQuery: "",
     highlightMacroPresetId: args.storedHighlightMacroSettings.presetId,
     highlightEnabledMacros: enabledMacrosWithEnvironment(args.storedHighlightMacroSettings.enabledMacros, renderingEnvironment),
     renderingEnvironment,

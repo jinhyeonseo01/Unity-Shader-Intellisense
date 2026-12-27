@@ -1,5 +1,7 @@
 import { createRowBadge, createSelectorRow } from "./highlight-selector-row";
-import { environmentKeywordSources, keywordSourceText, type KeywordSource } from "./rendering-environment-controls";
+import { keywordReasons } from "@clerin/shader-engine/profile/environment-reasons";
+import { NEWEST_URP } from "@clerin/shader-engine/profile/urp-versions";
+import { keywordReasonText } from "./rendering-environment-text";
 import {
   HIGHLIGHT_MACRO_PRESETS,
   HIGHLIGHT_MACRO_SECTION_ORDER,
@@ -156,7 +158,7 @@ function createKeywordGroupRow(
   text: TextFn,
   callbacks: HighlightPreprocessUiCallbacks,
   group: KeywordContextGroup,
-  sources: ReadonlyMap<string, KeywordSource[]>,
+  reasonsOf: ReturnType<typeof keywordReasons>,
 ): HTMLElement {
   const keywords = group.options.filter((option) => option !== "_");
   const location = text(state, "layout.highlightSettings.group.declaredAt", {
@@ -169,16 +171,14 @@ function createKeywordGroupRow(
   const selected = picked || (canTurnOff ? "" : keywords[0]);
   // A keyword of the group the user turned on or off against the rendering
   // environment says so; otherwise the line names the environment setting(s)
-  // that turned the selected keyword on.
+  // that turned the selected keyword on, or that would turn one on.
   const overrides = state.renderingEnvironment.overrides;
   const overridden = keywords.find((keyword) => keyword in overrides);
   const changed = overridden === undefined ? "" : text(state, "layout.highlightSettings.group.changed");
-  const fromList = picked ? keywordSourceText(state, text, sources.get(picked)) : "";
+  const reasons = keywordReasonText(state, text, reasonsOf(keywords, picked || null), picked !== "");
   const from = overridden !== undefined
     ? text(state, overrides[overridden] ? "layout.highlightSettings.group.changed.on" : "layout.highlightSettings.group.changed.off", { keyword: overridden })
-    : fromList
-      ? text(state, "layout.highlightSettings.environment.source", { list: fromList })
-      : (selected && !picked ? text(state, "layout.highlightSettings.group.defaultVariant") : "");
+    : selected && !picked ? text(state, "layout.highlightSettings.group.defaultVariant") : reasons.short;
   if (keywords.length > 1) return createKeywordChoiceRow(state, text, callbacks, group, keywords, selected, location, from, changed);
 
   const keyword = keywords[0];
@@ -206,7 +206,7 @@ function createKeywordGroupRow(
     text(state, "layout.highlightSettings.macros.toggle.aria", { macro: keyword }),
     () => callbacks.onSelectKeywordGroupOption(group.options, selected ? "_" : keyword),
   );
-  rowEl.title = [keyword, group.directive, location, from].filter(Boolean).join("\n");
+  rowEl.title = [keyword, group.directive, location, overridden === undefined && from ? reasons.full : from].filter(Boolean).join("\n");
   rowEl.addEventListener("click", (event) => {
     if (event.target instanceof Element && event.target.closest("button")) return;
     toggleEl.click();
@@ -454,8 +454,9 @@ export function renderHighlightMacroControls(
       } else {
         const listEl = document.createElement("div");
         listEl.className = "shader-ide-highlight-settings-macro-list";
-        const sources = environmentKeywordSources(state.renderingEnvironment);
-        for (const group of groups) listEl.appendChild(createKeywordGroupRow(state, text, callbacks, group, sources));
+        // The switches show what a forward pass has, so the reasons are those of one.
+        const reasonsOf = keywordReasons(state.renderingEnvironment, state.renderingEnvironment.platform, "forward", NEWEST_URP);
+        for (const group of groups) listEl.appendChild(createKeywordGroupRow(state, text, callbacks, group, reasonsOf));
         bodyEl.appendChild(listEl);
       }
       sectionsEl.appendChild(sectionEl);

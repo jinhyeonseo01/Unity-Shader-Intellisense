@@ -1,8 +1,9 @@
 // The words the client has for the server's values, one place for all views.
 import * as path from "node:path";
 import { l10n } from "vscode";
-import type {
-  EnvironmentItem, KeywordSectionId, KeywordValue, MaterialContext, RenderingNotice, ShaderContext, UnityProject, UrpPresetId,
+import {
+  reasonsText, type EnvironmentItem, type KeywordSectionId, type KeywordValue, type MaterialContext, type PassKeywordGroup, type RenderingNotice,
+  type ShaderContext, type UnityProject, type UrpPresetId,
 } from "@clerin/shader-language-server/protocol";
 import type { Elsewhere } from "./shader-context";
 
@@ -152,10 +153,15 @@ export function environmentValueText(value: EnvironmentItem["applied"]): string 
   return value === true ? l10n.t("On") : value === false ? l10n.t("Off") : value === null ? l10n.t("None") : String(value);
 }
 
-/** The scene assumptions, which Unity has no setting and no name for. */
+/** An asset as Unity shows it, without the ending. */
+export const assetName = (file: string) => fileName(file).replace(/\.asset$/i, "");
+
+/** The places and assumptions Unity has no name for. */
 export function sceneLabel(key: string): string {
   switch (key) {
-    case "scene": return l10n.t("Scene assumptions");
+    case "platform": return l10n.t("Platform");
+    case "lights": return l10n.t("Lights");
+    case "volumes": return l10n.t("Fog and volumes");
     case "scene.mainLightCastsShadows": return l10n.t("Main light casts shadows");
     case "scene.mainLightSoftShadows": return l10n.t("Main light shadow type: Soft");
     case "scene.additionalLightsVisible": return l10n.t("Additional lights are visible");
@@ -164,7 +170,23 @@ export function sceneLabel(key: string): string {
     case "scene.mixedLighting": return l10n.t("Mixed light lighting mode");
     case "scene.fog": return l10n.t("Fog");
     case "scene.fogVolume": return l10n.t("Fog volume override");
-    case "scene.msaa": return "MSAA";
+    case "scene.ssao": return l10n.t("Screen Space Ambient Occlusion volume override");
+    case "scene.screenSpaceReflection": return l10n.t("Screen Space Reflection volume override");
     default: return key;
   }
+}
+
+/**
+ * What has a group of the rendering environment on, or would turn it on; null
+ * where no single setting does. `short`: the main ones and how many there are more.
+ */
+export function reasonText({ reasons, applied, owner }: PassKeywordGroup, context: ShaderContext, single: boolean): { short: string; full: string } | null {
+  if (owner === "environment" && applied.source === "material") {
+    const text = keywordValueText(applied, context.material, single);
+    return { short: text, full: text };
+  }
+  if (!reasons.length) return null;
+  const sentence = (list: string) => (applied.value === null ? l10n.t("Off · turned on by {0}", list) : l10n.t("On · {0}", list));
+  const { short, full } = reasonsText(reasons, { nameOf: sceneLabel, off: l10n.t("Off") });
+  return { short: sentence(short), full: sentence(full) };
 }

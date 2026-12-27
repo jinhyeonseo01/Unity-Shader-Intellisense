@@ -3,7 +3,7 @@ title: Analizador y palabras clave
 summary: Shader y pase, entorno de renderizado, preajustes de material y palabras clave, y código atenuado
 section: analysis
 order: 10
-updated: 2026-12-10
+updated: 2026-12-27
 aliases: [intellisense-analyzer-host-pass, intellisense-direct-links-and-macros, intellisense-detailed-settings]
 ---
 
@@ -46,8 +46,9 @@ Una cabecera `.hlsl` no conoce sus palabras clave por sí sola: las declara el p
 Aquí eliges ajustes como en el inspector del URP Asset de Unity. El IDE analiza con las palabras clave de URP y los defines de plataforma que activan esos ajustes.
 
 - **Plataforma**: la API gráfica para la que compilas (D3D11, Vulkan Android, Metal iOS…). Cada plataforma cambia los defines que añade Unity (`SHADER_API_*`, `UNITY_NO_DXT5nm`, etc.). Las plataformas que no se pudieron medir directamente se marcan como **inferida**. La predeterminada es D3D12: con ella dibuja un proyecto nuevo el editor de Windows de la versión de Unity de estas fuentes.
-- **Preajuste de entorno**: **PC Forward+** (el PC_RPAsset de la plantilla de URP), el mismo asset con otra ruta de renderizado (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) y **Desactivado** (sin palabras clave de URP). Cambia cualquier valor de los grupos de abajo y pasa a ser **Personalizado**. Las suposiciones de escena, la plataforma y los ajustes de Player · Graphics se quedan como están.
-- Los grupos de abajo empiezan plegados; pulsa un título para desplegarlo. **Rendering / Lighting / Shadows / Renderer Features / Other** son ajustes del URP Asset y del renderer: ruta de renderizado, luces adicionales, cascadas de sombras, SSAO, decals y más. **Player · Graphics** reúne ajustes del motor que no son palabras clave, como el espacio de color y la codificación de mapas normales. **Suposiciones de escena** es lo que los ajustes no deciden por sí solos: si la luz principal proyecta sombras, si una luz tiene cookie, el modo de iluminación de las luces mixtas, la niebla, etc.
+- **Preajuste de entorno**: **PC Forward+** (el PC_RPAsset de la plantilla de URP), el mismo asset con otra ruta de renderizado (**PC Forward**, **PC Deferred**, **PC Deferred+**), **Mobile Forward** (Mobile_RPAsset) y **Desactivado** (sin palabras clave de URP). Cambia cualquier valor de los grupos de abajo y pasa a ser **Personalizado**. Las suposiciones de escena, la plataforma y los ajustes de Player se quedan como están.
+- Los ajustes de abajo están agrupados según dónde los decide Unity. **Nivel de calidad** reúne lo que cambia con el nivel de calidad: **URP Asset** (luces, sombras, sondas, MSAA), **Renderer** (ruta de renderizado), **Renderer Features** (SSAO, decals, reflejos en espacio de pantalla y más) y **Quality**. **Todo el proyecto** tiene un solo valor para todos los niveles de calidad: **Graphics** (exposición, atenuación de la luz, rotación de reflection probes) y **Player** (espacio de color, codificación de mapas normales), cuyos ajustes no cambian palabras clave, sino los defines que añade Unity. **Escena y cámara (supuestas)** es lo que los ajustes no deciden por sí solos: si la luz principal proyecta sombras, si una luz tiene cookie, el modo de iluminación de las luces mixtas, la niebla, etc.
+- Los apartados de cada grupo empiezan plegados, y el título plegado resume sus valores principales. **Buscar un ajuste**, arriba, deja solo los ajustes cuyo nombre coincide.
 
 Otros pases como GBuffer y DepthNormals se analizan con las palabras clave que les corresponden (Deferred activa `_RENDER_PASS_ENABLED` solo en el pase GBuffer, por ejemplo).
 
@@ -72,7 +73,7 @@ El **Preajuste de material** de la parte superior de **Palabras clave** elige la
 | Particles Lit | ParticlesLit ForwardLit | Superficie transparente, mapa de normales, partículas suaves |
 | SpeedTree8 | SpeedTree8 ForwardLit | GPU instancing, mejor calidad de viento, mapa de normales, variación de tono |
 
-Otras configuraciones son un preajuste de entorno más un ajuste: Deferred y Deferred+ son preajustes de entorno, las calcomanías están en **Renderer Features**, la rotación de reflection probes en **Other**, los Adaptive Probe Volumes en **Lighting**, y una luz con cookie es un supuesto de la escena.
+Otras configuraciones son un preajuste de entorno más un ajuste: Deferred y Deferred+ son preajustes de entorno, las calcomanías están en **Renderer Features**, la rotación de reflection probes en **Graphics**, los Adaptive Probe Volumes en **URP Asset**, y una luz con cookie es un supuesto de la escena.
 
 Si cambias una palabra clave después de elegir un preajuste, su nombre pasa a **Personalizado**.
 
@@ -84,7 +85,7 @@ Debajo del preajuste de material activas y desactivas palabras clave una a una. 
 
 - El cuadro de búsqueda encuentra palabras clave por nombre y despliega los grupos que tienen coincidencias.
 - Pulsa el título de un grupo para plegarlo o desplegarlo; el número a su lado cuenta sus entradas. Solo **Palabras clave de este shader** empieza desplegado.
-- **Palabras clave de este shader** lista las palabras clave por línea `#pragma` (grupo de palabras clave). Un grupo con una sola palabra clave (`multi_compile _ _FOG`) es un interruptor; uno con varias es una lista de la que eliges una (**Desactivado** apaga todo el grupo). Bajo una palabra clave que activó el entorno de renderizado aparece **Activada por** con los ajustes que la activaron.
+- **Palabras clave de este shader** lista las palabras clave por línea `#pragma` (grupo de palabras clave). Un grupo con una sola palabra clave (`multi_compile _ _FOG`) es un interruptor; uno con varias es una lista de la que eliges una (**Desactivado** apaga todo el grupo). Una palabra clave que decide el entorno de renderizado indica el motivo: **Activada** con los ajustes que la activaron, o **Desactivada** con los ajustes que la activarían si cambiaras uno solo.
 - Si activas o desactivas una palabra clave que decide el entorno de renderizado, su fila se marca como **cambiada**, con una línea que dice en qué sentido. El resumen cuenta estos cambios y **Revertir** los deshace.
 
 | Sección | Qué contiene |

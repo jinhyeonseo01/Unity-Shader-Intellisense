@@ -217,7 +217,6 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 |---|---|---|
 | `unityShader.editorPath` | Unity 编辑器的安装文件夹 | 自动查找 |
 | `unityShader.platform` | 读取着色器时使用的图形 API 和构建目标 | `auto` |
-| `unityShader.preview.scope` | 环境预览只用于一个着色器，还是用于整个项目 | `shader` |
 | `unityShader.completion.autoInclude` | 提供尚未 include 的名称，并加入 include | `true` |
 | `unityShader.diagnostics.enabled` | 显示此扩展的错误和警告。着色器面板中的开关可以暂时隐藏它们 | `true` |
 | `unityShader.diagnostics.variants` | 何时检查其他关键字组合：`onSave`、`background` 或 `off` | `onSave` |

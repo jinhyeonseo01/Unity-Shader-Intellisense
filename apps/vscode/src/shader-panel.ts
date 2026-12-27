@@ -18,7 +18,7 @@ import { valueChange } from "./keyword-target";
 import { materialKey, materialSections } from "./material-choices";
 import { OPEN_FILE_PROJECT } from "./open-file";
 import type { PageMessage } from "./page";
-import { environmentChange, environmentScope, previewedShader, type Preview } from "./preview";
+import { environmentChange, previewedShader, type Preview } from "./preview";
 import type { Problems } from "./problems";
 import type { ContextModel } from "./shader-context";
 import { AUTOMATIC, ENTER, OFF, PANEL_SCRIPT, PANEL_STYLE, panelHtml } from "./shader-panel-html";
@@ -104,14 +104,13 @@ export class ShaderPanel extends FormView {
       problems: this.problems.shown,
       advanced: this.storage.get<boolean>(ADVANCED_KEY) === true,
       shader: context ? { context, live: this.live, status: shaderStatus(this.model, last, this.problems.shown) } : null,
-      environment: context && environment?.params.projectRoot === context.project.root && environment.params.shader === shader
-        ? { form: environment.form, projectRoot: context.project.root, target: environmentScope(context.project.root, shader) } : null,
+      environment: context && environment?.params.projectRoot === context.project.root ? environment.form : null,
       materials: context && shader !== null ? materialSections(context, this.preview.presets(context.project.root, shader), this.materials.found) : [],
     }), this.storage.get(SEEN_KEY, {}));
   }
 
   private readEnvironment(context: ShaderContext): void {
-    const params: EnvironmentParams = { projectRoot: context.project.root, shader: previewedShader(context) };
+    const params: EnvironmentParams = { projectRoot: context.project.root };
     const ask = ++this.asked;
     this.client.sendRequest<EnvironmentForm | null>(ENVIRONMENT_REQUEST, params).then((form) => {
       if (ask !== this.asked || !form) return;
@@ -183,7 +182,7 @@ export class ShaderPanel extends FormView {
       return chosen ? { kind: "material", projectRoot, shader, material: chosen.slot } : null;
     }
     const field = this.field(key);
-    return field && environmentChange(projectRoot, shader, field, typeof field.applied === "number" ? Number(value) : value);
+    return field && environmentChange(projectRoot, field, typeof field.applied === "number" ? Number(value) : value);
   }
 
   /** The name of a condition that `define:NAME` is about. */
@@ -221,6 +220,7 @@ export class ShaderPanel extends FormView {
       case "pickUnityVersion": return void commands.executeCommand("unityShader.pickUnityVersion", key);
       case "connectUnity": return void commands.executeCommand("unityShader.connectUnity");
       case "pickPass": return void commands.executeCommand("unityShader.pickPass");
+      case "pickVolumeProfile": return void commands.executeCommand("unityShader.pickVolumeProfile");
       case "savePreset":
       case "exportPresets":
       case "importPresets": return void commands.executeCommand(`unityShader.${action}`);
@@ -240,6 +240,10 @@ export class ShaderPanel extends FormView {
       const defined = this.condition(key)?.defined;
       if (defined?.uri) void window.showTextDocument(Uri.parse(defined.uri), { selection: new Range(defined.line, 0, defined.line, 0) });
       return;
+    }
+    if (action === "environmentFile") {
+      const file = this.environment?.form.sections.find(({ id }) => id === key)?.file;
+      return file ? void window.showTextDocument(Uri.parse(file.uri)) : undefined;
     }
     if (action === "selectInUnity") {
       const slot = context.material?.slot;
@@ -263,8 +267,6 @@ export class ShaderPanel extends FormView {
       return void (preset && this.preview.deletePreset(preset).then(() => this.redrawPage()));
     }
     const reverted = context.environment.filter((item) => action === "resetEnvironment" || (action === "revert" && item.key === key));
-    const inScope = (scope: "shader" | "project") => reverted.filter((item) => item.scope === scope).map((item) => item.key);
-    this.send((["shader", "project"] as const).filter((scope) => inScope(scope).length)
-      .map((scope) => ({ kind: "revert", projectRoot, shader: scope === "project" ? null : shader, environment: inScope(scope) })));
+    if (reverted.length) this.send([{ kind: "revert", projectRoot, environment: reverted.map((item) => item.key) }]);
   }
 }

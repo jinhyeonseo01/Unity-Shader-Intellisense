@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- The Rendering Environment tab groups the settings by where Unity decides them: the quality level (URP Asset, Renderer, Renderer Features, Quality), the whole project (Graphics, Player), and the scene, which is assumed. A folded place sums up its values, and the name of its file opens it. **Find a setting** and **Changed only** narrow the list.
+- A keyword of the rendering environment says why it is on or off: the setting that turned it on, or the one that would turn it on if you changed it. The tooltip lists all of them.
+- More of the project's settings are read, and can be tried in the preview: Screen Space Reflection, Shadowmask Mode, Billboards Face Camera Position, and from the Player settings the color space, normal map encoding, shader precision model and lightmap encoding.
+- The preview of a platform, a quality level or a setting always applies to the whole project. The setting `unityShader.preview.scope`, which could keep it to one shader, is gone. Materials and keywords stay per shader.
+- Screen Space Ambient Occlusion, Screen Space Reflection and volumetric fog are read from the project's Volume Profiles: the default one and that of the URP Asset. **Preview Volume Profile of the Scene** puts another profile of the project over them.
+- The keywords that the rendering settings turn on were compared with what URP 17.7 turns on in Unity, and corrected. Among others, SSAO is after opaque only where a Volume Profile says so, the additional light and shadow keywords stay on without such a light in view, and an automatic decal always writes three DBuffer targets.
+- `_FORWARD_PLUS` and `_MIXED_LIGHTING_SUBTRACTIVE`, the old names that URP still sets, are on where URP turns them on, so shaders written for them are analyzed as Unity compiles them.
+- A setting whose value in the project is not known, for example a rendering path of a newer URP, is marked in the Rendering Environment tab with the value used instead. Before, it was read as the default without a word.
+- Projects are indexed once again after the update.
+
 ## 1.1.3
 
 - A new icon: a shaded ball in an open cube. The sidebar, the tabs of the dashboard, graphs, symbols and variant reports, and the Unity package have it too.

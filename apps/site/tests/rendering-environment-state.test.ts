@@ -1,13 +1,13 @@
 // Rendering environment state of the IDE: environment keywords in profile
-// tokens, keyword-tab overrides, presets, and which settings turned a keyword
-// on. The rules themselves are the engine's (libs/engine/tests/rendering-environment.test.ts).
+// tokens, keyword-tab overrides and presets. The rules themselves are the engine's (libs/engine/tests/rendering-environment.test.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MOBILE_TEMPLATE_SETTINGS, type RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
+import type { RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
 import {
   createDefaultRenderingEnvironment,
   enabledMacrosWithEnvironment,
   overridesFromEnabled,
+  parseRenderingEnvironment,
   profileKeywordTokens,
 } from "../src/scripts/shader-ide/bootstrap/rendering-environment-state";
 
@@ -19,6 +19,14 @@ test("environment tokens: defaults send none, pass-specific keywords get a kind"
   assert.ok(!tokens.some((t) => t.startsWith("@")));
   const android = profileKeywordTokens([], { ...env, platform: "vulkan-android", engine: { ...env.engine, lightmapEncoding: "low" } });
   assert.ok(android.includes("@platform:vulkan-android") && android.includes("@setting:lightmapEncoding=low"));
+});
+
+test("a stored value that a field no longer has keeps the default", () => {
+  const defaults = createDefaultRenderingEnvironment();
+  const read = parseRenderingEnvironment({ settings: { renderingPath: "deferred", msaa: "4x", gone: true }, scene: { mixedLighting: "distance-shadowmask", fog: "exp" }, engine: { colorSpace: "gamma" } });
+  assert.deepEqual(read, {
+    ...defaults, settings: { ...defaults.settings, renderingPath: "deferred" }, scene: { ...defaults.scene, fog: "exp" }, engine: { ...defaults.engine, colorSpace: "gamma" },
+  });
 });
 
 test("keyword tab choices on environment keywords become overrides", () => {
@@ -51,22 +59,4 @@ test("keyword presets hold material keywords; environment presets hold URP setti
   const applied = presetSelection(deferred, "lit-default");
   assert.equal(applied.environment, deferred);
   assert.equal(detectHighlightMacroPresetId(applied.enabledMacros), "lit-default");
-});
-
-test("each environment keyword names the settings that turned it on", async () => {
-  const { environmentKeywordSources } = await import("../src/scripts/shader-ide/bootstrap/rendering-environment-controls");
-  const names = (sources: ReturnType<typeof environmentKeywordSources>, keyword: string) =>
-    (sources.get(keyword) ?? []).map((s) => (s.kind === "control" ? s.control.key : s.kind));
-  const pc = environmentKeywordSources(createDefaultRenderingEnvironment());
-  assert.deepEqual(names(pc, "_CLUSTER_LIGHT_LOOP"), ["renderingPath"]);
-  // Switches that are off (Screen Space Shadows, XR mobile) turned nothing on.
-  assert.deepEqual(names(pc, "_MAIN_LIGHT_SHADOWS_CASCADE"), ["mainLightPerPixel", "mainLightShadows", "cascadeCount", "mainLightCastsShadows"]);
-  const mobile = environmentKeywordSources({
-    ...createDefaultRenderingEnvironment(),
-    platform: "vulkan-android",
-    settings: { ...MOBILE_TEMPLATE_SETTINGS },
-    overrides: { _LIGHT_LAYERS: true },
-  });
-  assert.deepEqual(names(mobile, "EVALUATE_SH_VERTEX"), ["platform", "shEvaluation"]);
-  assert.deepEqual(names(mobile, "_LIGHT_LAYERS"), ["override"]);
 });

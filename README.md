@@ -217,7 +217,6 @@ The settings you are most likely to change are on the dashboard's **Settings** p
 |---|---|---|
 | `unityShader.editorPath` | The Unity editor's install folder | found automatically |
 | `unityShader.platform` | The graphics API and build target shaders are read for | `auto` |
-| `unityShader.preview.scope` | Preview an environment in one shader, or in the whole project | `shader` |
 | `unityShader.completion.autoInclude` | Offer names that are not included yet, and add the include | `true` |
 | `unityShader.diagnostics.enabled` | Show this extension's errors and warnings. The shader panel has a switch that hides them for a while | `true` |
 | `unityShader.diagnostics.variants` | Check other keyword combinations: `onSave`, `background` or `off` | `onSave` |

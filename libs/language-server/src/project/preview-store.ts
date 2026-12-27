@@ -2,7 +2,7 @@
 // outside the analyses, which are rebuilt when a project changes, and apart
 // from the indexes, which never read it. Every change makes new objects, so a
 // reader that kept one sees the state it started with.
-import { environmentFieldAccepts } from "@clerin/shader-engine/profile/environment-fields";
+import { environmentFieldAccepts, withSetting, type SettingValue } from "@clerin/shader-engine/profile/environment-fields";
 import { withoutSelection, withSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import { URP_PRESET_IDS } from "@clerin/shader-engine/profile/urp-presets";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
@@ -59,16 +59,18 @@ function materialOf(value: unknown): MaterialSlot | null {
 /** The parts of a value that an environment can have. */
 function environmentOf(value: unknown): EnvironmentChange {
   if (!isRecord(value)) return {};
-  const fields = (group: "settings" | "scene") => {
+  const fields = (group: "settings" | "scene" | "engine") => {
     const given = value[group];
-    const known = isRecord(given) ? Object.entries(given).filter(([key, field]) => environmentFieldAccepts(group, key, field)) : [];
+    const known = isRecord(given) ? Object.entries(given).filter(([key, field]) => environmentFieldAccepts(`${group}.${key}`, field)) : [];
     return known.length ? { [group]: Object.fromEntries(known) } : {};
   };
   return {
     ...(typeof value.platform === "string" && UNITY_PLATFORM_IDS.includes(value.platform) ? { platform: value.platform } : {}),
     ...(typeof value.quality === "string" ? { quality: value.quality } : {}),
+    ...(isFileId(value.volumeProfile) && /\.asset$/i.test(value.volumeProfile) ? { volumeProfile: value.volumeProfile } : {}),
     ...fields("settings"),
     ...fields("scene"),
+    ...fields("engine"),
   };
 }
 
@@ -80,28 +82,28 @@ function hostOf(value: unknown): HostPass | null {
 }
 
 /** The items of an environment change, by `EnvironmentItem.key`. */
-export function environmentItems(change: EnvironmentChange | undefined): Map<string, string | number | boolean> {
-  const { platform, quality, settings, scene } = change ?? {};
-  return new Map<string, string | number | boolean>([
+export function environmentItems({ platform, quality, volumeProfile, ...groups }: EnvironmentChange = {}): Map<string, SettingValue> {
+  return new Map<string, SettingValue>([
     ...(platform === undefined ? [] : [["platform", platform] as const]),
     ...(quality === undefined ? [] : [["quality", quality] as const]),
-    ...Object.entries(settings ?? {}).map(([key, value]) => [`settings.${key}`, value] as const),
-    ...Object.entries(scene ?? {}).map(([key, value]) => [`scene.${key}`, value] as const),
+    ...(volumeProfile === undefined ? [] : [["volumeProfile", volumeProfile] as const]),
+    ...Object.entries(groups).flatMap(([group, values]) => Object.entries(values ?? {}).map(([name, value]) => [`${group}.${name}`, value] as const)),
   ]);
 }
 
-function fromItems(items: ReadonlyMap<string, unknown>): EnvironmentChange {
-  const group = (name: string) => Object.fromEntries([...items].filter(([key]) => key.startsWith(`${name}.`)).map(([key, value]) => [key.slice(name.length + 1), value]));
-  return environmentOf({ platform: items.get("platform"), quality: items.get("quality"), settings: group("settings"), scene: group("scene") });
-}
+const fromItems = (items: ReadonlyMap<string, SettingValue>): EnvironmentChange => environmentOf([...items].reduce<EnvironmentChange>(
+  (change, [key, value]) => (key.includes(".") ? withSetting(change, key, value) : { ...change, [key]: value }), {}));
+
+/** An environment change without the items that `keep` refuses. */
+export const keptItems = (change: EnvironmentChange, keep: (key: string, value: SettingValue) => boolean): EnvironmentChange =>
+  fromItems(new Map([...environmentItems(change)].filter(([key, value]) => keep(key, value))));
 
 /** A shader's preview without the parts that say nothing; undefined when none is left. */
-function tidyShader({ material, follow, keywords, environment }: ShaderPreview): ShaderPreview | undefined {
+function tidyShader({ material, follow, keywords }: ShaderPreview): ShaderPreview | undefined {
   const tidy: ShaderPreview = {
     ...(material && material.kind !== "new" ? { material } : {}),
     ...(follow ? { follow } : {}),
     ...(keywords?.length ? { keywords } : {}),
-    ...(environment && !isEmpty(environment) ? { environment } : {}),
   };
   return isEmpty(tidy) ? undefined : tidy;
 }
@@ -143,7 +145,7 @@ export class PreviewStore {
           const selection = selectionOf(found);
           if (selection) keywords = withSelection(keywords, selection);
         }
-        const preview = tidyShader({ keywords, environment: environmentOf(value.environment), material: materialOf(value.material) ?? undefined,
+        const preview = tidyShader({ keywords, material: materialOf(value.material) ?? undefined,
           ...(value.follow === true ? { follow: true } : {}) });
         if (preview) kept.shaders[shader] = preview;
       }
@@ -208,7 +210,7 @@ export class PreviewStore {
     const next = this.next(change);
     if (!next) return false;
     this.put(change.projectRoot, next);
-    this.commit({ projectRoot: change.projectRoot, file: "file" in change ? change.file : change.shader }, []);
+    this.commit({ projectRoot: change.projectRoot, file: "file" in change ? change.file : "shader" in change ? change.shader : null }, []);
     return true;
   }
 
@@ -240,16 +242,24 @@ export class PreviewStore {
       const values = set.reduce((all, [name, value]) => withEntry(all, name, value ?? undefined), project.defines[change.file] ?? {});
       return { ...project, defines: withEntry(project.defines, change.file, isEmpty(values) ? undefined : values) };
     }
+    if (change.kind === "environment") {
+      const set = environmentItems(change.set);
+      const known = environmentItems(environmentOf(change.set));
+      if (!set.size || set.size !== known.size) return null;
+      return { ...project, environment: fromItems(new Map([...environmentItems(project.environment), ...known])) };
+    }
+    if (change.kind === "revert") {
+      const items = environmentItems(project.environment);
+      for (const key of change.environment) items.delete(key);
+      return { ...project, environment: fromItems(items) };
+    }
     const { shader } = change;
-    if (shader !== null && !isShaderId(shader)) return null;
-    const before: ShaderPreview = shader === null ? { environment: project.environment } : project.shaders[shader] ?? {};
-    const edited = this.edited(before, change);
-    if (!edited) return null;
-    return shader === null ? { ...project, environment: edited.environment }
-      : { ...project, shaders: withEntry(project.shaders, shader, tidyShader(edited)) };
+    if (!isShaderId(shader)) return null;
+    const edited = this.edited(project.shaders[shader] ?? {}, change);
+    return edited && { ...project, shaders: withEntry(project.shaders, shader, tidyShader(edited)) };
   }
 
-  private edited(before: ShaderPreview, change: Exclude<Change, { kind: "host" | "defines" }>): ShaderPreview | null {
+  private edited(before: ShaderPreview, change: Exclude<Change, { kind: "host" | "defines" | "environment" | "revert" }>): ShaderPreview | null {
     switch (change.kind) {
       case "keywords": {
         const selections = change.selections.map(selectionOf);
@@ -262,17 +272,6 @@ export class PreviewStore {
       }
       case "follow":
         return { ...before, follow: change.on === true || undefined };
-      case "environment": {
-        const set = environmentItems(change.set);
-        const known = environmentItems(environmentOf(change.set));
-        if (!set.size || set.size !== known.size) return null;
-        return { ...before, environment: fromItems(new Map([...environmentItems(before.environment), ...known])) };
-      }
-      case "revert": {
-        const items = environmentItems(before.environment);
-        for (const key of change.environment) items.delete(key);
-        return { ...before, environment: fromItems(items) };
-      }
       case "resetShader":
         return { material: before.material, follow: before.follow };
     }

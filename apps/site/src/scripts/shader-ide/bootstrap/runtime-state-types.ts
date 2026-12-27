@@ -159,6 +159,7 @@ export type RuntimeState = {
   inactiveDimStrength: InactiveDimStrength;
   lineWrapEnabled: boolean;
   highlightMacroSearchQuery: string;
+  environmentSearchQuery: string;
   highlightMacroPresetId: HighlightMacroPresetId;
   highlightEnabledMacros: Set<string>;
   // Platform, URP settings, scene assumptions, engine settings, overrides.

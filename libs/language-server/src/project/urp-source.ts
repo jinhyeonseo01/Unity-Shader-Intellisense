@@ -4,8 +4,9 @@
 // which its C# then does not have.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { URP_RULE_VERSIONS, type RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
-import { UNITY_SOURCE_EDITOR_VERSION } from "@clerin/shader-engine/unit/unity-pass-unit";
+import type { RenderingEnvironmentSettings } from "@clerin/shader-engine/profile/rendering-environment";
+import { nearestMeasured, URP_VERSIONS } from "@clerin/shader-engine/profile/urp-versions";
+import { UNITY_MEASURED_VERSIONS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { UnityPackage, UnityProject, UnmeasuredVersion } from "../protocol";
 import { URP_PACKAGE } from "./rendering-settings";
 import { packageOf } from "./unity-packages";
@@ -16,6 +17,7 @@ const CORE_PACKAGE = "com.unity.render-pipelines.core";
 const NAMES: Record<Exclude<keyof RenderingEnvironmentSettings, "xrMobile">, readonly string[]> = {
   renderingPath: ["m_RendererDataList", "m_DefaultRendererIndex", "m_RenderingMode", "_CLUSTER_LIGHT_LOOP", "_RENDER_PASS_ENABLED"],
   accurateGbufferNormals: ["m_AccurateGbufferNormals", "_GBUFFER_NORMALS_OCT"],
+  msaa: ["m_MSAA"],
   mainLightPerPixel: ["m_MainLightRenderingMode"],
   additionalLights: ["m_AdditionalLightsRenderingMode", "_ADDITIONAL_LIGHTS", "_ADDITIONAL_LIGHTS_VERTEX"],
   renderingLayers: ["m_SupportsLightLayers", "_LIGHT_LAYERS"],
@@ -32,13 +34,16 @@ const NAMES: Record<Exclude<keyof RenderingEnvironmentSettings, "xrMobile">, rea
   additionalLightShadows: ["m_AdditionalLightShadowsSupported", "_ADDITIONAL_LIGHT_SHADOWS"],
   softShadows: ["m_SoftShadowsSupported", "_SHADOWS_SOFT"],
   softShadowQuality: ["m_SoftShadowQuality", "_SHADOWS_SOFT_LOW", "_SHADOWS_SOFT_MEDIUM", "_SHADOWS_SOFT_HIGH"],
-  ssao: ["m_RendererFeatures", "ScreenSpaceAmbientOcclusion", "_SCREEN_SPACE_OCCLUSION"],
-  ssaoAfterOpaque: ["AfterOpaque"],
+  ssao: ["m_RendererFeatures", "ScreenSpaceAmbientOcclusion", "ScreenSpaceAmbientOcclusionVolumeOverride", "_SCREEN_SPACE_OCCLUSION"],
   screenSpaceShadows: ["ScreenSpaceShadows", "_MAIN_LIGHT_SHADOWS_SCREEN"],
+  screenSpaceReflection: ["ScreenSpaceReflectionRendererFeature", "ScreenSpaceReflectionVolumeSettings", "_SCREEN_SPACE_REFLECTION", "_WRITE_SMOOTHNESS"],
+  screenSpaceReflectionAfterOpaque: ["afterOpaque"],
   decal: ["DecalRendererFeature", "technique", "_DBUFFER_MRT1", "_DBUFFER_MRT2", "_DBUFFER_MRT3"],
   decalSurfaceData: ["dBufferSettings", "surfaceData"],
   decalLayers: ["decalLayers", "_WRITE_RENDERING_LAYERS"],
-  volumetricFog: ["VolumetricFogRendererFeature", "_VOLUMETRIC_FOG", "_FOG_ANALYTIC", "_FOG_VOLUMETRIC"],
+  volumetricFog: ["VolumetricFogRendererFeature", "FogVolumeComponent", "_VOLUMETRIC_FOG", "_FOG_ANALYTIC", "_FOG_VOLUMETRIC"],
+  shadowmaskMode: ["shadowmaskMode"],
+  billboardsFaceCameraPosition: ["billboardsFaceCameraPosition", "BILLBOARD_FACE_CAMERA_POS"],
   gpuResidentDrawer: ["m_GPUResidentDrawerMode", "USE_LEGACY_LIGHTMAPS"],
   lightmapBicubicSampling: ["LightmapSamplingSettings", "m_UseBicubicLightmapSampling", "LIGHTMAP_BICUBIC_SAMPLING"],
   reflectionProbeRotation: ["URPReflectionProbeSettings", "useReflectionProbeRotation", "REFLECTION_PROBE_ROTATION"],
@@ -46,19 +51,17 @@ const NAMES: Record<Exclude<keyof RenderingEnvironmentSettings, "xrMobile">, rea
   lightFalloff: ["URPLightFalloffSettings", "m_LightFalloffMode", "_LIGHT_FALLOFF_QUADRATIC"],
 };
 
-const minorOf = (version: string) => /^\d+\.\d+/.exec(version)?.[0] ?? version;
+const URP_VERSION_NAMES = URP_VERSIONS.map(({ version }) => version);
 
 /** The versions of the project whose rules were not measured, with the nearest ones, whose rules it gets. A patch counts as its minor version. */
 export function unmeasuredVersions(project: UnityProject): UnmeasuredVersion[] {
   const compare = (product: UnmeasuredVersion["product"], version: string | null | undefined, measured: readonly string[]) => {
-    if (!version || measured.includes(minorOf(version))) return [];
-    const number = (minor: string) => minor.split(".").reduce((sum, part) => sum * 1000 + Number(part), 0);
-    const distance = (minor: string) => Math.abs(number(minor) - number(minorOf(version)));
-    return [{ product, version: minorOf(version), used: measured.reduce((best, next) => (distance(next) < distance(best) ? next : best)) }];
+    const { minor, used } = nearestMeasured(version, measured);
+    return minor === null || minor === used ? [] : [{ product, version: minor, used }];
   };
   return [
-    ...compare("Unity", project.editorVersion, [minorOf(UNITY_SOURCE_EDITOR_VERSION)]),
-    ...compare("URP", packageOf(project, URP_PACKAGE)?.version, URP_RULE_VERSIONS),
+    ...compare("Unity", project.editorVersion, UNITY_MEASURED_VERSIONS),
+    ...compare("URP", packageOf(project, URP_PACKAGE)?.version, URP_VERSION_NAMES),
   ];
 }
 
@@ -66,9 +69,9 @@ export function unmeasuredVersions(project: UnityProject): UnmeasuredVersion[] {
 const read = new WeakMap<UnityProject, Promise<ReadonlySet<string>>>();
 
 /**
- * The settings the project's URP has under other names or not at all, as far
- * as its C# tells. Empty for a measured version as Unity installs it, whose
- * files are not read.
+ * The settings the project's URP has under other names or not at all, by their
+ * keys in the environment, as far as its C# tells. Empty for a measured
+ * version as Unity installs it, whose files are not read.
  */
 export function unknownSettings(project: UnityProject): Promise<ReadonlySet<string>> {
   let unknown = read.get(project);
@@ -78,13 +81,14 @@ export function unknownSettings(project: UnityProject): Promise<ReadonlySet<stri
 
 async function findUnknown(project: UnityProject): Promise<ReadonlySet<string>> {
   const urp = packageOf(project, URP_PACKAGE);
-  if (!urp?.path || (urp.readOnly && urp.version && URP_RULE_VERSIONS.includes(minorOf(urp.version)))) return new Set();
+  const { minor, used } = nearestMeasured(urp?.version, URP_VERSION_NAMES);
+  if (!urp?.path || (urp.readOnly && minor === used)) return new Set();
   const words = new Set<string>();
   for (const { path: folder } of [urp, packageOf(project, CORE_PACKAGE)].filter((found): found is UnityPackage => !!found?.path)) {
     await addWords(path.join(folder!, "Runtime"), words);
   }
   // A package without its C# tells nothing.
-  return new Set(words.size ? Object.entries(NAMES).flatMap(([setting, names]) => (names.every((name) => words.has(name)) ? [] : [setting])) : []);
+  return new Set(words.size ? Object.entries(NAMES).flatMap(([setting, names]) => (names.every((name) => words.has(name)) ? [] : [`settings.${setting}`])) : []);
 }
 
 async function addWords(folder: string, words: Set<string>): Promise<void> {

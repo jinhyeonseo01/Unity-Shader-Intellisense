@@ -2,7 +2,7 @@
 // that let a user set any of them one by one.
 import { SHADER_GRAPH_DEFINES, UNITY_IMPLICIT_KEYWORDS, UNITY_SETTING_DEFINES } from "../unit/unity-pass-unit";
 import type { KeywordGroup } from "./build-profile";
-import { RENDERING_ENVIRONMENT_KEYWORDS } from "./rendering-environment";
+import { RENDERING_ENVIRONMENT_KEYWORDS } from "./environment-rules";
 
 // Curated keyword lists, grouped by what turns the
 // keyword on (2026-12-01 review: URP C# controllers traced in

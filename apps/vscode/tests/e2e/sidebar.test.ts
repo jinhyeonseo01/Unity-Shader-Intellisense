@@ -5,18 +5,11 @@ import * as vscode from "vscode";
 import { workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import {
-  changePreview, fileOf, lockedOf, openShader, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
+  changePreview, choose, fileOf, lockedOf, openShader, passOf, press, projectOf, ROCK, rowOf, setValue, SHADER_ID, sidebar, sidebarFile, statusItems, statusOf, tabOf, waitForSidebar,
 } from "./sidebar";
 
 const root = () => workspaceFolder().uri.fsPath;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Chooses the nth entry of the open list, counted from the one it starts at. */
-async function choose(downFromCurrent: number): Promise<void> {
-  await pause(400);
-  for (let step = 0; step < downFromCurrent; step++) await vscode.commands.executeCommand("workbench.action.quickOpenSelectNext");
-  await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
-}
 
 test("the sidebar shows a keyword's value, its declaration and what a preview makes of it", async () => {
   await openShader();
@@ -190,9 +183,10 @@ test("while a script is edited the sidebar keeps the last shader, locked", async
   assert.equal(rowOf(await sidebar(), "_RIM")?.value, "On");
   // Opening the output changes nothing, so it still works: at the line the shader was left at.
   await press("preprocessed");
-  const output = await waitFor(async () => vscode.window.visibleTextEditors.find(({ document }) => document.uri.scheme === "unity-shader-preprocessed"),
-    (editor) => editor !== undefined, "the preprocessed output is shown");
-  assert.match(output!.document.lineAt(output!.selection.active.line).text, /half4 frag\(\)/);
+  // VS Code shows the editor a moment before it moves the cursor to that line.
+  const output = async () => vscode.window.visibleTextEditors.find(({ document }) => document.uri.scheme === "unity-shader-preprocessed");
+  await waitFor(output, (editor) => editor !== undefined && /half4 frag\(\)/.test(editor.document.lineAt(editor.selection.active.line).text),
+    "the preprocessed output is shown at the line");
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
   // The project and its index stay in reach.
   assert.match(shown.shader.html, /data-action="resources"/);

@@ -1,28 +1,38 @@
-// The rendering environment section. Platform and
-// quality preset on top, then sections in URP Asset inspector order. Setting
-// names are Unity's inspector labels (English in the editor too); the scene
-// assumptions and the frame are this tool's own words, so they are translated.
-// Rules: rendering-environment.ts; evidence: docs/reviews/urp-settings-keywords-2026-12-01.md.
+// The rendering environment section. Platform and quality preset on top, then
+// the settings by where Unity decides them: a quality level, the whole project
+// or, assumed, the scene. Setting names are Unity's inspector labels (English
+// in the editor too); the scene assumptions and the frame are this tool's own
+// words, so they are translated.
+// Rules: environment-rules.ts; evidence: docs/reviews/urp-settings-keywords-2026-12-01.md.
+import {
+  ENVIRONMENT_SECTIONS,
+  environmentBrief,
+  fieldValues,
+  isOff,
+  optionLabel,
+  settingAt,
+  withSetting,
+  type EnvironmentField,
+  type EnvironmentScope,
+  type SettingValue,
+} from "@clerin/shader-engine/profile/environment-fields";
+import { briefText } from "@clerin/shader-engine/profile/environment-text";
+import { NEWEST_URP, visibleFields } from "@clerin/shader-engine/profile/urp-versions";
 import { UNITY_PLATFORM_IDS, unityPlatformSource } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
 import { createHighlightSettingsSwitch } from "./highlight-preprocess-ui-macros";
 import { createSelectorRow } from "./highlight-selector-row";
 import {
-  SECTIONS,
-  valuesOf,
-  withValue,
-  type Control,
-  type Section,
-} from "./rendering-environment-controls";
-import {
   RENDERING_QUALITY_PRESETS,
   detectRenderingQualityPresetId,
   environmentKeywords,
 } from "./rendering-environment-state";
+import { settingName } from "./rendering-environment-text";
 import type { RuntimeState } from "./runtime-state-types";
 import type { TextFn } from "./controller-types";
 
-// Every group starts folded: the preset row above covers the usual case.
+// The three large groups start open and the places in them folded, with a line
+// that sums each up: the preset row above covers the usual case.
 const sectionOpen = new Map<string, boolean>();
 
 function createSwitchRow(state: RuntimeState, text: TextFn, label: string, on: boolean, onToggle: () => void): HTMLElement {
@@ -44,42 +54,84 @@ function createSwitchRow(state: RuntimeState, text: TextFn, label: string, on: b
   return rowEl;
 }
 
-function createControlRow(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks, control: Control): HTMLElement {
+function createFieldRow(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks, field: EnvironmentField): HTMLElement {
   const env = state.renderingEnvironment;
-  const label = control.labelKey ? text(state, control.label as never) : control.label;
-  const current = valuesOf(env, control.group)[control.key];
-  const commit = (value: string | number | boolean) => callbacks.onChangeRenderingEnvironment(withValue(env, control.group, control.key, value));
-  if (!control.options) return createSwitchRow(state, text, label, Boolean(current), () => commit(!current));
-  const selected = String(current);
-  const selectedLabel = control.options.find(([value]) => value === selected)?.[1] ?? selected;
+  const label = field.label ?? settingName(state, text, field.key);
+  const current = settingAt(env, field.key)!;
+  const commit = (value: SettingValue) => callbacks.onChangeRenderingEnvironment(withSetting(env, field.key, value));
+  if (!field.options) return createSwitchRow(state, text, label, Boolean(current), () => commit(!current));
+  const selectedLabel = optionLabel(field, current);
   return createSelectorRow({
-    key: `env:${control.group}:${control.key}`,
+    key: `env:${field.key}`,
     title: label,
     chip: selectedLabel,
-    on: selected !== "none" && selected !== "disabled",
-    options: control.options.map(([value, optionLabel]) => ({ value, label: optionLabel, muted: value === "none" })),
-    selected,
+    on: !isOff(current),
+    options: field.options.map(([value, valueLabel]) => ({ value: String(value), label: valueLabel, muted: value === "none" })),
+    selected: String(current),
     busy: state.highlightAnalysisBusy,
     ariaLabel: `${label}: ${selectedLabel}`,
-    onSelect: (value) => commit(typeof current === "number" ? Number(value) : value),
+    onSelect: (picked) => commit(fieldValues(field).find((value) => String(value) === picked)!),
   });
 }
 
-function createSection(state: RuntimeState, text: TextFn, section: Section): { sectionEl: HTMLElement; bodyEl: HTMLElement } {
-  const sectionEl = document.createElement("details");
-  sectionEl.className = "shader-ide-highlight-settings-macro-group";
-  sectionEl.open = sectionOpen.get(section.id) ?? false;
-  sectionEl.addEventListener("toggle", () => sectionOpen.set(section.id, sectionEl.open));
+function createGroup(id: string, title: string, { brief = "", open = false, sought }: { brief?: string; open?: boolean; sought: boolean }): { groupEl: HTMLElement; bodyEl: HTMLElement } {
+  const groupEl = document.createElement("details");
+  groupEl.className = "shader-ide-highlight-settings-macro-group";
+  groupEl.open = sought || (sectionOpen.get(id) ?? open);
   const summaryEl = document.createElement("summary");
   summaryEl.className = "shader-ide-highlight-settings-macro-group-head";
+  // What a search opens is not kept, so this reads the click and not the state.
+  summaryEl.addEventListener("click", () => {
+    if (!sought) sectionOpen.set(id, !groupEl.open);
+  });
   const titleEl = document.createElement("span");
   titleEl.className = "shader-ide-highlight-settings-macro-group-title";
-  titleEl.textContent = section.titleKey ? text(state, section.title as never) : section.title;
+  titleEl.textContent = title;
   summaryEl.appendChild(titleEl);
+  if (brief) {
+    const briefEl = document.createElement("span");
+    briefEl.className = "shader-ide-rendering-environment-brief";
+    briefEl.textContent = brief;
+    briefEl.title = brief;
+    summaryEl.appendChild(briefEl);
+  }
   const bodyEl = document.createElement("div");
   bodyEl.className = "shader-ide-highlight-settings-macro-group-body";
-  sectionEl.append(summaryEl, bodyEl);
-  return { sectionEl, bodyEl };
+  groupEl.append(summaryEl, bodyEl);
+  return { groupEl, bodyEl };
+}
+
+const SCOPES: readonly Exclude<EnvironmentScope, "platform">[] = ["level", "project", "scene"];
+
+function renderPlaces(state: RuntimeState, text: TextFn, callbacks: HighlightPreprocessUiCallbacks, hostEl: HTMLElement): void {
+  const env = state.renderingEnvironment;
+  const find = state.environmentSearchQuery.trim().toLowerCase();
+  const nameOf = (key: string) => settingName(state, text, key);
+  hostEl.replaceChildren();
+  for (const scope of SCOPES) {
+    const { groupEl, bodyEl } = createGroup(`scope:${scope}`, text(state, `layout.highlightSettings.environment.scope.${scope}`), { open: true, sought: find !== "" });
+    for (const section of ENVIRONMENT_SECTIONS.filter((candidate) => candidate.scope === scope)) {
+      const visible = visibleFields(NEWEST_URP, section, env);
+      const found = visible.filter(({ key, label }) => (label ?? nameOf(key)).toLowerCase().includes(find));
+      if (found.length === 0) continue;
+      const place = createGroup(section.id, section.title ?? nameOf(`section.${section.id}`), {
+        brief: briefText(environmentBrief(visible, env), { nameOf }) || text(state, "layout.highlightSettings.environment.brief.none"),
+        sought: find !== "",
+      });
+      place.groupEl.classList.add("shader-ide-rendering-environment-place");
+      const listEl = document.createElement("div");
+      listEl.className = "shader-ide-highlight-settings-macro-list";
+      listEl.append(...found.map((field) => createFieldRow(state, text, callbacks, field)));
+      place.bodyEl.appendChild(listEl);
+      bodyEl.appendChild(place.groupEl);
+    }
+    if (bodyEl.childElementCount > 0) hostEl.appendChild(groupEl);
+  }
+  if (hostEl.childElementCount > 0) return;
+  const emptyEl = document.createElement("p");
+  emptyEl.className = "shader-ide-highlight-settings-empty";
+  emptyEl.textContent = text(state, "layout.highlightSettings.environment.search.empty");
+  hostEl.appendChild(emptyEl);
 }
 
 // The keyword line of the analyzer summary: how many keywords the rendering
@@ -161,18 +213,11 @@ export function renderRenderingEnvironmentControls(
       if (preset) void callbacks.onChangeRenderingEnvironment({ ...env, settings: { ...preset } });
     },
   }));
+  for (const field of ENVIRONMENT_SECTIONS.filter(({ scope }) => scope === "platform").flatMap(({ fields }) => fields)) {
+    topEl.appendChild(createFieldRow(state, text, callbacks, field));
+  }
   hostEl.appendChild(topEl);
 
-  for (const section of SECTIONS) {
-    const { sectionEl, bodyEl } = createSection(state, text, section);
-    const listEl = document.createElement("div");
-    listEl.className = "shader-ide-highlight-settings-macro-list";
-    for (const control of section.controls) {
-      if (control.visible && !control.visible(env)) continue;
-      listEl.appendChild(createControlRow(state, text, callbacks, control));
-    }
-    bodyEl.appendChild(listEl);
-    hostEl.appendChild(sectionEl);
-  }
+  renderPlaces(state, text, callbacks, state.layout.highlightSettingsEnvironmentPlacesEl);
   renderKeywordSummary(state, text, callbacks);
 }

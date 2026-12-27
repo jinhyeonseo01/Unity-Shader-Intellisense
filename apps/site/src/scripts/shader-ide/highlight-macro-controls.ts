@@ -1,5 +1,5 @@
 import { KEYWORD_SECTIONS, type KeywordSectionId } from "@clerin/shader-engine/profile/keyword-catalog";
-import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/rendering-environment";
+import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/environment-rules";
 export const HIGHLIGHT_EXTERNAL_MACRO_STORAGE_KEY = "shader-ide.highlight.externalMacros.v1";
 // 3: keyword lists hold `#pragma` keywords only (platform defines removed),
 // presets select one option per keyword group.
@@ -57,7 +57,6 @@ const LEGACY_HIGHLIGHT_MACRO_ALIASES = new Map<string, string>([
   ["UNITY_DOTS_INSTANCING_ENABLED", "DOTS_INSTANCING_ON"],
   ["UNITY_STEREO_INSTANCING_ENABLED", "STEREO_INSTANCING_ON"],
   ["UNITY_STEREO_MULTIVIEW_ENABLED", "STEREO_MULTIVIEW_ON"],
-  ["_FORWARD_PLUS", "_CLUSTER_LIGHT_LOOP"], // URP 17: ForwardPlusKeyword.deprecated.hlsl
 ]);
 
 export const HIGHLIGHT_MACRO_SECTION_ORDER = [
@@ -97,7 +96,7 @@ export const LEGACY_NON_KEYWORD_MACROS: ReadonlySet<string> = new Set([...LEGACY
 const LIT_SHADER = "Packages/com.unity.render-pipelines.universal/Shaders/Lit.shader";
 
 // Presets: the scene's URP keywords come from a
-// rendering environment (quality preset + differences, rendering-environment.ts);
+// rendering environment (quality preset + differences, environment-rules.ts);
 // `macroNames` holds only material and object keywords (_NORMALMAP,
 // INSTANCING_ON, LIGHTMAP_ON ...). Verdicts that changed the old presets:
 // docs/reviews/urp-settings-keywords-2026-12-01.md "기존 프리셋 판정".

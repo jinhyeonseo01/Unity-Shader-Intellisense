@@ -301,7 +301,7 @@ export class VariantChecks {
   }
 
   private async check(analyses: ProjectAnalyses, context: DocumentContext, uri: string, { cancel: { signal }, changed }: Running): Promise<void> {
-    const platform = context.profiles.environment(context.profile.host?.shader ?? context.fileId).platform.id;
+    const platform = context.profiles.environment().platform.id;
     const from = performance.now();
     let last: VariantResult | null = null;
     const id = ++this.lastId;

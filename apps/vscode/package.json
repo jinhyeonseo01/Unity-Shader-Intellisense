@@ -2,7 +2,7 @@
   "name": "shader-intellisense-for-unity",
   "displayName": "Shader IntelliSense for Unity",
   "description": "The complete shader toolkit for Unity: ShaderLab, HLSL and Cg IntelliSense that follows your passes, keywords, materials and variants, with macro expansion, include graph and quick fixes.",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "publisher": "clerin",
   "private": true,
   "license": "Apache-2.0",
@@ -126,14 +126,6 @@
           "default": "auto",
           "scope": "resource",
           "markdownDescription": "%unityShader.platform.description%"
-        },
-        "unityShader.preview.scope": {
-          "type": "string",
-          "enum": ["shader", "project"],
-          "enumDescriptions": ["%unityShader.preview.scope.shader%", "%unityShader.preview.scope.project%"],
-          "default": "shader",
-          "scope": "resource",
-          "markdownDescription": "%unityShader.preview.scope.description%"
         },
         "unityShader.unifiedRayTracingBackend": {
           "type": "string",
@@ -440,6 +432,11 @@
         "category": "%unityShader.category%"
       },
       {
+        "command": "unityShader.pickVolumeProfile",
+        "title": "%unityShader.pickVolumeProfile.title%",
+        "category": "%unityShader.category%"
+      },
+      {
         "command": "unityShader.pickMaterial",
         "title": "%unityShader.pickMaterial.title%",
         "category": "%unityShader.category%"
@@ -678,6 +675,10 @@
         },
         {
           "command": "unityShader.pickQuality",
+          "when": "editorLangId == hlsl || editorLangId == shaderlab"
+        },
+        {
+          "command": "unityShader.pickVolumeProfile",
           "when": "editorLangId == hlsl || editorLangId == shaderlab"
         },
         {

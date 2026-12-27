@@ -3,7 +3,7 @@
   "type": "module",
   "packageManager": "pnpm@11.7.0",
   "private": true,
-  "version": "1.3.6",
+  "version": "1.3.7",
   "engines": {
     "node": ">=22.18.0 <23 || >=24.12.0 <25"
   },
@@ -35,6 +35,7 @@
     "oracle:build": "node --import ./tools/_lib/ts-register.mjs tools/oracle/build-preprocess-oracle.mjs",
     "oracle:templates": "node --import ./tools/_lib/ts-register.mjs tools/oracle/compile-templates.mjs",
     "oracle:shaderlab": "node tools/oracle/shaderlab-oracle.mjs",
+    "oracle:rendering-keywords": "node --import ./tools/_lib/ts-register.mjs tools/oracle/rendering-keywords-oracle.mjs",
     "oracle:rendering-settings": "node tools/oracle/rendering-settings-oracle.mjs",
     "oracle:material-keywords": "node tools/oracle/material-keywords-oracle.mjs",
     "oracle:material-defaults": "node tools/oracle/material-defaults-oracle.mjs",
@@ -52,6 +53,7 @@
     "check:file-view": "node --max-old-space-size=8192 --import ./tools/_lib/ts-register.mjs tools/checks/check-file-view.mjs",
     "check:keywords": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-keyword-presets.mjs",
     "check:unity-defines": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-unity-defines.mjs",
+    "check:urp-keywords": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-urp-keywords.mjs",
     "check:server-environment": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-oracle.mjs --adapter server --oracle tools/checks/oracle/preprocess/environment-oracle.json --filter stage=fragment --sources tools/oracle/unity-project/Library/PackageCache --thresholds environmentOracle",
     "check:server-latency": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-server-latency.mjs",
     "check:perf-core": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-perf-core.mjs",

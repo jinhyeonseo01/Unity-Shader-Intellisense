@@ -86,6 +86,8 @@ export function queryViewerLayout(root: HTMLElement): ViewerLayout {
     analyzerKeywordSummaryEl: root.querySelector<HTMLElement>("[data-ide-analyzer-keyword-summary]")!,
     analyzerHelpLinkEls: [...root.querySelectorAll<HTMLAnchorElement>("[data-ide-analyzer-help]")],
     highlightSettingsEnvironmentEl: root.querySelector<HTMLElement>("[data-ide-rendering-environment]")!,
+    highlightSettingsEnvironmentSearchInputEl: root.querySelector<HTMLInputElement>("[data-ide-rendering-environment-search]")!,
+    highlightSettingsEnvironmentPlacesEl: root.querySelector<HTMLElement>("[data-ide-rendering-environment-places]")!,
     highlightSettingsBridgeResetEl: root.querySelector<HTMLButtonElement>("[data-ide-highlight-settings-bridge-reset]")!,
     editorEl: root.querySelector<HTMLElement>("[data-ide-editor]")!,
     quickStartEl: root.querySelector<HTMLElement>("[data-ide-quick-start]")!,

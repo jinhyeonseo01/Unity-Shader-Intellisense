@@ -9,20 +9,21 @@ import {
   UNITY_SETTING_DEFAULTS,
   passKindKeywordTokens,
   platformToken,
-  settingToken,
+  settingTokens,
   type UnityPassKind,
   type UnitySettings,
 } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { resolveHighlightPresetMacros, type HighlightMacroPresetId } from "../highlight-macro-controls";
+import type { EnvironmentValues } from "@clerin/shader-engine/profile/environment-fields";
 import {
   DEFAULT_SCENE_ASSUMPTIONS,
   MOBILE_TEMPLATE_SETTINGS,
   PC_TEMPLATE_SETTINGS,
-  RENDERING_ENVIRONMENT_KEYWORDS,
-  resolveRenderingKeywords,
   type RenderingEnvironmentSettings,
   type SceneAssumptions,
 } from "@clerin/shader-engine/profile/rendering-environment";
+import { RENDERING_ENVIRONMENT_KEYWORDS } from "@clerin/shader-engine/profile/environment-rules";
+import { acceptedIn, NEWEST_URP, resolveRenderingKeywords } from "@clerin/shader-engine/profile/urp-versions";
 
 const RENDERING_ENVIRONMENT_STORAGE_KEY = "shader-ide.renderingEnvironment.v1";
 
@@ -32,7 +33,7 @@ const ALL_OFF_SETTINGS: RenderingEnvironmentSettings = {
   renderingPath: "forward", mainLightPerPixel: false, additionalLights: "disabled", renderingLayers: false,
   lightCookies: false, mixedLighting: false, reflectionProbeBlending: false, reflectionProbeBoxProjection: false,
   reflectionProbeAtlas: false, shEvaluation: "per-pixel", mainLightShadows: false, additionalLightShadows: false,
-  softShadows: false, ssao: false, exposure: false,
+  softShadows: false, ssao: false, exposure: false, billboardsFaceCameraPosition: false,
 };
 
 /**
@@ -69,13 +70,13 @@ export function createDefaultRenderingEnvironment(): RenderingEnvironmentState {
   };
 }
 
-// Stored values are merged field by field over the defaults; a value of the
-// wrong type (older or edited storage) keeps the default.
-function mergeKnown<T extends Record<string, unknown>>(defaults: T, stored: unknown): T {
+// Stored values are merged field by field over the defaults; one the field
+// cannot have (older or edited storage) keeps the default.
+function mergeKnown<T extends Record<string, unknown>>(group: keyof EnvironmentValues, defaults: T, stored: unknown): T {
   const out: Record<string, unknown> = { ...defaults };
   if (!stored || typeof stored !== "object") return out as T;
   for (const [key, value] of Object.entries(stored as Record<string, unknown>)) {
-    if (key in defaults && typeof value === typeof defaults[key]) out[key] = value;
+    if (acceptedIn(NEWEST_URP, `${group}.${key}`, value)) out[key] = value;
   }
   return out as T;
 }
@@ -92,9 +93,9 @@ export function parseRenderingEnvironment(raw: unknown): RenderingEnvironmentSta
   }
   return {
     platform: typeof stored.platform === "string" && UNITY_PLATFORM_IDS.includes(stored.platform) ? stored.platform : defaults.platform,
-    settings: mergeKnown(defaults.settings, stored.settings),
-    scene: mergeKnown(defaults.scene, stored.scene),
-    engine: mergeKnown(defaults.engine, stored.engine),
+    settings: mergeKnown("settings", defaults.settings, stored.settings),
+    scene: mergeKnown("scene", defaults.scene, stored.scene),
+    engine: mergeKnown("engine", defaults.engine, stored.engine),
     overrides,
   };
 }
@@ -125,9 +126,9 @@ export function detectRenderingQualityPresetId(settings: RenderingEnvironmentSet
   return "custom";
 }
 
-/** Keywords the environment enables in a pass kind, before overrides. */
+/** Keywords the environment enables in a pass kind, before overrides. The site shows the newest URP. */
 function environmentBaseKeywords(environment: RenderingEnvironmentState, kind: UnityPassKind): Set<string> {
-  return resolveRenderingKeywords(environment, environment.platform, kind);
+  return resolveRenderingKeywords(environment, environment.platform, kind, NEWEST_URP);
 }
 
 /** Keywords the environment enables in a pass kind, with the keyword tab's overrides. */
@@ -166,9 +167,7 @@ export function profileKeywordTokens(enabled: Iterable<string>, environment: Ren
   const out = new Set([...enabled].filter((name) => !RENDERING_ENVIRONMENT_KEYWORDS.has(name)));
   for (const token of passKindKeywordTokens((kind) => environmentKeywords(environment, kind))) out.add(token);
   if (environment.platform !== DEFAULT_UNITY_PLATFORM) out.add(platformToken(environment.platform));
-  for (const [name, value] of Object.entries(environment.engine) as Array<[keyof UnitySettings, string]>) {
-    if (value !== UNITY_SETTING_DEFAULTS[name]) out.add(settingToken(name, value));
-  }
+  for (const token of settingTokens(environment.engine)) out.add(token);
   return [...out].sort();
 }
 
