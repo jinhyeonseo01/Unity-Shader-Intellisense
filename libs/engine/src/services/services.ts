@@ -5,6 +5,7 @@
 import { takePreprocessPrefix, type Location, type PreprocessResult } from "../preprocess/preprocessor";
 import { symbolTitle, type SymbolTitle, type TitleParam, type TitleSpan } from "./symbol-title";
 import type { TranslationUnitAst } from "../hlsl/ast";
+import { isDeprecatedFile } from "../preprocess/include-resolver";
 import type { SourceFile } from "../text/source-file";
 import { bindBodyNames, bindMacros, bindUnit, tokenLocation, visibleSymbols, type BindResult, type BodyNameOccurrence, type BoundSymbol, type MacroSymbol } from "../bind/binder";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
@@ -84,6 +85,13 @@ export function functionOverloads(symbols: Iterable<BoundSymbol>, name: string):
   }
   return [...byKey.values()];
 }
+
+/**
+ * Lower for the declaration that stands for a function's name where only one
+ * is shown: a definition before a prototype, then one that is not deprecated.
+ * URP's main headers begin with their *.deprecated.hlsl, so that one's come first.
+ */
+export const declarationRank = (s: BoundSymbol): number => (s.prototype ? 2 : 0) + Number(isDeprecatedFile(s.location.fileId));
 
 export function titleParams(s: BoundSymbol): TitleParam[] {
   return (s.params?.labels ?? []).map((label, i) => [label, ...s.params!.labelTypes[i]]);
@@ -392,20 +400,26 @@ export class UnitServices {
   hover(fileId: string, offset: number): HoverInfo | null {
     const hit = this.symbolAt(fileId, offset);
     if (!hit) return null;
-    if (hit.macro) {
-      const m = hit.macro;
-      const file = m.external ? undefined : this.unit.result.files.get(m.location.fileId);
-      const title = m.directive !== null
-        ? `#pragma ${m.directive} ${m.name}`
-        : file ? file.lineText(file.lineOf(m.location.start)).trim().replace(/\s*\\$/, "") : `#define ${m.name}${m.functionLike ? "(...)" : ""}`;
-      const doc = m.predefined ? null : this.docAt(m.location);
-      return { name: m.name, title, titleTypes: [], kind: "macro", type: null, location: m.predefined ? null : m.location, ...(m.predefined ? {} : { global: true }), ...(doc ? { doc } : {}), ...(hit.off ? { off: true } : {}) };
-    }
+    if (hit.macro) return { ...this.describeMacro(hit.macro), ...(hit.off ? { off: true } : {}) };
     const type = hit.token !== undefined ? this.unit.bound.tokenTypes.get(hit.token) : undefined;
-    const s = hit.symbol;
-    if (!s) return type ? { title: typeToString(type), titleTypes: [[0, typeToString(type).length]], kind: "expression", type: typeToString(type), location: null } : null;
+    if (!hit.symbol) return type ? { title: typeToString(type), titleTypes: [[0, typeToString(type).length]], kind: "expression", type: typeToString(type), location: null } : null;
+    return { ...this.describeSymbol(hit.symbol), ...(hit.unexpanded ? { unexpanded: true } : {}) };
+  }
+
+  /** What a hover says about a macro or a keyword, wherever it is named. */
+  describeMacro(m: MacroSymbol): HoverInfo {
+    const file = m.external ? undefined : this.unit.result.files.get(m.location.fileId);
+    const title = m.directive !== null
+      ? `#pragma ${m.directive} ${m.name}`
+      : file ? file.lineText(file.lineOf(m.location.start)).trim().replace(/\s*\\$/, "") : `#define ${m.name}${m.functionLike ? "(...)" : ""}`;
+    const doc = m.predefined ? null : this.docAt(m.location);
+    return { name: m.name, title, titleTypes: [], kind: "macro", type: null, location: m.predefined ? null : m.location, ...(m.predefined ? {} : { global: true }), ...(doc ? { doc } : {}) };
+  }
+
+  /** What a hover says about a declaration, wherever it is named. */
+  describeSymbol(s: BoundSymbol): HoverInfo {
     const doc = this.docAt(s.location);
-    const extras = { name: s.name, ...(s.container === null ? { global: true } : {}), ...(doc ? { doc } : {}), ...(hit.unexpanded ? { unexpanded: true } : {}) };
+    const extras = { name: s.name, ...(s.container === null ? { global: true } : {}), ...(doc ? { doc } : {}) };
     if (s.kind === "function") {
       const title = functionTitle(s);
       // Every overload of the name in the unit, this one marked (hover lists them on request).

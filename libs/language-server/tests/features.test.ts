@@ -107,7 +107,7 @@ test("a list of names shows the type of each beside it, and the whole signature 
   analyses.setDocument(uri, text, 1);
   const context = (await analyses.documentContext(uri))!;
   const offered = async (before: string, supports?: Parameters<typeof completion>[4]) => {
-    const items = await completion(context, { line: 4, character: lines[4].indexOf(before) + before.length }, undefined, undefined, supports);
+    const { items } = await completion(context, { line: 4, character: lines[4].indexOf(before) + before.length }, undefined, undefined, supports);
     return (name: string) => {
       const { detail, labelDetails } = items.find(({ label }) => label === name)!;
       return { detail, labelDetails };
@@ -115,10 +115,10 @@ test("a list of names shows the type of each beside it, and the whole signature 
   };
   const members = await offered("surface.", { labelDetailsSupport: true });
   assert.deepEqual(members("albedo"), { detail: undefined, labelDetails: { description: "float4" } });
-  assert.deepEqual(members("Fade"), { detail: "float(float by)", labelDetails: { detail: "(float by)", description: "float" } });
+  assert.deepEqual(members("Fade"), { detail: "float Fade(float by)", labelDetails: { detail: "(float by)", description: "float" } });
   const names = await offered("return ", { labelDetailsSupport: true });
   assert.deepEqual(names("surface"), { detail: undefined, labelDetails: { description: "Surface" } });
-  assert.deepEqual(names("Tiled"), { detail: "float2(float2 uv, float scale)", labelDetails: { detail: "(float2 uv, float scale)", description: "float2" } });
+  assert.deepEqual(names("Tiled"), { detail: "float2 Tiled(float2 uv, float scale)", labelDetails: { detail: "(float2 uv, float scale)", description: "float2" } });
   // A macro has no type.
   assert.deepEqual(names("LIMIT"), { detail: "#define", labelDetails: undefined });
   // An editor without a place for them gets what it can show.

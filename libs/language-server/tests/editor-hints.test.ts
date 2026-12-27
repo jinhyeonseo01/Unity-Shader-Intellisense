@@ -95,6 +95,31 @@ test("completion offers a name that is off with its condition, and its keywords 
   assert.match((documentation as MarkupContent).value, /`\+_ADDITIONAL_LIGHTS`[^]*Lighting\.hlsl:2/);
 });
 
+test("a name of the completion list says what its hover says, once it is looked at", async (t) => {
+  const { analyses, uri, context, position } = await opened(t);
+  const at = position("AdditionalLightA;", 0);
+  const { items, itemDefaults } = await projectCompletion(analyses, context, at, "                return ", () => true, new AbortController().signal, undefined,
+    { labelDetailsSupport: true, itemDefaults: ["data"] });
+  assert.deepEqual(itemDefaults?.data, { uri, position: at });
+  const looked = async (name: string) => {
+    const item = items.find(({ label }) => label === name)!;
+    const resolved = await resolveCompletion(context, { ...item, data: itemDefaults!.data }, () => true);
+    return { listed: item.detail, title: resolved.detail, text: (resolved.documentation as MarkupContent | undefined)?.value };
+  };
+  for (const name of ["AdditionalLightShadow", "AdditionalLightRealtimeShadow", "ASU2"]) {
+    const { listed, title, text } = await looked(name);
+    assert.equal(listed, title);
+    assert.equal(["```hlsl", title, "```", "", text].join("\n"), ((await hover(context, position(`${name}(1`)))!.contents as MarkupContent).value);
+  }
+  // Before a call, an intrinsic has no argument types.
+  const intrinsic = await looked("atan2");
+  assert.match(intrinsic.title!, /^\w+ atan2\(/);
+  assert.match(intrinsic.text!, /The angle of the point/);
+  assert.match((await looked("LONG")).title!, /^#define LONG\(x\) x = 1;/);
+  assert.match((await looked("v")).text!, /^variable · .*Main\.shader:13/);
+  assert.equal((await looked("true")).text, undefined);
+});
+
 test("inlay hints follow their settings", async (t) => {
   const { context } = await opened(t);
   const range = { start: { line: 0, character: 0 }, end: { line: 99, character: 0 } };

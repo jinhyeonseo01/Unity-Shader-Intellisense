@@ -28,7 +28,7 @@ export function builtinHover(services: UnitServices, fileId: string, offset: num
   const token = result.tokens.findIndex(({ fileId: from, start }) => from === fileId && start === name.start);
   const object = method && token > 0 ? bound.memberObjects.get(token - 1) : undefined;
   if (method && !object) return null;
-  const signatures = object ? methodSignatures(object, name.text) : intrinsicSignatures(name.text, rayTracing);
+  const signatures = signaturesOf(name.text, object, rayTracing);
   if (!signatures.length) return null;
 
   let end = at + 1;
@@ -38,10 +38,23 @@ export function builtinHover(services: UnitServices, fileId: string, offset: num
   }
   const args = token >= 0 && written[end] ? argumentTypes(services, file, written[end].start) : [];
   const value = services.valueTypeAt(fileId, offset);
+  return describe(name.text, object, signatures, args, value);
+}
+
+/** The function of the language with this name, a method of `object` if one is given, before it is called. */
+export function describeBuiltin(name: string, object: Type | undefined, rayTracing: boolean): BuiltinHover | null {
+  const signatures = signaturesOf(name, object, rayTracing);
+  return signatures.length ? describe(name, object, signatures, [], null) : null;
+}
+
+const signaturesOf = (name: string, object: Type | undefined, rayTracing: boolean) =>
+  object ? methodSignatures(object, name) : intrinsicSignatures(name, rayTracing);
+
+function describe(name: string, object: Type | undefined, signatures: BuiltinSignature[], args: Array<Type | null>, value: Type | null): BuiltinHover {
   const index = Math.max(0, signatures.findIndex((signature) => fits(signature, args, value)));
-  const titles = signatures.map((signature, i) => titleOf(signature, name.text, i === index ? args : [], i === index ? value : null));
-  const described = builtinDescription(name.text);
-  const page = object ? null : intrinsicPage(name.text);
+  const titles = signatures.map((signature, i) => titleOf(signature, name, i === index ? args : [], i === index ? value : null));
+  const described = builtinDescription(name);
+  const page = object ? null : intrinsicPage(name);
   const { text: title, types: titleTypes } = titles[index];
   return {
     title, titleTypes, kind: "function", type: value ? typeToString(value) : null, location: null,

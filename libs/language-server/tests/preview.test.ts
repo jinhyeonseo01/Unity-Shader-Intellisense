@@ -374,7 +374,7 @@ test("every feature answers in a shared header as if its host were written with 
     const view = (await at.service.fileView(header, at.profile))!;
     const all = {
       definition: await definition(at, call), hover: await hover(at, call), signature: await signatureHelp(at, { line: 7, character: 1 }),
-      completion: (await completion(at, { line: 7, character: 0 })).filter(({ label }) => label !== "_DETAIL"),
+      completion: (await completion(at, { line: 7, character: 0 })).items.filter(({ label }) => label !== "_DETAIL"),
       tokens: await semanticTokens(at), symbols: await documentSymbols(at), diagnostics: documentDiagnostics(at, view, "warning"), inactive: inactiveCode(view),
     };
     const cursor = await hover(at, { line: 10, character: 7 });

@@ -3,7 +3,7 @@
 // definitions of one name.
 import { comparePackageOrder } from "@clerin/shader-engine/index/package-order";
 import type { FileLocation } from "@clerin/shader-engine/language-service/locations";
-import { fileIdRoot } from "@clerin/shader-engine/preprocess/include-resolver";
+import { fileIdRoot, isDeprecatedFile } from "@clerin/shader-engine/preprocess/include-resolver";
 import { docCommentAbove, MAX_DOC_LINES } from "@clerin/shader-engine/text/doc-comment";
 import { SYMBOL_KINDS, type SymbolKind, type SymbolSearch, type SymbolSearchParams, type UnityProject } from "../protocol";
 import type { ProjectIndex } from "./project-index";
@@ -69,7 +69,7 @@ function table(index: ProjectIndex, project: UnityProject): Row[] {
   const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
   const all = [...rows.values()];
   for (const row of all) {
-    row.definitions.sort((a, b) => order(a, b) || Number(isDeprecated(a)) - Number(isDeprecated(b)) || compare(a.fileId, b.fileId) || a.line - b.line || a.col - b.col);
+    row.definitions.sort((a, b) => order(a, b) || Number(isDeprecatedFile(a.fileId)) - Number(isDeprecatedFile(b.fileId)) || compare(a.fileId, b.fileId) || a.line - b.line || a.col - b.col);
     row.text = [row.name, row.kind, ...new Set(row.definitions.flatMap(({ fileId, title, about, aboutEnglish, comment }) => [fileId, title, about ?? "", aboutEnglish ?? "", comment ?? ""]))].join("\n").toLowerCase();
   }
   all.sort((a, b) => Number(a.kind === "keyword") - Number(b.kind === "keyword") || order(a.definitions[0], b.definitions[0]) || compare(a.lower, b.lower) || kindRank(a) - kindRank(b) || compare(a.name, b.name));
@@ -93,8 +93,6 @@ function counted<T extends string>(rows: readonly Row[], of: (row: Row) => Itera
   return [...counts].map(([id, count]) => ({ id, count }));
 }
 
-/** Unity's files of what is only kept for old shaders. */
-const isDeprecated = ({ fileId }: FileLocation) => fileId.includes(".deprecated.");
 const kindRank = ({ kind }: { kind: SymbolKind }) => SYMBOL_KINDS.indexOf(kind);
 const placesOf = ({ definitions }: Row) => new Set(definitions.map(({ fileId }) => fileIdRoot(fileId)));
 
