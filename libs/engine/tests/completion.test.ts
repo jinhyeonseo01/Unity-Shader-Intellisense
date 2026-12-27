@@ -7,7 +7,7 @@ import { preprocess } from "../src/preprocess/preprocessor";
 import { UnitServices } from "../src/services/services";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
-import { completionsAt, nameFit } from "../src/language-service/completion";
+import { completionsAt, describeCompletion, nameFit } from "../src/language-service/completion";
 
 const FILE = "c.hlsl";
 
@@ -129,27 +129,51 @@ test("the nearest names sort first", () => {
   assert.ok(rank.get("float3")! < rank.get("saturate")!);
 });
 
-test("member completion on a URP call: GetMainLight().", async () => {
+/** The unit of a file that uses URP's sources, and the place of its `|`. */
+async function urpUnitAt(source: string) {
   const fetchSource = async (fileId: string) => {
     const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
     if (!root) return null;
     const abs = path.join(process.cwd(), DIRS[root], fileId.slice(root.length + 1));
     return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
   };
-  const source = `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-half4 frag() : SV_Target {
-  half3 c = GetMainLight().|
-  return half4(c, 1);
-}`;
   const offset = source.indexOf("|");
   const text = source.slice(0, offset) + source.slice(offset + 1);
   const analyzer = new WorkspaceAnalyzer({ fetchSource });
   analyzer.setDocument("<WS>/F.hlsl", text);
-  const analyzed = await analyzer.analyze("<WS>/F.hlsl", 3);
+  const { line, col } = new SourceFile("<WS>/F.hlsl", text).positionOf(offset);
+  const analyzed = await analyzer.analyze("<WS>/F.hlsl", line);
   assert.ok(analyzed);
-  const list = completionsAt(analyzed!.services, "<WS>/F.hlsl", 3, source.split("\n")[2].indexOf("|") + 1).map((c) => c.label);
+  return { services: analyzed.services, line, col };
+}
+
+const urpFragment = (statement: string) => `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+half4 frag() : SV_Target {
+  ${statement}
+  return half4(c, 1);
+}`;
+
+test("member completion on a URP call: GetMainLight().", async () => {
+  const { services, line, col } = await urpUnitAt(urpFragment("half3 c = GetMainLight().|"));
+  const list = completionsAt(services, "<WS>/F.hlsl", line, col).map((c) => c.label);
   has(list, "color", "direction", "distanceAttenuation", "shadowAttenuation", "layerMask");
   lacks(list, "GetMainLight");
+});
+
+test("a function of URP is listed by a definition that is not deprecated", async () => {
+  const { services, line, col } = await urpUnitAt(urpFragment("half3 c = |0;"));
+  const listed = new Map(completionsAt(services, "<WS>/F.hlsl", line, col).map((item) => [item.label, item.detail]));
+  // Their *.deprecated.hlsl come first, with prototypes of the new functions and definitions of the old ones.
+  for (const [name, detail, file] of [
+    ["GetMainLight", "Light()", "RealtimeLights.hlsl"],
+    ["GetAdditionalLight", "Light(uint i, float3 positionWS)", "RealtimeLights.hlsl"],
+    ["TransformWorldToShadowCoord", "float4(float3 positionWS, bool isSurfaceTypeTransparent)", "Shadows.hlsl"],
+  ]) {
+    assert.equal(listed.get(name), detail);
+    const { info } = describeCompletion(services, "<WS>/F.hlsl", line, col, name)!;
+    assert.equal(info.location?.fileId.split("/").at(-1), file);
+    assert.equal(info.overloads![info.overloadIndex!].title, info.title);
+  }
 });
 
 test("a name fits a typed word best as it is written, then in any case, then from a later word on", () => {
@@ -162,4 +186,30 @@ test("a name fits a typed word best as it is written, then in any case, then fro
   assert.deepEqual(fits("sample_t", "SAMPLE_TEXTURE2D", "SampleTexture"), [1, null]);
   // Two letters begin a word of too many names.
   assert.deepEqual(fits("li", "Light", "GetMainLight"), [1, null]);
+});
+
+test("a name of the list is described as its declaration, and only one that has a declaration", () => {
+  const source = `struct Light { half3 color; };
+// The light of the sun.
+Light Sun(float a) { return (Light)0; }
+Light Sun(float2 a) { return (Light)0; }
+#define TINT half3
+Texture2D _Map;
+float4 F() {
+  |
+}`;
+  const { services, line, col } = unitAt(source);
+  const about = (name: string) => describeCompletion(services, FILE, line, col, name)?.info;
+  assert.deepEqual([about("Sun")?.title, about("Sun")?.doc, about("Sun")?.overloads?.length], ["Light Sun(float a)", "The light of the sun.", 2]);
+  assert.equal(about("TINT")?.title, "#define TINT half3");
+  assert.equal(about("Light")?.kind, "struct");
+  assert.match(about("saturate")!.title, / saturate\(/);
+  for (const name of ["return", "float4", "Missing"]) assert.equal(about(name), undefined);
+  const flagged = new Set(completionsAt(services, FILE, line, col).filter(({ described }) => described).map(({ label }) => label));
+  assert.deepEqual(["Sun", "TINT", "saturate", "float4", "return"].map((name) => flagged.has(name)), [true, true, true, false, false]);
+
+  const member = unitAt(source.replace("|", "_Map.|"));
+  assert.match(describeCompletion(member.services, FILE, member.line, member.col, "Sample")!.info.title, /^float4 Sample\(/);
+  const field = unitAt(source.replace("|", "Sun(1).|"));
+  assert.equal(describeCompletion(field.services, FILE, field.line, field.col, "color")?.info.title, "half3 color");
 });

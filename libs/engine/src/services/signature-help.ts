@@ -11,9 +11,11 @@ import type { Token } from "../lexer/tokens";
 import type { SourceFile } from "../text/source-file";
 import type { BoundSymbol } from "../bind/binder";
 import { conversionCost, isNumeric, parseNumericTypeName, typeToString, type Type } from "../types/type";
+import { builtinFacts } from "../types/builtin-docs";
 import { intrinsicSignatures, methodSignatures, type BuiltinSignature } from "../types/builtin-signatures";
 import { argumentType } from "./argument-type";
 import { docCommentAbove } from "../text/doc-comment";
+import type { NameFacts } from "./described-symbols";
 import { functionOverloads, type UnitServices } from "./services";
 
 /** `parameters`: [start, end) of each parameter in `label`, so the editor
@@ -21,13 +23,13 @@ import { functionOverloads, type UnitServices } from "./services";
  *  `source`: where it is declared; `inEffect: false` for a macro definition
  *  that the current profile skips (another platform's or keyword's branch).
  *  `builtin`: an HLSL intrinsic (`object: null`) or a method of that object type.
- *  `doc`: the comment above the declaration (as hover shows it). */
-export type SignatureInfo = {
+ *  The rest is what a hover says of the name; `fileId`: the file that declares it. */
+export type SignatureInfo = NameFacts & {
+  fileId: string | null;
   label: string;
   parameters: Array<[number, number]>;
   source?: { fileId: string; line: number; inEffect: boolean };
   builtin?: { object: string | null };
-  doc?: string;
 };
 export type SignatureHelp = { signatures: SignatureInfo[]; activeSignature: number; activeParameter: number };
 
@@ -84,8 +86,7 @@ function joinSignature(head: string, params: readonly string[]): Pick<SignatureI
 }
 
 function functionSignature(services: UnitServices, s: BoundSymbol): SignatureInfo {
-  const doc = services.docAt(s.location);
-  return { ...joinSignature(`${typeToString(s.type)} ${s.name}`, s.params!.labels), ...(doc ? { doc } : {}) };
+  return { ...joinSignature(`${typeToString(s.type)} ${s.name}`, s.params!.labels), ...services.factsOf(s), fileId: services.nameLocation(s.declToken).fileId };
 }
 
 // Every `#define NAME(params)` of a function-like macro in the unit's files,
@@ -112,7 +113,7 @@ function macroSignatures(services: UnitServices, name: string): { signatures: Si
       const inEffect = `${fileId}:${line}` === inEffectAt;
       if (inEffect) active = signatures.length;
       const doc = docCommentAbove(file.text, line);
-      signatures.push({ ...joinSignature(name, params), source: { fileId, line, inEffect }, ...(doc ? { doc } : {}) });
+      signatures.push({ ...joinSignature(name, params), kind: "macro", name, global: true, fileId, source: { fileId, line, inEffect }, ...(doc ? { doc } : {}) });
       variadic.push(params[params.length - 1] === "...");
     }
   }
@@ -133,7 +134,7 @@ export function fitsBuiltinParam(arg: Type, param: string): boolean {
   return isNumeric(arg) && arg.k !== "matrix";
 }
 
-function builtinHelp(list: BuiltinSignature[], object: string | null, argTypes: Array<Type | null>, activeParameter: number): SignatureHelp | null {
+function builtinHelp(name: string, list: BuiltinSignature[], object: string | null, argTypes: Array<Type | null>, activeParameter: number): SignatureHelp | null {
   if (list.length === 0) return null;
   const fits = (b: BuiltinSignature) => (b.params.length > activeParameter || b.params[b.params.length - 1] === "...")
     && argTypes.every((t, k) => !t || !b.params[k] || fitsBuiltinParam(t, b.params[k]));
@@ -141,7 +142,7 @@ function builtinHelp(list: BuiltinSignature[], object: string | null, argTypes: 
   const active = Math.max(0, list.findIndex(fits));
   const parameter = variadic(list[active]) ? Math.min(activeParameter, list[active].params.length - 1) : activeParameter;
   return {
-    signatures: list.map((b) => ({ ...joinSignature(b.head, b.params), builtin: { object } })),
+    signatures: list.map((b) => ({ ...joinSignature(b.head, b.params), ...builtinFacts(name), fileId: null, builtin: { object } })),
     activeSignature: active,
     activeParameter: parameter,
   };
@@ -186,14 +187,14 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
     // `tex.Sample(`: the methods of the receiver's object type.
     const object = call.receiver ? typeOfName(call.receiver.text) : null;
     if (!object || object.k !== "object") return null;
-    return builtinHelp(methodSignatures(object, call.name), typeToString(object), argTypes, activeParameter);
+    return builtinHelp(call.name, methodSignatures(object, call.name), typeToString(object), argTypes, activeParameter);
   }
   const overloads = functionOverloads(symbols, call.name);
   if (overloads.length === 0) {
     // No function by that name: a function-like macro (`SAMPLE_TEXTURE2D(tex, sampler, uv)`),
     // else an intrinsic (`lerp(`).
     const macros = macroSignatures(services, call.name);
-    if (macros.signatures.length === 0) return builtinHelp(intrinsicSignatures(call.name, services.unit.rayTracing), null, argTypes, activeParameter);
+    if (macros.signatures.length === 0) return builtinHelp(call.name, intrinsicSignatures(call.name, services.unit.rayTracing), null, argTypes, activeParameter);
     // Past the last parameter of a variadic macro, `...` stays the current one.
     const last = macros.signatures[macros.active].parameters.length - 1;
     const parameter = macros.variadic[macros.active] ? Math.min(activeParameter, last) : activeParameter;
@@ -203,7 +204,7 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
   const fits = (s: BoundSymbol) => s.params!.types.length > activeParameter
     && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k]) < Infinity);
   if (services.unit.rayTracing && !overloads.some(fits)) {
-    const builtin = builtinHelp(intrinsicSignatures(call.name, true), null, argTypes, activeParameter);
+    const builtin = builtinHelp(call.name, intrinsicSignatures(call.name, true), null, argTypes, activeParameter);
     if (builtin) return builtin;
   }
   const exact = overloads.findIndex((s) => fits(s) && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k]) === 0));

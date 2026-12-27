@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+- **Find Shader File**, also a button on the title of the Files view, opens a shader file by a part of its name or path: those of the project, of its packages and of the editor's `CGIncludes`.
+- **Find Symbol** has a button there too.
+- The box beside the completion list says what the hover says of the selected name: its description, the comment above it, where it is declared and its other overloads. A function's signature there has its name.
+- The completion list shows a function of URP by its current definition, not by a prototype or an old overload in a `*.deprecated.hlsl`.
+- The parameters shown while a call is typed come with the description of the function, HLSL intrinsics included.
+
 ## 1.2.0
 
 - The Rendering Environment tab groups the settings by where Unity decides them: the quality level (URP Asset, Renderer, Renderer Features, Quality), the whole project (Graphics, Player), and the scene, which is assumed. A folded place sums up its values, and the name of its file opens it. **Find a setting** and **Changed only** narrow the list.

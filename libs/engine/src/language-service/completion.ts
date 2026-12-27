@@ -14,8 +14,9 @@
 // in order (any case); the editor matches and ranks, and `sortText` puts the
 // nearest names first.
 
-import { scopeAt, tokenLocation, type BoundSymbol } from "../bind/binder";
-import type { UnitServices } from "../services/services";
+import { scopeAt, tokenLocation, type BoundSymbol, type MacroSymbol } from "../bind/binder";
+import { describeBuiltin, type BuiltinHover } from "../services/builtin-hover";
+import { declarationRank, type HoverInfo, type UnitServices } from "../services/services";
 import { OBJECT_TYPE_RE, parseNumericTypeName, typeToString, type Type } from "../types/type";
 import { intrinsicNames } from "../types/builtins";
 import { dxrRecordFields, dxrValueNames } from "../types/dxr";
@@ -27,7 +28,13 @@ export type CompletionItem = {
   /** A single-line replacement with 1-based UTF-16 columns, end exclusive. */
   edit?: { startCol: number; endCol: number; text: string };
   snippet?: true;
+  /** `describeCompletion` has more to say about it. */
+  described?: true;
 };
+
+/** What an item stands for: a declaration of the unit, or a function of the language, which can be a method of `object`. */
+type Named = { symbol: BoundSymbol } | { macro: MacroSymbol } | { builtin: string; object?: Type };
+type Candidates = Map<string, { item: CompletionItem; named?: Named }>;
 
 export function prefixItems(names: Iterable<string>, kind: string, before: string, after: string, col: number,
   rank: (name: string) => number = () => 0): CompletionItem[] {
@@ -67,8 +74,22 @@ const RANK = { local: "0", member: "0", method: "1", global: "1", function: "2",
 type Context = "member" | "type" | "parameter" | "name" | "declaration" | "statement" | "expression";
 
 export function completionsAt(services: UnitServices, fileId: string, line: number, col: number): CompletionItem[] {
+  return [...candidatesAt(services, fileId, line, col).values()].map(({ item, named }) => (named ? { ...item, described: true } : item));
+}
+
+/** What a hover would say about the name that an item of the list at this position has; null for a word with nothing behind it. */
+export function describeCompletion(services: UnitServices, fileId: string, line: number, col: number, label: string): { info: HoverInfo | BuiltinHover; symbol?: BoundSymbol } | null {
+  const named = candidatesAt(services, fileId, line, col).get(label)?.named;
+  if (!named) return null;
+  if ("symbol" in named) return { info: services.describeSymbol(named.symbol), symbol: named.symbol };
+  const info = "macro" in named ? services.describeMacro(named.macro) : describeBuiltin(named.builtin, named.object, services.unit.rayTracing);
+  return info && { info };
+}
+
+function candidatesAt(services: UnitServices, fileId: string, line: number, col: number): Candidates {
+  const out: Candidates = new Map();
   const file = services.unit.result.files.get(fileId);
-  if (!file) return [];
+  if (!file) return out;
   const word = /[A-Za-z_][A-Za-z0-9_]*$/.exec(file.lineText(line).slice(0, Math.max(0, col - 1)))?.[0] ?? "";
   const wordStart = file.offsetOf({ line, col }) - word.length;
   const tokens = services.unit.result.tokens;
@@ -85,9 +106,8 @@ export function completionsAt(services: UnitServices, fileId: string, line: numb
   const adjacent = inFile && !between.trim();
   const lastChar = between.trimEnd().at(-1) ?? "";
 
-  const out = new Map<string, CompletionItem>();
-  const add = (label: string, kind: string, detail: string, sortText: string) => {
-    if (!out.has(label) && matches(label, word)) out.set(label, { label, kind, detail, sortText });
+  const add: Add = (label, kind, detail, sortText, named) => {
+    if (!out.has(label) && matches(label, word)) out.set(label, { item: { label, kind, detail, sortText }, named });
   };
 
   const context: Context = !adjacent
@@ -96,32 +116,32 @@ export function completionsAt(services: UnitServices, fileId: string, line: numb
   if (context === "member") {
     const objectType = adjacent ? services.unit.bound.memberObjects.get(before) : undefined;
     if (objectType) addMembers(services, objectType, add);
-    return [...out.values()];
+    return out;
   }
-  if (context === "name") return [];
+  if (context === "name") return out;
   if (context === "type" || context === "parameter" || context === "declaration") {
-    addTypes(types, add);
+    addTypes(services, types, add);
     if (context === "parameter") PARAMETER_KEYWORDS.forEach((k) => add(k, "keyword", "", RANK.keyword));
     if (context === "declaration") {
       addMacros(services, add);
       DECLARATION_KEYWORDS.forEach((k) => add(k, "keyword", "", RANK.keyword));
     }
-    return [...out.values()];
+    return out;
   }
-  for (const s of visible) {
+  for (const s of [...visible].sort((a, b) => declarationRank(a) - declarationRank(b))) {
     if (s.kind === "struct" || s.kind === "typedef" || s.kind === "cbuffer") continue;
     const local = s.kind === "parameter" || s.kind === "field" || (s.kind === "variable" && s.container !== null);
     const rank = local ? RANK.local : s.kind === "function" ? RANK.function : RANK.global;
-    add(s.name, s.kind, s.kind === "function" ? functionDetail(s) : typeToString(s.type), rank);
+    add(s.name, s.kind, s.kind === "function" ? functionDetail(s) : typeToString(s.type), rank, { symbol: s });
   }
-  addTypes(types, add);
+  addTypes(services, types, add);
   addMacros(services, add);
-  for (const n of intrinsicNames(services.unit.rayTracing)) add(n, "function", "intrinsic", RANK.intrinsic);
+  for (const n of intrinsicNames(services.unit.rayTracing)) add(n, "function", "intrinsic", RANK.intrinsic, { builtin: n });
   if (services.unit.rayTracing || /^(?:RAY_|HIT_KIND_|CANDIDATE_|COMMITTED_)/.test(word)) {
     for (const name of dxrValueNames) add(name, "variable", "uint", RANK.intrinsic);
   }
   (context === "statement" ? STATEMENT_KEYWORDS : []).concat(EXPRESSION_KEYWORDS).forEach((k) => add(k, "keyword", "", RANK.keyword));
-  return [...out.values()];
+  return out;
 }
 
 // A comment that is not closed stays: the word is written inside it.
@@ -223,7 +243,7 @@ function openParen(services: UnitServices, from: number): number | null {
   return null;
 }
 
-type Add = (label: string, kind: string, detail: string, sortText: string) => void;
+type Add = (label: string, kind: string, detail: string, sortText: string, named?: Named) => void;
 
 function functionDetail(s: BoundSymbol): string {
   return `${typeToString(s.type)}(${s.params?.labels.join(", ") ?? ""})`;
@@ -233,8 +253,8 @@ function addMembers(services: UnitServices, type: Type, add: Add): void {
   if (type.k === "struct") {
     for (const s of services.unit.bound.symbols.values()) {
       if (s.container !== type.symbolId) continue;
-      if (s.kind === "field") add(s.name, "field", typeToString(s.type), RANK.member);
-      else if (s.kind === "function") add(s.name, "method", functionDetail(s), RANK.method);
+      if (s.kind === "field") add(s.name, "field", typeToString(s.type), RANK.member, { symbol: s });
+      else if (s.kind === "function") add(s.name, "method", functionDetail(s), RANK.method, { symbol: s });
     }
   } else if (type.k === "vector" || type.k === "scalar") {
     const n = type.k === "vector" ? type.n : 1;
@@ -250,18 +270,21 @@ function addMembers(services: UnitServices, type: Type, add: Add): void {
   } else if (type.k === "object") {
     for (const [name, field] of dxrRecordFields.get(type.name) ?? []) add(name, "field", typeToString(field), RANK.member);
     // Only the methods this type has (no `Sample` on an RW texture), with the first overload's parameters.
-    for (const { name, first } of methodNames(type)) add(name, "method", `${first.head.split(" ")[0]}(${first.params.join(", ")})`, RANK.method);
+    for (const { name, first } of methodNames(type)) add(name, "method", `${first.head.split(" ")[0]}(${first.params.join(", ")})`, RANK.method, { builtin: name, object: type });
   }
 }
 
-function addTypes(types: TypeNames, add: Add): void {
-  for (const s of types.user) add(s.name, s.kind, s.kind === "typedef" ? typeToString(s.type) : "struct", RANK.userType);
-  for (const [name, target] of types.macros) add(name, "type", `#define ${name} ${target}`, RANK.typeMacro);
+function addTypes(services: UnitServices, types: TypeNames, add: Add): void {
+  for (const s of types.user) add(s.name, s.kind, s.kind === "typedef" ? typeToString(s.type) : "struct", RANK.userType, { symbol: s });
+  for (const macro of services.unit.macros.symbols.values()) {
+    const target = types.macros.get(macro.name);
+    if (target !== undefined) add(macro.name, "type", `#define ${macro.name} ${target}`, RANK.typeMacro, { macro });
+  }
   for (const name of [...NUMERIC_TYPES, ...OBJECT_TYPES, ...OTHER_TYPES]) add(name, "type", "", RANK.builtinType);
 }
 
 function addMacros(services: UnitServices, add: Add): void {
   for (const m of services.unit.macros.symbols.values()) {
-    add(m.name, "macro", m.directive ? `#pragma ${m.directive}` : m.functionLike ? `#define ${m.name}(...)` : "#define", RANK.macro);
+    add(m.name, "macro", m.directive ? `#pragma ${m.directive}` : m.functionLike ? `#define ${m.name}(...)` : "#define", RANK.macro, { macro: m });
   }
 }

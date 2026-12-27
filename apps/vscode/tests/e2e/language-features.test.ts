@@ -87,6 +87,12 @@ test("completion offers the members of the expression's type and the names visib
   assert.equal(kindOf(names, "Scale"), vscode.CompletionItemKind.Function);
   assert.equal(kindOf(names, "surface"), vscode.CompletionItemKind.Variable);
   assert.equal(kindOf(names, "FEATURE_SCALE"), vscode.CompletionItemKind.Constant);
+
+  // What the box beside the list has for the selected name.
+  const { items } = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", shader.uri, at(shader, "Scale(0.5)"), undefined, 10_000);
+  const scale = items.find((item) => nameOf(item) === "Scale")!;
+  assert.match(scale.detail!, /^\w+ Scale\(\w+ value\)$/);
+  assert.match((scale.documentation as vscode.MarkdownString).value, /Features\.hlsl:\d+[^]*```hlsl\n\w+ Scale\(/);
 });
 
 test("editor requests answer while indexing and reference search reports its local scope", async () => {

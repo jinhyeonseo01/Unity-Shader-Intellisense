@@ -21,7 +21,7 @@ Ein Name in einem `#define`-Rumpf wird dort aufgelöst, wo das Makro expandiert 
 
 ## Parameterhinweise
 
-Während Sie in einem Arbeitsbereich einen Aufruf tippen, zeigt ein Feld über dem Cursor die Parameter, den gerade getippten hervorgehoben, dazu den Kommentar über der Deklaration. Das gilt für eigene Funktionen, Makros mit Parametern (`SAMPLE_TEXTURE2D`: alle Definitionen in den eingebundenen Dateien, beginnend mit der wirksamen) sowie HLSL-Intrinsics und Texturmethoden (`lerp`, `tex.Sample`). Bei mehreren Überladungen blättern `↑` / `↓` durch sie; das Feld beginnt mit der, die zu den bisher getippten Argumenten passt. Es öffnet sich bei `(` und `,`, und `Ctrl(Cmd)+Shift+Space` öffnet es erneut. (`Alt+↑` / `Alt+↓` verschieben wie überall im Editor die Zeile.)
+Während Sie in einem Arbeitsbereich einen Aufruf tippen, zeigt ein Feld über dem Cursor die Parameter, den gerade getippten hervorgehoben, dazu dieselbe Beschreibung wie der Hover und den Kommentar über der Deklaration. Das gilt für eigene Funktionen, Makros mit Parametern (`SAMPLE_TEXTURE2D`: alle Definitionen in den eingebundenen Dateien, beginnend mit der wirksamen) sowie HLSL-Intrinsics und Texturmethoden (`lerp`, `tex.Sample`). Bei mehreren Überladungen blättern `↑` / `↓` durch sie; das Feld beginnt mit der, die zu den bisher getippten Argumenten passt. Es öffnet sich bei `(` und `,`, und `Ctrl(Cmd)+Shift+Space` öffnet es erneut. (`Alt+↑` / `Alt+↓` verschieben wie überall im Editor die Zeile.)
 
 ## Gehe zu Definition
 

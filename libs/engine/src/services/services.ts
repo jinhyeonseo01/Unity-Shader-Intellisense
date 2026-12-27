@@ -3,8 +3,10 @@
 // Positions are (fileId, offset) in original source text.
 
 import { takePreprocessPrefix, type Location, type PreprocessResult } from "../preprocess/preprocessor";
+import type { NameFacts } from "./described-symbols";
 import { symbolTitle, type SymbolTitle, type TitleParam, type TitleSpan } from "./symbol-title";
 import type { TranslationUnitAst } from "../hlsl/ast";
+import { isDeprecatedFile } from "../preprocess/include-resolver";
 import type { SourceFile } from "../text/source-file";
 import { bindBodyNames, bindMacros, bindUnit, tokenLocation, visibleSymbols, type BindResult, type BodyNameOccurrence, type BoundSymbol, type MacroSymbol } from "../bind/binder";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
@@ -53,23 +55,17 @@ type Entry = { start: number; end: number; token?: number; macroSymbolId?: strin
  *  declaration. `overloads`: every overload's title when a function has more
  *  than one, `overloadIndex` the hovered one.
  *  `unexpanded`: a name in a macro body the unit never expands, linked by name. */
-export type HoverInfo = {
+export type HoverInfo = NameFacts & {
   title: string;
   titleTypes: TitleSpan[];
-  kind: string;
   type: string | null;
   location: Location | null;
-  name?: string;
-  doc?: string;
   overloads?: Array<{ title: string; titleTypes: TitleSpan[] }>;
   overloadIndex?: number;
   off?: boolean;
   unexpanded?: boolean;
-  /** Declared outside of functions and structs. */
-  global?: boolean;
 };
 
-/** A function's parameters as its title shows them (labels and where their types are). */
 /**
  * The functions named `name`, one per parameter list: a prototype and its
  * definition are one, and the definition stands for both (its parameter names).
@@ -85,6 +81,14 @@ export function functionOverloads(symbols: Iterable<BoundSymbol>, name: string):
   return [...byKey.values()];
 }
 
+/**
+ * Lower for the declaration that stands for a function's name where only one
+ * is shown: a definition before a prototype, then one that is not deprecated.
+ * URP's main headers begin with their *.deprecated.hlsl, so that one's come first.
+ */
+export const declarationRank = (s: BoundSymbol): number => (s.prototype ? 2 : 0) + Number(isDeprecatedFile(s.location.fileId));
+
+/** A function's parameters as its title shows them (labels and where their types are). */
 export function titleParams(s: BoundSymbol): TitleParam[] {
   return (s.params?.labels ?? []).map((label, i) => [label, ...s.params!.labelTypes[i]]);
 }
@@ -392,31 +396,41 @@ export class UnitServices {
   hover(fileId: string, offset: number): HoverInfo | null {
     const hit = this.symbolAt(fileId, offset);
     if (!hit) return null;
-    if (hit.macro) {
-      const m = hit.macro;
-      const file = m.external ? undefined : this.unit.result.files.get(m.location.fileId);
-      const title = m.directive !== null
-        ? `#pragma ${m.directive} ${m.name}`
-        : file ? file.lineText(file.lineOf(m.location.start)).trim().replace(/\s*\\$/, "") : `#define ${m.name}${m.functionLike ? "(...)" : ""}`;
-      const doc = m.predefined ? null : this.docAt(m.location);
-      return { name: m.name, title, titleTypes: [], kind: "macro", type: null, location: m.predefined ? null : m.location, ...(m.predefined ? {} : { global: true }), ...(doc ? { doc } : {}), ...(hit.off ? { off: true } : {}) };
-    }
+    if (hit.macro) return { ...this.describeMacro(hit.macro), ...(hit.off ? { off: true } : {}) };
     const type = hit.token !== undefined ? this.unit.bound.tokenTypes.get(hit.token) : undefined;
-    const s = hit.symbol;
-    if (!s) return type ? { title: typeToString(type), titleTypes: [[0, typeToString(type).length]], kind: "expression", type: typeToString(type), location: null } : null;
-    const doc = this.docAt(s.location);
-    const extras = { name: s.name, ...(s.container === null ? { global: true } : {}), ...(doc ? { doc } : {}), ...(hit.unexpanded ? { unexpanded: true } : {}) };
+    if (!hit.symbol) return type ? { title: typeToString(type), titleTypes: [[0, typeToString(type).length]], kind: "expression", type: typeToString(type), location: null } : null;
+    return { ...this.describeSymbol(hit.symbol), ...(hit.unexpanded ? { unexpanded: true } : {}) };
+  }
+
+  /** What a hover says about a macro or a keyword, wherever it is named. */
+  describeMacro(m: MacroSymbol): HoverInfo {
+    const file = m.external ? undefined : this.unit.result.files.get(m.location.fileId);
+    const title = m.directive !== null
+      ? `#pragma ${m.directive} ${m.name}`
+      : file ? file.lineText(file.lineOf(m.location.start)).trim().replace(/\s*\\$/, "") : `#define ${m.name}${m.functionLike ? "(...)" : ""}`;
+    const doc = m.predefined ? null : this.docAt(m.location);
+    return { name: m.name, title, titleTypes: [], kind: "macro", type: null, location: m.predefined ? null : m.location, ...(m.predefined ? {} : { global: true }), ...(doc ? { doc } : {}) };
+  }
+
+  /** What a hover says about a declaration, wherever it is named. */
+  describeSymbol(s: BoundSymbol): HoverInfo {
+    const facts = this.factsOf(s);
     if (s.kind === "function") {
       const title = functionTitle(s);
       // Every overload of the name in the unit, this one marked (hover lists them on request).
       const overloads = this.overloadsOf(s.name).map((o) => ({ title: o.text, titleTypes: o.types }));
       return {
-        title: title.text, titleTypes: title.types, kind: "function", type: typeToString(s.type), location: this.nameLocation(s.declToken), ...extras,
+        title: title.text, titleTypes: title.types, type: typeToString(s.type), location: this.nameLocation(s.declToken), ...facts,
         ...(overloads.length > 1 ? { overloads, overloadIndex: Math.max(0, overloads.findIndex((o) => o.title === title.text)) } : {}),
       };
     }
     const title = symbolTitle(s.kind, s.name, s.kind === "struct" ? null : typeToString(s.type), null);
-    return { title: title.text, titleTypes: title.types, kind: s.kind, type: s.kind === "struct" ? null : typeToString(s.type), location: this.nameLocation(s.declToken), ...extras };
+    return { title: title.text, titleTypes: title.types, type: s.kind === "struct" ? null : typeToString(s.type), location: this.nameLocation(s.declToken), ...facts };
+  }
+
+  factsOf(s: BoundSymbol): NameFacts {
+    const doc = this.docAt(s.location);
+    return { kind: s.kind, name: s.name, ...(s.container === null ? { global: true } : {}), ...(doc ? { doc } : {}) };
   }
 
   /** The comment above a declaration in one of the unit's files (doc-comment.ts). */

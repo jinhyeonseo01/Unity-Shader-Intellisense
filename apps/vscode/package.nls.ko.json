@@ -68,6 +68,7 @@
   "unityShader.views.includes": "include 계층",
   "unityShader.openSymbols.title": "심볼 탐색기 열기",
   "unityShader.openSettings.title": "대시보드 설정",
+  "unityShader.findFile.title": "셰이더 파일 찾기",
   "unityShader.findSymbol.title": "심볼 찾기",
   "unityShader.findSymbolAgain.title": "이전 심볼 검색 다시 열기",
   "unityShader.newShader.title": "새 셰이더...",

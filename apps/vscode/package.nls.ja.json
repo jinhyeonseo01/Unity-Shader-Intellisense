@@ -68,6 +68,7 @@
   "unityShader.views.includes": "include",
   "unityShader.openSymbols.title": "シンボル エクスプローラーを開く",
   "unityShader.openSettings.title": "ダッシュボードの設定",
+  "unityShader.findFile.title": "シェーダーファイルを検索",
   "unityShader.findSymbol.title": "シンボルを検索",
   "unityShader.findSymbolAgain.title": "前回のシンボル検索をもう一度開く",
   "unityShader.newShader.title": "新しいシェーダー...",

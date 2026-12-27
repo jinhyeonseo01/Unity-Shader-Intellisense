@@ -578,6 +578,7 @@
   "Already included — first from {file}, line {line}": "取り込み済み — 最初は {file} の {line} 行目",
   "Symbols": "シンボル",
   "Show in the symbol explorer": "シンボル エクスプローラーに表示",
+  "Name or path of a shader file": "シェーダーファイルの名前またはパス",
   "Find Symbol": "シンボルを検索",
   "Name or English description": "名前または英語の説明",
   "Function": "関数",

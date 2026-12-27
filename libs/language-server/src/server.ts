@@ -729,8 +729,9 @@ connection.onCompletion(({ textDocument, position, context: request }, token) =>
     if (items.length) return { items, isIncomplete: false };
   }
   const context = await built.documentContext(textDocument.uri, current);
+  const completes = capabilities.textDocument?.completion;
   return context && current() ? projectCompletion(built, context, position, linePrefix, current, signal, request?.triggerCharacter,
-    capabilities.textDocument?.completion?.completionItem) : { items: [], isIncomplete: false };
+    { ...completes?.completionItem, itemDefaults: completes?.completionList?.itemDefaults }) : { items: [], isIncomplete: false };
 }));
 connection.onDocumentFormatting(({ textDocument, options }) => documentFormatting(documents.get(textDocument.uri), options));
 connection.onDocumentRangeFormatting(({ textDocument, options, range }) => documentFormatting(documents.get(textDocument.uri), options, range));

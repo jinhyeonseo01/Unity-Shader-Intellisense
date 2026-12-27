@@ -68,6 +68,7 @@
   "unityShader.views.includes": "Include",
   "unityShader.openSymbols.title": "開啟符號瀏覽器",
   "unityShader.openSettings.title": "儀表板設定",
+  "unityShader.findFile.title": "尋找著色器檔案",
   "unityShader.findSymbol.title": "尋找符號",
   "unityShader.findSymbolAgain.title": "重新開啟上次的符號尋找",
   "unityShader.newShader.title": "新增著色器...",

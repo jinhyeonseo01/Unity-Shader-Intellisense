@@ -578,6 +578,7 @@
   "Already included — first from {file}, line {line}": "Já incluído — primeiro a partir de {file}, linha {line}",
   "Symbols": "Símbolos",
   "Show in the symbol explorer": "Mostrar no explorador de símbolos",
+  "Name or path of a shader file": "Nome ou caminho de um arquivo de shader",
   "Find Symbol": "Localizar símbolo",
   "Name or English description": "Nome ou descrição em inglês",
   "Function": "Função",

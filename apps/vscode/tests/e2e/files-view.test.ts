@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import * as vscode from "vscode";
 import type { ProjectIndexSummary } from "@clerin/shader-language-server/protocol";
 import type { ShownNode } from "../../src/files-view";
-import { activateExtension, featuresHeader, projectFile, workspaceFolder, writeText } from "./extension";
+import type { FileFinder } from "../../src/find-file";
+import { activateExtension, colorsHeader, featuresHeader, projectFile, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
 import { childrenOf, openFiles, waitForSidebar, type Sidebar } from "./sidebar";
 
@@ -84,6 +85,32 @@ test("the tree selects the file being edited and leaves the focus in the editor"
   await selects("Features.hlsl");
   await explorer.update("autoReveal", undefined, vscode.ConfigurationTarget.Workspace);
   await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+});
+
+test("the search finds a file by its name and by the path of an include, and opens it", async () => {
+  await activateExtension();
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  // Away from the tree, which then does not follow the disk.
+  await vscode.commands.executeCommand("workbench.view.explorer");
+  const finder = (query?: string) => vscode.commands.executeCommand<ReturnType<FileFinder["shown"]>>("unityShader.fileFinder", query);
+  const added = projectFile("Assets", "Shaders", "JustAdded.hlsl");
+  await writeText(added, "");
+  try {
+    await vscode.commands.executeCommand("unityShader.findFile");
+    const listed = await waitFor(() => finder(), (now) => now?.rows.some(({ label }) => label === "JustAdded.hlsl") === true, "the new file is listed");
+    assert.deepEqual(listed!.rows.find(({ label }) => label === "Colors.hlsl"), { label: "Colors.hlsl", description: "Packages/com.example.shaders/ShaderLibrary/Colors.hlsl" });
+    await finder("justadd");
+    await waitFor(() => finder(), (now) => now?.active?.label === "JustAdded.hlsl", "a part of the name finds it");
+    await finder("com.example.shaders/ShaderLibrary/Colors.hlsl");
+    await waitFor(() => finder(), (now) => now?.active?.label === "Colors.hlsl", "a path finds it");
+    await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+    await waitFor(async () => vscode.window.activeTextEditor?.document.uri.fsPath, (opened) => opened === colorsHeader().fsPath, "the chosen file opens");
+    assert.equal(await finder(), null);
+  } finally {
+    await vscode.workspace.fs.delete(added);
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await openFiles();
+  }
 });
 
 test("the menu of the tree copies paths, compares files, and finds a node in the Explorer and in the search", async () => {

@@ -3,7 +3,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { MarkupContent } from "vscode-languageserver/node";
-import { completionUri, projectCompletion, resolveCompletion } from "../src/features/completion";
+import { completionUri, projectCompletion, resolveCompletion, signatureHelp } from "../src/features/completion";
 import { hover } from "../src/features/hover";
 import { inlayHints } from "../src/features/inlay-hints";
 import { ProjectAnalyses } from "../src/project/project-analyses";
@@ -93,6 +93,52 @@ test("completion offers a name that is off with its condition, and its keywords 
   assert.equal(completionUri(items.find(({ label }) => label === "AdditionalLightShadow")!), null);
   const { documentation } = await resolveCompletion(context, item, () => true);
   assert.match((documentation as MarkupContent).value, /`\+_ADDITIONAL_LIGHTS`[^]*Lighting\.hlsl:2/);
+});
+
+test("a name of the completion list says what its hover says, once it is looked at", async (t) => {
+  const { analyses, uri, context, position } = await opened(t);
+  const at = position("AdditionalLightA;", 0);
+  const { items, itemDefaults } = await projectCompletion(analyses, context, at, "                return ", () => true, new AbortController().signal, undefined,
+    { labelDetailsSupport: true, itemDefaults: ["data"] });
+  assert.deepEqual(itemDefaults?.data, { uri, position: at });
+  const looked = async (name: string) => {
+    const item = items.find(({ label }) => label === name)!;
+    const resolved = await resolveCompletion(context, { ...item, data: itemDefaults!.data }, () => true);
+    return { listed: item.detail, title: resolved.detail, text: (resolved.documentation as MarkupContent | undefined)?.value };
+  };
+  for (const name of ["AdditionalLightShadow", "AdditionalLightRealtimeShadow", "ASU2"]) {
+    const { listed, title, text } = await looked(name);
+    assert.equal(listed, title);
+    assert.equal(["```hlsl", title, "```", "", text].join("\n"), ((await hover(context, position(`${name}(1`)))!.contents as MarkupContent).value);
+  }
+  // Before a call, an intrinsic has no argument types.
+  const intrinsic = await looked("atan2");
+  assert.match(intrinsic.title!, /^\w+ atan2\(/);
+  assert.match(intrinsic.text!, /The angle of the point/);
+  assert.match((await looked("LONG")).title!, /^#define LONG\(x\) x = 1;/);
+  assert.match((await looked("v")).text!, /^variable · .*Main\.shader:13/);
+  assert.equal((await looked("true")).text, undefined);
+});
+
+test("the parameters of a call come with what the hover says the function is", async (t) => {
+  const { context, position } = await opened(t);
+  const both = async (call: string) => {
+    const help = await signatureHelp(context, position(call, call.length));
+    const text = ((await hover(context, position(call)))!.contents as MarkupContent).value;
+    return { about: (help!.signatures[0].documentation as MarkupContent | undefined)?.value, hovered: text.slice(text.indexOf("\n```\n\n") + 6) };
+  };
+  for (const [call, next] of [["AdditionalLightShadow(", "function · "], ["AdditionalLightRealtimeShadow(", "function · "], ["atan2(", "[Microsoft HLSL]"]]) {
+    const { about, hovered } = await both(call);
+    assert.ok(about);
+    assert.ok(hovered.startsWith(`${about}\n\n${next}`), hovered);
+  }
+  setLanguage("ko");
+  t.after(() => setLanguage(undefined));
+  assert.match((await both("atan2(")).about!, /사분면/);
+  setLanguage(undefined);
+  // The user's own function has the name of a described one by chance.
+  assert.equal((await both("ASU2(1")).about, undefined);
+  assert.match((await both("LONG(")).about!, /Main\.shader:11/);
 });
 
 test("inlay hints follow their settings", async (t) => {

@@ -10,6 +10,7 @@
 // (package-units.ts), so a package file's answers under the default profile
 // match the index's.
 
+import type { BoundSymbol } from "../bind/binder";
 import { collectUnitDeclarations } from "../index/unit-index";
 import type { Location } from "../preprocess/preprocessor";
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
@@ -32,7 +33,7 @@ import { WorkspaceAnalyzer } from "../unit/workspace-analyzer";
 import { createIncludeResolver } from "../preprocess/include-resolver";
 import { unifiedRayTracingBackend, unifiedRayTracingEpilogueId } from "../unit/unified-ray-tracing";
 import { addUsage, workspaceCacheBudget, type CacheUsage } from "../unit/analysis-cache";
-import { completionsAt, type CompletionItem } from "./completion";
+import { completionsAt, describeCompletion, type CompletionItem } from "./completion";
 import { addUnitDiagnostics, rewriteFixes, type Diagnostic } from "./diagnostics";
 import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } from "./document-symbols";
 import type { ProjectHost } from "../project/project-host";
@@ -76,7 +77,7 @@ export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonl
  * `page`: the URL of what describes a builtin function. `activation`: what a
  * skipped line was compiled with to answer, as `+KEYWORD`, `NAME = value` or `!NAME`.
  */
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activation?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string; describedAs?: string };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activation?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**
@@ -375,20 +376,22 @@ export class LanguageService {
     const h = unit.hover(fileId, offset);
     const builtin = !h || h.kind === "expression" ? builtinHover(unit, fileId, offset) : null;
     if (builtin) return { ...builtin, ...activated };
-    const shader = h?.kind === "variable" ? unitShader(unit) : null;
-    const symbol = shader && unit.boundNameAt(fileId, offset)?.symbol;
-    const entry = shader && symbol && uniformNamed(unit, symbol.name) === symbol
-      ? parseShaderLab(shader).properties.find(({ name }) => name === symbol.name) : undefined;
     const expansion = h?.kind === "macro" ? macroExpansion(unit, fileId, offset) : null;
-    if (h) return { ...h, location: h.location ? this.position(unit, h.location) : null,
-      ...(expansion ? { expansion } : {}),
-      ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}),
-      ...activated };
+    if (h) return { ...this.described(unit, h, unit.boundNameAt(fileId, offset)?.symbol), ...(expansion ? { expansion } : {}), ...activated };
     const word = hlslWordHover(file, offset);
     if (word) return word;
     const definitions = await this.skippedDefinitions(unit, fileId, offset, current);
     if (definitions.length) return { title: definitionExcerpt(definitions), titleTypes: [], kind: "macro", type: null, location: this.definedAt(definitions[0]) };
     return condition ? { title: condition, titleTypes: [], kind: "condition", location: null, type: null } : null;
+  }
+
+  /** What the unit says about a name, with where that is and the ShaderLab property that gives a variable its value. */
+  private described(unit: UnitServices, info: HoverInfo, symbol: BoundSymbol | undefined): HoverAnswer {
+    const shader = info.kind === "variable" ? unitShader(unit) : null;
+    const entry = shader && symbol && uniformNamed(unit, symbol.name) === symbol
+      ? parseShaderLab(shader).properties.find(({ name }) => name === symbol.name) : undefined;
+    return { ...info, location: info.location ? this.position(unit, info.location) : null,
+      ...(shader && entry ? { linked: propertyTitle(shader, entry) } : {}) };
   }
 
   async signatureHelp(fileId: string, at: Position, profile: QueryProfile, current = () => true): Promise<SignatureHelp | null> {
@@ -437,6 +440,13 @@ export class LanguageService {
     if (!unit || !compiled) return [];
     return semanticCompletions(unit, file, at.line, at.col) ?? (contextualOnly ? []
       : [...completionsAt(unit, fileId, at.line, at.col), ...hlslSnippets(unit, file, at.line, at.col)]);
+  }
+
+  /** What a hover would say about a `described` item of the completion at the position; null when it is not offered there any more. */
+  async describeCompletion(fileId: string, at: Position, label: string, profile: QueryProfile, current = () => true): Promise<HoverAnswer | null> {
+    const { unit, compiled } = await this.cursorUnit(fileId, at.line, profile, current);
+    const found = unit && compiled && current() ? describeCompletion(unit, fileId, at.line, at.col, label) : null;
+    return found && this.described(unit!, found.info, found.symbol);
   }
 
   /** Names for a completion at the position that its unit reads but skips, none of those in `visible`. */

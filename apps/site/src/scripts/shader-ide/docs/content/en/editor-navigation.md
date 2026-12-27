@@ -21,7 +21,7 @@ A name inside a `#define` body is resolved where the macro is expanded. If the c
 
 ## Parameter hints
 
-While you type a call in Workspaces, a box above the cursor shows the parameters, the one you are typing highlighted, with the comment above the declaration. It covers your functions, function-like macros (`SAMPLE_TEXTURE2D`: every definition in the included files, starting at the one in effect) and HLSL intrinsics and texture methods (`lerp`, `tex.Sample`). With several overloads, `↑` / `↓` go through them; the box starts at the one that fits the arguments typed so far. It opens on `(` and `,`, and `Ctrl(Cmd)+Shift+Space` opens it again. (`Alt+↑` / `Alt+↓` move the line, as in the rest of the editor.)
+While you type a call in Workspaces, a box above the cursor shows the parameters, the one you are typing highlighted, with the same description as the hover and the comment above the declaration. It covers your functions, function-like macros (`SAMPLE_TEXTURE2D`: every definition in the included files, starting at the one in effect) and HLSL intrinsics and texture methods (`lerp`, `tex.Sample`). With several overloads, `↑` / `↓` go through them; the box starts at the one that fits the arguments typed so far. It opens on `(` and `,`, and `Ctrl(Cmd)+Shift+Space` opens it again. (`Alt+↑` / `Alt+↓` move the line, as in the rest of the editor.)
 
 ## Go to definition
 

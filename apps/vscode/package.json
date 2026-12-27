@@ -2,7 +2,7 @@
   "name": "shader-intellisense-for-unity",
   "displayName": "Shader IntelliSense for Unity",
   "description": "The complete shader toolkit for Unity: ShaderLab, HLSL and Cg IntelliSense that follows your passes, keywords, materials and variants, with macro expansion, include graph and quick fixes.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publisher": "clerin",
   "private": true,
   "license": "Apache-2.0",
@@ -364,10 +364,16 @@
         "icon": "$(settings-gear)"
       },
       {
+        "command": "unityShader.findFile",
+        "title": "%unityShader.findFile.title%",
+        "category": "%unityShader.category%",
+        "icon": "$(search)"
+      },
+      {
         "command": "unityShader.findSymbol",
         "title": "%unityShader.findSymbol.title%",
         "category": "%unityShader.category%",
-        "icon": "$(search)"
+        "icon": "$(symbol-misc)"
       },
       {
         "command": "unityShader.findSymbolAgain",
@@ -834,6 +840,16 @@
         }
       ],
       "view/title": [
+        {
+          "command": "unityShader.findSymbol",
+          "when": "view == unityShader.files",
+          "group": "navigation@1"
+        },
+        {
+          "command": "unityShader.findFile",
+          "when": "view == unityShader.files",
+          "group": "navigation@2"
+        },
         {
           "command": "unityShader.openGraph",
           "when": "view == unityShader.includes",
