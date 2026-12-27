@@ -12,8 +12,8 @@ import {
   type SignatureHelp,
 } from "vscode-languageserver/node";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
-import { described } from "./hover";
-import { commentMarkdown, declaredAt } from "./markdown";
+import { aboutName, described } from "./hover";
+import { declaredAt } from "./markdown";
 import { enginePosition, fileUri } from "./positions";
 
 const KINDS: Record<string, CompletionItemKind> = {
@@ -152,7 +152,7 @@ export async function signatureHelp(context: DocumentContext, position: Position
     activeParameter: help.activeParameter,
     signatures: help.signatures.map((signature) => {
       const notes = [
-        ...(signature.doc ? [commentMarkdown(signature.doc)] : []),
+        ...aboutName(signature, signature.fileId),
         ...(signature.source ? [declaredAt(context, signature.source.fileId, signature.source.line)] : []),
       ];
       return {

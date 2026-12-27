@@ -12,6 +12,12 @@ export function builtinDescription(name: string): { name: string; text: string }
   return described === undefined ? null : { name: described, text: DESCRIPTIONS[described] };
 }
 
+/** What a hover and a signature say of a function of the language. */
+export function builtinFacts(name: string): { kind: string; doc?: string; describedAs?: string } {
+  const described = builtinDescription(name);
+  return { kind: "function", ...(described ? { doc: described.text, describedAs: described.name } : {}) };
+}
+
 /** The names described under keys that start with the prefix, without it. */
 export const describedNames = (prefix: string): string[] => Object.keys(DESCRIPTIONS).filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
 

@@ -6,6 +6,7 @@
 - **Find Symbol** has a button there too.
 - The box beside the completion list says what the hover says of the selected name: its description, the comment above it, where it is declared and its other overloads. A function's signature there has its name.
 - The completion list shows a function of URP by its current definition, not by a prototype or an old overload in a `*.deprecated.hlsl`.
+- The parameters shown while a call is typed come with the description of the function, HLSL intrinsics included.
 
 ## 1.2.0
 

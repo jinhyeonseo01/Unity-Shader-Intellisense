@@ -162,6 +162,7 @@ test("signature help: intrinsics, the overload picked by the shape of the typed 
   const lerp = await helpAt("void F() { float3 a; float3 b; lerp(a, b, |) }");
   assert.deepEqual(shown(lerp!), { label: "T lerp(T x, T y, T s)", params: ["T x", "T y", "T s"] });
   assert.deepEqual(lerp!.signatures[0].builtin, { object: null });
+  assert.equal(lerp!.signatures[0].describedAs, "lerp");
   assert.equal(lerp!.activeParameter, 2);
   const byShape = async (decl: string) => {
     const help = await helpAt(`void F() { ${decl} mul(x, |) }`);
@@ -261,6 +262,7 @@ test("signature help: the comment above a declaration is its documentation", asy
     "void F() { float3 c; Brighten(c, |); }",
   ].join("\n"));
   assert.equal(outer!.signatures[0].doc, "Brightens a color.\nk: how much");
+  assert.equal(outer!.signatures[0].fileId, FILE);
   // URP: SampleSHVertex has a comment right above it.
   const urp = await helpAt([
     '#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"',

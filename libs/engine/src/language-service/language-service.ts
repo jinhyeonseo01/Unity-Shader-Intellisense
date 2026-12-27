@@ -77,7 +77,7 @@ export type KeywordsOf = (shader: string) => readonly string[] | Promise<readonl
  * `page`: the URL of what describes a builtin function. `activation`: what a
  * skipped line was compiled with to answer, as `+KEYWORD`, `NAME = value` or `!NAME`.
  */
-export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activation?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string; describedAs?: string };
+export type HoverAnswer = Omit<HoverInfo, "location"> & { location: FileLocation | null; activation?: string[]; manualPage?: string; linked?: string; expansion?: string; page?: string };
 export type ReferencesAnswer = { locations: FileLocation[]; unitFiles: string[] };
 export type FileViewAnswer = FileView & { diagnostics?: Diagnostic[] };
 /**

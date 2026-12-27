@@ -397,7 +397,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 | `textDocument/prepareRename`, `textDocument/rename` | 지역 이름은 현장 분석과 소스 글자로 확인하고(아래) 최상위 HLSL 이름은 최신 프로젝트 색인으로 파일과 키워드 조합을 확인한다. 가상 편집으로 기존 바인딩을 대조하고, 범위가 불완전하거나 읽기 전용 파일·이름 충돌·입력 변경이 있으면 편집하지 않고 이유를 오류로 알린다. 확인할 조합은 아래. 열린 파일은 문서 버전을 붙이고 닫힌 파일은 반환 직전 원문을 확인한다. 머티리얼 속성은 아래 |
 | `callHierarchy/*` | 같은 분석 단위의 바인더가 해석한 호출에서 들어오는 방향과 나가는 방향을 계산한다. 두 방향을 탐색할 때 최초 요청의 문서·Pass를 유지한다. |
 | ShaderLab 호버와 진단 | 명령, 태그와 값, 상태 값(`Cull Back`, `Blend SrcAlpha …`), 속성 드로어의 설명과 Unity 매뉴얼 링크, 알 수 없는 명령·열거 값·기본값 모양. 컴파일할 Pass가 없는 문서에도 적용한다. |
-| `textDocument/signatureHelp` | 둘러싼 호출의 오버로드, 고른 오버로드와 지금 인자. 오버로드마다 선언 위 주석과 위치. 트리거 문자는 `(`, `,` |
+| `textDocument/signatureHelp` | 둘러싼 호출의 오버로드, 고른 오버로드와 지금 인자. 오버로드마다 호버와 같은 설명과 선언 위 주석이 붙고, 매크로에는 위치도 붙는다. 이름의 설명은 호버·완성·시그니처가 모두 `features/hover.ts`의 `aboutName`에서 얻고, 엔진은 설명을 찾을 사실(`NameFacts`와 선언한 파일)만 준다. 트리거 문자는 `(`, `,` |
 | `textDocument/documentSymbol` | `.shader`의 SubShader·Pass와 파일이 분석되는 모든 단위의 최상위 선언·매크로. 선언은 그 자리를 품은 SubShader나 Pass 아래에 놓여 빵부스러기가 `SubShader 0 › ForwardLit › frag`가 된다. SubShader·Pass의 범위는 블록 전체(엔진 아웃라인 행의 `end`), 선언의 범위는 이름이다 |
 | `textDocument/semanticTokens/full` | 엔진 파일 뷰의 토큰([HIGHLIGHTING.md](HIGHLIGHTING.md)). 범례는 엔진 `SEMANTIC_LEGEND` 그대로다. 확장이 수정자 `inactive`·`disabled`를 등록하지 않아서 테마는 이 둘을 모른다 |
 

@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { HoverAnswer } from "@clerin/shader-engine/language-service/language-service";
+import type { NameFacts } from "@clerin/shader-engine/services/described-symbols";
 import { reviewedDescription, translatedBuiltin } from "../indexing/symbol-description";
 import type { DocumentContext } from "../project/project-analyses";
 import { aboutMarkdown, codeBlock, declaredAt, shaderLabBlock, symbolDetails } from "./markdown";
@@ -32,12 +33,17 @@ export async function hover(context: DocumentContext, position: Position, { skip
   return { contents: { kind: MarkupKind.Markdown, value: parts.join("\n\n") } };
 }
 
+/** What a name is, wherever it is shown: its description and the comment above its declaration. `fileId`: where it is declared, since a name of the project can be one that Unity has too. */
+export function aboutName({ kind, name, doc, describedAs, global }: NameFacts, fileId: string | null): string[] {
+  if (describedAs) return aboutMarkdown(translatedBuiltin(describedAs) ?? doc, null);
+  return aboutMarkdown(name && reviewedDescription(kind, name, fileId, global === true)?.text, doc);
+}
+
 /** What follows the title of a name, in a hover and beside a completion list: what it is, where it is and its other overloads. */
 export function described(context: DocumentContext, answer: HoverAnswer, symbolLink?: string): string[] {
   const parts: string[] = [];
   if (answer.linked) parts.push(answer.kind === "property" ? codeBlock([answer.linked]) : shaderLabBlock(answer.linked));
-  if (answer.describedAs) parts.push(...aboutMarkdown(translatedBuiltin(answer.describedAs) ?? answer.doc, null));
-  else parts.push(...aboutMarkdown(answer.name && reviewedDescription(answer.kind, answer.name, answer.location?.fileId ?? null, answer.global === true)?.text, answer.doc));
+  parts.push(...aboutName(answer, answer.location?.fileId ?? null));
   if (answer.page) parts.push(`[Microsoft HLSL](<${answer.page}>)`);
   if (answer.manualPage) {
     const { editorPath, editorVersion } = context.project;
