@@ -13,7 +13,7 @@ import {
 import { askAgain } from "./ask-again";
 import { pickCondition, type ConditionTarget } from "./conditions";
 import { canBeOff, changeable, valueChange, type KeywordTarget } from "./keyword-target";
-import { fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
+import { assetName, fileName, keywordSource, keywordText, keywordValueText, projectName } from "./labels";
 import { materialKey, materialSections } from "./material-choices";
 import { exportPresets, importPresets, pickShader } from "./preset-files";
 import { environmentChange, previewedShader, type Preview, type SavedPreset } from "./preview";
@@ -180,18 +180,17 @@ export class PreviewCommands implements Disposable {
       this.client.sendRequest<EnvironmentForm | null>(ENVIRONMENT_REQUEST, { projectRoot } satisfies EnvironmentParams),
       this.client.sendRequest<string[]>(VOLUME_PROFILES_REQUEST, { projectRoot } satisfies VolumeProfilesParams),
     ]);
-    if (!form?.volumeProfile || !profiles.length) {
+    const chosen = form?.volumeProfile;
+    if (!chosen || !profiles.length) {
       void window.showInformationMessage(l10n.t("The project has no Volume Profile to preview."));
       return;
     }
-    const { applied } = form.volumeProfile;
     const picked = await pick<string | null>([
       { label: l10n.t("None"), value: null, description: l10n.t("the project's") },
-      ...profiles.map((file) => ({ label: fileName(file).replace(/\.asset$/i, ""), value: file, description: file })),
-    ], l10n.t("The Volume Profile of the scene to preview in {0}", projectName(projectRoot)), (value) => value === applied);
+      ...profiles.map((file) => ({ label: assetName(file), value: file, description: file })),
+    ], l10n.t("The Volume Profile of the scene to preview in {0}", projectName(projectRoot)), (value) => value === chosen.applied);
     if (picked === undefined) return;
-    await this.preview.change(picked === null ? { kind: "revert", projectRoot, environment: ["volumeProfile"] }
-      : { kind: "environment", projectRoot, set: { volumeProfile: picked } });
+    await this.preview.change(environmentChange(projectRoot, chosen, picked));
   }
 
   /** Whose packages a folder outside a Unity project is analyzed with. A setting keeps it, so that others who open the folder get the same. */

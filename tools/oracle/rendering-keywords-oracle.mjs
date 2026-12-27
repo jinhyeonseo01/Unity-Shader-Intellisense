@@ -17,9 +17,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ENVIRONMENT_FIELDS, fieldValues, settingAt, withSetting } from "../../libs/engine/src/profile/environment-fields.ts";
+import { fieldValues, settingAt, withSetting } from "../../libs/engine/src/profile/environment-fields.ts";
 import { RENDERING_ENVIRONMENT_KEYWORDS } from "../../libs/engine/src/profile/environment-rules.ts";
 import { DEFAULT_SCENE_ASSUMPTIONS, PC_TEMPLATE_SETTINGS } from "../../libs/engine/src/profile/rendering-environment.ts";
+import { keywordFields, NEWEST_URP } from "../../libs/engine/src/profile/urp-versions.ts";
 import { seededRandom } from "../_lib/seeded-random.mjs";
 import { createTemporaryProject, packagedUrpVersion, unityExecutable } from "../_lib/unity-editor.mjs";
 
@@ -42,7 +43,7 @@ const RANDOM_CASES = 200;
 const EDITORS = 3;
 
 const base = { settings: PC_TEMPLATE_SETTINGS, scene: DEFAULT_SCENE_ASSUMPTIONS };
-const fields = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.") && !NOT_MEASURED.has(key));
+const fields = keywordFields(NEWEST_URP).filter(({ key }) => !NOT_MEASURED.has(key));
 
 /** The environments to render, as what they change of `base`. `gtao`: with the other kind of occlusion. */
 function makeCases() {

@@ -17,9 +17,9 @@ export type SavedPreset = { id: string; name: string; projectRoot: string; shade
 /** The shader whose material and keywords a change made here is for; null for a file that has neither. */
 export const previewedShader = (context: ShaderContext): string | null => (context.material ? context.shader : null);
 
-/** What gives an environment field the value. Its own value again is no preview. */
-export const environmentChange = (projectRoot: string, { key, base }: EnvironmentValue, value: SettingValue): PreviewChange =>
-  (value === base ? { kind: "revert", projectRoot, environment: [key] } : { kind: "environment", projectRoot, set: environmentSet(key, value) });
+/** What gives an environment field the value. Its own value again, or null, is no preview. */
+export const environmentChange = (projectRoot: string, { key, base }: EnvironmentValue, value: SettingValue | null): PreviewChange =>
+  (value === null || value === base ? { kind: "revert", projectRoot, environment: [key] } : { kind: "environment", projectRoot, set: environmentSet(key, value) });
 
 /** One value by its `EnvironmentItem.key`. */
 function environmentSet(key: string, value: SettingValue): EnvironmentChange {

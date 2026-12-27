@@ -175,19 +175,23 @@ export class ShaderProfiles {
     const player = engineSettings(platform.id, rendering.player);
     const engine = { ...player, ...change.engine };
     const quality = level ? change.quality! : editorLevel;
-    const baseValue = (key: string) => {
-      if (key === "platform") return rendering.platform.id;
-      if (key === "quality") return editorLevel;
-      if (key === "volumeProfile") return null;
-      return settingAt({ ...base.environment, engine: player }, key) ?? null;
+    // Of each value that is no setting: what it is without the preview, and whether the preview changes it. A level or a profile that is gone changes nothing.
+    const choices: Readonly<Record<string, { base: string | null; applies: boolean }>> = {
+      platform: { base: rendering.platform.id, applies: true },
+      quality: { base: editorLevel, applies: level !== null },
+      volumeProfile: { base: null, applies: underProfile !== null },
     };
+    const values = { ...base.environment, engine: player };
     const items = [...environmentItems(change)].flatMap(([key, applied]): EnvironmentItem[] => {
-      // Without URP there are no settings to change, and a level or a profile that is gone changes nothing.
-      const applies = key === "platform" || key.startsWith("engine.") || (key === "quality" ? level !== null : key === "volumeProfile" ? underProfile !== null : environment !== null);
-      return applies ? [{ key, base: baseValue(key), applied }] : [];
+      // Without URP there are no settings to change but the Player settings.
+      const { base: before, applies } = choices[key] ?? { base: settingAt(values, key) ?? null, applies: environment !== null || key.startsWith("engine.") };
+      return applies ? [{ key, base: before, applied }] : [];
     });
     const { pipelineAsset, renderer, globalSettings, volumeProfile, unknownValues } = base;
-    return { platform, quality, pipelineAsset, renderer, globalSettings, volumeProfile, unknownValues, environment, engine, items, tokens: environmentTokens(environment, platform.id, engine, this.urp) };
+    return {
+      platform, quality, pipelineAsset, renderer, globalSettings, volumeProfile, unknownValues, environment, engine, items,
+      tokens: environmentTokens(environment, platform.id, engine, this.urp),
+    };
   }
 
   /** The environment of a quality level; null when its files cannot be read. */

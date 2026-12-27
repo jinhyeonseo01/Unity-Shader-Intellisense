@@ -3,7 +3,7 @@
 // The scene assumptions are not Unity settings, so they have no label here;
 // whoever shows them names them.
 import { settingChangesDefines, type UnitySettings } from "../unit/unity-pass-unit";
-import type { RenderingEnvironment } from "./rendering-environment";
+import { isDeferred, type RenderingEnvironment } from "./rendering-environment";
 
 /** What the fields set: the rendering environment, and in `engine` the Player settings, which change defines and not keywords. */
 export type EnvironmentValues = RenderingEnvironment & { engine: Required<UnitySettings> };
@@ -11,7 +11,8 @@ export type EnvironmentValues = RenderingEnvironment & { engine: Required<UnityS
 export type SomeEnvironmentValues = { [Group in keyof EnvironmentValues]?: Partial<EnvironmentValues[Group]> };
 export type SettingValue = string | number | boolean;
 type KeyOf<Group extends keyof EnvironmentValues> = `${Group}.${keyof EnvironmentValues[Group] & string}`;
-type Seen = Pick<RenderingEnvironment, "settings"> & { platform: string };
+/** What decides which fields mean something. */
+export type SeenEnvironment = Pick<RenderingEnvironment, "settings"> & { platform: string };
 
 export type EnvironmentField = {
   /** The group in `EnvironmentValues` and the name in it. */
@@ -20,7 +21,7 @@ export type EnvironmentField = {
   /** Value and label of each choice; a field without them is a switch. */
   options?: ReadonlyArray<readonly [string | number, string]>;
   /** False while another setting or the platform makes this one mean nothing. */
-  visible?: (seen: Seen) => boolean;
+  visible?: (seen: SeenEnvironment) => boolean;
   /**
    * The name before the value in the line that sums up a section, empty for a
    * value that says enough; null: the name the field has where it is shown.
@@ -38,8 +39,6 @@ const setting = (name: keyof EnvironmentValues["settings"], label: string, more:
 const player = (name: keyof UnitySettings, label: string, options: EnvironmentField["options"], brief?: string): EnvironmentField =>
   ({ key: `engine.${name}`, label, options, brief, visible: ({ platform }) => settingChangesDefines(platform, name) });
 const assumed = (name: keyof EnvironmentValues["scene"], more: More = {}): EnvironmentField => ({ key: `scene.${name}`, label: null, ...more });
-const deferred = ({ settings }: Seen) => settings.renderingPath === "deferred" || settings.renderingPath === "deferred-plus";
-const hasDecal = ({ settings }: Seen) => settings.decal !== "none";
 
 export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
   { id: "platform", scope: "platform", title: null, fields: [setting("xrMobile", "XR: mobile (Quest, HoloLens)")] },
@@ -74,7 +73,7 @@ export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
     title: "Renderer",
     fields: [
       setting("renderingPath", "Rendering Path", { options: [["forward", "Forward"], ["forward-plus", "Forward+"], ["deferred", "Deferred"], ["deferred-plus", "Deferred+"]], brief: "" }),
-      setting("accurateGbufferNormals", "Accurate G-buffer normals", { visible: deferred }),
+      setting("accurateGbufferNormals", "Accurate G-buffer normals", { visible: ({ settings }) => isDeferred(settings.renderingPath) }),
     ],
   },
   {
@@ -88,7 +87,7 @@ export const ENVIRONMENT_SECTIONS: readonly EnvironmentSection[] = [
       setting("screenSpaceReflectionAfterOpaque", "Screen Space Reflection: After Opaque", { visible: ({ settings }) => settings.screenSpaceReflection }),
       setting("decal", "Decal: Technique", { options: [["none", "—"], ["automatic", "Automatic"], ["dbuffer", "DBuffer"], ["screen-space", "Screen Space"]], brief: "Decal" }),
       setting("decalSurfaceData", "Decal: Surface Data", { options: [["albedo", "Albedo"], ["albedo-normal", "Albedo Normal"], ["albedo-normal-maos", "Albedo Normal MAOS"]], visible: ({ settings }) => settings.decal === "dbuffer" }),
-      setting("decalLayers", "Decal: Use Rendering Layers", { visible: hasDecal }),
+      setting("decalLayers", "Decal: Use Rendering Layers", { visible: ({ settings }) => settings.decal !== "none" }),
       setting("volumetricFog", "Volumetric Fog", { brief: "Volumetric Fog" }),
     ],
   },
@@ -177,9 +176,6 @@ export function environmentFieldAccepts(key: string, value: unknown): boolean {
   const field = BY_KEY.get(key);
   return field !== undefined && (fieldValues(field) as unknown[]).includes(value);
 }
-
-/** The fields of a section that mean something under these values. */
-export const visibleFields = ({ fields }: EnvironmentSection, seen: Seen) => fields.filter(({ visible }) => !visible || visible(seen));
 
 /** A part of the line that sums up a section. `label`: null for the name the field has where it is shown; `value`: null for a switch. */
 export type EnvironmentBrief = { key: string; label: string | null; value: string | null };

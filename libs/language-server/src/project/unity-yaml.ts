@@ -72,6 +72,15 @@ function yamlValue(value: unknown): YamlValue {
 
 export const isMap = (value: YamlValue | undefined): value is YamlMap => typeof value === "object" && !Array.isArray(value);
 
+/** The GUID of the C# script an object is of. */
+export const scriptOf = ({ fields }: UnityObject) => (isMap(fields.m_Script) ? fields.m_Script.guid : undefined);
+
+/** The objects of a file that a list of references in it names. */
+export function listedObjects(objects: readonly UnityObject[], references: YamlValue | undefined): UnityObject[] {
+  const listed = new Set((Array.isArray(references) ? references : []).map((item) => (isMap(item) ? item.fileID : undefined)));
+  return objects.filter(({ fileId }) => listed.has(fileId));
+}
+
 export function unityGuid(value: unknown): string | null {
   return typeof value === "string" && /^[0-9a-f]{32}$/i.test(value) ? value.toLowerCase() : null;
 }

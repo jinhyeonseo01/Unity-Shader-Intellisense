@@ -10,7 +10,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { ENVIRONMENT_FIELDS, fieldValues, withSetting, type SettingValue } from "../src/profile/environment-fields";
+import { fieldValues, withSetting, type SettingValue } from "../src/profile/environment-fields";
 import { keywordReasons } from "../src/profile/environment-reasons";
 import {
   DEFAULT_SCENE_ASSUMPTIONS,
@@ -20,7 +20,7 @@ import {
   type RenderingEnvironmentSettings,
   type RenderingPassKind,
 } from "../src/profile/rendering-environment";
-import { acceptedIn, fieldIn, NEWEST_URP, resolveRenderingKeywords, URP_VERSIONS, type UrpVersion } from "../src/profile/urp-versions";
+import { acceptedIn, keywordFields, NEWEST_URP, resolveRenderingKeywords, URP_VERSIONS, type UrpVersion } from "../src/profile/urp-versions";
 import { passKindKeywordTokens } from "../src/unit/unity-pass-unit";
 
 // One platform of each kind the rules tell apart, first the one they mostly say nothing of.
@@ -36,7 +36,7 @@ type Change = { key: string; value: SettingValue };
 
 /** The keywords of an environment, then those that each setting, and two of them together where that is not both alone, add or take. */
 function results(urp: UrpVersion): Record<string, string> {
-  const changes = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")).flatMap((field) => fieldIn(urp, field) ?? []).flatMap((field) => fieldValues(field).map((value): Change => ({ key: field.key, value })));
+  const changes = keywordFields(urp).flatMap((field) => fieldValues(field).map((value): Change => ({ key: field.key, value })));
   const out: Record<string, string> = {};
   for (const [start, settings] of Object.entries(STARTS)) {
     for (const platform of PLATFORMS) {

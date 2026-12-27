@@ -153,6 +153,9 @@ export function environmentValueText(value: EnvironmentItem["applied"]): string 
   return value === true ? l10n.t("On") : value === false ? l10n.t("Off") : value === null ? l10n.t("None") : String(value);
 }
 
+/** An asset as Unity shows it, without the ending. */
+export const assetName = (file: string) => fileName(file).replace(/\.asset$/i, "");
+
 /** The places and assumptions Unity has no name for. */
 export function sceneLabel(key: string): string {
   switch (key) {

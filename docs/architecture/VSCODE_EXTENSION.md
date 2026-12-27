@@ -133,9 +133,9 @@ VS Code 확장 "Shader IntelliSense for Unity"가 지금 하는 일을 적은 �
   - 임시 프로젝트: 8개 패키지. embedded, local, local-tarball이 있고, embedded 패키지가 같은 이름의 레지스트리 패키지와 local 패키지를 대신하는 경우가 들어 있다.
   - 단위 시험은 Unity가 그때 쓴 lock을 그대로 쓴다.
 
-### 2.4 렌더링 환경 (`rendering-settings.ts`, `unity-yaml.ts`)
+### 2.4 렌더링 환경 (`rendering-settings.ts`, `settings-files.ts`, `unity-yaml.ts`)
 
-셰이더는 프로젝트가 정한 렌더링 환경의 키워드로 분석한다. 설정을 키워드로 바꾸는 규칙은 엔진 `profile/environment-rules.ts`(사이트와 같은 모델)이고, 어느 버전의 규칙을 쓸지는 프로젝트의 URP 버전으로 고른다(`profile/urp-versions.ts` `urpVersionOf`). 서버는 그 입력을 프로젝트 파일에서 읽는다. Unity를 실행하지 않는다.
+셰이더는 프로젝트가 정한 렌더링 환경의 키워드로 분석한다. 설정을 키워드로 바꾸는 규칙은 엔진 `profile/environment-rules.ts`(사이트와 같은 모델)이고, 어느 버전의 규칙을 쓸지는 프로젝트의 URP 버전으로 고른다(`profile/urp-versions.ts` `urpVersionOf`). 서버는 그 입력을 프로젝트 파일에서 읽는다. Unity를 실행하지 않는다. 파일과 GUID로 가리킨 에셋을 찾아 읽는 것은 `settings-files.ts`, 그 값의 뜻은 `rendering-settings.ts`가 안다.
 
 - 읽는 차례:
   1. `ProjectSettings/QualitySettings.asset`: 품질 레벨 이름과 에디터가 쓰는 레벨(`m_CurrentQuality`), 레벨마다 Shadowmask Mode와 Billboards Face Camera Position

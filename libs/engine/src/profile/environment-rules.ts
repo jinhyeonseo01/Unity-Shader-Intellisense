@@ -3,10 +3,9 @@
 // version has otherwise. The rules and their URP C# evidence (file:line of the
 // package version the comments name): docs/reviews/urp-settings-keywords-2026-12-01.md.
 import { resolveUnityPlatform, unityPlatformDefines } from "../unit/unity-pass-unit";
-import type { RenderingEnvironment, RenderingEnvironmentSettings, RenderingPassKind, RenderingPath } from "./rendering-environment";
+import { isDeferred, type RenderingEnvironment, type RenderingEnvironmentSettings, type RenderingPassKind, type RenderingPath } from "./rendering-environment";
 
 const isClustered = (path: RenderingPath) => path === "forward-plus" || path === "deferred-plus";
-const isDeferred = (path: RenderingPath) => path === "deferred" || path === "deferred-plus";
 const isGlPlatform = (platform: string) => /^(gles3|glcore)/.test(resolveUnityPlatform(platform));
 const isWebGl = (platform: string) => resolveUnityPlatform(platform) === "gles3-web";
 const isShaderApiMobile = (platform: string) => unityPlatformDefines(platform, "SHADER_API_MOBILE");

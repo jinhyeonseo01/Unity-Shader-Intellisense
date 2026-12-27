@@ -5,13 +5,15 @@ import {
   briefText, type EnvironmentForm, type EnvironmentFormField, type EnvironmentFormSection, type EnvironmentValue, type QualityLevel, type ShaderContext,
 } from "@clerin/shader-language-server/protocol";
 import { attribute, link, optionHtml, options, switchHtml } from "./controls";
-import { environmentValueText, fileName, platformSource, projectName, qualitySource, qualityText, sceneLabel } from "./labels";
+import { assetName, environmentValueText, platformSource, projectName, qualitySource, qualityText, sceneLabel } from "./labels";
 import { escapeHtml as h } from "./page";
 
 function changedText(fields: EnvironmentValue[]): string {
   const changed = fields.filter(({ previewed }) => previewed).length;
   return changed ? ` <span class="mine">${h(l10n.t("{0} changed", changed))}</span>` : "";
 }
+
+const revertLink = (key: string, name: string, live: boolean) => (live ? link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) }) : "");
 
 /** `title`: what the pointer shows over the name. */
 function settingRow({ key, label, options: values, base, applied, previewed, saved, unknown }: EnvironmentFormField, live: boolean, title = ""): string {
@@ -24,8 +26,7 @@ function settingRow({ key, label, options: values, base, applied, previewed, sav
     ...(unknown === "name" ? [l10n.t("The project's URP has no setting of a name that is known")] : []),
     ...(unknown === "value" ? [l10n.t("The project has a value that is not known, {0} is used", textOf(base))] : []),
   ].map((text) => `<span class="change">${h(text)}</span>`).join("");
-  const change = !previewed ? "" : `<span class="change"><span>${h(l10n.t("Originally {0}", textOf(base)))}</span>${
-    live ? link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) }) : ""}</span>`;
+  const change = !previewed ? "" : `<span class="change"><span>${h(l10n.t("Originally {0}", textOf(base)))}</span>${revertLink(key, name, live)}</span>`;
   return `<div class="row${previewed ? " changed" : ""}" data-setting="${h(name)}"><label for="${id}"${previewed ? ' class="mine"' : ""}${title && ` title="${h(title)}"`}>${h(name)}</label>${control}${about}${change}</div>`;
 }
 
@@ -45,9 +46,9 @@ function levelHtml({ name, summary }: QualityLevel, { applied, base }: Environme
 /** The Volume Profile that is taken as the scene's. A project can have many, so a list of its own asks for one. */
 function profileRow({ applied, previewed, key }: EnvironmentValue, live: boolean): string {
   const name = l10n.t("Volume Profile of the scene");
-  const shown = typeof applied === "string" ? fileName(applied).replace(/\.asset$/i, "") : l10n.t("None");
+  const shown = typeof applied === "string" ? assetName(applied) : l10n.t("None");
   const title = typeof applied === "string" ? applied : l10n.t("Choose a Volume Profile of the project");
-  const change = previewed && live ? `<span class="change">${link("revert", l10n.t("Revert"), { key, mine: true, title: l10n.t("Revert {0}", name) })}</span>` : "";
+  const change = previewed && live ? `<span class="change">${revertLink(key, name, live)}</span>` : "";
   return `<div class="row${previewed ? " changed" : ""}" data-setting="${h(name)}"><span${previewed ? ' class="mine"' : ""}>${h(name)}</span>${
     live ? link("pickVolumeProfile", shown, { title }) : `<span>${h(shown)}</span>`}${change}</div>`;
 }
@@ -59,7 +60,7 @@ const valuesOf = ({ fields, profile }: Place): EnvironmentValue[] => [...(profil
 function placeHtml(place: Place, live: boolean): string {
   const { id, title, fields, brief, file, profile } = place;
   return `<details class="place" data-key="section:${id}"><summary>${h(title ?? sceneLabel(id))}${
-    file ? link("environmentFile", fileName(file.id).replace(/\.asset$/, ""), { key: id, title: l10n.t("Open {0}", file.id) }) : ""}${changedText(valuesOf(place))}<small class="brief">${
+    file ? link("environmentFile", assetName(file.id), { key: id, title: l10n.t("Open {0}", file.id) }) : ""}${changedText(valuesOf(place))}<small class="brief">${
     h(briefText(brief, { nameOf: sceneLabel }) || l10n.t("None"))}</small></summary>${profile ? profileRow(profile, live) : ""}${fields.map((field) => settingRow(field, live)).join("")}</details>`;
 }
 

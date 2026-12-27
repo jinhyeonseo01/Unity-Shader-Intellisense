@@ -2,7 +2,9 @@
 // which one a project gets. This is the only place that compares versions: a
 // rule never asks for one, so that conditions of versions do not pile up in
 // the rules, and a version that is no longer supported goes with its entry.
-import { ENVIRONMENT_FIELDS, fieldValues, settingAt, type EnvironmentField, type SettingValue, type SomeEnvironmentValues } from "./environment-fields";
+import {
+  ENVIRONMENT_FIELDS, fieldValues, settingAt, type EnvironmentField, type EnvironmentSection, type SeenEnvironment, type SettingValue, type SomeEnvironmentValues,
+} from "./environment-fields";
 import { decals, lighting, others, rendererFeatures, renderingPath, ruleFrame, shadows, type KeywordRule } from "./environment-rules";
 import type { RenderingEnvironment, RenderingPassKind } from "./rendering-environment";
 
@@ -61,6 +63,16 @@ export function fieldIn({ absent, absentOptions }: UrpVersion, field: Environmen
   return without ? { ...field, options: field.options?.filter(([value]) => !without.includes(value)) } : field;
 }
 
+/** The settings of that version that can change keywords; the Player settings change defines only. */
+export const keywordFields = (urp: UrpVersion): EnvironmentField[] =>
+  ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")).flatMap((field) => fieldIn(urp, field) ?? []);
+
+/** The fields of a section that the version has and that mean something under these values. */
+export function visibleFields(urp: UrpVersion, { fields }: EnvironmentSection, { settings, platform }: SeenEnvironment): EnvironmentField[] {
+  const seen = { settings: { ...settings, ...urp.absent.settings }, platform };
+  return fields.filter(({ visible }) => !visible || visible(seen)).flatMap((field) => fieldIn(urp, field) ?? []);
+}
+
 /** Whether that version has a setting with that key, which can have the value. */
 export function acceptedIn(urp: UrpVersion, key: string, value: unknown): boolean {
   const known = ENVIRONMENT_FIELDS.find((field) => field.key === key);
@@ -69,7 +81,7 @@ export function acceptedIn(urp: UrpVersion, key: string, value: unknown): boolea
 }
 
 /** The environment without what that version does not have. */
-export function environmentIn({ absent }: UrpVersion, { settings, scene }: RenderingEnvironment): RenderingEnvironment {
+function environmentIn({ absent }: UrpVersion, { settings, scene }: RenderingEnvironment): RenderingEnvironment {
   return { settings: { ...settings, ...absent.settings }, scene: { ...scene, ...absent.scene } };
 }
 

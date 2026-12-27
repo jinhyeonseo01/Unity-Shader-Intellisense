@@ -5,6 +5,7 @@
 // stay outside: they are chosen per keyword as before.
 
 export type RenderingPath = "forward" | "forward-plus" | "deferred" | "deferred-plus";
+export const isDeferred = (path: RenderingPath) => path === "deferred" || path === "deferred-plus";
 export type AdditionalLightsMode = "disabled" | "per-vertex" | "per-pixel";
 export type ShEvaluationMode = "auto" | "per-vertex" | "mixed" | "per-pixel";
 export type DecalTechnique = "none" | "automatic" | "dbuffer" | "screen-space";

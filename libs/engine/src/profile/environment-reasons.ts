@@ -1,9 +1,9 @@
 // Why the rendering environment has a keyword on or off: each setting is tried
 // with its other values, and those that change the keyword are the reason.
 import { DEFAULT_UNITY_PLATFORM } from "../unit/unity-pass-unit";
-import { ENVIRONMENT_FIELDS, fieldValues, optionLabel, settingAt, withSetting } from "./environment-fields";
+import { fieldValues, optionLabel, settingAt, withSetting } from "./environment-fields";
 import type { RenderingEnvironment, RenderingPassKind } from "./rendering-environment";
-import { fieldIn, resolveRenderingKeywords, type UrpVersion } from "./urp-versions";
+import { keywordFields, resolveRenderingKeywords, type UrpVersion } from "./urp-versions";
 
 /**
  * A setting that decides a keyword, by its `key` in the environment, or the
@@ -15,9 +15,6 @@ import { fieldIn, resolveRenderingKeywords, type UrpVersion } from "./urp-versio
  */
 export type KeywordReason = { key: string; label: string | null; values: (string | boolean)[]; main: boolean };
 
-// The Player settings switch defines, not keywords.
-const FIELDS = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine."));
-
 /**
  * Of a keyword group in that kind of pass: what has `value` on, or for null
  * what alone would turn one of the options on. Empty when no single setting
@@ -26,7 +23,7 @@ const FIELDS = ENVIRONMENT_FIELDS.filter(({ key }) => !key.startsWith("engine.")
 export function keywordReasons(environment: RenderingEnvironment, platform: string, pass: RenderingPassKind, urp: UrpVersion) {
   const now = resolveRenderingKeywords(environment, platform, pass, urp);
   const onDefault = resolveRenderingKeywords(environment, DEFAULT_UNITY_PLATFORM, pass, urp);
-  const tried = FIELDS.flatMap((field) => fieldIn(urp, field) ?? []).map((field) => ({
+  const tried = keywordFields(urp).map((field) => ({
     field,
     others: fieldValues(field).filter((value) => value !== settingAt(environment, field.key))
       .map((value) => ({ value, keywords: resolveRenderingKeywords(withSetting(environment, field.key, value), platform, pass, urp) })),

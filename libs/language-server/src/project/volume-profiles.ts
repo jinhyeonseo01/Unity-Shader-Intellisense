@@ -7,7 +7,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { DEFAULT_SCENE_ASSUMPTIONS, type SceneAssumptions } from "@clerin/shader-engine/profile/rendering-environment";
-import { isMap, type UnityObject, type YamlValue } from "./unity-yaml";
+import { isMap, listedObjects, scriptOf, type UnityObject, type YamlValue } from "./unity-yaml";
 
 // The GUIDs of the scripts (their .cs.meta files), which stay from version to version.
 const PROFILE = "d7fd9488000d3734a9e00ee676215985"; // com.unity.render-pipelines.core/Runtime/Volume/VolumeProfile.cs
@@ -15,18 +15,15 @@ const OCCLUSION = "5182da28fcdc1ac41a47126f0d404cf8"; // com.unity.render-pipeli
 const REFLECTION = "2274cd80d4e22254d98d0282578183e0"; // .../ScreenSpaceReflectionRendererFeature/ScreenSpaceReflectionVolumeSettings.cs
 const FOG = "d36880d8ecb6d4cf1bcf8af388612970"; // .../Runtime/RendererFeatures/Fog/FogVolumeComponent.cs
 
-const scriptOf = ({ fields }: UnityObject) => (isMap(fields.m_Script) ? fields.m_Script.guid : undefined);
-
 /** `unknown`: the values, by key, that have a meaning that is not known, and the ones before them instead. */
 export type VolumeValues = { scene: Pick<SceneAssumptions, "ssao" | "screenSpaceReflection" | "fogVolume">; unknown: string[] };
 
 /** What these profiles, the later over the earlier, come to. */
 export function volumeValues(profiles: readonly UnityObject[][]): VolumeValues {
+  const components = profiles.map((objects) => listedObjects(objects, objects.find((object) => scriptOf(object) === PROFILE)?.fields.components));
   // A parameter that a profile overrides, from the last one that does.
-  const parameter = (script: string, name: string): YamlValue | undefined => profiles.reduce<YamlValue | undefined>((before, objects) => {
-    const listed = objects.find((object) => scriptOf(object) === PROFILE)?.fields.components;
-    const component = objects.find((object) => scriptOf(object) === script && Array.isArray(listed)
-      && listed.some((item) => isMap(item) && item.fileID === object.fileId))?.fields;
+  const parameter = (script: string, name: string) => components.reduce<YamlValue | undefined>((before, listed) => {
+    const component = listed.find((object) => scriptOf(object) === script)?.fields;
     const own = component?.active === "0" ? undefined : component?.[name];
     return isMap(own) && own.m_OverrideState === "1" ? own.m_Value : before;
   }, undefined);

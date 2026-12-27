@@ -11,14 +11,13 @@ import {
   isOff,
   optionLabel,
   settingAt,
-  visibleFields,
   withSetting,
   type EnvironmentField,
   type EnvironmentScope,
   type SettingValue,
 } from "@clerin/shader-engine/profile/environment-fields";
 import { briefText } from "@clerin/shader-engine/profile/environment-text";
-import { fieldIn, NEWEST_URP } from "@clerin/shader-engine/profile/urp-versions";
+import { NEWEST_URP, visibleFields } from "@clerin/shader-engine/profile/urp-versions";
 import { UNITY_PLATFORM_IDS, unityPlatformSource } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
 import { createHighlightSettingsSwitch } from "./highlight-preprocess-ui-macros";
@@ -112,7 +111,7 @@ function renderPlaces(state: RuntimeState, text: TextFn, callbacks: HighlightPre
   for (const scope of SCOPES) {
     const { groupEl, bodyEl } = createGroup(`scope:${scope}`, text(state, `layout.highlightSettings.environment.scope.${scope}`), { open: true, sought: find !== "" });
     for (const section of ENVIRONMENT_SECTIONS.filter((candidate) => candidate.scope === scope)) {
-      const visible = visibleFields(section, env).flatMap((field) => fieldIn(NEWEST_URP, field) ?? []);
+      const visible = visibleFields(NEWEST_URP, section, env);
       const found = visible.filter(({ key, label }) => (label ?? nameOf(key)).toLowerCase().includes(find));
       if (found.length === 0) continue;
       const place = createGroup(section.id, section.title ?? nameOf(`section.${section.id}`), {
