@@ -119,6 +119,29 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 以上功能都不需要运行 Unity。一个可选的、仅用于编辑器的包会补充只有运行中的编辑器才知道的内容：选中的材质、尚未保存的设置，以及 Unity 着色器编译器的错误。安装方法见[快速开始](#快速开始)。
 
+## 与其他工具对比
+
+| | 本扩展 | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Shader languages support](https://marketplace.visualstudio.com/items?itemName=slevesque.shader) | [shader-validator](https://marketplace.visualstudio.com/items?itemName=antaalt.shader-validator) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Unity `.shader` 文件（ShaderLab） | ✅ | ✅ | — | — | ✅ |
+| 补全与悬停 | ✅ | ✅ (完整补全需付费) | ✅ | ✅ | ✅ |
+| 转到定义 | ✅ | 付费 | ✅ | ✅ | ✅ |
+| 查找引用 | ✅ | 付费 | ✅ | — | ✅ |
+| 重命名 | ✅ | 付费 | — | — | ✅ |
+| 错误与警告 | ✅ | 付费 | — | ✅ (DXC) | ✅ |
+| 格式化 | ✅ | 付费 | ✅ (实验性) | ✅ (clang-format) | ✅ |
+| 未激活的 `#if` 分支变灰 | ✅ | 付费 | — | ✅ | ✅ |
+| 开关关键字 | ✅ | 付费 (用注释指定) | — | ✅ (自行定义的变体) | ✅ |
+| **从项目的 URP 设置和材质读取关键字** | ✅ | — | — | — | — |
+| **整个 Pass 的预处理结果** | ✅ | — | — | — | — |
+| **找出只在其他关键字组合中出现的错误** | ✅ | — | — | — | — |
+| **项目的 include 图** | ✅ | — | — | 单个文件的树 | — |
+| C# 字符串中的着色器、属性和关键字名称 | ✅ | — | — | — | 部分 |
+| 着色器单步调试 | — | — | — | — | ✅ (Windows) |
+| 价格 | 免费、开源 | 免费，更多功能需付费 | 免费、开源 | 免费、开源 | 付费，非商业用途免费 |
+
+根据各工具截至 2026 年 12 月 29 日的官方文档整理。**付费**表示仅付费版提供，`—` 表示其文档未提及。如有错误或变化，请[提交 issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues)。
+
 ## 如果你用过 ShaderlabVSCode 或 Rider
 
 | 你熟悉的功能 | 在这里 |
