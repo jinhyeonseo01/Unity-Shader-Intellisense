@@ -110,29 +110,6 @@ The state of your project, Unity's main shaders by topic, the graph, the symbols
 
 Everything above works without Unity running. An optional, editor-only package adds what only the running editor knows: the material you selected, settings you have not saved, and the errors of Unity's own shader compiler. [Quick Start](#quick-start) says how to install it.
 
-## How It Compares
-
-| | This extension | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Shader languages support](https://marketplace.visualstudio.com/items?itemName=slevesque.shader) | [shader-validator](https://marketplace.visualstudio.com/items?itemName=antaalt.shader-validator) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
-|---|:---:|:---:|:---:|:---:|:---:|
-| Unity `.shader` files (ShaderLab) | ✅ | ✅ | — | — | ✅ |
-| Completion and hover | ✅ | ✅ (full completion: paid) | ✅ | ✅ | ✅ |
-| Go to definition | ✅ | Paid | ✅ | ✅ | ✅ |
-| Find references | ✅ | Paid | ✅ | — | ✅ |
-| Rename | ✅ | Paid | — | — | ✅ |
-| Errors and warnings | ✅ | Paid | — | ✅ (DXC) | ✅ |
-| Formatting | ✅ | Paid | ✅ (experimental) | ✅ (clang-format) | ✅ |
-| Dimmed inactive `#if` branches | ✅ | Paid | — | ✅ | ✅ |
-| Turning keywords on and off | ✅ | Paid (in comments) | — | ✅ (variants you define) | ✅ |
-| **Keywords read from your project's URP settings and materials** | ✅ | — | — | — | — |
-| **Preprocessed output of a whole pass** | ✅ | — | — | — | — |
-| **Errors that only another keyword combination has** | ✅ | — | — | — | — |
-| **Include graph of the project** | ✅ | — | — | Tree of one file | — |
-| Shader, property and keyword names in C# strings | ✅ | — | — | — | Partly |
-| Step-through shader debugging | — | — | — | — | ✅ (Windows) |
-| Price | Free, open source | Free, paid for more | Free, open source | Free, open source | Paid, free for non-commercial use |
-
-As of December 29, 2026, from what each tool says in its own documentation. **Paid**: only in its paid version. `—`: its documentation does not mention it. If something is wrong or has changed, please [open an issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues).
-
 ## If you come from ShaderlabVSCode or Rider
 
 | What you know | What it is here |
