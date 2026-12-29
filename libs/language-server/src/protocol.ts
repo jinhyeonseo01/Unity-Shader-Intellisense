@@ -179,6 +179,8 @@ export type ShaderContext = {
     urpVersion: string | null;
     /** Whether it is a folder outside a Unity project (`StandaloneFolder`). */
     standalone: boolean;
+    /** Whether no folder of the workspace leads to it (`UnityProject.unopened`). */
+    unopened: boolean;
     /** The versions whose rules from settings to keywords were not measured. */
     unmeasured: UnmeasuredVersion[];
   };
@@ -580,16 +582,7 @@ export type HostChoices = {
 export const SHADER_PASSES_REQUEST = "unityShader/shaderPasses";
 export type ShaderPassesParams = { projectRoot: string; shader: string };
 
-/**
- * Request: the Unity project on disk that holds a file of no project or folder
- * of the workspace. Null when the file is in none, or the project is open.
- */
-export const CLOSED_PROJECT_REQUEST = "unityShader/closedProject";
-
-export type ClosedProjectParams = { uri: string };
-export type ClosedProject = Pick<UnityProject, "root" | "editorVersion">;
-
-/** Request: the Unity projects in the workspace folders, each once. */
+/** Request: the Unity projects in the workspace folders, each once, then those read for open files outside of them (`UnityProject.unopened`). */
 export const PROJECTS_REQUEST = "unityShader/projects";
 
 /**
@@ -952,6 +945,8 @@ export type UnityProject = {
   formatGenerated?: boolean;
   /** Set for a workspace folder that is in no Unity project; `root` is then the folder itself. */
   standalone?: StandaloneFolder;
+  /** Set for one that no folder of the workspace leads to. It is read for the open files in it, has no index, and goes with the last of them. */
+  unopened?: true;
 };
 
 export type StandaloneFolder = {
@@ -961,6 +956,8 @@ export type StandaloneFolder = {
   installed: string[];
   /** What the ids of its files start with: `Assets`, or `Packages/<name>` for a folder that is a Unity package. */
   fileRoot: string;
+  /** Whether its .hlsl files that are not Unity's are left to other extensions (`unityShader.onlyUnityFiles`). */
+  onlyUnityFiles?: true;
 };
 
 export type UnityPackage = {

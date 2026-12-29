@@ -234,7 +234,8 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 | `unityShader.format.generatedCode` | プリプロセス結果と Shader Graph のコードを整形して表示 | `true` |
 | `unityShader.csharp.enabled` | C# の文字列内のシェーダー名、キーワード名、プロパティ名 | `true` |
 | `unityShader.unifiedRayTracingBackend` | `.urtshader` の読み方: `compute` または `hardware` | `compute` |
-| `unityShader.standalone.unityVersion` | Unity プロジェクトではないフォルダーで使う Unity バージョン | `auto` |
+| `unityShader.standalone.unityVersion` | Unity プロジェクト外のフォルダーとファイルで使う Unity バージョン | `auto` |
+| `unityShader.onlyUnityFiles` | Unity 用ではない `.hlsl` ファイルを他の拡張機能に任せる。他の HLSL 拡張機能と併用するときにオンにします | `false` |
 | `unityShader.index.enabled` | プロジェクトをバックグラウンドでインデックス化 | `true` |
 | `unityShader.analysis.cacheLimit` | 保持する解析のメモリー(プロジェクトごとの MiB) | `768` |
 

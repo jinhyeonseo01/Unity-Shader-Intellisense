@@ -48,18 +48,23 @@ const tokenRange = (token: SemanticToken): Range => lspSpan({ line: token.line, 
 // What a header without its shader reports for every name and macro the shader declares before it.
 const NEED_SHADER = new Set(["HLSL_UNKNOWN_TYPE", "HLSL_UNRESOLVED", "HLSL_PARSE"]);
 
-/** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. */
+/** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. `incomplete`: an include of its analysis was not found. */
 export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity,
-  includes: readonly IncludeSuggestion[] = [],
+  includes: readonly IncludeSuggestion[] = [], incomplete = false,
 ): Diagnostic[] {
   if (!view?.diagnostics || context.files.readOnly(context.fileId)) return [];
-  // Without Unity's packages their names and macros are unknown, so nothing the
-  // HLSL parser or binder finds is certain.
-  const alone = context.project.standalone !== undefined && !context.project.packages;
+  const { standalone, unopened, packages } = context.project;
+  // Without Unity's packages, or a header that only another engine or build
+  // finds, their names and macros are unknown, so nothing the HLSL parser or
+  // binder finds is certain.
+  const alone = standalone !== undefined && !packages;
+  const uncertain = alone || (incomplete && (standalone !== undefined || unopened === true));
   const hostless = isShaderHeader(context.fileId) && !context.profile.host;
   return view.diagnostics.flatMap((found) => {
-    const severity = !alone ? weakened(severityOf(found, unresolved), hostless && NEED_SHADER.has(found.code)) : found.code.startsWith("HLSL_") ? null
-      : isMissingPackage(found) ? DiagnosticSeverity.Information : severityOf(found, unresolved);
+    const needsShader = hostless && NEED_SHADER.has(found.code);
+    // No index of an unopened project can find the shader.
+    const severity = (uncertain && found.code.startsWith("HLSL_")) || (needsShader && unopened) ? null
+      : alone && isMissingPackage(found) ? DiagnosticSeverity.Information : weakened(severityOf(found, unresolved), needsShader);
     if (severity === null) return [];
     const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;

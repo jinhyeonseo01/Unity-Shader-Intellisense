@@ -90,6 +90,12 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.standalone.unityVersion.description%"
         },
+        "unityShader.onlyUnityFiles": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.onlyUnityFiles.description%"
+        },
         "unityShader.platform": {
           "type": "string",
           "enum": [

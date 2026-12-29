@@ -105,10 +105,10 @@ export class NewShader {
   /** Where it goes unless another place is typed: the folder that was chosen, or that of the file being edited. */
   private async place(near: Uri | undefined): Promise<{ root: string; folder: string; unity: boolean; urp: boolean } | null> {
     const around = near ?? window.activeTextEditor?.document.uri;
-    const projects = this.model.projects ?? [];
+    const projects = (this.model.projects ?? []).filter(({ unopened }) => !unopened);
     // Of nested projects, the inner one.
     const inner = around?.scheme === "file" ? projects.filter(({ root }) => below(root, around) !== null).sort((a, b) => b.root.length - a.root.length)[0] : undefined;
-    const project: UnityProject | null = inner ?? this.model.projectOr(null);
+    const project: UnityProject | null = inner ?? projects.find(({ root }) => root === this.model.projectOr(null)?.root) ?? projects[0] ?? null;
     const root = project?.root ?? workspace.workspaceFolders?.[0]?.uri.fsPath;
     if (root === undefined) return null;
     const unity = project !== null && !project.standalone;

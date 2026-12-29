@@ -234,7 +234,8 @@ The settings you are most likely to change are on the dashboard's **Settings** p
 | `unityShader.format.generatedCode` | Show the preprocessed output and the code of Shader Graphs formatted | `true` |
 | `unityShader.csharp.enabled` | Shader, keyword and property names in C# strings | `true` |
 | `unityShader.unifiedRayTracingBackend` | How `.urtshader` files are read: `compute` or `hardware` | `compute` |
-| `unityShader.standalone.unityVersion` | The Unity version for folders that are not a Unity project | `auto` |
+| `unityShader.standalone.unityVersion` | The Unity version for folders and files outside a Unity project | `auto` |
+| `unityShader.onlyUnityFiles` | Leave `.hlsl` files that are not Unity's to other extensions, to use this one beside another for HLSL | `false` |
 | `unityShader.index.enabled` | Index the project in the background | `true` |
 | `unityShader.analysis.cacheLimit` | Memory for kept analyses, in MiB for each project | `768` |
 

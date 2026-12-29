@@ -143,11 +143,11 @@ type StateRow = { kind: StatusKind; short: string; title: string; about: string;
 const ORDER: StatusKind[] = ["error", "warning", "busy", "ok", "none"];
 
 function stateRows({ project, index, connection }: DashboardView): StateRow[] {
-  const { root, editorVersion, editorPath, packages, rendering, standalone, indexEnabled } = project!;
+  const { root, editorVersion, editorPath, packages, rendering, standalone, unopened, indexEnabled } = project!;
   const rows: StateRow[] = [];
   if (standalone) {
     const found = editorPath !== null;
-    rows.push({ kind: standalone.unityVersion === "none" ? "none" : found ? "ok" : "warning", short: l10n.t("Folder"), title: l10n.t("folder outside a Unity project"),
+    rows.push({ kind: standalone.unityVersion === "none" ? "none" : found ? "ok" : "warning", short: unopened ? l10n.t("File") : l10n.t("Folder"), title: unopened ? l10n.t("file outside a Unity project") : l10n.t("folder outside a Unity project"),
       about: found ? l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials.")
         : l10n.t("Each file is analyzed alone: includes of Unity's packages are not found"),
       actions: button("pickUnityVersion", l10n.t("Choose Unity version"), { key: root, className: !found && standalone.unityVersion !== "none" ? "primary" : "" }) });
@@ -164,7 +164,7 @@ function stateRows({ project, index, connection }: DashboardView): StateRow[] {
     : missing.length ? { kind: "warning", short: l10n.t("Packages"), title: l10n.t("Packages not on this computer: {0}", missing.length), about: `${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ", …" : ""}. ${l10n.t("Unity loads them when it opens the project.")}` }
     : { kind: "ok", short: l10n.t("Packages: {0}", packages.length), title: l10n.t("Packages: {0}", packages.length), about: l10n.t("The files in Library/PackageCache are read-only.") });
   rows.push(...projectWarnings(null, true, rendering.notice).map((title): StateRow => ({ kind: "warning", short: l10n.t("Settings"), title, about: "" })));
-  rows.push(indexRow(indexEnabled === false ? "off" : index, root));
+  rows.push(unopened ? { kind: "none", short: l10n.t("Index"), title: l10n.t("No index: open the project to search all of its files"), about: "" } : indexRow(indexEnabled === false ? "off" : index, root));
   const unity = connectionRow(connection);
   return unity ? [...rows, unity] : rows;
 }

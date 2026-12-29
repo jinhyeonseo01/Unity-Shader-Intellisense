@@ -49,7 +49,8 @@ export function readStandaloneFolder(root: string, options: ProjectOptions, host
     editorPath: editor?.path ?? null,
     packages,
     rendering: presetRendering(options.platform, host.platform, packages),
-    standalone: { unityVersion, installed: editors.flatMap(({ version }) => version ?? []), fileRoot: name ? `Packages/${name}` : "Assets" },
+    standalone: { unityVersion, installed: editors.flatMap(({ version }) => version ?? []), fileRoot: name ? `Packages/${name}` : "Assets",
+      ...(options.onlyUnityFiles ? { onlyUnityFiles: true } : {}) },
     ...(options.unifiedRayTracingBackend === "hardware" ? { unifiedRayTracingBackend: "hardware" } : {}),
     indexEnabled: false,
     csharp: false,
@@ -58,7 +59,7 @@ export function readStandaloneFolder(root: string, options: ProjectOptions, host
 }
 
 /** The name of the Unity package the folder is, whose files include each other by it. */
-function packageName(folder: string): string | null {
+export function packageName(folder: string): string | null {
   const manifest = readJson(path.join(folder, "package.json"));
   // Other package.json files have names of other forms, most without a dot.
   return isRecord(manifest) && typeof manifest.name === "string" && /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/.test(manifest.name) ? manifest.name : null;

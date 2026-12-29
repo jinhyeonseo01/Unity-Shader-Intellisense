@@ -68,6 +68,7 @@ export async function shaderContext(context: DocumentContext, line: number, curr
       editorFound: project.editorPath !== null,
       urpVersion: packageOf(project, URP_PACKAGE)?.version ?? null,
       standalone: project.standalone !== undefined,
+      unopened: project.unopened === true,
       unmeasured: unmeasuredVersions(project),
     },
     shader,

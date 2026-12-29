@@ -234,7 +234,8 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 | `unityShader.format.generatedCode` | 将预处理结果和 Shader Graph 的代码格式化后显示 | `true` |
 | `unityShader.csharp.enabled` | C# 字符串中的着色器、关键字和属性名称 | `true` |
 | `unityShader.unifiedRayTracingBackend` | `.urtshader` 文件的读取方式：`compute` 或 `hardware` | `compute` |
-| `unityShader.standalone.unityVersion` | 不是 Unity 项目的文件夹所用的 Unity 版本 | `auto` |
+| `unityShader.standalone.unityVersion` | Unity 项目之外的文件夹和文件所用的 Unity 版本 | `auto` |
+| `unityShader.onlyUnityFiles` | 将不属于 Unity 的 `.hlsl` 文件交给其他扩展，便于与其他 HLSL 扩展一起使用 | `false` |
 | `unityShader.index.enabled` | 在后台为项目建立索引 | `true` |
 | `unityShader.analysis.cacheLimit` | 保留分析结果的内存，每个项目的 MiB 数 | `768` |
 

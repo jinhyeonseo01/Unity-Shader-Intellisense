@@ -489,15 +489,16 @@ function materialHtml(sections: MaterialSection[], context: ShaderContext, live:
 }
 
 function projectHtml(project: UnityProject, status: IndexStatus | undefined, connection: UnityConnection["state"] | undefined): string {
-  const { root, editorVersion, editorPath, packages, rendering, standalone, indexEnabled } = project;
+  const { root, editorVersion, editorPath, packages, rendering, standalone, unopened, indexEnabled } = project;
   const versions = versionsText({ root, editorVersion, editorFound: editorPath !== null, urpVersion: urpVersion(packages), standalone: standalone !== undefined });
   const warnings = projectWarnings(editorVersion, editorPath !== null, standalone ? null : rendering.notice, standalone !== undefined);
   const warned = warnings.map((text) => (text.includes("unityShader.editorPath")
     ? `<button class="link warn" data-action="setting" data-key="unityShader.editorPath">⚠ ${h(text)}</button>` : `<small class="warn">⚠ ${h(text)}</small>`)).join("");
   const about = standalone
-    ? `<small title="${h(l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials."))}">${h(l10n.t("folder outside a Unity project"))}: ${h(l10n.t("No index and no materials"))}</small>${link("pickUnityVersion", `${versions} · ${
+    ? `<small title="${h(l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials."))}">${h(unopened ? l10n.t("file outside a Unity project") : l10n.t("folder outside a Unity project"))}: ${h(l10n.t("No index and no materials"))}</small>${link("pickUnityVersion", `${versions} · ${
       standalone.unityVersion === "auto" ? editorPath ? l10n.t("the newest one installed") : l10n.t("no supported Unity editor found")
         : standalone.unityVersion === "none" || editorPath ? l10n.t("chosen") : l10n.t("chosen, not installed")}`, { key: root, title: l10n.t("Choose Unity version") })}`
+    : unopened ? `<small>${h(versions)}</small><small>${h(l10n.t("No index: open the project to search all of its files"))}</small>`
     : `<small>${h(versions)}</small>${indexHtml(root, indexEnabled === false, status)}${connectionHtml(connection)}`;
   return `<div class="project" data-project="${h(root)}"><span title="${h([root, editorPath].filter(Boolean).join("\n"))}">${h(projectName(root))}</span>${about}${warned}</div>`;
 }

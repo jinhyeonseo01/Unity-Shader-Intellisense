@@ -24,6 +24,7 @@ import { diskProjectHost, isProjectIndexFile, isSourceFile, normalizedSource, Pr
 import { ProjectIndexing, type IndexingOptions, type IndexScope } from "./project-indexing";
 import { canUseHost, isProgram, sameHost, ShaderHosts } from "./shader-hosts";
 import { isShaderGraph, isSubGraph } from "./shader-graph";
+import { isUnityFile, looseFolderOf, projectOf, readLooseFolder, readUnopenedProject, type UnopenedFiles } from "./unopened-files";
 import { ShaderProfiles, type UnityState } from "./shader-profiles";
 import type { FindMaterial } from "./shader-materials";
 import type { UnityBridge } from "./unity-bridge";
@@ -67,7 +68,8 @@ export const PROJECT_CACHE_BYTES = 768 * 1024 ** 2;
 const SERVER_CACHE_BYTES = 4 * 1024 ** 3;
 
 export class ProjectAnalyses<T = unknown> {
-  private readonly projects: Project<T>[];
+  // Those of the workspace first, then the unopened ones, of which the inner answer for their files.
+  private projects: Project<T>[];
   private readonly indexing?: IndexingOptions<T>;
   private readonly preview: PreviewStore;
   private readonly unity: UnityState | undefined;
@@ -75,20 +77,28 @@ export class ProjectAnalyses<T = unknown> {
   // By document URI.
   private readonly reads = new Map<string, Reads>();
   private readonly entering = new Map<string, Promise<void>>();
+  // The open shader files, by URI: whether each is left to other extensions.
+  private readonly open = new Map<string, boolean>();
+  private readonly build: (project: UnityProject) => Project<T>;
+  private readonly unopened: UnopenedFiles | undefined;
+  private started = false;
 
+  /** `unopened`: how files outside the workspace are read; without it they are not analyzed. */
   constructor(projects: UnityProject[], platform: NodeJS.Platform, projectCacheBytes = PROJECT_CACHE_BYTES, indexing?: IndexingOptions<T>,
     preview = new PreviewStore(platform), unity?: UnityState & Pick<UnityBridge, "ask" | "importedGraphs">, graphChanged?: (projectRoot: string, graph: string) => void,
+    unopened?: UnopenedFiles,
   ) {
     this.preview = preview;
     this.unity = unity;
     this.indexing = indexing;
+    this.unopened = unopened;
     if (indexing) indexing.runner.onSnapshotsLost = (error) => {
       if (this.disposed) return;
       for (const { index } of this.projects) index.snapshotsLost(error);
       indexing.error?.(error.message);
     };
     const cacheBytes = Math.min(projectCacheBytes, Math.floor(SERVER_CACHE_BYTES / Math.max(1, projects.length)));
-    this.projects = projects.map((project) => {
+    this.build = (project) => {
       const files = new ProjectFiles(project, platform);
       const service = new LanguageService({ ...diskProjectHost(files), editorVersion: project.editorVersion ?? undefined }, cacheBytes);
       const profiles = new ShaderProfiles(project, preview, (shader) => service.snapshotOpenDocuments().get(shader) ?? files.readSourceSync(shader), platform, unity);
@@ -102,11 +112,83 @@ export class ProjectAnalyses<T = unknown> {
       const hosts = new ShaderHosts({ root: project.root, service, profiles, index, preview, graphs, open: programs });
       const built: Project<T> = { project, files, service, profiles, index, hosts, graphs, programs, assets };
       return built;
-    });
+    };
+    this.projects = projects.map(this.build);
+  }
+
+  /** The projects and folders of the workspace, and those read for open files outside of it. */
+  unityProjects(): UnityProject[] {
+    return this.projects.map(({ project }) => project);
+  }
+
+  /** Whether an open file is left to other extensions: nothing is said of it, though a shader can still include it. */
+  leaves(uri: string): boolean {
+    return this.open.get(uri) === true;
+  }
+
+  /** Decide again whether a file is Unity's, which its text tells too; whether that changed. Not at each key, or its features would come and go. */
+  judgeAgain(uri: string, text: string, version: number): boolean {
+    if (!this.open.has(uri) || this.isLeft(uri, text) === this.leaves(uri)) return false;
+    this.open.delete(uri);
+    this.setDocument(uri, text, version);
+    this.dropUnopened();
+    return true;
+  }
+
+  /** Decide what a file that is opened is analyzed with, if with anything. */
+  private place(uri: string, text: string): void {
+    const left = this.isLeft(uri, text);
+    this.open.set(uri, left);
+    if (uri.startsWith("file:") && !left) this.readUnopened(documentPath(uri)!);
+  }
+
+  private isLeft(uri: string, text: string): boolean {
+    const filePath = documentPath(uri);
+    if (filePath === null) return false;
+    const found = this.holding(filePath).find(({ project }) => !project.unopened);
+    const only = found ? found.project.standalone?.onlyUnityFiles : this.unopened?.options.onlyUnityFiles;
+    return only === true && projectOf(filePath) === null && !isUnityFile(filePath, text);
+  }
+
+  private readUnopened(filePath: string): void {
+    if (!this.unopened || this.holding(filePath).some(({ project }) => !project.unopened)) return;
+    const root = projectOf(filePath);
+    if (root !== null) {
+      const known = this.projectAtRoot(root);
+      const project = known ?? this.build(readUnopenedProject(root, this.unopened));
+      // A project does not hold what is beside its Assets and packages.
+      if (project.files.fileIdOf(filePath) !== null) {
+        if (!known) this.add(project);
+        return;
+      }
+    }
+    // A file of a package or of the editor, reached from a file that is analyzed with it.
+    if (this.holding(filePath).some(({ project, fileId }) => !fileId.startsWith(`${project.standalone?.fileRoot}/`))) return;
+    const folder = looseFolderOf(filePath);
+    if (!this.projectAtRoot(folder)) this.add(this.build(readLooseFolder(folder, this.unopened)));
+  }
+
+  private add(project: Project<T>): void {
+    const depth = ({ project: { unopened, root } }: Project<T>) => unopened ? -root.length : -Infinity;
+    this.projects = [...this.projects, project].sort((a, b) => (depth(a) === depth(b) ? 0 : depth(a) - depth(b)));
+    if (this.started) project.index.start();
+  }
+
+  private dropUnopened(): void {
+    const used = new Set([...this.open].flatMap(([uri, left]) => left ? [] : this.locate(uri).slice(0, 1).map(({ project }) => project)));
+    const gone = this.projects.filter(({ project }) => project.unopened && !used.has(project));
+    if (!gone.length) return;
+    this.projects = this.projects.filter((project) => !gone.includes(project));
+    for (const { project: { root: projectRoot }, index, graphs } of gone) {
+      index.dispose();
+      graphs.dispose();
+      this.indexing?.status?.({ projectRoot, state: "off", done: 0, total: null });
+    }
   }
 
   /** Open or change a document. */
   setDocument(uri: string, text: string, version: number): void {
+    if (isSourceFile(uri) && !this.open.has(uri)) this.place(uri, text);
     for (const located of this.locate(uri, isProjectIndexFile)) {
       const { files, service, profiles, index, fileId, graphs, programs, assets } = located;
       const graph = graphOfShader(fileId);
@@ -141,6 +223,7 @@ export class ProjectAnalyses<T = unknown> {
       }
       if (!unchanged) index.inputChanged();
     }
+    if (this.open.delete(uri)) this.dropUnopened();
   }
 
   /** A saved overlay may now be persisted in the project index. */
@@ -191,6 +274,7 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   startIndexing(): void {
+    this.started = true;
     for (const { index } of this.projects) index.start();
   }
 
@@ -347,9 +431,10 @@ export class ProjectAnalyses<T = unknown> {
   /**
    * Where an open document is analyzed: in the first project that holds it. A
    * .shader has its own profile, and a header that of the shader that hosts
-   * it (`ShaderHosts.hostOf`).
+   * it (`ShaderHosts.hostOf`). Null for a file that is left to other extensions.
    */
   async documentContext(uri: string, current = () => true): Promise<DocumentContext | null> {
+    if (this.leaves(uri)) return null;
     const [located] = this.locate(uri);
     if (!located) return null;
     const { project, files, service, profiles, hosts, fileId } = located;
@@ -460,9 +545,9 @@ export class ProjectAnalyses<T = unknown> {
    * `reachedBy`. `reaches`: the other open documents it reads and its last
    * analysis did not, since the pass it ran in may now host them; none after
    * a first analysis, since opening a document reaches the headers it can
-   * host. Null: the document is in no project.
+   * host. `incomplete`: an include it reads, or one of theirs, was not found. Null: the document is in no project.
    */
-  async documentView(uri: string, current = () => true): Promise<{ context: DocumentContext; view: FileViewAnswer | null; reaches: string[] } | null> {
+  async documentView(uri: string, current = () => true): Promise<{ context: DocumentContext; view: FileViewAnswer | null; incomplete: boolean; reaches: string[] } | null> {
     const context = await this.documentContext(uri, current);
     if (!context || !current()) return null;
     const answer = await context.service.fileViewWithDependencies(context.fileId, context.profile, current);
@@ -474,7 +559,7 @@ export class ProjectAnalyses<T = unknown> {
     const reaches = !before ? [] : [...this.reads]
       .filter(([document, other]) => document !== uri && other.service === context.service && files.has(other.fileId) && !before.has(other.fileId))
       .map(([document]) => document);
-    return { context, view, reaches };
+    return { context, view, incomplete: !!read?.unresolved.length, reaches };
   }
 
   /**
@@ -515,13 +600,15 @@ export class ProjectAnalyses<T = unknown> {
     return filePath === null ? [] : this.holding(filePath);
   }
 
-  /** A folder outside a project can hold a local package of one: its files are the project's. */
+  /** A folder outside a project can hold a local package of one: its files are the project's. What the workspace holds is no unopened one's. */
   private holding(filePath: string): Located<T>[] {
     const found = this.projects.flatMap((project) => {
       const fileId = project.files.fileIdOf(filePath);
       return fileId ? [{ ...project, fileId }] : [];
     });
-    const inProjects = found.filter(({ project }) => !project.standalone);
-    return inProjects.length ? inProjects : found;
+    const opened = found.filter(({ project }) => !project.unopened);
+    const all = opened.length ? opened : found;
+    const inProjects = all.filter(({ project }) => !project.standalone);
+    return inProjects.length ? inProjects : all;
   }
 }

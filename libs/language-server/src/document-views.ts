@@ -212,7 +212,7 @@ export class DocumentViews {
       positions: names.map(({ line, col }) => ({ line, col })), completion: false,
     }, current) : [];
     if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
-    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes) : [];
+    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes, found.incomplete) : [];
     if (found && unresolved !== "off") diagnostics.push(...await graphFunctionDiagnostics(analyses, found.context, current));
     const namesContext = unresolved !== "off" ? analyses.nameContext(uri) : null;
     const script = isCSharpFile(uri);
