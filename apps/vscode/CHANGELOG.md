@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.2.2
 
 - A shader file opened by itself, without its folder, is analyzed too: with the Unity project it is in, or else with the packages of an installed Unity editor. Without an editor it is read as plain HLSL. Search in the whole project still needs its folder.
-- The new setting `unityShader.onlyUnityFiles`, off by default, leaves the `.hlsl` and `.hlsli` files that are not Unity's to other extensions, to use this one beside another for HLSL.
+- The new setting `unityShader.onlyUnityFiles`, off by default and also on the settings page of the dashboard, leaves the `.hlsl` and `.hlsli` files that are not Unity's to other extensions, to use this one beside another for HLSL.
 - Outside a Unity project, names are no longer called undeclared when an include of the file was not found.
 
 ## 1.2.1
