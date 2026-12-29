@@ -40,7 +40,7 @@ test("an open header is analyzed in a pass of a shader open beside it, and answe
     `function · [Lib.hlsl:2](<${uriOf("Assets/Lib.hlsl")}#L2>)`,
   ].join("\n\n"));
 
-  const dump = await debugDump(analyses, [project], uriOf("Assets/Lib.hlsl"));
+  const dump = await debugDump(analyses, uriOf("Assets/Lib.hlsl"));
   assert.match(dump, /^File id: Assets\/Lib\.hlsl$/m);
   assert.match(dump, /^Host: Assets\/Main\.shader, SubShader 0 pass 0$/m);
   assert.match(dump, /^  Unity package: absent$/m);
@@ -49,7 +49,7 @@ test("an open header is analyzed in a pass of a shader open beside it, and answe
   // With the shader closed, the header has no host left.
   analyses.closeDocument(uriOf("Assets/Main.shader"));
   assert.equal((await contextOf("Assets/Lib.hlsl")).profile.host, null);
-  const outside = await debugDump(analyses, [project], pathToFileURL(path.join(project.root, "..", "Elsewhere.hlsl")).href);
+  const outside = await debugDump(analyses, pathToFileURL(path.join(project.root, "..", "Elsewhere.hlsl")).href);
   assert.match(outside, /^No Unity project holds this document\.$/m);
 });
 
@@ -77,7 +77,7 @@ test("a document's context names its shader and pass, the platform and the setti
   const alone = await contextOf("Assets/Lib.hlsl", 0);
   assert.deepEqual(alone, {
     file: "Assets/Lib.hlsl", revision: 0, host: null, material: null, keywords: [], selections: [], conditions: [], environment: [], changes: 0,
-    project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0", standalone: false, unmeasured: [] },
+    project: { root: project.root, editorVersion: "6000.7.0f1", editorFound: false, urpVersion: "17.7.0", standalone: false, unopened: false, unmeasured: [] },
     shader: null,
     pass: null,
     passLines: null,

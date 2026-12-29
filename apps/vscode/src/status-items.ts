@@ -4,7 +4,7 @@
 // item, among the language status items (`{}` beside the language name, where
 // the user can pin it), gives the project's Unity and URP versions and turns
 // into a warning when the server could not read its settings or find its editor.
-import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
+import { l10n, languages, LanguageStatusSeverity, StatusBarAlignment, window, workspace, type Disposable, type DocumentSelector, type LanguageStatusItem } from "vscode";
 import type { IndexStatus, SearchScope, ShaderContext } from "@clerin/shader-language-server/protocol";
 import { indexDisplay } from "./index-status";
 import { fileName, materialName, materialOrigin, platformSource, projectName, projectWarnings, qualitySource, qualityText, versionsText } from "./labels";
@@ -82,19 +82,23 @@ export class StatusItems implements Disposable {
     this.showIndex();
     if (!answer) {
       if (state !== "outside") return;
-      const { elsewhere } = this.model;
-      this.project.text = elsewhere ? l10n.t("Not open here: {0}", projectName(elsewhere.root)) : l10n.t("Not in a Unity project");
-      this.project.detail = "";
-      this.project.command = elsewhere ? { title: l10n.t("Open Project in New Window"), command: OPEN_FILE_PROJECT } : undefined;
+      const uri = window.activeTextEditor?.document.uri;
+      const left = !!uri && /\.hlsli?$/i.test(uri.path) && workspace.getConfiguration("unityShader", uri).get("onlyUnityFiles") === true;
+      this.project.text = left ? l10n.t("Not a Unity file") : l10n.t("Not in a Unity project");
+      this.project.detail = left ? l10n.t("left to other extensions") : "";
+      this.project.command = left ? { title: l10n.t("Open the setting"), command: "workbench.action.openSettings", arguments: ["unityShader.onlyUnityFiles"] } : undefined;
       this.project.severity = LanguageStatusSeverity.Information;
       return;
     }
-    const { root, editorVersion, editorFound, standalone } = answer.project;
+    const { root, editorVersion, editorFound, standalone, unopened } = answer.project;
     const warnings = projectWarnings(editorVersion, editorFound, answer.rendering.notice, standalone);
-    this.project.text = versionsText(answer.project);
+    const elsewhere = unopened && !standalone;
+    this.project.text = elsewhere ? l10n.t("Not open here: {0}", projectName(root)) : versionsText(answer.project);
     this.project.command = standalone
-      ? { title: l10n.t("Choose Unity version"), command: "unityShader.pickUnityVersion", arguments: [root] } : undefined;
-    this.project.detail = warnings.length > 0 ? warnings.join("; ") : projectName(root);
+      ? { title: l10n.t("Choose Unity version"), command: "unityShader.pickUnityVersion", arguments: [root] }
+      : elsewhere ? { title: l10n.t("Open Project in New Window"), command: OPEN_FILE_PROJECT } : undefined;
+    this.project.detail = warnings.length > 0 ? warnings.join("; ") : elsewhere ? versionsText(answer.project)
+      : unopened ? l10n.t("file outside a Unity project") : projectName(root);
     this.project.severity = warnings.length > 0 ? LanguageStatusSeverity.Warning : LanguageStatusSeverity.Information;
   }
 

@@ -234,7 +234,8 @@ URP, Core, 내 헤더의 모든 함수·매크로·타입을 제안합니다. �
 | `unityShader.format.generatedCode` | 전처리 결과와 Shader Graph의 코드를 정리해서 보기 | `true` |
 | `unityShader.csharp.enabled` | C# 문자열의 셰이더·키워드·속성 이름 | `true` |
 | `unityShader.unifiedRayTracingBackend` | `.urtshader`를 읽는 방식: `compute` 또는 `hardware` | `compute` |
-| `unityShader.standalone.unityVersion` | Unity 프로젝트가 아닌 폴더에 쓸 Unity 버전 | `auto` |
+| `unityShader.standalone.unityVersion` | Unity 프로젝트 밖의 폴더와 파일에 쓸 Unity 버전 | `auto` |
+| `unityShader.onlyUnityFiles` | Unity용이 아닌 `.hlsl` 파일을 다른 확장에 맡기기. 다른 HLSL 확장과 함께 쓸 때 켭니다 | `false` |
 | `unityShader.index.enabled` | 프로젝트를 백그라운드로 색인 | `true` |
 | `unityShader.analysis.cacheLimit` | 남겨 둘 분석의 메모리, 프로젝트마다 MiB | `768` |
 

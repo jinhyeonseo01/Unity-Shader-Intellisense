@@ -62,7 +62,7 @@ test("a folder is analyzed with the packages of the chosen version and a preset"
     const { diagnostics, shown, context } = await viewOf(t, new ProjectAnalyses([project], "win32"), uri, TINT);
     assert.deepEqual(diagnostics, []);
     const unmeasured = setting ? [] : [{ product: "Unity", version: "6000.8", used: "6000.7" }, { product: "URP", version: "17.8", used: "17.7" }];
-    assert.deepEqual(shown.project, { root: folder, editorVersion: version, editorFound: true, urpVersion, standalone: true, unmeasured });
+    assert.deepEqual(shown.project, { root: folder, editorVersion: version, editorFound: true, urpVersion, standalone: true, unopened: false, unmeasured });
     assert.deepEqual([shown.rendering.quality, shown.rendering.source, shown.platform.id], ["PC", "preset", "d3d12"]);
     assert.ok(context.profile.keywords.includes("_MAIN_LIGHT_SHADOWS_CASCADE"));
   }

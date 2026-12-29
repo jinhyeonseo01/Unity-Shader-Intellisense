@@ -10,11 +10,11 @@ import type { Elsewhere } from "./shader-context";
 export const fileName = (fileId: string) => fileId.slice(fileId.lastIndexOf("/") + 1);
 /** A file id as a path to read: the headers that come with the editor are in its CGIncludes folder. */
 export const pathText = (fileId: string) => fileId.replace(/^<BUILTIN>\//, "CGIncludes/");
-export const projectName = (root: string) => path.basename(root);
+export const projectName = (root: string) => path.basename(root) || root;
 export const urpVersion = (packages: UnityProject["packages"]) => packages?.find(({ name }) => name === "com.unity.render-pipelines.universal")?.version ?? null;
 
 /** `Unity 6000.7.1f1 · URP 17.7.0`: what a project, or a folder outside one, is analyzed with. */
-export function versionsText({ editorVersion, urpVersion, standalone }: Omit<ShaderContext["project"], "unmeasured">): string {
+export function versionsText({ editorVersion, urpVersion, standalone }: Omit<ShaderContext["project"], "unmeasured" | "unopened">): string {
   const versions = [editorVersion && `Unity ${editorVersion}`, urpVersion && `URP ${urpVersion}`].filter(Boolean).join(" · ");
   return versions || (standalone ? l10n.t("without Unity's packages") : "Unity");
 }

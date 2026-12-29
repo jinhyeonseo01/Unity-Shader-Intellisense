@@ -94,6 +94,8 @@ export type ProjectOptions = {
   formatGenerated?: boolean;
   /** `unityShader.standalone.unityVersion`: whose packages a folder outside a project uses. */
   unityVersion?: string;
+  /** `unityShader.onlyUnityFiles`: whether the .hlsl files that are not Unity's are left to other extensions. */
+  onlyUnityFiles?: boolean;
 };
 
 export function readUnityProject(root: string, options: ProjectOptions, host: Host): UnityProject {

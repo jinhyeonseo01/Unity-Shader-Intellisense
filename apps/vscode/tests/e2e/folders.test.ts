@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import type { UnityProject } from "@clerin/shader-language-server/protocol";
 import { activateExtension, workspaceFolder, writeText } from "./extension";
 import { test, waitFor } from "./harness";
-import { changePreview, childrenOf, fieldOf, fileOf, openFiles, openShader, openSidebar, projectOf, SHADER_ID, statusItems, statusOf, tabOf, waitForSidebar } from "./sidebar";
+import { changePreview, childrenOf, fieldOf, fileOf, openFiles, openShader, openSidebar, projectOf, SHADER_ID, sidebar, statusItems, statusOf, tabOf, waitForSidebar } from "./sidebar";
 
 if (process.env.UNITY_SHADER_E2E_WINDOW === "folders") {
   const loose = () => vscode.workspace.workspaceFolders![1].uri;
@@ -61,7 +61,46 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "folders") {
     assert.deepEqual(found, [vscode.DiagnosticSeverity.Information]);
   });
 
-  test("a file of a project that is not open names the project, until another shader is edited", async () => {
+  const hovers = (uri: vscode.Uri, position: vscode.Position) => vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", uri, position)
+    .then((found) => found.flatMap(({ contents }) => contents.map((content) => typeof content === "string" ? content : content.value)).join("\n"));
+
+  test("a file opened by itself is analyzed, and one that is not Unity's can be left to other extensions", async () => {
+    await activateExtension();
+    const file = vscode.Uri.joinPath(loose(), "..", "Alone", "Alone.hlsl");
+    const text = "float4 Half(float4 color)\n{\n    float4 half_color = color * 0.5;\n    return half_color + dot(color, color);\n}\n";
+    await writeText(file, text);
+    await openSidebar();
+    const { document } = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+    const dot = document.positionAt(text.indexOf("dot") + 1);
+    await waitFor(() => hovers(file, dot), (found) => found.includes("dot"), "an intrinsic has a hover");
+    await waitForSidebar((now) => fileOf(now) === "Alone.hlsl" && now.shader.html.includes("file outside a Unity project"), "the sidebar has the file");
+    assert.match((await statusItems()).project!.text, /Unity 6000\.7\.0f1/);
+
+    const formats = () => vscode.commands.executeCommand<vscode.TextEdit[] | undefined>("vscode.executeFormatDocumentProvider", file, { tabSize: 2, insertSpaces: true });
+    const folds = () => vscode.commands.executeCommand<vscode.FoldingRange[]>("vscode.executeFoldingRangeProvider", file);
+    assert.ok((await formats())?.length);
+    const settings = vscode.workspace.getConfiguration("unityShader");
+    await settings.update("onlyUnityFiles", true, vscode.ConfigurationTarget.Workspace);
+    try {
+      await waitFor(statusItems, ({ project }) => project?.text === "Not a Unity file", "the file is left alone");
+      assert.equal(await hovers(file, dot), "");
+      await waitFor(formats, (edits) => !edits?.length, "it is not formatted");
+      // The project keeps its features, formatting too, beside such a file.
+      const { document: own } = await openShader();
+      await waitForSidebar((now) => fileOf(now) === "Sidebar.shader", "the project's shader is analyzed");
+      assert.ok(await vscode.commands.executeCommand<vscode.TextEdit[] | undefined>("vscode.executeFormatDocumentProvider", own.uri, { tabSize: 2, insertSpaces: true }));
+      // It becomes Unity's once it is saved with an include of Unity's.
+      const editor = await vscode.window.showTextDocument(document);
+      await editor.edit((edit) => edit.insert(new vscode.Position(0, 0), '#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"\n'));
+      await document.save();
+      await waitFor(() => hovers(file, dot.translate(1)), (found) => found.includes("dot"), "the saved file is Unity's");
+      await waitFor(folds, (ranges) => ranges.length > 0, "it folds");
+    } finally {
+      await settings.update("onlyUnityFiles", undefined, vscode.ConfigurationTarget.Workspace);
+    }
+  });
+
+  test("a file of a project that is not open is analyzed with it and names the project, until another shader is edited", async () => {
     await activateExtension();
     const other = vscode.Uri.joinPath(loose(), "..", "Other Game");
     const file = vscode.Uri.joinPath(other, "Assets", "Far.hlsl");
@@ -73,6 +112,7 @@ if (process.env.UNITY_SHADER_E2E_WINDOW === "folders") {
     const { shader } = await waitForSidebar((now) => now.shader.html.includes('class="elsewhere"'), "the sidebar names the project");
     assert.match(shader.html, /Far\.hlsl is in a Unity project that is not open in this window[^]*Other Game · Unity 6000\.7\.3f1[^]*data-action="openFileProject"/);
     assert.equal((await statusItems()).project?.text, "Not open here: Other Game");
+    assert.equal(fileOf(await sidebar()), "Far.hlsl");
     // The dashboard is no editor: the file stays the one it is about.
     await vscode.commands.executeCommand("unityShader.openDashboard", "home");
     const home = () => vscode.commands.executeCommand<{ html: string }>("unityShader.dashboard");

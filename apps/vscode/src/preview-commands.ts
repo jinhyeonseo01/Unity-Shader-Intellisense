@@ -193,7 +193,7 @@ export class PreviewCommands implements Disposable {
     await this.preview.change(environmentChange(projectRoot, chosen, picked));
   }
 
-  /** Whose packages a folder outside a Unity project is analyzed with. A setting keeps it, so that others who open the folder get the same. */
+  /** Whose packages a folder outside a Unity project is analyzed with. A setting of the folder keeps it, so that others who open the folder get the same. */
   private async pickUnityVersion(projectRoot = this.model.active?.project.root): Promise<void> {
     const folders = (this.model.projects ?? []).filter(({ standalone }) => standalone);
     const root = projectRoot ?? (folders.length === 1 ? folders[0].root : undefined);
@@ -211,7 +211,7 @@ export class PreviewCommands implements Disposable {
     ], l10n.t("The Unity version whose packages {0} uses", projectName(folder.root)), (value) => value === unityVersion);
     if (picked === undefined || picked === unityVersion) return;
     await workspace.getConfiguration("unityShader", Uri.file(folder.root))
-      .update("standalone.unityVersion", picked === "auto" ? undefined : picked, ConfigurationTarget.WorkspaceFolder);
+      .update("standalone.unityVersion", picked === "auto" ? undefined : picked, folder.unopened ? ConfigurationTarget.Global : ConfigurationTarget.WorkspaceFolder);
   }
 
   private async pickMaterial(): Promise<void> {

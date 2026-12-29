@@ -4,15 +4,15 @@
 import { CancellationTokenSource, EventEmitter, languages, window, workspace, type Disposable, type DocumentSelector } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  CLOSED_PROJECT_REQUEST, CONTEXT_REQUEST, ENTERED_NOTIFICATION, PROJECTS_REQUEST, type ClosedProject, type ClosedProjectParams, type ContextParams, type DocumentPlace, type EnteredParams, type IndexStatus, type ShaderContext,
+  CONTEXT_REQUEST, ENTERED_NOTIFICATION, PROJECTS_REQUEST, type ContextParams, type DocumentPlace, type EnteredParams, type IndexStatus, type ShaderContext,
   type UnityConnection, type UnityProject, type VariantCheck,
 } from "@clerin/shader-language-server/protocol";
 
-/** `ask`: the answer has not come; `outside`: the file is in no project or folder of the workspace; `none`: no shader file is active. */
+/** `ask`: the answer has not come; `outside`: the server says nothing of the file, as one left to other extensions; `none`: no shader file is active. */
 export type ContextState = "ask" | "known" | "outside" | "none";
 
 /** A Unity project that no folder of the workspace leads to, and the file of it that was opened. */
-export type Elsewhere = ClosedProject & { uri: string };
+export type Elsewhere = Pick<UnityProject, "root" | "editorVersion"> & { uri: string };
 
 const ANSWER_LIMIT_MS = 5000;
 
@@ -183,13 +183,12 @@ export class ContextModel implements Disposable {
       this.request = undefined;
       request.dispose();
     };
-    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params, request.token).then(async (answer) => {
-      const project = answer ? null : await this.client.sendRequest<ClosedProject | null>(CLOSED_PROJECT_REQUEST, { uri: params.uri } satisfies ClosedProjectParams, request.token);
-      return { answer, elsewhere: project && { ...project, uri: params.uri } };
-    }).then(
-      ({ answer, elsewhere }) => {
+    this.client.sendRequest<ShaderContext | null>(CONTEXT_REQUEST, params, request.token).then(
+      (answer) => {
         finish();
         if (ask !== this.asked) return;
+        const { root, editorVersion, unopened, standalone } = answer?.project ?? {};
+        const elsewhere = root && unopened && !standalone ? { root, editorVersion: editorVersion ?? null, uri: params.uri } : null;
         if (answer) this.last = { context: answer, uri: params.uri, place: params };
         if (this.askedUri === undefined) {
           this.elsewhere = elsewhere;
@@ -208,7 +207,7 @@ export class ContextModel implements Disposable {
       this.projects = projects;
       for (const root of this.indexes.keys()) if (!projects.some((project) => project.root === root)) this.indexes.delete(root);
       if (this.last && !projects.some(({ root }) => root === this.last?.context.project.root)) this.last = null;
-      if (projects.some(({ root }) => root === this.elsewhere?.root)) this.elsewhere = null;
+      if (projects.some(({ root, unopened }) => root === this.elsewhere?.root && !unopened)) this.elsewhere = null;
       this.changed.fire();
     }, () => undefined);
   }
