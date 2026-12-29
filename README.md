@@ -121,22 +121,22 @@ Everything above works without Unity running. An optional, editor-only package a
 
 ## How It Compares
 
-| | This extension | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Shader languages support](https://marketplace.visualstudio.com/items?itemName=slevesque.shader) | [shader-validator](https://marketplace.visualstudio.com/items?itemName=antaalt.shader-validator) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
+| | This extension | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Unity Shader](https://marketplace.visualstudio.com/items?itemName=ashiqi.UnityShader) | [ShaderLabFormatter](https://marketplace.visualstudio.com/items?itemName=LiteFeel.shaderlabformatter) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
 |---|:---:|:---:|:---:|:---:|:---:|
-| Unity `.shader` files (ShaderLab) | ✅ | ✅ | — | — | ✅ |
-| Completion and hover | ✅ | ✅ (full completion: paid) | ✅ | ✅ | ✅ |
-| Go to definition | ✅ | Paid | ✅ | ✅ | ✅ |
+| Completion and hover | ✅ | ✅ (full completion: paid) | ✅ | — | ✅ |
+| Go to definition | ✅ | Paid | ✅ | — | ✅ |
 | Find references | ✅ | Paid | ✅ | — | ✅ |
-| Rename | ✅ | Paid | — | — | ✅ |
-| Errors and warnings | ✅ | Paid | — | ✅ (DXC) | ✅ |
-| Formatting | ✅ | Paid | ✅ (experimental) | ✅ (clang-format) | ✅ |
-| Dimmed inactive `#if` branches | ✅ | Paid | — | ✅ | ✅ |
-| Turning keywords on and off | ✅ | Paid (in comments) | — | ✅ (variants you define) | ✅ |
+| Rename | ✅ | Paid | ✅ | — | ✅ |
+| Errors and warnings | ✅ | Paid | Unused names, variant count | — | ✅ |
+| Formatting | ✅ | Paid | ✅ | ✅ | ✅ |
+| Dimmed inactive `#if` branches | ✅ | Paid | — | — | ✅ |
+| Turning keywords on and off | ✅ | Paid (in comments) | — | — | ✅ |
 | **Keywords read from your project's URP settings and materials** | ✅ | — | — | — | — |
 | **Preprocessed output of a whole pass** | ✅ | — | — | — | — |
 | **Errors that only another keyword combination has** | ✅ | — | — | — | — |
-| **Include graph of the project** | ✅ | — | — | Tree of one file | — |
+| **Include graph of the project** | ✅ | — | — | — | — |
 | Shader, property and keyword names in C# strings | ✅ | — | — | — | Partly |
+| Mobile performance hints | — | — | ✅ | — | — |
 | Step-through shader debugging | — | — | — | — | ✅ (Windows) |
 | Price | Free, open source | Free, paid for more | Free, open source | Free, open source | Paid, free for non-commercial use |
 
