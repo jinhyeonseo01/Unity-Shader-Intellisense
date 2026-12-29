@@ -119,6 +119,29 @@ URP, Core, 내 헤더의 모든 함수·매크로·타입을 제안합니다. �
 
 위의 기능은 모두 Unity가 꺼져 있어도 됩니다. 선택으로 넣는 에디터 전용 패키지는 실행 중인 에디터만 아는 것을 더합니다. 선택한 머티리얼, 아직 저장하지 않은 설정, Unity 셰이더 컴파일러의 오류입니다. 설치 방법은 [퀵 스타트](#퀵-스타트)에 있습니다.
 
+## 다른 도구와 비교
+
+| | 이 확장 | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Shader languages support](https://marketplace.visualstudio.com/items?itemName=slevesque.shader) | [shader-validator](https://marketplace.visualstudio.com/items?itemName=antaalt.shader-validator) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Unity `.shader` 파일(ShaderLab) | ✅ | ✅ | — | — | ✅ |
+| 자동완성과 호버 | ✅ | ✅ (전체 완성은 유료) | ✅ | ✅ | ✅ |
+| 정의로 이동 | ✅ | 유료 | ✅ | ✅ | ✅ |
+| 참조 찾기 | ✅ | 유료 | ✅ | — | ✅ |
+| 이름 바꾸기 | ✅ | 유료 | — | — | ✅ |
+| 오류와 경고 | ✅ | 유료 | — | ✅ (DXC) | ✅ |
+| 서식 | ✅ | 유료 | ✅ (실험적) | ✅ (clang-format) | ✅ |
+| 비활성 `#if` 갈래 흐리게 | ✅ | 유료 | — | ✅ | ✅ |
+| 키워드 켜고 끄기 | ✅ | 유료 (주석으로 지정) | — | ✅ (직접 정의한 변형) | ✅ |
+| **프로젝트의 URP 설정과 머티리얼에서 키워드 읽기** | ✅ | — | — | — | — |
+| **Pass 전체의 전처리 결과** | ✅ | — | — | — | — |
+| **다른 키워드 조합에서만 나는 오류 찾기** | ✅ | — | — | — | — |
+| **프로젝트의 include 그래프** | ✅ | — | — | 파일 하나의 트리 | — |
+| C# 문자열의 셰이더·프로퍼티·키워드 이름 | ✅ | — | — | — | 일부 |
+| 셰이더 단계별 디버깅 | — | — | — | — | ✅ (Windows) |
+| 가격 | 무료, 오픈소스 | 무료, 추가 기능은 유료 | 무료, 오픈소스 | 무료, 오픈소스 | 유료, 비상업적 용도는 무료 |
+
+2026년 12월 29일에 각 도구의 공식 문서를 보고 정리했습니다. **유료**는 유료판에만 있는 기능이고, `—`는 문서에 언급이 없는 기능입니다. 틀렸거나 바뀐 것이 있으면 [이슈](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues)로 알려 주세요.
+
 ## ShaderlabVSCode나 Rider를 써 봤다면
 
 | 익숙한 기능 | 여기서는 |

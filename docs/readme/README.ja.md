@@ -119,6 +119,29 @@ URP、Core、自分のヘッダーにあるすべての関数、マクロ、型�
 
 ここまでの機能は、Unity を起動していなくてもすべて使えます。任意で追加するエディター専用パッケージは、実行中のエディターだけが知っていることを加えます。選択中のマテリアル、まだ保存していない設定、Unity のシェーダーコンパイラーのエラーです。インストール方法は[クイックスタート](#クイックスタート)にあります。
 
+## 他のツールとの比較
+
+| | この拡張機能 | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Shader languages support](https://marketplace.visualstudio.com/items?itemName=slevesque.shader) | [shader-validator](https://marketplace.visualstudio.com/items?itemName=antaalt.shader-validator) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Unity の `.shader` ファイル（ShaderLab） | ✅ | ✅ | — | — | ✅ |
+| 補完とホバー | ✅ | ✅ (完全な補完は有料) | ✅ | ✅ | ✅ |
+| 定義へ移動 | ✅ | 有料 | ✅ | ✅ | ✅ |
+| 参照の検索 | ✅ | 有料 | ✅ | — | ✅ |
+| 名前の変更 | ✅ | 有料 | — | — | ✅ |
+| エラーと警告 | ✅ | 有料 | — | ✅ (DXC) | ✅ |
+| フォーマット | ✅ | 有料 | ✅ (試験的) | ✅ (clang-format) | ✅ |
+| 非アクティブな `#if` 分岐を暗く表示 | ✅ | 有料 | — | ✅ | ✅ |
+| キーワードのオン・オフ | ✅ | 有料 (コメントで指定) | — | ✅ (自分で定義したバリアント) | ✅ |
+| **プロジェクトの URP 設定とマテリアルからキーワードを読み取る** | ✅ | — | — | — | — |
+| **Pass 全体のプリプロセス結果** | ✅ | — | — | — | — |
+| **別のキーワードの組み合わせでだけ起きるエラーの検出** | ✅ | — | — | — | — |
+| **プロジェクトの include グラフ** | ✅ | — | — | 1 ファイルのツリー | — |
+| C# の文字列にあるシェーダー・プロパティ・キーワード名 | ✅ | — | — | — | 一部 |
+| シェーダーのステップ実行デバッグ | — | — | — | — | ✅ (Windows) |
+| 価格 | 無料、オープンソース | 無料、追加機能は有料 | 無料、オープンソース | 無料、オープンソース | 有料、非商用は無料 |
+
+2026 年 12 月 29 日時点の各ツールの公式ドキュメントに基づきます。**有料**は有料版だけの機能、`—` はドキュメントに記載がない機能です。誤りや変更があれば [Issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues) でお知らせください。
+
 ## ShaderlabVSCode や Rider を使ったことがあるなら
 
 | おなじみの機能 | この拡張機能では |
