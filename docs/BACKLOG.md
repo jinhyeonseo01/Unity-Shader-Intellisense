@@ -37,7 +37,8 @@
 | **Unreal Engine 지원**: `.usf`와 `.ush`, `/Engine/...` 가상 경로, Unreal의 매크로. 지금은 Unity의 것이 아닌 `.hlsl`을 다른 확장에 맡기는 설정(`unityShader.onlyUnityFiles`)만 있다 | 지원하기로 정할 때(2026-12-29에는 하지 않기로 했다) |
 | **팀 프리셋**: 키워드 프리셋을 프로젝트에 두고 함께 쓴다 | 프로젝트 파일을 써야 해서 보류했다. 개인 프리셋의 내보내기·가져오기는 있다 |
 | **Built-in 셰이더의 URP 전환 점검**: 바꿀 자리를 보이고, 뜻이 같은 것만 빠른 수정을 준다 | 쓰임을 보고 정한다 |
-| **아직 없는 진단**: 한 갈래에서만 값을 돌려주는 함수(FXC·DXC 모두 오류로 끝내지만 실행 흐름을 따져야 한다), 진입 함수의 시맨틱(`SV_Target` 등), `#pragma target`보다 높은 Shader Model의 함수, 우열을 가릴 수 없는 호출, 한 SubShader의 같은 `LightMode` | Unity(FXC·DXC)가 언제 오류를 내는지 먼저 잰다 |
+| **아직 없는 진단**: 한 갈래에서만 값을 돌려주는 함수, 단계에 맞지 않는 시맨틱(`SV_Target` 등), 우열을 가릴 수 없는 호출, 호출이 넘긴 상수로 정해지는 인덱스, 텍스처의 이름도 상태의 이름도 아닌 `SamplerState`(이상 다섯은 Unity에서 늘 오류다. 테스트의 `GAPS`), `#pragma target`보다 높은 Shader Model의 함수, 한 SubShader의 같은 `LightMode`, 한 컴파일러만 거절하는 코드(예: FXC만 거절하는 구조체와 같은 이름의 변수, `float const a`) | Unity(FXC·DXC)가 언제 오류를 내는지 먼저 잰다 |
+| **컴퓨트 셰이더를 커널마다 분석**: 지금은 프래그먼트 단계로, `#pragma kernel`에 적은 매크로 없이 한 번 읽는다. 그래서 흐려지는 코드가 Unity와 다르고, 커널의 매크로가 정하는 타입을 모른다고 하며(HDRP의 `DepthOfFieldMip.compute`), 문법 오류는 경고로만 보인다 | Unity가 컴퓨트에 정의하는 매크로를 먼저 잰다 |
 | **앞 URP 버전의 지원 기간**: 최신과 LTS를 지키고, LTS는 Unity의 일반 지원이 끝나고 6개월 뒤까지, 중간 버전은 다음 버전을 지원하고 6개월 뒤까지 두자는 제안이 있다 | 지킬 버전이 셋이 될 때 |
 | **다른 Unity 버전에서의 심볼 설명**: 정의가 크게 달라진 이름은 설명을 숨긴다 | URP의 다음 마이너 버전이 나와 정의를 비교할 수 있을 때 |
 | **키워드 실측의 빈 곳**: `pnpm oracle:rendering-keywords`는 Direct3D 11만 잰다. 다른 플랫폼, XR, GPU Resident Drawer의 규칙은 C#만 읽었다 | 그 규칙이 틀렸다는 보고가 있거나 고칠 때 |

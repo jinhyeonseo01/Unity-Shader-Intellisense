@@ -4,6 +4,7 @@ import { SourceFile } from "../src/text/source-file";
 import { preprocess } from "../src/preprocess/preprocessor";
 import { UnitServices } from "../src/services/services";
 import { addUnitDiagnostics, type Diagnostic, type TextEdit } from "../src/language-service/diagnostics";
+import { LanguageService } from "../src/language-service/language-service";
 import { formatMessage } from "../src/text/message";
 
 const FILE = "d.hlsl";
@@ -201,6 +202,64 @@ test("a function that is called and never returns a value", () => {
     "void f(float x) { x *= 2; }", "float f(float x);", "float f(float x) { for (int i = 0; i < 4; i++) { return x; } }",
     "float f(float x) {\n#ifdef _A\n    return x;\n#endif\n}", "#define OUT(v) return v\nfloat f(float x) { OUT(x); }", "float f(float x) { UNKNOWN(x); }",
   ]) assert.deepEqual(found(fine, "f(c.x); return c;"), [], fine);
+});
+
+// The diagnostics of a pass, which says what Unity compiles; a file alone does not.
+const passes = new LanguageService({ fetchSource: async () => null, exists: () => false, declarations: () => null, packageContext: async () => null, ready: async () => undefined });
+let version = 0;
+async function saidOfPass(code: string, vert = "return p;") {
+  passes.setDocument("Assets/Pass.shader", `Shader "Pass" { SubShader { Pass { HLSLPROGRAM
+#pragma vertex vert
+#pragma fragment frag
+${code}
+float4 vert(float4 p : POSITION) : SV_POSITION { ${vert} }
+ENDHLSL
+} } }`, ++version);
+  const { diagnostics } = (await passes.fileView("Assets/Pass.shader", { keywords: [], host: null }))!;
+  return (diagnostics ?? []).filter(({ severity }) => severity === "error" || severity === "warning").map(({ code: name, severity, message, line, related }) =>
+    [`${severity === "error" ? "" : `${severity} `}${name}`, formatMessage(message), line - 3, ...(related ?? []).map((place) => place.line - 3)]);
+}
+const FRAG = "float4 frag() : SV_Target { return 1; }";
+
+test("names: declared twice, too late, or in a block that has ended", async () => {
+  assert.deepEqual(await saidOfPass(`float a;\nfloat a;\n${FRAG}`), [["HLSL_REDEFINITION", "'a' is declared twice.", 2, 1]]);
+  assert.deepEqual(await saidOfPass(`${FRAG}\nfloat f() { return g(); }\nfloat g() { return 1; }`), [["HLSL_OUT_OF_SCOPE", "'g' is declared after this.", 2, 3]]);
+  assert.deepEqual(await saidOfPass(`float f() {\n{ float a = 1; }\nreturn a; }\n${FRAG}`), [["HLSL_OUT_OF_SCOPE", "'a' is declared in a block that has ended.", 3, 2]]);
+  // What a header that was not found declares is not known.
+  assert.deepEqual((await saidOfPass(`#include "None.hlsl"\nfloat a;\nfloat a;\n${FRAG}`)).filter(([code]) => code === "HLSL_REDEFINITION"), []);
+});
+
+test("a syntax error is an error in a pass whose headers are all found", async () => {
+  const broken = "float f() { return 1 }";
+  assert.deepEqual((await saidOfPass(`${broken}\n${FRAG}`)).map(([code]) => code), ["HLSL_PARSE"]);
+  assert.ok((await saidOfPass(`#include "None.hlsl"\n${broken}\n${FRAG}`)).some(([code]) => code === "warning HLSL_PARSE"));
+  assert.deepEqual(diagnosticsOf(broken).map(({ code, severity }) => [code, severity]), [["HLSL_PARSE", "warning"]]);
+});
+
+test("a namespace, and a declaration in a condition", async () => {
+  const space = "namespace N { float f() { return 1; } float g() { return f(); } }";
+  assert.deepEqual(await saidOfPass(`${space}\nfloat h() { return N::g(); }\n${FRAG}`), []);
+  assert.deepEqual(await saidOfPass(`${space}\nusing namespace N;\nfloat h() { return g(); }\n${FRAG}`), []);
+  assert.deepEqual(await saidOfPass(`${space}\nfloat h() { return g(); }\n${FRAG}`), [["warning HLSL_UNRESOLVED", "'g' is not declared in this unit.", 2]]);
+  assert.deepEqual(await saidOfPass(`float h(float x) {\nif (float a = x) return 1;\nreturn a; }\n${FRAG}`), [["HLSL_OUT_OF_SCOPE", "'a' is declared in a block that has ended.", 3, 2]]);
+});
+
+test("a compute shader whose kernels have macros is not read as Unity compiles it", async () => {
+  const errors = async (pragma: string) => {
+    passes.setDocument("Assets/C.compute", `${pragma}\n#ifdef RW\nRWTexture2D<float> t;\n#else\nTexture2D<float> t;\n#endif\n[numthreads(8, 8, 1)] void A(uint2 id : SV_DispatchThreadID) { t[id] = 1; }`, ++version);
+    return ((await passes.fileView("Assets/C.compute", { keywords: [], host: null }))!.diagnostics ?? []).map(({ code }) => code);
+  };
+  assert.deepEqual(await errors("#pragma kernel A"), ["HLSL_NOT_ASSIGNABLE"]);
+  assert.deepEqual(await errors("#pragma kernel A RW"), []);
+});
+
+test("what the vertex function runs of the fragment stage", async () => {
+  const sample = "Texture2D t; SamplerState s;\nfloat4 f(float2 uv) {\nreturn t.Sample(s, uv); }";
+  assert.deepEqual(await saidOfPass(`${sample}\n${FRAG}`, "return p + f(p.xy);"),
+    [["HLSL_STAGE", "'Sample' chooses a mip level from neighboring fragments, and the vertex function 'vert' runs it. 'SampleLevel' takes the level.", 3, 5]]);
+  assert.deepEqual(await saidOfPass(`${sample}\n${FRAG}`, "f(p.xy); return p;"), []);
+  // The pass is read as its fragment stage.
+  assert.deepEqual(await saidOfPass(`${sample}\n#ifdef SHADER_STAGE_VERTEX\n#endif\n${FRAG}`, "return p + f(p.xy);"), []);
 });
 
 test("valid code has no diagnostics", () => {

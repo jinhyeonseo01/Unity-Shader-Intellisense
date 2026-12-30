@@ -66,8 +66,10 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
   return view.diagnostics.flatMap((found) => {
     const needsShader = hostless && NEED_SHADER.has(found.code);
     // No index of an unopened project can find the shader.
+    // Its macros and overloads can change what any of its code means.
+    const unsure = hostless && found.code.startsWith("HLSL_");
     const severity = (uncertain && found.code.startsWith("HLSL_")) || (needsShader && unopened) ? null
-      : alone && isMissingPackage(found) ? DiagnosticSeverity.Information : weakened(severityOf(found, unresolved), needsShader);
+      : alone && isMissingPackage(found) ? DiagnosticSeverity.Information : weakened(severityOf(found, unresolved), unsure);
     if (severity === null) return [];
     const include = NOT_DECLARED.has(found.code) ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;

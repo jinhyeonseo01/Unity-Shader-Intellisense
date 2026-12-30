@@ -1,4 +1,6 @@
 import type { BoundSymbol } from "../bind/binder";
+import type { Entry } from "../check/live-code";
+import { functionsOf } from "../check/walk";
 import type { FunctionDecl } from "../hlsl/ast";
 import { fileTokens, lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
@@ -35,8 +37,7 @@ export function codeNameAt(tokens: readonly Token[], offset: number): number {
 }
 
 export function functionDeclarations(services: UnitServices): FunctionDecl[] {
-  return services.unit.ast.decls.flatMap((decl) =>
-    decl.kind === "FunctionDecl" ? [decl] : decl.kind === "StructDecl" ? decl.methods : []);
+  return functionsOf(services.unit.ast.decls);
 }
 
 export function directLocation(services: UnitServices, index: number): Location | null {
@@ -44,9 +45,20 @@ export function directLocation(services: UnitServices, index: number): Location 
   return token && !token.expansion ? { fileId: token.fileId, start: token.start, end: token.end } : null;
 }
 
+/** The functions that the unit's pragmas compile for a stage. */
+export function entriesOf({ unit: { bound, result } }: UnitServices): Entry[] {
+  // A pass is read as its fragment stage.
+  const none = new Set<string>();
+  const testing = new Set(result.macroUses.filter(({ inDirective, name }) => inDirective && name.startsWith("SHADER_STAGE_")).map(({ location }) => location.fileId));
+  return result.pragmas.flatMap(({ honored, text }) => {
+    const [stage, name] = text.split(/\s+/, 2);
+    return honored && ENTRY_PRAGMAS.has(stage) ? (bound.globals.get(name) ?? []).map((symbol) => ({ stage, symbol, unlike: stage === "fragment" ? none : testing })) : [];
+  });
+}
+
 /** The functions that code from the entry points on calls, and the ids of the variables it reads. */
 export function reached(services: UnitServices): { functions: ReadonlySet<BoundSymbol>; reads: ReadonlySet<string> } {
-  const { bound, result } = services.unit;
+  const { bound } = services.unit;
   const bodies = new Map(functionDeclarations(services).filter(({ body }) => body).map((fn) => [fn.nameToken, fn]));
   const occurrences = [...bound.occurrences].sort((a, b) => a.token - b.token);
   const firstFrom = (token: number) => {
@@ -58,11 +70,7 @@ export function reached(services: UnitServices): { functions: ReadonlySet<BoundS
     }
     return low;
   };
-  const functions = new Set<BoundSymbol>();
-  for (const pragma of result.pragmas) {
-    const [stage, entry] = pragma.text.split(/\s+/, 2);
-    if (pragma.honored && ENTRY_PRAGMAS.has(stage)) for (const symbol of bound.globals.get(entry) ?? []) functions.add(symbol);
-  }
+  const functions = new Set(entriesOf(services).map(({ symbol }) => symbol));
   const reads = new Set<string>();
   // A Set visits what is added while it is iterated.
   for (const { declToken } of functions) {

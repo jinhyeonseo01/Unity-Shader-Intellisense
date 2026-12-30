@@ -9,30 +9,36 @@ import { T, typeToString } from "../types/type";
 import type { Report, Unit } from "./finding";
 import type { Writable } from "./target-rules";
 
-type Call = Extract<Expr, { kind: "Call" }>;
+export type Call = Extract<Expr, { kind: "Call" }>;
 
-export function callRules({ bound: { symbols, structs, tokenTypes } }: Unit, report: Report, writable: Writable): (call: Call) => void {
-  const signaturesOf = ({ callee }: Call): readonly BuiltinSignature[] => {
-    if (callee.kind === "Ident") return tokenTypes.has(callee.token) ? intrinsicSignatures(callee.name) : [];
-    const object = callee.kind === "Member" ? callee.object.valueType : undefined;
-    return callee.kind === "Member" && object && isDescribed(object) ? methodSignatures(object, callee.name) : [];
-  };
+/** What an intrinsic or a method of an object can take. */
+function signaturesOf({ bound: { tokenTypes } }: Unit, { callee }: Call): readonly BuiltinSignature[] {
+  if (callee.kind === "Ident") return tokenTypes.has(callee.token) ? intrinsicSignatures(callee.name) : [];
+  const object = callee.kind === "Member" ? callee.object.valueType : undefined;
+  return callee.kind === "Member" && object && isDescribed(object) ? methodSignatures(object, callee.name) : [];
+}
+
+/** The arguments that the call writes to. */
+export function writtenArguments(unit: Unit, call: Call): Expr[] {
+  const { symbols, structs } = unit.bound;
+  const symbol = call.callee.symbolId === undefined ? undefined : symbols.get(call.callee.symbolId);
+  if (symbol) return call.args.filter((_, i) => symbol.params?.outputs[i]);
+  const types = call.args.map((arg) => arg.valueType ?? T.unknown);
+  const taken = signaturesOf(unit, call).find((signature) => fitsSignature(signature, types, structs));
+  return call.args.filter((_, i) => isOutput(taken?.params[i] ?? ""));
+}
+
+export function callRules(unit: Unit, report: Report, writable: Writable): (call: Call) => void {
+  const { symbols, structs } = unit.bound;
 
   return (call) => {
     const { callee, args } = call;
-    const symbol = callee.symbolId === undefined ? undefined : symbols.get(callee.symbolId);
-    if (symbol) {
-      args.forEach((arg, i) => symbol.params?.outputs[i] && writable(arg));
-      return;
-    }
-    const signatures = signaturesOf(call);
+    for (const arg of writtenArguments(unit, call)) writable(arg);
+    if (callee.symbolId !== undefined && symbols.has(callee.symbolId)) return;
+    const signatures = signaturesOf(unit, call);
     if (!signatures.length || (callee.kind !== "Ident" && callee.kind !== "Member")) return;
     const types = args.map((arg) => arg.valueType ?? T.unknown);
-    const taken = signatures.find((signature) => fitsSignature(signature, types, structs));
-    if (taken) {
-      args.forEach((arg, i) => isOutput(taken.params[i] ?? "") && writable(arg));
-      return;
-    }
+    if (signatures.some((signature) => fitsSignature(signature, types, structs))) return;
     const { head, params } = signatures.find((signature) => signature.params.length === args.length) ?? signatures[0];
     report({
       code: "HLSL_NO_OVERLOAD", first: callee.token, last: callee.token,

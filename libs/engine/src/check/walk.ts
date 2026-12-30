@@ -1,6 +1,6 @@
 // Goes through statements and expressions, for the rules.
 
-import type { Expr, Stmt } from "../hlsl/ast";
+import type { Decl, Expr, FunctionDecl, Stmt, StructDecl } from "../hlsl/ast";
 
 export function childrenOf(expr: Expr): readonly Expr[] {
   switch (expr.kind) {
@@ -30,8 +30,35 @@ export function eachStatement(stmt: Stmt | null, visit: (stmt: Stmt) => void): v
   visit(stmt);
   switch (stmt.kind) {
     case "Block": stmt.statements.forEach((inner) => eachStatement(inner, visit)); return;
-    case "If": eachStatement(stmt.then, visit); eachStatement(stmt.else, visit); return;
+    case "If": eachStatement(stmt.init, visit); eachStatement(stmt.then, visit); eachStatement(stmt.else, visit); return;
     case "For": eachStatement(stmt.init, visit); eachStatement(stmt.body, visit); return;
-    case "While": case "DoWhile": case "Switch": eachStatement(stmt.body, visit); return;
+    case "While": eachStatement(stmt.init, visit); eachStatement(stmt.body, visit); return;
+    case "DoWhile": case "Switch": eachStatement(stmt.body, visit); return;
   }
+}
+
+/** What the statement itself computes, not the statements in it. */
+export function expressionsOf(stmt: Stmt): readonly Expr[] {
+  const written = (() => {
+    switch (stmt.kind) {
+      case "DeclStmt": return stmt.decl.kind === "VarDecl" ? stmt.decl.declarators.map(({ init }) => init) : [];
+      case "ExprStmt": return [stmt.expr];
+      case "If": case "While": case "DoWhile": return [stmt.cond];
+      case "For": return [stmt.cond, stmt.step];
+      case "Switch": case "Case": case "Return": return [stmt.value];
+      default: return [];
+    }
+  })();
+  return written.filter((expr) => expr !== null);
+}
+
+/** The functions of the declarations, those of structs too. */
+export function functionsOf(decls: readonly Decl[]): FunctionDecl[] {
+  const methodsOf = ({ methods, nested }: StructDecl): FunctionDecl[] => [...methods, ...nested.flatMap(methodsOf)];
+  return decls.flatMap((decl) => {
+    if (decl.kind === "FunctionDecl") return [decl];
+    if (decl.kind === "CBufferDecl") return functionsOf(decl.members);
+    const struct = decl.kind === "TypedefDecl" ? decl.type : decl;
+    return struct.kind === "StructDecl" ? methodsOf(struct) : [];
+  });
 }

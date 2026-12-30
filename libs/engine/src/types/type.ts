@@ -62,6 +62,11 @@ export const OBJECT_TYPE_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(
 
 export const DXR_TYPES = ["RaytracingAccelerationStructure", "RayQuery", "RayDesc", "BuiltInTriangleIntersectionAttributes"];
 
+/** Whether every part of the type is known, so that another key is another type. */
+export function isKnown(t: Type): boolean {
+  return t.k === "array" ? t.size !== null && isKnown(t.elem) : t.k === "object" ? t.args.every(isKnown) : t.k !== "unknown";
+}
+
 export function isNumeric(t: Type): t is Extract<Type, { k: "scalar" | "vector" | "matrix" }> {
   return t.k === "scalar" || t.k === "vector" || t.k === "matrix";
 }

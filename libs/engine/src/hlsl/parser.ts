@@ -8,11 +8,11 @@ import { message, type Message } from "../text/message";
 import { DXR_TYPES } from "../types/type";
 import type {
   Block, CBufferDecl, Decl, Declarator, EnumDecl, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
-  SemanticSite, StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, VarDecl,
+  SemanticSite, StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, UsingDecl, VarDecl,
 } from "./ast";
 
 const SCALAR_RE = /^(bool|int|uint|dword|half|float|double|min16float|min10float|min16int|min12int|min16uint|int16_t|uint16_t|int32_t|uint32_t|int64_t|uint64_t|float16_t|float32_t|float64_t)([1-4](x[1-4])?)?$/;
-const OBJECT_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(Array)?|Texture2DMS(Array)?|Buffer|StructuredBuffer|ByteAddressBuffer|Texture2DMSArray)|AppendStructuredBuffer|ConsumeStructuredBuffer|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|texture(1D|2D|3D|CUBE)?|Texture|ConstantBuffer|RaytracingAccelerationStructure|FeedbackTexture2D(Array)?|InputPatch|OutputPatch|PointStream|LineStream|TriangleStream|vector|matrix|string|void)$/;
+const OBJECT_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(Array)?|Texture2DMS(Array)?|Buffer|StructuredBuffer|ByteAddressBuffer|Texture2DMSArray)|AppendStructuredBuffer|ConsumeStructuredBuffer|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|texture(1D|2D|3D|CUBE)?|Texture|ConstantBuffer|RaytracingAccelerationStructure|FeedbackTexture2D(Array)?|InputPatch|OutputPatch|BlendState|DepthStencilState|RasterizerState|PointStream|LineStream|TriangleStream|vector|matrix|string|void)$/;
 
 const MODIFIERS = new Set([
   "in", "out", "inout", "uniform", "static", "const", "extern", "volatile", "precise", "shared", "groupshared",
@@ -39,11 +39,24 @@ const RESERVED_WORDS = new Set([
   "return", "if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "discard",
   "struct", "typedef", "cbuffer", "tbuffer", "static", "const", "uniform", "in", "out", "inout", "true", "false",
 ]);
+// Words that neither of Unity's compilers takes as the name of a variable. Others that
+// HLSL reserves name one in FXC or in DXC (`word ...` of tests/hlsl-rules.unity.json).
+const NOT_NAMES = new Set([
+  ...RESERVED_WORDS, "extern", "volatile", "shared", "groupshared", "nointerpolation", "linear", "centroid", "noperspective",
+  "row_major", "column_major", "inline", "snorm", "unorm", "point", "line", "triangle", "lineadj", "triangleadj", "export",
+  "asm", "class", "interface", "namespace", "packoffset", "register", "technique", "technique10", "technique11", "unsigned", "void",
+  "auto", "catch", "const_cast", "delete", "dynamic_cast", "enum", "explicit", "friend", "goto", "mutable", "new", "operator",
+  "private", "protected", "public", "reinterpret_cast", "signed", "sizeof", "static_cast", "template", "throw", "try", "typename",
+  "union", "using", "virtual",
+]);
 
 function splitQualifiedName(qualified: string): { owner: string | null; name: string } {
   const at = qualified.lastIndexOf("::");
   return at < 0 ? { owner: null, name: qualified } : { owner: qualified.slice(0, at), name: qualified.slice(at + 2) };
 }
+
+// How both compilers let a number be written; `1.0.xxx` is one token. FXC alone has no `0b101` and `1ull`.
+const NUMBER = /^(?:0[xX][0-9a-fA-F]+[uUlL]*|0[bB][01]+[uUlL]*|\d+[uUlL]*|(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?[fFhHlL]?|\d+[eE][+-]?\d+[fFhHlL]?)(?:\.[xyzwrgba]{1,4})?$/;
 
 export function isBuiltinTypeName(name: string): boolean {
   return SCALAR_RE.test(name) || OBJECT_RE.test(name) || DXR_TYPES.includes(name);
@@ -101,6 +114,10 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     }
     error(message("hlsl.expected", { text }));
     return false;
+  };
+  /** `token` is written as the name of a declaration. */
+  const checkName = (token: number) => {
+    if (NOT_NAMES.has(tokens[token].text)) errors.push({ token, message: message("hlsl.reservedName", { name: tokens[token].text }) });
   };
   const isTypeName = (name: string | undefined) => !!name && (typeNames.has(name) || isBuiltinTypeName(name));
 
@@ -202,8 +219,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   const atStructDefinition = (): boolean => STRUCT_WORDS.has(peek()?.text ?? "")
     && (at("{", 1) || (peek(1)?.kind === "identifier" && /^[{:;]$/.test(peek(2)?.text ?? "")));
 
+  /** Skips `[unroll(4)]` and `[[vk::binding(0)]]`. */
   const skipAttributes = () => {
-    while (at("[") && (peek(1)?.kind === "identifier") && !isTypeName(peek(1)?.text)) {
+    while (at("[") && (at("[", 1) || (peek(1)?.kind === "identifier" && !isTypeName(peek(1)?.text)))) {
       let depth = 0;
       do {
         if (at("[")) depth += 1;
@@ -260,11 +278,22 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       if (at(">")) pos += 1;
       else if (at(">>")) {
         // `Buffer<vector<float,4>>`: split the token logically
+        error(message("hlsl.closingBrackets"));
         const replacement = { ...tokens[pos], text: ">" };
         tokens[pos] = replacement;
         if (prefix && !saved && pos < prefix.length) replacements.push([pos, replacement]);
       }
       type.last = pos - 1;
+    }
+    return type;
+  };
+
+  /** `float const a`, as DXC takes it: the type, with the word after it among the modifiers. */
+  const parseTypeAndConst = (modifiers: string[]): TypeRef | null => {
+    const type = parseType();
+    while (type && at("const")) {
+      modifiers.push("const");
+      pos += 1;
     }
     return type;
   };
@@ -334,6 +363,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       return null;
     }
     const { owner, name } = splitQualifiedName(readQualifiedName());
+    checkName(pos - 1);
     const d: Declarator = { owner, name, nameToken: pos - 1, arrayDims: parseArrayDims(), semantic: null, register: null, init: null, first, last: first };
     parseSemanticTail(d, field ? "field" : undefined);
     if (at("<")) {
@@ -368,12 +398,14 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
 
   /** A struct without what follows its `}`. */
   const parseStructBody = (first: number): StructDecl => {
-    pos += 1; // struct
+    const keyword = peek()!.text as StructDecl["keyword"];
+    pos += 1;
     let name: string | null = null;
     let nameToken: number | null = null;
     if (peek()?.kind === "identifier" && !at("{")) {
       name = peek()!.text;
       nameToken = pos;
+      checkName(pos);
       typeNames.add(name);
       pos += 1;
     }
@@ -403,7 +435,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       }
       expect("}");
     }
-    return { kind: "StructDecl", name, nameToken, bases, body, fields, methods, nested, trailing: [], ...span(first) };
+    return { kind: "StructDecl", keyword, name, nameToken, bases, body, fields, methods, nested, trailing: [], ...span(first) };
   };
 
   const parseStruct = (first: number): StructDecl => {
@@ -414,7 +446,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       if (at(",")) pos += 1;
       else break;
     }
-    if (at(";")) pos += 1;
+    expect(";");
     return { ...struct, ...span(first) };
   };
 
@@ -435,9 +467,16 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return { kind: "TypedefDecl", type, declarators, ...span(first) };
   };
 
-  // `using A = float3;`
-  const parseUsing = (first: number): TypedefDecl | null => {
+  // `using A = float3;`, `using namespace N;`, `using N::f;`
+  const parseUsing = (first: number): TypedefDecl | UsingDecl | null => {
     pos += 1;
+    if (!at("=", 1)) {
+      const whole = at("namespace");
+      if (whole) pos += 1;
+      const imported = readQualifiedName();
+      expect(";");
+      return { kind: "UsingDecl", name: imported, whole, ...span(first) };
+    }
     const nameToken = pos;
     const name = peek()!.text;
     pos += 2;
@@ -495,12 +534,13 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   };
 
   function parseVarDecl(first: number, modifiers: string[], field = false): VarDecl | null {
-    const type = parseType();
+    const type = parseTypeAndConst(modifiers);
     if (!type) return null;
     const declarators = parseDeclarators(field);
     if (!declarators) return null;
     // `SamplerState s { Filter = MIN_MAG_MIP_LINEAR; };`
-    if (/^sampler/i.test(type.name) && at("{")) skipBraces();
+    if (at("{") && /^sampler|State$/i.test(type.name)) skipBraces();
+    else if (at("{")) declarators.at(-1)!.init = parseInitList(); // `float a { 1 };`, as DXC takes it
     // Without its `;` (code being typed) the declaration still declares its
     // names; the next statement starts where it stopped.
     expect(";");
@@ -515,7 +555,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       const first = pos;
       skipAttributes();
       const modifiers = parseModifiers();
-      const type = parseType();
+      const type = parseTypeAndConst(modifiers);
       if (!type) {
         error(message("hlsl.expectedParameterType"));
         while (!eof() && !at(",") && !at(")")) pos += 1;
@@ -524,6 +564,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         if (peek()?.kind === "identifier" && !atDeclarationLine()) {
           p.name = peek()!.text;
           p.nameToken = pos;
+          checkName(pos);
           pos += 1;
         }
         p.arrayDims = parseArrayDims();
@@ -535,8 +576,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         p.last = pos - 1;
         params.push(p);
       }
-      if (at(",")) pos += 1;
-      else break;
+      if (!at(",")) break;
+      pos += 1;
+      if (at(")")) error(message("hlsl.expectedParameterType"));
     }
     expect(")");
     return params;
@@ -565,6 +607,11 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         decl.members.push(parseStruct(pos));
         continue;
       }
+      if (atFunction()) {
+        const method = parseTopLevel();
+        if (method?.kind === "FunctionDecl") decl.members.push(method);
+        continue;
+      }
       const errorsBefore = errors.length;
       const member = parseVarDecl(pos, modifiers);
       if (member) decl.members.push(member);
@@ -577,7 +624,28 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return decl;
   };
 
-  const atUsing = () => at("using") && peek(1)?.kind === "identifier" && at("=", 2);
+  const atUsing = () => at("using") && peek(1)?.kind === "identifier" && (at("=", 2) || at("::", 2) || at("namespace", 1));
+  /** `_Static_assert(a == b, "why");`, which declares nothing. */
+  const atStaticAssert = () => at("_Static_assert") && at("(", 1);
+  const parseStaticAssert = () => {
+    pos += 1;
+    parseArgs();
+    expect(";");
+  };
+  /** `Type name(...)` and what a function has after it: a prototype ends there, a definition goes on. */
+  const atFunction = (): "prototype" | "definition" | null => {
+    if (!startsType()) return null; // `return f(float3(1, 2, 3));`
+    const start = pos;
+    const errorsBefore = errors.length;
+    const name = parseType() && peek()?.kind === "identifier" && at("(", 1) ? pos : null;
+    const close = name === null ? null : closingParen(name + 1);
+    // Without parameters, or with a type at the start: not the arguments of a macro.
+    const parameters = name !== null && (close === name + 2 || startsType(name + 2 - pos));
+    pos = start;
+    errors.length = errorsBefore;
+    const after = close === null || !parameters ? undefined : read(close + 1)?.text;
+    return after === ";" ? "prototype" : after === "{" ? "definition" : null;
+  };
   const atEnum = () => at("enum") && (at("{", 1) || peek(1)?.kind === "identifier");
 
   // ---- top level ----
@@ -595,6 +663,10 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     if (t.text === "typedef") return parseTypedef(first);
     if (atUsing()) return parseUsing(first);
     if (atEnum()) return parseEnum(first);
+    if (atStaticAssert()) {
+      parseStaticAssert();
+      return null;
+    }
     if (EFFECT_BLOCKS.has(t.text) && (at("{", 1) || at("{", 2))) {
       while (!at("{")) pos += 1;
       skipBraces();
@@ -602,7 +674,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     }
     const modifiers = parseModifiers();
     const typeStart = pos;
-    const type = parseType();
+    const type = parseTypeAndConst([]);
     if (!type) {
       error(message("hlsl.unexpectedToken", { text: String(peek()?.text) }));
       recover(false);
@@ -657,6 +729,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   };
 
   // ---- statements ----
+  let openSwitches = 0;
   function parseBlock(): Block {
     const first = pos;
     expect("{");
@@ -685,16 +758,14 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       case ";": pos += 1; return { kind: "Empty", ...span(first) };
       case "if": {
         pos += 1;
-        expect("(");
-        const cond = parseExpression();
-        expect(")");
+        const condition = parseCondition();
         const then = parseStatement() ?? { kind: "Empty", ...span(pos) };
         let elseStmt: Stmt | null = null;
         if (at("else")) {
           pos += 1;
           elseStmt = parseStatement();
         }
-        return { kind: "If", cond, then, else: elseStmt, ...span(first) };
+        return { kind: "If", ...condition, then, else: elseStmt, ...span(first) };
       }
       case "for": {
         pos += 1;
@@ -711,11 +782,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       }
       case "while": {
         pos += 1;
-        expect("(");
-        const cond = parseExpression();
-        expect(")");
+        const condition = parseCondition();
         const body = parseStatement() ?? { kind: "Empty", ...span(pos) };
-        return { kind: "While", cond, body, ...span(first) };
+        return { kind: "While", ...condition, body, ...span(first) };
       }
       case "do": {
         pos += 1;
@@ -732,10 +801,13 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         expect("(");
         const value = parseExpression();
         expect(")");
+        openSwitches += 1;
         const body = parseStatement() ?? { kind: "Empty", ...span(pos) };
+        openSwitches -= 1;
         return { kind: "Switch", value, body, ...span(first) };
       }
       case "case": {
+        if (!openSwitches) error(message("hlsl.caseOutside"));
         pos += 1;
         const value = parseTernary();
         expect(":");
@@ -743,6 +815,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       }
       case "default":
         if (at(":", 1)) {
+          if (!openSwitches) error(message("hlsl.caseOutside"));
           pos += 2;
           return { kind: "Case", value: null, ...span(first) };
         }
@@ -763,9 +836,40 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return parseDeclOrExprStatement();
   }
 
+  /** `(a > b)`, and `(float a = f())` as DXC takes it. */
+  function parseCondition(): { init: Stmt | null; cond: Expr } {
+    expect("(");
+    const first = pos;
+    const save = errors.length;
+    if (startsType()) {
+      const modifiers = parseModifiers();
+      const type = parseTypeAndConst(modifiers);
+      if (type && peek()?.kind === "identifier" && at("=", 1)) {
+        const declarator = parseDeclarator()!;
+        const init: Stmt = { kind: "DeclStmt", decl: { kind: "VarDecl", modifiers, type, declarators: [declarator], ...span(first) }, ...span(first) };
+        expect(")");
+        const { name, nameToken: token } = declarator;
+        return { init, cond: { kind: "Ident", name, token, first: token, last: token } };
+      }
+      pos = first;
+      errors.length = save;
+    }
+    const cond = parseExpression();
+    expect(")");
+    return { init: null, cond };
+  }
+
   function parseDeclOrExprStatement(): Stmt | null {
     const first = pos;
     if (atDeclarationLine()) return null;
+    if (atStaticAssert()) {
+      parseStaticAssert();
+      return { kind: "Empty", ...span(first) };
+    }
+    if (atFunction() === "prototype") {
+      const decl = parseTopLevel();
+      return decl?.kind === "FunctionDecl" ? { kind: "DeclStmt", decl, ...span(first) } : null;
+    }
     if (atStructDefinition()) return { kind: "DeclStmt", decl: parseStruct(first), ...span(first) };
     if (atEnum()) return { kind: "DeclStmt", decl: parseEnum(first), ...span(first) };
     if (at("typedef") || atUsing()) {
@@ -777,7 +881,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       const save = pos;
       const modifiers = parseModifiers();
       const type = parseType();
-      if (type && peek()?.kind === "identifier" && !at("(", 0) ) {
+      if (type && peek()?.kind === "identifier") {
         pos = save;
         parseModifiers();
         const decl = parseVarDecl(first, modifiers);
@@ -898,6 +1002,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       return parsePrimary();
     }
     if (t.kind === "number" || t.kind === "string" || t.kind === "char") {
+      if (t.kind === "number" && !NUMBER.test(t.text)) error(message("hlsl.number", { text: t.text }));
       pos += 1;
       return { kind: "Literal", text: t.text, literalKind: t.kind === "number" ? "number" : "string", ...span(first) };
     }
@@ -911,7 +1016,10 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       expect(")");
       return inner;
     }
-    if (t.text === "{") return parseInitList();
+    if (t.text === "{") {
+      error(message("hlsl.expectedExpression")); // only an initializer is a list
+      return parseInitList();
+    }
     if (t.text === "::" && peek(1)?.kind === "identifier") {
       pos += 1; // `::name`, of the file scope
       return parsePrimary();
@@ -939,8 +1047,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     expect("(");
     while (!eof() && !at(")")) {
       args.push(parseAssignment());
-      if (at(",")) pos += 1;
-      else break;
+      if (!at(",")) break;
+      pos += 1;
+      if (at(")")) error(message("hlsl.expectedExpression"));
     }
     expect(")");
     return args;
@@ -995,32 +1104,33 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   const decls: Decl[] = saved?.decls.slice() ?? [];
   let boundary: { pos: number; decls: number; errors: number; semanticSites: number; skipped: number;
     types: number; replacements: number } | undefined;
-  // `namespace N { ... }` (HLSL 2021): declarations are flattened into the unit.
-  const parseDeclList = (insideNamespace: boolean) => {
+  // `namespace N { ... }` (HLSL 2021): declarations are flattened into the unit. `namespace` is the open one.
+  const parseDeclList = (namespace?: string) => {
     while (!eof()) {
-      if (insideNamespace && at("}")) {
+      if (namespace && at("}")) {
         pos += 1;
         return;
       }
       if (at("namespace") && peek(1)?.kind === "identifier" && at("{", 2)) {
+        const name = peek(1)!.text;
         pos += 3;
-        parseDeclList(true);
+        parseDeclList(namespace ? `${namespace}::${name}` : name);
       } else {
         const before = pos;
         const decl = parseTopLevel();
-        if (decl) decls.push(decl);
+        if (decl) decls.push(namespace ? { ...decl, namespace } : decl);
         if (pos === before) {
           error(message("hlsl.unexpectedToken", { text: String(peek()?.text) }));
           recover(false);
         }
       }
       // Recovery and type lookahead can cross the boundary between files.
-      if (!insideNamespace && prefix && !saved && pos <= prefix.length && furthest < prefix.length)
+      if (!namespace && prefix && !saved && pos <= prefix.length && furthest < prefix.length)
         boundary = { pos, decls: decls.length, errors: errors.length, semanticSites: semanticSites.length,
           skipped, types: typeNames.size, replacements: replacements.length };
     }
   };
-  parseDeclList(false);
+  parseDeclList();
   const ast = { decls, errors, skippedTokens: skipped, tokenCount: tokens.length, semanticSites };
   if (prefix && boundary) {
     const at = boundary;

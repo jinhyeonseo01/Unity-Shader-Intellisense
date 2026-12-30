@@ -483,7 +483,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 엔진 파일 뷰의 진단이다. 토큰, 비활성 코드와 같은 분석·버전·프로필에서 나온다.
   - 심각도 error·warning·info는 Error·Warning·Information, `code`는 엔진의 코드(`HLSL_UNKNOWN_TYPE` 등), `source`는 `unity-shader`다. 관련 위치는 `file://` URI로 바꾸고, 디스크에 없는 파일은 뺀다.
   - `HLSL_UNRESOLVED`의 심각도는 문서의 `unityShader.diagnostics.unresolved` 설정을 따르고, `off`면 보내지 않는다. 서버는 뷰를 만들 때마다 문서 URI로 설정을 묻는다(`workspace/configuration`). 바뀌면 프로젝트를 다시 읽으므로(§2.5) 모든 뷰를 다시 보낸다.
-  - 호스트를 찾지 못해 단독으로 분석한 헤더(`.hlsl`·`.hlsli`·`.hlslinc`·`.cginc`)에서는 `HLSL_UNKNOWN_TYPE`, `HLSL_UNRESOLVED`, `HLSL_PARSE`를 Warning보다 높이지 않는다. 셰이더가 헤더 앞에 선언하는 타입과 매크로를 모르므로 오류라고 할 수 없다. 설정이 `information`, `hint`나 `off`면 그대로 따른다. Pass를 고르거나(가정 포함) 셰이더가 include하면 원래 심각도다. 사이드바가 이유와 Pass를 고르는 단추를 보인다(§4.7).
+  - 호스트를 찾지 못해 단독으로 분석한 헤더(`.hlsl`·`.hlsli`·`.hlslinc`·`.cginc`)에서는 HLSL의 진단(`HLSL_*`)을 Warning보다 높이지 않는다. 셰이더가 헤더 앞에 선언하는 타입, 매크로, 오버로드를 모르므로 오류라고 할 수 없다. 설정이 `information`, `hint`나 `off`면 그대로 따른다. Pass를 고르거나(가정 포함) 셰이더가 include하면 원래 심각도다. 사이드바가 이유와 Pass를 고르는 단추를 보인다(§4.7).
   - 확장은 `unityShader.diagnostics.enabled`가 꺼져 있으면 받은 진단을 그리지 않는다(`Problems`). 사이드바의 스위치와 명령 "오류와 경고 표시 켜기/끄기"(`unityShader.toggleProblems`)는 설정을 바꾸지 않고 이 창에서만 켜고 끈다. 창을 다시 불러오거나 설정을 바꾸면 설정값으로 돌아간다. 서버는 계속 분석해 보내고 확장이 마지막 것을 들고 있으므로 다시 켜면 바로 보인다. Unity 컴파일러의 오류(§6.3)와 C#·머티리얼 파일의 진단도 함께 숨긴다.
   - 엔진은 진단과 빠른 수정의 글을 키와 인자로 준다(`text/message.ts`의 `Message`). 보이는 쪽이 `formatMessage`로 글을 만든다. 서버는 초기화 때 받은 편집기 언어(`InitializeParams.locale`)로 표를 고른다(`messages/`): 한국어, 중국어(간체), 그 밖에는 엔진의 영어다. 사이트는 영어 표를 쓴다. 코드·심각도·범위·수정 내용은 언어와 관계없이 같다. 새 문구는 `MESSAGES`와 두 표에 함께 넣는다. 빠진 키는 타입 검사가, 인자는 시험(`messages.test.ts`)이 찾는다.
   - Unity가 관리하는 파일은 진단이 없다(§3.4). 닫힌 문서에는 빈 진단을 보낸다.

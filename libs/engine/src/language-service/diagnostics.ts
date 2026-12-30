@@ -4,8 +4,9 @@
 // the same file, ready for an editor's code action.
 
 import { tokenLocation, visibleSymbols, type BindIssue, type BoundSymbol } from "../bind/binder";
-import { checkDeclarations } from "../check/checker";
+import { checkUnit } from "../check/checker";
 import type { Finding } from "../check/finding";
+import { hiddenDeclaration } from "../check/scope-rules";
 import type { ParseError, Span } from "../hlsl/ast";
 import type { PragmaRecord } from "../preprocess/preprocessor";
 import { unitLineFilter } from "../services/file-view";
@@ -22,7 +23,7 @@ import { isWholeFileProgram } from "../unit/package-units";
 import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
 import { similarNames } from "./similar-names";
-import { bodyMentions, directLocation, ENTRY_PRAGMAS, functionDeclarations, reached, sourceTokens } from "./source-structure";
+import { bodyMentions, directLocation, entriesOf, ENTRY_PRAGMAS, functionDeclarations, reached, sourceTokens } from "./source-structure";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
@@ -68,6 +69,11 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   if (!file) return;
   const tokens = services.unit.result.tokens;
   const bound = services.unit.bound;
+  // A header that was not found can declare, define or change anything.
+  const complete = services.unit.result.includes.every(({ targetFileId }) => targetFileId !== null);
+  // A compute shader is read without the macros of its kernels (`#pragma kernel A USE_A`) and of their stage.
+  const perKernel = services.unit.result.pragmas.some(({ text }) => /^kernel\s+\w+\s+\w/.test(text));
+  const program = complete && Boolean(services.unit.pass);
   // Tokens a more specific diagnostic already explains.
   const explained = new Set<number>();
   let misspelled = 0;
@@ -94,7 +100,9 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
 
   for (const e of services.unit.ast.errors) parseDiagnostic(e);
   for (const issue of bound.issues) issueDiagnostic(issue);
-  for (const finding of checkDeclarations({ ast: services.unit.ast, tokens, bound }, services.unit.ast.decls.filter(isShown))) findingDiagnostic(finding);
+  if (!perKernel) for (const finding of checkUnit({ ast: services.unit.ast, tokens, bound }, {
+    declarations: services.unit.ast.decls.filter(isShown), entries: program ? entriesOf(services) : null,
+  })) findingDiagnostic(finding);
   for (const i of bound.unresolved) unresolvedDiagnostic(i);
   for (const pragma of services.unit.result.pragmas) entryDiagnostic(pragma);
   missingReturns();
@@ -107,7 +115,8 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     const range = rangeOf(e.token);
     if (!range) return;
     if (e.code !== "csharpNew") {
-      add("HLSL_PARSE", "warning", range, e.message);
+      // Text that a missing macro stands for reads as an error, and so does a header out of its program.
+      add("HLSL_PARSE", program ? "error" : "warning", range, e.message);
       return;
     }
     // `new Vector3(...)`: one fix for both C# words.
@@ -151,6 +160,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
           add("HLSL_CSHARP_HABIT", "error", range, message("hlsl.csharpType", { name: issue.name, hlsl: hlslType }), editable(issue.token) ? replace(message("fix.write", { text: hlslType }), range, hlslType) : {});
           return;
         }
+        if (hiddenDiagnostic(issue.token, range)) return;
         const names = editable(issue.token) ? dialectNames(issue.name) ?? similarNames(issue.name, typeNamesOf(services)) : [];
         add("HLSL_UNKNOWN_TYPE", "error", range, message("hlsl.unknownType", { name: issue.name }), rewrite(range, names));
         return;
@@ -212,7 +222,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   // that returns only in a loop. Where a branch has no value needs the flow
   // of the code, which is not followed.
   function missingReturns() {
-    const source = file && services.unit.result.includes.every(({ targetFileId }) => targetFileId !== null) ? file : null;
+    const source = file && complete ? file : null;
     const silent = !source ? [] : functionDeclarations(services).filter(({ nameToken, returnType, body, first, last }) => {
       const [from, to] = [directLocation(services, first), directLocation(services, last)];
       if (!body || returnType.name === "void" || from?.fileId !== fileId || to?.fileId !== fileId || !rangeOf(nameToken)) return false;
@@ -246,7 +256,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   function skippedMember({ declToken }: BoundSymbol, name: string): { inactive: boolean; related?: RelatedLocation } | null {
     const { ast, result } = services.unit;
     const struct = ast.decls.find((decl) => decl.kind === "StructDecl" && decl.nameToken === declToken);
-    if (!struct || result.includes.some(({ targetFileId }) => targetFileId === null)
+    if (!struct || !complete
       || ast.errors.some(({ token }) => struct.first <= token && token <= struct.last)) return null;
     const first = directLocation(services, struct.first);
     const last = directLocation(services, struct.last);
@@ -266,8 +276,8 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     if (!file || at !== fileId || !honored || otherPlatform || !(services.unit.pass || isWholeFileProgram(fileId))) return;
     const [stage, name] = text.trim().split(/\s+/, 2);
     if (!ENTRY_PRAGMAS.has(stage) || !/^[A-Za-z_]\w*$/.test(name ?? "") || bound.globals.get(name)?.some(({ kind }) => kind === "function")) return;
-    // An include that was not found, a skipped branch or a macro's body can have it.
-    if (services.unit.result.includes.some(({ targetFileId }) => targetFileId === null) || mentions(name)) return;
+    // A skipped branch or a macro's body can have it.
+    if (!complete || mentions(name)) return;
     const col = new RegExp(String.raw`^(\s*#\s*pragma\s+${stage}\s+)${name}\b`).exec(file.lineText(line))?.[1].length;
     if (col === undefined) return;
     const start = file.offsetOf({ line, col: col + 1 });
@@ -288,6 +298,15 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     });
   }
 
+  /** Reports a name that is declared, but not where it is used. */
+  function hiddenDiagnostic(i: number, range: Range): boolean {
+    const hidden = program && tokens[i - 1]?.text !== "::" ? hiddenDeclaration(bound, i, tokens[i].text) : null;
+    if (!hidden) return false;
+    const { name, declToken } = hidden;
+    add("HLSL_OUT_OF_SCOPE", "error", range, message(declToken > i ? "hlsl.declaredLater" : "hlsl.scopeEnded", { name }), { related: declaredAt(hidden, message("hlsl.declaredHere", { name })) });
+    return true;
+  }
+
   function unresolvedDiagnostic(i: number) {
     if (explained.has(i)) return;
     const t = tokens[i];
@@ -305,7 +324,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
       add("HLSL_CSHARP_HABIT", "error", range, message("hlsl.csharpType", { name: t.text, hlsl: hlslType }), editable(i) ? replace(message("fix.write", { text: hlslType }), range, hlslType) : {});
       return;
     }
-    if (missingScaleOffset(i, range) || missingVariable(i, range)) return;
+    if (hiddenDiagnostic(i, range) || missingScaleOffset(i, range) || missingVariable(i, range)) return;
     add("HLSL_UNRESOLVED", "warning", range, message("hlsl.unresolved", { name: t.text }), namesMeant(i));
   }
 
@@ -369,7 +388,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   function materialProperty(name: string) {
     const shader = unitShader(services);
     const property = shader && parseShaderLab(shader).properties.find((candidate) => candidate.name === name);
-    return property && services.unit.result.includes.every(({ targetFileId }) => targetFileId !== null) ? { property, shader } : null;
+    return property && complete ? { property, shader } : null;
   }
 
   /** What the unit lacks of the property's texture and sampler, written as the shader samples it. */

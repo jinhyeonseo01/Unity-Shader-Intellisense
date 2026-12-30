@@ -52,6 +52,10 @@ export type BoundSymbol = {
   prototype?: true;
   // Variables, parameters and fields: `static`, `const`, `out` and such, as written.
   modifiers?: readonly string[];
+  // `A::B` of what `namespace A { namespace B { ... } }` declares; the file scope holds it by its last name.
+  namespace?: string;
+  semantic?: string; // fields and parameters
+  init?: Expr; // variables
   // The whole number its initializer gives, which it keeps if it is constant.
   value?: number;
 };
@@ -69,9 +73,10 @@ export type CallResolution = { token: number; symbolId: string | null; candidate
  * A scope over a token span (inclusive): the file (index 0), a function (its
  * parameters), a block or a `for`. `symbols`: the ids declared in it, in
  * declaration order; a method's scope also lists its struct's fields.
+ * `loop`: it is a `for`, whose variables the scope that holds it still sees after it.
  * Scopes are in pre-order, so a scope comes after the one that holds it.
  */
-export type BindScope = { parent: number | null; first: number; last: number; symbols: string[] };
+export type BindScope = { parent: number | null; first: number; last: number; symbols: string[]; loop?: true };
 
 /**
  * A problem the binder found, as facts; language-service/diagnostics.ts words
@@ -148,7 +153,8 @@ type Names = Map<string, BoundSymbol[]>;
 type OpenScope = { names: Names; ended: Names | null };
 export type StructMembers = Omit<StructShape, "fields"> & { fields: Map<string, BoundSymbol>; methods: BoundSymbol[] };
 
-type PendingCall = { token: number; name: string; args: Type[] };
+type DeclaredAs = { idSuffix?: string; modifiers?: readonly string[]; semantic?: string | null };
+type PendingCall = { token: number; name: string; namespace?: string; args: Type[] };
 type BindPrefix = {
   rayTracing: boolean;
   symbols: Map<string, BoundSymbol>;
@@ -162,6 +168,7 @@ type BindPrefix = {
   memberObjects: Map<number, Type>;
   issues: BindIssue[];
   structs: Map<string, StructMembers>;
+  imports: Set<string>;
 };
 
 const bindPrefixes = new WeakMap<readonly Decl[], BindPrefix>();
@@ -186,8 +193,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   const structs = new Map(saved?.structs);
   // The struct of the method that is being bound: the type of `this`.
   let self: Type | null = null;
+  let namespace: string | undefined;
+  // The names of `using namespace N;` and `using N::f;`.
+  const imports = new Set(saved?.imports);
 
-  const declare = (kind: SymbolKind, name: string, declToken: number, container: string | null, typeName: string | null, type: Type, { idSuffix = "", modifiers = [] as readonly string[] } = {}): BoundSymbol => {
+  const declare = (kind: SymbolKind, name: string, declToken: number, container: string | null, typeName: string | null, type: Type, { idSuffix = "", modifiers = [], semantic }: DeclaredAs = {}): BoundSymbol => {
     const location = tokenLocation(tokens[declToken]);
     const local = container !== null && (kind === "parameter" || (kind === "variable" && scopes.length > 1));
     const base = local
@@ -197,6 +207,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     for (let n = 2; symbols.has(id); n += 1) id = `${base}~${n}`; // same name in another #if branch / prototype
     const symbol: BoundSymbol = { id, kind, name, declToken, location, container, typeName, type };
     if (modifiers.length) symbol.modifiers = modifiers;
+    if (semantic) symbol.semantic = semantic;
+    if (namespace && !local) symbol.namespace = namespace;
     symbols.set(id, symbol);
     if (kind === "field") {
       if (container) structs.get(container)?.fields.set(name, symbol);
@@ -244,12 +256,25 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       const methods = members?.methods.filter((method) => method.name === name);
       return field ? [field] : methods?.length ? methods : null;
     }
-    // Any other `N::x` (HLSL 2021) is looked up as `x`: the parser flattens namespaces into the unit.
-    for (let i = scopes.length - 1; i >= 0; i -= 1) {
+    const qualifier = separator > 0 ? qualifiedName.slice(0, separator) : null;
+    for (let i = qualifier === null ? scopes.length - 1 : 0; i > 0; i -= 1) {
       const found = scopes[i].names.get(name) ?? scopes[i].ended?.get(name);
       if (found) return found;
     }
-    return null;
+    return inNamespace(globals.get(name), qualifier);
+  };
+
+  /** Those of the file scope's `found` that the name means here: from the open namespace outward, or in `qualifier`. */
+  const inNamespace = (found: BoundSymbol[] | undefined, qualifier: string | null): BoundSymbol[] | null => {
+    if (!found || (!qualifier && !namespace && !found.some((symbol) => symbol.namespace))) return found ?? null;
+    const imported = (symbol: BoundSymbol) => !qualifier && symbol.namespace !== undefined && (imports.has(symbol.namespace) || imports.has(`${symbol.namespace}::${symbol.name}`));
+    for (let open = namespace ?? ""; ; open = open.slice(0, Math.max(0, open.lastIndexOf("::")))) {
+      const wanted = [open, qualifier].filter(Boolean).join("::");
+      // `E::A` of `enum E { A }`.
+      const visible = found.filter((symbol) => (symbol.namespace ?? "") === wanted || imported(symbol) || (qualifier !== null && symbol.typeName === qualifier && symbol.modifiers?.includes("static")));
+      if (visible.length) return visible;
+      if (!open) return null;
+    }
   };
 
   // ---- types ----
@@ -359,7 +384,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     }
     const intrinsic = intrinsicReturnType(name, args, rayTracing && !member);
     if (intrinsic) return recordIntrinsic(intrinsic);
-    pendingCalls.push({ token: nameToken, name, args });
+    pendingCalls.push({ token: nameToken, name, namespace, args });
     return T.unknown;
   };
 
@@ -549,6 +574,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       // The initializer sees the name already.
       const symbol = declare(kind, d.name, d.nameToken, container, decl.type.name, type, decl);
       bindExpr(d.init);
+      if (d.init) symbol.init = d.init;
       // `float2 k[] = { 1, 2, 3, 4 };` has the size its initializer gives.
       if (type.k === "array" && d.arrayDims[0] === null && d.init?.kind === "InitList") {
         const [given, each] = [listComponents(d.init, structs), componentCount(type.elem, structs)];
@@ -561,10 +587,10 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     }
   };
 
-  const withScope = (span: { first: number; last: number }, fn: () => void): Names => {
+  const withScope = (span: { first: number; last: number }, fn: () => void, loop?: true): Names => {
     const scope: OpenScope = { names: new Map(), ended: null };
     scopes.push(scope);
-    scopeTree.push({ parent: scopeNodes[scopeNodes.length - 1], first: span.first, last: span.last, symbols: [] });
+    scopeTree.push({ parent: scopeNodes[scopeNodes.length - 1], first: span.first, last: span.last, symbols: [], ...(loop && { loop }) });
     scopeNodes.push(scopeTree.length - 1);
     try {
       fn();
@@ -573,6 +599,28 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       scopeNodes.pop();
     }
     return scope.names;
+  };
+
+  /** The body of an `if` or a loop. A declaration without braces is visible only there. */
+  const bindBranch = (stmt: Stmt | null, fnId: string) => {
+    if (stmt?.kind === "DeclStmt") withScope(stmt, () => bindStmt(stmt, fnId));
+    else bindStmt(stmt, fnId);
+  };
+
+  const bindCondition = (stmt: Extract<Stmt, { kind: "If" | "While" }>, fnId: string, body: () => void) => {
+    const { init, cond } = stmt;
+    if (!init) {
+      bindExpr(cond);
+      body();
+      return;
+    }
+    withScope(stmt, () => {
+      bindStmt(init, fnId);
+      // The name is written once, as the declaration.
+      const symbol = scopes[scopes.length - 1].names.values().next().value?.[0];
+      Object.assign(cond, { symbolId: symbol?.id, valueType: symbol?.type });
+      body();
+    });
   };
 
   const bindStmt = (stmt: Stmt | null, fnId: string) => {
@@ -589,25 +637,28 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
         bindExpr(stmt.expr);
         return;
       case "If":
-        bindExpr(stmt.cond);
-        bindStmt(stmt.then, fnId);
-        bindStmt(stmt.else, fnId);
+        bindCondition(stmt, fnId, () => {
+          bindBranch(stmt.then, fnId);
+          bindBranch(stmt.else, fnId);
+        });
         return;
       case "For": {
         const variables = withScope(stmt, () => {
           bindStmt(stmt.init, fnId);
           bindExpr(stmt.cond);
           bindExpr(stmt.step);
-          bindStmt(stmt.body, fnId);
-        });
+          bindBranch(stmt.body, fnId);
+        }, true);
         const outer = scopes[scopes.length - 1];
         outer.ended = new Map([...outer.ended ?? [], ...variables]);
         return;
       }
       case "While":
+        bindCondition(stmt, fnId, () => bindBranch(stmt.body, fnId));
+        return;
       case "DoWhile":
         bindExpr(stmt.cond);
-        bindStmt(stmt.body, fnId);
+        bindBranch(stmt.body, fnId);
         return;
       case "Switch":
         bindExpr(stmt.value);
@@ -696,10 +747,10 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     if (container) structs.set(container, members);
     for (const inner of decl.nested) {
       const innerType = bindStruct(inner);
-      for (const d of inner.trailing) declare("field", d.name, d.nameToken, container, inner.name ?? ANONYMOUS_STRUCT, typeOfDims(innerType, d.arrayDims));
+      for (const d of inner.trailing) declare("field", d.name, d.nameToken, container, inner.name ?? ANONYMOUS_STRUCT, typeOfDims(innerType, d.arrayDims), d);
     }
     for (const field of decl.fields) {
-      for (const d of field.declarators) declare("field", d.name, d.nameToken, container, field.type.name, typeOfRef(field.type, d.arrayDims), field);
+      for (const d of field.declarators) declare("field", d.name, d.nameToken, container, field.type.name, typeOfRef(field.type, d.arrayDims), { modifiers: field.modifiers, semantic: d.semantic });
     }
     const methods = decl.methods.map((method) => declareFunction(method, container));
     // A method hides the inherited one with the same parameters.
@@ -709,6 +760,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     decl.methods.forEach((method, i) => bindBody(method, methods[i], type));
     return type;
   };
+
+  function bindUnitDecl(decl: Decl) {
+    namespace = decl.namespace;
+    bindDecl(decl);
+  }
 
   function bindDecl(decl: Decl) {
     switch (decl.kind) {
@@ -746,6 +802,9 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
         });
         return;
       }
+      case "UsingDecl":
+        imports.add(decl.name);
+        return;
       case "FunctionDecl":
         bindFunction(decl);
         return;
@@ -756,7 +815,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   if (prefix) {
     first = prefix.length;
     if (!saved) {
-      prefix.forEach(bindDecl);
+      prefix.forEach(bindUnitDecl);
       // Forward calls in the prefix can resolve to declarations in the suffix.
       // Save the pending calls before resolving them against the whole unit.
       bindPrefixes.set(prefix, {
@@ -764,15 +823,16 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
         symbols: new Map(symbols), occurrences: occurrences.slice(), tokenTypes: new Map(tokenTypes),
         calls: calls.slice(), unresolved: unresolved.slice(), pendingCalls: pendingCalls.slice(),
         globals: new Map(globals), scopes: [{ ...scopeTree[0], symbols: scopeTree[0].symbols.slice() }, ...scopeTree.slice(1)],
-        memberObjects: new Map(memberObjects), issues: issues.slice(), structs: new Map(structs),
+        memberObjects: new Map(memberObjects), issues: issues.slice(), structs: new Map(structs), imports: new Set(imports),
       });
     }
   }
-  for (let i = first; i < ast.decls.length; i++) bindDecl(ast.decls[i]);
+  for (let i = first; i < ast.decls.length; i++) bindUnitDecl(ast.decls[i]);
 
   // Calls to functions defined later in the unit.
   for (const call of pendingCalls) {
-    const functions = globals.get(call.name)?.filter((s) => s.kind === "function") ?? [];
+    namespace = call.namespace;
+    const functions = lookup(call.name, call.token)?.filter((s) => s.kind === "function") ?? [];
     if (functions.length === 0) {
       unresolved.push(call.token);
       calls.push({ token: call.token, symbolId: null, candidates: 0, ambiguous: false, intrinsic: false });
@@ -798,7 +858,7 @@ const NOT_VALUES: ReadonlySet<SymbolKind> = new Set<SymbolKind>(["function", "st
 const MATRIX_SWIZZLE = /^(?:_m[0-9][0-9]|_[0-9][0-9])+$/;
 
 /** The innermost scope holding a position just after token `before` (-1: before the first token). */
-export function scopeAt(bound: BindResult, before: number): number {
+export function scopeAt(bound: Pick<BindResult, "scopes">, before: number): number {
   let found = 0;
   // Pre-order: the last scope that holds the position is the innermost one.
   bound.scopes.forEach((s, i) => {

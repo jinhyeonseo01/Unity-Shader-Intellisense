@@ -27,14 +27,16 @@ export type Declarator = Span & {
 export type VarDecl = Span & { kind: "VarDecl"; modifiers: string[]; type: TypeRef; declarators: Declarator[] };
 // `struct`, `class` and `interface`. `nested`: the structs declared inside, whose `trailing` names are fields too.
 export type StructDecl = Span & {
-  kind: "StructDecl"; name: string | null; nameToken: number | null; bases: TypeRef[];
+  kind: "StructDecl"; keyword: "struct" | "class" | "interface"; name: string | null; nameToken: number | null; bases: TypeRef[];
   body: boolean; // false: only `struct S;`
   fields: VarDecl[]; methods: FunctionDecl[]; nested: StructDecl[]; trailing: Declarator[];
 };
-export type CBufferDecl = Span & { kind: "CBufferDecl"; keyword: "cbuffer" | "tbuffer"; name: string; nameToken: number; register: string | null; members: Array<VarDecl | StructDecl> };
+export type CBufferDecl = Span & { kind: "CBufferDecl"; keyword: "cbuffer" | "tbuffer"; name: string; nameToken: number; register: string | null; members: Array<VarDecl | StructDecl | FunctionDecl> };
 // `typedef float A, B[2];`, `typedef struct { ... } S;` and `using A = float;`.
 export type TypedefDecl = Span & { kind: "TypedefDecl"; type: TypeRef | StructDecl; declarators: Declarator[] };
 export type EnumDecl = Span & { kind: "EnumDecl"; name: string | null; nameToken: number | null; members: Array<{ name: string; nameToken: number; value: Expr | null }> };
+// `using namespace N;`, and `using N::f;` with `whole` false.
+export type UsingDecl = Span & { kind: "UsingDecl"; name: string; whole: boolean };
 export type Param = Span & { modifiers: string[]; type: TypeRef; name: string | null; nameToken: number | null; semantic: string | null; init: Expr | null; arrayDims: Array<Expr | null> };
 export type FunctionDecl = Span & {
   kind: "FunctionDecl";
@@ -47,16 +49,18 @@ export type FunctionDecl = Span & {
   semantic: string | null;
   body: Block | null;
 };
-export type Decl = VarDecl | StructDecl | CBufferDecl | TypedefDecl | EnumDecl | FunctionDecl;
+// `namespace`: `A::B` of a declaration in `namespace A { namespace B { ... } }`. The unit's list holds it like any other.
+export type Decl = (VarDecl | StructDecl | CBufferDecl | TypedefDecl | EnumDecl | UsingDecl | FunctionDecl) & { namespace?: string };
 
 export type Block = Span & { kind: "Block"; statements: Stmt[] };
 export type Stmt =
   | Block
-  | (Span & { kind: "DeclStmt"; decl: VarDecl | StructDecl | TypedefDecl | EnumDecl })
+  | (Span & { kind: "DeclStmt"; decl: VarDecl | StructDecl | TypedefDecl | EnumDecl | UsingDecl | FunctionDecl })
   | (Span & { kind: "ExprStmt"; expr: Expr })
-  | (Span & { kind: "If"; cond: Expr; then: Stmt; else: Stmt | null })
+  // `init`: `float a = f()` of `if (float a = f())`, where `cond` is the name `a`.
+  | (Span & { kind: "If"; init: Stmt | null; cond: Expr; then: Stmt; else: Stmt | null })
   | (Span & { kind: "For"; init: Stmt | null; cond: Expr | null; step: Expr | null; body: Stmt })
-  | (Span & { kind: "While"; cond: Expr; body: Stmt })
+  | (Span & { kind: "While"; init: Stmt | null; cond: Expr; body: Stmt })
   | (Span & { kind: "DoWhile"; body: Stmt; cond: Expr })
   | (Span & { kind: "Switch"; value: Expr; body: Stmt })
   | (Span & { kind: "Case"; value: Expr | null })

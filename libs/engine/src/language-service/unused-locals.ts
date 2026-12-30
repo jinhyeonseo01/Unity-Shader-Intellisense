@@ -3,6 +3,7 @@
 // drops and the other `#define`s of a macro the function uses can all name
 // the variable without the unit at hand having a use of it.
 
+import { eachStatement } from "../check/walk";
 import type { Expr, Stmt } from "../hlsl/ast";
 import type { UnitServices } from "../services/services";
 import type { SourceFile } from "../text/source-file";
@@ -33,6 +34,11 @@ export function addUnusedLocals(units: readonly UnitServices[], fileId: string, 
     });
     if (!found.length) continue;
     for (const { body } of functionDeclarations(services)) if (body) findRemovals(services, file, body, removals);
+    // `if (float a = f())` reads it.
+    const tested = new Set<number>();
+    for (const { body } of functionDeclarations(services)) eachStatement(body, (stmt) => {
+      if ((stmt.kind === "If" || stmt.kind === "While") && stmt.init) tested.add(stmt.cond.first);
+    });
     const macros = result.macroUses.filter(({ inDirective }) => !inDirective).map(({ name, location, expansion }) => ({ name, ...(expansion ?? location) }));
     const bodies = functionDeclarations(services).flatMap(({ body }): Range[] => {
       const first = body && directLocation(services, body.first);
@@ -45,7 +51,9 @@ export function addUnusedLocals(units: readonly UnitServices[], fileId: string, 
       const body = bodies.find(({ start, end }) => start <= local.start && local.start < end);
       const inside = (at: { fileId: string; start: number }) => !!body && at.fileId === fileId && body.start <= at.start && at.start < body.end;
       // What the parser skipped after an error can hold the use.
-      const certain = body && !errors.some(inside)
+      const certain = body && !tested.has(local.declToken) && !errors.some(inside)
+        // A use out of its block is an error of its own.
+        && !bound.unresolved.some((token) => result.tokens[token].text === local.name && inside(result.tokens[token]))
         && !sourceTokens(file).some((token) => token.text === local.name && inside({ fileId, start: token.start }) && !compiled.has(token.start))
         && !bodyMentions([...result.files.values()], new Set(macros.filter(inside).map(({ name }) => name)), local.name);
       const removal = removals.get(local.declToken) ?? null;

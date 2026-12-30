@@ -15,6 +15,10 @@
 - Errors for a write to what cannot be written: a constant, a result, `a.xx`, an element of a read-only buffer or texture, also through an `out` parameter. The arguments of intrinsics and of the methods of textures and buffers are checked too, as in `lerp(a, b)`.
 - A macro called with too few or too many arguments is an error, as it is in Unity.
 - A function named like an intrinsic no longer hides it for calls that only the intrinsic takes.
+- Syntax errors in a pass whose headers are all found are errors, no longer warnings, and more is found: a word of HLSL as a name, `1f`, a missing `;` after a struct, a comma at the end of the arguments.
+- Errors for declarations that both of Unity's compilers refuse: a name declared twice, or used before its declaration or after its block has ended, the size of an array that is not a constant, a field with a default value, `StructuredBuffer` without its type.
+- Errors for code that a pass runs and Unity does not compile: an index out of range, `break` and `continue` where there is nothing to leave, the same `case` twice, recursion, a function without a body, `clip`, `ddx` or `Sample` in the vertex function, a missing semantic. Code that no entry function runs is left alone, as the compilers leave it.
+- A function in a namespace is found by its full name, or by its last name inside that namespace.
 - A function, a type or a constant buffer used as a value is an error, and so is a misspelled method of a texture or a buffer, with a quick fix.
 
 ## 1.2.2

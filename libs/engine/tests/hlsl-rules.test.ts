@@ -40,6 +40,28 @@ test("code that one of Unity's compilers takes has no error", () => {
   assert.deepEqual(wrong.map(({ name, refused }) => `${name}: ${said(refused)}`), []);
 });
 
+/** What both compilers reject and the engine does not see yet: why not. */
+const GAPS: Record<string, string> = {
+  ambiguous: "which overloads are equally near",
+  ambiguousVec: "which overloads are equally near",
+  ambiguousScalarToVec: "which overloads are equally near",
+  redefineHalf: "which overloads are equally near",
+  unknownSV: "the system semantics of each stage",
+  fragOutWrongSV: "the system semantics of each stage",
+  indexOutParamTrue: "constants that a call passes on",
+  registerProfile: "the names that Unity takes for a sampler",
+  resourceNames: "the names that Unity takes for a sampler",
+  registerTwo: "registers",
+  half16: "types that depend on the shader model",
+  tbuffer: "what Unity itself has no support for",
+  ternaryTextures: "the compiler stops instead of saying what is wrong",
+};
+
+test("code that both compilers reject has a line, but for the known gaps", () => {
+  const missed = cases.filter(({ verdict, refused }) => verdict.fxc && verdict.dxc && !refused.length).map(({ name }) => name);
+  assert.deepEqual(missed.sort(), Object.keys(GAPS).sort());
+});
+
 // The tables, a function each: one shader holds them all, a line for each entry.
 const entries = Object.entries(ruleTables());
 const lines = entries.map(([, [declarations]], i) => declarations.replace(/^struct One .*?(?=void f\()/, "").replace("void f(", `void f${i}(`).replace("void g(", `void g${i}(`).replace(" g(v)", ` g${i}(v)`));
@@ -55,7 +77,7 @@ test("what one of Unity's compilers converts and computes has no error", () => {
 
 test("what both compilers refuse to convert or compute has a line", () => {
   const missed = entries.flatMap(([name], i) => (unity.tables[name] === "FD" && !refusals(byEntry.get(i) ?? []).length ? [name] : []));
-  assert.deepEqual(missed.filter((name) => !/^word /.test(name)), []);
+  assert.deepEqual(missed, []);
 });
 
 const arities = (signatures: ReadonlyArray<{ params: string[] }>) =>
