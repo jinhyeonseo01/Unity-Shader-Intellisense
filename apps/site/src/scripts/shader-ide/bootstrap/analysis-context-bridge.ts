@@ -6,6 +6,7 @@
 // shaders and turns that answer into the panel's state; the profile provider
 // (bootstrap.ts) sends the stored choice with every analysis request.
 
+import { hasPassChoice } from "@clerin/shader-engine/unit/file-kind";
 import {
   getVirtualFileById,
   isVirtualFileId,
@@ -105,7 +106,7 @@ export async function refreshAnalysisBridgeState(
   const lowerPath = displayPathOf(state, ownerFileId).toLowerCase();
   const shaderLab = (currentFile as { language?: string }).language === "shaderlab";
   // The kernels of a compute shader are chosen like the passes of a .shader.
-  const ownPasses = shaderLab || lowerPath.endsWith(".compute");
+  const ownPasses = hasPassChoice(lowerPath);
   if (!ownPasses && !ANALYSIS_BRIDGE_HLSL_EXTENSIONS.some((ext) => lowerPath.endsWith(ext))) return store(readOnly("unsupported"));
 
   const choice = await analysisHostChoice(ownerFileId);

@@ -125,6 +125,7 @@
     "threadsUppercase": {"fxc":"'numthreads(X,Y,Z)' attribute expected, where 'X,Y,Z' are the dimensions of the thread group","dxc":""},
     "threadsVariable": {"fxc":"'numthreads(X,Y,Z)' attribute expected, where 'X,Y,Z' are the dimensions of the thread group","dxc":"'numthreads' attribute requires an integer constant"},
     "threadsDeep": {"fxc":"the final dimension specified (65) for numthreads must be less than or equal to 64","dxc":"Program 'K', error: validation errors"},
+    "semanticMinFloat": {"fxc":"invalid type used for 'SV_DispatchThreadID' input semantics, must be integral","dxc":"Program 'K', error: Invalid Cast Combination"},
     "semanticScalar": {"fxc":"","dxc":""},
     "semanticSigned": {"fxc":"","dxc":""},
     "semanticLowercase": {"fxc":"","dxc":""},

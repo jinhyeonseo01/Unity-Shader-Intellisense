@@ -1,16 +1,16 @@
 // Whether a value certainly ends up in what an entry function gives back or
-// writes to a resource. The
-// compilers drop a value that does not, with the instruction that made it. Any
-// doubt answers no: a variable written again, an element of an array, a factor
-// that may be zero.
+// writes to a resource. The compilers drop a value that does not, with the
+// instruction that made it. Any doubt answers no: a variable written again, an
+// element of an array, a factor that may be zero.
 
 import type { BoundSymbol } from "../bind/binder";
-import type { Declarator, Expr, FunctionDecl, Stmt } from "../hlsl/ast";
-import type { Call } from "./call-rules";
+import { isOutput, type Declarator, type Expr, type FunctionDecl, type Stmt } from "../hlsl/ast";
+import { childrenOf, eachExpression, eachExpressionIn, eachStatement, expressionsOf } from "../hlsl/walk";
+import { componentIndex } from "../types/builtins";
+import type { Call } from "./calls";
 import type { Frame, LiveCode } from "./live-code";
-import { childrenOf, eachExpression, eachStatement, expressionsOf } from "./walk";
 
-/** A variable or a part of it: `o.uv.xy` is `o` with the path `uv`, `~xy`. */
+/** A variable or a part of it: `o.uv.xy` is `o` with the path `uv`, `~01`. */
 type Place = { symbol: BoundSymbol; path: readonly string[] };
 type Holder = Expr | Stmt | Declarator;
 type Facts = { holders: Map<Expr, Holder>; writes: Array<{ place: Place; from: number }>; reads: Array<{ place: Place; expr: Expr }> };
@@ -46,18 +46,14 @@ export class DataFlow {
       const place = this.placeOf(target, true);
       if (place?.symbol !== symbol || !overlap(place.path, path)) return;
       const components = place.path[path.length];
-      if (components?.startsWith("~")) for (const letter of components.slice(1)) parts.add(letter);
+      if (components?.startsWith("~")) for (const component of components.slice(1)) parts.add(component);
       else whole = true;
     };
-    eachStatement(fn.body, (stmt) => expressionsOf(stmt).forEach((root) => eachExpression(root, (expr) => {
-      if (expr.kind === "Assign") write(expr.target);
-      else if (expr.kind === "Unary" && /^(?:\+\+|--)$/.test(expr.op)) write(expr.operand);
-      else if (expr.kind === "Call") {
-        this.code.writtenBy(expr).forEach(write);
-        // A method can write the fields of its struct.
-        if (expr.callee.kind === "Member") write(expr.callee.object);
-      }
-    })));
+    eachExpressionIn(fn.body, (expr) => {
+      for (const { target } of this.code.writes(expr)) write(target);
+      // A method can write the fields of its struct.
+      if (expr.kind === "Call" && expr.callee.kind === "Member") write(expr.callee.object);
+    });
     return whole ? null : parts;
   }
 
@@ -120,7 +116,7 @@ export class DataFlow {
     const same = (other: Place) => other.symbol === symbol && overlap(other.path, path);
     if (writes.some((write) => write.from > last && same(write.place))) return false;
     if (reads.some(({ place: read, expr }) => expr.first > last && same(read) && frame.live.has(expr) && this.reachesOutput(expr, frame, through))) return true;
-    const at = frame.fn.params.findIndex((param) => this.code.declared(param) === symbol && param.modifiers.some((word) => word === "out" || word === "inout"));
+    const at = frame.fn.params.findIndex((param) => this.code.declared(param) === symbol && isOutput(param));
     if (at < 0) return false;
     if (!frame.callers.length) return true;
     return (through ? [through] : frame.callers.map((caller) => ({ ...caller, through: null }))).some((caller) => {
@@ -164,7 +160,7 @@ export class DataFlow {
     if (expr.kind !== "Member") return null;
     const object = this.placeOf(expr.object, around);
     if (!object) return null;
-    return { symbol: object.symbol, path: [...object.path, expr.symbolId === undefined ? `~${expr.name.replace(/[rgba]/g, (letter) => "xyzw"["rgba".indexOf(letter)])}` : expr.name] };
+    return { symbol: object.symbol, path: [...object.path, expr.symbolId === undefined ? `~${expr.name.replace(/[xyzwrgba]/g, (letter) => String(componentIndex(letter)))}` : expr.name] };
   }
 
   private factsOf(fn: FunctionDecl): Facts {
@@ -175,10 +171,8 @@ export class DataFlow {
       facts.holders.set(root, holder);
       eachExpression(root, (expr) => {
         for (const child of childrenOf(expr)) facts.holders.set(child, expr);
-        // `a += b` keeps the old value.
-        const targets = expr.kind === "Assign" && expr.op === "=" ? [expr.target] : expr.kind === "Call" ? this.code.writtenBy(expr) : [];
-        for (const target of targets) {
-          const place = this.placeOf(target, true);
+        for (const { target, replaced } of this.code.writes(expr)) {
+          const place = replaced ? this.placeOf(target, true) : null;
           if (place) facts.writes.push({ place, from: expr.first });
         }
       });
@@ -200,7 +194,7 @@ export class DataFlow {
 
 /** Whether a write to one of the places changes the other. */
 function overlap(a: readonly string[], b: readonly string[]): boolean {
-  return a.slice(0, b.length).every((part, i) => part === b[i] || (part.startsWith("~") && b[i].startsWith("~") && [...part.slice(1)].some((letter) => b[i].includes(letter))));
+  return a.slice(0, b.length).every((part, i) => part === b[i] || (part.startsWith("~") && b[i].startsWith("~") && [...part.slice(1)].some((component) => b[i].includes(component))));
 }
 
 /** Whether the expression is written as a number other than zero. */

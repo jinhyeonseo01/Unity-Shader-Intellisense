@@ -488,6 +488,7 @@ export type PreviewChange =
   /** Every keyword, environment and condition value of the workspace; materials stay. */
   | { kind: "resetAll" };
 
+export { hasPassChoice, isComputeShader } from "@clerin/shader-engine/unit/file-kind";
 /** Whether shaders include the file, which is not compiled alone. */
 export const isShaderHeader = (fileId: string): boolean => /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(fileId);
 

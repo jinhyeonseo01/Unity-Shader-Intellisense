@@ -1,3 +1,4 @@
+import { isComputeShader } from "@clerin/shader-engine/unit/file-kind";
 import { isAnalysisBridgeSettingsEmpty } from "./analysis-bridge-settings";
 import type { AnalysisBridgeResolvedState, RuntimeState } from "./runtime-state-types";
 import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
@@ -49,7 +50,7 @@ function buildBridgeSummaryText(
     return text(state, "layout.highlightSettings.analyzer.summary.unavailable");
   }
   if (resolved.ownPasses) {
-    const kernel = resolved.hostShaderFileId?.toLowerCase().endsWith(".compute");
+    const kernel = resolved.hostShaderFileId && isComputeShader(resolved.hostShaderFileId);
     return text(state, `layout.highlightSettings.analyzer.summary.${kernel ? "kernel" : "ownPasses"}`, { program: passLabel(resolved, resolved.activePass) });
   }
   const host = resolved.hostShaderDisplayPath || resolved.hostShaderFileId || "";

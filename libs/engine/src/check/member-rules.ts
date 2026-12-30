@@ -3,9 +3,9 @@
 
 import type { BoundSymbol } from "../bind/binder";
 import type { Expr, FunctionDecl } from "../hlsl/ast";
+import { eachExpressionIn, functionsOf } from "../hlsl/walk";
 import { message } from "../text/message";
-import type { Report, Unit } from "./finding";
-import { eachExpression, eachStatement, expressionsOf, functionsOf } from "./walk";
+import { tokenSpan, type Report, type Unit } from "./finding";
 
 /** `inStruct`: the function is written in its struct. */
 export function memberRules({ ast, bound: { symbols, structs } }: Unit, report: Report): (fn: FunctionDecl, inStruct: boolean) => void {
@@ -23,13 +23,13 @@ export function memberRules({ ast, bound: { symbols, structs } }: Unit, report: 
         const field = symbolOf(expr);
         // One of the compilers calls a static method on an object.
         if (field?.kind === "field" && field.modifiers?.includes("static") && !(expr.object.kind === "Ident" && expr.object.name === "this")) {
-          report({ code: "HLSL_MEMBER", first: expr.token, last: expr.token, message: message("hlsl.staticOfObject", { name: expr.name }) });
+          report({ code: "HLSL_MEMBER", ...tokenSpan(expr.token), message: message("hlsl.staticOfObject", { name: expr.name }) });
         }
       } else if (expr.kind === "Call" && expr.callee.kind === "Ident") check(expr.callee);
       else if (expr.kind === "Ident" && withoutObject && (expr.name === "this" ? inStruct : ofObject(symbolOf(expr)))) {
         report({ code: "HLSL_MEMBER", first: expr.first, last: expr.last, message: message("hlsl.memberOfObject", { name: expr.name }) });
       }
     };
-    eachStatement(fn.body, (stmt) => expressionsOf(stmt).forEach((expr) => eachExpression(expr, check)));
+    eachExpressionIn(fn.body, check);
   };
 }

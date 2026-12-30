@@ -5,16 +5,23 @@
 
 import type { PPToken } from "../preprocess/preprocessor";
 import { message, type Message } from "../text/message";
-import { DXR_TYPES } from "../types/type";
+import { isObjectName } from "../types/objects";
+import { isNumericTypeName } from "../types/type";
 import type {
   Attribute, Binding, Block, CBufferDecl, Decl, Declarator, EnumDecl, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
   SemanticSite, StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, UsingDecl, VarDecl,
 } from "./ast";
 
-const SCALAR_RE = /^(bool|int|uint|dword|half|float|double|min16float|min10float|min16int|min12int|min16uint|int16_t|uint16_t|int32_t|uint32_t|int64_t|uint64_t|float16_t|float32_t|float64_t)([1-4](x[1-4])?)?$/;
 // What `unsigned` can stand before.
 const SIGNED_RE = /^int(?:[1-4](?:x[1-4])?)?$/;
-const OBJECT_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(Array)?|Texture2DMS(Array)?|Buffer|StructuredBuffer|ByteAddressBuffer|Texture2DMSArray)|AppendStructuredBuffer|ConsumeStructuredBuffer|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|texture(1D|2D|3D|CUBE)?|Texture|ConstantBuffer|RaytracingAccelerationStructure|FeedbackTexture2D(Array)?|InputPatch|OutputPatch|BlendState|DepthStencilState|RasterizerState|PointStream|LineStream|TriangleStream|vector|matrix|string|void)$/;
+// The types that are neither numbers nor objects that a shader reads. Effect files have the last ones.
+const OTHER_TYPES = new Set([
+  "vector", "matrix", "string", "void", "texture1D", "texture2D", "texture3D", "textureCUBE", "BlendState", "DepthStencilState", "RasterizerState",
+]);
+/** What can be written before the type between the brackets: `RWTexture2D<unorm float4>`. */
+const ELEMENT_MODIFIERS = new Set(["unorm", "snorm", "row_major", "column_major"]);
+/** From which argument on the brackets of a type hold values: `vector<float, 3>`. */
+const FIRST_VALUE: Partial<Record<string, number>> = { vector: 1, matrix: 1, Texture2DMS: 1, Texture2DMSArray: 1, InputPatch: 1, OutputPatch: 1, RayQuery: 0 };
 
 const MODIFIERS = new Set([
   "in", "out", "inout", "uniform", "static", "const", "extern", "volatile", "precise", "shared", "groupshared",
@@ -61,7 +68,7 @@ function splitQualifiedName(qualified: string): { owner: string | null; name: st
 const NUMBER = /^(?:0[xX][0-9a-fA-F]+[uUlL]*|0[bB][01]+[uUlL]*|\d+[uUlL]*|(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?[fFhHlL]?|\d+[eE][+-]?\d+[fFhHlL]?)(?:\.[xyzwrgba]{1,4})?$/;
 
 export function isBuiltinTypeName(name: string): boolean {
-  return SCALAR_RE.test(name) || OBJECT_RE.test(name) || DXR_TYPES.includes(name);
+  return isObjectName(name) || OTHER_TYPES.has(name) || isNumericTypeName(name);
 }
 
 type ParserPrefix = {
@@ -253,6 +260,20 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   };
 
   // ---- types ----
+  /** Whether the brackets here belong to a type that is not known, since a name follows them: `Texure2D<float4> t`. */
+  const bracketsBeforeName = (): boolean => {
+    let depth = 0;
+    for (let i = 0; ; i += 1) {
+      const t = peek(i);
+      if (t?.text === "<") depth += 1;
+      else if (t?.text === ">") depth -= 1;
+      else if (!t || (t.kind !== "identifier" && t.kind !== "number" && t.text !== ",")) return false;
+      // `template <typename T> T f()`, which Unity's compilers do not read.
+      else if (t.kind === "identifier" && peek(i + 1)?.kind === "identifier" && !ELEMENT_MODIFIERS.has(t.text)) return false;
+      if (depth === 0) return peek(i + 1)?.kind === "identifier";
+    }
+  };
+
   const parseType = (): TypeRef | null => {
     const first = pos;
     const t = peek();
@@ -267,29 +288,16 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const nameIndex = pos;
     const typeName = readQualifiedName();
     const type: TypeRef = { kind: "TypeRef", name: typeName, nameToken: pos - 1 === nameIndex ? nameIndex : pos - 1, templateArgs: [], first, last: pos - 1 };
-    if (at("<") && (isBuiltinTypeName(typeName) || typeNames.has(typeName))) {
+    if (at("<") && (isTypeName(typeName) || bracketsBeforeName())) {
       pos += 1;
-      if (typeName === "RayQuery") {
-        // The template argument is a constant expression, often a bitmask of named flags.
-        const start = pos;
-        let parentheses = 0;
-        while (!eof() && ![";", "{", "}"].includes(peek()!.text)) {
-          const text = peek()!.text;
-          if (parentheses === 0 && [">", ">>", ")", ","].includes(text)) break;
-          if (text === "(") parentheses += 1;
-          else if (text === ")") parentheses -= 1;
-          pos += 1;
-        }
-        if (pos > start) type.templateArgs.push({ kind: "IntArg", value: tokens.slice(start, pos).map((token) => token.text).join(""), ...span(start) });
-        else error(message("hlsl.expectedRayFlags"));
-      } else while (!eof() && !at(">")) {
-        if (peek()?.kind === "number") {
-          pos += 1;
-          type.templateArgs.push({ kind: "IntArg", value: tokens[pos - 1].text, ...span(pos - 1) });
+      if (typeName === "RayQuery" && at(">")) error(message("hlsl.expectedRayFlags"));
+      while (!eof() && !at(">")) {
+        if (peek()?.kind === "number" || type.templateArgs.length >= (FIRST_VALUE[typeName] ?? Infinity)) {
+          type.templateArgs.push(readUntilAngle(true, () => parseBinary(1)));
         } else {
           // `RWTexture2D<unorm float4>`: element-type modifiers inside the arguments
           const modifiers: string[] = [];
-          while (at("unorm") || at("snorm") || at("row_major") || at("column_major")) {
+          while (ELEMENT_MODIFIERS.has(peek()?.text ?? "")) {
             modifiers.push(peek()!.text);
             pos += 1;
           }
@@ -313,6 +321,16 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     }
     return type;
   };
+
+  // Whether a `>` ends the expression instead of comparing, as it does between the brackets of a type.
+  let endsAtAngle = false;
+  function readUntilAngle<Read>(ends: boolean, read: () => Read): Read {
+    const outer = endsAtAngle;
+    endsAtAngle = ends;
+    const result = read();
+    endsAtAngle = outer;
+    return result;
+  }
 
   /** `float const a`, as DXC takes it: the type, with the word after it among the modifiers. */
   const parseTypeAndConst = (modifiers: string[]): TypeRef | null => {
@@ -987,7 +1005,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     for (;;) {
       const op = peek();
       const prec = op && op.kind === "punct" ? BINARY_PRECEDENCE[op.text] : undefined;
-      if (prec === undefined || prec < minPrec) return left;
+      if (prec === undefined || prec < minPrec || (endsAtAngle && (op!.text === ">" || op!.text === ">>"))) return left;
       pos += 1;
       const right = parseBinary(prec + 1);
       left = { kind: "Binary", op: op!.text, left, right, ...span(first) };
@@ -1048,7 +1066,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     }
     if (t.text === "(") {
       pos += 1;
-      const inner = parseExpression();
+      const inner = readUntilAngle(false, parseExpression);
       expect(")");
       return inner;
     }
@@ -1082,7 +1100,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const args: Expr[] = [];
     expect("(");
     while (!eof() && !at(")")) {
-      args.push(parseAssignment());
+      args.push(readUntilAngle(false, parseAssignment));
       if (!at(",")) break;
       pos += 1;
       if (at(")")) error(message("hlsl.expectedExpression"));
@@ -1116,7 +1134,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         const dotToken = pos;
         pos += 1;
         const nameTok = peek();
-        if (!nameTok || nameTok.kind !== "identifier" || RESERVED_WORDS.has(nameTok.text) || SCALAR_RE.test(nameTok.text)) {
+        if (!nameTok || nameTok.kind !== "identifier" || RESERVED_WORDS.has(nameTok.text) || isNumericTypeName(nameTok.text)) {
           // Kept as a member with no name, so the binder still types the
           // object: completion after `a.` asks for that type.
           error(message("hlsl.expectedMember"));
@@ -1128,7 +1146,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
         if (typeArgs) Object.assign(expr, { typeArgs, ...span(first) });
       } else if (at("[")) {
         pos += 1;
-        const index = parseExpression();
+        const index = readUntilAngle(false, parseExpression);
         expect("]");
         expr = { kind: "Index", object: expr, index, ...span(first) };
       } else if (at("++") || at("--")) {

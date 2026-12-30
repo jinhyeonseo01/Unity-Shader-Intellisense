@@ -4,12 +4,25 @@ import { SourceFile } from "../src/text/source-file";
 import { preprocess } from "../src/preprocess/preprocessor";
 import { bindUnit } from "../src/bind/binder";
 import { parseHlsl } from "../src/hlsl/parser";
+import { typeToString } from "../src/types/type";
 
-function parse(text: string) {
-  const file = new SourceFile("t.hlsl", text);
-  const pp = preprocess({ segments: [{ file }], resolveInclude: () => null, loadFile: () => null });
-  return parseHlsl(pp.tokens);
-}
+const tokensOf = (text: string) => preprocess({ segments: [{ file: new SourceFile("t.hlsl", text) }], resolveInclude: () => null, loadFile: () => null }).tokens;
+const parse = (text: string) => parseHlsl(tokensOf(text));
+
+test("values between the brackets of a type are expressions, which a `>` outside parentheses ends", () => {
+  const tokens = tokensOf([
+    "int n; static const int N = 2;",
+    "struct V { float a; };",
+    "vector<float, N + 1> a; matrix<float, N, (N > 1 ? 4 : 2)> b; vector<float, n> c; vector<V, 2> d;",
+    "void f(InputPatch<V, N + 1> p) { bool larger = vector<float, N>(1, 2).x > 0; }",
+  ].join("\n"));
+  const ast = parseHlsl(tokens);
+  const bound = bindUnit(ast, tokens);
+  assert.deepEqual([ast.errors, bound.issues], [[], []]);
+  const typeOf = (name: string) => typeToString(bound.globals.get(name)![0].type);
+  assert.deepEqual(["a", "b", "c", "d"].map(typeOf), ["float3", "float2x4", "unknown", "unknown"]);
+  assert.equal(typeToString([...bound.symbols.values()].find(({ name }) => name === "larger")!.type), "bool");
+});
 
 test("structs with semantic fields, cbuffer via macros, textures via macros", () => {
   const ast = parse([

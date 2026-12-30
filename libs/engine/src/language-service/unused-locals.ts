@@ -3,7 +3,7 @@
 // drops and the other `#define`s of a macro the function uses can all name
 // the variable without the unit at hand having a use of it.
 
-import { eachStatement } from "../check/walk";
+import { eachStatement } from "../hlsl/walk";
 import type { Expr, Stmt } from "../hlsl/ast";
 import type { UnitServices } from "../services/services";
 import type { SourceFile } from "../text/source-file";

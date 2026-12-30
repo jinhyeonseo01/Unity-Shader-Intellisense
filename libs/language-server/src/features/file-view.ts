@@ -10,6 +10,7 @@ import type { FileViewAnswer } from "@clerin/shader-engine/language-service/lang
 import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
 import { message, type Message } from "@clerin/shader-engine/text/message";
+import { isComputeShader } from "@clerin/shader-engine/unit/file-kind";
 import { messageText } from "../messages";
 import type { VariantFinding } from "../indexing/variant-check";
 import { isShaderHeader, type FileViewParams, type VariantProblem } from "../protocol";
@@ -64,12 +65,12 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
   const uncertain = alone || (incomplete && (standalone !== undefined || unopened === true));
   const hostless = isShaderHeader(context.fileId) && !context.profile.host;
   return view.diagnostics.flatMap((found) => {
-    const needsShader = hostless && NEED_SHADER.has(found.code);
-    // No index of an unopened project can find the shader.
-    // Its macros and overloads can change what any of its code means.
-    const unsure = hostless && found.code.startsWith("HLSL_");
-    const severity = (uncertain && found.code.startsWith("HLSL_")) || (needsShader && unopened) ? null
-      : alone && isMissingPackage(found) ? DiagnosticSeverity.Information : weakened(severityOf(found, unresolved), unsure);
+    const ofCode = found.code.startsWith("HLSL_");
+    // No index of an unopened project can find the shader that would tell.
+    const untold = hostless && unopened && NEED_SHADER.has(found.code);
+    // The macros and overloads of a shader that includes the header can change what any of its code means.
+    const severity = (uncertain && ofCode) || untold ? null
+      : alone && isMissingPackage(found) ? DiagnosticSeverity.Information : weakened(severityOf(found, unresolved), hostless && ofCode);
     if (severity === null) return [];
     const include = NOT_DECLARED.has(found.code) ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;
@@ -114,7 +115,7 @@ export function variantDiagnostic(context: DocumentContext, { found, shader, pas
   };
   const keywords = changes.map(({ keyword, on }) => (on ? keyword : `!${keyword}`)).join(", ");
   const passName = pass === null ? shader : `${pass} (${shader})`;
-  const kernel = /\.compute$/i.test(shader);
+  const kernel = isComputeShader(shader);
   const seen = !changes.length ? (kernel ? message("variant.kernel", { kernel: passName }) : message("variant.pass", { pass: passName }))
     : material ? message("variant.material", { keywords, material }) : message("variant.keywords", { keywords });
   const related = [

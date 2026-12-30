@@ -174,6 +174,8 @@ test("names of GLSL and Cg offer what HLSL writes, not a name spelled alike", ()
   const offered = (text: string) => diagnosticsOf(text).map(({ code, fixes }) => [code, ...(fixes ?? []).map(({ title }) => formatMessage(title))]);
   fixedBy(inFunction("float x = mix(c.x, c.y, 0.5);"), "HLSL_UNRESOLVED", "lerp(c.x, c.y, 0.5)");
   fixedBy(inFunction("fixed4 v = 0;"), "HLSL_UNKNOWN_TYPE", "half4 v = 0;");
+  // Not a type because of how it begins.
+  fixedBy(inFunction("", "RWTexure2D<float4> t;"), "HLSL_UNKNOWN_TYPE", "RWTexture2D<float4> t;");
   assert.deepEqual(offered(inFunction("vec3 v = vec3(1, 2, 3);")), [["HLSL_UNKNOWN_TYPE", "Write 'float3'"], ["HLSL_UNRESOLVED", "Write 'float3'"]]);
   // A declared name is the shader's own.
   assert.deepEqual(offered(inFunction("fixed4 v = mix(1);", "#define fixed4 float4\nfloat mix(float x) { return x; }")), []);

@@ -5,13 +5,14 @@
 
 import { tokenLocation, visibleSymbols, type BindIssue, type BoundSymbol } from "../bind/binder";
 import { checkUnit } from "../check/checker";
+import { entriesOf, ENTRY_PRAGMAS } from "../check/entries";
 import type { Finding } from "../check/finding";
 import { hiddenDeclaration } from "../check/scope-rules";
 import type { ParseError, Span } from "../hlsl/ast";
 import type { PragmaRecord } from "../preprocess/preprocessor";
-import { unitLineFilter } from "../services/file-view";
+import { lineOwnership } from "../services/file-view";
 import { declarationRank, type UnitServices } from "../services/services";
-import { isShaderFile, parseShaderLab, type PropertyDecl } from "../shaderlab/shaderlab-parser";
+import { parseShaderLab, type PropertyDecl } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
@@ -19,10 +20,9 @@ import { methodNames } from "../types/builtin-signatures";
 import { intrinsicNames } from "../types/builtins";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
 import { BUILT_IN_FUNCTIONS, dialectNames } from "./dialect-names";
-import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
 import { similarNames } from "./similar-names";
-import { bodyMentions, directLocation, entriesOf, ENTRY_PRAGMAS, functionDeclarations, reached, sourceTokens } from "./source-structure";
+import { bodyMentions, directLocation, functionDeclarations, reached, sourceTokens } from "./source-structure";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
@@ -98,7 +98,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   for (const e of services.unit.ast.errors) parseDiagnostic(e);
   for (const issue of bound.issues) issueDiagnostic(issue);
   for (const finding of checkUnit({ ast: services.unit.ast, tokens, bound }, {
-    declarations: services.unit.ast.decls.filter(isShown), entries: program ? entriesOf(services) : null,
+    declarations: services.unit.ast.decls.filter(isShown), entries: program ? entriesOf(services.unit) : null,
   })) findingDiagnostic(finding);
   for (const i of bound.unresolved) unresolvedDiagnostic(i);
   for (const pragma of services.unit.result.pragmas) entryDiagnostic(pragma);
@@ -289,10 +289,9 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   /** Whether the unit's files write the name anywhere but in the pragmas that name an entry function. */
   function mentions(name: string): boolean {
     const { program: unit, result } = services.unit;
-    const pass = unit?.pass ?? null;
     return [...result.files.values()].some((source) => {
       if (!source.text.includes(name)) return false;
-      const owned = unitLineFilter(pass, pass && isShaderFile(source.fileId) ? shaderLineOwners(parseShaderLab(source), pass) : null);
+      const owned = lineOwnership(source, unit?.pass ?? null)(services);
       return sourceTokens(source).some((token, i, all) => token.kind === "identifier" && token.text === name
         && !(ENTRY_PRAGMAS.has(all[i - 1]?.text) && all[i - 2]?.text === "pragma") && owned(source.lineOf(token.start)));
     });

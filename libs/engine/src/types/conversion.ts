@@ -2,7 +2,8 @@
 // Measured with Unity's two compilers (tests/hlsl-rules.unity.json, `tables`):
 // a rule says no only where both do, and an unknown type always converts.
 
-import { dims, DXR_TYPES, isNumeric, T, withBase, type ScalarBase, type Type } from "./type";
+import { objectTraits, type ObjectFamily } from "./objects";
+import { dims, floatRank, heldBy, isFloatBase, isNumeric, T, withBase, type ScalarBase, type Type } from "./type";
 
 /** The structs of a unit by symbol id: a struct's type is only its name and its symbol. */
 export type Structs = ReadonlyMap<string, StructShape>;
@@ -16,15 +17,17 @@ export type StructShape = {
 };
 const NO_STRUCTS: Structs = new Map();
 
+/** The fields that each object of the struct has. A `static` one is a variable of its own. */
+export const ownFields = <Field extends { modifiers?: readonly string[] }>({ fields }: { fields: ReadonlyMap<string, Field> }): Field[] =>
+  [...fields.values()].filter(({ modifiers }) => !modifiers?.includes("static"));
+
 type Numeric = Extract<Type, { k: "scalar" | "vector" | "matrix" }>;
 type ObjectType = Extract<Type, { k: "object" }>;
 
-const FLOAT_RANK: Partial<Record<ScalarBase, number>> = { min10float: 0, min16float: 1, half: 2, float16_t: 2, float: 3, double: 4, float64_t: 4 };
-
 function baseCost(from: ScalarBase, to: ScalarBase): number {
   if (from === to) return 0;
-  const f = FLOAT_RANK[from];
-  const g = FLOAT_RANK[to];
+  const f = floatRank(from);
+  const g = floatRank(to);
   return f !== undefined && g !== undefined && g > f ? 1 : 2; // promotion, else narrowing or another kind of number
 }
 
@@ -33,8 +36,8 @@ const CONVERSION = { exact: 0, promotion: 1, conversion: 2, splat: 3, truncation
 
 // Objects whose parts are not described here: `RayDesc` is a struct, `ConstantBuffer<S>` gives an `S`,
 // and `texture` stands for a texture of any kind.
-const OPAQUE_OBJECTS = new Set([...DXR_TYPES, "ConstantBuffer", "texture", "Texture"]);
-const isOpaque = (type: Type) => type.k === "unknown" || (type.k === "object" && OPAQUE_OBJECTS.has(type.name));
+const OPAQUE: ReadonlySet<ObjectFamily | undefined> = new Set<ObjectFamily | undefined>(["rayTracing", "constants", "untyped"]);
+const isOpaque = (type: Type) => type.k === "unknown" || (type.k === "object" && OPAQUE.has(objectTraits(type.name)?.family));
 
 /** What an argument costs where a parameter of type `to` is, or a value where a `to` is assigned. */
 export function conversionCost(from: Type, to: Type, structs: Structs = NO_STRUCTS): number {
@@ -84,15 +87,13 @@ function shapeKept(from: Numeric, to: Numeric): boolean | null {
   return length === wanted ? true : length > wanted ? false : null;
 }
 
-const elementOf = (object: ObjectType) => object.args[0] ?? T.vector("float", 4);
-
 function sameObject(from: ObjectType, to: ObjectType): boolean {
   if (from.name !== to.name) {
     // `sampler` is any sampler state, and one compiler takes a sampler state for `sampler2D`.
-    return [from, to].every(({ name }) => /^sampler/i.test(name))
-      && (from.name === "sampler" || to.name === "sampler" || (from.name === "SamplerState" && /^sampler\w/.test(to.name)));
+    return [from, to].every(({ name }) => objectTraits(name)?.family === "sampler")
+      && (from.name === "sampler" || to.name === "sampler" || (from.name === "SamplerState" && to.name !== "SamplerComparisonState"));
   }
-  const [a, b] = [elementOf(from), elementOf(to)];
+  const [a, b] = [heldBy(from), heldBy(to)];
   return a === b || isOpaque(a) || isOpaque(b) || (a.k === "struct" && b.k === "struct" && a.name === b.name);
 }
 
@@ -112,7 +113,7 @@ type Layout = Array<{ part: string; count: number }>;
 
 const isAggregate = (type: Type) => type.k === "struct" || type.k === "array";
 // Precisions count as one kind: how precise a `half` is depends on the platform.
-const partOf = (type: Numeric) => (FLOAT_RANK[type.base] === undefined ? type.base : "float");
+const partOf = (type: Numeric) => (isFloatBase(type.base) ? "float" : type.base);
 
 /** The parts of a value in order, neighbors of one kind counted together. Null: not all are known. */
 export function layoutOf(type: Type, structs: Structs): Layout | null {
@@ -124,7 +125,7 @@ export function layoutOf(type: Type, structs: Structs): Layout | null {
   if (type.k === "struct") {
     const struct = structs.get(type.symbolId);
     if (!struct || struct.partial) return null;
-    return joined([...struct.fields.values()].filter(({ modifiers }) => !modifiers?.includes("static")).map((field) => layoutOf(field.type, structs)));
+    return joined(ownFields(struct).map((field) => layoutOf(field.type, structs)));
   }
   if (type.k !== "array" || type.size === null) return null;
   const element = layoutOf(type.elem, structs);
@@ -174,7 +175,7 @@ export function commonType(a: Type, b: Type): Type {
   return first.rows * first.cols === second.rows * second.cols ? T.vector(base, 4) : T.unknown;
 }
 
-const isWhole = (type: Type) => isNumeric(type) && FLOAT_RANK[type.base] === undefined;
+const isWhole = (type: Type) => isNumeric(type) && !isFloatBase(type.base);
 const NEEDS_WHOLE = new Set(["&", "|", "^", "<<", ">>", "~"]);
 
 /** Whether `operator` takes a value of this type. */
@@ -201,8 +202,8 @@ export function takesBranches(condition: Type, left: Type, right: Type): boolean
 
 function pickBase(a: ScalarBase, b: ScalarBase): ScalarBase {
   if (a === b) return a;
-  const fa = FLOAT_RANK[a];
-  const fb = FLOAT_RANK[b];
+  const fa = floatRank(a);
+  const fb = floatRank(b);
   if (fa !== undefined && fb !== undefined) return fa >= fb ? a : b;
   if (fa !== undefined) return a;
   if (fb !== undefined) return b;

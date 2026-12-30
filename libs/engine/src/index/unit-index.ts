@@ -1,15 +1,13 @@
 import type { BoundSymbol, MacroSymbol } from "../bind/binder";
 import { locationIn } from "../language-service/locations";
-import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import {
-  appendUnitFileInactive, inactiveSpanRow, ROLE_CODE, unitLineFilter, unknownMacroNames, visitUnitFileOccurrences,
+  appendUnitFileInactive, inactiveSpanRow, lineOwnership, ROLE_CODE, unknownMacroNames, visitUnitFileOccurrences,
   type InactiveRange, type InactiveSpan, type InactiveSpanRow, type UnknownMacroName,
 } from "../services/file-view";
 import { titleParams, type UnitServices } from "../services/services";
 import { symbolTitle, type TitleParam } from "../services/symbol-title";
 import type { Position, SourceFile } from "../text/source-file";
 import { typeToString } from "../types/type";
-import { shaderLineOwners } from "../unit/unity-pass-unit";
 
 export type IndexSymbolRow = [
   id: string, kind: string, name: string, line: number, col: number, length: number, type: string | null,
@@ -56,8 +54,7 @@ function nameRow(services: UnitServices, symbol: BoundSymbol, fileId: string): I
 
 /** Collect the declarations used by project search, grouped by their owning source. */
 export function collectUnitDeclarations(services: UnitServices): Map<string, UnitDeclaration[]> {
-  const { bound, macros, program, result } = services.unit;
-  const pass = program?.pass ?? null;
+  const { bound, macros, result } = services.unit;
   const files = new Map<string, UnitDeclaration[]>();
   for (const id of result.files.keys()) if (!id.startsWith("<unity>/")) files.set(id, []);
   for (const symbol of bound.symbols.values()) {
@@ -78,14 +75,9 @@ export function collectUnitDeclarations(services: UnitServices): Map<string, Uni
     if (!rows || !symbol) continue;
     const file = result.files.get(fileId)!;
     const at = file.positionOf(start);
-    if (pass && isShaderFile(fileId)) {
-      let owned = lineFilters.get(fileId);
-      if (!owned) {
-        owned = unitLineFilter(pass, shaderLineOwners(parseShaderLab(file), null));
-        lineFilters.set(fileId, owned);
-      }
-      if (!owned(at.line)) continue;
-    }
+    let owned = lineFilters.get(fileId);
+    if (!owned) lineFilters.set(fileId, owned = lineOwnership(file, null)(services));
+    if (!owned(at.line)) continue;
     const kind = symbol.directive ? "keyword" : "macro";
     rows.push({ ...at, fileId, length: symbol.location.end - symbol.location.start, kind, name: symbol.name,
       title: symbolTitle(kind, symbol.name, symbol.directive, symbol.functionLike ? "(...)" : null).text });
@@ -102,10 +94,8 @@ export function collectUnitFileIndex(
   services: UnitServices, file: SourceFile, sourceOf: (fileId: string) => SourceFile | null, includeInactive: boolean,
 ): UnitFileIndex {
   const { fileId } = file;
-  const { bound, macros, program } = services.unit;
-  const pass = program?.pass ?? null;
-  const owners = pass && isShaderFile(fileId) ? shaderLineOwners(parseShaderLab(file), null) : null;
-  const owned = unitLineFilter(pass, owners);
+  const { bound, macros } = services.unit;
+  const owned = lineOwnership(file, null)(services);
   const symbols: Declaration[] = [];
   for (const symbol of bound.symbols.values()) {
     if (symbol.location.fileId !== fileId) continue;

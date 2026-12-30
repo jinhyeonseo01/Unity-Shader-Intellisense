@@ -16,13 +16,13 @@
 
 import type { Location, MacroDefinition, PPToken, PreprocessResult } from "../preprocess/preprocessor";
 import { foldConstant, listComponents } from "./expression-facts";
-import type { Decl, Expr, FunctionDecl, Param, Stmt, StructDecl, TranslationUnitAst, TypeRef, VarDecl } from "../hlsl/ast";
+import { isOutput, type Decl, type Expr, type FunctionDecl, type Param, type Stmt, type StructDecl, type TranslationUnitAst, type TypeRef, type VarDecl } from "../hlsl/ast";
 import { commonType, componentCount, conversionCost, takesOutput, type StructShape } from "../types/conversion";
-import { T, OBJECT_TYPE_RE, isNumeric, parseNumericTypeName, typeToString, withBase, type Type } from "../types/type";
+import { T, isNumeric, parseNumericTypeName, typeToString, withBase, type Type } from "../types/type";
 import { fitsSignature, hasIndexedField, hasMethod, intrinsicSignatures, isDescribed, isNewerMethod } from "../types/builtin-signatures";
-import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
+import { intrinsicReturnType, isLikeSwizzle, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
 import { dxrRecordFields, dxrValueNames } from "../types/dxr";
-import { DXR_TYPES } from "../types/type";
+import { objectTraits } from "../types/objects";
 import { isBuiltinTypeName } from "../hlsl/parser";
 import { declarationSymbolId, keywordSitesOfPragmaLine, type MacroDeclaration, type MacroDeclarationTable } from "../profile/macro-declarations";
 import { isAnalysisHost } from "../unit/builtin-hosts";
@@ -294,11 +294,18 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     const numeric = parseNumericTypeName(ref.name);
     if (numeric) return numeric;
     const args = ref.templateArgs;
+    const types = args.flatMap((arg) => (arg.kind === "TypeRef" ? [resolveTypeName(arg)] : []));
+    for (const arg of args) if (arg.kind !== "TypeRef") bindExpr(arg);
     if (ref.name === "vector" || ref.name === "matrix") {
-      const elem = args[0]?.kind === "TypeRef" ? resolveTypeName(args[0]) : T.scalar("float");
-      const base = isNumeric(elem) ? elem.base : "float";
-      const n = (i: number, d: number) => (args[i]?.kind === "IntArg" ? Number.parseInt((args[i] as { value: string }).value, 10) : d);
-      return ref.name === "vector" ? T.vector(base, n(1, 4)) : T.matrix(base, n(1, 4), n(2, 4));
+      const [element = T.scalar("float")] = types;
+      const size = (i: number): number | undefined => {
+        const arg = args[i];
+        const value = !arg ? 4 : arg.kind === "TypeRef" ? undefined : arg.constant;
+        return value !== undefined && value >= 1 && value <= 4 ? value : undefined;
+      };
+      const [rows, cols] = [size(1), ref.name === "vector" ? 1 : size(2)];
+      if (element.k !== "scalar" || rows === undefined || cols === undefined) return T.unknown;
+      return ref.name === "vector" ? T.vector(element.base, rows) : T.matrix(element.base, rows, cols);
     }
     if (ref.name === "void") return T.void;
     if (ref.name === "string") return T.string;
@@ -308,15 +315,13 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       occurrences.push({ token: ref.nameToken, symbolId: named.id, role: "type" });
       return named.type;
     }
-    if (DXR_TYPES.includes(ref.name)) {
-      const flags = ref.name === "RayQuery" && args[0]?.kind === "IntArg" ? args[0].value : undefined;
-      const type = T.object(ref.name, [], flags);
+    const object = objectTraits(ref.name);
+    if (object?.family === "rayTracing") {
+      const type = T.object(ref.name, [], args.length ? spell(tokens, ref.nameToken + 2, ref.last - Number(tokens[ref.last].text === ">")).replaceAll(" ", "") : undefined);
       tokenTypes.set(ref.nameToken, type);
       return type;
     }
-    if (OBJECT_TYPE_RE.test(ref.name) || /^(RW|RasterizerOrdered)/.test(ref.name)) {
-      return T.object(ref.name, args.filter((a): a is TypeRef => a.kind === "TypeRef").map(resolveTypeName));
-    }
+    if (object) return T.object(ref.name, types);
     if (!isBuiltinTypeName(ref.name)) issues.push({ kind: "unknownType", token: ref.nameToken, name: ref.name });
     return T.unknown;
   };
@@ -422,7 +427,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       return swizzled;
     }
     // Letters of a swizzle that this type does not have (`.w` of a float3) or that mix sets (`.xg`).
-    if (((t.k === "vector" || t.k === "scalar") && SWIZZLE_LETTERS.test(name)) || (t.k === "matrix" && MATRIX_SWIZZLE.test(name))) {
+    if (isLikeSwizzle(t, name)) {
       issues.push({ kind: "swizzle", token, name, object: t });
     } else if (objectType.k !== "array" && !hasIndexedField(t, name)) unknownMember(t, name, token);
     return T.unknown;
@@ -567,8 +572,9 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   };
 
   const bindVarDecl = (decl: VarDecl, kind: SymbolKind, container: string | null) => {
+    const written = resolveTypeName(decl.type);
     for (const d of decl.declarators) {
-      const type = typeOfRef(decl.type, d.arrayDims);
+      const type = typeOfDims(written, d.arrayDims);
       // `static float S::k = 1;` gives the field its value.
       const field = d.owner ? structs.get(ownerStruct(d.owner, d.nameToken - 2)?.symbolId ?? "")?.fields.get(d.name) : undefined;
       if (field) {
@@ -688,7 +694,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     const signature = `(${paramTypes.map((t) => t.key).join(",")})`;
     const symbol = declare("function", fn.name, fn.nameToken, container, fn.returnType.name, returnType, { idSuffix: signature });
     const labels = fn.params.map((p, i) => paramLabel(p, paramTypes[i], tokens));
-    const outputs = fn.params.map(({ modifiers }) => modifiers.includes("out") || modifiers.includes("inout"));
+    const outputs = fn.params.map(isOutput);
     symbol.params = { types: paramTypes, required, outputs, labels: labels.map((l) => l.label), labelTypes: labels.map((l) => l.type) };
     if (!fn.body) symbol.prototype = true;
     return symbol;
@@ -758,7 +764,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       for (const d of inner.trailing) declare("field", d.name, d.nameToken, container, inner.name ?? ANONYMOUS_STRUCT, typeOfDims(innerType, d.arrayDims), d);
     }
     for (const field of decl.fields) {
-      for (const d of field.declarators) declare("field", d.name, d.nameToken, container, field.type.name, typeOfRef(field.type, d.arrayDims), { modifiers: field.modifiers, semantic: d.semantic });
+      const written = resolveTypeName(field.type);
+      for (const d of field.declarators) declare("field", d.name, d.nameToken, container, field.type.name, typeOfDims(written, d.arrayDims), { modifiers: field.modifiers, semantic: d.semantic });
     }
     const methods = decl.methods.map((method) => declareFunction(method, container));
     // A method hides the inherited one with the same parameters.
@@ -792,11 +799,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
         decl.members.forEach((m) => (m.kind === "VarDecl" ? bindVarDecl(m, "variable", null) : bindDecl(m)));
         return;
       case "TypedefDecl": {
-        const struct = decl.type.kind === "StructDecl" ? bindStruct(decl.type, decl.declarators[0]) : null;
-        for (const d of decl.declarators) {
-          const type = decl.type.kind === "TypeRef" ? typeOfRef(decl.type, d.arrayDims) : typeOfDims(struct ?? T.unknown, d.arrayDims);
-          declare("typedef", d.name, d.nameToken, null, decl.type.name ?? ANONYMOUS_STRUCT, type);
-        }
+        const written = decl.type.kind === "StructDecl" ? bindStruct(decl.type, decl.declarators[0]) : resolveTypeName(decl.type);
+        for (const d of decl.declarators) declare("typedef", d.name, d.nameToken, null, decl.type.name ?? ANONYMOUS_STRUCT, typeOfDims(written, d.arrayDims));
         return;
       }
       case "EnumDecl": {
@@ -859,10 +863,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   return { symbols, occurrences, tokenTypes, calls, unresolved, globals, scopes: scopeTree, memberObjects, issues, structs };
 }
 
-const SWIZZLE_LETTERS = /^[xyzwrgba]{1,4}$/;
-// What objects have besides methods: `texture.mips[lod][xy]`, `texture.sample[i][xy]`.
 const NOT_VALUES: ReadonlySet<SymbolKind> = new Set<SymbolKind>(["function", "struct", "typedef", "cbuffer"]);
-const MATRIX_SWIZZLE = /^(?:_m[0-9][0-9]|_[0-9][0-9])+$/;
 
 /** The innermost scope holding a position just after token `before` (-1: before the first token). */
 export function scopeAt(bound: Pick<BindResult, "scopes">, before: number): number {

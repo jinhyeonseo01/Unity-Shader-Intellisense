@@ -99,9 +99,15 @@ type Row = [number, number, number, string, number];
 type OccurrenceRole = keyof typeof ROLE_CODE;
 type OccurrenceVisitor = (line: number, col: number, length: number, symbolId: string, role: OccurrenceRole, offset: number) => void;
 
-export function unitLineFilter(pass: PassId | null, owners: ReadonlyMap<number, string> | null): (line: number) => boolean {
-  const own = pass ? passKey(pass) : null;
-  return (line) => own === null || (owners?.get(line) ?? own) === own;
+/** For each unit, whether it answers for a line of the file: a line of a .shader is read as one pass, the shared ones as `view`. */
+export function lineOwnership(file: SourceFile, view: PassId | null): (services: UnitServices) => (line: number) => boolean {
+  let owners: ReadonlyMap<number, string> | null = null;
+  return ({ unit: { program } }) => {
+    if (!program?.pass || !isShaderFile(file.fileId)) return () => true;
+    const lines = owners ??= shaderLineOwners(parseShaderLab(file), view);
+    const own = passKey(program.pass);
+    return (line) => (lines.get(line) ?? own) === own;
+  };
 }
 
 /** Unmerged occurrences for one file, in the same order in both projections. */
@@ -181,13 +187,11 @@ export function fileViewFromUnits(units: readonly UnitServices[], fileId: string
   const unknown: UnknownMacroName[] = [];
   const inactive: InactiveRange[] = [];
   const spans: InactiveSpan[] = [];
-  let owners: Map<number, string> | null = null;
+  let ownership: ReturnType<typeof lineOwnership> | null = null;
   for (const services of units) {
     const file = services.unit.result.files.get(fileId);
     if (!file) continue;
-    const pass = isShaderFile(fileId) ? services.unit.program?.pass ?? null : null;
-    if (pass) owners ??= shaderLineOwners(parseShaderLab(file), view);
-    const owned = unitLineFilter(pass, owners);
+    const owned = (ownership ??= lineOwnership(file, view))(services);
     visitUnitFileOccurrences(services, file, owned,
       (line, col, length, symbolId, role) => identifiers.push([line, col, length, symbolId, ROLE_CODE[role]]),
       (line, col, length, symbolId, role) => macros.push([line, col, length, symbolId, ROLE_CODE[role]]));

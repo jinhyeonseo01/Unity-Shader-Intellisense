@@ -27,5 +27,7 @@ const NO_FRAGMENTS = new Set(["vertex", "hull", "domain", "geometry", "kernel", 
 export const hasFragments = (stage: string): boolean => !NO_FRAGMENTS.has(stage);
 
 // Ray tracing shaders are libraries: only DXC compiles them, and it takes a call of what a library does not define.
-const RAY_STAGES = new Set(["raygeneration", "miss", "closesthit", "anyhit", "intersection", "callable"]);
-export const isRayStage = (stage: string): boolean => RAY_STAGES.has(stage);
+export const RAY_STAGES: readonly string[] = ["raygeneration", "intersection", "anyhit", "closesthit", "miss", "callable"];
+export const isRayStage = (stage: string): boolean => RAY_STAGES.includes(stage);
+/** What `[shader("...")]` takes. */
+export const SHADER_NAMES: readonly string[] = ["compute", "vertex", "pixel", "hull", "domain", "geometry", ...RAY_STAGES];

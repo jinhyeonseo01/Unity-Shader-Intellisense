@@ -7,6 +7,7 @@ import path from "node:path";
 import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isProgram } from "@clerin/shader-engine/unit/file-kind";
 import { withDefines } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { IndexedHost } from "../indexing/project-index";
@@ -22,7 +23,7 @@ import { documentPath, graphOfShader, GraphShaders, shaderOfGraph } from "./grap
 import { PreviewStore, type EnteredPass, type PreviewReach } from "./preview-store";
 import { diskProjectHost, isProjectIndexFile, isSourceFile, normalizedSource, ProjectFiles } from "./project-files";
 import { ProjectIndexing, type IndexingOptions, type IndexScope } from "./project-indexing";
-import { canUseHost, isProgram, sameHost, ShaderHosts } from "./shader-hosts";
+import { canUseHost, sameHost, ShaderHosts } from "./shader-hosts";
 import { isShaderGraph, isSubGraph } from "./shader-graph";
 import { isUnityFile, looseFolderOf, projectOf, readLooseFolder, readUnopenedProject, type UnopenedFiles } from "./unopened-files";
 import { ShaderProfiles, type UnityState } from "./shader-profiles";

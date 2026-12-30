@@ -3,8 +3,13 @@
 
 import type { Expr } from "../hlsl/ast";
 import { message } from "../text/message";
+import { indexComponents, objectTraits } from "../types/objects";
 import { typeToString } from "../types/type";
-import type { Finding, Report, Unit } from "./finding";
+import { isStep } from "./calls";
+import { declaredHere, type Finding, type Report, type Unit } from "./finding";
+
+/** Why something cannot be written to. */
+type Obstacle = Pick<Finding, "message" | "related">;
 
 /** Says whether something can be written to `target`, and reports it if not. `compound`: by `+=` and such. */
 export type Writable = (target: Expr, compound?: boolean) => boolean;
@@ -14,7 +19,7 @@ export function targetRules({ bound: { symbols } }: Unit, report: Report): Writa
   const constant = (id: string | undefined, compound: boolean): Obstacle | null => {
     const symbol = id === undefined ? undefined : symbols.get(id);
     if (!symbol?.modifiers?.includes("const") || (compound && symbol.kind !== "parameter")) return null;
-    return { message: message("hlsl.assignConstant", { name: symbol.name }), related: [{ token: symbol.declToken, message: message("hlsl.declaredHere", { name: symbol.name }) }] };
+    return { message: message("hlsl.assignConstant", { name: symbol.name }), related: declaredHere(symbol.name, symbol.declToken) };
   };
 
   const obstacle = (expr: Expr, compound: boolean): Obstacle | null => {
@@ -30,12 +35,13 @@ export function targetRules({ bound: { symbols } }: Unit, report: Report): Writa
       case "Index": {
         const type = expr.object.valueType;
         if (type?.k !== "object") return obstacle(expr.object, compound);
-        return /^(?:Texture|Buffer|StructuredBuffer|InputPatch)/.test(type.name) ? { message: message("hlsl.assignReadOnly", { type: typeToString(type) }) } : null;
+        const traits = objectTraits(type.name);
+        return traits?.access === "read" && indexComponents(traits) && traits.family !== "constants" ? { message: message("hlsl.assignReadOnly", { type: typeToString(type) }) } : null;
       }
       case "Call":
         return expr.valueType && expr.valueType.k !== "unknown" ? { message: message("hlsl.assignValue") } : null;
       case "Unary":
-        return (expr.op === "++" || expr.op === "--") && !expr.postfix ? null : { message: message("hlsl.assignValue") };
+        return isStep(expr.op) && !expr.postfix ? null : { message: message("hlsl.assignValue") };
       case "Literal":
         return compound ? null : { message: message("hlsl.assignValue") };
       case "Constructor": case "Binary": case "Ternary": case "Comma":
@@ -51,5 +57,3 @@ export function targetRules({ bound: { symbols } }: Unit, report: Report): Writa
     return !found;
   };
 }
-
-type Obstacle = Pick<Finding, "message" | "related">;

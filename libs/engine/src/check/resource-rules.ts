@@ -5,10 +5,12 @@ import type { BoundSymbol } from "../bind/binder";
 import type { Expr } from "../hlsl/ast";
 import { message } from "../text/message";
 import { componentCount } from "../types/conversion";
-import { baseOf, dims, isNumeric, typeToString } from "../types/type";
-import { fittingSignature, type Call } from "./call-rules";
-import type { Unit } from "./finding";
-import type { Entry, Frame, LiveCode, LiveReport } from "./live-code";
+import { isFormatted, objectTraits } from "../types/objects";
+import { baseOf, dims, isFloatBase, isNumeric, typeToString } from "../types/type";
+import { fittingSignature, type Call } from "./calls";
+import type { Entry } from "./entries";
+import { tokenSpan, type Unit } from "./finding";
+import type { Frame, LiveCode, LiveReport } from "./live-code";
 
 const ATOMIC = /^Interlocked(?:Add|And|Max|Min|Or|Xor|Exchange|CompareExchange|CompareStore)$/;
 // One of the compilers exchanges a float.
@@ -46,9 +48,10 @@ export function resourceRules(unit: Unit, live: LiveCode, at: LiveReport): Resou
     const { element, symbol } = rootOf(target);
     const type = target.valueType;
     const container = element?.kind === "Index" ? element.object.valueType : undefined;
+    const traits = container?.k === "object" ? objectTraits(container.name) : undefined;
     if (symbol ? (symbol.kind === "variable" || symbol.kind === "parameter") && !symbol.modifiers?.includes("groupshared") : false) {
       at(entry, "HLSL_ATOMIC", target, message("hlsl.atomicTarget", { name }));
-    } else if (container?.k === "object" && element !== target && /^RW(?:Texture|Buffer)/.test(container.name)) {
+    } else if (container && traits && element !== target && traits.access !== "read" && isFormatted(traits)) {
       at(entry, "HLSL_ATOMIC", target, message("hlsl.atomicPart", { name, type: typeToString(container) }));
     } else if (type && isNumeric(type) && (type.k !== "scalar" || (COMPUTES.test(name) && /^(?:bool|half|float)$/.test(type.base)))) {
       at(entry, "HLSL_ATOMIC", target, message("hlsl.atomicType", { name, type: typeToString(type) }));
@@ -82,7 +85,7 @@ export function resourceRules(unit: Unit, live: LiveCode, at: LiveReport): Resou
     const used = counted.get(entry) ?? new Map<string, string>();
     counted.set(entry, used);
     const other = used.get(buffer.id);
-    if (other && other !== callee.name) at(entry, "HLSL_COUNTER", { first: callee.token, last: callee.token }, message("hlsl.counterBoth", { name: buffer.name }), buffer);
+    if (other && other !== callee.name) at(entry, "HLSL_COUNTER", tokenSpan(callee.token), message("hlsl.counterBoth", { name: buffer.name }), buffer);
     used.set(buffer.id, other ?? callee.name);
   };
 
@@ -110,7 +113,8 @@ export function resourceRules(unit: Unit, live: LiveCode, at: LiveReport): Resou
     },
     samplesWhole: ({ callee }) => {
       const texture = callee.kind === "Member" && FILTERS.test(callee.name) ? callee.object.valueType : undefined;
-      return texture?.k === "object" && texture.args.length > 0 && /^(?:bool|int|uint|min\d+u?int)$/.test(baseOf(texture.args[0]) ?? "");
+      const base = texture?.k === "object" && texture.args.length > 0 ? baseOf(texture.args[0]) : null;
+      return base !== null && !isFloatBase(base);
     },
   };
 }

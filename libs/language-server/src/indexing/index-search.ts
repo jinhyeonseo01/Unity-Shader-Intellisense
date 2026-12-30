@@ -5,8 +5,7 @@ import { renameLocationKey } from "@clerin/shader-engine/language-service/rename
 import { graphFunctionProblems, graphsUsing, type GraphFunctionProblem } from "./graph-links";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
-import { isWholeFileProgram } from "@clerin/shader-engine/unit/file-unit";
-import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { isWholeFileProgram } from "@clerin/shader-engine/unit/file-kind";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, ProjectShaderMaterialsParams, UnityProject } from "../protocol";

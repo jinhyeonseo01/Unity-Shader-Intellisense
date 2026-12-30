@@ -42,11 +42,13 @@ export const T = {
   unknown: intern({ k: "unknown", key: "?" }),
 };
 
-const SCALAR_NAMES = /^(bool|int|uint|dword|half|float|double|min16float|min10float|min16int|min12int|min16uint|int16_t|uint16_t|int32_t|uint32_t|int64_t|uint64_t|float16_t|float32_t|float64_t)([1-4])?(?:x([1-4]))?$/;
+const SCALAR_NAMES = /^(bool|int|uint|dword|half|float|double|min16float|min10float|min16int|min12int|min16uint|int16_t|uint16_t|int32_t|uint32_t|int64_t|uint64_t|float16_t|float32_t|float64_t)(?:([1-4])(?:x([1-4]))?)?$/;
 
 export function normalizeBase(name: string): ScalarBase {
   return (BASE_ALIASES[name] ?? name) as ScalarBase;
 }
+
+export const isNumericTypeName = (name: string): boolean => SCALAR_NAMES.test(name);
 
 // Builtin numeric type names: float, half3, float4x4, uint2 ...
 export function parseNumericTypeName(name: string): Type | null {
@@ -58,14 +60,27 @@ export function parseNumericTypeName(name: string): Type | null {
   return T.scalar(base);
 }
 
-export const OBJECT_TYPE_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(Array)?|Texture2DMS(Array)?|Buffer|StructuredBuffer|ByteAddressBuffer)|AppendStructuredBuffer|ConsumeStructuredBuffer|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|texture|Texture|ConstantBuffer|RaytracingAccelerationStructure|FeedbackTexture2D(Array)?|InputPatch|OutputPatch|PointStream|LineStream|TriangleStream)$/;
-
-export const DXR_TYPES = ["RaytracingAccelerationStructure", "RayQuery", "RayDesc", "BuiltInTriangleIntersectionAttributes"];
+// How precise each float is, from the least on.
+const FLOAT_RANK: Partial<Record<ScalarBase, number>> = { min10float: 0, min16float: 1, half: 2, float16_t: 2, float: 3, double: 4, float64_t: 4 };
+export const floatRank = (base: ScalarBase): number | undefined => FLOAT_RANK[base];
+export const isFloatBase = (base: ScalarBase): boolean => FLOAT_RANK[base] !== undefined;
+/** Whether a value of it takes two numbers of 32 bits. */
+export const isWide = (base: ScalarBase): boolean => base === "double" || base.endsWith("64_t");
 
 /** Whether every part of the type is known, so that another key is another type. */
 export function isKnown(t: Type): boolean {
   return t.k === "array" ? t.size !== null && isKnown(t.elem) : t.k === "object" ? t.args.every(isKnown) : t.k !== "unknown";
 }
+
+/** What an array holds, in all its dimensions; another type is its own. */
+export function elementOf(type: Type): Type;
+export function elementOf(type: Type | undefined): Type | undefined;
+export function elementOf(type: Type | undefined): Type | undefined {
+  return type?.k === "array" ? elementOf(type.elem) : type;
+}
+
+/** What a texture or a buffer holds: `Texture2D t;` has float4. */
+export const heldBy = (object: Extract<Type, { k: "object" }>): Type => object.args[0] ?? T.vector("float", 4);
 
 export function isNumeric(t: Type): t is Extract<Type, { k: "scalar" | "vector" | "matrix" }> {
   return t.k === "scalar" || t.k === "vector" || t.k === "matrix";

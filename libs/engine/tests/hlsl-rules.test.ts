@@ -69,7 +69,6 @@ const GAPS: Record<string, string> = {
   evaluateVertex: "which values a fragment can evaluate again",
   evaluateFlat: "which values a fragment can evaluate again",
   noise: "an intrinsic that no target of Unity has",
-  vectorSizeUniform: "a name between the brackets of a type",
   templateOnStruct: "a name between the brackets of a type",
   staticReadsStatic: "a static field that is defined again outside its struct",
   geometryAppendOther: "what a stream and a patch take",

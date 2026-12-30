@@ -15,6 +15,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { METHOD_NAMES } from "../../libs/engine/src/types/builtin-signatures.ts";
 import { intrinsicNames } from "../../libs/engine/src/types/builtins.ts";
+import { firstMessage, writeOracle } from "../_lib/oracle-file.mjs";
 import { createTemporaryProject, unityExecutable } from "../_lib/unity-editor.mjs";
 import { intrinsicCase, METHOD_OBJECTS, methodCase, RULE_CASES, RULE_STAGES, rulePass, ruleShader, ruleTables } from "./hlsl-rules/cases.mjs";
 import { ruleSweeps } from "./hlsl-rules/sweeps.mjs";
@@ -66,8 +67,6 @@ const cases = [];
 for (const { cases: answered } of answers) for (const item of answered) cases[item.shader * PASSES + item.pass] = item;
 
 const oracle = { cases: { ...known.cases }, sweeps: { ...known.sweeps }, tables: { ...known.tables }, intrinsics: { ...known.intrinsics }, methods: { ...known.methods } };
-// A message without where it was, which changes with the cases before it.
-const said = ([message = ""]) => message.replace(/'Assets[^']*?\(\d+,\d+\): /, "'").trim();
 // How many arguments the overloads take that FXC lists: `Possible intrinsic functions are: f(A, B) f(A)`.
 const overloads = (text) => [...new Set([...text.split(/ are: /)[1].matchAll(/\(([^()]*)\)/g)].map(([, inner]) => (inner.trim() ? inner.split(",").length : 0)))].sort((a, b) => a - b);
 for (let i = 0; i < asked.length; i += 2) {
@@ -75,7 +74,7 @@ for (let i = 0; i < asked.length; i += 2) {
   const [fxc, dxc] = [cases[i], cases[i + 1]];
   if (group === "cases") {
     // The first error, or the first warning of FXC (DXC's are not Unity's to show).
-    oracle.cases[name] = { fxc: said(fxc.errors), dxc: said(dxc.errors), ...(!fxc.errors.length && fxc.warnings.length ? { warning: said(fxc.warnings) } : {}) };
+    oracle.cases[name] = { fxc: firstMessage(fxc.errors), dxc: firstMessage(dxc.errors), ...(!fxc.errors.length && fxc.warnings.length ? { warning: firstMessage(fxc.warnings) } : {}) };
   } else if (group === "tables" || group === "sweeps") {
     oracle[group][name] = `${fxc.errors.length ? "F" : ""}${dxc.errors.length ? "D" : ""}` || (fxc.warnings.length ? "warning" : "ok");
   } else {
@@ -87,6 +86,5 @@ for (let i = 0; i < asked.length; i += 2) {
   }
 }
 
-const rows = (values) => `{\n${Object.entries(values).map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(",\n")}\n  }`;
-fs.writeFileSync(oraclePath, `{\n  "unityVersion": ${JSON.stringify(unityVersion)},\n${Object.entries(oracle).map(([group, values]) => `  "${group}": ${rows(values)}`).join(",\n")}\n}\n`);
+writeOracle(oraclePath, unityVersion, oracle);
 console.log(`[oracle:hlsl-rules] ${path.relative(repoRoot, oraclePath)}: ${asked.length / 2} questions to each compiler`);

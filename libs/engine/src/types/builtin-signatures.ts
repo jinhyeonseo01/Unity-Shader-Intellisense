@@ -10,8 +10,9 @@
 //   other      the type itself (`float2`, `SamplerState`, ...)
 
 import { conversionCost, takesOutput, type Structs } from "./conversion";
-import { dims, DXR_TYPES, isNumeric, OBJECT_TYPE_RE, parseNumericTypeName, T, typeToString, type Type } from "./type";
 import { dxrIntrinsics, rayQueryMethods } from "./dxr";
+import { isObjectName, objectTraits, type ObjectTraits } from "./objects";
+import { dims, isNumeric, parseNumericTypeName, T, typeToString, type Type } from "./type";
 
 /** `element`: the type that a parameter names, where that is one of the program (`Append(S value)`). */
 export type BuiltinSignature = { head: string; params: string[]; element?: Type };
@@ -158,7 +159,7 @@ function takes(param: string, arg: Type, structs: Structs, element: Type = T.unk
   if (type === "T") return isNumeric(arg);
   if (/^[a-z]+[NM]$/.test(type)) return isNumeric(arg) && arg.k !== "matrix";
   if (/^[a-z]+[NM]x[NMP]$/.test(type)) return isNumeric(arg) && arg.k !== "vector";
-  const known = parseNumericTypeName(type) ?? (type === "string" ? T.string : OBJECT_TYPE_RE.test(type) || DXR_TYPES.includes(type) ? T.object(type) : element);
+  const known = parseNumericTypeName(type) ?? (type === "string" ? T.string : isObjectName(type) ? T.object(type) : element);
   return isOutput(param) ? (isNumeric(arg) || !isNumeric(known)) && takesOutput(known, arg) : conversionCost(arg, known, structs) !== Infinity;
 }
 
@@ -258,9 +259,9 @@ function textureMethods(shape: TextureShape, elem: string, base: string, method:
   return [];
 }
 
-function bufferMethods(name: string, elem: string, method: string, element: Type | undefined): BuiltinSignature[] {
-  const rw = /^(RW|RasterizerOrdered)/.test(name);
-  if (/ByteAddressBuffer$/.test(name)) {
+function bufferMethods({ family, access }: ObjectTraits, elem: string, method: string, element: Type | undefined): BuiltinSignature[] {
+  const rw = access === "write" || access === "ordered";
+  if (family === "bytes") {
     const load = /^Load([234]?)$/.exec(method);
     if (load) return withOptional(`uint${load[1]} ${method}`, ["uint address"], ["out uint status"]);
     const store = /^Store([234]?)$/.exec(method);
@@ -273,15 +274,15 @@ function bufferMethods(name: string, elem: string, method: string, element: Type
     return [];
   }
   switch (method) {
-    case "Load": return /Append|Consume/.test(name) ? [] : withOptional(`${elem} Load`, ["int location"], ["out uint status"]);
+    case "Load": return access === "append" || access === "consume" ? [] : withOptional(`${elem} Load`, ["int location"], ["out uint status"]);
     case "GetDimensions":
-      return /StructuredBuffer$/.test(name)
+      return family === "structured"
         ? [{ head: "void GetDimensions", params: ["out uint numStructs", "out uint stride"] }]
         : [{ head: "void GetDimensions", params: ["out uint dim"] }];
-    case "Append": return name === "AppendStructuredBuffer" ? [{ head: "void Append", params: [`${elem} value`], element }] : [];
-    case "Consume": return name === "ConsumeStructuredBuffer" ? [{ head: `${elem} Consume`, params: [] }] : [];
+    case "Append": return access === "append" ? [{ head: "void Append", params: [`${elem} value`], element }] : [];
+    case "Consume": return access === "consume" ? [{ head: `${elem} Consume`, params: [] }] : [];
     case "IncrementCounter": case "DecrementCounter":
-      return /^RWStructuredBuffer$/.test(name) ? [{ head: `uint ${method}`, params: [] }] : [];
+      return family === "structured" && access === "write" ? [{ head: `uint ${method}`, params: [] }] : [];
   }
   return [];
 }
@@ -303,15 +304,16 @@ export const isNewerMethod = (method: string): boolean => NEWER_METHOD.test(meth
 
 /** Whether the methods of this object type are all known here. */
 export const isDescribed = (object: Type): boolean => object.k === "object"
-  && (/^sampler/i.test(object.name) || /Buffer$/.test(object.name) && object.name !== "ConstantBuffer"
-    || /^(?:RW|RasterizerOrdered)?Texture(?:[123]D|Cube)/.test(object.name));
+  && ["sampler", "texture", "buffer", "structured", "bytes"].includes(objectTraits(object.name)?.family ?? "");
 
 /** Whether an object of the type can have the method. */
 export const hasMethod = (object: Type, method: string): boolean => !isDescribed(object) || isNewerMethod(method) || methodSignatures(object, method).length > 0;
 
 /** `mips` and `sample`, which are read by two indices: `t.mips[level][texel]`. */
-export const hasIndexedField = (object: Type, field: string): boolean => object.k === "object"
-  && (field === "mips" ? /^Texture(?:[12]D(?:Array)?|3D)$/ : /^Texture2DMS(?:Array)?$/).test(object.name) && (field === "mips" || field === "sample");
+export function hasIndexedField(object: Type, field: string): boolean {
+  const { access, texture } = (object.k === "object" && objectTraits(object.name)) || {};
+  return texture !== undefined && access === "read" && !texture.cube && field === (texture.samples ? "sample" : "mips");
+}
 
 /** The methods of an object type, each with its first overload (completion lists them). */
 export function methodNames(object: Type): Array<{ name: string; first: BuiltinSignature }> {
@@ -334,22 +336,24 @@ export function methodSignatures(object: Type, method: string): BuiltinSignature
   const elemType = object.args[0];
   const elem = elemType ? typeToString(elemType) : "float4";
   const base = elemType && (elemType.k === "scalar" || elemType.k === "vector") ? elemType.base : "float";
-  const plain = object.name.replace(/^(RW|RasterizerOrdered)/, "");
-  if (/Buffer$/.test(object.name)) return bufferMethods(object.name, elem, method, elemType);
-  if (object.name !== plain) {
+  const traits = objectTraits(object.name);
+  if (traits?.family === "buffer" || traits?.family === "structured" || traits?.family === "bytes") return bufferMethods(traits, elem, method, elemType);
+  if (traits?.family !== "texture") return [];
+  const { plain, access, texture } = traits;
+  if (access !== "read") {
     // RW textures: Load and GetDimensions (no mip levels).
     const load = RW_LOAD[plain];
     if (method === "Load" && load) return withOptional(`${elem} Load`, [`${load} location`], ["out uint status"]);
     if (method === "GetDimensions" && SHAPES[plain]) return [{ head: "void GetDimensions", params: SHAPES[plain].sizes.map((n) => `out uint ${n}`) }];
     return [];
   }
-  if (/^Texture2DMS(Array)?$/.test(object.name)) {
-    const array = object.name.endsWith("Array");
+  if (texture?.samples) {
+    const { array } = texture;
     if (method === "Load") return withOptional(`${elem} Load`, [`${array ? "int3" : "int2"} location`, "int sampleIndex"], ["int2 offset", "out uint status"]);
     if (method === "GetDimensions") return [{ head: "void GetDimensions", params: ["out uint width", "out uint height", ...(array ? ["out uint elements"] : []), "out uint numberOfSamples"] }];
     if (method === "GetSamplePosition") return [{ head: "float2 GetSamplePosition", params: ["int sampleIndex"] }];
     return [];
   }
-  const shape = SHAPES[object.name];
+  const shape = SHAPES[plain];
   return shape ? textureMethods(shape, elem, base, method) : [];
 }

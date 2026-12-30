@@ -5,13 +5,14 @@
 // unknown type or name is never one.
 
 import type { Decl, Declarator, Expr, FunctionDecl, Span, Stmt, StructDecl, VarDecl } from "../hlsl/ast";
+import { eachExpression, eachStatement } from "../hlsl/walk";
 import { message } from "../text/message";
 import { typeToString, type Type } from "../types/type";
-import type { Finding, Report, Unit } from "./finding";
 import { checkAttributes } from "./attribute-rules";
 import { callRules } from "./call-rules";
 import { declarationRules } from "./declaration-rules";
-import type { Entry } from "./live-code";
+import type { Entry } from "./entries";
+import type { Finding, Report, Unit } from "./finding";
 import { memberRules } from "./member-rules";
 import { modifierRules } from "./modifier-rules";
 import { programRules } from "./program-rules";
@@ -20,7 +21,6 @@ import { scopeRules } from "./scope-rules";
 import { targetRules } from "./target-rules";
 import { typeRules } from "./type-rules";
 import { valueRules } from "./value-rules";
-import { eachExpression, eachStatement } from "./walk";
 
 /** `entries`: the functions that the unit compiles for a stage. Null where its code is not all known. */
 export type Scope = { declarations: readonly Decl[]; entries: readonly Entry[] | null };
@@ -34,7 +34,7 @@ export function checkUnit(unit: Unit, { declarations, entries }: Scope): Finding
   const call = callRules(unit, report, writable);
   const declared = declarationRules(unit, report);
   const modifiers = modifierRules(unit, report);
-  const type = typeRules(unit, report, modifiers);
+  const type = typeRules(unit, report, declared.constant, modifiers);
   const registers = registerRules(unit, report);
   const members = memberRules(unit, report);
   const typeAt = (token: number) => unit.bound.tokenTypes.get(token);

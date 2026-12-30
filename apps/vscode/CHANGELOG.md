@@ -26,6 +26,7 @@
 - Errors for registers, modifiers and element types that both compilers refuse: `RWTexture2D` in `t0`, `packoffset` across a register, `static uniform`, `row_major float3`, `Texture2D<float4x4>`.
 - Errors for `InterlockedAdd` on a local variable or a `float`, a sample offset that is not constant or out of range, `Sample` on a texture of whole numbers, and `[unroll]` on a loop whose length an input decides.
 - A `cbuffer` in a `cbuffer`, `unsigned int3`, `(void)x`, `buffer.Load<S>(0)` and `StructuredBuffer<row_major float4x4>` are read without a line. The type in `InputPatch<V, 3>` and `TriangleStream<V>` leads to its struct, and the elements of a patch have their members.
+- `vector<float, N>` and `matrix<float, N, N>` have the size of the constant `N`, and one whose size is not a constant is an error. An object type that is misspelled, as `RWTexure2D`, is an unknown type.
 - A function in a namespace is found by its full name, or by its last name inside that namespace.
 - A function, a type or a constant buffer used as a value is an error, and so is a misspelled method of a texture or a buffer, with a quick fix.
 

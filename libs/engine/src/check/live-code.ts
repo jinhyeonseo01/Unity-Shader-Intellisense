@@ -6,14 +6,12 @@
 
 import type { BoundSymbol } from "../bind/binder";
 import type { Declarator, Expr, FunctionDecl, Param, Span, Stmt } from "../hlsl/ast";
+import { childrenOf, eachExpressionIn, eachStatement, functionsOf } from "../hlsl/walk";
 import type { Message } from "../text/message";
 import type { Type } from "../types/type";
-import { writtenArguments, type Call } from "./call-rules";
+import { writesOf, type Call } from "./calls";
+import type { Entry } from "./entries";
 import type { Unit } from "./finding";
-import { childrenOf, eachExpression, eachStatement, expressionsOf, functionsOf } from "./walk";
-
-/** A function that Unity compiles for a stage. `unlike`: the files with code that this stage may not read as it is here. `derivatives`: the stage has them, as only the fragment stage does in most programs. */
-export type Entry = { stage: string; symbol: BoundSymbol; unlike: ReadonlySet<string>; derivatives?: true };
 
 /** A function as calls from an entry reach it. Calls whose arguments vary alike share one. */
 export type Frame = {
@@ -99,8 +97,9 @@ export class LiveCode {
     return this.writtenIn(fn).has(symbol.id);
   }
 
-  writtenBy(call: Call): Expr[] {
-    return writtenArguments(this.unit, call);
+  /** What the expression itself writes to. */
+  writes(expr: Expr): ReturnType<typeof writesOf> {
+    return writesOf(this.unit, expr);
   }
 
   private enter(entry: Entry, fn: FunctionDecl, inputs: readonly Param[], from: { frame: Frame; call: Call } | null): Frame {
@@ -124,15 +123,12 @@ export class LiveCode {
     const known = this.written.get(fn);
     if (known) return known;
     const written = new Map<string, number>();
-    const add = (target: Expr, { last }: Expr) => {
-      while (target.kind === "Member" || target.kind === "Index") target = target.object;
-      if (target.symbolId !== undefined) written.set(target.symbolId, Math.min(last, written.get(target.symbolId) ?? last));
-    };
-    eachStatement(fn.body, (stmt) => expressionsOf(stmt).forEach((root) => eachExpression(root, (expr) => {
-      if (expr.kind === "Assign") add(expr.target, expr);
-      else if (expr.kind === "Unary" && /^(?:\+\+|--)$/.test(expr.op)) add(expr.operand, expr);
-      else if (expr.kind === "Call") this.writtenBy(expr).forEach((arg) => add(arg, expr));
-    })));
+    eachExpressionIn(fn.body, (expr) => {
+      for (let { target } of this.writes(expr)) {
+        while (target.kind === "Member" || target.kind === "Index") target = target.object;
+        if (target.symbolId !== undefined) written.set(target.symbolId, Math.min(expr.last, written.get(target.symbolId) ?? expr.last));
+      }
+    });
     this.written.set(fn, written);
     return written;
   }
@@ -153,8 +149,7 @@ export class LiveCode {
     const named = this.symbolOf(call.callee);
     const callee = named && this.definitionOf(named);
     const fn = callee && this.functions.get(callee.declToken);
-    if (fn && this.isUnlike(frame.entry, fn.nameToken)) return;
-    if (!callee || !fn) return;
+    if (!callee || !fn || this.isUnlike(frame.entry, fn.nameToken)) return;
     if (this.running.includes(fn)) {
       this.visitor.recursion(call, callee, frame);
       return;

@@ -6,20 +6,18 @@ import { preprocessSteps, type PreprocessInput, type PreprocessResult, type Segm
 import type { UnitProgram } from "../services/services";
 import type { SourceFile } from "../text/source-file";
 import { finishSteps } from "./analysis-steps";
+import { isComputeShader, isUnifiedRayTracingShader, isWholeFileProgram } from "./file-kind";
 import { distinctKernels, kernelsOf, sameMacros } from "./kernels";
 import { unifiedRayTracingSegments, type UnifiedRayTracingBackend } from "./unified-ray-tracing";
 import { CG_PROLOGUE, DEFAULT_UNITY_PLATFORM, preprocessUnityProgramSteps, unityPredefines,
   type PassId, type UnityPlatformId, type UnitySettings, type WholeFileStage } from "./unity-pass-unit";
-
-/** A source Unity compiles as one program, not as the passes of a .shader. */
-export const isWholeFileProgram = (fileId: string) => /\.(?:compute|raytrace|urtshader)$/i.test(fileId);
 
 /** A kernel of a compute shader, by its place in `kernelsOf`. */
 export const kernelPass = (index: number): PassId => ({ subShader: 0, pass: index });
 
 /** What to analyze to read all that Unity compiles of the file: a kernel for each set of kernel macros, or null for a program that names none. */
 export function wholeFilePasses(file: SourceFile): Array<PassId | null> {
-  const kernels = /\.compute$/i.test(file.fileId) ? distinctKernels(file) : [];
+  const kernels = isComputeShader(file.fileId) ? distinctKernels(file) : [];
   return kernels.length ? kernels.map(kernelPass) : [null];
 }
 
@@ -51,8 +49,8 @@ export function* preprocessFileSteps(input: FileUnitInput, interruptible = true)
     }, interruptible);
     return { result, program: null };
   }
-  const unified = /\.urtshader$/i.test(file.fileId);
-  const stage: WholeFileStage = /\.compute$/i.test(file.fileId) || (unified && backend === "compute") ? "compute" : "raytracing";
+  const unified = isUnifiedRayTracingShader(file.fileId);
+  const stage: WholeFileStage = isComputeShader(file.fileId) || (unified && backend === "compute") ? "compute" : "raytracing";
   const { result, facts, kernel } = yield* preprocessUnityProgramSteps({
     ...hooks, wholeFile: true, stage, kernel: pass ? kernelsOf(file)[pass.pass]?.name : undefined, platform, settings, editorVersion,
     segments: [...(unified ? unifiedRayTracingSegments(file, backend) : [{ file }]), ...after], keywords: [...keywords], extraDefines: defines,

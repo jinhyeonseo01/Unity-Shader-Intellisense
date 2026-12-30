@@ -33,7 +33,7 @@
 3. 뷰가 오면 **같은 틱에** 흐림 장식을 적용하고 토큰을 Monaco에 넘긴다. 그래서 토큰과 흐림이 두 프로파일을 보일 수 없다. 오는 사이 문서 버전이나 프로파일이 바뀐 뷰는 버린다.
 4. 키워드·호스트를 바꾸면(`preprocess-analysis-controller.ts` `applyAnalysisProfileChange`) 프로파일 키가 바뀌어 같은 길로 다시 만든다.
 
-Pass가 여러 개인 `.shader`는 Pass마다 분석하고, 줄마다 그 줄을 맡은 Pass **하나**의 결과만 쓴다(`unity-pass-unit.ts` `shaderLineOwners`). 줄의 주인은 ShaderLab 구조로 정한다. Pass가 컴파일하는 블록은 Shader와 SubShader의 `HLSLINCLUDE`, 자기 include 블록, 자기 프로그램이다. 보기 Pass가 컴파일하는 줄은 보기 Pass가, 나머지는 그 줄을 컴파일하는 첫 Pass가 맡는다. 그래서 `HLSLINCLUDE`처럼 함께 쓰는 코드는 보기 Pass가 컴파일하는 대로, 각 Pass의 `HLSLPROGRAM`은 늘 그 Pass대로 보인다. 보기 Pass는 분석기의 **Pass**에서 고르고(`.shader`는 자기 자신이 호스트다, EDITOR.md), 기본값 자동은 Forward Pass(LightMode나 이름에 forward), 없으면 첫 Pass다(`defaultViewPass`, Unity도 앞의 SubShader를 먼저 쓴다).
+Pass가 여러 개인 `.shader`는 Pass마다 분석하고, 줄마다 그 줄을 맡은 Pass **하나**의 결과만 쓴다(`unity-pass-unit.ts` `shaderLineOwners`, 단위마다 묻는 곳은 `file-view.ts` `lineOwnership`). 줄의 주인은 ShaderLab 구조로 정한다. Pass가 컴파일하는 블록은 Shader와 SubShader의 `HLSLINCLUDE`, 자기 include 블록, 자기 프로그램이다. 보기 Pass가 컴파일하는 줄은 보기 Pass가, 나머지는 그 줄을 컴파일하는 첫 Pass가 맡는다. 그래서 `HLSLINCLUDE`처럼 함께 쓰는 코드는 보기 Pass가 컴파일하는 대로, 각 Pass의 `HLSLPROGRAM`은 늘 그 Pass대로 보인다. 보기 Pass는 분석기의 **Pass**에서 고르고(`.shader`는 자기 자신이 호스트다, EDITOR.md), 기본값 자동은 Forward Pass(LightMode나 이름에 forward), 없으면 첫 Pass다(`defaultViewPass`, Unity도 앞의 SubShader를 먼저 쓴다).
 
 흐림만이 아니라 줄의 모든 결과가 같은 Pass를 따른다. 파일 뷰(`fileViewFromUnits`)는 각 유닛에서 그 유닛이 맡은 줄의 occurrence 행·비활성 범위·비활성 span만 받는다. 그래서 흐린 줄의 이름을 다른 Pass의 해석으로 칠하지 않고 아래 `inactiveRegionTokens`가 `inactive`로 칠한다. 위치 질의(hover·정의·참조·시그니처·완성)도 그 줄을 맡은 Pass의 유닛에 묻는다(`package-units.ts` `lineOwner`).
 

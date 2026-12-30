@@ -4,7 +4,7 @@ import type { LanguageService, QueryProfile } from "@clerin/shader-engine/langua
 import { BUILTIN_INCLUDE_ROOT } from "@clerin/shader-engine/preprocess/include-resolver";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { AnalysisHost } from "@clerin/shader-engine/unit/package-units";
-import { isWholeFileProgram } from "@clerin/shader-engine/unit/file-unit";
+import { isProgram } from "@clerin/shader-engine/unit/file-kind";
 import type { IndexedHost } from "../indexing/project-index";
 import { isShaderHeader, type HostChoices, type HostPass, type HostSource, type ShaderPass } from "../protocol";
 import { graphOfShader, type GraphShaders } from "./graph-shaders";
@@ -12,8 +12,6 @@ import type { EnteredPass, PreviewStore } from "./preview-store";
 import type { ProjectIndexing } from "./project-indexing";
 import type { ShaderProfiles } from "./shader-profiles";
 
-/** Whether Unity compiles the file itself, so that a header can be analyzed in it. */
-export const isProgram = (fileId: string) => isShaderFile(fileId) || isWholeFileProgram(fileId);
 /** Whether a file can be analyzed in a program that includes it. */
 export const canUseHost = (fileId: string) => !isProgram(fileId);
 /** Whether a file can be analyzed as if a pass that does not include it did. The preview holds no built-in file. */

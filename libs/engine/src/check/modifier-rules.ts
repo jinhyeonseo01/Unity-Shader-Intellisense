@@ -2,9 +2,9 @@
 
 import type { FunctionDecl, Param, VarDecl } from "../hlsl/ast";
 import { message } from "../text/message";
-import { isNumeric, typeToString, type Type } from "../types/type";
-import type { Report, Unit } from "./finding";
-import { elementOf } from "./type-rules";
+import { isResource, objectTraits } from "../types/objects";
+import { elementOf, isFloatBase, isNumeric, typeToString, type Type } from "../types/type";
+import { tokenSpan, type Report, type Unit } from "./finding";
 
 type Place = "global" | "local" | "field" | "parameter" | "function";
 type Misplaced = `hlsl.${Place}Modifier`;
@@ -24,16 +24,16 @@ const EXCLUSIVE: ReadonlyArray<readonly [string, string]> = [
   ["nointerpolation", "linear"], ["nointerpolation", "centroid"], ["nointerpolation", "noperspective"],
 ];
 
-const isResource = (type: Type) => type.k === "object" && /Texture|Buffer/.test(type.name) && type.name !== "ConstantBuffer";
 /** Whether the modifier is for values of the type. A type that was not asked for is. */
 function appliesTo(word: string, type: Type, place: Place | "element"): boolean {
+  const traits = type.k === "object" ? objectTraits(type.name) : undefined;
   switch (word) {
     case "row_major": case "column_major":
-      return isNumeric(type) ? type.k === "matrix" : !isResource(type);
+      return isNumeric(type) ? type.k === "matrix" : !traits || !isResource(traits);
     case "snorm": case "unorm":
-      return isNumeric(type) ? !/int|bool/.test(type.base) : !isResource(type);
+      return isNumeric(type) ? isFloatBase(type.base) : !traits || !isResource(traits);
     case "globallycoherent":
-      return place !== "global" || (isNumeric(type) ? false : type.k !== "object" || !/^(?:Texture|Append|Consume)/.test(type.name));
+      return place !== "global" || !(isNumeric(type) || traits?.access === "append" || traits?.access === "consume" || (traits?.family === "texture" && traits.access === "read"));
     default:
       return true;
   }
@@ -54,7 +54,7 @@ export function modifierRules({ tokens, bound: { tokenTypes } }: Unit, report: R
     if (!written.length) return;
     /** Where the word is written, the last time if it is there twice. */
     const at = (word: string) => {
-      for (let token = end - 1; token >= first; token -= 1) if (tokens[token].text === word) return { code: "HLSL_DECLARATION", first: token, last: token };
+      for (let token = end - 1; token >= first; token -= 1) if (tokens[token].text === word) return { code: "HLSL_DECLARATION", ...tokenSpan(token) };
       return null;
     };
     const say = (word: string, text: Parameters<Report>[0]["message"]) => {
@@ -78,7 +78,7 @@ export function modifierRules({ tokens, bound: { tokenTypes } }: Unit, report: R
     function: ({ modifiers, first, nameToken, returnType }) => check(modifiers, [first, nameToken], returnType.type, "function"),
     element: (written, type, token) => {
       const useless = written.find((word) => !appliesTo(word, type, "element"));
-      if (useless !== undefined) report({ code: "HLSL_DECLARATION", first: token, last: token, message: message(MEANT_FOR[useless], { modifier: useless, type: typeToString(type) }) });
+      if (useless !== undefined) report({ code: "HLSL_DECLARATION", ...tokenSpan(token), message: message(MEANT_FOR[useless], { modifier: useless, type: typeToString(type) }) });
     },
   };
 }

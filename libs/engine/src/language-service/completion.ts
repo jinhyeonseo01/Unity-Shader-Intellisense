@@ -17,10 +17,10 @@
 import { scopeAt, tokenLocation, type BoundSymbol, type MacroSymbol } from "../bind/binder";
 import { describeBuiltin, type BuiltinHover } from "../services/builtin-hover";
 import { declarationRank, type HoverInfo, type UnitServices } from "../services/services";
-import { OBJECT_TYPE_RE, parseNumericTypeName, typeToString, type Type } from "../types/type";
 import { intrinsicNames } from "../types/builtins";
 import { dxrRecordFields, dxrValueNames } from "../types/dxr";
-import { DXR_TYPES } from "../types/type";
+import { isObjectName, objectNames } from "../types/objects";
+import { isNumericTypeName, typeToString, type Type } from "../types/type";
 import { methodNames } from "../types/builtin-signatures";
 
 export type CompletionItem = {
@@ -56,7 +56,7 @@ const OBJECT_TYPES = [
   "AppendStructuredBuffer", "ConsumeStructuredBuffer", "ConstantBuffer",
   "SamplerState", "SamplerComparisonState", "sampler", "sampler2D", "sampler3D", "samplerCUBE",
 ];
-const OTHER_TYPES = ["void", "vector", "matrix", ...DXR_TYPES];
+const OTHER_TYPES = ["void", "vector", "matrix", ...objectNames("rayTracing")];
 
 const MODIFIERS = new Set([
   "in", "out", "inout", "uniform", "static", "const", "extern", "volatile", "precise", "shared", "groupshared",
@@ -187,7 +187,7 @@ type TypeNames = { user: BoundSymbol[]; macros: Map<string, string>; all: Set<st
 function typeNames(services: UnitServices, visible: readonly BoundSymbol[]): TypeNames {
   const user = visible.filter((s) => s.kind === "struct" || s.kind === "typedef");
   const all = new Set<string>([...NUMERIC_TYPES, ...OBJECT_TYPES, ...OTHER_TYPES, ...user.map((s) => s.name)]);
-  const isType = (name: string) => all.has(name) || parseNumericTypeName(name) !== null || OBJECT_TYPE_RE.test(name);
+  const isType = (name: string) => all.has(name) || isNumericTypeName(name) || isObjectName(name);
   const macros = new Map<string, string>();
   // A macro may name another type macro; a few rounds reach every chain.
   for (let changed = true; changed;) {
@@ -202,12 +202,12 @@ function typeNames(services: UnitServices, visible: readonly BoundSymbol[]): Typ
   return { user, macros, all };
 }
 
-const isTemplateType = (name: string) => OBJECT_TYPE_RE.test(name) || name === "vector" || name === "matrix";
+const isTemplateType = (name: string) => isObjectName(name) || name === "vector" || name === "matrix";
 
 function contextOf(services: UnitServices, before: number, types: TypeNames): Context {
   const tokens = services.unit.result.tokens;
   const text = (i: number) => (i >= 0 ? tokens[i].text : "");
-  const isTypeToken = (i: number) => i >= 0 && (types.all.has(text(i)) || parseNumericTypeName(text(i)) !== null || OBJECT_TYPE_RE.test(text(i)) || text(i) === ">");
+  const isTypeToken = (i: number) => i >= 0 && (types.all.has(text(i)) || isNumericTypeName(text(i)) || isObjectName(text(i)) || text(i) === ">");
   const t = text(before);
   if (t === ".") return "member";
   if (MODIFIERS.has(t)) return "type";

@@ -2,8 +2,9 @@
 // return-type rules over argument types (data, not heuristics).
 
 import { commonType } from "./conversion";
-import { T, baseOf, isNumeric, withBase, type Type } from "./type";
 import { dxrIntrinsics, rayQueryMethods } from "./dxr";
+import { indexComponents, objectTraits } from "./objects";
+import { T, baseOf, heldBy, isNumeric, withBase, type Type } from "./type";
 
 type Rule = (args: Type[]) => Type;
 
@@ -74,16 +75,12 @@ export function intrinsicReturnType(name: string, args: Type[], rayTracing = fal
 }
 
 // ---- object methods ----
-function elementType(object: Extract<Type, { k: "object" }>): Type {
-  return object.args[0] ?? T.vector("float", 4);
-}
-
 export function methodReturnType(object: Type, method: string): Type | null {
   if (object.k !== "object") return null;
-  const name = object.name;
-  if (name === "RayQuery") return rayQueryMethods.get(method)?.result ?? null;
-  const elem = elementType(object);
-  if (/Texture|^texture/.test(name)) {
+  if (object.name === "RayQuery") return rayQueryMethods.get(method)?.result ?? null;
+  const family = objectTraits(object.name)?.family;
+  const elem = heldBy(object);
+  if (family === "texture" || family === "feedback" || family === "untyped") {
     switch (method) {
       case "Sample": case "SampleLevel": case "SampleBias": case "SampleGrad": case "Load": case "mips": case "sample":
         return elem;
@@ -97,10 +94,10 @@ export function methodReturnType(object: Type, method: string): Type | null {
         return method === "GetDimensions" ? T.void : T.vector("float", 2);
     }
   }
-  if (/Buffer$/.test(name)) {
+  if (family === "buffer" || family === "structured" || family === "bytes") {
     if (/^Interlocked/.test(method)) return T.void;
     switch (method) {
-      case "Load": case "Consume": return /ByteAddress/.test(name) ? T.scalar("uint") : elem;
+      case "Load": case "Consume": return family === "bytes" ? T.scalar("uint") : elem;
       case "Load2": return T.vector("uint", 2);
       case "Load3": return T.vector("uint", 3);
       case "Load4": return T.vector("uint", 4);
@@ -114,23 +111,30 @@ export function methodReturnType(object: Type, method: string): Type | null {
 
 // `obj[i]` on objects (textures, buffers).
 export function objectIndexType(object: Type): Type | null {
-  if (object.k !== "object") return null;
-  if (/ByteAddress|^TextureCube|^Append|^Consume/.test(object.name)) return null;
-  if (/Texture|Buffer|Patch$/.test(object.name)) return elementType(object);
-  return null;
+  const traits = object.k === "object" ? objectTraits(object.name) : undefined;
+  return object.k === "object" && traits && indexComponents(traits) ? heldBy(object) : null;
 }
 
 // ---- swizzles ----
 const SWIZZLE_XYZW = /^[xyzw]{1,4}$/;
 const SWIZZLE_RGBA = /^[rgba]{1,4}$/;
 const MATRIX_SWIZZLE = /^(?:(?:_m[0-3][0-3]){1,4}|(?:_[1-4][1-4]){1,4})$/;
+// Letters or places that no type has together, or this one does not.
+const LIKE_SWIZZLE = /^[xyzwrgba]{1,4}$/;
+const LIKE_MATRIX_SWIZZLE = /^(?:_m?[0-9][0-9])+$/;
+
+/** Which component `x`, `r` and such name. */
+export const componentIndex = (letter: string): number => "xyzwrgba".indexOf(letter) % 4;
+
+/** Whether the member is written as a swizzle, be it one of this type or not. */
+export const isLikeSwizzle = (object: Type, member: string): boolean =>
+  object.k === "matrix" ? LIKE_MATRIX_SWIZZLE.test(member) : isNumeric(object) && LIKE_SWIZZLE.test(member);
 
 export function swizzleType(base: Type, member: string): Type | null {
   if (base.k === "scalar" || base.k === "vector") {
     if (!SWIZZLE_XYZW.test(member) && !SWIZZLE_RGBA.test(member)) return null;
     const n = base.k === "vector" ? base.n : 1;
-    const index = (ch: string) => "xyzwrgba".indexOf(ch) % 4;
-    if ([...member].some((ch) => index(ch) >= n)) return null;
+    if ([...member].some((letter) => componentIndex(letter) >= n)) return null;
     return T.vector(base.base, member.length);
   }
   if (base.k === "matrix" && MATRIX_SWIZZLE.test(member)) {

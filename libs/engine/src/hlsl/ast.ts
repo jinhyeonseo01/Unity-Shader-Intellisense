@@ -7,12 +7,13 @@ import type { Type } from "../types/type";
 
 export type Span = { first: number; last: number };
 
-// `modifiers`: `unorm`, `row_major` and such of a type inside `<...>`. `type`: what the name stands for, set by the binder.
+// `templateArgs`: a type or a value, as in `vector<float, N + 1>`. `modifiers`: `unorm`, `row_major` and such of a type
+// inside `<...>`. `type`: what the name stands for, set by the binder.
 export type TypeRef = Span & {
   kind: "TypeRef";
   name: string; // e.g. "float4", "Texture2D", "Light"
   nameToken: number;
-  templateArgs: Array<TypeRef | (Span & { kind: "IntArg"; value: string })>;
+  templateArgs: Array<TypeRef | Expr>;
   modifiers?: string[];
   type?: Type;
 };
@@ -44,6 +45,8 @@ export type EnumDecl = Span & { kind: "EnumDecl"; name: string | null; nameToken
 // `using namespace N;`, and `using N::f;` with `whole` false.
 export type UsingDecl = Span & { kind: "UsingDecl"; name: string; whole: boolean };
 export type Param = Span & { modifiers: string[]; type: TypeRef; name: string | null; nameToken: number | null; semantic: string | null; init: Expr | null; arrayDims: Array<Expr | null> };
+/** Whether what is written to the parameter goes back to the caller. */
+export const isOutput = ({ modifiers = [] }: { modifiers?: readonly string[] }): boolean => modifiers.includes("out") || modifiers.includes("inout");
 /** `[numthreads(8, 8, 1)]`. */
 export type Attribute = { name: string; nameToken: number; args: Expr[] };
 export type FunctionDecl = Span & {

@@ -4,9 +4,10 @@
 import { listComponents } from "../bind/expression-facts";
 import type { Expr } from "../hlsl/ast";
 import { message } from "../text/message";
-import { objectIndexType } from "../types/builtins";
 import { castable, componentCount, conversionCost, takesBranches, takesOperand, takesOperands } from "../types/conversion";
+import { indexComponents, objectTraits } from "../types/objects";
 import { isNumeric, T, typeToString, type Type } from "../types/type";
+import { isStep } from "./calls";
 import type { Finding, Report, Unit } from "./finding";
 import type { Writable } from "./target-rules";
 
@@ -85,7 +86,7 @@ export function valueRules({ bound: { structs } }: Unit, report: Report, writabl
 
   const operand = (expr: Expr, operator: string, value: Expr) => {
     const type = typeOf(value);
-    const refused = operator === "++" || operator === "--" ? isNumeric(type) && type.base === "bool" : !takesOperand(operator, type);
+    const refused = isStep(operator) ? isNumeric(type) && type.base === "bool" : !takesOperand(operator, type);
     if (refused) add("HLSL_OPERAND", expr, message("hlsl.operand", { operator, type: typeToString(type) }));
   };
 
@@ -98,13 +99,14 @@ export function valueRules({ bound: { structs } }: Unit, report: Report, writabl
   const index = (expr: Extract<Expr, { kind: "Index" }>) => {
     const [object, at] = [typeOf(expr.object), typeOf(expr.index)];
     if (object.k === "unknown") return;
-    const elements = object.k === "array" || object.k === "vector" || object.k === "matrix";
-    if (!elements && object.k !== "object" || object.k === "object" && objectIndexType(object) === null && /Texture|Buffer|^sampler/i.test(object.name)) {
+    const traits = object.k === "object" ? objectTraits(object.name) : undefined;
+    // Null: it has no elements. Undefined: whether it has any is not known.
+    const expected = traits ? indexComponents(traits) : object.k === "array" || object.k === "vector" || object.k === "matrix" ? 1 : null;
+    if (expected === null) {
       add("HLSL_OPERAND", expr, message("hlsl.notIndexable", { type: typeToString(object) }));
       return;
     }
-    const expected = elements ? 1 : object.k === "object" ? indexComponents(object.name) : null;
-    if (at.k === "unknown" || expected === null) return;
+    if (at.k === "unknown" || expected === undefined) return;
     const given = isNumeric(at) ? componentCount(at, structs) : null;
     if (given !== expected) add("HLSL_OPERAND", expr.index, message("hlsl.index", { type: typeToString(object), expected, given: typeToString(at) }));
   };
@@ -130,7 +132,7 @@ export function valueRules({ bound: { structs } }: Unit, report: Report, writabl
           construct(expr);
           return;
         case "Unary":
-          if ((expr.op === "++" || expr.op === "--") && !writable(expr.operand)) return;
+          if (isStep(expr.op) && !writable(expr.operand)) return;
           operand(expr, expr.op, expr.operand);
           return;
         case "Binary":
@@ -158,11 +160,4 @@ export function valueRules({ bound: { structs } }: Unit, report: Report, writabl
       }
     },
   };
-}
-
-/** How many components an index into an object has. Null: not described here. */
-function indexComponents(name: string): number | null {
-  if (/Buffer$/.test(name)) return 1;
-  const shape = /^(?:RW|RasterizerOrdered)?Texture(1D|2D|3D)(?:MS)?(Array)?$/.exec(name);
-  return shape && Number(shape[1][0]) + (shape[2] ? 1 : 0);
 }

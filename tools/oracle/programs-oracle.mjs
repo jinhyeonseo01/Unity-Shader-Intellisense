@@ -19,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { firstMessage, writeOracle } from "../_lib/oracle-file.mjs";
 import { createTemporaryProject, unityExecutable } from "../_lib/unity-editor.mjs";
 import { COMPUTE_CASES, KERNEL_LINES, RAY_CASES } from "./programs/cases.mjs";
 
@@ -106,13 +107,11 @@ const kernelLines = Object.fromEntries(KERNEL_LINES.map((line, index) => {
   const { threads } = said("d3d12", `line-${index}.compute`).kernels[0];
   return [line, threads === 0 ? "error" : threads === 100 ? null : (threads - 10) / 4];
 }));
-const message = ({ errors: [first = ""] }) => first.replace(/ at kernel K$/, "").replace(/'Assets[^']*?\(\d+,\d+\): /, "'").trim();
 const oracle = {
   macros: Object.fromEntries(Object.entries(macros).map(([program, found]) => [program, Object.fromEntries(Object.entries(found).sort(([a], [b]) => (a < b ? -1 : 1)))])),
   kernelLines,
-  compute: Object.fromEntries(Object.keys(COMPUTE_CASES).map((name) => [name, { fxc: message(said("d3d12", `case-${name}-fxc.compute`)), dxc: message(said("d3d12", `case-${name}-dxc.compute`)) }])),
-  raytracing: Object.fromEntries(Object.keys(RAY_CASES).map((name) => [name, message(said("d3d12", `case-${name}.raytrace`))])),
+  compute: Object.fromEntries(Object.keys(COMPUTE_CASES).map((name) => [name, { fxc: firstMessage(said("d3d12", `case-${name}-fxc.compute`).errors), dxc: firstMessage(said("d3d12", `case-${name}-dxc.compute`).errors) }])),
+  raytracing: Object.fromEntries(Object.keys(RAY_CASES).map((name) => [name, firstMessage(said("d3d12", `case-${name}.raytrace`).errors)])),
 };
-const rows = (values) => `{\n${Object.entries(values).map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(",\n")}\n  }`;
-fs.writeFileSync(oraclePath, `{\n  "unityVersion": ${JSON.stringify(answers.d3d12.unityVersion)},\n${Object.entries(oracle).map(([group, values]) => `  "${group}": ${rows(values)}`).join(",\n")}\n}\n`);
+writeOracle(oraclePath, answers.d3d12.unityVersion, oracle);
 console.log(`[oracle:programs] ${path.relative(repoRoot, oraclePath)}: ${asked.length} names, ${Object.keys(files).length} programs`);

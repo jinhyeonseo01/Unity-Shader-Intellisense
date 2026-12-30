@@ -1,5 +1,6 @@
 import catalog from "../../data/unity-language-catalog.json" with { type: "json" };
 import type { BoundSymbol } from "../bind/binder";
+import { ENTRY_PRAGMAS } from "../check/entries";
 import { isBuiltinTypeName } from "../hlsl/parser";
 import { fileTokens } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
@@ -13,7 +14,7 @@ import { intrinsicNames } from "../types/builtins";
 import { lineIsInactive, macroSources } from "./cursor-profile";
 import { heldByMacro, uncompiledUses } from "./local-uses";
 import { uniformNamed } from "./shader-properties";
-import { codeTokens, directLocation, ENTRY_PRAGMAS, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
+import { codeTokens, directLocation, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
 
 const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),

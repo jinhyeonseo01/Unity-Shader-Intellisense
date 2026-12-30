@@ -3,16 +3,17 @@
 // patch constants, and a domain function.
 
 import type { Attribute, Expr, FunctionDecl, Param, TypeRef } from "../hlsl/ast";
-import { message, type Message } from "../text/message";
-import { componentCount } from "../types/conversion";
-import { isNumeric, typeToString, type Type } from "../types/type";
-import { attributeOf } from "./entry-rules";
-import type { Unit } from "./finding";
-import type { Entry, Frame, LiveCode, LiveReport } from "./live-code";
+import { message } from "../text/message";
+import { componentCount, ownFields } from "../types/conversion";
+import { objectTraits } from "../types/objects";
+import { isFloatBase, isNumeric, typeToString, type Type } from "../types/type";
+import type { Constant } from "./declaration-rules";
+import { attributeOf, stringOf, type Entry } from "./entries";
+import { tokenSpan, type Unit } from "./finding";
+import type { Frame, LiveCode, LiveReport } from "./live-code";
 
 /** How many vertices are in what a geometry function takes. */
 const PRIMITIVES: Readonly<Record<string, number>> = { point: 1, line: 2, triangle: 3, lineadj: 4, triangleadj: 6 };
-const STREAM = /^(?:Point|Line|Triangle)Stream$/;
 const MOST_VERTICES = 1024;
 const MOST_SCALARS = 1024;
 const MOST_INSTANCES = 32;
@@ -27,19 +28,16 @@ const HULL_WORDS: Readonly<Record<string, readonly string[]>> = {
 };
 const MOST_POINTS = 32;
 
-const stringOf = (expr: Expr | undefined) => (expr?.kind === "Literal" && expr.literalKind === "string" ? expr.text.slice(1, -1) : null);
-const sizeOfPatch = ({ templateArgs }: TypeRef) => (templateArgs[1]?.kind === "IntArg" ? Number.parseInt(templateArgs[1].value, 10) : null);
+const sizeOfPatch = ({ templateArgs: [, size] }: TypeRef) => (size && size.kind !== "TypeRef" ? size.constant : undefined);
 
-/** `constant`: reports a value that is not one. */
-export function primitiveRules(unit: Unit, live: LiveCode, constant: (expr: Expr, what: Message) => void, at: LiveReport): (entry: Entry, frame: Frame) => void {
+export function primitiveRules(unit: Unit, live: LiveCode, constant: Constant, at: LiveReport): (entry: Entry, frame: Frame) => void {
   const { bound: { structs, tokenTypes, globals } } = unit;
 
   /** The one argument of an attribute that the function needs, or null when that is reported. */
   const needed = (entry: Entry, fn: FunctionDecl, name: string, shown: string): { attribute: Attribute; value: Expr } | null => {
     const attribute = attributeOf(unit, fn, name);
-    const place = attribute?.nameToken ?? fn.nameToken;
     if (attribute?.args.length === 1) return { attribute, value: attribute.args[0] };
-    at(entry, "HLSL_ENTRY", { first: place, last: place }, message("hlsl.attributeNeeded", { name: fn.name, stage: entry.stage, attribute: `[${shown}]` }));
+    at(entry, "HLSL_ENTRY", tokenSpan(attribute?.nameToken ?? fn.nameToken), message("hlsl.attributeNeeded", { name: fn.name, stage: entry.stage, attribute: `[${shown}]` }));
     return null;
   };
   const oneOf = (entry: Entry, fn: FunctionDecl, name: string, words: readonly string[]): string | null => {
@@ -52,10 +50,7 @@ export function primitiveRules(unit: Unit, live: LiveCode, constant: (expr: Expr
   };
 
   const geometry = (entry: Entry, fn: FunctionDecl) => {
-    const nameOf = ({ nameToken, first }: Param) => ({ first: nameToken ?? first, last: nameToken ?? first });
-    const returned = tokenTypes.get(fn.nameToken);
-    if (returned && returned.k !== "void" && returned.k !== "unknown") at(entry, "HLSL_ENTRY", { first: fn.nameToken, last: fn.nameToken }, message("hlsl.entryReturns", { name: fn.name }));
-
+    const nameOf = ({ nameToken, first }: Param) => tokenSpan(nameToken ?? first);
     const most = needed(entry, fn, "maxvertexcount", "maxvertexcount(3)")?.value;
     if (most) constant(most, message("hlsl.vertexCount"));
     const count = most?.constant;
@@ -65,11 +60,11 @@ export function primitiveRules(unit: Unit, live: LiveCode, constant: (expr: Expr
 
     for (const param of fn.params) {
       const { type, modifiers, name, arrayDims } = param;
-      if (STREAM.test(type.name)) {
+      if (objectTraits(type.name)?.family === "stream") {
         const [element] = type.templateArgs;
         const vertex = element?.kind === "TypeRef" ? element.type : undefined;
         if (!modifiers.includes("inout")) at(entry, "HLSL_ENTRY", nameOf(param), message("hlsl.streamInout", { name: name ?? type.name }));
-        if (!element || (vertex && isNumeric(vertex))) at(entry, "HLSL_ENTRY", { first: type.first, last: type.last }, message("hlsl.streamElement", { type: type.name }));
+        if (!element || (vertex && isNumeric(vertex))) at(entry, "HLSL_ENTRY", type, message("hlsl.streamElement", { type: type.name }));
         const scalars = vertex?.k === "struct" && !live.hasUnlikeFields(entry, vertex) ? componentCount(vertex, structs) : null;
         if (most && count !== undefined && count <= MOST_VERTICES && scalars !== null && count * scalars > MOST_SCALARS) {
           at(entry, "HLSL_ENTRY", most, message("hlsl.vertexScalars", { count, scalars, most: MOST_SCALARS }));
@@ -92,7 +87,7 @@ export function primitiveRules(unit: Unit, live: LiveCode, constant: (expr: Expr
     const members = type?.k === "struct" ? structs.get(type.symbolId) : undefined;
     if (!members || members.partial) return null;
     const count = { edges: 0, insides: 0 };
-    for (const { type: field, semantic = "" } of members.fields.values()) {
+    for (const { type: field, semantic = "" } of ownFields(members)) {
       const kind = /^SV_TessFactor\d*$/i.test(semantic) ? "edges" : /^SV_InsideTessFactor\d*$/i.test(semantic) ? "insides" : null;
       if (!kind) {
         if (field.k === "struct") return null;
@@ -108,7 +103,7 @@ export function primitiveRules(unit: Unit, live: LiveCode, constant: (expr: Expr
     const given = factorsIn(type);
     if (!given || !type || live.hasUnlikeFields(entry, type)) return;
     const [edges, insides] = FACTORS[domain];
-    if (given.edges !== edges || given.insides !== insides) at(entry, "HLSL_ENTRY", { first: token, last: token }, message("hlsl.tessFactors", { domain, edges, insides, type: typeToString(type) }));
+    if (given.edges !== edges || given.insides !== insides) at(entry, "HLSL_ENTRY", tokenSpan(token), message("hlsl.tessFactors", { domain, edges, insides, type: typeToString(type) }));
   };
 
   const inputPatch = ({ params }: FunctionDecl) => params.find(({ type }) => type.name === "InputPatch");
@@ -118,21 +113,20 @@ export function primitiveRules(unit: Unit, live: LiveCode, constant: (expr: Expr
     oneOf(entry, fn, "partitioning", HULL_WORDS.partitioning);
     const topology = oneOf(entry, fn, "outputtopology", HULL_WORDS.outputtopology);
     if (domain !== null && domain !== "isoline" && topology === "line") {
-      const { nameToken } = attributeOf(unit, fn, "outputtopology")!;
-      at(entry, "HLSL_ENTRY", { first: nameToken, last: nameToken }, message("hlsl.lineTopology", { domain }));
+      at(entry, "HLSL_ENTRY", tokenSpan(attributeOf(unit, fn, "outputtopology")!.nameToken), message("hlsl.lineTopology", { domain }));
     }
     const points = needed(entry, fn, "outputcontrolpoints", "outputcontrolpoints(3)")?.value;
     if (points?.constant !== undefined && (points.constant < 0 || points.constant > MOST_POINTS)) at(entry, "HLSL_ENTRY", points, message("hlsl.controlPoints", { most: MOST_POINTS }));
 
     const patch = inputPatch(fn);
     const size = patch && sizeOfPatch(patch.type);
-    if (patch && (patch.type.templateArgs.length < 2 || (size !== null && size !== undefined && (size < 1 || size > MOST_POINTS)))) {
-      at(entry, "HLSL_ENTRY", { first: patch.type.first, last: patch.type.last }, message("hlsl.patchSize", { most: MOST_POINTS }));
+    if (patch && (patch.type.templateArgs.length < 2 || (size !== undefined && (size < 1 || size > MOST_POINTS)))) {
+      at(entry, "HLSL_ENTRY", patch.type, message("hlsl.patchSize", { most: MOST_POINTS }));
     }
     for (const { semantic, nameToken } of fn.params) {
       const type = nameToken === null ? undefined : tokenTypes.get(nameToken);
-      if (nameToken !== null && type && isNumeric(type) && /^SV_OutputControlPointID$/i.test(semantic ?? "") && /^(?:float|half|double)$/.test(type.base)) {
-        at(entry, "HLSL_SEMANTIC", { first: nameToken, last: nameToken }, message("hlsl.semanticType", { semantic: semantic!, type: typeToString(type) }));
+      if (nameToken !== null && type && isNumeric(type) && /^SV_OutputControlPointID$/i.test(semantic ?? "") && isFloatBase(type.base)) {
+        at(entry, "HLSL_SEMANTIC", tokenSpan(nameToken), message("hlsl.semanticType", { semantic: semantic!, type: typeToString(type) }));
       }
     }
 
@@ -146,13 +140,13 @@ export function primitiveRules(unit: Unit, live: LiveCode, constant: (expr: Expr
     if (domain !== null) factors(entry, domain, tokenTypes.get(decl.nameToken), constants.first);
     const other = inputPatch(decl);
     const otherSize = other && sizeOfPatch(other.type);
-    if (patch && size && other && otherSize && size !== otherSize) at(entry, "HLSL_ENTRY", { first: patch.type.first, last: patch.type.last }, message("hlsl.patchDiffers", { name, size: otherSize }));
+    if (patch && size && other && otherSize && size !== otherSize) at(entry, "HLSL_ENTRY", patch.type, message("hlsl.patchDiffers", { name, size: otherSize }));
   };
 
   const domain = (entry: Entry, fn: FunctionDecl) => {
     const word = oneOf(entry, fn, "domain", DOMAINS);
     for (const { type, nameToken } of fn.params) {
-      if (type.name === "InputPatch") at(entry, "HLSL_ENTRY", { first: type.first, last: type.last }, message("hlsl.domainPatch"));
+      if (type.name === "InputPatch") at(entry, "HLSL_ENTRY", type, message("hlsl.domainPatch"));
       const given = nameToken === null ? undefined : tokenTypes.get(nameToken);
       if (word !== null && nameToken !== null && (factorsIn(given)?.edges ?? 0) > 0) factors(entry, word, given, nameToken);
     }

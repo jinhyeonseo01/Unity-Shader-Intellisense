@@ -6,6 +6,7 @@ import { environmentFieldAccepts, withSetting, type SettingValue } from "@clerin
 import { withoutSelection, withSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import { URP_PRESET_IDS } from "@clerin/shader-engine/profile/urp-presets";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isProgram } from "@clerin/shader-engine/unit/file-kind";
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type {
   DroppedMaterial, EnvironmentChange, HostPass, KeywordSelection, MaterialContext, MaterialSlot, PreviewChange, PreviewState, ProjectPreview, ShaderPreview,
@@ -13,7 +14,6 @@ import type {
 import { isRecord } from "./files";
 import { isUnityFileId, unityGuid } from "./unity-yaml";
 import { pathKey } from "./path-key";
-import { isProgram } from "./shader-hosts";
 
 /** What is known of a chosen material. */
 export type FoundMaterial = Pick<MaterialContext, "status" | "path" | "keywords">;

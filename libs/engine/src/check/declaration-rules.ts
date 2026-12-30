@@ -2,24 +2,25 @@
 
 import { isConstant } from "../bind/binder";
 import type { Declarator, Expr, FunctionDecl, Param, StructDecl, VarDecl } from "../hlsl/ast";
+import { childrenOf } from "../hlsl/walk";
 import { message, type Message } from "../text/message";
-import { isNumeric } from "../types/type";
-import type { Report, Unit } from "./finding";
-import { elementOf } from "./type-rules";
-import { childrenOf } from "./walk";
+import { elementOf, isNumeric } from "../types/type";
+import { declaredHere, tokenSpan, type Report, type Unit } from "./finding";
+
+/** Reports the value with the text if it is not a constant. */
+export type Constant = (expr: Expr, text: Message) => void;
 
 export type DeclarationRules = {
   array: (declared: Pick<Declarator, "name" | "nameToken" | "arrayDims" | "init">, place: "variable" | "field") => void;
   local: (decl: VarDecl) => void;
   struct: (decl: StructDecl) => void;
   parameters: (fn: FunctionDecl) => void;
-  constant: (expr: Expr, text: Message) => void;
+  constant: Constant;
 };
 
 export function declarationRules({ ast, tokens, bound: { symbols, tokenTypes } }: Unit, report: Report): DeclarationRules {
   const at = (code: string, token: number, text: Message, earlier?: { token: number; name: string }) => report({
-    code, first: token, last: token, message: text,
-    ...(earlier && { related: [{ token: earlier.token, message: message("hlsl.declaredHere", { name: earlier.name }) }] }),
+    code, ...tokenSpan(token), message: text, ...(earlier && { related: declaredHere(earlier.name, earlier.token) }),
   });
 
   /** Whether the value depends on a variable. One the binder could not compute may still be constant. */
@@ -30,7 +31,7 @@ export function declarationRules({ ast, tokens, bound: { symbols, tokenTypes } }
     if (symbol?.kind !== "variable" && symbol?.kind !== "parameter") return false;
     return !isConstant(symbol) || (symbol.init !== undefined && varies(symbol.init));
   };
-  const constant = (expr: Expr, text: Message) => {
+  const constant: Constant = (expr, text) => {
     if (varies(expr)) report({ code: "HLSL_NOT_CONSTANT", first: expr.first, last: expr.last, message: text });
   };
 

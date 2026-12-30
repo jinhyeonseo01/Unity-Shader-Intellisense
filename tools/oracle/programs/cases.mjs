@@ -100,6 +100,7 @@ export const COMPUTE_CASES = {
   threadsUppercase: kernel(ID, "r[id.x] = 1;", { attribute: "[NumThreads(8, 8, 1)]" }),
   threadsVariable: kernel(ID, "r[id.x] = 1;", { attribute: "[numthreads(n, 1, 1)]" }),
   threadsDeep: kernel(ID, "r[id.x] = 1;", { attribute: "[numthreads(1, 1, 65)]" }),
+  semanticMinFloat: kernel("min16float3 id : SV_DispatchThreadID", "r[0] = id.x;"),
   semanticScalar: kernel("uint id : SV_DispatchThreadID", "r[id] = 1;"),
   semanticSigned: kernel("int2 id : SV_DispatchThreadID", "r[id.x] = 1;"),
   semanticLowercase: kernel("uint3 id : sv_dispatchthreadid", "r[id.x] = 1;"),

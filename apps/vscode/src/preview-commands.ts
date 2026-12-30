@@ -6,7 +6,7 @@ import {
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST, SHADER_PASSES_REQUEST, VOLUME_PROFILES_REQUEST,
+  isComputeShader, keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST, SHADER_PASSES_REQUEST, VOLUME_PROFILES_REQUEST,
   type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type HostPass, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
   type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type ShaderPass, type ShaderPassesParams, type VolumeProfilesParams,
 } from "@clerin/shader-language-server/protocol";
@@ -133,7 +133,7 @@ export class PreviewCommands implements Disposable {
         description: assumed ? `${fileName(context.shader!)} › ${context.pass ?? l10n.t("No pass")}` : "",
       }] : []),
     ];
-    const title = /\.compute$/i.test(context.file) ? l10n.t("The kernel {0} is read as", fileName(context.file)) : l10n.t("The pass {0} is analyzed in", fileName(context.file));
+    const title = isComputeShader(context.file) ? l10n.t("The kernel {0} is read as", fileName(context.file)) : l10n.t("The pass {0} is analyzed in", fileName(context.file));
     const picked = await pick(items, title, (at) => at === (auto ? AUTOMATIC : assumed ? ASSUMED : active));
     if (picked === undefined) return;
     const host = picked === AUTOMATIC ? null : picked === ASSUMED ? await this.pickAssumedPass(context) : hostPass(choices[picked]);

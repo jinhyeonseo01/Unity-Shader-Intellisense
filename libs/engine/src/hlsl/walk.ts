@@ -1,6 +1,6 @@
-// Goes through statements and expressions, for the rules.
+// Goes through the statements and the expressions of the AST.
 
-import type { Decl, Expr, FunctionDecl, Stmt, StructDecl } from "../hlsl/ast";
+import type { Decl, Expr, FunctionDecl, Stmt, StructDecl } from "./ast";
 
 export function childrenOf(expr: Expr): readonly Expr[] {
   switch (expr.kind) {
@@ -50,6 +50,11 @@ export function expressionsOf(stmt: Stmt): readonly Expr[] {
     }
   })();
   return written.filter((expr) => expr !== null);
+}
+
+/** Visits every expression in the statement, with those of the statements in it. */
+export function eachExpressionIn(stmt: Stmt | null, visit: (expr: Expr) => void): void {
+  eachStatement(stmt, (inner) => expressionsOf(inner).forEach((expr) => eachExpression(expr, visit)));
 }
 
 /** The functions of the declarations, those of structs too. */

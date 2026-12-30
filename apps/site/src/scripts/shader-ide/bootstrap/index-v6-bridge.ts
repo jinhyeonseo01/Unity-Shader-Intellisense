@@ -15,6 +15,7 @@ import { docCommentAbove } from "@clerin/shader-engine/text/doc-comment";
 import { trackActivity, trackProgress, type ActivityLabel } from "../viewer/activity";
 import { IndexClient, type IndexLocation } from "@clerin/shader-engine/index-client/index-client";
 import { createKeywordCatalog, type KeywordCatalog } from "@clerin/shader-engine/profile/keyword-selection";
+import { hasPassChoice } from "@clerin/shader-engine/unit/file-kind";
 import type { FileView, IndexUnitRows } from "@clerin/shader-engine/services/file-view";
 import { resolveProfile as resolveProfileRule } from "@clerin/shader-engine/language-service/profile";
 import type { AnalysisHostAnswer, FileViewAnswer, KeywordContext, ReferencesAnswer } from "@clerin/shader-engine/language-service/language-service";
@@ -627,7 +628,7 @@ export function workerFileView(fileId: string, text: string, profile: ResolvedPr
  * when the worker did not answer.
  */
 export async function analysisHostChoice(fileId: string): Promise<AnalysisHostAnswer | false | null> {
-  if (!isPackageFileId(fileId) && !(/\.(?:shader|compute)$/.test(fileId) && isWorkspaceAnalyzableFile(fileId))) return false;
+  if (!isPackageFileId(fileId) && !(hasPassChoice(fileId) && isWorkspaceAnalyzableFile(fileId))) return false;
   const input = profileInput(fileId);
   const profile: ResolvedProfile = {
     key: profileKey(fileId),

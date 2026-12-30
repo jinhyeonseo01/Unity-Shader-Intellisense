@@ -3,14 +3,15 @@
 // share one, and that the position is written.
 
 import type { BoundSymbol } from "../bind/binder";
-import type { Expr, FunctionDecl, Stmt } from "../hlsl/ast";
+import { isOutput, type Expr, type FunctionDecl, type Stmt } from "../hlsl/ast";
+import { eachStatement } from "../hlsl/walk";
 import { message, type Message } from "../text/message";
-import { dims, isNumeric, typeToString, type ScalarBase, type Type } from "../types/type";
+import { ownFields } from "../types/conversion";
+import { dims, elementOf, isNumeric, typeToString, type ScalarBase, type Type } from "../types/type";
 import type { DataFlow } from "./data-flow";
-import type { Unit } from "./finding";
-import type { Entry, Frame, LiveCode, LiveReport } from "./live-code";
-import { elementOf } from "./type-rules";
-import { eachStatement } from "./walk";
+import type { Entry } from "./entries";
+import { tokenSpan, type Unit } from "./finding";
+import type { Frame, LiveCode, LiveReport } from "./live-code";
 
 /** One value that a stage reads or writes: a parameter, a field or a result. `semantic` is in upper case, `written` as it is in the code. `count`: how many semantics in a row it covers, `elements` of them for the elements of an array. */
 type Value = { token: number; name: string; semantic: string; written: string; index: number; count: number; elements: number; type: Type; field?: BoundSymbol; modifiers: readonly string[] };
@@ -54,7 +55,6 @@ const STAGE_VALUES: Record<Direction, { values: Record<string, Accepted | undefi
 // The types that were asked for: `int16_t` and such are left out.
 const ASKED = new Set<ScalarBase>(["double", "float", "half", "min16float", "min10float", "int", "uint", "min16uint", "bool"]);
 
-const isOutput = (modifiers: readonly string[]) => modifiers.includes("out") || modifiers.includes("inout");
 const isInput = (modifiers: readonly string[]) => !modifiers.includes("out") && !modifiers.includes("uniform");
 const nameOf = ({ written, index }: Pick<Value, "written" | "index">) => `${written}${index}`;
 
@@ -70,11 +70,15 @@ function registersOf(type: Type, rowMajor: boolean): number {
 }
 
 export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, live: LiveCode, flow: DataFlow, at: LiveReport): (entry: Entry, frame: Frame) => void {
+  const fieldsOf = (type: Type): BoundSymbol[] => {
+    const struct = type.k === "struct" ? structs.get(type.symbolId) : undefined;
+    return struct ? ownFields(struct) : [];
+  };
+
   /** The first field that has no semantic, neither its own nor one of the fields in it. */
   const withoutSemantic = (type: Type): BoundSymbol | null => {
-    const fields = type.k === "struct" ? structs.get(type.symbolId) : undefined;
-    for (const field of fields?.fields.values() ?? []) {
-      if (field.semantic || field.modifiers?.includes("static")) continue;
+    for (const field of fieldsOf(type)) {
+      if (field.semantic) continue;
       if (field.type.k !== "struct") return field.type.k === "object" || field.type.k === "unknown" ? null : field;
       const inner = withoutSemantic(field.type);
       if (inner) return inner;
@@ -85,7 +89,7 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
   const missing = (entry: Entry, fn: FunctionDecl) => {
     const check = (token: number, type: Type | undefined, semantic: string | null, texts: { itself: Message; field: (field: BoundSymbol) => Message }) => {
       if (semantic || !type || ["void", "unknown", "object"].includes(type.k) || live.hasUnlikeFields(entry, type)) return;
-      const name = { first: token, last: token };
+      const name = tokenSpan(token);
       if (type.k !== "struct") at(entry, "HLSL_SEMANTIC", name, texts.itself);
       else {
         const field = structs.get(type.symbolId)?.partial ? null : withoutSemantic(type);
@@ -112,12 +116,11 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
     if (!type) return;
     const given = semantic ? split(semantic) : null;
     if (type.k !== "struct") {
-      if (given && isNumeric(elementOf(type)!)) values.push({ ...given, token, name, type: elementOf(type)!, count: registersOf(type, modifiers.includes("row_major")), elements: type.k === "array" ? type.size ?? 1 : 1, field, modifiers });
+      if (given && isNumeric(elementOf(type))) values.push({ ...given, token, name, type: elementOf(type), count: registersOf(type, modifiers.includes("row_major")), elements: type.k === "array" ? type.size ?? 1 : 1, field, modifiers });
       return;
     }
     let index = given?.index ?? 0;
-    for (const inner of structs.get(type.symbolId)?.fields.values() ?? []) {
-      if (inner.modifiers?.includes("static")) continue;
+    for (const inner of fieldsOf(type)) {
       // What the struct is in is shown where the struct is in another file.
       const near = tokens[inner.declToken].fileId === tokens[token].fileId ? inner.declToken : token;
       const before = values.length;
@@ -130,7 +133,7 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
     const { values: accepted, others, text } = STAGE_VALUES[direction];
     for (const value of values) {
       const { semantic, written, index, elements, type, token, field } = value;
-      const place = { first: token, last: token };
+      const place = tokenSpan(token);
       const known = Object.hasOwn(accepted, semantic) ? accepted[semantic] : undefined;
       if (!known ? !others || semantic.startsWith("SV_") : index + elements - 1 > (known.last ?? Infinity)) {
         at(entry, "HLSL_SEMANTIC", place, message(text, { semantic: index ? nameOf(value) : written }), field);
@@ -155,13 +158,12 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
       // One of the compilers takes an input twice in the same type.
       ? other.index === later.index && other.count === 1 && later.count === 1 && layout(other) !== layout(later)
       : other.index < later.index + later.count && later.index < other.index + other.count && !isRepeated(other, later)));
-    if (earlier) at(entry, "HLSL_SEMANTIC", { first: later.token, last: later.token }, message("hlsl.semanticTwice", { semantic: nameOf({ ...later, index: Math.max(earlier.index, later.index) }), name: later.name, other: earlier.name }), earlier.field);
+    if (earlier) at(entry, "HLSL_SEMANTIC", tokenSpan(later.token), message("hlsl.semanticTwice", { semantic: nameOf({ ...later, index: Math.max(earlier.index, later.index) }), name: later.name, other: earlier.name }), earlier.field);
   });
 
   /** Where a semantic is in a struct: the fields to go through. */
   const pathTo = (type: Type, wanted: RegExp): { path: string[]; type: Type } | null => {
-    if (type.k !== "struct") return null;
-    for (const field of structs.get(type.symbolId)?.fields.values() ?? []) {
+    for (const field of fieldsOf(type)) {
       if (field.semantic) {
         if (wanted.test(field.semantic)) return { path: [field.name], type: field.type };
         continue;
@@ -182,16 +184,9 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
     return symbol?.kind === "variable" && symbol.container !== null && !symbol.modifiers?.includes("static") && leavesUnset(symbol, frame, path, size);
   };
   const leavesUnset = (symbol: BoundSymbol, { fn }: Frame, path: readonly string[], size: number): boolean => {
-    if (symbol.kind === "variable" && initialized(fn).has(symbol.declToken)) return false;
+    if (symbol.init) return false;
     const written = flow.writtenParts(symbol, fn, path);
     return written !== null && written.size < size;
-  };
-  const initialized = (fn: FunctionDecl): Set<number> => {
-    const found = new Set<number>();
-    eachStatement(fn.body, (stmt) => {
-      if (stmt.kind === "DeclStmt" && stmt.decl.kind === "VarDecl") for (const { init, nameToken } of stmt.decl.declarators) if (init) found.add(nameToken);
-    });
-    return found;
   };
   const returnsUnset = (frame: Frame, path: readonly string[], size: number): boolean => {
     const returns: Array<Extract<Stmt, { kind: "Return" }>> = [];
@@ -205,7 +200,7 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
       const found = type && !live.hasUnlikeFields(entry, type) ? pathTo(type, wanted) : null;
       const shape = found && (found.type.k === "vector" || found.type.k === "scalar") ? dims(found.type) : null;
       if (found && shape && isLeft(found.path, shape.cols)) {
-        at(entry, "HLSL_SEMANTIC", { first: token, last: token }, message("hlsl.outputUnset", { entry: entry.symbol.name, semantic: entry.stage === "vertex" ? "SV_Position" : "SV_Depth", name: found.path.join(".") }));
+        at(entry, "HLSL_SEMANTIC", tokenSpan(token), message("hlsl.outputUnset", { entry: entry.symbol.name, semantic: entry.stage === "vertex" ? "SV_Position" : "SV_Depth", name: found.path.join(".") }));
       }
     };
     report(tokenTypes.get(fn.nameToken), fn.nameToken, (path, size) => returnsUnset(frame, path, size));
@@ -223,12 +218,13 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
     const outputs: Value[] = [];
     const result = tokenTypes.get(fn.nameToken);
     if (!live.hasUnlikeFields(entry, result)) collect(result, fn.semantic, fn.nameToken, fn.name, fn.modifiers, outputs);
-    for (const { name, nameToken, semantic, modifiers } of fn.params) {
+    for (const param of fn.params) {
+      const { name, nameToken, semantic, modifiers } = param;
       if (name === null || nameToken === null) continue;
       const type = tokenTypes.get(nameToken);
       if (live.hasUnlikeFields(entry, type)) continue;
       if (isInput(modifiers)) collect(type, semantic, nameToken, name, modifiers, inputs);
-      if (isOutput(modifiers)) collect(type, semantic, nameToken, name, modifiers, outputs);
+      if (isOutput(param)) collect(type, semantic, nameToken, name, modifiers, outputs);
     }
     inStage(entry, `${entry.stage}Input`, inputs);
     inStage(entry, `${entry.stage}Output`, outputs);

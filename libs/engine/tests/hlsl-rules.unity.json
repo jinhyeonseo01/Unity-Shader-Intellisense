@@ -1735,7 +1735,22 @@
     "offsetLoop": {"fxc":"","dxc":"","warning":"texture access must have literal offset and multisample index, forcing loop to unroll"},
     "offsetRefused": {"fxc":"offset texture instructions must take offset which can resolve to integer literal in the range -8 to 7","dxc":"Offsets to texture access operations must be between -8 and 7."},
     "packUnusedCrossing": {"fxc":"register or offset bind c0.y not valid","dxc":"register or offset bind not valid"},
-    "packArrayGap": {"fxc":"","dxc":"packoffset overlap between 'b', 'a'"}
+    "packArrayGap": {"fxc":"","dxc":"packoffset overlap between 'b', 'a'"},
+    "vectorSizeConstantFull": {"fxc":"","dxc":""},
+    "vectorSizeSum": {"fxc":"","dxc":""},
+    "vectorSizeParentheses": {"fxc":"vector dimension must be a literal scalar expression","dxc":""},
+    "vectorSizeConstantFive": {"fxc":"vector dimension must be between 1 and 4","dxc":"invalid value, valid range is between 1 and 4 inclusive"},
+    "vectorSizeConstantShort": {"fxc":"'frag': function must return a value","dxc":"vector swizzle 'z' is out of bounds"},
+    "vectorSizeLocal": {"fxc":"","dxc":""},
+    "vectorSizeFloat": {"fxc":"","dxc":"non-type template argument of type 'literal float' must have an integral or enumeration type"},
+    "matrixSizeConstant": {"fxc":"","dxc":""},
+    "matrixSizeUniform": {"fxc":"matrix dimensions must be literal scalar expressions","dxc":"non-type template argument of type 'int' is not an integral constant expression"},
+    "textureMisspelled": {"fxc":"unrecognized identifier 'RWTexure2D'","dxc":"no template named 'RWTexure2D'; did you mean 'RWTexture2D'?"},
+    "textureCubeWritable": {"fxc":"unrecognized identifier 'RWTextureCube'","dxc":"no template named 'RWTextureCube'; did you mean 'TextureCube'?"},
+    "textureVolumeArray": {"fxc":"unrecognized identifier 'Texture3DArray'","dxc":"unknown type name 'Texture3DArray'"},
+    "textureVolumeArrayWritable": {"fxc":"unrecognized identifier 'RWTexture3DArray'","dxc":"expected unqualified-id"},
+    "interlockedOrderedPart": {"fxc":"ps_5_0 only supports interlocked operations on scalar int or uint data","dxc":"Typed resources used in atomic operations must have a scalar element type. Invalid operation on typed buffer."},
+    "domainWritesPatch": {"fxc":"l-value specifies const object","dxc":"cannot assign to return value because function 'operator[]<const V &>' returns a const value"}
   },
   "sweeps": {
     "semantic SV_Position vertexIn float": "warning",

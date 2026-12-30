@@ -3,10 +3,10 @@
 
 import { scopeAt, type BindResult, type BoundSymbol } from "../bind/binder";
 import type { Span } from "../hlsl/ast";
+import { functionsOf } from "../hlsl/walk";
 import { message, type Message } from "../text/message";
 import { isKnown, typeToString } from "../types/type";
-import type { Report, Unit } from "./finding";
-import { functionsOf } from "./walk";
+import { declaredHere, tokenSpan, type Report, type Unit } from "./finding";
 
 const isVariable = ({ kind }: BoundSymbol) => kind === "variable" || kind === "parameter";
 
@@ -40,10 +40,9 @@ export function scopeRules({ ast, bound }: Unit, { parsed, whole }: { parsed: (s
   const compare = (declared: readonly BoundSymbol[]) => declared.forEach((later, i) => {
     for (const earlier of declared.slice(0, i)) {
       const text = clash(earlier, later, structs);
-      if (!text || !parsed({ first: later.declToken, last: later.declToken })) continue;
+      if (!text || !parsed(tokenSpan(later.declToken))) continue;
       report({
-        code: "HLSL_REDEFINITION", first: later.declToken, last: later.declToken, message: text,
-        related: [{ token: earlier.declToken, message: message("hlsl.declaredHere", { name: later.name }) }],
+        code: "HLSL_REDEFINITION", ...tokenSpan(later.declToken), message: text, related: declaredHere(later.name, earlier.declToken),
       });
       return;
     }
@@ -60,13 +59,13 @@ export function scopeRules({ ast, bound }: Unit, { parsed, whole }: { parsed: (s
   for (const [id, { methods, partial }] of structs) {
     if (methods.length > 1) compareNames(methods);
     for (const method of partial ? [] : methods) {
-      if (!outside.has(method.declToken) || method.container !== id || !typesOf(method).every(isKnown) || !parsed({ first: method.declToken, last: method.declToken })) continue;
+      if (!outside.has(method.declToken) || method.container !== id || !typesOf(method).every(isKnown) || !parsed(tokenSpan(method.declToken))) continue;
       const declared = methods.some((other) => other !== method && other.name === method.name && typesOf(other).length === typesOf(method).length
         && typesOf(other).every((type, i) => !isKnown(type) || type.key === typesOf(method)[i].key));
       const struct = symbols.get(id);
       if (!declared && struct) report({
-        code: "HLSL_MEMBER", first: method.declToken, last: method.declToken, message: message("hlsl.methodUndeclared", { name: method.name, type: struct.name }),
-        related: [{ token: struct.declToken, message: message("hlsl.declaredHere", { name: struct.name }) }],
+        code: "HLSL_MEMBER", ...tokenSpan(method.declToken), message: message("hlsl.methodUndeclared", { name: method.name, type: struct.name }),
+        related: declaredHere(struct.name, struct.declToken),
       });
     }
   }
@@ -89,8 +88,7 @@ export function scopeRules({ ast, bound }: Unit, { parsed, whole }: { parsed: (s
     const symbol = symbolId === null ? undefined : symbols.get(symbolId);
     if (!symbol || symbol.container || symbol.declToken < token || globals.get(symbol.name)?.some(({ declToken }) => declToken < token)) continue;
     report({
-      code: "HLSL_OUT_OF_SCOPE", first: token, last: token, message: message("hlsl.declaredLater", { name: symbol.name }),
-      related: [{ token: symbol.declToken, message: message("hlsl.declaredHere", { name: symbol.name }) }],
+      code: "HLSL_OUT_OF_SCOPE", ...tokenSpan(token), message: message("hlsl.declaredLater", { name: symbol.name }), related: declaredHere(symbol.name, symbol.declToken),
     });
   }
 }

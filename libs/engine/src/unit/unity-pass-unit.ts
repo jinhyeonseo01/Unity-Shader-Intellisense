@@ -19,7 +19,11 @@
 //     `require` and `instancing_options` add the defines Unity adds for them
 
 import { fileTokens } from "../lexer/lexer";
+import { preprocessSteps, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
+import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 import { SourceFile } from "../text/source-file";
+import { finishSteps } from "./analysis-steps";
+import { kernelPragma, uniqueKernels, type Kernel } from "./kernels";
 import { UNITY_MEASURED_DEFINES } from "./unity-defines.generated";
 
 // Unity emits `static const int KEYWORD = 0|1;` in front of the program for
@@ -37,10 +41,6 @@ function dynamicBranchSegment(builtinConstants: readonly string[], dynamicKeywor
   ];
   return lines.length > 0 ? { file: new SourceFile(UNITY_GENERATED_FILE_ID, lines.map((l) => `${l}\n`).join("")) } : null;
 }
-import { preprocessSteps, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
-import { finishSteps } from "./analysis-steps";
-import { kernelPragma, uniqueKernels, type Kernel } from "./kernels";
-import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 
 // Defines Unity injects, from tools/oracle (DefineProbe.cs, DefineProbeExtra.cs
 // -> summarize-define-probe.mjs). Nothing below is

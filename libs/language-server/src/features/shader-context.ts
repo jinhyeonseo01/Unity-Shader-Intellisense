@@ -5,7 +5,7 @@
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { keywordReasons } from "@clerin/shader-engine/profile/environment-reasons";
 import { passKey, unityPassKindOf } from "@clerin/shader-engine/unit/unity-pass-unit";
-import { isWholeFileProgram } from "@clerin/shader-engine/unit/file-unit";
+import { isUnifiedRayTracingShader, isWholeFileProgram } from "@clerin/shader-engine/unit/file-kind";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
@@ -16,7 +16,7 @@ import { fileConditions, groupContext, previewOwner } from "./keywords";
 
 /** What Unity calls a program without passes. */
 function programLabel(fileId: string, keywords: readonly string[]): string {
-  if (/\.urtshader$/i.test(fileId)) return unifiedRayTracingBackend(keywords) === "hardware" ? "RayTracingShader" : "ComputeShader";
+  if (isUnifiedRayTracingShader(fileId)) return unifiedRayTracingBackend(keywords) === "hardware" ? "RayTracingShader" : "ComputeShader";
   return /\.raytrace$/i.test(fileId) ? "RayTracingShader" : "ComputeShader";
 }
 

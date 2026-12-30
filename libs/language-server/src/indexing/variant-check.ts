@@ -9,7 +9,8 @@ import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/pro
 import { programStages, variantStages } from "@clerin/shader-engine/profile/variant-count";
 import { layeredKeywords } from "@clerin/shader-engine/profile/keyword-layers";
 import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
-import { isWholeFileProgram, wholeFilePasses } from "@clerin/shader-engine/unit/file-unit";
+import { isProgram, isWholeFileProgram } from "@clerin/shader-engine/unit/file-kind";
+import { wholeFilePasses } from "@clerin/shader-engine/unit/file-unit";
 import { shaderViewPass } from "@clerin/shader-engine/unit/package-units";
 import { effectiveKeywords, passKey, splitProfileKeywords, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { BuiltPass } from "../project/build-variants";
@@ -173,8 +174,7 @@ class UnitCombinations {
     const { keywords } = splitProfileKeywords(tokens, this.unit.passName);
     const keywordGroups = [...this.groups?.values() ?? []];
     const declared = new Set(keywordGroups.flatMap(({ options }) => options));
-    const program = isShaderFile(this.unit.shader) || isWholeFileProgram(this.unit.shader);
-    const on = program ? effectiveKeywords({ keywordGroups }, keywords) : keywords;
+    const on = isProgram(this.unit.shader) ? effectiveKeywords({ keywordGroups }, keywords) : keywords;
     return new Set([...on].filter((keyword) => keyword !== "_" && declared.has(keyword)).sort());
   }
 
