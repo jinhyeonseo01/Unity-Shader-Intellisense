@@ -114,12 +114,13 @@ export function variantDiagnostic(context: DocumentContext, { found, shader, pas
   };
   const keywords = changes.map(({ keyword, on }) => (on ? keyword : `!${keyword}`)).join(", ");
   const passName = pass === null ? shader : `${pass} (${shader})`;
-  const seen = !changes.length ? message("variant.pass", { pass: passName })
+  const kernel = /\.compute$/i.test(shader);
+  const seen = !changes.length ? (kernel ? message("variant.kernel", { kernel: passName }) : message("variant.pass", { pass: passName }))
     : material ? message("variant.material", { keywords, material }) : message("variant.keywords", { keywords });
   const related = [
     ...relatedInformation(context, found),
     ...changes.flatMap(({ keyword, pragma }) => (pragma ? at(pragma.fileId, pragma.line, message("variant.declared", { keyword })) : [])),
-    ...(line === null ? [] : at(shader, line, message("variant.host", { pass: passName }))),
+    ...(line === null ? [] : at(shader, line, kernel ? message("variant.kernelHost", { kernel: passName }) : message("variant.host", { pass: passName }))),
   ];
   return {
     range: lspSpan(found), severity, code: found.code, source: VARIANT_SOURCE,

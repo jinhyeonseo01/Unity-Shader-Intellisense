@@ -138,6 +138,6 @@ export function checkUnit(unit: Unit, { declarations, entries }: Scope): Finding
     declaration(decl);
   }
   scopeRules(unit, { parsed, whole: entries !== null }, report);
-  if (entries?.length) programRules(unit, entries, report);
+  if (entries?.length) programRules(unit, entries, declared.constant, report);
   return findings;
 }

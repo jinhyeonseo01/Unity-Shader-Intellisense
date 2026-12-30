@@ -13,6 +13,7 @@ import type {
 import { isRecord } from "./files";
 import { isUnityFileId, unityGuid } from "./unity-yaml";
 import { pathKey } from "./path-key";
+import { isProgram } from "./shader-hosts";
 
 /** What is known of a chosen material. */
 export type FoundMaterial = Pick<MaterialContext, "status" | "path" | "keywords">;
@@ -75,7 +76,7 @@ function environmentOf(value: unknown): EnvironmentChange {
 }
 
 function hostOf(value: unknown): HostPass | null {
-  if (!isRecord(value) || !isShaderId(value.shader)) return null;
+  if (!isRecord(value) || !isFileId(value.shader) || !isProgram(value.shader)) return null;
   const { shader, subShader, pass, name, assumed } = value;
   return Number.isInteger(subShader) && Number.isInteger(pass) && (name === null || typeof name === "string")
     ? { shader, subShader: subShader as number, pass: pass as number, name, ...(assumed === true ? { assumed } : {}) } : null;

@@ -38,8 +38,11 @@ export type EnumDecl = Span & { kind: "EnumDecl"; name: string | null; nameToken
 // `using namespace N;`, and `using N::f;` with `whole` false.
 export type UsingDecl = Span & { kind: "UsingDecl"; name: string; whole: boolean };
 export type Param = Span & { modifiers: string[]; type: TypeRef; name: string | null; nameToken: number | null; semantic: string | null; init: Expr | null; arrayDims: Array<Expr | null> };
+/** `[numthreads(8, 8, 1)]`. */
+export type Attribute = { name: string; nameToken: number; args: Expr[] };
 export type FunctionDecl = Span & {
   kind: "FunctionDecl";
+  attributes: Attribute[];
   modifiers: string[];
   returnType: TypeRef;
   owner: string | null; // `S` of a method defined outside its struct: `float S::f() { ... }`

@@ -11,8 +11,8 @@ import { writtenArguments, type Call } from "./call-rules";
 import type { Unit } from "./finding";
 import { childrenOf, eachExpression, eachStatement, expressionsOf, functionsOf } from "./walk";
 
-/** A function that Unity compiles for a stage. `unlike`: the files with code that this stage may not read as it is here. */
-export type Entry = { stage: string; symbol: BoundSymbol; unlike: ReadonlySet<string> };
+/** A function that Unity compiles for a stage. `unlike`: the files with code that this stage may not read as it is here. `derivatives`: the stage has them, as only the fragment stage does in most programs. */
+export type Entry = { stage: string; symbol: BoundSymbol; unlike: ReadonlySet<string>; derivatives?: true };
 
 /** A function as calls from an entry reach it. Calls whose arguments vary alike share one. */
 export type Frame = {
@@ -82,6 +82,11 @@ export class LiveCode {
     if (!symbol) return false;
     if (frame.varying.has(symbol.id)) return expr.first <= (this.writtenIn(frame.fn).get(symbol.id) ?? Infinity);
     return symbol.kind === "variable" && symbol.container === null && !symbol.modifiers?.some((word) => word === "static" || word === "groupshared");
+  }
+
+  /** Whether the function writes the variable after its initializer. */
+  isWritten(symbol: BoundSymbol, fn: FunctionDecl): boolean {
+    return this.writtenIn(fn).has(symbol.id);
   }
 
   writtenBy(call: Call): Expr[] {

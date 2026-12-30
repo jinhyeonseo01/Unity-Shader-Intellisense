@@ -185,7 +185,7 @@ export function fileViewFromUnits(units: readonly UnitServices[], fileId: string
   for (const services of units) {
     const file = services.unit.result.files.get(fileId);
     if (!file) continue;
-    const pass = isShaderFile(fileId) ? services.unit.pass : null;
+    const pass = isShaderFile(fileId) ? services.unit.program?.pass ?? null : null;
     if (pass) owners ??= shaderLineOwners(parseShaderLab(file), view);
     const owned = unitLineFilter(pass, owners);
     visitUnitFileOccurrences(services, file, owned,

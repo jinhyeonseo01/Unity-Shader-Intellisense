@@ -348,6 +348,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.analyzer.summary.noFile": "ファイルを開くと、何で解析されるかが表示されます。",
   "layout.highlightSettings.analyzer.summary.shaderlab": ".shader ファイルは自身のパスで解析されます。",
   "layout.highlightSettings.analyzer.summary.ownPasses": "パス間で共有するコード (HLSLINCLUDE) は {program} がコンパイルするとおりに表示します。",
+  "layout.highlightSettings.analyzer.summary.kernel": "このコンピュートシェーダーは、Unity がカーネル {program} 用にコンパイルするとおりに読み取ります。",
   "layout.highlightSettings.analyzer.summary.unsupported": "シェーダーのパスで解析するのは .hlsl、.hlsli、.cginc ファイルだけです。",
   "layout.highlightSettings.analyzer.summary.unavailable": "このファイルはシェーダーのパスで解析できません。",
   "layout.highlightSettings.analyzer.summary.standalone": "このファイルはシェーダーのパスの中で解析されないため、ホストがありません。",

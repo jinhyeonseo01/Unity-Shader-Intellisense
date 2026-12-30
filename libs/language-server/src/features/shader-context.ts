@@ -5,7 +5,7 @@
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { keywordReasons } from "@clerin/shader-engine/profile/environment-reasons";
 import { passKey, unityPassKindOf } from "@clerin/shader-engine/unit/unity-pass-unit";
-import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
+import { isWholeFileProgram } from "@clerin/shader-engine/unit/file-unit";
 import { unifiedRayTracingBackend } from "@clerin/shader-engine/unit/unified-ray-tracing";
 import type { DocumentContext } from "../project/project-analyses";
 import { URP_PACKAGE } from "../project/rendering-settings";
@@ -31,12 +31,10 @@ export async function shaderContext(context: DocumentContext, line: number, curr
     pass = at?.label ?? null;
     const lines = at && (await service.programPasses(fileId)).find((candidate) => passKey(candidate) === passKey(at))?.lines;
     passLines = lines ? [lines[0] - 1, lines[1] - 1] : null;
-  } else if (/\.(?:raytrace|urtshader)$/i.test(fileId)) {
-    shader = fileId;
-    pass = programLabel(fileId, profile.keywords);
-  } else if (profile.host && isWholeFileProgram(profile.host.shader)) {
-    shader = profile.host.shader;
-    pass = programLabel(shader, profile.keywords);
+  } else if (isWholeFileProgram(fileId) || (profile.host && isWholeFileProgram(profile.host.shader))) {
+    shader = isWholeFileProgram(fileId) ? fileId : profile.host!.shader;
+    const kernel = await service.passAt(shader, 1, { ...profile, host: profile.host?.shader === shader ? profile.host : null });
+    pass = kernel?.label ?? programLabel(shader, profile.keywords);
   } else if (profile.host) {
     // The host shader's own pass list supplies the display label.
     const { shader: hostShader, pass: hostPass } = profile.host;

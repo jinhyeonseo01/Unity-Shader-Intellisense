@@ -19,7 +19,6 @@ import { methodNames } from "../types/builtin-signatures";
 import { intrinsicNames } from "../types/builtins";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
 import { BUILT_IN_FUNCTIONS, dialectNames } from "./dialect-names";
-import { isWholeFileProgram } from "../unit/package-units";
 import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
 import { similarNames } from "./similar-names";
@@ -71,9 +70,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   const bound = services.unit.bound;
   // A header that was not found can declare, define or change anything.
   const complete = services.unit.result.includes.every(({ targetFileId }) => targetFileId !== null);
-  // A compute shader is read without the macros of its kernels (`#pragma kernel A USE_A`) and of their stage.
-  const perKernel = services.unit.result.pragmas.some(({ text }) => /^kernel\s+\w+\s+\w/.test(text));
-  const program = complete && Boolean(services.unit.pass);
+  const program = complete && services.unit.program !== null;
   // Tokens a more specific diagnostic already explains.
   const explained = new Set<number>();
   let misspelled = 0;
@@ -100,7 +97,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
 
   for (const e of services.unit.ast.errors) parseDiagnostic(e);
   for (const issue of bound.issues) issueDiagnostic(issue);
-  if (!perKernel) for (const finding of checkUnit({ ast: services.unit.ast, tokens, bound }, {
+  for (const finding of checkUnit({ ast: services.unit.ast, tokens, bound }, {
     declarations: services.unit.ast.decls.filter(isShown), entries: program ? entriesOf(services) : null,
   })) findingDiagnostic(finding);
   for (const i of bound.unresolved) unresolvedDiagnostic(i);
@@ -273,8 +270,10 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   // `#pragma vertex Vert` where nothing declares Vert. A header on its own does
   // not say which program its pragmas are for.
   function entryDiagnostic({ fileId: at, line, text, honored, otherPlatform }: PragmaRecord) {
-    if (!file || at !== fileId || !honored || otherPlatform || !(services.unit.pass || isWholeFileProgram(fileId))) return;
+    if (!file || at !== fileId || !honored || otherPlatform || !services.unit.program) return;
     const [stage, name] = text.trim().split(/\s+/, 2);
+    // Another kernel can have macros that this one is read without.
+    if (stage === "kernel" && !services.unit.program.kernels.includes(name)) return;
     if (!ENTRY_PRAGMAS.has(stage) || !/^[A-Za-z_]\w*$/.test(name ?? "") || bound.globals.get(name)?.some(({ kind }) => kind === "function")) return;
     // A skipped branch or a macro's body can have it.
     if (!complete || mentions(name)) return;
@@ -289,7 +288,8 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
 
   /** Whether the unit's files write the name anywhere but in the pragmas that name an entry function. */
   function mentions(name: string): boolean {
-    const { pass, result } = services.unit;
+    const { program: unit, result } = services.unit;
+    const pass = unit?.pass ?? null;
     return [...result.files.values()].some((source) => {
       if (!source.text.includes(name)) return false;
       const owned = unitLineFilter(pass, pass && isShaderFile(source.fileId) ? shaderLineOwners(parseShaderLab(source), pass) : null);

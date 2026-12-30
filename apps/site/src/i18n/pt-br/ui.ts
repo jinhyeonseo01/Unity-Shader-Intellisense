@@ -156,6 +156,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.analyzer.summary.noFile": "Abra um arquivo para ver com o que ele é analisado.",
   "layout.highlightSettings.analyzer.summary.shaderlab": "Um arquivo .shader é analisado nos próprios passes.",
   "layout.highlightSettings.analyzer.summary.ownPasses": "O código que os passes compartilham (HLSLINCLUDE) aparece como {program} o compila.",
+  "layout.highlightSettings.analyzer.summary.kernel": "Este compute shader é lido como a Unity o compila para o kernel {program}.",
   "layout.highlightSettings.analyzer.summary.unsupported": "Só arquivos .hlsl, .hlsli e .cginc são analisados no passe de um shader.",
   "layout.highlightSettings.analyzer.summary.unavailable": "Este arquivo não pode ser analisado no passe de um shader.",
   "layout.highlightSettings.analyzer.summary.standalone": "Este arquivo não é analisado dentro de um passe de shader, então não tem host.",

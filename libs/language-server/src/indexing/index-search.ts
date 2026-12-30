@@ -5,7 +5,7 @@ import { renameLocationKey } from "@clerin/shader-engine/language-service/rename
 import { graphFunctionProblems, graphsUsing, type GraphFunctionProblem } from "./graph-links";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
-import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
+import { isWholeFileProgram } from "@clerin/shader-engine/unit/file-unit";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
@@ -69,15 +69,14 @@ export type IndexQueryResult =
 function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolean): IndexQueryResult {
   const units = index.includedBy.get(fileId);
   const hosts: HostPass[] = [];
-  const programs: string[] = [];
+  // The first kernel of each.
+  const programs = new Map<string, IndexedHost>();
   if (units?.size) {
     for (const unit of index.units) {
       if (!current()) break;
       if (!units.has(unitKey(unit.fileId, unit.pass)) || !unit.files.has(fileId)) continue;
-      if (!unit.pass) {
-        if (isWholeFileProgram(unit.fileId)) programs.push(unit.fileId);
-        continue;
-      }
+      if (isWholeFileProgram(unit.fileId) && !programs.has(unit.fileId)) programs.set(unit.fileId, { shader: unit.fileId, pass: unit.pass });
+      if (!unit.pass || !isShaderFile(unit.fileId)) continue;
       hosts.push({ shaderFileId: unit.fileId, subShaderIndex: unit.pass.subShader, passIndex: unit.pass.pass,
         passName: unit.passName, fileCount: unit.files.size - 1 });
     }
@@ -85,7 +84,7 @@ function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolea
   // The passes first: only a .shader has a material and keywords to preview.
   const candidates: IndexedHost[] = [
     ...rankHosts(hosts).map((host) => ({ shader: host.shaderFileId, pass: { subShader: host.subShaderIndex, pass: host.passIndex } })),
-    ...programs.sort().map((shader) => ({ shader, pass: null })),
+    ...[...programs.values()].sort((a, b) => (a.shader < b.shader ? -1 : 1)),
   ];
   const found = new Set(candidates.map(({ shader }) => shader));
   const readers = reaching(index, fileId);

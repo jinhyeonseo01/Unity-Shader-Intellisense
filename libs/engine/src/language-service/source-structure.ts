@@ -12,6 +12,9 @@ import type { SourceFile } from "../text/source-file";
 /** The pragmas that name a function Unity compiles for a stage. */
 export const ENTRY_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry", "kernel"]);
 
+// Asking for these gives a compute shader model 6.6, which has derivatives (tests/programs.unity.json).
+const SHADER_MODEL_6_6 = /^require\b.*\bint64\w*atomics\b/i;
+
 /** The tokens the file writes as HLSL, in every branch. */
 export function sourceTokens(file: SourceFile): readonly Token[] {
   return isShaderFile(file.fileId) ? parseShaderLab(file).programBlocks.flatMap(({ start, end }) => fileTokens(file, start, end))
@@ -45,15 +48,32 @@ export function directLocation(services: UnitServices, index: number): Location 
   return token && !token.expansion ? { fileId: token.fileId, start: token.start, end: token.end } : null;
 }
 
-/** The functions that the unit's pragmas compile for a stage. */
-export function entriesOf({ unit: { bound, result } }: UnitServices): Entry[] {
+/** The functions that Unity compiles for a stage of the unit. */
+export function entriesOf({ unit: { ast, bound, program, result } }: UnitServices): Entry[] {
   // A pass is read as its fragment stage.
   const none = new Set<string>();
+  if (program?.stage === "raytracing" && !isShaderFile(program.fileId)) {
+    return functionsOf(ast.decls).flatMap((fn) => {
+      const stage = fn.body && shaderStage(fn);
+      const symbol = stage && bound.globals.get(fn.name)?.find(({ declToken }) => declToken === fn.nameToken);
+      return symbol ? [{ stage, symbol, unlike: none }] : [];
+    });
+  }
+  if (program?.stage === "compute") {
+    const derivatives = result.pragmas.some(({ honored, text }) => honored && SHADER_MODEL_6_6.test(text)) && { derivatives: true as const };
+    return program.kernels.flatMap((name) => (bound.globals.get(name) ?? []).map((symbol) => ({ stage: "kernel", symbol, unlike: none, ...derivatives })));
+  }
   const testing = new Set(result.macroUses.filter(({ inDirective, name }) => inDirective && name.startsWith("SHADER_STAGE_")).map(({ location }) => location.fileId));
   return result.pragmas.flatMap(({ honored, text }) => {
     const [stage, name] = text.split(/\s+/, 2);
     return honored && ENTRY_PRAGMAS.has(stage) ? (bound.globals.get(name) ?? []).map((symbol) => ({ stage, symbol, unlike: stage === "fragment" ? none : testing })) : [];
   });
+}
+
+/** What `[shader("miss")]` before the function says. */
+function shaderStage({ attributes }: FunctionDecl): string | null {
+  const [stage] = attributes.find(({ name }) => name.toLowerCase() === "shader")?.args ?? [];
+  return stage?.kind === "Literal" && stage.literalKind === "string" ? stage.text.slice(1, -1).toLowerCase() : null;
 }
 
 /** The functions that code from the entry points on calls, and the ids of the variables it reads. */

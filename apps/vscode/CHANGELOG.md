@@ -18,6 +18,8 @@
 - Syntax errors in a pass whose headers are all found are errors, no longer warnings, and more is found: a word of HLSL as a name, `1f`, a missing `;` after a struct, a comma at the end of the arguments.
 - Errors for declarations that both of Unity's compilers refuse: a name declared twice, or used before its declaration or after its block has ended, the size of an array that is not a constant, a field with a default value, `StructuredBuffer` without its type.
 - Errors for code that a pass runs and Unity does not compile: an index out of range, `break` and `continue` where there is nothing to leave, the same `case` twice, recursion, a function without a body, `clip`, `ddx` or `Sample` in the vertex function, a missing semantic. Code that no entry function runs is left alone, as the compilers leave it.
+- A compute shader is read as Unity compiles it for a kernel: with the macros of that stage and those after the kernel's name in `#pragma kernel`. The first kernel is shown, and the shader panel picks another. The check on saving reads the other kernels, and go to references finds their code.
+- Compute and ray tracing shaders get the errors that passes do, and more for how a kernel or a ray tracing function is declared: `[numthreads]`, its parameters and semantics, a result it returns.
 - A function in a namespace is found by its full name, or by its last name inside that namespace.
 - A function, a type or a constant buffer used as a value is an error, and so is a misspelled method of a texture or a buffer, with a quick fix.
 

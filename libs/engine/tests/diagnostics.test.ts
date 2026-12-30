@@ -244,7 +244,7 @@ test("a namespace, and a declaration in a condition", async () => {
   assert.deepEqual(await saidOfPass(`float h(float x) {\nif (float a = x) return 1;\nreturn a; }\n${FRAG}`), [["HLSL_OUT_OF_SCOPE", "'a' is declared in a block that has ended.", 3, 2]]);
 });
 
-test("a compute shader whose kernels have macros is not read as Unity compiles it", async () => {
+test("a compute shader is read with the macros of its kernel", async () => {
   const errors = async (pragma: string) => {
     passes.setDocument("Assets/C.compute", `${pragma}\n#ifdef RW\nRWTexture2D<float> t;\n#else\nTexture2D<float> t;\n#endif\n[numthreads(8, 8, 1)] void A(uint2 id : SV_DispatchThreadID) { t[id] = 1; }`, ++version);
     return ((await passes.fileView("Assets/C.compute", { keywords: [], host: null }))!.diagnostics ?? []).map(({ code }) => code);
@@ -256,7 +256,7 @@ test("a compute shader whose kernels have macros is not read as Unity compiles i
 test("what the vertex function runs of the fragment stage", async () => {
   const sample = "Texture2D t; SamplerState s;\nfloat4 f(float2 uv) {\nreturn t.Sample(s, uv); }";
   assert.deepEqual(await saidOfPass(`${sample}\n${FRAG}`, "return p + f(p.xy);"),
-    [["HLSL_STAGE", "'Sample' chooses a mip level from neighboring fragments, and the vertex function 'vert' runs it. 'SampleLevel' takes the level.", 3, 5]]);
+    [["HLSL_STAGE", "'Sample' chooses a mip level from neighboring fragments, and the entry function 'vert' runs it. 'SampleLevel' takes the level.", 3, 5]]);
   assert.deepEqual(await saidOfPass(`${sample}\n${FRAG}`, "f(p.xy); return p;"), []);
   // The pass is read as its fragment stage.
   assert.deepEqual(await saidOfPass(`${sample}\n#ifdef SHADER_STAGE_VERTEX\n#endif\n${FRAG}`, "return p + f(p.xy);"), []);

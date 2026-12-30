@@ -714,6 +714,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   };
 
   const bindFunction = (fn: FunctionDecl) => {
+    for (const { args } of fn.attributes) args.forEach((arg) => bindExpr(arg));
     // `float S::f() { ... }` defines a method that the struct declares.
     const struct = fn.owner ? ownerStruct(fn.owner, fn.nameToken - 2) ?? missingStruct(fn.owner) : null;
     const symbol = declareFunction(fn, struct?.symbolId ?? null);

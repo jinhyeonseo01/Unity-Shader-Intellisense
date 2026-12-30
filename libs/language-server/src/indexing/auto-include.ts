@@ -81,7 +81,7 @@ function findPlans(index: ProjectIndex, origins: ReadonlySet<string>, materialHe
   const entries = new Map<string, { users: Users; earlier: Map<string, Users> }>();
   for (const unit of index.units) {
     // Any package's passes: URP's show that the names of Core come with URP's own Core.hlsl.
-    if (!unit.pass || !unit.fileId.startsWith("Packages/") || ![...origins].some((id) => unit.files.has(id))) continue;
+    if (!isShaderFile(unit.fileId) || !unit.fileId.startsWith("Packages/") || ![...origins].some((id) => unit.files.has(id))) continue;
     // Follow actual edges in this pass, including imports made by its implementation headers.
     const routes = new Set([...origins].filter((id) => unit.files.has(id)));
     for (let i = unit.includes.length - 1; i >= 0; i--) {

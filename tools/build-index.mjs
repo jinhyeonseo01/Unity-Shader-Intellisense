@@ -48,10 +48,10 @@ import { isTaskWorker, runTasksInWorkers, serveTasks } from "./_lib/parallel-tas
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
-const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
 const { shaderStructureOutline } = await core("shaderlab/shaderlab-outline.ts");
-const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass, standaloneInput } = await core("unit/unity-pass-unit.ts");
+const { DEFAULT_UNITY_PLATFORM, preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
+const { preprocessFile } = await core("unit/file-unit.ts");
 const { buildHostIndex, defaultHost } = await core("unit/host-bridge.ts");
 const { ANALYSIS_HOST_FILE_IDS } = await core("unit/builtin-hosts.ts");
 const { UnitServices } = await core("services/services.ts");
@@ -99,11 +99,11 @@ const declarations = macroDeclarationTable(macroDeclarations);
 // ---- child process: analyze one unit per task (pass 2 below) ----
 
 /**
- * One analysis: its first parse error's place (or null), for a pass its first
+ * One analysis: its first parse error's place (or null), for a program its first
  * HLSL error diagnostic's (or null), and the rows of each file it covers.
  */
-function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
-  const services = UnitServices.analyze(result, declarations, pass);
+function extractAnalysis(result, label, fileIdsOfUnit, isDefault, program = null) {
+  const services = UnitServices.analyze(result, declarations, program);
   const errors = services.unit.ast.errors;
   let parseError = null;
   if (errors.length > 0) {
@@ -112,7 +112,7 @@ function extractAnalysis(result, label, fileIdsOfUnit, isDefault, pass = null) {
     parseError = `${formatMessage(errors[0].message)} at ${t?.fileId ?? "?"}:${p?.line ?? "?"}`;
   }
   let diagnosticError = null;
-  for (const fileId of pass ? result.files.keys() : []) {
+  for (const fileId of program ? result.files.keys() : []) {
     const out = [];
     addUnitDiagnostics(services, fileId, out, new Set());
     const error = out.find((d) => d.severity === "error" && d.code.startsWith("HLSL_"));
@@ -136,21 +136,21 @@ function analyzeUnitTask(task, { profileKeywords }) {
     const structure = parseShaderLab(file);
     analyzeWith = (keywords) => preprocessUnityPass({ file, structure, subShaderIndex: task.subShaderIndex, passIndex: task.passIndex, platform: DEFAULT_UNITY_PLATFORM, stage: "fragment", keywords, resolveInclude, loadFile: load });
     label = task.key;
-    const pass = { subShader: task.subShaderIndex, pass: task.passIndex };
+    const program = { fileId: task.shaderFileId, pass: { subShader: task.subShaderIndex, pass: task.passIndex }, stage: "fragment", kernels: [] };
     const unit = analyzeWith([]);
     toggles = [...unit.facts.declaredKeywords].filter((k) => !unit.facts.dynamicKeywords.has(k) && toggleable.has(k)).sort();
-    const analyses = [extractAnalysis(unit.result, `${label} []`, task.files, true, pass)];
-    for (const keyword of toggles) analyses.push(extractAnalysis(analyzeWith([keyword]).result, `${label} [${keyword}]`, task.files, false, pass));
+    const analyses = [extractAnalysis(unit.result, `${label} []`, task.files, true, program)];
+    for (const keyword of toggles) analyses.push(extractAnalysis(analyzeWith([keyword]).result, `${label} [${keyword}]`, task.files, false, program));
     return { toggles, analyses };
   }
-  analyzeWith = (keywords) => preprocess(standaloneInput({ file: load(task.fileId), keywords, resolveInclude, loadFile: load }));
+  analyzeWith = (keywords) => preprocessFile({ file: load(task.fileId), keywords, resolveInclude, loadFile: load });
   label = task.fileId;
-  const result = analyzeWith([]);
+  const { result, program } = analyzeWith([]);
   toggles = [...new Set(parseKeywordGroups(result.pragmas)
     .filter((g) => !g.directive.startsWith("dynamic_branch"))
     .flatMap((g) => g.options.filter((o) => o !== "_" && toggleable.has(o))))].sort();
-  const analyses = [extractAnalysis(result, `${label} []`, task.files, true)];
-  for (const keyword of toggles) analyses.push(extractAnalysis(analyzeWith([keyword]), `${label} [${keyword}]`, task.files, false));
+  const analyses = [extractAnalysis(result, `${label} []`, task.files, true, program)];
+  for (const keyword of toggles) analyses.push(extractAnalysis(analyzeWith([keyword]).result, `${label} [${keyword}]`, task.files, false, program));
   return { toggles, analyses };
 }
 

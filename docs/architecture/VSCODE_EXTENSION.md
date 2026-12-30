@@ -291,6 +291,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
 - 다른 확장자의 include 파일, 작업 폴더 밖의 파일(에디터 폴더, 프로젝트 밖 local 패키지)은 디스크 변경을 보지 못한다.
 - 서버는 셰이더 소스 확장자(`project-files.ts` `SOURCE_EXTENSIONS`)를 분석한다. `.fx`에는 편집기의 HLSL 문법을 적용한다.
   - `.urtshader`는 Core 임포터의 컴퓨트 또는 하드웨어 템플릿을 따른다. 프로젝트 설정 `unityShader.unifiedRayTracingBackend`의 기본값은 `compute`이며 `hardware`를 선택하면 DXR 단위를 분석한다. 백엔드 define, 원본, `#include_with_pragmas`로 읽는 해당 raygen 헤더 순서다. 원본 위치를 보존하며, 백엔드를 분석 키에 넣어 결과와 의존성을 구분한다. 상태 표시줄에는 선택한 Unity 에셋 종류인 `ComputeShader` 또는 `RayTracingShader`를 표시한다.
+  - `.compute`는 커널 하나로 읽는다(ANALYSIS_AND_INDEX.md §2). 첫 커널이거나, 셰이더 패널에서 고른 커널이다. 고른 커널은 헤더의 호스트와 같은 자리(`ProjectPreview.hosts`)에 이름과 함께 두므로 순서가 바뀌어도 찾는다. 다른 커널의 문제는 저장할 때의 검사가 어느 커널인지와 함께 알린다.
   - `.shader`에서 `#pragma raytracing`이 있는 Pass는 레이 트레이싱 단계로 분석한다. `SHADER_STAGE_RAY_TRACING`과 `UNITY_COMPILER_DXC`를 켜고 나머지 단계 define은 켜지 않는다(6000.7.1f1에서 잰 값).
   - `.raytrace`는 독립된 DXR 단위다. 공통 레이 트레이싱 단계 및 `.raytrace` 임포트에 해당하는 두 define을 켜고, pragma와 include를 일반 Unity 프로그램 경로에서 해석한다. 엔진은 DXR 함수와 광선 레코드, 인라인 레이 쿼리의 반환 타입과 시그니처를 제공한다.
 - 분석은 질문이 올 때, 그리고 진단과 비활성 코드를 보낼 때 한다. 바뀐 파일이 닿는 열린 문서만 다시 분석해 보낸다(§4.4).
@@ -389,7 +390,7 @@ C#의 키워드·속성 문자열은 요청할 때 읽는다. 색인에는 따�
   - 이어받을 곳을 구하는 동안 온 질문은 그 답을 기다린다(`ProjectAnalyses.enter`).
   - 작업 스레드는 승인된 색인의 `includedBy`에서 현재 렌더링 프로필로 헤더를 실제로 읽은 Pass 목록을 가져온다. 서버의 현장 언어 서비스가 후보의 Pass 위치와 실제 include를 확인한다.
   - 순위는 웹 색인과 같은 엔진 함수(`rankHosts`, ANALYSIS_AND_INDEX.md §2)를 쓴다. 내장 헤더의 분석 호스트, Lit의 ForwardLit, 이름에 Forward가 든 Pass, 단위 파일이 적은 Pass, 셰이더 경로와 Pass 번호 순이다.
-  - 헤더를 읽는 `.shader` Pass가 없으면 그 헤더를 읽는 `.compute`·`.raytrace`·`.urtshader`를 파일 전체 단위의 호스트로 쓴다(엔진 `isWholeFileProgram`). 이런 호스트에는 머티리얼, 미리볼 키워드와 고를 Pass가 없다.
+  - 헤더를 읽는 `.shader` Pass가 없으면 그 헤더를 읽는 `.compute`·`.raytrace`·`.urtshader`를 파일 전체 단위의 호스트로 쓴다(엔진 `isWholeFileProgram`). 이런 호스트에는 머티리얼과 미리볼 키워드가 없다. `.compute`면 커널을 고를 수 있다.
   - 이런 파일도 없으면 Shader Graph의 Pass에서 분석한다. Unity에서 코드를 받은 그래프만이다(§3.7). 헤더를 Custom Function으로 쓰는 그래프가 먼저고, 다음은 창에서 코드를 받은 적이 있는 그래프를 최근 것부터 네 개까지 본다. 그래프의 코드가 그 밖에 무엇을 include하는지는 색인에 없기 때문이다. 문서를 닫아도 후보로 남는다.
   - Pass 안에서 분석하면 셰이더가 include 앞에 둔 `#define`과 그 Pass의 주입 define이 헤더에도 보인다.
   - 색인이 준비되기 전에는 열린 셰이더(없으면 열린 파일 전체 단위 프로그램)에서 같은 현재 프로필과 순위를 사용한다. 유효한 호스트가 없으면 헤더를 단독 분석한다.

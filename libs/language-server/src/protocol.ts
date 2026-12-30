@@ -451,7 +451,7 @@ export type ProjectPreview = {
   root: string;
   environment?: EnvironmentChange;
   shaders: Record<string, ShaderPreview>;
-  /** The host pass chosen for a header; for a .shader, the pass its shared code shows as. */
+  /** The host pass chosen for a header; for a .shader, the pass its shared code shows as; for a compute shader, the kernel it is read as. */
   hosts: Record<string, HostPass>;
   /** The values given to names that a file's conditions test. They count only while that file is shown. */
   defines: Record<string, Record<string, string>>;
@@ -568,7 +568,7 @@ export const HOST_CHOICES_REQUEST = "unityShader/hostChoices";
 export type HostChoicesParams = { uri: string };
 export type HostChoices = {
   revision: number;
-  /** In a .shader: its own passes. `label`: the pass as the pass list shows it; `line`: the first include that leads to the header, in the shader (0-based). */
+  /** In a .shader: its own passes; in a compute shader: its kernels. `label`: the pass as the pass list shows it; `line`: the first include that leads to the header, in the shader (0-based). */
   choices: (HostPass & { label: string; line: number | null })[];
   /** The pass in use, as an index of `choices`; null when the header is analyzed alone. */
   active: number | null;

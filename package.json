@@ -42,6 +42,7 @@
     "oracle:variant-counts": "node tools/oracle/variant-counts-oracle.mjs",
     "oracle:shader-properties": "node tools/oracle/shader-properties-oracle.mjs",
     "oracle:hlsl-rules": "node --import ./tools/_lib/ts-register.mjs tools/oracle/hlsl-rules-oracle.mjs",
+    "oracle:programs": "node --import ./tools/_lib/ts-register.mjs tools/oracle/programs-oracle.mjs",
     "check:core-preprocess": "node --import ./tools/_lib/ts-register.mjs tools/checks/check-core-preprocess-all.mjs",
     "review:sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-review-sample.mjs",
     "review:server-sample": "node --import ./tools/_lib/ts-register.mjs tools/checks/build-server-review-sample.mjs",

@@ -56,7 +56,8 @@ function nameRow(services: UnitServices, symbol: BoundSymbol, fileId: string): I
 
 /** Collect the declarations used by project search, grouped by their owning source. */
 export function collectUnitDeclarations(services: UnitServices): Map<string, UnitDeclaration[]> {
-  const { bound, macros, pass, result } = services.unit;
+  const { bound, macros, program, result } = services.unit;
+  const pass = program?.pass ?? null;
   const files = new Map<string, UnitDeclaration[]>();
   for (const id of result.files.keys()) if (!id.startsWith("<unity>/")) files.set(id, []);
   for (const symbol of bound.symbols.values()) {
@@ -101,7 +102,8 @@ export function collectUnitFileIndex(
   services: UnitServices, file: SourceFile, sourceOf: (fileId: string) => SourceFile | null, includeInactive: boolean,
 ): UnitFileIndex {
   const { fileId } = file;
-  const { bound, macros, pass } = services.unit;
+  const { bound, macros, program } = services.unit;
+  const pass = program?.pass ?? null;
   const owners = pass && isShaderFile(fileId) ? shaderLineOwners(parseShaderLab(file), null) : null;
   const owned = unitLineFilter(pass, owners);
   const symbols: Declaration[] = [];

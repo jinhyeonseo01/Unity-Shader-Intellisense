@@ -39,6 +39,7 @@ Un en-tête `.hlsl` ne connaît pas ses mots-clés tout seul : c’est la passe 
 - **Shader** : le shader qui utilise cet en-tête. Au départ, c’est celui dans lequel l’index analyse l’en-tête. `LitForwardPass.hlsl`, par exemple, reçoit `Lit.shader`.
 - **Passe** : les passes de ce shader qui incluent ce fichier, par nom et tag LightMode. **Auto** est la passe utilisée par l’index : d’abord une passe Forward, sinon celle qui a le moins de fichiers (`Auto : ForwardLit (UniversalForward)`). Choisissez une autre passe pour y analyser le fichier.
 - Un fichier `.shader` a ses propres passes : son shader est le fichier lui-même. Il est analysé dans chaque passe, et le programme propre à une passe s’affiche comme cette passe le compile. Le code que plusieurs passes partagent, comme `HLSLINCLUDE`, peut se compiler différemment dans chacune ; **Passe** choisit comment il s’affiche : l’estompage, les couleurs des symboles, le survol et l’accès à la définition suivent cette passe. **Auto** est la passe Forward (sinon la première passe).
+- Un fichier `.compute` a des kernels au lieu de passes. Unity le compile pour chacun, avec les macros qui suivent son nom dans `#pragma kernel` ; **Passe** liste donc les kernels et choisit celui selon lequel le fichier s’affiche. **Auto** est le premier kernel.
 - Un en-tête qu’aucune passe de shader n’inclut, ainsi qu’un fichier d’espace de travail, est analysé seul.
 
 ## Environnement de rendu

@@ -39,6 +39,7 @@ An `.hlsl` header does not know its keywords on its own: the shader pass that in
 - **Shader**: the shader that uses this header. It starts as the one the index analyzes the header in. `LitForwardPass.hlsl`, for example, gets `Lit.shader`.
 - **Pass**: the passes of that shader that include this file, by name and LightMode tag. **Auto** is the pass the index uses: a Forward pass first, else the one with the fewest files (`Auto: ForwardLit (UniversalForward)`). Pick another pass to analyze the file in it instead.
 - A `.shader` file has its own passes, so its shader is the file itself. It is analyzed in every pass, and each pass's own program shows as that pass compiles it. Code several passes share, such as `HLSLINCLUDE`, can compile differently in each, so **Pass** picks the one it shows as: dimming, symbol colors, hover and go to definition all follow it. **Auto** is the Forward pass (else the first pass).
+- A `.compute` file has kernels in place of passes. Unity compiles the file for each one, with the macros after its name in `#pragma kernel`, so **Pass** lists the kernels and picks the one the file shows as. **Auto** is the first kernel.
 - A header no shader pass includes, and a workspace file, is analyzed on its own.
 
 ## Rendering environment

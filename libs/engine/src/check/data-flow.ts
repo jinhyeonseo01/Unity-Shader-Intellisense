@@ -1,4 +1,5 @@
-// Whether a value certainly ends up in what an entry function gives back. The
+// Whether a value certainly ends up in what an entry function gives back or
+// writes to a resource. The
 // compilers drop a value that does not, with the instruction that made it. Any
 // doubt answers no: a variable written again, an element of an array, a factor
 // that may be zero.
@@ -54,6 +55,7 @@ export class DataFlow {
       case "Assign": {
         // The old value of `a += b` is in the new one.
         if (expr === holder.target && holder.op === "=") return false;
+        if (this.isStored(holder.target)) return true;
         const place = this.placeOf(holder.target);
         return place !== null && this.survives(place, holder.last, frame, through);
       }
@@ -72,6 +74,7 @@ export class DataFlow {
         return holder.items.at(-1) === expr && onward();
       case "Call": {
         const at = holder.args.indexOf(expr);
+        if (at >= 0 && this.stores(holder)) return true;
         const callee = frame.calls.get(holder);
         if (callee && at >= 0) {
           const symbol = this.code.declared(callee.fn.params[at]);
@@ -107,11 +110,25 @@ export class DataFlow {
   private decides(stmt: Stmt, frame: Frame, through: Through | null): boolean {
     let found = false;
     eachStatement(stmt, (inner) => {
-      if (inner.kind !== "ExprStmt" || inner.expr.kind !== "Assign" || found || !frame.live.has(inner.expr)) return;
+      if (inner.kind !== "ExprStmt" || found || !frame.live.has(inner.expr)) return;
+      if (inner.expr.kind === "Call") found = this.stores(inner.expr);
+      if (inner.expr.kind !== "Assign") return;
       const place = this.placeOf(inner.expr.target);
-      found = place !== null && this.survives(place, inner.last, frame, through);
+      found = this.isStored(inner.expr.target) || place !== null && this.survives(place, inner.last, frame, through);
     });
     return found;
+  }
+
+  /** Whether a write to the target is one to an element of a resource. */
+  private isStored(target: Expr): boolean {
+    if (target.kind !== "Member" && target.kind !== "Index") return false;
+    return (target.kind === "Index" && target.object.valueType?.k === "object") || this.isStored(target.object);
+  }
+
+  /** `b.Store(0, x)`, `p.Append(x)`, `InterlockedAdd(r[0], x)`. */
+  private stores({ callee, args }: Call): boolean {
+    if (callee.kind === "Member") return callee.object.valueType?.k === "object" && /^(?:Store\d?|Append)$/.test(callee.name);
+    return callee.kind === "Ident" && callee.symbolId === undefined && /^Interlocked[A-Z]/.test(callee.name) && args.length > 1 && this.isStored(args[0]);
   }
 
   /** `around`: of an element of an array, the array. Without it, an element is no place: which one is not known. */
@@ -164,4 +181,4 @@ function overlap(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /** Whether the expression is written as a number other than zero. */
-const isNumber = (expr: Expr): boolean => expr.kind === "Literal" && expr.literalKind === "number" && Number.parseFloat(expr.text) !== 0;
+export const isNumber = (expr: Expr): boolean => expr.kind === "Literal" && expr.literalKind === "number" && Number.parseFloat(expr.text) !== 0;

@@ -112,9 +112,10 @@ function passFacts(services: UnitServices, doc: ShaderDocument): PassFacts | nul
   const { unit } = services;
   let known = facts.get(services);
   if (known === undefined) {
-    const pass = unit.pass && doc.subShaders[unit.pass.subShader]?.passes[unit.pass.pass];
+    const id = unitShader(services) && unit.program?.pass;
+    const pass = id && doc.subShaders[id.subShader]?.passes[id.pass];
     known = pass ? {
-      services, pass, subShader: unit.pass!.subShader, buffer: materialBuffer(services), reads: reached(services).reads,
+      services, pass, subShader: id!.subShader, buffer: materialBuffer(services), reads: reached(services).reads,
       whole: !unit.ast.errors.length && unit.result.includes.every(({ targetFileId }) => targetFileId !== null),
     } : null;
     facts.set(services, known);

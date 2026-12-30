@@ -2,7 +2,7 @@ import { conditionDependencies, lineConditions, linesWriting } from "@clerin/sha
 import { overloadDependencies, renameLocationKey, renameSpellings } from "@clerin/shader-engine/language-service/rename";
 import type { Location } from "@clerin/shader-engine/preprocess/preprocessor";
 import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/profile/build-profile";
-import { parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { effectiveKeywords, passSegments, readPragmaFacts, splitProfileKeywords } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
@@ -172,7 +172,7 @@ export class ReferenceScope {
     // The unit's own files hold what no literal include names: Unity's
     // implicit includes, and macro includes of the indexed variant.
     const files = new Set([unit.fileId, ...unit.files.keys()].filter((id) => !id.startsWith("<unity>/")));
-    const root = unit.pass && this.source(unit.fileId);
+    const root = isShaderFile(unit.fileId) && this.source(unit.fileId);
     const blocks = root && passSegments(root, parseShaderLab(root), unit.pass!.subShader, unit.pass!.pass);
     const compiled = (fileId: string, offset: number) => fileId !== unit.fileId || !blocks ||
       blocks.some(({ file, start = 0, end = Infinity }) => file.fileId === fileId && offset >= start && offset < end);
@@ -284,8 +284,7 @@ export class UnitProfiles {
     this.groups.push(groups);
     const exclusive = (chosen: ReadonlySet<string>) => groups.every(({ options }) =>
       options.filter((name) => chosen.has(name)).length <= 1);
-    const unityProgram = unit.pass || /\.(?:raytrace|urtshader)$/i.test(unit.fileId);
-    const legal = exclusive(unityProgram
+    const legal = exclusive(run.services.unit.program
       ? effectiveKeywords(readPragmaFacts(result, undefined, profile.platform), profile.keywords) : new Set(profile.keywords));
     const missing = result.includes.some(({ targetFileId, skippedByGuard }) => !targetFileId || (!skippedByGuard && !result.files.has(targetFileId)));
     if (missing || !legal) this.complete = false;

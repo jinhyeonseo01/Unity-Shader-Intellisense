@@ -58,6 +58,7 @@
     "./types/builtins": "./src/types/builtins.ts",
     "./unit/builtin-hosts": "./src/unit/builtin-hosts.ts",
     "./unit/host-bridge": "./src/unit/host-bridge.ts",
+    "./unit/file-unit": "./src/unit/file-unit.ts",
     "./unit/package-units": "./src/unit/package-units.ts",
     "./unit/unity-pass-unit": "./src/unit/unity-pass-unit.ts",
     "./unit/unified-ray-tracing": "./src/unit/unified-ray-tracing.ts",

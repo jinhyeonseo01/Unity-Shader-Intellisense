@@ -93,7 +93,7 @@ export const renameLocationKey = ({ fileId, start }: Location): string => JSON.s
  * the same spellings in place.
  */
 export function dependsOnShaderStage({ unit }: UnitServices): boolean {
-  return !!unit.pass && [...unit.result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
+  return !!unit.program && isShaderFile(unit.program.fileId) && [...unit.result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
     sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")));
 }
 

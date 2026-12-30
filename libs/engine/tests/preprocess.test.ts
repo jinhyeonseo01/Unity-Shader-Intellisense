@@ -251,7 +251,7 @@ test("a CGPROGRAM pass gets Unity's implicit CGIncludes; an HLSLPROGRAM pass doe
 });
 
 test("a .cginc analyzed alone gets the CGPROGRAM prologue; other files do not", async () => {
-  const { standaloneSegments } = await import("../src/unit/unity-pass-unit");
+  const { standaloneSegments } = await import("../src/unit/file-unit");
   const sources: Record<string, string> = {
     "<BUILTIN>/UnityCG.cginc": "fixed4 c;\n",
     "Packages/com.unity.render-pipelines.universal/A.hlsl": "fixed4 c;\n",

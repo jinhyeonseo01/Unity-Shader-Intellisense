@@ -1,16 +1,23 @@
 // What a whole program gets wrong, from its entry functions on: indices that
 // are out of range, jumps, recursion, functions without a body, what only the
-// fragment stage has, and semantics. FXC checks these only in code that runs,
+// fragment stage has, semantics, and how entry functions are declared. FXC checks these only in code that runs,
 // so an error of both compilers is in such code (live-code.ts).
 
 import type { BoundSymbol } from "../bind/binder";
-import type { Expr, FunctionDecl, Span, Stmt } from "../hlsl/ast";
+import type { Declarator, Expr, FunctionDecl, Span, Stmt } from "../hlsl/ast";
 import { message, type Message } from "../text/message";
 import { typeToString, type Type } from "../types/type";
-import { DataFlow } from "./data-flow";
+import { DataFlow, isNumber } from "./data-flow";
+import { entryRules } from "./entry-rules";
 import type { Report, Unit } from "./finding";
 import { LiveCode, type Entry, type Frame } from "./live-code";
 
+// The stages that were asked for what only the fragment stage has, and have none of it.
+const NO_FRAGMENTS = new Set(["vertex", "kernel", "raygeneration", "miss"]);
+// Ray tracing shaders are libraries: only DXC compiles them, and it takes a call of what a library does not define.
+const RAY_STAGES = new Set(["raygeneration", "miss", "closesthit", "anyhit", "intersection", "callable"]);
+
+const DERIVATIVES = /^(?:dd[xy](?:_coarse|_fine)?|fwidth)$/;
 // What takes differences between neighboring fragments, and what to call instead of it.
 const GRADIENTS: Record<string, string | undefined> = {
   ddx: "", ddx_coarse: "", ddx_fine: "", ddy: "", ddy_coarse: "", ddy_fine: "", fwidth: "",
@@ -18,7 +25,10 @@ const GRADIENTS: Record<string, string | undefined> = {
   Sample: "SampleLevel", SampleBias: "SampleLevel", SampleCmp: "SampleCmpLevelZero", CalculateLevelOfDetail: "",
 };
 
-export function programRules(unit: Unit, entries: readonly Entry[], report: Report): void {
+const isNegative = (expr: Expr): boolean => (expr.constant ?? 0) < 0 || (expr.kind === "Unary" && expr.op === "-" && isNumber(expr.operand));
+
+/** `constant`: reports a value that is not one. */
+export function programRules(unit: Unit, entries: readonly Entry[], constant: (expr: Expr, what: Message) => void, report: Report): void {
   const { bound: { symbols, structs, globals, tokenTypes } } = unit;
   const at = (entry: Entry, code: string, { first, last }: Span, text: Message, related?: BoundSymbol) => {
     if (live.isUnlike(entry, first)) return;
@@ -43,10 +53,36 @@ export function programRules(unit: Unit, entries: readonly Entry[], report: Repo
     const { name, token } = expr.callee;
     const callee = live.symbolOf(expr.callee);
     if (callee) {
-      if (callee.prototype && !callee.container && !hasBody(callee)) at(frame.entry, "HLSL_NO_BODY", nameOf(token), message("hlsl.noBody", { name }), callee);
-    } else if (frame.entry.stage === "vertex") {
-      if (name === "clip" && expr.args.length === 1 && ((expr.args[0].constant ?? 0) < 0 || live.varies(expr.args[0], frame))) fragmentOnly(expr, name, frame);
-      else if (Object.hasOwn(GRADIENTS, name) && (expr.callee.kind === "Ident" || expr.callee.object.valueType?.k === "object")) gradients.push({ expr, token, name, frame });
+      if (callee.prototype && !callee.container && !RAY_STAGES.has(frame.entry.stage) && !hasBody(callee)) at(frame.entry, "HLSL_NO_BODY", nameOf(token), message("hlsl.noBody", { name }), callee);
+    } else if (NO_FRAGMENTS.has(frame.entry.stage)) {
+      if (name === "clip" && expr.args.length === 1 && (isNegative(expr.args[0]) || live.varies(expr.args[0], frame))) fragmentOnly(expr, name, frame);
+      else if (Object.hasOwn(GRADIENTS, name) && (expr.callee.kind === "Ident" || expr.callee.object.valueType?.k === "object")
+        && !frame.entry.derivatives && (frame.entry.stage !== "kernel" || !DERIVATIVES.test(name) || expr.args.some((arg) => perThread(arg, frame)))) gradients.push({ expr, token, name, frame });
+    }
+  };
+
+  // FXC computes what a kernel's derivatives of the same value for all threads are.
+  const locals = new Map<string, Declarator>();
+  const perThread = (expr: Expr, frame: Frame): boolean => {
+    switch (expr.kind) {
+      case "Ident": {
+        const symbol = live.symbolOf(expr);
+        if (!symbol || live.isWritten(symbol, frame.fn)) return false;
+        const param = frame.callers.length ? undefined : frame.fn.params.find((other) => live.declared(other) === symbol);
+        if (param) return /^SV_DispatchThreadID$/i.test(param.semantic ?? "");
+        const init = locals.get(symbol.id)?.init;
+        return init ? perThread(init, frame) : false;
+      }
+      case "Member": return perThread(expr.object, frame);
+      case "Cast": return perThread(expr.operand, frame);
+      case "Constructor": return expr.args.some((arg) => perThread(arg, frame));
+      case "Index": return expr.object.valueType?.k === "object" && perThread(expr.index, frame);
+      case "Binary": {
+        const sides = [[expr.left, expr.right], ...(expr.op === "/" ? [] : [[expr.right, expr.left]])];
+        return sides.some(([value, other]) => perThread(value, frame) && !perThread(other, frame)
+          && (/^[+-]$/.test(expr.op) || (/^[*/]$/.test(expr.op) && (isNumber(other) || live.varies(other, frame)))));
+      }
+      default: return false;
     }
   };
 
@@ -58,9 +94,15 @@ export function programRules(unit: Unit, entries: readonly Entry[], report: Repo
   };
 
   const statement = (stmt: Stmt, frame: Frame, around: { loop: boolean; switch: boolean }) => {
+    if (stmt.kind === "DeclStmt" && stmt.decl.kind === "VarDecl") {
+      for (const declarator of stmt.decl.declarators) {
+        const symbol = live.declared(declarator);
+        if (symbol) locals.set(symbol.id, declarator);
+      }
+    }
     if (stmt.kind === "Jump") {
       if (stmt.keyword === "discard") {
-        if (frame.entry.stage === "vertex") fragmentOnly(nameOf(stmt.first), "discard", frame);
+        if (NO_FRAGMENTS.has(frame.entry.stage)) fragmentOnly(nameOf(stmt.first), "discard", frame);
       } else if (!around.loop && !(around.switch && stmt.keyword === "break")) {
         at(frame.entry, "HLSL_JUMP", nameOf(stmt.first), message(stmt.keyword === "break" ? "hlsl.breakOutside" : "hlsl.continueOutside"));
       }
@@ -105,7 +147,7 @@ export function programRules(unit: Unit, entries: readonly Entry[], report: Repo
       }
     };
     const names = { entry: entry.symbol.name };
-    check(fn.nameToken, tokenTypes.get(fn.nameToken), fn.semantic, {
+    if (entry.stage !== "kernel") check(fn.nameToken, tokenTypes.get(fn.nameToken), fn.semantic, {
       itself: message("hlsl.returnSemantic", names),
       field: ({ name }) => message("hlsl.returnFieldSemantic", { ...names, field: name }),
     });
@@ -119,9 +161,12 @@ export function programRules(unit: Unit, entries: readonly Entry[], report: Repo
     }
   };
 
+  const declared = entryRules(unit, constant, report);
   for (const entry of entries) {
     const frame = live.follow(entry);
-    if (frame && /^(?:vertex|fragment)$/.test(entry.stage)) semantics(entry, frame.fn);
+    if (!frame) continue;
+    if (/^(?:vertex|fragment|kernel)$/.test(entry.stage)) semantics(entry, frame.fn);
+    declared(entry, frame.fn);
   }
   if (!gradients.length) return;
   const flow = new DataFlow(live);

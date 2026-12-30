@@ -60,10 +60,16 @@ export type IncludeRecord = {
 };
 
 // `honored`: the pragma is in a translation-unit segment or reached only through
-// #include_with_pragmas (Unity ignores pragmas in plainly #included files).
+// #include_with_pragmas (Unity ignores pragmas in plainly #included files), and
+// Unity takes it in this kind of program (PreprocessInput.honorsPragma).
 // `otherPlatform`: the pragma sits in a branch skipped here but taken with
 // another platform's defines (PreprocessInput.otherPlatforms).
 export type PragmaRecord = { fileId: string; line: number; text: string; honored: boolean; otherPlatform?: boolean };
+
+/** A pragma as records have it: what follows `#pragma`, without comments. */
+export function pragmaText(args: readonly Token[]): string {
+  return args.map((t) => (t.leadingSpace ? ` ${t.text}` : t.text)).join("").trim();
+}
 
 // An argument of a function-like macro call written in source that does not
 // reach the output: the macro's body does not use it, or a macro the body
@@ -87,6 +93,9 @@ export type PreprocessInput = {
   // set swapped in for this platform's platform macros. Only pragmas are
   // taken from such branches (marked `otherPlatform`).
   otherPlatforms?: { isPlatformMacro: (name: string) => boolean; defineSets: readonly Readonly<Record<string, string>>[] };
+  // Of the pragmas in the places where Unity reads them, those it takes in
+  // this kind of program (`PragmaRecord.honored`). Default: all.
+  honorsPragma?: (text: string) => boolean;
   incremental?: { cache: PreprocessPrefixCache; probeInclude: PreprocessInput["resolveInclude"] };
 };
 
@@ -853,7 +862,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
     if (!active) {
       const frame = ctx.frames[ctx.frames.length - 1];
       if (name === "pragma" && frame?.alt?.some(Boolean)) {
-        result.pragmas.push({ fileId: ctx.file.fileId, line, text: pragmaText(args), honored: ctx.pragmasHonored, otherPlatform: true });
+        result.pragmas.push({ ...pragmaRecord(ctx, line, args), otherPlatform: true });
       }
       return;
     }
@@ -876,7 +885,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         includeFile(ctx, hash, args, line, name === "include_with_pragmas");
         return;
       case "pragma": {
-        result.pragmas.push({ fileId: ctx.file.fileId, line, text: pragmaText(args), honored: ctx.pragmasHonored });
+        result.pragmas.push(pragmaRecord(ctx, line, args));
         if (args[0]?.text === "once") pragmaOnceFiles.add(ctx.file.fileId);
         return;
       }
@@ -892,8 +901,9 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
     }
   }
 
-  function pragmaText(args: Token[]): string {
-    return args.map((t) => (t.leadingSpace ? ` ${t.text}` : t.text)).join("").trim();
+  function pragmaRecord(ctx: Context, line: number, args: Token[]): PragmaRecord {
+    const text = pragmaText(args);
+    return { fileId: ctx.file.fileId, line, text, honored: ctx.pragmasHonored && (input.honorsPragma?.(text) ?? true) };
   }
 
   // Per other platform, whether a branch is active there (null without otherPlatforms).

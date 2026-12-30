@@ -133,7 +133,8 @@ export class PreviewCommands implements Disposable {
         description: assumed ? `${fileName(context.shader!)} › ${context.pass ?? l10n.t("No pass")}` : "",
       }] : []),
     ];
-    const picked = await pick(items, l10n.t("The pass {0} is analyzed in", fileName(context.file)), (at) => at === (auto ? AUTOMATIC : assumed ? ASSUMED : active));
+    const title = /\.compute$/i.test(context.file) ? l10n.t("The kernel {0} is read as", fileName(context.file)) : l10n.t("The pass {0} is analyzed in", fileName(context.file));
+    const picked = await pick(items, title, (at) => at === (auto ? AUTOMATIC : assumed ? ASSUMED : active));
     if (picked === undefined) return;
     const host = picked === AUTOMATIC ? null : picked === ASSUMED ? await this.pickAssumedPass(context) : hostPass(choices[picked]);
     if (host === undefined) return;

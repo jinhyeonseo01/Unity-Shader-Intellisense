@@ -4,19 +4,20 @@
 // not load, fetches them, and repeats until the include closure is complete.
 //
 // .shader files are analyzed as one pass unit (the pass containing the cursor
-// line, or the first pass); .hlsl files standalone with platform defines.
+// line, or the first pass), other files as file-unit.ts says.
 
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { SourceFile } from "../text/source-file";
-import { preprocessSteps, PreprocessPrefixCache, type LineRange, type PreprocessResult } from "../preprocess/preprocessor";
+import { PreprocessPrefixCache, type LineRange, type PreprocessResult } from "../preprocess/preprocessor";
 import { createIncludeResolver } from "../preprocess/include-resolver";
-import { parseShaderLab } from "../shaderlab/shaderlab-parser";
-import { DEFAULT_UNITY_PLATFORM, passStage, preprocessUnityPassSteps, preprocessUnityProgramSteps, splitProfileKeywords,
-  standaloneInput, type UnityPlatformId, type UnityStage } from "./unity-pass-unit";
+import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { DEFAULT_UNITY_PLATFORM, passStage, preprocessUnityPassSteps, splitProfileKeywords,
+  type PassId, type UnityPlatformId, type UnityStage } from "./unity-pass-unit";
 import { finishCooperatively, finishSteps } from "./analysis-steps";
-import { UnitServices } from "../services/services";
+import { preprocessFileSteps } from "./file-unit";
+import { UnitServices, type UnitProgram } from "../services/services";
 import { analysisHostSource } from "./builtin-hosts";
-import { unifiedRayTracingBackend, unifiedRayTracingSegments } from "./unified-ray-tracing";
+import { unifiedRayTracingBackend } from "./unified-ray-tracing";
 import type { CacheUsage } from "./analysis-cache";
 
 export type WorkspaceAnalyzerOptions = {
@@ -37,7 +38,7 @@ export type WorkspaceAnalyzerOptions = {
   declarations?: () => MacroDeclarationTable | null;
 };
 
-type AnalysisOptions = { keywords?: string[]; pass?: { subShader: number; pass: number }; assumedInclude?: string; dependencies?: Set<string>; cancelled?: () => boolean };
+type AnalysisOptions = { keywords?: string[]; pass?: PassId; assumedInclude?: string; dependencies?: Set<string>; cancelled?: () => boolean };
 
 /** The files of a unit, each with the line of the unit's own file whose include first leads to it; null for that file and what Unity includes. */
 export type UnitFileLines = Map<string, number | null>;
@@ -122,7 +123,7 @@ export class WorkspaceAnalyzer {
    * `options.keywords`: requested keywords for this analysis (default: the
    * constructor's). In a .shader pass a keyword is defined only when the pass
    * declares it (Unity rules); a standalone .hlsl gets each as `#define K 1`.
-   * `options.pass`: analyze this pass of a .shader instead of the cursor's.
+   * `options.pass`: analyze this pass of a .shader instead of the cursor's, or this kernel of a compute shader.
    * `options.assumedInclude`: a header to read as if that pass included it.
    */
   async analyze(
@@ -135,8 +136,8 @@ export class WorkspaceAnalyzer {
     const declarations = this.options.declarations?.() ?? null;
     const yieldAnalysis = this.options.yieldAnalysis;
     const services = yieldAnalysis && options.cancelled
-      ? await UnitServices.analyzeCooperatively(run.result, declarations, run.pass, yieldAnalysis, options.cancelled)
-      : UnitServices.analyze(run.result, declarations, run.pass);
+      ? await UnitServices.analyzeCooperatively(run.result, declarations, run.program, yieldAnalysis, options.cancelled)
+      : UnitServices.analyze(run.result, declarations, run.program);
     return services ? { services, rounds: run.rounds, passName: run.passName } : null;
   }
 
@@ -167,7 +168,7 @@ export class WorkspaceAnalyzer {
     cursorLine: number,
     options: AnalysisOptions,
     prefixCache?: PreprocessPrefixCache,
-  ): Promise<{ result: PreprocessResult; rounds: number; passName: string | null; pass: { subShader: number; pass: number } | null } | null> {
+  ): Promise<{ result: PreprocessResult; rounds: number; passName: string | null; program: UnitProgram | null } | null> {
     await this.sourceText(fileId);
     if (options.cancelled?.()) return null;
     const file = this.load(fileId);
@@ -185,7 +186,7 @@ export class WorkspaceAnalyzer {
     const generation = this.sourceGeneration;
     const obsolete = () => options.cancelled?.() === true || this.load(fileId) !== file ||
       (!options.dependencies && this.sourceGeneration !== generation);
-    const runOnce = async (): Promise<{ result: PreprocessResult; passName: string | null; pass: { subShader: number; pass: number } | null } | null> => {
+    const runOnce = async (): Promise<{ result: PreprocessResult; passName: string | null; program: UnitProgram | null } | null> => {
       // A newly loaded header can disable a branch tried in the previous round.
       options.dependencies?.clear();
       options.dependencies?.add(fileId);
@@ -206,8 +207,7 @@ export class WorkspaceAnalyzer {
       } });
       const incremental = prefixCache && { cache: prefixCache, probeInclude };
       const run = <T>(steps: Generator<void, T>) => yieldAnalysis ? finishCooperatively(steps, yieldAnalysis, obsolete) : finishSteps(steps);
-      const extension = fileId.slice(fileId.lastIndexOf(".") + 1).toLowerCase();
-      if (extension === "shader") {
+      if (isShaderFile(fileId)) {
         const structure = parseShaderLab(file);
         let target: { sub: number; pass: number; name: string | null; stage: UnityStage } | null = null;
         for (const sub of structure.subShaders) {
@@ -228,26 +228,16 @@ export class WorkspaceAnalyzer {
           file, structure, subShaderIndex: target.sub, passIndex: target.pass, assumedInclude: options.assumedInclude, platform, stage: target.stage,
           keywords, settings, extraDefines: defines, resolveInclude, loadFile: this.load, incremental,
         }, !!yieldAnalysis));
-        return unit ? { result: unit.result, passName: target.name, pass: { subShader: target.sub, pass: target.pass } } : null;
+        return unit ? { result: unit.result, passName: target.name, program: {
+          fileId, pass: { subShader: target.sub, pass: target.pass }, stage: target.stage, kernels: [],
+        } } : null;
       }
       const { platform, settings, keywords, defines } = profileOf(null);
-      if (extension === "raytrace" || extension === "urtshader") {
-        const native = extension === "raytrace";
-        const backend = unifiedRayTracingBackend(tokens);
-        const unit = await run(preprocessUnityProgramSteps({
-          segments: native ? [{ file }] : unifiedRayTracingSegments(file, backend),
-          minimumTarget: 50, stage: native || backend === "hardware" ? "raytracing" : "compute",
-          extraDefines: { ...(native ? { SHADER_STAGE_RAYTRACING: "1" } : {}), ...defines },
-          editorVersion: this.options.editorVersion,
-          platform, settings, keywords, resolveInclude, loadFile: this.load, incremental,
-        }, !!yieldAnalysis));
-        return unit ? { result: unit.result, passName: null, pass: null } : null;
-      }
-      const result = await run(preprocessSteps(standaloneInput({
-        file, platform, settings, editorVersion: this.options.editorVersion, keywords, defines,
-        resolveInclude, loadFile: this.load, incremental,
-      }), !!yieldAnalysis));
-      return result ? { result, passName: null, pass: null } : null;
+      const unit = await run(preprocessFileSteps({
+        file, pass: options.pass, backend: unifiedRayTracingBackend(tokens), platform, settings, editorVersion: this.options.editorVersion,
+        keywords, defines, resolveInclude, loadFile: this.load, incremental,
+      }, !!yieldAnalysis));
+      return unit ? { ...unit, passName: null } : null;
     };
 
     let rounds = 0;

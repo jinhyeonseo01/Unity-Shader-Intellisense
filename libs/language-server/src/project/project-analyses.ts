@@ -474,7 +474,7 @@ export class ProjectAnalyses<T = unknown> {
     if (!located) return false;
     if (!reach) return true;
     if (path.relative(located.project.root, reach.projectRoot) !== "") return false;
-    return reach.file === null || located.fileId === reach.file || (isShaderFile(reach.file) && canUseHost(located.fileId));
+    return reach.file === null || located.fileId === reach.file || (isProgram(reach.file) && canUseHost(located.fileId));
   }
 
   /** Whether the settings Unity's editor tells are others than before. */

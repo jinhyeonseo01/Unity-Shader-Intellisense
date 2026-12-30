@@ -7,7 +7,7 @@ import type { PPToken } from "../preprocess/preprocessor";
 import { message, type Message } from "../text/message";
 import { DXR_TYPES } from "../types/type";
 import type {
-  Block, CBufferDecl, Decl, Declarator, EnumDecl, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
+  Attribute, Block, CBufferDecl, Decl, Declarator, EnumDecl, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
   SemanticSite, StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, UsingDecl, VarDecl,
 } from "./ast";
 
@@ -219,16 +219,35 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   const atStructDefinition = (): boolean => STRUCT_WORDS.has(peek()?.text ?? "")
     && (at("{", 1) || (peek(1)?.kind === "identifier" && /^[{:;]$/.test(peek(2)?.text ?? "")));
 
-  /** Skips `[unroll(4)]` and `[[vk::binding(0)]]`. */
-  const skipAttributes = () => {
+  /** Skips `[unroll(4)]` and `[[vk::binding(0)]]`, and adds those of the first kind to `attributes`. */
+  const skipAttributes = (attributes?: Attribute[]) => {
     while (at("[") && (at("[", 1) || (peek(1)?.kind === "identifier" && !isTypeName(peek(1)?.text)))) {
+      const nameToken = pos + 1;
       let depth = 0;
       do {
         if (at("[")) depth += 1;
         else if (at("]")) depth -= 1;
         pos += 1;
       } while (!eof() && depth > 0);
+      if (attributes && tokens[nameToken]?.kind === "identifier") attributes.push(readAttribute(nameToken));
     }
+  };
+
+  /** The attribute named at the token. What its arguments hold is no error: a compiler ignores the attributes it does not know. */
+  const readAttribute = (nameToken: number): Attribute => {
+    const end = pos;
+    const errorsBefore = errors.length;
+    const args: Expr[] = [];
+    pos = nameToken + 1;
+    if (at("(")) {
+      do {
+        pos += 1;
+        if (!at(")")) args.push(parseAssignment());
+      } while (at(","));
+    }
+    errors.length = errorsBefore;
+    pos = end;
+    return { name: tokens[nameToken].text, nameToken, args };
   };
 
   // ---- types ----
@@ -651,7 +670,8 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   // ---- top level ----
   const parseTopLevel = (field = false): Decl | null => {
     const first = pos;
-    skipAttributes();
+    const attributes: Attribute[] = [];
+    skipAttributes(attributes);
     const t = peek();
     if (!t) return null;
     if (t.text === ";") {
@@ -718,7 +738,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       if (at("{")) body = parseBlock();
       else expect(";");
       return {
-        kind: "FunctionDecl", modifiers, returnType: type, ...splitQualifiedName(qualifiedName), nameToken: nameIndex,
+        kind: "FunctionDecl", attributes, modifiers, returnType: type, ...splitQualifiedName(qualifiedName), nameToken: nameIndex,
         params, semantic: holder.semantic, body, ...span(first),
       } as FunctionDecl;
     }

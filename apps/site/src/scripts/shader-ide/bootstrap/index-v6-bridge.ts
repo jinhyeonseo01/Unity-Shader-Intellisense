@@ -627,7 +627,7 @@ export function workerFileView(fileId: string, text: string, profile: ResolvedPr
  * when the worker did not answer.
  */
 export async function analysisHostChoice(fileId: string): Promise<AnalysisHostAnswer | false | null> {
-  if (!isPackageFileId(fileId) && !(fileId.endsWith(".shader") && isWorkspaceAnalyzableFile(fileId))) return false;
+  if (!isPackageFileId(fileId) && !(/\.(?:shader|compute)$/.test(fileId) && isWorkspaceAnalyzableFile(fileId))) return false;
   const input = profileInput(fileId);
   const profile: ResolvedProfile = {
     key: profileKey(fileId),

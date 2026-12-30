@@ -64,6 +64,7 @@ updated: 2026-12-26
 | `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:material-keywords --unity <Unity.exe>` | 약 5분 | 머티리얼과 변형이 켜는 키워드를 Unity로 다시 재서 언어 서버 시험의 고정 자료를 만든다. 대조는 `pnpm test:server`가 한다 |
 | `pnpm oracle:shader-properties --unity <Unity.exe>` | 약 2분 | 머티리얼 속성이 HLSL 변수에 닿는 값과 SRP Batcher 판정을 Unity로 다시 잰다. 대조는 `pnpm test:core`가 한다 |
+| `pnpm oracle:programs --unity <Unity.exe>` | 약 2분 | 컴퓨트와 레이 트레이싱 셰이더에 Unity가 정의하는 매크로와, 두 컴파일러가 거절하는 코드를 다시 잰다. 대조는 `pnpm test:core`와 `pnpm check:unity-defines`가 한다 |
 | `pnpm oracle:variant-counts --unity <Unity.exe>` | 약 2분 | 작은 셰이더를 빌드할 때 Unity가 스테이지마다 만드는 변형을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
 
 ### 가벼움 (5초 미만)

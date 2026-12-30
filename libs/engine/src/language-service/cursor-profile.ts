@@ -170,13 +170,13 @@ export function definitionExcerpt(definitions: readonly MacroDefinition[]): stri
 export const branchCondition = (branch: Branch | null) => enclosing(branch).flatMap(({ tests }) => tests).join("\n");
 
 /** The .shader the unit's pass is in. */
-export function unitShader({ unit: { pass, result } }: UnitServices): SourceFile | null {
-  return (pass && [...result.files.values()].find((source) => isShaderFile(source.fileId))) ?? null;
+export function unitShader({ unit: { program, result } }: UnitServices): SourceFile | null {
+  return (program && isShaderFile(program.fileId) && result.files.get(program.fileId)) || null;
 }
 
 /** The name of the unit's pass, which some environment keywords depend on. */
 export function unitPassName(services: UnitServices): string | null {
-  const { pass } = services.unit;
+  const pass = services.unit.program?.pass;
   const shader = unitShader(services);
   return (pass && shader && parseShaderLab(shader).subShaders[pass.subShader]?.passes[pass.pass]?.name) || null;
 }
