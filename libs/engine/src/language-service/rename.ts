@@ -251,11 +251,11 @@ export function keepsRenameBindings(before: UnitServices, after: UnitServices, e
   const beforeBindings = binding(before);
   const afterBindings = binding(after);
   const unresolved = new Set(old.bound.unresolved);
-  const issues = new Set(old.bound.issues.map((issue) => `${issue.kind}:${"token" in issue ? issue.token : issue.first}`));
+  const issues = new Set(old.bound.issues.map((issue) => `${issue.kind}:${issue.token}`));
   const calls = new Map(old.bound.calls.map(({ token, ambiguous }) => [token, ambiguous]));
   return beforeBindings.size === afterBindings.size && [...beforeBindings].every((site) => afterBindings.has(site)) &&
     next.bound.unresolved.every((token) => unresolved.has(token)) &&
-    next.bound.issues.every((issue) => issues.has(`${issue.kind}:${"token" in issue ? issue.token : issue.first}`)) &&
+    next.bound.issues.every((issue) => issues.has(`${issue.kind}:${issue.token}`)) &&
     next.bound.calls.every(({ token, ambiguous }) => !ambiguous || calls.get(token) === true);
 }
 

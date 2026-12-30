@@ -49,3 +49,8 @@ test("what one of Unity's compilers converts and computes has no error", () => {
   const wrong = entries.flatMap(([name], i) => (unity.tables[name] !== "FD" && refusals(byEntry.get(i) ?? []).length ? [`${name}: ${said(refusals(byEntry.get(i)!))}`] : []));
   assert.deepEqual(wrong, []);
 });
+
+test("what both compilers refuse to convert or compute has a line", () => {
+  const missed = entries.flatMap(([name], i) => (unity.tables[name] === "FD" && !refusals(byEntry.get(i) ?? []).length ? [name] : []));
+  assert.deepEqual(missed.filter((name) => !/^(?:out|word) /.test(name)), []);
+});

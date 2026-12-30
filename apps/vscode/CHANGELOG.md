@@ -11,6 +11,8 @@
 - Where no overload fits, the current functions are listed before the deprecated ones. A member that a struct does not have leads to the struct.
 - A function that is called and never returns its value is an error, as it is in Unity.
 - More of HLSL is read as Unity's compilers read it, without a line under valid code: `class` and `interface`, a struct with a base, a struct inside a struct, `this`, `S::member`, methods and fields used before their declaration, `enum`, `using`, a `typedef` of several names, array casts, and the variable of a `for` after the loop. Go to definition and completion know these names too.
+- Errors for what both of Unity's compilers refuse to convert or compute: a value that does not fit its variable, parameter or return type, a cast between types of another shape, an initializer with too few or too many values, an operator on a texture or a struct, a vector as a condition (with quick fixes for `any` and `all`), an index into something without elements. `float3(x)` with one number is one too, with a quick fix that writes `(float3)(x)`.
+- A function, a type or a constant buffer used as a value is an error, and so is a misspelled method of a texture or a buffer, with a quick fix.
 
 ## 1.2.2
 

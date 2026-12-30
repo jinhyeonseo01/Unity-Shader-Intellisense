@@ -3,6 +3,7 @@
 // expansion locations through the tokens.
 
 import type { Message } from "../text/message";
+import type { Type } from "../types/type";
 
 export type Span = { first: number; last: number };
 
@@ -63,7 +64,9 @@ export type Stmt =
   | (Span & { kind: "Jump"; keyword: "break" | "continue" | "discard" })
   | (Span & { kind: "Empty" });
 
-export type Expr =
+// Set by the binder: the type of the value, and the whole number (0 or 1 for a
+// bool) that the expression always has.
+export type Expr = { valueType?: Type; constant?: number } & (
   | (Span & { kind: "Ident"; name: string; token: number })
   | (Span & { kind: "Literal"; text: string; literalKind: "number" | "string" | "bool" })
   | (Span & { kind: "Unary"; op: string; operand: Expr; postfix: boolean })
@@ -79,7 +82,7 @@ export type Expr =
   | (Span & { kind: "Cast"; type: TypeRef; arrayDims: Array<Expr | null>; operand: Expr })
   | (Span & { kind: "InitList"; items: Expr[] })
   | (Span & { kind: "Comma"; items: Expr[] })
-  | (Span & { kind: "Error" });
+  | (Span & { kind: "Error" }));
 
 // `code`: set for an error that has its own diagnostic (a C# habit such as `new float3(...)`).
 export type ParseError = { token: number; message: Message; code?: "csharpNew" };

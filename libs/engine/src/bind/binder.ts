@@ -15,9 +15,11 @@
 // the binder had at that point.
 
 import type { Location, MacroDefinition, PPToken, PreprocessResult } from "../preprocess/preprocessor";
+import { foldConstant, listComponents } from "./expression-facts";
 import type { Decl, Expr, FunctionDecl, Param, Stmt, StructDecl, TranslationUnitAst, TypeRef, VarDecl } from "../hlsl/ast";
-import { commonType, conversionCost, type Structs, type StructShape } from "../types/conversion";
+import { commonType, componentCount, conversionCost, type StructShape } from "../types/conversion";
 import { T, OBJECT_TYPE_RE, isNumeric, parseNumericTypeName, typeToString, withBase, type Type } from "../types/type";
+import { isDescribed, isNewerMethod } from "../types/builtin-signatures";
 import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
 import { dxrIntrinsics, dxrRecordFields, dxrValueNames } from "../types/dxr";
 import { DXR_TYPES } from "../types/type";
@@ -49,7 +51,13 @@ export type BoundSymbol = {
   prototype?: true;
   // Variables, parameters and fields: `static`, `const`, `out` and such, as written.
   modifiers?: readonly string[];
+  // The whole number its initializer gives, which it keeps if it is constant.
+  value?: number;
 };
+
+/** Whether the symbol always has its initializer's value. A `const` global without `static` is set from outside. */
+export const isConstant = ({ kind, container, modifiers = [] }: BoundSymbol): boolean =>
+  kind !== "parameter" && modifiers.includes("const") && (container !== null || modifiers.includes("static"));
 
 export type OccurrenceRole = "decl" | "read" | "write" | "call" | "type";
 export type Occurrence = { token: number; symbolId: string; role: OccurrenceRole };
@@ -67,17 +75,19 @@ export type BindScope = { parent: number | null; first: number; last: number; sy
 /**
  * A problem the binder found, as facts; language-service/diagnostics.ts words
  * them. Tokens are unit token indices, `first`..`last` an expression's span.
- * Each is a case HLSL compilers reject (or warn about, `truncation`) where
- * every type involved is known: an unknown type never reports more.
+ * Each is a case HLSL compilers reject where every type involved is known: an
+ * unknown type never reports more. Whether values fit their places is for
+ * check/checker.ts to say.
  */
 export type BindIssue =
   | { kind: "unknownType"; token: number; name: string }
-  | { kind: "constructorArity"; first: number; last: number; type: Type; given: number; expected: number }
   | { kind: "noOverload"; token: number; name: string; candidates: string[]; args: Type[] }
   | { kind: "swizzle"; token: number; name: string; object: Type }
-  | { kind: "unknownMember"; token: number; name: string; struct: BoundSymbol }
-  // `parenthesize`: a swizzle written after the value needs parentheses around it (`a + b`).
-  | { kind: "truncation"; first: number; last: number; from: Type; to: Type; parenthesize: boolean };
+  // `struct`: the object's, where it is one.
+  | { kind: "unknownMember"; token: number; name: string; object: Type; struct?: BoundSymbol }
+  // A function, a type or a buffer where a value is read, and a value that is called.
+  | { kind: "notAValue"; token: number; symbol: BoundSymbol }
+  | { kind: "notAFunction"; token: number; symbol: BoundSymbol };
 
 export type BindResult = {
   symbols: Map<string, BoundSymbol>;
@@ -89,7 +99,7 @@ export type BindResult = {
   scopes: BindScope[];
   memberObjects: Map<number, Type>; // each member access's `.` token -> the type of the object before it
   issues: BindIssue[];
-  structs: Structs;
+  structs: ReadonlyMap<string, StructMembers>; // by the symbol id of a struct's type
 };
 
 export function tokenLocation(token: PPToken): Location {
@@ -125,7 +135,7 @@ const COMPARISON = new Set(["==", "!=", "<", ">", "<=", ">="]);
 
 export function literalType(text: string, literalKind: string): Type {
   if (literalKind === "bool") return T.scalar("bool");
-  if (literalKind === "string") return T.string;
+  if (literalKind === "string") return text.startsWith("'") ? T.scalar("int") : T.string;
   if (/^0[xX]/.test(text)) return /[uU]/.test(text) ? T.scalar("uint") : T.scalar("int");
   if (/[hH]$/.test(text)) return T.scalar("half");
   if (/[.eE]|[fF]$/.test(text)) return T.scalar("float");
@@ -135,7 +145,7 @@ export function literalType(text: string, literalKind: string): Type {
 type Names = Map<string, BoundSymbol[]>;
 /** `ended`: the variables of the `for` statements that ended in the scope. A name of the scope itself comes first. */
 type OpenScope = { names: Names; ended: Names | null };
-type StructMembers = Omit<StructShape, "fields"> & { fields: Map<string, BoundSymbol>; methods: BoundSymbol[] };
+export type StructMembers = Omit<StructShape, "fields"> & { fields: Map<string, BoundSymbol>; methods: BoundSymbol[] };
 
 type PendingCall = { token: number; name: string; args: Type[] };
 type BindPrefix = {
@@ -203,9 +213,16 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   /** The struct that `S` of `S::member` names. `token` is the one of `S`. */
   const ownerStruct = (owner: string, token: number): Extract<Type, { k: "struct" }> | null => {
     const named = lookup(owner, token)?.find((s) => s.kind === "struct" || s.kind === "typedef");
-    if (named?.type.k !== "struct") return null;
+    if (named?.type.k !== "struct") return structs.has(missingId(owner)) ? T.struct(owner, missingId(owner)) : null;
     occurrences.push({ token, symbolId: named.id, role: "type" });
     return named.type;
+  };
+  // A header can define the methods of a struct that another one declares.
+  const missingId = (owner: string) => `?struct:${owner}`;
+  const missingStruct = (owner: string) => {
+    const id = missingId(owner);
+    structs.set(id, { fields: new Map(), methods: [], bases: [], partial: true });
+    return T.struct(owner, id);
   };
 
   /** `token` is the one of the last name of `A::B::name`. */
@@ -231,13 +248,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   const typeOfRef = (ref: TypeRef, arrayDims: Array<Expr | null> = []): Type => typeOfDims(resolveTypeName(ref), arrayDims);
 
   const typeOfDims = (elem: Type, arrayDims: Array<Expr | null>): Type => {
-    let type = elem;
-    for (let i = arrayDims.length - 1; i >= 0; i -= 1) {
-      const dim = arrayDims[i];
-      const size = dim && dim.kind === "Literal" ? Number.parseInt(dim.text, 10) : null;
-      type = T.array(type, Number.isFinite(size) ? size : null);
-    }
-    return type;
+    arrayDims.forEach((dim) => bindExpr(dim));
+    return arrayDims.reduceRight((type, dim) => T.array(type, dim?.constant ?? null), elem);
   };
 
   const resolveTypeName = (ref: TypeRef): Type => {
@@ -318,6 +330,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       tokenTypes.set(nameToken, intrinsic);
       return intrinsic;
     };
+    if (candidates?.length && !functions.length && ["variable", "parameter", "field"].includes(candidates[0].kind)) {
+      occurrences.push({ token: nameToken, symbolId: candidates[0].id, role: "read" });
+      issues.push({ kind: "notAFunction", token: nameToken, symbol: candidates[0] });
+      return T.unknown;
+    }
     if (functions.length > 0) {
       const { symbol, ambiguous, matched } = pickOverload(functions, args);
       // Core overloads TraceRay for its wrapper. The eight-argument call inside
@@ -342,6 +359,9 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   const memberOf = (objectType: Type, name: string, token: number, role: OccurrenceRole): Type => {
     let t = objectType;
     while (t.k === "array") t = t.elem;
+    if (t.k === "object" && t.name === "ConstantBuffer" && t.args[0]) t = t.args[0];
+    // Only an element has members; they are still found, for the reader.
+    if (objectType.k === "array" && name !== "Length") issues.push({ kind: "unknownMember", token, name, object: objectType });
     if (t.k === "struct") {
       const members = structs.get(t.symbolId);
       const field = members?.fields.get(name);
@@ -350,8 +370,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
         tokenTypes.set(token, field.type);
         return field.type;
       }
-      const struct = members?.partial === false ? symbols.get(t.symbolId) : undefined;
-      if (struct) issues.push({ kind: "unknownMember", token, name, struct });
+      if (objectType.k !== "array") unknownMember(t, name, token);
       return T.unknown;
     }
     const field = t.k === "object" ? dxrRecordFields.get(t.name)?.get(name) : undefined;
@@ -367,29 +386,42 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     // Letters of a swizzle that this type does not have (`.w` of a float3) or that mix sets (`.xg`).
     if (((t.k === "vector" || t.k === "scalar") && SWIZZLE_LETTERS.test(name)) || (t.k === "matrix" && MATRIX_SWIZZLE.test(name))) {
       issues.push({ kind: "swizzle", token, name, object: t });
-    }
+    } else if (objectType.k !== "array" && !(t.k === "object" && OBJECT_FIELDS.has(name))) unknownMember(t, name, token);
     return T.unknown;
   };
 
-  // `to = from` drops components: a wider vector into a narrower one or a scalar.
-  const truncation = (from: Type, to: Type, value: Expr) => {
-    if (from.k === "vector" && ((to.k === "vector" && to.n < from.n) || to.k === "scalar")) {
-      issues.push({ kind: "truncation", first: value.first, last: value.last, from, to, parenthesize: !POSTFIX_KINDS.has(value.kind) });
-    }
+  const unknownMember = (object: Type, name: string, token: number) => {
+    const known = object.k === "struct" ? structs.get(object.symbolId)?.partial === false : isNumeric(object) || isDescribed(object);
+    if (known) issues.push({ kind: "unknownMember", token, name, object, struct: object.k === "struct" ? symbols.get(object.symbolId) : undefined });
   };
 
   const bindExpr = (expr: Expr | null, role: OccurrenceRole = "read"): Type => {
     if (!expr) return T.unknown;
+    expr.valueType = typeOfExpr(expr, role);
+    // A name's constant is its symbol's.
+    if (expr.kind !== "Ident") expr.constant = foldConstant(expr);
+    return expr.valueType;
+  };
+
+  const typeOfExpr = (expr: Expr, role: OccurrenceRole): Type => {
     switch (expr.kind) {
       case "Ident": {
         const found = lookup(expr.name, expr.token);
         if (found) {
           const pick = found[found.length - 1];
-          occurrences.push({ token: expr.token, symbolId: pick.id, role });
+          occurrences.push({ token: expr.token, symbolId: pick.id, role: role === "type" && !NOT_VALUES.has(pick.kind) ? "read" : role });
           tokenTypes.set(expr.token, pick.type);
-          return pick.kind === "function" ? T.unknown : pick.type;
+          if (NOT_VALUES.has(pick.kind)) {
+            if (role !== "type") issues.push({ kind: "notAValue", token: expr.token, symbol: pick });
+            return T.unknown;
+          }
+          expr.constant = isConstant(pick) ? pick.value : undefined;
+          return pick.type;
         }
-        if (expr.name === "true" || expr.name === "false") return T.scalar("bool");
+        if (expr.name === "true" || expr.name === "false") {
+          expr.constant = Number(expr.name === "true");
+          return T.scalar("bool");
+        }
         if (expr.name === "this" && self) {
           tokenTypes.set(expr.token, self);
           return self;
@@ -405,14 +437,24 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       case "Literal":
         return literalType(expr.text, expr.literalKind);
       case "Call": {
-        const args = expr.args.map((a) => bindExpr(a));
-        if (expr.callee.kind === "Ident") return resolveCall(expr.callee.token, expr.callee.name, lookup(expr.callee.name, expr.callee.token), args);
+        const candidates = expr.callee.kind === "Ident" ? lookup(expr.callee.name, expr.callee.token) : null;
+        // `sizeof` takes types, and so can a macro that is not defined here.
+        const takesTypes = expr.callee.kind === "Ident" && !candidates && !intrinsicReturnType(expr.callee.name, [], rayTracing);
+        const args = expr.args.map((a) => bindExpr(a, takesTypes ? "type" : "read"));
+        if (expr.callee.kind === "Ident") return resolveCall(expr.callee.token, expr.callee.name, candidates, args);
         if (expr.callee.kind === "Member") {
           const objectType = bindExpr(expr.callee.object);
           memberObjects.set(expr.callee.dotToken, objectType);
           const method = expr.callee.name;
           if (objectType.k === "struct") {
-            const methods = (structs.get(objectType.symbolId)?.methods ?? []).filter((m) => m.name === method);
+            const members = structs.get(objectType.symbolId);
+            const methods = (members?.methods ?? []).filter((m) => m.name === method);
+            const field = members?.fields.get(method);
+            if (field) return resolveCall(expr.callee.token, method, [field], args, true);
+            if (!methods.length) {
+              unknownMember(objectType, method, expr.callee.token);
+              return T.unknown;
+            }
             return resolveCall(expr.callee.token, method, methods, args, true);
           }
           const builtin = methodReturnType(objectType, method);
@@ -421,24 +463,17 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
             calls.push({ token: expr.callee.token, symbolId: null, candidates: 0, ambiguous: false, intrinsic: true });
             return builtin;
           }
+          if (method && !(objectType.k === "object" && isNewerMethod(method))) unknownMember(objectType, method, expr.callee.token);
           return T.unknown;
         }
         bindExpr(expr.callee);
         return T.unknown;
       }
       case "Constructor": {
-        const type = typeOfRef(expr.type);
-        const counts = expr.args.map((a) => componentCount(bindExpr(a)));
-        // Vectors and matrices take exactly their components. One argument
-        // may also be a scalar (splat) or a larger value (`float3x3(m4x4)`
-        // truncates); a scalar type is a function-style cast.
-        if ((type.k === "vector" || type.k === "matrix") && counts.every((c) => c !== null)) {
-          const expected = componentCount(type)!;
-          const given = counts.reduce((n, c) => n! + c!, 0)!;
-          const single = counts.length === 1 && (given === 1 || given > expected);
-          if (given !== expected && !single) issues.push({ kind: "constructorArity", first: expr.first, last: expr.last, type, given, expected });
-        }
-        return type;
+        const args = expr.args.map((a) => bindExpr(a));
+        // A function can have the name of a struct.
+        const functions = lookup(expr.type.name, expr.type.nameToken)?.filter(({ kind }) => kind === "function");
+        return functions?.length ? resolveCall(expr.type.nameToken, expr.type.name, functions, args) : typeOfRef(expr.type);
       }
       case "Member": {
         const objectType = bindExpr(expr.object, role === "write" ? "write" : "read");
@@ -461,12 +496,12 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
         const l = bindExpr(expr.left);
         const r = bindExpr(expr.right);
         const c = commonType(l, r);
-        if (COMPARISON.has(expr.op) || expr.op === "&&" || expr.op === "||") return isNumeric(c) ? withBase(c, "bool") : T.scalar("bool");
+        if (COMPARISON.has(expr.op) || expr.op === "&&" || expr.op === "||") return withBase(c, "bool");
         return c;
       }
       case "Assign": {
         const t = bindExpr(expr.target, "write");
-        truncation(bindExpr(expr.value), t, expr.value);
+        bindExpr(expr.value);
         return t;
       }
       case "Ternary": {
@@ -494,16 +529,23 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
 
   const bindVarDecl = (decl: VarDecl, kind: SymbolKind, container: string | null) => {
     for (const d of decl.declarators) {
-      d.arrayDims.forEach((e) => bindExpr(e));
-      const type = typeOfRef(decl.type, d.arrayDims);
-      const initType = bindExpr(d.init);
-      if (d.init) truncation(initType, type, d.init);
+      let type = typeOfRef(decl.type, d.arrayDims);
+      bindExpr(d.init);
+      // `float2 k[] = { 1, 2, 3, 4 };` has the size its initializer gives.
+      if (type.k === "array" && d.arrayDims[0] === null && d.init?.kind === "InitList") {
+        const [given, each] = [listComponents(d.init, structs), componentCount(type.elem, structs)];
+        if (given && each && given % each === 0) type = T.array(type.elem, given / each);
+      }
       // `static float S::k = 1;` gives the field its value.
       const field = d.owner ? structs.get(ownerStruct(d.owner, d.nameToken - 2)?.symbolId ?? "")?.fields.get(d.name) : undefined;
       if (field) {
         occurrences.push({ token: d.nameToken, symbolId: field.id, role: "write" });
         tokenTypes.set(d.nameToken, field.type);
-      } else declare(kind, d.name, d.nameToken, container, decl.type.name, type, decl);
+        if (d.init?.constant !== undefined) field.value = d.init.constant;
+        continue;
+      }
+      const symbol = declare(kind, d.name, d.nameToken, container, decl.type.name, type, decl);
+      if (type.k === "scalar" && d.init?.constant !== undefined) symbol.value = d.init.constant;
     }
   };
 
@@ -609,11 +651,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
 
   const bindFunction = (fn: FunctionDecl) => {
     // `float S::f() { ... }` defines a method that the struct declares.
-    const struct = fn.owner ? ownerStruct(fn.owner, fn.nameToken - 2) : null;
+    const struct = fn.owner ? ownerStruct(fn.owner, fn.nameToken - 2) ?? missingStruct(fn.owner) : null;
     const symbol = declareFunction(fn, struct?.symbolId ?? null);
     const members = struct && structs.get(struct.symbolId);
     // The members can be those of a saved prefix, which others use too.
-    if (members) structs.set(struct.symbolId, { ...members, methods: [...members.methods, symbol] });
+    if (struct && members) structs.set(struct.symbolId, { ...members, methods: [...members.methods, symbol] });
     bindBody(fn, symbol, struct);
   };
 
@@ -663,7 +705,6 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       case "StructDecl": {
         const type = bindStruct(decl);
         for (const d of decl.trailing) {
-          d.arrayDims.forEach((e) => bindExpr(e));
           declare("variable", d.name, d.nameToken, null, decl.name ?? ANONYMOUS_STRUCT, typeOfDims(type, d.arrayDims));
         }
         return;
@@ -676,19 +717,22 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
       case "TypedefDecl": {
         const struct = decl.type.kind === "StructDecl" ? bindStruct(decl.type, decl.declarators[0]) : null;
         for (const d of decl.declarators) {
-          d.arrayDims.forEach((e) => bindExpr(e));
           const type = decl.type.kind === "TypeRef" ? typeOfRef(decl.type, d.arrayDims) : typeOfDims(struct ?? T.unknown, d.arrayDims);
           declare("typedef", d.name, d.nameToken, null, decl.type.name ?? ANONYMOUS_STRUCT, type);
         }
         return;
       }
-      case "EnumDecl":
+      case "EnumDecl": {
+        const values: Array<number | undefined> = [];
         if (decl.name !== null && decl.nameToken !== null) declare("typedef", decl.name, decl.nameToken, null, "int", T.scalar("int"));
-        for (const member of decl.members) {
+        decl.members.forEach((member, i) => {
           bindExpr(member.value);
-          declare("variable", member.name, member.nameToken, null, decl.name ?? "int", T.scalar("int"));
-        }
+          const previous = i ? values[i - 1] : -1;
+          values.push(member.value ? member.value.constant : previous === undefined ? undefined : previous + 1);
+          declare("variable", member.name, member.nameToken, null, decl.name ?? "int", T.scalar("int"), { modifiers: ["static", "const"] }).value = values[i];
+        });
         return;
+      }
       case "FunctionDecl":
         bindFunction(decl);
         return;
@@ -735,16 +779,10 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
 }
 
 const SWIZZLE_LETTERS = /^[xyzwrgba]{1,4}$/;
-const POSTFIX_KINDS = new Set(["Ident", "Literal", "Member", "Call", "Index", "Constructor"]);
+// What objects have besides methods: `texture.mips[lod][xy]`, `texture.sample[i][xy]`.
+const OBJECT_FIELDS = new Set(["mips", "sample"]);
+const NOT_VALUES: ReadonlySet<SymbolKind> = new Set<SymbolKind>(["function", "struct", "typedef", "cbuffer"]);
 const MATRIX_SWIZZLE = /^(?:_m[0-9][0-9]|_[0-9][0-9])+$/;
-
-// Components of a numeric value; null for anything else.
-function componentCount(t: Type): number | null {
-  if (t.k === "scalar") return 1;
-  if (t.k === "vector") return t.n;
-  if (t.k === "matrix") return t.rows * t.cols;
-  return null;
-}
 
 /** The innermost scope holding a position just after token `before` (-1: before the first token). */
 export function scopeAt(bound: BindResult, before: number): number {

@@ -21,7 +21,7 @@ const scalarOfCommon: Rule = (a) => { const b = baseOf(common(a)); return b ? T.
 function mulRule(a: Type[]): Type {
   const [x, y] = a;
   if (!x || !y || !isNumeric(x) || !isNumeric(y)) return T.unknown;
-  const base = baseOf(commonType(withBase(x, x.base), withBase(y, y.base)))!;
+  const base = baseOf(commonType(T.scalar(x.base), T.scalar(y.base)))!;
   if (x.k === "scalar") return withBase(y, base);
   if (y.k === "scalar") return withBase(x, base);
   if (x.k === "vector" && y.k === "vector") return T.scalar(base);
@@ -89,19 +89,22 @@ export function methodReturnType(object: Type, method: string): Type | null {
         return elem;
       case "SampleCmp": case "SampleCmpLevelZero": case "SampleCmpLevel": case "SampleCmpBias": case "SampleCmpGrad": case "CalculateLevelOfDetail": case "CalculateLevelOfDetailUnclamped":
         return T.scalar("float");
-      case "Gather": case "GatherRed": case "GatherGreen": case "GatherBlue": case "GatherAlpha": case "GatherCmp": case "GatherCmpRed":
+      case "Gather": case "GatherRed": case "GatherGreen": case "GatherBlue": case "GatherAlpha":
         return T.vector(baseOf(elem) ?? "float", 4);
+      case "GatherCmp": case "GatherCmpRed": case "GatherCmpGreen": case "GatherCmpBlue": case "GatherCmpAlpha":
+        return T.vector("float", 4);
       case "GetDimensions": case "GetSamplePosition":
         return method === "GetDimensions" ? T.void : T.vector("float", 2);
     }
   }
-  if (/Buffer$/.test(name) || name === "ConstantBuffer") {
+  if (/Buffer$/.test(name)) {
+    if (/^Interlocked/.test(method)) return T.void;
     switch (method) {
       case "Load": case "Consume": return /ByteAddress/.test(name) ? T.scalar("uint") : elem;
       case "Load2": return T.vector("uint", 2);
       case "Load3": return T.vector("uint", 3);
       case "Load4": return T.vector("uint", 4);
-      case "Store": case "Store2": case "Store3": case "Store4": case "Append": case "GetDimensions": case "InterlockedAdd": case "InterlockedOr": case "InterlockedMax": case "InterlockedMin":
+      case "Store": case "Store2": case "Store3": case "Store4": case "Append": case "GetDimensions":
         return T.void;
       case "IncrementCounter": case "DecrementCounter": return T.scalar("uint");
     }
@@ -112,7 +115,7 @@ export function methodReturnType(object: Type, method: string): Type | null {
 // `obj[i]` on objects (textures, buffers).
 export function objectIndexType(object: Type): Type | null {
   if (object.k !== "object") return null;
-  if (/ByteAddress/.test(object.name)) return T.scalar("uint");
+  if (/ByteAddress|^TextureCube/.test(object.name)) return null;
   if (/Texture|Buffer/.test(object.name)) return elementType(object);
   return null;
 }
@@ -120,7 +123,7 @@ export function objectIndexType(object: Type): Type | null {
 // ---- swizzles ----
 const SWIZZLE_XYZW = /^[xyzw]{1,4}$/;
 const SWIZZLE_RGBA = /^[rgba]{1,4}$/;
-const MATRIX_SWIZZLE = /^(?:_m[0-3][0-3]|_[1-4][1-4])+$/;
+const MATRIX_SWIZZLE = /^(?:(?:_m[0-3][0-3]){1,4}|(?:_[1-4][1-4]){1,4})$/;
 
 export function swizzleType(base: Type, member: string): Type | null {
   if (base.k === "scalar" || base.k === "vector") {
@@ -131,8 +134,10 @@ export function swizzleType(base: Type, member: string): Type | null {
     return T.vector(base.base, member.length);
   }
   if (base.k === "matrix" && MATRIX_SWIZZLE.test(member)) {
-    const count = member.match(/_m?\d\d?/g)?.length ?? 1;
-    return T.vector(base.base, count);
+    const elements = member.match(/\d\d/g)!;
+    const start = member.startsWith("_m") ? 0 : 1;
+    if (elements.some(([row, col]) => Number(row) - start >= base.rows || Number(col) - start >= base.cols)) return null;
+    return T.vector(base.base, elements.length);
   }
   return null;
 }

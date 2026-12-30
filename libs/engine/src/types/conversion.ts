@@ -2,7 +2,7 @@
 // Measured with Unity's two compilers (tests/hlsl-rules.unity.json, `tables`):
 // a rule says no only where both do, and an unknown type always converts.
 
-import { dims, isNumeric, T, withBase, type ScalarBase, type Type } from "./type";
+import { dims, DXR_TYPES, isNumeric, T, withBase, type ScalarBase, type Type } from "./type";
 
 /** The structs of a unit by symbol id: a struct's type is only its name and its symbol. */
 export type Structs = ReadonlyMap<string, StructShape>;
@@ -16,6 +16,9 @@ export type StructShape = {
 };
 const NO_STRUCTS: Structs = new Map();
 
+type Numeric = Extract<Type, { k: "scalar" | "vector" | "matrix" }>;
+type ObjectType = Extract<Type, { k: "object" }>;
+
 const FLOAT_RANK: Partial<Record<ScalarBase, number>> = { min10float: 0, min16float: 1, half: 2, float16_t: 2, float: 3, double: 4, float64_t: 4 };
 
 function baseCost(from: ScalarBase, to: ScalarBase): number {
@@ -28,10 +31,15 @@ function baseCost(from: ScalarBase, to: ScalarBase): number {
 // ---- how good a match (lower is better; Infinity = not convertible) ----
 const CONVERSION = { exact: 0, promotion: 1, conversion: 2, splat: 3, truncation: 4, none: Infinity };
 
+// Objects whose parts are not described here: `RayDesc` is a struct, `ConstantBuffer<S>` gives an `S`,
+// and `texture` stands for a texture of any kind.
+const OPAQUE_OBJECTS = new Set([...DXR_TYPES, "ConstantBuffer", "texture", "Texture"]);
+const isOpaque = (type: Type) => type.k === "unknown" || (type.k === "object" && OPAQUE_OBJECTS.has(type.name));
+
 /** What an argument costs where a parameter of type `to` is, or a value where a `to` is assigned. */
 export function conversionCost(from: Type, to: Type, structs: Structs = NO_STRUCTS): number {
   if (from === to) return CONVERSION.exact;
-  if (from.k === "unknown" || to.k === "unknown") return CONVERSION.conversion;
+  if (isOpaque(from) || isOpaque(to)) return CONVERSION.conversion;
   if (isNumeric(from) && isNumeric(to)) {
     const cost = baseCost(from.base, to.base);
     const a = dims(from)!;
@@ -49,8 +57,6 @@ export function conversionCost(from: Type, to: Type, structs: Structs = NO_STRUC
   }
   return CONVERSION.none;
 }
-
-type Numeric = Extract<Type, { k: "scalar" | "vector" | "matrix" }>;
 
 /** The components of a vector, or of a matrix with one row or one column. */
 function lengthOf(type: Numeric): number | null {
@@ -70,27 +76,45 @@ function shapeKept(from: Numeric, to: Numeric): boolean | null {
   return length === wanted ? true : length > wanted ? false : null;
 }
 
-const elementOf = (object: Extract<Type, { k: "object" }>) => object.args[0] ?? T.vector("float", 4);
+const elementOf = (object: ObjectType) => object.args[0] ?? T.vector("float", 4);
 
-function sameObject(from: Extract<Type, { k: "object" }>, to: Extract<Type, { k: "object" }>): boolean {
-  // `sampler` is any sampler state.
-  if (from.name !== to.name) return [from, to].some(({ name }) => name === "sampler") && [from, to].every(({ name }) => /^sampler/i.test(name));
+function sameObject(from: ObjectType, to: ObjectType): boolean {
+  if (from.name !== to.name) {
+    // `sampler` is any sampler state, and one compiler takes a sampler state for `sampler2D`.
+    return [from, to].every(({ name }) => /^sampler/i.test(name))
+      && (from.name === "sampler" || to.name === "sampler" || (from.name === "SamplerState" && /^sampler\w/.test(to.name)));
+  }
   const [a, b] = [elementOf(from), elementOf(to)];
-  return a === b || a.k === "unknown" || b.k === "unknown" || (a.k === "struct" && b.k === "struct" && a.name === b.name);
+  // How precise a `half` is depends on the platform.
+  if (isNumeric(a) && isNumeric(b)) return partOf(a) === partOf(b) && withBase(a, "float") === withBase(b, "float");
+  return a === b || isOpaque(a) || isOpaque(b) || (a.k === "struct" && b.k === "struct" && a.name === b.name);
+}
+
+/** Whether `(to)value` compiles. */
+export function castable(from: Type, to: Type, structs: Structs): boolean {
+  if (conversionCost(from, to, structs) !== CONVERSION.none) return true;
+  if (from.k === "scalar" && to.k !== "object") return true;
+  const [given, wanted] = [componentCount(from, structs), componentCount(to, structs)];
+  const parts = (type: Type) => isNumeric(type) || isAggregate(type);
+  if (!parts(from) || !parts(to) || (isNumeric(from) && isNumeric(to))) return false;
+  // One compiler makes no struct or array of a matrix.
+  return given === null || wanted === null || given >= wanted;
 }
 
 // ---- structs and arrays: what their parts are, one after another ----
 type Layout = Array<{ part: string; count: number }>;
 
 const isAggregate = (type: Type) => type.k === "struct" || type.k === "array";
+// Precisions count as one kind: how precise a `half` is depends on the platform.
+const partOf = (type: Numeric) => (FLOAT_RANK[type.base] === undefined ? type.base : "float");
 
 /** The parts of a value in order, neighbors of one kind counted together. Null: not all are known. */
 export function layoutOf(type: Type, structs: Structs): Layout | null {
   if (isNumeric(type)) {
     const { rows, cols } = dims(type)!;
-    return [{ part: FLOAT_RANK[type.base] === undefined ? type.base : "float", count: rows * cols }];
+    return [{ part: partOf(type), count: rows * cols }];
   }
-  if (type.k === "object") return [{ part: type.key, count: 1 }];
+  if (type.k === "object") return isOpaque(type) ? null : [{ part: type.key, count: 1 }];
   if (type.k === "struct") {
     const struct = structs.get(type.symbolId);
     if (!struct || struct.partial) return null;
@@ -114,21 +138,59 @@ function joined(parts: Array<Layout | null>): Layout | null {
   return out;
 }
 
+/** The numbers a value is made of. Null: not only of numbers, or not known. */
+export function componentCount(type: Type, structs: Structs): number | null {
+  if (type.k === "object") return null;
+  const layout = layoutOf(type, structs);
+  return layout && layout.every(({ part }) => PARTS.has(part)) ? layout.reduce((sum, { count }) => sum + count, 0) : null;
+}
+const PARTS: ReadonlySet<string> = new Set<ScalarBase>(["bool", "int", "uint", "float", "min16int", "min12int", "min16uint", "int16_t", "uint16_t", "int64_t", "uint64_t"]);
+
 const sameLayout = (a: Layout, b: Layout) => a.length === b.length && a.every(({ part, count }, i) => part === b[i].part && count === b[i].count);
 
 // ---- operators ----
 
-/** The type both operands of a componentwise operator become: the widest float base, the smaller shape. */
+/** The type both operands of a componentwise operator become: the widest float base, the smaller shape. Unknown where they have none in common. */
 export function commonType(a: Type, b: Type): Type {
-  if (!isNumeric(a)) return isNumeric(b) ? b : a;
-  if (!isNumeric(b)) return a;
+  if (!isNumeric(a) || !isNumeric(b)) return T.unknown;
   const base = pickBase(a.base, b.base);
-  const da = dims(a)!;
-  const db = dims(b)!;
   if (a.k === "scalar") return withBase(b, base);
   if (b.k === "scalar") return withBase(a, base);
-  if (a.k === "vector" && b.k === "vector") return T.vector(base, Math.min(a.n, b.n));
-  return T.matrix(base, Math.min(da.rows, db.rows), Math.min(da.cols, db.cols));
+  const [first, second] = [dims(a)!, dims(b)!];
+  if (a.k === "matrix" && b.k === "matrix") {
+    const [rows, cols] = [Math.min(first.rows, second.rows), Math.min(first.cols, second.cols)];
+    const contained = [first, second].some((shape) => shape.rows === rows && shape.cols === cols);
+    return contained ? T.matrix(base, rows, cols) : T.unknown;
+  }
+  const [length, other] = [lengthOf(a), lengthOf(b)];
+  if (length !== null && other !== null) return T.vector(base, Math.min(length, other));
+  // float4 and float2x2
+  return first.rows * first.cols === second.rows * second.cols ? T.vector(base, 4) : T.unknown;
+}
+
+const isWhole = (type: Type) => isNumeric(type) && FLOAT_RANK[type.base] === undefined;
+const NEEDS_WHOLE = new Set(["&", "|", "^", "<<", ">>", "~"]);
+
+/** Whether `operator` takes a value of this type. */
+export function takesOperand(operator: string, type: Type): boolean {
+  return isOpaque(type) || (NEEDS_WHOLE.has(operator) ? isWhole(type) : isNumeric(type));
+}
+
+/** Whether `left operator right` compiles. */
+export function takesOperands(operator: string, left: Type, right: Type): boolean {
+  if (isOpaque(left) || isOpaque(right)) return true;
+  // One compiler compares objects.
+  if (left.k === "object" && left === right && (operator === "==" || operator === "!=")) return true;
+  return takesOperand(operator, left) && takesOperand(operator, right) && commonType(left, right) !== T.unknown;
+}
+
+/** Whether `condition ? left : right` compiles. */
+export function takesBranches(condition: Type, left: Type, right: Type): boolean {
+  if ([condition, left, right].some(isOpaque)) return true;
+  if (!isNumeric(condition)) return false;
+  if (left.k === "object" && left === right) return condition.k === "scalar";
+  const common = commonType(left, right);
+  return common !== T.unknown && (condition.k === "scalar" || common.k === "scalar" || withBase(condition, "float") === withBase(common, "float"));
 }
 
 function pickBase(a: ScalarBase, b: ScalarBase): ScalarBase {

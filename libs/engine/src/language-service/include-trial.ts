@@ -129,9 +129,10 @@ export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, 
     };
     for (const error of ast.errors) issue(error.token, JSON.stringify(error.message));
     for (const token of bound.unresolved) issue(token, `unresolved ${result.tokens[token].text}`);
-    for (const row of bound.issues) {
-      if (row.kind === "truncation") continue;
-      issue("token" in row ? row.token : row.first, row.kind);
+    for (const { token, kind } of bound.issues) {
+      // The word can be the type of a declaration that is still being typed.
+      const typed = kind === "notAValue" && key(tokenLocation(result.tokens[token])) === null;
+      if (!typed) issue(token, kind);
     }
     for (const error of result.diagnostics) {
       const location = key(error);

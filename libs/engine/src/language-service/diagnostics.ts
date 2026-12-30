@@ -4,7 +4,9 @@
 // the same file, ready for an editor's code action.
 
 import { tokenLocation, visibleSymbols, type BindIssue, type BoundSymbol } from "../bind/binder";
-import type { ParseError } from "../hlsl/ast";
+import { checkDeclarations } from "../check/checker";
+import type { Finding } from "../check/finding";
+import type { ParseError, Span } from "../hlsl/ast";
 import type { PragmaRecord } from "../preprocess/preprocessor";
 import { unitLineFilter } from "../services/file-view";
 import { declarationRank, type UnitServices } from "../services/services";
@@ -12,6 +14,7 @@ import { isShaderFile, parseShaderLab, type PropertyDecl } from "../shaderlab/sh
 import type { SourceFile } from "../text/source-file";
 import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
+import { methodNames } from "../types/builtin-signatures";
 import { intrinsicNames } from "../types/builtins";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
 import { BUILT_IN_FUNCTIONS, dialectNames } from "./dialect-names";
@@ -91,6 +94,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
 
   for (const e of services.unit.ast.errors) parseDiagnostic(e);
   for (const issue of bound.issues) issueDiagnostic(issue);
+  for (const finding of checkDeclarations({ ast: services.unit.ast, tokens, bound }, services.unit.ast.decls.filter(isShown))) findingDiagnostic(finding);
   for (const i of bound.unresolved) unresolvedDiagnostic(i);
   for (const pragma of services.unit.result.pragmas) entryDiagnostic(pragma);
   missingReturns();
@@ -119,6 +123,24 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     add("HLSL_CSHARP_HABIT", "error", range, e.message, next && editable(e.token) ? replace(message("fix.removeNew"), { start: range.start, end: next.start }, "") : {});
   }
 
+  /** Whether some of the declaration is written in this file. */
+  function isShown({ first, last }: Span): boolean {
+    return [first, last].some((token) => tokens[token] && tokenLocation(tokens[token]).fileId === fileId);
+  }
+
+  function findingDiagnostic({ code, severity, first, last, message: text, related = [], fixes = [] }: Finding) {
+    const range = rangeOf(first, last);
+    if (!range) return;
+    const places = related.flatMap(({ token, message: text }) => locationOf(token, text));
+    const written = fixes.filter(({ edits }) => editable(first, last, ...edits.map(({ token }) => token))).map(({ title, edits }) => ({
+      title, edits: edits.map(({ token, at, text }) => {
+        const offset = at === "before" ? tokens[token].start : tokens[token].end;
+        return edit({ start: offset, end: offset }, text);
+      }),
+    }));
+    add(code, severity ?? "error", range, text, { ...(places.length ? { related: places } : {}), ...(written.length ? { fixes: written } : {}) });
+  }
+
   function issueDiagnostic(issue: BindIssue) {
     switch (issue.kind) {
       case "unknownType": {
@@ -131,17 +153,6 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         }
         const names = editable(issue.token) ? dialectNames(issue.name) ?? similarNames(issue.name, typeNamesOf(services)) : [];
         add("HLSL_UNKNOWN_TYPE", "error", range, message("hlsl.unknownType", { name: issue.name }), rewrite(range, names));
-        return;
-      }
-      case "constructorArity": {
-        const range = rangeOf(issue.first, issue.last);
-        if (!range) return;
-        const missing = issue.expected - issue.given;
-        const close = tokens[issue.last];
-        const fixes = missing > 0 && close?.text === ")" && editable(issue.last)
-          ? { fixes: [{ title: message(missing === 1 ? "fix.fillComponent" : "fix.fillComponents"), edits: [edit({ start: close.start, end: close.start }, ", 0".repeat(missing))] }] }
-          : {};
-        add("HLSL_CONSTRUCTOR_ARITY", "error", range, message("hlsl.constructorArity", { type: typeToString(issue.type), expected: issue.expected, given: issue.given }), fixes);
         return;
       }
       case "noOverload": {
@@ -160,28 +171,37 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
       }
       case "unknownMember": {
         const range = rangeOf(issue.token);
-        const skipped = range && skippedMember(issue.struct, issue.name);
-        if (!range || !skipped) return;
-        const names = { name: issue.name, type: issue.struct.name };
+        if (!range) return;
+        const names = { name: issue.name, type: typeToString(issue.object) };
+        const { struct } = issue;
+        if (!struct) {
+          const similar = editable(issue.token) ? similarNames(issue.name, methodNames(issue.object).map(({ name }) => name)) : [];
+          add("HLSL_UNKNOWN_MEMBER", "error", range, message("hlsl.unknownMember", names), rewrite(range, similar));
+          return;
+        }
+        const skipped = skippedMember(struct, issue.name);
+        if (!skipped) return;
         if (skipped.inactive) {
           add("HLSL_UNKNOWN_MEMBER", "error", range, message("hlsl.inactiveMember", names), skipped.related ? { related: [skipped.related] } : {});
           return;
         }
-        const fields = [...bound.symbols.values()].filter(({ kind, container }) => kind === "field" && container === issue.struct.id);
-        const similar = similarNames(issue.name, fields.map((field) => field.name));
+        const called = tokens[issue.token + 1]?.text === "(";
+        const members = bound.structs.get(struct.id);
+        const similar = similarNames(issue.name, called ? members?.methods.map((method) => method.name) ?? [] : [...members?.fields.keys() ?? []]);
         add("HLSL_UNKNOWN_MEMBER", "error", range, message("hlsl.unknownMember", names),
-          !similar.length ? { related: declaredAt(issue.struct, message("hlsl.structHere", { type: issue.struct.name })) } : editable(issue.token) ? rewrite(range, similar) : {});
+          !similar.length ? { related: declaredAt(struct, message("hlsl.structHere", { type: struct.name })) } : editable(issue.token) ? rewrite(range, similar) : {});
         return;
       }
-      case "truncation": {
-        const range = rangeOf(issue.first, issue.last);
-        if (!range) return;
-        const swizzle = `.${"xyzw".slice(0, issue.to.k === "vector" ? issue.to.n : 1)}`;
-        const edits = issue.parenthesize
-          ? [edit({ start: range.start, end: range.start }, "("), edit({ start: range.end, end: range.end }, `)${swizzle}`)]
-          : [edit({ start: range.end, end: range.end }, swizzle)];
-        add("HLSL_IMPLICIT_TRUNCATION", "warning", range, message("hlsl.truncation", { from: typeToString(issue.from), to: typeToString(issue.to) }),
-          editable(issue.first, issue.last) ? { fixes: [{ title: message("fix.write", { text: swizzle }), edits }] } : {});
+      case "notAValue": {
+        const range = rangeOf(issue.token);
+        const { kind, name } = issue.symbol;
+        if (range) add("HLSL_NOT_A_VALUE", "error", range, message(kind === "function" ? "hlsl.functionAsValue" : kind === "cbuffer" ? "hlsl.bufferAsValue" : "hlsl.typeAsValue", { name }));
+        return;
+      }
+      case "notAFunction": {
+        const range = rangeOf(issue.token);
+        const { name, type } = issue.symbol;
+        if (range) add("HLSL_NOT_A_VALUE", "error", range, message("hlsl.notAFunction", { name, type: typeToString(type) }), { related: declaredAt(issue.symbol, message("hlsl.declaredHere", { name })) });
         return;
       }
     }
@@ -210,7 +230,11 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   }
 
   function declaredAt({ declToken }: BoundSymbol, text: Message): RelatedLocation[] {
-    const name = services.nameLocation(declToken);
+    return locationOf(declToken, text);
+  }
+
+  function locationOf(nameToken: number, text: Message): RelatedLocation[] {
+    const name = services.nameLocation(nameToken);
     const at = services.unit.result.files.get(name.fileId);
     return at ? [{ fileId: name.fileId, ...diagnosticSpan(at, name), message: text }] : [];
   }

@@ -52,6 +52,26 @@ test("float3(1, 2): constructor arity, fixed by filling with 0", () => {
   fixedBy(text, "HLSL_CONSTRUCTOR_ARITY", "float3(1, 2, 0)");
 });
 
+test("float3(x): a constructor takes every component, so the fix writes the cast", () => {
+  fixedBy(inFunction("float3 a = float3(c.x);"), "HLSL_CONSTRUCTOR_ARITY", "float3 a = (float3)(c.x);");
+});
+
+test("a comparison of vectors as a condition: any or all of it", () => {
+  const text = inFunction("if (c > 0) return 1;");
+  fixedBy(text, "HLSL_OPERAND", "if (any(c > 0)) return 1;");
+  assert.deepEqual(diagnosticsOf(text)[0].fixes?.map(({ title }) => formatMessage(title)), ["Write 'any(...)'", "Write 'all(...)'"]);
+});
+
+test("a name used as what it is not, and a member that an object does not have", () => {
+  const prelude = "struct S { float a; }; float f() { return 1; } Texture2D _Map; SamplerState s;";
+  const said = (body: string) => diagnosticsOf(inFunction(body, prelude)).map(({ code, message }) => `${code}: ${formatMessage(message)}`);
+  assert.deepEqual(said("return f;"), ["HLSL_NOT_A_VALUE: 'f' is a function, not a value."]);
+  assert.deepEqual(said("return S;"), ["HLSL_NOT_A_VALUE: 'S' is a type, not a value."]);
+  assert.deepEqual(said("return c();"), ["HLSL_NOT_A_VALUE: 'c' is a 'float4', not a function."]);
+  assert.deepEqual(said("return _Map.Sampel(s, c.xy);"), ["HLSL_UNKNOWN_MEMBER: 'Texture2D' has no member 'Sampel'."]);
+  fixedBy(inFunction("return _Map.Sampel(s, c.xy);", prelude), "HLSL_UNKNOWN_MEMBER", "_Map.Sample(s, c.xy)");
+});
+
 test("f(1, 2) with only f(float3): no overload, the candidate as a related location", () => {
   const list = diagnosticsOf(inFunction("f(1, 2);", "float f(float3 v) { return v.x; }"));
   assert.deepEqual(codes(list), ["HLSL_NO_OVERLOAD"]);
@@ -178,7 +198,7 @@ test("valid code has no diagnostics", () => {
     float4 s = 1;
     float3 splat = float3(c.x, c.x, c.x);
     float4x4 m4 = (float4x4)0;
-    float3x3 m3 = float3x3(m4);
+    float3x3 m3 = (float3x3)m4;
     float2 uv = c.xy;
     float k = c.x;
     half3 h = c.rgb;

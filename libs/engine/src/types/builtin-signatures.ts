@@ -158,16 +158,17 @@ type TextureShape = {
   load: string | null; // Load: texel coordinate with the mip level (or array slice) last
   sizes: string[]; // GetDimensions outputs before numberOfLevels
   gather: boolean;
+  compares: boolean; // SampleCmp*
 };
 
 const SHAPES: Record<string, TextureShape> = {
-  Texture1D: { location: "float", gradient: "float", offset: "int", load: "int2", sizes: ["width"], gather: false },
-  Texture1DArray: { location: "float2", gradient: "float", offset: "int", load: "int3", sizes: ["width", "elements"], gather: false },
-  Texture2D: { location: "float2", gradient: "float2", offset: "int2", load: "int3", sizes: ["width", "height"], gather: true },
-  Texture2DArray: { location: "float3", gradient: "float2", offset: "int2", load: "int4", sizes: ["width", "height", "elements"], gather: true },
-  Texture3D: { location: "float3", gradient: "float3", offset: "int3", load: "int4", sizes: ["width", "height", "depth"], gather: false },
-  TextureCube: { location: "float3", gradient: "float3", offset: null, load: null, sizes: ["width", "height"], gather: true },
-  TextureCubeArray: { location: "float4", gradient: "float3", offset: null, load: null, sizes: ["width", "height", "elements"], gather: true },
+  Texture1D: { location: "float", gradient: "float", offset: "int", load: "int2", sizes: ["width"], gather: false, compares: true },
+  Texture1DArray: { location: "float2", gradient: "float", offset: "int", load: "int3", sizes: ["width", "elements"], gather: false, compares: true },
+  Texture2D: { location: "float2", gradient: "float2", offset: "int2", load: "int3", sizes: ["width", "height"], gather: true, compares: true },
+  Texture2DArray: { location: "float3", gradient: "float2", offset: "int2", load: "int4", sizes: ["width", "height", "elements"], gather: true, compares: true },
+  Texture3D: { location: "float3", gradient: "float3", offset: "int3", load: "int4", sizes: ["width", "height", "depth"], gather: false, compares: false },
+  TextureCube: { location: "float3", gradient: "float3", offset: null, load: null, sizes: ["width", "height"], gather: true, compares: true },
+  TextureCubeArray: { location: "float4", gradient: "float3", offset: null, load: null, sizes: ["width", "height", "elements"], gather: true, compares: true },
 };
 
 // RW textures: no sampling; Load takes the texel coordinate without a mip level.
@@ -178,6 +179,13 @@ const RW_LOAD: Record<string, string> = {
 // Every prefix of the optional parameters gives one overload: (a), (a, b), (a, b, c).
 function withOptional(head: string, required: string[], optional: string[]): BuiltinSignature[] {
   return Array.from({ length: optional.length + 1 }, (_, k) => ({ head, params: [...required, ...optional.slice(0, k)] }));
+}
+
+/** One offset for the four texels or, where a channel is named, one for each. */
+function gatherOverloads(head: string, required: string[], offset: string | null, channel: boolean): BuiltinSignature[] {
+  const status = "out uint status";
+  const four = [1, 2, 3, 4].map((n) => `${offset} offset${n}`);
+  return [...withOptional(head, required, offset ? [`${offset} offset`, status] : [status]), ...(offset && channel ? withOptional(head, [...required, ...four], [status]) : [])];
 }
 
 function textureMethods(shape: TextureShape, elem: string, base: string, method: string): BuiltinSignature[] {
@@ -193,15 +201,17 @@ function textureMethods(shape: TextureShape, elem: string, base: string, method:
     case "SampleGrad":
       return withOptional(`${elem} SampleGrad`, ["SamplerState s", `${shape.location} location`, `${shape.gradient} ddx`, `${shape.gradient} ddy`], [...offset, ...clampStatus]);
     case "SampleCmp":
-      return withOptional("float SampleCmp", ["SamplerComparisonState s", `${shape.location} location`, "float compareValue"], [...offset, ...clampStatus]);
+      return !shape.compares ? [] : withOptional("float SampleCmp", ["SamplerComparisonState s", `${shape.location} location`, "float compareValue"], [...offset, ...clampStatus]);
     case "SampleCmpLevelZero":
-      return withOptional("float SampleCmpLevelZero", ["SamplerComparisonState s", `${shape.location} location`, "float compareValue"], [...offset, "out uint status"]);
+      return !shape.compares ? [] : withOptional("float SampleCmpLevelZero", ["SamplerComparisonState s", `${shape.location} location`, "float compareValue"], [...offset, "out uint status"]);
     case "Load":
       return shape.load ? withOptional(`${elem} Load`, [`${shape.load} location`], [...offset, "out uint status"]) : [];
     case "CalculateLevelOfDetail": case "CalculateLevelOfDetailUnclamped":
       return [{ head: `float ${method}`, params: ["SamplerState s", `${shape.gradient} location`] }];
     case "Gather": case "GatherRed": case "GatherGreen": case "GatherBlue": case "GatherAlpha":
-      return shape.gather ? withOptional(`${base}4 ${method}`, ["SamplerState s", `${shape.location} location`], [...offset, "out uint status"]) : [];
+      return shape.gather ? gatherOverloads(`${base}4 ${method}`, ["SamplerState s", `${shape.location} location`], shape.offset, method !== "Gather") : [];
+    case "GatherCmp": case "GatherCmpRed": case "GatherCmpGreen": case "GatherCmpBlue": case "GatherCmpAlpha":
+      return shape.gather ? gatherOverloads(`float4 ${method}`, ["SamplerComparisonState s", `${shape.location} location`, "float compareValue"], shape.offset, method !== "GatherCmp") : [];
     case "GetDimensions": {
       const sizes = shape.sizes.map((n) => `out uint ${n}`);
       return [
@@ -221,9 +231,10 @@ function bufferMethods(name: string, elem: string, method: string): BuiltinSigna
     const store = /^Store([234]?)$/.exec(method);
     if (store && rw) return [{ head: `void ${method}`, params: ["uint address", `uint${store[1]} values`] }];
     if (method === "GetDimensions") return [{ head: "void GetDimensions", params: ["out uint dim"] }];
-    if (rw && /^Interlocked(Add|Min|Max|Or|And|Xor|Exchange)$/.test(method)) {
-      return [{ head: `void ${method}`, params: ["uint dest", "uint value", "out uint original_value"] }];
-    }
+    if (rw && /^Interlocked(Add|Min|Max|Or|And|Xor)$/.test(method)) return withOptional(`void ${method}`, ["uint dest", "uint value"], ["out uint original_value"]);
+    if (rw && method === "InterlockedExchange") return [{ head: `void ${method}`, params: ["uint dest", "uint value", "out uint original_value"] }];
+    if (rw && method === "InterlockedCompareExchange") return [{ head: `void ${method}`, params: ["uint dest", "uint compare_value", "uint value", "out uint original_value"] }];
+    if (rw && method === "InterlockedCompareStore") return [{ head: `void ${method}`, params: ["uint dest", "uint compare_value", "uint value"] }];
     return [];
   }
   switch (method) {
@@ -243,11 +254,22 @@ function bufferMethods(name: string, elem: string, method: string): BuiltinSigna
 // Every method name the tables know; `methodNames` keeps those a type has.
 export const METHOD_NAMES = [
   "Sample", "SampleBias", "SampleLevel", "SampleGrad", "SampleCmp", "SampleCmpLevelZero", "Load",
-  "Gather", "GatherRed", "GatherGreen", "GatherBlue", "GatherAlpha", "GetDimensions", "GetSamplePosition",
+  "Gather", "GatherRed", "GatherGreen", "GatherBlue", "GatherAlpha",
+  "GatherCmp", "GatherCmpRed", "GatherCmpGreen", "GatherCmpBlue", "GatherCmpAlpha", "GetDimensions", "GetSamplePosition",
   "CalculateLevelOfDetail", "CalculateLevelOfDetailUnclamped",
   "Load2", "Load3", "Load4", "Store", "Store2", "Store3", "Store4", "Append", "Consume", "IncrementCounter", "DecrementCounter",
   "InterlockedAdd", "InterlockedMin", "InterlockedMax", "InterlockedOr", "InterlockedAnd", "InterlockedXor", "InterlockedExchange",
+  "InterlockedCompareExchange", "InterlockedCompareStore",
 ];
+
+// Methods of later shader models, which only DXC has. Their overloads are not described here.
+const NEWER_METHOD = /^(?:SampleCmp(?:Level|Bias|Grad)|GatherRaw|WriteSamplerFeedback\w*|Interlocked\w*(?:64|Float\w*))$/;
+export const isNewerMethod = (method: string): boolean => NEWER_METHOD.test(method);
+
+/** Whether the methods of this object type are all known here. */
+export const isDescribed = (object: Type): boolean => object.k === "object"
+  && (/^sampler/i.test(object.name) || /Buffer$/.test(object.name) && object.name !== "ConstantBuffer"
+    || /^(?:RW|RasterizerOrdered)?Texture(?:[123]D|Cube)/.test(object.name));
 
 /** The methods of an object type, each with its first overload (completion lists them). */
 export function methodNames(object: Type): Array<{ name: string; first: BuiltinSignature }> {
