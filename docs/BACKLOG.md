@@ -37,7 +37,7 @@
 | **Unreal Engine 지원**: `.usf`와 `.ush`, `/Engine/...` 가상 경로, Unreal의 매크로. 지금은 Unity의 것이 아닌 `.hlsl`을 다른 확장에 맡기는 설정(`unityShader.onlyUnityFiles`)만 있다 | 지원하기로 정할 때(2026-12-29에는 하지 않기로 했다) |
 | **팀 프리셋**: 키워드 프리셋을 프로젝트에 두고 함께 쓴다 | 프로젝트 파일을 써야 해서 보류했다. 개인 프리셋의 내보내기·가져오기는 있다 |
 | **Built-in 셰이더의 URP 전환 점검**: 바꿀 자리를 보이고, 뜻이 같은 것만 빠른 수정을 준다 | 쓰임을 보고 정한다 |
-| **아직 없는 진단**: 값을 돌려주지 않는 함수, 진입 함수의 시맨틱(`SV_Target` 등), `#pragma target`보다 높은 Shader Model의 함수, 우열을 가릴 수 없는 호출, 한 SubShader의 같은 `LightMode` | Unity(FXC·DXC)가 언제 오류를 내는지 먼저 잰다 |
+| **아직 없는 진단**: 한 갈래에서만 값을 돌려주는 함수(FXC·DXC 모두 오류로 끝내지만 실행 흐름을 따져야 한다), 진입 함수의 시맨틱(`SV_Target` 등), `#pragma target`보다 높은 Shader Model의 함수, 우열을 가릴 수 없는 호출, 한 SubShader의 같은 `LightMode` | Unity(FXC·DXC)가 언제 오류를 내는지 먼저 잰다 |
 | **앞 URP 버전의 지원 기간**: 최신과 LTS를 지키고, LTS는 Unity의 일반 지원이 끝나고 6개월 뒤까지, 중간 버전은 다음 버전을 지원하고 6개월 뒤까지 두자는 제안이 있다 | 지킬 버전이 셋이 될 때 |
 | **다른 Unity 버전에서의 심볼 설명**: 정의가 크게 달라진 이름은 설명을 숨긴다 | URP의 다음 마이너 버전이 나와 정의를 비교할 수 있을 때 |
 | **키워드 실측의 빈 곳**: `pnpm oracle:rendering-keywords`는 Direct3D 11만 잰다. 다른 플랫폼, XR, GPU Resident Drawer의 규칙은 C#만 읽었다 | 그 규칙이 틀렸다는 보고가 있거나 고칠 때 |

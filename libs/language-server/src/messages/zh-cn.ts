@@ -41,6 +41,7 @@ export const ZH_CN: Record<MessageKey, string> = {
   "hlsl.candidate": "候选：{signature}",
   "hlsl.swizzle": "“{name}”不是 {type} 可用的分量重组（swizzle）。",
   "hlsl.unknownMember": "“{type}”没有成员“{name}”。",
+  "hlsl.noReturn": "“{name}”没有返回任何值，其类型为“{type}”。",
   "hlsl.structHere": "“{type}”在此处声明。",
   "hlsl.inactiveMember": "“{type}”的成员“{name}”只在当前未激活的代码中声明。",
   "hlsl.truncation": "{from} 被隐式截断为 {to}。",

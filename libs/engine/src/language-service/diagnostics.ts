@@ -19,7 +19,7 @@ import { isWholeFileProgram } from "../unit/package-units";
 import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
 import { similarNames } from "./similar-names";
-import { bodyMentions, directLocation, ENTRY_PRAGMAS, sourceTokens } from "./source-structure";
+import { bodyMentions, directLocation, ENTRY_PRAGMAS, functionDeclarations, reached, sourceTokens } from "./source-structure";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
@@ -93,6 +93,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   for (const issue of bound.issues) issueDiagnostic(issue);
   for (const i of bound.unresolved) unresolvedDiagnostic(i);
   for (const pragma of services.unit.result.pragmas) entryDiagnostic(pragma);
+  missingReturns();
   for (const d of services.unit.result.diagnostics) {
     if (d.fileId !== fileId) continue;
     add("PP_DIRECTIVE", d.severity === "error" ? "error" : "warning", { start: d.start, end: Math.max(d.start + 1, d.end) }, d.message);
@@ -183,6 +184,28 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
           editable(issue.first, issue.last) ? { fixes: [{ title: message("fix.write", { text: swizzle }), edits }] } : {});
         return;
       }
+    }
+  }
+
+  // A function that an entry point reaches and that returns nothing anywhere.
+  // Measured in Unity 6000.7: FXC compiles one that is never called, and one
+  // that returns only in a loop. Where a branch has no value needs the flow
+  // of the code, which is not followed.
+  function missingReturns() {
+    const source = file && services.unit.result.includes.every(({ targetFileId }) => targetFileId !== null) ? file : null;
+    const silent = !source ? [] : functionDeclarations(services).filter(({ nameToken, returnType, body, first, last }) => {
+      const [from, to] = [directLocation(services, first), directLocation(services, last)];
+      if (!body || returnType.name === "void" || from?.fileId !== fileId || to?.fileId !== fileId || !rangeOf(nameToken)) return false;
+      const inside = (token: number) => first <= token && token <= last;
+      // A macro that is not defined, a skipped branch or what follows an error can have the return.
+      return !bound.unresolved.some(inside) && !services.unit.ast.errors.some(({ token }) => inside(token))
+        && !tokens.slice(body.first, body.last).some(({ text }) => text === "return")
+        && !sourceTokens(source).some(({ text, start }) => text === "return" && from.start <= start && start < to.end);
+    });
+    if (!silent.length) return;
+    const called = new Set([...reached(services).functions].map(({ declToken }) => declToken));
+    for (const { nameToken, name, returnType } of silent) {
+      if (called.has(nameToken)) add("HLSL_NO_RETURN", "error", rangeOf(nameToken)!, message("hlsl.noReturn", { name, type: returnType.name }));
     }
   }
 

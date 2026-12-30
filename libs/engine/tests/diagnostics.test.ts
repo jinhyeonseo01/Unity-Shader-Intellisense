@@ -157,6 +157,21 @@ test("a Built-in function offers the one of the Core package where the program h
   assert.deepEqual(diagnosticsOf(inFunction("float4 p = UnityObjectToClipPos(c);")).map(({ code, fixes }) => [code, fixes]), [["HLSL_UNRESOLVED", undefined]]);
 });
 
+test("a function that is called and never returns a value", () => {
+  const found = (declare: string, body = "return f(c.x);", pragma = "#pragma fragment frag") =>
+    diagnosticsOf(`${pragma}\n${declare}\nfloat4 frag(float4 c : COLOR) : SV_Target { ${body} }\n`).filter(({ code }) => code === "HLSL_NO_RETURN").map(({ severity, line, message }) => [severity, line, formatMessage(message)]);
+  const silent = "float f(float x) { x *= 2; }";
+  assert.deepEqual(found(silent), [["error", 2, "'f' never returns a value. Its type is 'float'."]]);
+  assert.deepEqual(found("", "c = 1;"), [["error", 3, "'frag' never returns a value. Its type is 'float4'."]]);
+  // Unity compiles it while nothing calls it, and a header alone does not say what calls it.
+  assert.deepEqual(found(silent, "return c;"), []);
+  assert.deepEqual(found(silent, "return f(c.x);", ""), []);
+  for (const fine of [
+    "void f(float x) { x *= 2; }", "float f(float x);", "float f(float x) { for (int i = 0; i < 4; i++) { return x; } }",
+    "float f(float x) {\n#ifdef _A\n    return x;\n#endif\n}", "#define OUT(v) return v\nfloat f(float x) { OUT(x); }", "float f(float x) { UNKNOWN(x); }",
+  ]) assert.deepEqual(found(fine, "f(c.x); return c;"), [], fine);
+});
+
 test("valid code has no diagnostics", () => {
   assert.deepEqual(diagnosticsOf(inFunction(`float3 v = float3(1, 2, 3);
     float4 w = float4(v, 1);

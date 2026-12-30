@@ -44,6 +44,39 @@ export function directLocation(services: UnitServices, index: number): Location 
   return token && !token.expansion ? { fileId: token.fileId, start: token.start, end: token.end } : null;
 }
 
+/** The functions that code from the entry points on calls, and the ids of the variables it reads. */
+export function reached(services: UnitServices): { functions: ReadonlySet<BoundSymbol>; reads: ReadonlySet<string> } {
+  const { bound, result } = services.unit;
+  const bodies = new Map(functionDeclarations(services).filter(({ body }) => body).map((fn) => [fn.nameToken, fn]));
+  const occurrences = [...bound.occurrences].sort((a, b) => a.token - b.token);
+  const firstFrom = (token: number) => {
+    let low = 0;
+    for (let high = occurrences.length; low < high;) {
+      const middle = (low + high) >> 1;
+      if (occurrences[middle].token < token) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const functions = new Set<BoundSymbol>();
+  for (const pragma of result.pragmas) {
+    const [stage, entry] = pragma.text.split(/\s+/, 2);
+    if (pragma.honored && ENTRY_PRAGMAS.has(stage)) for (const symbol of bound.globals.get(entry) ?? []) functions.add(symbol);
+  }
+  const reads = new Set<string>();
+  // A Set visits what is added while it is iterated.
+  for (const { declToken } of functions) {
+    const body = bodies.get(declToken);
+    if (!body) continue;
+    for (let i = firstFrom(body.first); i < occurrences.length && occurrences[i].token <= body.last; i++) {
+      const symbol = bound.symbols.get(occurrences[i].symbolId);
+      if (symbol?.kind === "function") functions.add(symbol);
+      else if (symbol?.kind === "variable" && occurrences[i].role !== "decl") reads.add(symbol.id);
+    }
+  }
+  return { functions, reads };
+}
+
 /** Whether any `#define` of these macros, in a branch taken or not, names `name` in its body. */
 export function bodyMentions(files: readonly SourceFile[], macros: ReadonlySet<string>, name: string): boolean {
   const named = new RegExp(String.raw`\b${name}\b`);

@@ -16,10 +16,9 @@ import { message, type Message } from "../text/message";
 import { typeToString, type Type } from "../types/type";
 import { unitShader } from "./cursor-profile";
 import { diagnosticSpan, type Diagnostic, type DiagnosticFix, type DiagnosticSeverity, type RelatedLocation } from "./diagnostics";
-import { functionDeclarations } from "./source-structure";
+import { reached } from "./source-structure";
 
 const MATERIAL_BUFFER = "UnityPerMaterial";
-const ENTRY_STAGES = new Set(["vertex", "fragment", "hull", "domain", "geometry"]);
 
 /** The variable a material or a script can set under this name in the unit. */
 export function uniformNamed({ unit }: UnitServices, name: string): BoundSymbol | null {
@@ -107,38 +106,6 @@ function materialBuffer({ unit: { ast, bound } }: UnitServices): MaterialBuffer 
   return { decl, members, size: Math.ceil(end / 16) * 16 };
 }
 
-function reachedReads(services: UnitServices): Set<string> {
-  const { bound, result } = services.unit;
-  const bodies = new Map(functionDeclarations(services).filter(({ body }) => body).map((fn) => [fn.nameToken, fn]));
-  const occurrences = [...bound.occurrences].sort((a, b) => a.token - b.token);
-  const firstFrom = (token: number) => {
-    let low = 0;
-    for (let high = occurrences.length; low < high;) {
-      const middle = (low + high) >> 1;
-      if (occurrences[middle].token < token) low = middle + 1;
-      else high = middle;
-    }
-    return low;
-  };
-  const functions = new Set<BoundSymbol>();
-  for (const pragma of result.pragmas) {
-    const [stage, entry] = pragma.text.split(/\s+/, 2);
-    if (pragma.honored && ENTRY_STAGES.has(stage)) for (const symbol of bound.globals.get(entry) ?? []) functions.add(symbol);
-  }
-  const reads = new Set<string>();
-  // A Set visits what is added while it is iterated.
-  for (const { declToken } of functions) {
-    const body = bodies.get(declToken);
-    if (!body) continue;
-    for (let i = firstFrom(body.first); i < occurrences.length && occurrences[i].token <= body.last; i++) {
-      const symbol = bound.symbols.get(occurrences[i].symbolId);
-      if (symbol?.kind === "function") functions.add(symbol);
-      else if (symbol?.kind === "variable" && occurrences[i].role !== "decl") reads.add(symbol.id);
-    }
-  }
-  return reads;
-}
-
 const facts = new WeakMap<UnitServices, PassFacts | null>();
 
 function passFacts(services: UnitServices, doc: ShaderDocument): PassFacts | null {
@@ -147,7 +114,7 @@ function passFacts(services: UnitServices, doc: ShaderDocument): PassFacts | nul
   if (known === undefined) {
     const pass = unit.pass && doc.subShaders[unit.pass.subShader]?.passes[unit.pass.pass];
     known = pass ? {
-      services, pass, subShader: unit.pass!.subShader, buffer: materialBuffer(services), reads: reachedReads(services),
+      services, pass, subShader: unit.pass!.subShader, buffer: materialBuffer(services), reads: reached(services).reads,
       whole: !unit.ast.errors.length && unit.result.includes.every(({ targetFileId }) => targetFileId !== null),
     } : null;
     facts.set(services, known);

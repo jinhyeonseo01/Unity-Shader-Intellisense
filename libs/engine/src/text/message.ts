@@ -46,6 +46,7 @@ export const MESSAGES = {
   "hlsl.candidate": "Candidate: {signature}",
   "hlsl.swizzle": "'{name}' is not a swizzle of {type}.",
   "hlsl.unknownMember": "'{type}' has no member '{name}'.",
+  "hlsl.noReturn": "'{name}' never returns a value. Its type is '{type}'.",
   "hlsl.structHere": "'{type}' is declared here.",
   "hlsl.inactiveMember": "'{type}' declares '{name}' only in code that is inactive here.",
   "hlsl.truncation": "Implicit truncation of {from} to {to}.",

@@ -41,6 +41,7 @@ export const KO: Record<MessageKey, string> = {
   "hlsl.candidate": "후보: {signature}",
   "hlsl.swizzle": "'{name}'은(는) {type}에 쓸 수 있는 스위즐이 아닙니다.",
   "hlsl.unknownMember": "'{type}'에는 '{name}' 멤버가 없습니다.",
+  "hlsl.noReturn": "'{name}'이(가) 값을 돌려주지 않습니다. 반환 타입은 '{type}'입니다.",
   "hlsl.structHere": "'{type}'은(는) 여기에 선언되어 있습니다.",
   "hlsl.inactiveMember": "'{type}'의 '{name}' 멤버는 지금 비활성인 코드에만 선언되어 있습니다.",
   "hlsl.truncation": "{from} 값이 {to} 크기로 잘립니다.",

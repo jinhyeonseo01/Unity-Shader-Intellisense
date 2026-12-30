@@ -9,6 +9,7 @@
 - The header offered for a name is the one that URP's shaders share: `SampleSceneNormals` comes with `DeclareNormalsTexture.hlsl`, not with a header of screen space reflections. Deprecated headers, and those that bring the material of another shader, are not offered.
 - `UnityObjectToClipPos`, `UnityObjectToWorldNormal` and `UnityObjectToWorldDir` in a URP shader come with a quick fix that writes the function of the Core package.
 - Where no overload fits, the current functions are listed before the deprecated ones. A member that a struct does not have leads to the struct.
+- A function that is called and never returns its value is an error, as it is in Unity.
 
 ## 1.2.2
 
