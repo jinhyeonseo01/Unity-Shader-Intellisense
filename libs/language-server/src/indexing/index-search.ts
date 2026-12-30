@@ -20,6 +20,7 @@ import { keywordRename, type KeywordRename, type KeywordRenameQuery } from "./ke
 import { nameUsesQuery, type NameUsesQuery, type NameUsesResult } from "./name-uses";
 import { csharpNameQuery, type CSharpNameQuery, type CSharpNameResult } from "./csharp-name-query";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
+import { symbolHelp, type SymbolHelp, type SymbolHelpQuery } from "./symbol-help";
 import { symbolQuery, type SymbolQuery, type SymbolQueryResult } from "./symbol-search";
 
 export type IndexQuery =
@@ -31,6 +32,7 @@ export type IndexQuery =
   | KeywordRenameQuery
   | VariantQuery
   | SymbolQuery
+  | SymbolHelpQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
   | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shader">)
   | { kind: "symbols"; name: string }
@@ -54,6 +56,7 @@ export type IndexQueryResult =
   | NameUsesResult
   | { kind: "keywordRename"; found: KeywordRename }
   | SymbolQueryResult
+  | SymbolHelp
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
   | { kind: "variants"; report: VariantResult | null }
@@ -208,6 +211,7 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
     ({ fileId, includes: includes.map(({ line, literal, targetFileId }) => [line, literal, targetFileId]) })) };
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
   if (query.kind === "symbolSearch" || query.kind === "symbol") return symbolQuery(index, project, query);
+  if (query.kind === "symbolHelp") return symbolHelp(index, project, query, current);
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
   if (query.kind === "rename") return { kind: "rename", ...await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);

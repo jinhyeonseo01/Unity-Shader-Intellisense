@@ -10,12 +10,10 @@ import { fileUri } from "./features/positions";
 import { diagnosticKey, type VariantFinding, type VariantResult } from "./indexing/variant-check";
 import { changedSince, readBuildVariants, stagesOf } from "./project/build-variants";
 import { pathKey } from "./project/path-key";
-import type { ProjectFiles } from "./project/project-files";
 import type { DocumentContext, ProjectAnalyses } from "./project/project-analyses";
-import { assetOfShader } from "./project/graph-shaders";
-import { compiledVariant, type CompiledVariant, type UnityAnswer, type UnityVariantRequest } from "./project/unity-bridge";
-import { unityPlatform } from "./project/unity-platforms";
+import type { UnityAnswer, UnityVariantRequest } from "./project/unity-bridge";
 import type { CompiledStage, CompileVariantParams, UnityRefusal, VariantCheck, VariantDiagnosticData, VariantReport } from "./protocol";
+import { compileInUnity } from "./unity-compile";
 import { messagesOfPass, type CompiledMessage } from "./unity-messages";
 
 /** The setting `unityShader.diagnostics.variants`. */
@@ -123,20 +121,16 @@ export class VariantChecks {
   /** Has Unity compile the stages of a checked combination, which the report tells of as long as it holds. */
   async compile({ uri, report, pass, combination }: CompileVariantParams, ask: (projectRoot: string, stage: UnityVariantRequest) => Promise<UnityAnswer>): Promise<UnityRefusal | null> {
     const kept = this.results.get(uri);
-    const { id, shader, name, stages, combinations } = kept?.id === report ? kept.result.checkedPasses[pass] ?? {} : {} as Partial<VariantResult["checkedPasses"][number]>;
-    const chosen = combinations?.[combination];
-    if (!kept || !id || !chosen) return null;
-    const platform = unityPlatform(kept.platform);
-    if (!platform) return "platform";
+    const program = kept?.id === report ? kept.result.checkedPasses[pass] : undefined;
+    const chosen = program?.combinations[combination];
+    if (!kept || !chosen) return null;
     if (this.options.unsaved?.().some((open) => kept.files.has(fileKey(open)))) return "unsaved";
     const { files, project } = kept.context;
-    const answers = await Promise.all(stages!.map(({ stage }) =>
-      ask(project.root, { asset: assetOfShader(shader!), ...id, passName: name ?? "", stage, keywords: chosen.keywords, ...platform })));
-    const refused = answers.find(({ error }) => error !== null);
-    if (refused) return refused.error;
+    const made = await compileInUnity(program, chosen.keywords, kept.platform, files, (stage) => ask(project.root, stage));
+    if (!made || made.refused !== null) return made?.refused ?? null;
     // What Unity compiled is not what a later result is about.
     if (this.results.get(uri) !== kept) return null;
-    kept.compiled.set(placeKey(pass, combination), compiledStages(stages!.map(({ stage }, at) => ({ stage, ...compiledVariant(answers[at].content!) })), files));
+    kept.compiled.set(placeKey(pass, combination), made.stages);
     if (this.running?.uri !== uri) this.sink.status(kept.status);
     return null;
   }
@@ -334,21 +328,6 @@ export class VariantChecks {
     }
     for (const line of reportLines(context.fileId, platform, last!, performance.now() - from)) this.sink.log(line);
   }
-}
-
-/** The compilers of some platforms take all stages with the first one, and give nothing for the others. */
-function compiledStages(made: (CompiledVariant & { stage: string })[], files: ProjectFiles): CompiledStage[] {
-  const results: CompiledStage[] = [];
-  for (const { stage, messages, ...result } of made) {
-    if (results.length && result.success && result.size === 0) {
-      results[0].stages.push(stage);
-      continue;
-    }
-    results.push({ stages: [stage], ...result, messages: messages.flatMap(({ file, line, severity, message }) =>
-      // As for the diagnostics: a warning about a file that Unity keeps is none its user can act on.
-      files.readOnly(file) && severity !== "Error" ? [] : [{ fileId: file, uri: fileUri(files, file), line: Math.max(0, line - 1), severity: severity === "Error" ? "error" : "warning", message }]) });
-  }
-  return results;
 }
 
 const LIMITS = { time: "the time limit", analyses: "the limit of analyses", memory: "the memory limit" };

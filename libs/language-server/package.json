@@ -5,6 +5,7 @@
   "exports": {
     "./protocol": "./src/protocol.ts",
     "./index-worker": "./src/indexing/index-worker.ts",
+    "./offline": "./src/offline/index.ts",
     "./server": "./src/server.ts"
   },
   "dependencies": {

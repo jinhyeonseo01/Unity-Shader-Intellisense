@@ -54,6 +54,9 @@ export type DocumentContext = Pick<Located<unknown>, "project" | "files" | "serv
   profile: QueryProfile; hostSource: HostSource; revision: number;
 };
 
+/** What a file was found to be in one context. `incomplete`: an include it reads, or one of theirs, was not found. */
+export type AnalyzedView = { context: DocumentContext; view: FileViewAnswer | null; incomplete: boolean };
+
 // Keep other paths tried separate: only files actually read can gain a host.
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
 
@@ -546,9 +549,9 @@ export class ProjectAnalyses<T = unknown> {
    * `reachedBy`. `reaches`: the other open documents it reads and its last
    * analysis did not, since the pass it ran in may now host them; none after
    * a first analysis, since opening a document reaches the headers it can
-   * host. `incomplete`: an include it reads, or one of theirs, was not found. Null: the document is in no project.
+   * host. Null: the document is in no project.
    */
-  async documentView(uri: string, current = () => true): Promise<{ context: DocumentContext; view: FileViewAnswer | null; incomplete: boolean; reaches: string[] } | null> {
+  async documentView(uri: string, current = () => true): Promise<(AnalyzedView & { reaches: string[] }) | null> {
     const context = await this.documentContext(uri, current);
     if (!context || !current()) return null;
     const answer = await context.service.fileViewWithDependencies(context.fileId, context.profile, current);

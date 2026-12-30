@@ -13,7 +13,8 @@ import type { ProjectIndex } from "./project-index";
 import { nameKey } from "./shader-links";
 import { declaredKeywords, declaresKeyword, fileOf, namesOf, programFiles, reachOf, shaderChain, sourceOf } from "./shader-reach";
 
-export type NameUsesQuery = { kind: "nameUses"; action: "definition" | "references" | "hover"; fileId: string; line: number; col: number };
+/** `named` asks for the uses of a name without a place where it is written. */
+export type NameUsesQuery = { kind: "nameUses" } & ({ action: "definition" | "references" | "hover"; fileId: string; line: number; col: number } | { action: "named"; name: string });
 /** `text`: the declaration as the shader writes it. */
 export type NameDeclaration = { at: FileLocation; text: string; shader: string };
 export type NameUsesResult = {
@@ -25,7 +26,8 @@ export type NameUsesResult = {
   places?: NamePlace[];
 };
 
-export type NamePlace = FileLocation & { declaration?: boolean };
+/** `unsure`: a C# string of a file that does not show which shader it is for. */
+export type NamePlace = FileLocation & { declaration?: boolean; unsure?: true };
 /** `programs`: the shaders and programs that have the name, those of the project's own folders first. */
 export type NameTarget = { kind: "property" | "keyword"; name: string; programs: string[] };
 /** The name as written at `site`, where it was asked for. */
@@ -177,13 +179,25 @@ export const shaderGuids = ({ materials: { guids } }: ProjectIndex, programs: re
 const MATERIAL = /^--- !u!21 [^\n]*\n(?:(?!--- )[^\n]*(?:\n|$))*/gm;
 const KEYWORD_LIST = /^  m_(?:Valid|Invalid)Keywords:[ \t]*\n((?:  - [^\n]*(?:\n|$))*)/gm;
 
+/** The materials in a Unity file that have one of the shaders, and where each starts. */
+const materialsIn = (text: string, guids: readonly string[]) => [...text.matchAll(MATERIAL)].flatMap(({ 0: material, index: from }) => {
+  const shader = /^  m_Shader: \{[^}]*guid: (\w+)/m.exec(material)?.[1];
+  return shader && guids.includes(shader) ? [{ material, from }] : [];
+});
+
+/** Where those materials keep a value of the property. */
+function savedValues(fileId: string, text: string, guids: readonly string[], name: string): FileLocation[] {
+  if (!text.includes(`- ${name}:`)) return [];
+  const file = new SourceFile(fileId, text);
+  return materialsIn(text, guids).flatMap(({ material, from }) => [...material.matchAll(new RegExp(`^ *- (?=${name}:)`, "gm"))].map(({ 0: before, index }) =>
+    locationIn(file, from + index + before.length, from + index + before.length + name.length)));
+}
+
 /** Where the materials in a Unity file that have one of the shaders list the keyword. */
 export function savedKeywords(fileId: string, text: string, guids: readonly string[], name: string): FileLocation[] {
   if (!text.includes(`- ${name}`)) return [];
   const file = new SourceFile(fileId, text);
-  return [...text.matchAll(MATERIAL)].flatMap(({ 0: material, index: from }) => {
-    const shader = /^  m_Shader: \{[^}]*guid: (\w+)/m.exec(material)?.[1];
-    if (!shader || !guids.includes(shader)) return [];
+  return materialsIn(text, guids).flatMap(({ material, from }) => {
     return [...material.matchAll(KEYWORD_LIST)].flatMap((list) => {
       let at = from + list.index + list[0].length - list[1].length;
       return list[1].split("\n").flatMap((line) => {
@@ -195,27 +209,52 @@ export function savedKeywords(fileId: string, text: string, guids: readonly stri
   });
 }
 
-/** Where the `.mat` files list the keyword. */
-export function materialPlaces(index: ProjectIndex, { name, programs }: NameTarget): FileLocation[] {
+/** Where the `.mat` files list the keyword, or keep a value of the property. */
+export function materialPlaces(index: ProjectIndex, { kind, name, programs }: NameTarget): FileLocation[] {
   const guids = shaderGuids(index, programs);
-  return guids.length ? [...index.observations.assets].flatMap(([id, text]) => (/\.mat$/i.test(id) && text ? savedKeywords(id, text, guids, name) : [])) : [];
+  const saved = kind === "keyword" ? savedKeywords : savedValues;
+  return guids.length ? [...index.observations.assets].flatMap(([id, text]) => (/\.mat$/i.test(id) && text ? saved(id, text, guids, name) : [])) : [];
 }
 
-export function nameUsesQuery(index: ProjectIndex, files: ProjectFiles, { action, fileId, line, col }: NameUsesQuery): NameUsesResult {
-  const fromShader = isSourceFile(fileId);
-  const subject = fromShader ? nameInShader(index, fileId, line, col) : nameInCSharp(index, fileId, line, col);
-  if (!subject) return { kind: "nameUses" };
-  const result: NameUsesResult = { kind: "nameUses", site: subject.site, of: subject.kind };
-  const declared = action === "references" && fromShader && subject.kind === "property" ? [] : declarations(index, subject);
-  if (action !== "references") return { ...result, declarations: declared };
+/** What the name is in the project's own shaders, or in those of packages when none of the project's has it. */
+function nameInProject(index: ProjectIndex, files: ProjectFiles, name: string): NameTarget | null {
+  const all = programFiles(index);
+  for (const programs of [all.filter((id) => !files.readOnly(id)), all]) {
+    const declaring = programs.filter((id) => declaresKeyword(index, id, name));
+    if (declaring.length) return { kind: "keyword", name, programs: declaring };
+    const having = programs.filter((id) => propertyOf(index, id, name));
+    if (having.length) return { kind: "property", name, programs: having };
+  }
+  return null;
+}
+
+/** The places of the name, each once: those of `declared` and in scripts, and in shader code and materials if asked for. */
+function placesOf(index: ProjectIndex, files: ProjectFiles, target: NameTarget, declared: readonly NameDeclaration[], wanted: { shaders: boolean; materials: boolean }): NamePlace[] {
   const places = new Map<string, NamePlace>();
   const add = (at: NamePlace) => {
     const key = placeKey(at);
     if (!places.has(key)) places.set(key, at);
   };
   for (const { at } of declared) add({ ...at, declaration: true });
-  if (!fromShader) for (const { file, sites } of shaderSpellings(index, subject)) for (const { start, end } of sites) add(locationIn(file, start, end));
-  for (const { at } of csharpPlaces(index, files, subject)) add(at);
-  if (subject.kind === "keyword") for (const at of materialPlaces(index, subject)) add(at);
-  return { ...result, places: [...places.values()] };
+  if (wanted.shaders) for (const { file, sites } of shaderSpellings(index, target)) for (const { start, end } of sites) add(locationIn(file, start, end));
+  for (const { at, sure } of csharpPlaces(index, files, target)) add(sure ? at : { ...at, unsure: true });
+  if (wanted.materials) for (const at of materialPlaces(index, target)) add(at);
+  return [...places.values()];
+}
+
+export function nameUsesQuery(index: ProjectIndex, files: ProjectFiles, query: NameUsesQuery): NameUsesResult {
+  if (query.action === "named") {
+    const target = nameInProject(index, files, query.name);
+    if (!target) return { kind: "nameUses" };
+    const declared = declarations(index, target);
+    return { kind: "nameUses", of: target.kind, declarations: declared, places: placesOf(index, files, target, declared, { shaders: true, materials: true }) };
+  }
+  const { action, fileId, line, col } = query;
+  const fromShader = isSourceFile(fileId);
+  const subject = fromShader ? nameInShader(index, fileId, line, col) : nameInCSharp(index, fileId, line, col);
+  if (!subject) return { kind: "nameUses" };
+  const result: NameUsesResult = { kind: "nameUses", site: subject.site, of: subject.kind };
+  const declared = action === "references" && fromShader && subject.kind === "property" ? [] : declarations(index, subject);
+  if (action !== "references") return { ...result, declarations: declared };
+  return { ...result, places: placesOf(index, files, subject, declared, { shaders: !fromShader, materials: subject.kind === "keyword" }) };
 }

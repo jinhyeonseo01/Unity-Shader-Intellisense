@@ -36,6 +36,10 @@ export type IncludeSuggestion = {
 const catalogs = new WeakMap<ProjectIndex, Map<string, IncludeDeclaration[]>>();
 const packageOf = (id: string) => /^Packages\/[^/]+/.exec(id)?.[0];
 const publicLibrary = (id: string) => /^Packages\/[^/]+\/ShaderLibrary\//.test(id);
+/** Whether a package's shader declares it for itself, such as the `_MainTex` of the terrain. */
+const isShadersVariable = ({ fileId, kind }: IncludeDeclaration) => kind === "variable" && fileId.startsWith("Packages/") && !publicLibrary(fileId);
+/** The headers that declare the material of a shader. */
+const materialHeadersOf = (known: ReadonlyMap<string, readonly IncludeDeclaration[]>) => new Set(known.get("UnityPerMaterial")?.map(({ fileId }) => fileId));
 
 /** Populate the worker's derived lookup before publishing a snapshot, without serializing it. */
 export async function includeCatalog(index: ProjectIndex, current: () => boolean, yieldAnalysis: () => Promise<void> = setImmediate): Promise<Map<string, IncludeDeclaration[]> | null> {
@@ -131,6 +135,17 @@ function findPlans(index: ProjectIndex, origins: ReadonlySet<string>, materialHe
   return plans;
 }
 
+/**
+ * The headers that bring a name, each set in the order to include them, the
+ * likeliest first. None for one that only shaders declare, or that is a
+ * variable of a package's shader.
+ */
+export async function includesOf(index: ProjectIndex, name: string, current: () => boolean): Promise<string[][]> {
+  const known = await includeCatalog(index, current);
+  const declarations = (known?.get(name) ?? []).filter((declared) => !isShadersVariable(declared));
+  return known && declarations.length ? entryPlans(index, declarations, materialHeadersOf(known)) : [];
+}
+
 /** Headers tried for one request. */
 const MAX_TRIALS = 16;
 /** A completion list is waited for at each key: after this time it tries no other header, and the next key goes on with them. */
@@ -158,8 +173,8 @@ export function trialSourceChanged(root: string, fileId: string): void {
 /**
  * The declarations of a name whose header can be what is missing. Unity's own
  * headers are not, for the variables a shader declares itself: of its
- * properties, and those a package's shader has in its own header, such as the
- * `_MainTex` of the terrain. Nor for what HLSL writes otherwise.
+ * properties, and those a package's shader has in its own header. Nor for
+ * what HLSL writes otherwise.
  */
 function declarationsOf(file: SourceFile, known: ReadonlyMap<string, readonly IncludeDeclaration[]>, readOnly: (fileId: string) => boolean) {
   const properties = isShaderFile(file.fileId) ? parseShaderLab(file).properties : [];
@@ -169,8 +184,7 @@ function declarationsOf(file: SourceFile, known: ReadonlyMap<string, readonly In
     let rows = found.get(name);
     if (!rows) {
       const ofShader = own.has(name) || dialectNames(name) !== undefined;
-      rows = (known.get(name) ?? []).filter(({ fileId, kind }) => !readOnly(fileId) ||
-        !(ofShader || (kind === "variable" && fileId.startsWith("Packages/") && !publicLibrary(fileId))));
+      rows = (known.get(name) ?? []).filter((declared) => !readOnly(declared.fileId) || !(ofShader || isShadersVariable(declared)));
       found.set(name, rows);
     }
     return rows;
@@ -209,7 +223,7 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
   const known = await includeCatalog(index, current);
   if (!known || !current()) return [];
   const declarations = declarationsOf(file, known, (id) => files.readOnly(id));
-  const materialHeaders = new Set(known.get("UnityPerMaterial")?.map(({ fileId: id }) => id));
+  const materialHeaders = materialHeadersOf(known);
   let trials = 0;
   const answers: IncludeSuggestion[] = [];
   for (const at of query.positions) {
