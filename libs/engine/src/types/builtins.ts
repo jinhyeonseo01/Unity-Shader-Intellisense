@@ -115,8 +115,8 @@ export function methodReturnType(object: Type, method: string): Type | null {
 // `obj[i]` on objects (textures, buffers).
 export function objectIndexType(object: Type): Type | null {
   if (object.k !== "object") return null;
-  if (/ByteAddress|^TextureCube/.test(object.name)) return null;
-  if (/Texture|Buffer/.test(object.name)) return elementType(object);
+  if (/ByteAddress|^TextureCube|^Append|^Consume/.test(object.name)) return null;
+  if (/Texture|Buffer|Patch$/.test(object.name)) return elementType(object);
   return null;
 }
 

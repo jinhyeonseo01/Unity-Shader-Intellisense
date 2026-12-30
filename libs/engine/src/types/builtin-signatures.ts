@@ -10,7 +10,7 @@
 //   other      the type itself (`float2`, `SamplerState`, ...)
 
 import { conversionCost, takesOutput, type Structs } from "./conversion";
-import { dims, isNumeric, OBJECT_TYPE_RE, parseNumericTypeName, T, typeToString, type Type } from "./type";
+import { dims, DXR_TYPES, isNumeric, OBJECT_TYPE_RE, parseNumericTypeName, T, typeToString, type Type } from "./type";
 import { dxrIntrinsics, rayQueryMethods } from "./dxr";
 
 /** `element`: the type that a parameter names, where that is one of the program (`Append(S value)`). */
@@ -158,7 +158,7 @@ function takes(param: string, arg: Type, structs: Structs, element: Type = T.unk
   if (type === "T") return isNumeric(arg);
   if (/^[a-z]+[NM]$/.test(type)) return isNumeric(arg) && arg.k !== "matrix";
   if (/^[a-z]+[NM]x[NMP]$/.test(type)) return isNumeric(arg) && arg.k !== "vector";
-  const known = parseNumericTypeName(type) ?? (type === "string" ? T.string : OBJECT_TYPE_RE.test(type) ? T.object(type) : element);
+  const known = parseNumericTypeName(type) ?? (type === "string" ? T.string : OBJECT_TYPE_RE.test(type) || DXR_TYPES.includes(type) ? T.object(type) : element);
   return isOutput(param) ? (isNumeric(arg) || !isNumeric(known)) && takesOutput(known, arg) : conversionCost(arg, known, structs) !== Infinity;
 }
 
@@ -305,6 +305,13 @@ export const isNewerMethod = (method: string): boolean => NEWER_METHOD.test(meth
 export const isDescribed = (object: Type): boolean => object.k === "object"
   && (/^sampler/i.test(object.name) || /Buffer$/.test(object.name) && object.name !== "ConstantBuffer"
     || /^(?:RW|RasterizerOrdered)?Texture(?:[123]D|Cube)/.test(object.name));
+
+/** Whether an object of the type can have the method. */
+export const hasMethod = (object: Type, method: string): boolean => !isDescribed(object) || isNewerMethod(method) || methodSignatures(object, method).length > 0;
+
+/** `mips` and `sample`, which are read by two indices: `t.mips[level][texel]`. */
+export const hasIndexedField = (object: Type, field: string): boolean => object.k === "object"
+  && (field === "mips" ? /^Texture(?:[12]D(?:Array)?|3D)$/ : /^Texture2DMS(?:Array)?$/).test(object.name) && (field === "mips" || field === "sample");
 
 /** The methods of an object type, each with its first overload (completion lists them). */
 export function methodNames(object: Type): Array<{ name: string; first: BuiltinSignature }> {

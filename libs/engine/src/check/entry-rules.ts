@@ -23,10 +23,17 @@ const RAY_PARAMETERS: Readonly<Record<string, readonly string[] | undefined>> = 
   closesthit: ["inout Payload payload", "Attributes attributes"],
   anyhit: ["inout Payload payload", "Attributes attributes"],
   callable: ["inout Parameters parameters"],
+  intersection: [],
 };
+const SHADER_NAMES = ["compute", "vertex", "pixel", "hull", "domain", "geometry", "raygeneration", "intersection", "anyhit", "closesthit", "miss", "callable"];
 
 const isOutput = ({ modifiers }: Param) => modifiers.some((word) => word === "out" || word === "inout");
-const threadsOf = ({ attributes }: FunctionDecl): Attribute | undefined => attributes.find(({ name }) => name.toLowerCase() === "numthreads");
+
+/** An attribute of the function, which a prototype of it can have. `name` is in lower case, as the compilers compare it. */
+export function attributeOf({ ast }: Unit, fn: FunctionDecl, name: string): Attribute | undefined {
+  const own = ({ attributes }: FunctionDecl) => attributes.find((attribute) => attribute.name.toLowerCase() === name);
+  return own(fn) ?? functionsOf(ast.decls).filter((other) => !other.body && other.name === fn.name).map(own).find(Boolean);
+}
 
 /** `constant`: reports a value that is not one. */
 export function entryRules(unit: Unit, constant: (expr: Expr, what: Message) => void, report: Report): (entry: Entry, fn: FunctionDecl) => void {
@@ -41,6 +48,7 @@ export function entryRules(unit: Unit, constant: (expr: Expr, what: Message) => 
   const input = (token: number, type: Type, semantic: string) => {
     const name = semantic.toUpperCase();
     if (!KERNEL_INPUTS.has(name)) at("HLSL_SEMANTIC", token, message("hlsl.kernelSemantic", { semantic }));
+    else if (type.k === "matrix") at("HLSL_SEMANTIC", token, message("hlsl.semanticType", { semantic, type: typeToString(type) }));
     else if (("base" in type && FLOATS.has(type.base)) || (name === "SV_GROUPINDEX" && type.k === "vector")) {
       at("HLSL_SEMANTIC", token, message(name === "SV_GROUPINDEX" ? "hlsl.kernelIndexType" : "hlsl.kernelInputType", { semantic, type: typeToString(type) }));
     }
@@ -55,8 +63,7 @@ export function entryRules(unit: Unit, constant: (expr: Expr, what: Message) => 
   };
 
   const threads = (fn: FunctionDecl) => {
-    // A prototype can have it.
-    const found = threadsOf(fn) ?? functionsOf(unit.ast.decls).filter(({ body, name }) => !body && name === fn.name).map(threadsOf).find(Boolean);
+    const found = attributeOf(unit, fn, "numthreads");
     if (!found) return at("HLSL_ENTRY", fn.nameToken, message("hlsl.threadsMissing", { name: fn.name }));
     const { nameToken, args } = found;
     if (args.length !== 3 || args.some((arg) => arg.kind === "Literal" && arg.text.includes("."))) return at("HLSL_ENTRY", nameToken, message("hlsl.threadsCount"));
@@ -68,7 +75,27 @@ export function entryRules(unit: Unit, constant: (expr: Expr, what: Message) => 
     }
   };
 
+  /** `[shader("Miss")]` names no stage: the word is compared as it is. */
+  const stageNamed = (fn: FunctionDecl): boolean => {
+    const word = attributeOf(unit, fn, "shader")?.args[0];
+    if (word?.kind !== "Literal" || SHADER_NAMES.includes(word.text.slice(1, -1))) return true;
+    at("HLSL_ENTRY", word.first, message("hlsl.shaderName", { names: SHADER_NAMES.slice(6).join(", ") }));
+    return false;
+  };
+
+  /** `data`: the payload or the parameters of a call, which every stage gives back. */
+  const rayStructs = ([data, attributes]: readonly Param[]) => {
+    for (const param of [data, attributes]) {
+      const type = param?.nameToken ? tokenTypes.get(param.nameToken) : undefined;
+      if (!type || param.nameToken === null || param.name === null) continue;
+      if (type.k !== "struct" && type.k !== "object" && type.k !== "unknown") at("HLSL_ENTRY", param.nameToken, message("hlsl.rayStruct", { name: param.name, type: typeToString(type) }));
+      const direction = param === data ? "inout" : "in";
+      if (param === data ? !param.modifiers.includes("inout") : isOutput(param)) at("HLSL_ENTRY", param.nameToken, message("hlsl.rayDirection", { name: param.name, direction }));
+    }
+  };
+
   return (entry, fn) => {
+    if (!stageNamed(fn)) return;
     const parameters = RAY_PARAMETERS[entry.stage];
     if (entry.stage === "kernel") {
       returnsNothing(fn);
@@ -83,8 +110,8 @@ export function entryRules(unit: Unit, constant: (expr: Expr, what: Message) => 
       }
     } else if (parameters) {
       returnsNothing(fn);
-      const [data] = fn.params;
-      if (fn.params.length !== parameters.length || (data && !isOutput(data))) {
+      if (fn.params.length === parameters.length) rayStructs(fn.params);
+      else {
         at("HLSL_ENTRY", fn.nameToken, message("hlsl.rayParameters", { name: fn.name, stage: entry.stage, parameters: `(${parameters.join(", ")})` }));
       }
     }

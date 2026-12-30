@@ -1,22 +1,16 @@
-// What a declaration may be: the sizes of its arrays, its modifiers, what a
-// struct holds and what the parameters of a function are.
+// What a declaration may be: the sizes of its arrays, what a struct holds and what the parameters of a function are.
 
 import { isConstant } from "../bind/binder";
-import type { Declarator, Expr, FunctionDecl, Param, StructDecl, TypeRef, VarDecl } from "../hlsl/ast";
+import type { Declarator, Expr, FunctionDecl, Param, StructDecl, VarDecl } from "../hlsl/ast";
 import { message, type Message } from "../text/message";
-import { isNumeric, type Type } from "../types/type";
+import { isNumeric } from "../types/type";
 import type { Report, Unit } from "./finding";
+import { elementOf } from "./type-rules";
 import { childrenOf } from "./walk";
 
-// `Texture2D t;` holds float4, and so does a `Buffer`. These have to say what they hold.
-const NEEDS_ELEMENT = /^(?:RWTexture(?:1D|2D|3D)(?:Array)?|Texture2DMS(?:Array)?|RWBuffer|(?:RW|Append|Consume)?StructuredBuffer|ConstantBuffer)$/;
-const NOT_LOCAL = new Set(["extern", "uniform", "groupshared", "shared", "in", "out", "inout"]);
-
 export type DeclarationRules = {
-  type: (ref: TypeRef) => void;
   array: (declared: Pick<Declarator, "name" | "nameToken" | "arrayDims" | "init">, place: "variable" | "field") => void;
   local: (decl: VarDecl) => void;
-  global: (decl: VarDecl) => void;
   struct: (decl: StructDecl) => void;
   parameters: (fn: FunctionDecl) => void;
   constant: (expr: Expr, text: Message) => void;
@@ -51,24 +45,8 @@ export function declarationRules({ ast, tokens, bound: { symbols, tokenTypes } }
     }
   };
 
-  /** Reports the first modifier that the declaration cannot have. */
-  const modifiers = ({ modifiers: written, first, declarators: [{ nameToken }] }: VarDecl, wrong: (word: string) => boolean, key: "hlsl.localModifier" | "hlsl.globalModifier" | "hlsl.fieldModifier") => {
-    const modifier = written.find(wrong);
-    if (modifier === undefined) return;
-    for (let i = first; i < nameToken; i += 1) {
-      if (tokens[i].text !== modifier) continue;
-      at("HLSL_DECLARATION", i, message(key, { modifier }));
-      return;
-    }
-  };
-
-  const elementOf = (type: Type | undefined): Type | undefined => (type?.k === "array" ? elementOf(type.elem) : type);
-
   return {
     constant,
-    type: ({ name, nameToken, templateArgs }) => {
-      if (NEEDS_ELEMENT.test(name) && !templateArgs.length && tokens[nameToken]?.text === name) at("HLSL_DECLARATION", nameToken, message("hlsl.elementType", { type: name }));
-    },
     array: ({ name, nameToken, arrayDims, init }, place) => {
       for (const size of arrayDims) {
         if (!size) continue;
@@ -80,8 +58,9 @@ export function declarationRules({ ast, tokens, bound: { symbols, tokenTypes } }
       // An array of textures can be left open.
       if (unsized && element && (isNumeric(element) || element.k === "struct")) at("HLSL_DECLARATION", nameToken, message("hlsl.arrayUnsized", { name }));
     },
-    local: (decl) => modifiers(decl, (word) => NOT_LOCAL.has(word), "hlsl.localModifier"),
-    global: (decl) => modifiers(decl, (word) => word === "volatile", "hlsl.globalModifier"),
+    local: ({ declarators }) => {
+      for (const { semantic, name, nameToken } of declarators) if (semantic) at("HLSL_SEMANTIC", nameToken, message("hlsl.localSemantic", { name }));
+    },
     struct: (decl) => {
       const { name, nameToken, fields, methods, bases } = decl;
       const declarators = fields.flatMap((field) => field.declarators);
@@ -91,12 +70,11 @@ export function declarationRules({ ast, tokens, bound: { symbols, tokenTypes } }
         if (field) at("HLSL_REDEFINITION", method.nameToken, message("hlsl.declaredTwice", { name: method.name }), { token: field.nameToken, name: method.name });
       }
       for (const field of fields) {
-        const { modifiers: written, declarators: named } = field;
-        if (written.includes("static")) continue;
-        modifiers(field, (word) => word === "const", "hlsl.fieldModifier");
-        for (const { init, nameToken: token } of named) {
+        if (field.modifiers.includes("static")) continue;
+        for (const { init, nameToken: token } of field.declarators) {
           if (init) report({ code: "HLSL_DECLARATION", first: init.first, last: init.last, message: message("hlsl.fieldInitializer") });
           const type = elementOf(tokenTypes.get(token));
+          if (type?.k === "void") at("HLSL_DECLARATION", token, message("hlsl.voidVariable", { name: tokens[token].text }));
           if (name !== null && type?.k === "struct" && symbols.get(type.symbolId)?.declToken === nameToken) at("HLSL_DECLARATION", token, message("hlsl.containsItself", { name }));
         }
       }
@@ -106,6 +84,14 @@ export function declarationRules({ ast, tokens, bound: { symbols, tokenTypes } }
     },
     parameters: ({ params }) => {
       once(params);
+      const own = new Set(params.map(({ name }) => name));
+      for (const { name, nameToken, arrayDims, init } of params) {
+        if (name === null || nameToken === null) continue;
+        const type = elementOf(tokenTypes.get(nameToken));
+        if (type?.k === "void") at("HLSL_DECLARATION", nameToken, message("hlsl.voidVariable", { name }));
+        if (arrayDims.indexOf(null, 1) > 0) at("HLSL_DECLARATION", nameToken, message("hlsl.arrayUnsized", { name }));
+        if (init?.kind === "Ident" && own.has(init.name)) report({ code: "HLSL_DECLARATION", first: init.first, last: init.last, message: message("hlsl.defaultParameter", { name: init.name }) });
+      }
       const optional = params.findIndex(({ init }) => init);
       const missing = optional < 0 ? undefined : params.slice(optional).find((param): param is Param & { name: string; nameToken: number } => !param.init && param.nameToken !== null);
       if (missing) at("HLSL_DECLARATION", missing.nameToken, message("hlsl.defaultMissing", { name: missing.name }));

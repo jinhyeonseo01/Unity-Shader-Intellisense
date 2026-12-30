@@ -20,6 +20,12 @@
 - Errors for code that a pass runs and Unity does not compile: an index out of range, `break` and `continue` where there is nothing to leave, the same `case` twice, recursion, a function without a body, `clip`, `ddx` or `Sample` in the vertex function, a missing semantic. Code that no entry function runs is left alone, as the compilers leave it.
 - A compute shader is read as Unity compiles it for a kernel: with the macros of that stage and those after the kernel's name in `#pragma kernel`. The first kernel is shown, and the shader panel picks another. The check on saving reads the other kernels, and go to references finds their code.
 - Compute and ray tracing shaders get the errors that passes do, and more for how a kernel or a ray tracing function is declared: `[numthreads]`, its parameters and semantics, a result it returns.
+- Errors for semantics that a stage does not have: `SV_Target9`, `SV_VertexID` in the fragment function, `TEXCOORD8` of a mesh, `SV_Position` that is not `float4`, two outputs with one semantic, and a position that the vertex function does not write in full.
+- Errors for how geometry, hull and domain functions are declared: `[maxvertexcount]`, the primitive and its number of vertices, `[domain]`, `[partitioning]` and the others, and the number of tessellation factors.
+- Errors for a function in a stage that does not have it, as `TraceRay` in an any hit function or a group barrier outside a compute shader.
+- Errors for registers, modifiers and element types that both compilers refuse: `RWTexture2D` in `t0`, `packoffset` across a register, `static uniform`, `row_major float3`, `Texture2D<float4x4>`.
+- Errors for `InterlockedAdd` on a local variable or a `float`, a sample offset that is not constant or out of range, `Sample` on a texture of whole numbers, and `[unroll]` on a loop whose length an input decides.
+- A `cbuffer` in a `cbuffer`, `unsigned int3`, `(void)x`, `buffer.Load<S>(0)` and `StructuredBuffer<row_major float4x4>` are read without a line. The type in `InputPatch<V, 3>` and `TriangleStream<V>` leads to its struct, and the elements of a patch have their members.
 - A function in a namespace is found by its full name, or by its last name inside that namespace.
 - A function, a type or a constant buffer used as a value is an error, and so is a misspelled method of a texture or a buffer, with a quick fix.
 

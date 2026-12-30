@@ -38,6 +38,29 @@ export class DataFlow {
     }
   }
 
+  /** The components that the function writes of one part of a variable. Null: all of them, or nobody knows which. */
+  writtenParts(symbol: BoundSymbol, fn: FunctionDecl, path: readonly string[]): ReadonlySet<string> | null {
+    const parts = new Set<string>();
+    let whole = false;
+    const write = (target: Expr) => {
+      const place = this.placeOf(target, true);
+      if (place?.symbol !== symbol || !overlap(place.path, path)) return;
+      const components = place.path[path.length];
+      if (components?.startsWith("~")) for (const letter of components.slice(1)) parts.add(letter);
+      else whole = true;
+    };
+    eachStatement(fn.body, (stmt) => expressionsOf(stmt).forEach((root) => eachExpression(root, (expr) => {
+      if (expr.kind === "Assign") write(expr.target);
+      else if (expr.kind === "Unary" && /^(?:\+\+|--)$/.test(expr.op)) write(expr.operand);
+      else if (expr.kind === "Call") {
+        this.code.writtenBy(expr).forEach(write);
+        // A method can write the fields of its struct.
+        if (expr.callee.kind === "Member") write(expr.callee.object);
+      }
+    })));
+    return whole ? null : parts;
+  }
+
   private reaches(expr: Expr, frame: Frame, through: Through | null): boolean {
     const holder = this.factsOf(frame.fn).holders.get(expr);
     if (!holder) return false;

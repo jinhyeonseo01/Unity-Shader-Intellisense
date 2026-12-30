@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 
 public static class HlslRulesOracle
 {
-    [Serializable] public class Case { public int shader; public int pass; public bool dxc; public bool vertex; public string[] errors; public string[] warnings; }
+    [Serializable] public class Case { public int shader; public int pass; public bool dxc; public string[] stages; public string[] errors; public string[] warnings; }
     [Serializable] public class Cases { public string unityVersion; public Case[] cases; }
 
     public static void Run()
@@ -24,7 +24,7 @@ public static class HlslRulesOracle
             var shader = AssetDatabase.LoadAssetAtPath<Shader>($"Assets/Cases/C{item.shader}.shader");
             var pass = ShaderUtil.GetShaderData(shader).GetSubshader(0).GetPass(item.pass);
             var platform = item.dxc ? ShaderCompilerPlatform.D3D12 : ShaderCompilerPlatform.D3D;
-            var stages = item.vertex ? new[] { ShaderType.Vertex, ShaderType.Fragment } : new[] { ShaderType.Fragment };
+            var stages = item.stages.Select(stage => (ShaderType)Enum.Parse(typeof(ShaderType), stage));
             var answers = stages.Select(stage => pass.CompileVariant(stage, new string[0], platform, BuildTarget.StandaloneWindows64)).ToArray();
             var messages = answers.SelectMany(answer => answer.Messages).ToArray();
             string[] Of(ShaderCompilerMessageSeverity severity) => messages.Where(message => message.severity == severity).Select(message => message.message).Distinct().ToArray();

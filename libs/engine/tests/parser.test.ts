@@ -176,6 +176,40 @@ test("an undefined block-opening macro is not a function definition (Hammersley.
   assert.ok(vars.includes("seq32"));
 });
 
+test("where a declaration is bound, and a cbuffer in a cbuffer", () => {
+  const ast = parse([
+    "Texture2D<float4> t : register(t0, space1);",
+    "cbuffer A : register(b0) { float4 a : packoffset(c0.x); cbuffer B { float b; }; float c; };",
+  ].join("\n"));
+  assert.deepEqual(ast.errors, []);
+  const bound = (holder: any) => holder.bindings.map(({ kind, args }: any) => [kind, args]);
+  const [texture, buffer] = ast.decls as any[];
+  assert.deepEqual(bound(texture.declarators[0]), [["register", ["t0", "space1"]]]);
+  assert.deepEqual(bound(buffer), [["register", ["b0"]]]);
+  assert.deepEqual(bound(buffer.members[0].declarators[0]), [["packoffset", ["c0.x"]]]);
+  assert.deepEqual(buffer.members.map(({ kind }: any) => kind), ["VarDecl", "CBufferDecl", "VarDecl"]);
+});
+
+test("types: `unsigned` before a vector, modifiers and a method's type between `<` and `>`", () => {
+  const ast = parse([
+    "StructuredBuffer<row_major float4x4> m; Buffer<unorm float4> u;",
+    "unsigned int3 f(ByteAddressBuffer b, float x) { S s = b.Load<S>(0); bool c = b.x < x; return 1; }",
+  ].join("\n"));
+  assert.deepEqual(ast.errors, []);
+  const [matrices, unorm, fn] = ast.decls as any[];
+  assert.deepEqual([matrices, unorm].map(({ type }) => [type.templateArgs[0].name, type.templateArgs[0].modifiers]), [["float4x4", ["row_major"]], ["float4", ["unorm"]]]);
+  assert.equal(fn.returnType.name, "uint3");
+  const inits = fn.body.statements.slice(0, 2).map(({ decl }: any) => decl.declarators[0].init);
+  assert.deepEqual([inits[0].kind, inits[0].callee.typeArgs.map(({ name }: any) => name)], ["Call", ["S"]]);
+  assert.deepEqual([inits[1].kind, inits[1].op], ["Binary", "<"]);
+});
+
+test("the attributes of a statement", () => {
+  const ast = parse("void f() { [unroll(4)] for (int i = 0; i < 4; i++) {} [branch] if (x) y(); while (x) {} }");
+  assert.deepEqual(ast.errors, []);
+  assert.deepEqual((ast.decls[0] as any).body.statements.map(({ attributes }: any) => attributes.map(({ name }: any) => name)), [["unroll"], ["branch"], []]);
+});
+
 test("recovery stops before the closing brace of the enclosing block", () => {
   const ast = parse("cbuffer B { float a = ; float b; };\nfloat4 F() { float x = 1 }\nstruct After { float y; };\n");
   assert.deepEqual((ast.decls[0] as any).members.map((m: any) => m.declarators[0].name), ["a", "b"]); // `b` after the broken initializer survives

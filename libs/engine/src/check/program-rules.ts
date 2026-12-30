@@ -1,21 +1,22 @@
 // What a whole program gets wrong, from its entry functions on: indices that
-// are out of range, jumps, recursion, functions without a body, what only the
-// fragment stage has, semantics, and how entry functions are declared. FXC checks these only in code that runs,
-// so an error of both compilers is in such code (live-code.ts).
+// are out of range, jumps, recursion, functions without a body, what the stage
+// of an entry does not have, and with the modules that it asks, resources,
+// semantics and how entry functions are declared. FXC checks most of these only
+// in code that runs, so an error of both compilers is in such code (live-code.ts).
 
 import type { BoundSymbol } from "../bind/binder";
-import type { Declarator, Expr, FunctionDecl, Span, Stmt } from "../hlsl/ast";
+import type { Declarator, Expr, Span, Stmt } from "../hlsl/ast";
 import { message, type Message } from "../text/message";
-import { typeToString, type Type } from "../types/type";
+import { baseOf, T, typeToString } from "../types/type";
+import { unrollRule } from "./attribute-rules";
 import { DataFlow, isNumber } from "./data-flow";
 import { entryRules } from "./entry-rules";
 import type { Report, Unit } from "./finding";
-import { LiveCode, type Entry, type Frame } from "./live-code";
-
-// The stages that were asked for what only the fragment stage has, and have none of it.
-const NO_FRAGMENTS = new Set(["vertex", "kernel", "raygeneration", "miss"]);
-// Ray tracing shaders are libraries: only DXC compiles them, and it takes a call of what a library does not define.
-const RAY_STAGES = new Set(["raygeneration", "miss", "closesthit", "anyhit", "intersection", "callable"]);
+import { LiveCode, type Entry, type Frame, type LiveReport } from "./live-code";
+import { primitiveRules } from "./primitive-rules";
+import { resourceRules } from "./resource-rules";
+import { semanticRules } from "./semantic-rules";
+import { hasFragments, isRayStage, stageTitle, worksOnlyIn } from "./stage-rules";
 
 const DERIVATIVES = /^(?:dd[xy](?:_coarse|_fine)?|fwidth)$/;
 // What takes differences between neighboring fragments, and what to call instead of it.
@@ -29,8 +30,8 @@ const isNegative = (expr: Expr): boolean => (expr.constant ?? 0) < 0 || (expr.ki
 
 /** `constant`: reports a value that is not one. */
 export function programRules(unit: Unit, entries: readonly Entry[], constant: (expr: Expr, what: Message) => void, report: Report): void {
-  const { bound: { symbols, structs, globals, tokenTypes } } = unit;
-  const at = (entry: Entry, code: string, { first, last }: Span, text: Message, related?: BoundSymbol) => {
+  const { bound: { globals, structs, symbols } } = unit;
+  const at: LiveReport = (entry, code, { first, last }, text, related) => {
     if (live.isUnlike(entry, first)) return;
     report({
       code, first, last, message: text,
@@ -39,8 +40,8 @@ export function programRules(unit: Unit, entries: readonly Entry[], constant: (e
   };
   const nameOf = (token: number): Span => ({ first: token, last: token });
 
-  // Whether these reach the output is known when all of the code has been followed.
-  const gradients: Array<{ expr: Extract<Expr, { kind: "Call" }>; token: number; name: string; frame: Frame }> = [];
+  // Reported where the value reaches the output, which is known when all of the code has been followed.
+  const whereUsed: Array<{ expr: Expr; frame: Frame; report: () => void }> = [];
 
   const expression = (expr: Expr, frame: Frame) => {
     if (expr.kind === "Index") {
@@ -49,15 +50,25 @@ export function programRules(unit: Unit, entries: readonly Entry[], constant: (e
       const size = type?.k === "array" && type.elem.k !== "object" ? type.size : type?.k === "vector" ? type.n : null;
       if (type && size !== null && index !== undefined && (index < 0 || index >= size)) at(frame.entry, "HLSL_INDEX_RANGE", expr.index, message("hlsl.indexRange", { type: typeToString(type), index }));
     }
+    if (expr.kind === "Binary" && expr.op === "%" && [expr.left, expr.right].some(({ valueType }) => baseOf(valueType ?? T.unknown) === "double")) {
+      at(frame.entry, "HLSL_OPERAND", expr, message("hlsl.operands", { operator: "%", left: typeToString(expr.left.valueType!), right: typeToString(expr.right.valueType!) }));
+    }
+    if (expr.kind === "Ident") resources.name(expr, frame);
     if (expr.kind !== "Call" || (expr.callee.kind !== "Ident" && expr.callee.kind !== "Member")) return;
     const { name, token } = expr.callee;
     const callee = live.symbolOf(expr.callee);
     if (callee) {
-      if (callee.prototype && !callee.container && !RAY_STAGES.has(frame.entry.stage) && !hasBody(callee)) at(frame.entry, "HLSL_NO_BODY", nameOf(token), message("hlsl.noBody", { name }), callee);
-    } else if (NO_FRAGMENTS.has(frame.entry.stage)) {
+      if (callee.prototype && !isRayStage(frame.entry.stage) && !hasBody(callee)) at(frame.entry, "HLSL_NO_BODY", nameOf(token), message("hlsl.noBody", { name }), callee);
+      return;
+    }
+    const stages = expr.callee.kind === "Ident" ? worksOnlyIn(name, frame.entry.stage) : null;
+    if (stages) at(frame.entry, "HLSL_STAGE", nameOf(token), message("hlsl.stageOnly", { name, stages: stages.map(stageTitle).join(", "), entry: frame.entry.symbol.name }), frame.entry.symbol);
+    resources.call(expr, frame);
+    if (resources.samplesWhole(expr)) whereUsed.push({ expr, frame, report: () => at(frame.entry, "HLSL_SAMPLE", nameOf(token), message("hlsl.sampleWhole", { name })) });
+    if (!hasFragments(frame.entry.stage)) {
       if (name === "clip" && expr.args.length === 1 && (isNegative(expr.args[0]) || live.varies(expr.args[0], frame))) fragmentOnly(expr, name, frame);
       else if (Object.hasOwn(GRADIENTS, name) && (expr.callee.kind === "Ident" || expr.callee.object.valueType?.k === "object")
-        && !frame.entry.derivatives && (frame.entry.stage !== "kernel" || !DERIVATIVES.test(name) || expr.args.some((arg) => perThread(arg, frame)))) gradients.push({ expr, token, name, frame });
+        && !frame.entry.derivatives && (frame.entry.stage !== "kernel" || !DERIVATIVES.test(name) || expr.args.some((arg) => perThread(arg, frame)))) whereUsed.push({ expr, frame, report: () => fragmentOnly(nameOf(token), name, frame) });
     }
   };
 
@@ -86,7 +97,13 @@ export function programRules(unit: Unit, entries: readonly Entry[], constant: (e
     }
   };
 
-  const hasBody = ({ name, params }: BoundSymbol) => globals.get(name)?.some((other) => !other.prototype && other.params?.types.length === params?.types.length);
+  // What defines a method of an interface is the struct that is passed for it.
+  const interfaces = new Set(unit.ast.decls.flatMap((decl) => (decl.kind === "StructDecl" && decl.keyword === "interface" ? decl.nameToken ?? [] : [])));
+  const hasBody = ({ name, params, container }: BoundSymbol) => {
+    const struct = container === null ? null : structs.get(container);
+    if (container !== null && interfaces.has(symbols.get(container)?.declToken ?? -1)) return true;
+    return struct?.partial || (struct ? struct.methods : globals.get(name))?.some((other) => !other.prototype && other.name === name && other.params?.types.length === params?.types.length);
+  };
 
   const fragmentOnly = (place: Span, name: string, { entry }: Frame) => {
     const instead = GRADIENTS[name];
@@ -100,9 +117,10 @@ export function programRules(unit: Unit, entries: readonly Entry[], constant: (e
         if (symbol) locals.set(symbol.id, declarator);
       }
     }
+    if ((stmt.kind === "For" || stmt.kind === "While" || stmt.kind === "DoWhile") && !isRayStage(frame.entry.stage)) unrolled(stmt, frame);
     if (stmt.kind === "Jump") {
       if (stmt.keyword === "discard") {
-        if (NO_FRAGMENTS.has(frame.entry.stage)) fragmentOnly(nameOf(stmt.first), "discard", frame);
+        if (!hasFragments(frame.entry.stage)) fragmentOnly(nameOf(stmt.first), "discard", frame);
       } else if (!around.loop && !(around.switch && stmt.keyword === "break")) {
         at(frame.entry, "HLSL_JUMP", nameOf(stmt.first), message(stmt.keyword === "break" ? "hlsl.breakOutside" : "hlsl.continueOutside"));
       }
@@ -125,50 +143,19 @@ export function programRules(unit: Unit, entries: readonly Entry[], constant: (e
     },
   });
 
-  /** The first field that has no semantic, neither its own nor one of the fields in it. */
-  const withoutSemantic = (type: Type): BoundSymbol | null => {
-    const fields = type.k === "struct" ? structs.get(type.symbolId) : undefined;
-    for (const field of fields?.fields.values() ?? []) {
-      if (field.semantic || field.modifiers?.includes("static")) continue;
-      if (field.type.k !== "struct") return field.type.k === "object" || field.type.k === "unknown" ? null : field;
-      const inner = withoutSemantic(field.type);
-      if (inner) return inner;
-    }
-    return null;
-  };
-
-  const semantics = (entry: Entry, fn: FunctionDecl) => {
-    const check = (token: number, type: Type | undefined, semantic: string | null, texts: { itself: Message; field: (field: BoundSymbol) => Message }) => {
-      if (semantic || !type || ["void", "unknown", "object"].includes(type.k)) return;
-      if (type.k !== "struct") at(entry, "HLSL_SEMANTIC", nameOf(token), texts.itself);
-      else {
-        const field = structs.get(type.symbolId)?.partial ? null : withoutSemantic(type);
-        if (field) at(entry, "HLSL_SEMANTIC", nameOf(token), texts.field(field), field);
-      }
-    };
-    const names = { entry: entry.symbol.name };
-    if (entry.stage !== "kernel") check(fn.nameToken, tokenTypes.get(fn.nameToken), fn.semantic, {
-      itself: message("hlsl.returnSemantic", names),
-      field: ({ name }) => message("hlsl.returnFieldSemantic", { ...names, field: name }),
-    });
-    for (const { name, nameToken, semantic, modifiers } of fn.params) {
-      // One of the compilers takes a uniform.
-      if (name === null || nameToken === null || modifiers.includes("uniform")) continue;
-      check(nameToken, tokenTypes.get(nameToken), semantic, {
-        itself: message("hlsl.parameterSemantic", { ...names, name }),
-        field: (field) => message("hlsl.parameterFieldSemantic", { ...names, name, field: field.name }),
-      });
-    }
-  };
-
+  const flow = new DataFlow(live);
+  const resources = resourceRules(unit, live, at);
+  const unrolled = unrollRule(live, at);
   const declared = entryRules(unit, constant, report);
+  const primitives = primitiveRules(unit, live, constant, at);
+  const semantics = semanticRules(unit, live, flow, at);
   for (const entry of entries) {
     const frame = live.follow(entry);
-    if (!frame) continue;
-    if (/^(?:vertex|fragment|kernel)$/.test(entry.stage)) semantics(entry, frame.fn);
+    // Of overloads, which one is the entry is not known.
+    if (!frame || entries.some((other) => other !== entry && other.stage === entry.stage && other.symbol.name === entry.symbol.name && live.functions.has(other.symbol.declToken))) continue;
+    semantics(entry, frame);
     declared(entry, frame.fn);
+    primitives(entry, frame);
   }
-  if (!gradients.length) return;
-  const flow = new DataFlow(live);
-  for (const { expr, token, name, frame } of gradients) if (flow.reachesOutput(expr, frame)) fragmentOnly(nameOf(token), name, frame);
+  for (const { expr, frame, report: say } of whereUsed) if (flow.reachesOutput(expr, frame)) say();
 }

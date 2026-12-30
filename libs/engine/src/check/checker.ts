@@ -4,16 +4,21 @@
 // is what both of Unity's compilers reject (tests/hlsl-rules.unity.json), and an
 // unknown type or name is never one.
 
-import type { Decl, Declarator, Expr, FunctionDecl, Span, Stmt, StructDecl } from "../hlsl/ast";
+import type { Decl, Declarator, Expr, FunctionDecl, Span, Stmt, StructDecl, VarDecl } from "../hlsl/ast";
 import { message } from "../text/message";
 import { typeToString, type Type } from "../types/type";
 import type { Finding, Report, Unit } from "./finding";
+import { checkAttributes } from "./attribute-rules";
 import { callRules } from "./call-rules";
 import { declarationRules } from "./declaration-rules";
 import type { Entry } from "./live-code";
+import { memberRules } from "./member-rules";
+import { modifierRules } from "./modifier-rules";
 import { programRules } from "./program-rules";
+import { registerRules } from "./register-rules";
 import { scopeRules } from "./scope-rules";
 import { targetRules } from "./target-rules";
+import { typeRules } from "./type-rules";
 import { valueRules } from "./value-rules";
 import { eachExpression, eachStatement } from "./walk";
 
@@ -28,6 +33,10 @@ export function checkUnit(unit: Unit, { declarations, entries }: Scope): Finding
   const values = valueRules(unit, report, writable);
   const call = callRules(unit, report, writable);
   const declared = declarationRules(unit, report);
+  const modifiers = modifierRules(unit, report);
+  const type = typeRules(unit, report, modifiers);
+  const registers = registerRules(unit, report);
+  const members = memberRules(unit, report);
   const typeAt = (token: number) => unit.bound.tokenTypes.get(token);
   // Code that did not parse has been read as something else, up to the token after it.
   const errors = unit.ast.errors.map(({ token }) => token).sort((a, b) => a - b);
@@ -62,9 +71,13 @@ export function checkUnit(unit: Unit, { declarations, entries }: Scope): Finding
   };
 
   const statement = (stmt: Stmt, fn: FunctionDecl) => {
+    if ("attributes" in stmt && parsed(stmt)) checkAttributes(stmt, report);
     switch (stmt.kind) {
       case "DeclStmt":
-        if (stmt.decl.kind === "VarDecl") declared.local(stmt.decl);
+        if (stmt.decl.kind === "VarDecl") {
+          declared.local(stmt.decl);
+          variable(stmt.decl, "local");
+        }
         declaration(stmt.decl);
         return;
       case "Case":
@@ -86,24 +99,35 @@ export function checkUnit(unit: Unit, { declarations, entries }: Scope): Finding
         return;
       case "Return": {
         expression(stmt.value);
-        const type = typeAt(fn.nameToken);
-        if (!type || !parsed(stmt)) return;
-        if (type.k === "void" ? stmt.value && !["void", "unknown"].includes(stmt.value.valueType?.k ?? "unknown") : !stmt.value) {
-          report({ code: "HLSL_RETURN", first: stmt.first, last: stmt.last, message: message(stmt.value ? "hlsl.returnInVoid" : "hlsl.returnEmpty", { name: fn.name, type: typeToString(type) }) });
-        } else convert(stmt.value, type);
+        const returned = typeAt(fn.nameToken);
+        if (!returned || !parsed(stmt)) return;
+        if (returned.k === "void" ? stmt.value && !["void", "unknown"].includes(stmt.value.valueType?.k ?? "unknown") : !stmt.value) {
+          report({ code: "HLSL_RETURN", first: stmt.first, last: stmt.last, message: message(stmt.value ? "hlsl.returnInVoid" : "hlsl.returnEmpty", { name: fn.name, type: typeToString(returned) }) });
+        } else convert(stmt.value, returned);
         return;
       }
     }
   };
 
-  const declareFunction = (fn: FunctionDecl) => {
-    declared.type(fn.returnType);
+  /** What the place of the declaration does not allow. */
+  const variable = (decl: VarDecl, place: "global" | "local" | "field") => {
+    if (!parsed(decl)) return;
+    modifiers.variable(decl, place);
+    registers.variable(decl);
+  };
+
+  const declareFunction = (fn: FunctionDecl, inStruct = false) => {
+    type(fn.returnType);
+    if (parsed({ first: fn.first, last: fn.nameToken })) modifiers.function(fn);
     if (parsed({ first: fn.first, last: fn.body?.first ?? fn.last })) declared.parameters(fn);
-    for (const { nameToken, init, type } of fn.params) {
-      declared.type(type);
+    for (const param of fn.params) {
+      const { nameToken, init } = param;
+      type(param.type);
+      if (parsed(param)) modifiers.parameter(param);
       expression(init);
       convert(init, nameToken === null ? undefined : typeAt(nameToken));
     }
+    if (fn.body && parsed(fn.body)) members(fn, inStruct);
     eachStatement(fn.body, (stmt) => statement(stmt, fn));
   };
 
@@ -111,30 +135,37 @@ export function checkUnit(unit: Unit, { declarations, entries }: Scope): Finding
     const { fields, methods, nested, trailing } = decl;
     if (parsed(decl)) declared.struct(decl);
     for (const field of fields) {
-      declared.type(field.type);
+      type(field.type);
+      variable(field, "field");
       declarators(field.declarators, "field");
     }
     nested.forEach(struct);
-    methods.forEach(declareFunction);
+    methods.forEach((method) => declareFunction(method, true));
     declarators(trailing);
   };
 
   const declaration = (decl: Decl) => {
     switch (decl.kind) {
       case "VarDecl":
-        declared.type(decl.type);
+        type(decl.type);
         declarators(decl.declarators);
         return;
-      case "CBufferDecl": decl.members.forEach(declaration); return;
+      case "CBufferDecl":
+        if (parsed(decl)) registers.buffer(decl);
+        for (const member of decl.members) {
+          if (member.kind === "VarDecl" && parsed(member)) registers.variable(member, true);
+          declaration(member);
+        }
+        return;
       case "StructDecl": struct(decl); return;
-      case "TypedefDecl": if (decl.type.kind === "StructDecl") struct(decl.type); return;
+      case "TypedefDecl": if (decl.type.kind === "StructDecl") struct(decl.type); else type(decl.type); return;
       case "EnumDecl": decl.members.forEach(({ value }) => expression(value)); return;
       case "FunctionDecl": declareFunction(decl); return;
     }
   };
 
   for (const decl of declarations) {
-    if (decl.kind === "VarDecl") declared.global(decl);
+    if (decl.kind === "VarDecl") variable(decl, "global");
     declaration(decl);
   }
   scopeRules(unit, { parsed, whole: entries !== null }, report);

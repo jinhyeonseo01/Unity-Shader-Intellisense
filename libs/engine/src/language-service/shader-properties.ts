@@ -13,6 +13,7 @@ import { propertySites, TEXTURE_HELPERS } from "../shaderlab/material-properties
 import { propertyKeywords } from "../shaderlab/property-keywords";
 import { parseShaderLab, type PassNode, type PropertyDecl, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 import { message, type Message } from "../text/message";
+import { bytesInBuffer } from "../types/buffer-layout";
 import { typeToString, type Type } from "../types/type";
 import { unitShader } from "./cursor-profile";
 import { diagnosticSpan, type Diagnostic, type DiagnosticFix, type DiagnosticSeverity, type RelatedLocation } from "./diagnostics";
@@ -73,18 +74,6 @@ type PassFacts = {
   whole: boolean;
 };
 
-// Bytes of a value in a constant buffer; null where the rules are not modeled.
-function byteSize(type: Type): number | null {
-  if (type.k === "array") {
-    const element = byteSize(type.elem);
-    return element === null || type.size === null ? null : (type.size - 1) * Math.ceil(element / 16) * 16 + element;
-  }
-  if (type.k !== "scalar" && type.k !== "vector" && type.k !== "matrix") return null;
-  if (/64|double/.test(type.base)) return null;
-  if (type.k === "matrix") return (type.cols - 1) * 16 + type.rows * 4;
-  return type.k === "vector" ? type.n * 4 : 4;
-}
-
 /** The members with their places: a value does not cross a 16-byte register, and an array or a matrix starts one. */
 function materialBuffer({ unit: { ast, bound } }: UnitServices): MaterialBuffer | null {
   const decl = ast.decls.find((candidate) => candidate.kind === "CBufferDecl" && candidate.name === MATERIAL_BUFFER) as CBufferDecl | undefined;
@@ -93,9 +82,9 @@ function materialBuffer({ unit: { ast, bound } }: UnitServices): MaterialBuffer 
   let end = 0;
   for (const member of decl.members) {
     if (member.kind !== "VarDecl") return null;
-    for (const { name, nameToken, register } of member.declarators) {
+    for (const { name, nameToken, bindings } of member.declarators) {
       const symbol = bound.globals.get(name)?.find(({ declToken }) => declToken === nameToken);
-      const size = symbol && !register ? byteSize(symbol.type) : null;
+      const size = symbol && !bindings.length ? bytesInBuffer(symbol.type) : null;
       if (!symbol || size === null) return null;
       const aligned = symbol.type.k === "array" || symbol.type.k === "matrix" || end % 16 + size > 16;
       const offset = aligned ? Math.ceil(end / 16) * 16 : end;

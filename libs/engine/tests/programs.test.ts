@@ -85,9 +85,13 @@ const GAPS: Record<string, string> = {
   otherFunctionIndex: "code that no entry runs, which DXC alone reads",
   sampleIndex: "a value that chooses which element is written",
   sampleShared: "whether anything reads groupshared memory",
-  tracePayloadMissing: "the parameters of the functions that trace rays",
   rayQuery: "the shader model a ray query takes",
-  shaderUnknown: "the stages that a library can name",
+  rayWrongType: "what a RayDesc and a ray tracing scene are given",
+  traceTexture: "what a RayDesc and a ray tracing scene are given",
+  payloadResource: "a payload that holds a texture",
+  shaderTwice: "a function of two stages",
+  shaderNumber: "the compiler stops instead of saying what is wrong",
+  groupSharedParameter: "a groupshared parameter, where the function is called",
 };
 
 const compute = await Promise.all(Object.entries(COMPUTE_CASES).map(async ([name, text]) => {

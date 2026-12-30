@@ -262,6 +262,29 @@ test("what the vertex function runs of the fragment stage", async () => {
   assert.deepEqual(await saidOfPass(`${sample}\n#ifdef SHADER_STAGE_VERTEX\n#endif\n${FRAG}`, "return p + f(p.xy);"), []);
 });
 
+test("a struct whose fields depend on the stage is not judged for the other stage", async () => {
+  const header = "Assets/Varyings.hlsl";
+  const field = "uint id : SV_PrimitiveID;";
+  const service = new LanguageService({
+    fetchSource: async () => null, exists: (fileId) => fileId === header, declarations: () => null, packageContext: async () => null, ready: async () => undefined,
+  });
+  const codes = async (fields: string) => {
+    service.setDocument(header, `struct V { float4 p : SV_POSITION;\n${fields}\n};`, ++version);
+    service.setDocument("Assets/Stages.shader", `Shader "Stages" { SubShader { Pass { HLSLPROGRAM
+#pragma vertex vert
+#pragma fragment frag
+#include "Varyings.hlsl"
+V vert(float4 p : POSITION) { V o = (V)0; o.p = p; return o; }
+float4 frag(V i) : SV_Target { return 1; }
+ENDHLSL
+} } }`, ++version);
+    return (await service.fileView("Assets/Stages.shader", { keywords: [], host: null }))!.diagnostics!.map(({ code, line }) => [code, line]);
+  };
+  // A field in another file is shown where the struct is used.
+  assert.deepEqual(await codes(field), [["HLSL_SEMANTIC", 5]]);
+  assert.deepEqual(await codes(`#ifdef SHADER_STAGE_FRAGMENT\n${field}\n#endif`), []);
+});
+
 test("valid code has no diagnostics", () => {
   assert.deepEqual(diagnosticsOf(inFunction(`float3 v = float3(1, 2, 3);
     float4 w = float4(v, 1);

@@ -6,6 +6,7 @@ import type { Span } from "../hlsl/ast";
 import { message, type Message } from "../text/message";
 import { isKnown, typeToString } from "../types/type";
 import type { Report, Unit } from "./finding";
+import { functionsOf } from "./walk";
 
 const isVariable = ({ kind }: BoundSymbol) => kind === "variable" || kind === "parameter";
 
@@ -27,12 +28,13 @@ function clash(earlier: BoundSymbol, later: BoundSymbol, structs: BindResult["st
   const modifiers = ({ labels, labelTypes }: typeof a, i: number) => labels[i].slice(0, labelTypes[i][0]);
   if (!a.types.every((type, i) => isKnown(type) && type.key === b.types[i].key && modifiers(a, i) === modifiers(b, i))) return null;
   if (!earlier.prototype && !later.prototype) return twice;
+  if (a.required < a.types.length && b.required < b.types.length) return message("hlsl.defaultAgain", { name: later.name });
   return isKnown(earlier.type) && isKnown(later.type) && earlier.type.key !== later.type.key
     ? message("hlsl.prototypeReturns", { name: later.name, type: typeToString(later.type), other: typeToString(earlier.type) }) : null;
 }
 
 /** `parsed`: whether no error is in the way of a span. `whole`: whether the file scope is as Unity compiles it. */
-export function scopeRules({ bound }: Unit, { parsed, whole }: { parsed: (span: Span) => boolean; whole: boolean }, report: Report): void {
+export function scopeRules({ ast, bound }: Unit, { parsed, whole }: { parsed: (span: Span) => boolean; whole: boolean }, report: Report): void {
   const { scopes, symbols, globals, structs, calls } = bound;
 
   const compare = (declared: readonly BoundSymbol[]) => declared.forEach((later, i) => {
@@ -53,7 +55,21 @@ export function scopeRules({ bound }: Unit, { parsed, whole }: { parsed: (span: 
     for (const same of names.values()) if (same.length > 1) compare(same);
   };
 
-  for (const { methods } of structs.values()) if (methods.length > 1) compareNames(methods);
+  const outside = new Set(functionsOf(ast.decls).filter(({ owner }) => owner !== null).map(({ nameToken }) => nameToken));
+  const typesOf = ({ params }: BoundSymbol) => params!.types;
+  for (const [id, { methods, partial }] of structs) {
+    if (methods.length > 1) compareNames(methods);
+    for (const method of partial ? [] : methods) {
+      if (!outside.has(method.declToken) || method.container !== id || !typesOf(method).every(isKnown) || !parsed({ first: method.declToken, last: method.declToken })) continue;
+      const declared = methods.some((other) => other !== method && other.name === method.name && typesOf(other).length === typesOf(method).length
+        && typesOf(other).every((type, i) => !isKnown(type) || type.key === typesOf(method)[i].key));
+      const struct = symbols.get(id);
+      if (!declared && struct) report({
+        code: "HLSL_MEMBER", first: method.declToken, last: method.declToken, message: message("hlsl.methodUndeclared", { name: method.name, type: struct.name }),
+        related: [{ token: struct.declToken, message: message("hlsl.declaredHere", { name: struct.name }) }],
+      });
+    }
+  }
 
   // A scope still sees the variables of its `for` statements after them.
   const inside = scopes.map((scope): BoundSymbol[] => scope.symbols.map((id) => symbols.get(id)!)

@@ -8,13 +8,14 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { LanguageService } from "../src/language-service/language-service";
 import { formatMessage } from "../src/text/message";
-import { intrinsicSignatures, methodSignatures } from "../src/types/builtin-signatures";
+import { hasMethod, intrinsicSignatures, methodSignatures } from "../src/types/builtin-signatures";
 import { parseNumericTypeName, T } from "../src/types/type";
 import { METHOD_OBJECTS, RULE_CASES, rulePass, ruleShader, ruleTables } from "../../../tools/oracle/hlsl-rules/cases.mjs";
+import { ruleSweeps } from "../../../tools/oracle/hlsl-rules/sweeps.mjs";
 
 type Verdict = { fxc: string; dxc: string };
 type Overloads = { fxc: number[]; dxc: boolean };
-const unity: { cases: Record<string, Verdict>; tables: Record<string, string>; intrinsics: Record<string, Overloads>; methods: Record<string, Overloads> } = JSON.parse(readFileSync(new URL("./hlsl-rules.unity.json", import.meta.url), "utf8"));
+const unity: { cases: Record<string, Verdict>; sweeps: Record<string, string>; tables: Record<string, string>; intrinsics: Record<string, Overloads>; methods: Record<string, Overloads> } = JSON.parse(readFileSync(new URL("./hlsl-rules.unity.json", import.meta.url), "utf8"));
 
 const service = new LanguageService({
   fetchSource: async () => null, exists: () => false, declarations: () => null, packageContext: async () => null, ready: async () => undefined,
@@ -46,20 +47,76 @@ const GAPS: Record<string, string> = {
   ambiguousVec: "which overloads are equally near",
   ambiguousScalarToVec: "which overloads are equally near",
   redefineHalf: "which overloads are equally near",
-  unknownSV: "the system semantics of each stage",
-  fragOutWrongSV: "the system semantics of each stage",
   indexOutParamTrue: "constants that a call passes on",
   registerProfile: "the names that Unity takes for a sampler",
   resourceNames: "the names that Unity takes for a sampler",
-  registerTwo: "registers",
   half16: "types that depend on the shader model",
   tbuffer: "what Unity itself has no support for",
   ternaryTextures: "the compiler stops instead of saying what is wrong",
+  registerSharedTextures: "what is in one register, where a program uses both",
+  registerSharedBuffers: "what is in one register, where a program uses both",
+  packOverlap: "what is in one register, where a program uses both",
+  packMatrix: "what is in one register, where a program uses both",
+  bufferTooLarge: "the most that a program can have",
+  tooManyFields: "the most that a program can have",
+  numberHuge: "the most that a program can have",
+  textureLocalUnset: "which texture a variable stands for",
+  textureCompared: "which texture a variable stands for",
+  textureField: "which texture a variable stands for",
+  mipsAlone: "`mips` with fewer than two indices",
+  mipsOneIndex: "`mips` with fewer than two indices",
+  evaluateLocal: "which values a fragment can evaluate again",
+  evaluateVertex: "which values a fragment can evaluate again",
+  evaluateFlat: "which values a fragment can evaluate again",
+  noise: "an intrinsic that no target of Unity has",
+  vectorSizeUniform: "a name between the brackets of a type",
+  templateOnStruct: "a name between the brackets of a type",
+  staticReadsStatic: "a static field that is defined again outside its struct",
+  geometryAppendOther: "what a stream and a patch take",
+  hullIndex: "what a stream and a patch take",
+  geometryDdx: "a value that goes through an element of an array",
+  baseTexture: "what a struct can build on",
+  baseFloat: "what a struct can build on",
+  baseSelf: "what a struct can build on",
+  interfaceField: "interfaces",
+  interfaceNotImplementedUsed: "interfaces",
+  interfaceOtherReturn: "interfaces",
+  interfaceInherits: "interfaces",
+  interfaceMember: "interfaces",
+  interfaceStatic: "interfaces",
+  interfaceInBuffer: "interfaces",
+  enumFloat: "the values of an enum",
+  enumFromInt: "the values of an enum",
+  enumIncrement: "the values of an enum",
+  enumUniformValue: "the values of an enum",
+  usingMissing: "a namespace that is not there",
 };
 
 test("code that both compilers reject has a line, but for the known gaps", () => {
   const missed = cases.filter(({ verdict, refused }) => verdict.fxc && verdict.dxc && !refused.length).map(({ name }) => name);
   assert.deepEqual(missed.sort(), Object.keys(GAPS).sort());
+});
+
+const sweeps = await Promise.all(Object.entries(ruleSweeps()).map(async ([name, source], i) =>
+  ({ name, rejected: unity.sweeps[name] === "FD", refused: refusals(await diagnosticsOf(`Sweep${i}`, ruleShader("Sweep", [rulePass(source)]))) })));
+
+test("each type in each place that one of Unity's compilers takes has no error", () => {
+  const wrong = sweeps.filter(({ rejected, refused }) => !rejected && refused.length);
+  assert.deepEqual(wrong.map(({ name, refused }) => `${name}: ${said(refused)}`), []);
+});
+
+/** As above, by the start of the name. */
+const SWEEP_GAPS: Record<string, string> = {
+  "semantic SV_Coverage fragmentIn ": "one compiler takes every type where nothing reads the value",
+  "semantic SV_InnerCoverage fragmentIn ": "one compiler takes every type where nothing reads the value",
+  "semantic sv_position vertexIn ": "names that Unity compares by their case",
+  "register RaytracingAccelerationStructure ": "a register that is none",
+  "element ConstantBuffer Texture2D": "a constant buffer of a texture",
+};
+
+test("each type in each place that both compilers reject has a line, but for the known gaps", () => {
+  const missed = sweeps.filter(({ name, rejected, refused }) => rejected && !refused.length && !Object.keys(SWEEP_GAPS).some((start) => name.startsWith(start)));
+  assert.deepEqual(missed.map(({ name }) => name), []);
 });
 
 // The tables, a function each: one shader holds them all, a line for each entry.
@@ -96,4 +153,9 @@ test("intrinsics and methods take as many arguments as Unity's compilers say", (
     const [object, method] = (name as string).split(" ");
     return [name, arities(methodSignatures(objects.get(object)!, method))];
   }), methods);
+  // DXC alone has the methods of later shader models.
+  for (const [name, { fxc, dxc }] of Object.entries(unity.methods)) {
+    const [object, method] = name.split(" ");
+    assert.equal(hasMethod(objects.get(object)!, method), fxc.length > 0 || dxc, name);
+  }
 });

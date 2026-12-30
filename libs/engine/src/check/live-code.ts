@@ -5,7 +5,8 @@
 // may be constant: what it decides on is left out here.
 
 import type { BoundSymbol } from "../bind/binder";
-import type { Declarator, Expr, FunctionDecl, Param, Stmt } from "../hlsl/ast";
+import type { Declarator, Expr, FunctionDecl, Param, Span, Stmt } from "../hlsl/ast";
+import type { Message } from "../text/message";
 import type { Type } from "../types/type";
 import { writtenArguments, type Call } from "./call-rules";
 import type { Unit } from "./finding";
@@ -25,6 +26,8 @@ export type Frame = {
 };
 
 export type Around = { loop: boolean; switch: boolean };
+/** Reports what an entry runs or declares, unless its stage may not read the code as it is here. */
+export type LiveReport = (entry: Entry, code: string, place: Span, text: Message, related?: BoundSymbol) => void;
 export type Visitor = {
   expression: (expr: Expr, frame: Frame) => void;
   statement: (stmt: Stmt, frame: Frame, around: Around) => void;
@@ -55,6 +58,13 @@ export class LiveCode {
 
   isUnlike(entry: Entry, token: number): boolean {
     return entry.unlike.has(this.unit.tokens[token].fileId);
+  }
+
+  /** Whether the stage may have other fields in the struct than those here. */
+  hasUnlikeFields(entry: Entry, type: Type | undefined): boolean {
+    if (type?.k === "array") return this.hasUnlikeFields(entry, type.elem);
+    const fields = type?.k === "struct" ? this.unit.bound.structs.get(type.symbolId)?.fields.values() : undefined;
+    return [...fields ?? []].some((field) => this.isUnlike(entry, field.declToken) || this.hasUnlikeFields(entry, field.type));
   }
 
   symbolOf(expr: Expr): BoundSymbol | undefined {

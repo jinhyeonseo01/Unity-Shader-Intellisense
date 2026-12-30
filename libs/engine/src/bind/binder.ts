@@ -19,7 +19,7 @@ import { foldConstant, listComponents } from "./expression-facts";
 import type { Decl, Expr, FunctionDecl, Param, Stmt, StructDecl, TranslationUnitAst, TypeRef, VarDecl } from "../hlsl/ast";
 import { commonType, componentCount, conversionCost, takesOutput, type StructShape } from "../types/conversion";
 import { T, OBJECT_TYPE_RE, isNumeric, parseNumericTypeName, typeToString, withBase, type Type } from "../types/type";
-import { fitsSignature, intrinsicSignatures, isDescribed, isNewerMethod } from "../types/builtin-signatures";
+import { fitsSignature, hasIndexedField, hasMethod, intrinsicSignatures, isDescribed, isNewerMethod } from "../types/builtin-signatures";
 import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
 import { dxrRecordFields, dxrValueNames } from "../types/dxr";
 import { DXR_TYPES } from "../types/type";
@@ -286,6 +286,11 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
   };
 
   const resolveTypeName = (ref: TypeRef): Type => {
+    ref.type = typeOfName(ref);
+    return ref.type;
+  };
+
+  const typeOfName = (ref: TypeRef): Type => {
     const numeric = parseNumericTypeName(ref.name);
     if (numeric) return numeric;
     const args = ref.templateArgs;
@@ -419,7 +424,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
     // Letters of a swizzle that this type does not have (`.w` of a float3) or that mix sets (`.xg`).
     if (((t.k === "vector" || t.k === "scalar") && SWIZZLE_LETTERS.test(name)) || (t.k === "matrix" && MATRIX_SWIZZLE.test(name))) {
       issues.push({ kind: "swizzle", token, name, object: t });
-    } else if (objectType.k !== "array" && !(t.k === "object" && OBJECT_FIELDS.has(name))) unknownMember(t, name, token);
+    } else if (objectType.k !== "array" && !hasIndexedField(t, name)) unknownMember(t, name, token);
     return T.unknown;
   };
 
@@ -478,6 +483,8 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
           const objectType = bindExpr(expr.callee.object);
           memberObjects.set(expr.callee.dotToken, objectType);
           const method = expr.callee.name;
+          const [given] = (expr.callee.typeArgs ?? []).map((type) => typeOfRef(type));
+          if (given && objectType.k === "object" && /^(?:Load|Store)$/.test(method)) return method === "Load" ? given : T.void;
           if (objectType.k === "struct") {
             const members = structs.get(objectType.symbolId);
             const methods = (members?.methods ?? []).filter((m) => m.name === method);
@@ -489,7 +496,7 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
             }
             return resolveCall(expr.callee.token, method, methods, args, expr.callee, true);
           }
-          const builtin = methodReturnType(objectType, method);
+          const builtin = hasMethod(objectType, method) ? methodReturnType(objectType, method) : null;
           if (builtin) {
             tokenTypes.set(expr.callee.token, builtin);
             calls.push({ token: expr.callee.token, symbolId: null, candidates: 0, ambiguous: false, intrinsic: true });
@@ -854,7 +861,6 @@ export function bindUnit(ast: TranslationUnitAst, tokens: PPToken[], prefix?: re
 
 const SWIZZLE_LETTERS = /^[xyzwrgba]{1,4}$/;
 // What objects have besides methods: `texture.mips[lod][xy]`, `texture.sample[i][xy]`.
-const OBJECT_FIELDS = new Set(["mips", "sample"]);
 const NOT_VALUES: ReadonlySet<SymbolKind> = new Set<SymbolKind>(["function", "struct", "typedef", "cbuffer"]);
 const MATRIX_SWIZZLE = /^(?:_m[0-9][0-9]|_[0-9][0-9])+$/;
 

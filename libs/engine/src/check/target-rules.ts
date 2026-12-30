@@ -30,7 +30,7 @@ export function targetRules({ bound: { symbols } }: Unit, report: Report): Writa
       case "Index": {
         const type = expr.object.valueType;
         if (type?.k !== "object") return obstacle(expr.object, compound);
-        return /^(?:Texture|Buffer|StructuredBuffer)/.test(type.name) ? { message: message("hlsl.assignReadOnly", { type: typeToString(type) }) } : null;
+        return /^(?:Texture|Buffer|StructuredBuffer|InputPatch)/.test(type.name) ? { message: message("hlsl.assignReadOnly", { type: typeToString(type) }) } : null;
       }
       case "Call":
         return expr.valueType && expr.valueType.k !== "unknown" ? { message: message("hlsl.assignValue") } : null;

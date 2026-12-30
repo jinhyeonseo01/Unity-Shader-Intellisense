@@ -122,7 +122,8 @@ export function valueRules({ bound: { structs } }: Unit, report: Report, writabl
       switch (expr.kind) {
         case "Cast": {
           const [from, to] = [typeOf(expr.operand), typeOf(expr)];
-          if (!castable(from, to, structs)) add("HLSL_NO_CONVERSION", expr, message("hlsl.noConversion", { from: typeToString(from), to: typeToString(to) }));
+          // One of the compilers drops a value by `(void)value`.
+          if (to.k !== "void" && !castable(from, to, structs)) add("HLSL_NO_CONVERSION", expr, message("hlsl.noConversion", { from: typeToString(from), to: typeToString(to) }));
           return;
         }
         case "Constructor":
