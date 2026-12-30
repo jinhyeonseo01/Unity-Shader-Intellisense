@@ -22,19 +22,22 @@ Unity Shader IntelliSense is a set of Unity shader tools on one analysis engine.
 | `docs/architecture/` | How the code works now (Korean). Start at `OVERVIEW.md`. `VSCODE_DECISIONS.md` has the decisions behind the VS Code extension |
 | `libs/language-server/` | The language server (`@clerin/shader-language-server`): LSP over the engine, a Node process that the VS Code extension or another editor starts |
 | `apps/vscode/` | The VS Code extension: the client in `src/`, e2e tests in `tests/e2e/`, small Unity projects for them in `fixtures/`. Its own rules: `apps/vscode/AGENTS.md` |
+| `apps/cli/` | The command `shaderis` (`@clerin/shader-cli`): the analyzer for AI tools, as commands, a hook and an MCP server, and the Claude Code plugin that holds them. How it works is in `docs/architecture/AI_TOOLS.md` |
 | `unity-bridge/` | The Unity package (C#, editor only) that opens shaders in VS Code and tells the extension what only the running editor knows; its checks run Unity from `tools/unity-bridge/` |
 | `Packages/` | Unity's shader sources, **third-party, never edit** |
-| `apps/site/public/generated/`, `release/index-v6/`, `dist/`, `apps/vscode/dist/` | **Generated, never edit by hand** |
+| `apps/site/public/generated/`, `release/index-v6/`, `dist/`, `apps/vscode/dist/`, `apps/cli/dist/` | **Generated, never edit by hand** |
 
 ## Commands
 
 ```bash
 pnpm install
 pnpm dev                    # http://localhost:4321/
-pnpm typecheck              # type check: the engine alone (no DOM), the language server, the extension, then the rest
+pnpm typecheck              # type check: the engine alone (no DOM), the language server, the command, the extension, then the rest
 pnpm test:core              # analyzer tests
 pnpm test:site              # site state tests
 pnpm test:server            # language server tests
+pnpm test:cli               # the command for AI tools
+pnpm build:cli              # its plugin, into apps/cli/dist/plugin
 pnpm check:i18n             # translations complete
 pnpm build                  # static build
 pnpm verify:vscode          # VS Code extension: server tests, bundle, grammar check, VSIX, e2e tests in VS Code
@@ -45,7 +48,7 @@ pnpm verify                 # everything, about 6 minutes
 
 Node.js 22.18+ or 24.12+, pnpm 11. Run commands from the repository root, a pnpm workspace (`apps/*`, `libs/*`). The first `pnpm dev` or `pnpm build` generates the shader index from `Packages/`, which takes a few minutes.
 
-The site imports the engine by package name (`@clerin/shader-engine/<module>`), and only the modules listed in `exports` of `libs/engine/package.json`. The engine imports nothing from the site. The include graph imports only the engine. The VS Code extension imports only the language server's `protocol` module and the include graph; the server is bundled into its own file that the extension starts.
+The site imports the engine by package name (`@clerin/shader-engine/<module>`), and only the modules listed in `exports` of `libs/engine/package.json`. The engine imports nothing from the site. The include graph imports only the engine. The VS Code extension imports only the language server's `protocol` module and the include graph; the server is bundled into its own file that the extension starts. The command `shaderis` imports only the language server's `offline` module.
 
 ## Rules for a change
 
@@ -67,6 +70,7 @@ The site imports the engine by package name (`@clerin/shader-engine/<module>`), 
 - `pnpm test:core` passes when `libs/engine/` or the index generator changed; `pnpm test:site` when the site's state code changed.
 - `pnpm check:i18n` passes when UI text changed.
 - `pnpm verify:vscode` passes when `apps/vscode/` or `libs/language-server/` changed.
+- `pnpm test:cli` passes when `apps/cli/` or `libs/language-server/` changed.
 - `pnpm check:unity-bridge` passes when `unity-bridge/` changed.
 - `pnpm build` passes when pages, styles or the site changed; `pnpm verify` is the full set.
 - The diff contains only the change the issue asked for.

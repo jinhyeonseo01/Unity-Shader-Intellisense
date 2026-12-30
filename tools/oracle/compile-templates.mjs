@@ -97,6 +97,8 @@ const report = runInOracleProject("oracle:templates", unity, {
   folder: CHECK_FOLDER,
   method: "TemplateCompile.Run",
   report: "template-compile",
+  // Without a graphics device Unity compiles no kernel.
+  options: ["-force-d3d12"],
   write(folder) {
     const guards = deprecatedGuards();
     fs.writeFileSync(path.join(folder, NO_DEPRECATED), `#pragma once\n${guards.map((g) => `#define ${g}\n`).join("")}`);

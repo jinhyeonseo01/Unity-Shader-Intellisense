@@ -37,8 +37,9 @@ updated: 2026-12-26
 | `pnpm check:site` | 10초 | 타입 검사(astro check), SEO(sitemap·canonical·noindex·페이지 누락), IDE 레이아웃, Cloudflare Pages 파일 수 한도. 빌드한 뒤에 돌린다 |
 | `pnpm check` | 12초 | astro check(타입)만 |
 | `pnpm test:core` | 11초 | 분석 코어 단위·골든 테스트(`libs/engine/tests/`). 색인이 낡았으면 처음에 36초가 붙는다(테스트 파일이 동시에 필요로 해도 한 번만 만든다) |
-| `pnpm typecheck` | 10초 | 타입 검사 다섯 번: 엔진만 DOM·Node 타입 없이(`libs/engine/tsconfig.json`), 언어 서버와 VS Code 확장, 확장의 그래프 화면(`apps/vscode/webview`)을 각자의 설정으로, 그리고 나머지 저장소(`tsconfig.json`) |
+| `pnpm typecheck` | 10초 | 타입 검사 여섯 번: 엔진만 DOM·Node 타입 없이(`libs/engine/tsconfig.json`), 언어 서버, 명령 `shaderis`, VS Code 확장, 확장의 그래프 화면(`apps/vscode/webview`)을 각자의 설정으로, 그리고 나머지 저장소(`tsconfig.json`) |
 | `pnpm test:server` | 9초 | 언어 서버 단위 테스트(`libs/language-server/tests/`): Unity 프로젝트·에디터·패키지 찾기, 색인, 언어 기능. 시험마다 임시 폴더에 작은 Unity 프로젝트를 만든다 |
+| `pnpm test:cli` | 12초 | 명령 `shaderis`(`apps/cli/tests/`): 답의 모양, 인자, 훅, MCP 서버, URP 프로젝트에서 자주 하는 실수의 모음 |
 | `pnpm check:host-bridge` | 16초 | 헤더를 혼자 해석할 때와 호스트 Pass 안에서 해석할 때의 미해석 비율을 비교한다 |
 | `pnpm check:core-preprocess` | 16초 | 패키지 전체를 전처리·파싱하고 진단 통계를 낸다 |
 | `pnpm check:file-view` | 8초 | `--profiles`에서 키워드 프로파일을 뺀 기본 검사 |
@@ -61,6 +62,7 @@ updated: 2026-12-26
 | `pnpm oracle:rendering-keywords --unity <Unity.exe>` | 약 4분 | 렌더링 설정을 바꿔 가며 그려서 URP가 Pass마다 켜는 키워드를 잰다. 에디터 셋을 함께 띄우고 임시 프로젝트를 쓴다. Windows에서 돈다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:material-defaults --unity <Unity.exe>` | — | 새 머티리얼의 키워드와 URP 프리셋을 다시 잰다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:templates --unity <Unity.exe>` | 약 3분 | 워크스페이스 템플릿(`.shader`, `.hlsl`·`.hlsli`는 감싼 `.shader`로)을 설치한 Unity로 컴파일한다. `*.deprecated.hlsl`의 include guard를 미리 정의해 지원 중단된 URP API를 쓰면 실패한다. Unity가 있어야 해서 `verify`에 없다 |
+| `pnpm oracle:mistakes --unity <Unity.exe>` | 약 1분 | 실수 모음(`apps/cli/tests/mistakes/cases.mjs`)의 파일을 Unity가 컴파일하는지 물어 기대와 비교한다. 대조는 `pnpm test:cli`가 한다 |
 | `pnpm oracle:shaderlab --unity <Unity.exe>` | 약 1분 | 패키지 `.shader`와 `tools/checks/oracle/shaderlab/probes/`를 Unity로 읽어 ShaderLab 오라클(`oracle.json`)을 다시 만든다. 대조는 `pnpm test:core`가 한다 |
 | `pnpm oracle:material-keywords --unity <Unity.exe>` | 약 5분 | 머티리얼과 변형이 켜는 키워드를 Unity로 다시 재서 언어 서버 시험의 고정 자료를 만든다. 대조는 `pnpm test:server`가 한다 |
 | `pnpm oracle:shader-properties --unity <Unity.exe>` | 약 2분 | 머티리얼 속성이 HLSL 변수에 닿는 값과 SRP Batcher 판정을 Unity로 다시 잰다. 대조는 `pnpm test:core`가 한다 |
@@ -71,6 +73,7 @@ updated: 2026-12-26
 
 | 명령 | 시간 | 무엇을 잡나 |
 |---|---|---|
+| `pnpm build:cli` | 1초 미만 | 명령 `shaderis`와 플러그인을 묶는다 |
 | `pnpm check:i18n` | 1초 | 번역 검사: 레지스트리와 언어 폴더(`apps/site/src/i18n/<code>/`, 도움말 `content/<code>/`)가 맞는지, 영어에 없는 키·문서, 빈 값, `{자리표시자}` 불일치, 도움말의 section·order·이미지. 빠진 항목(영어로 보이는 것)은 실패가 아니라 언어별 개수로 알린다 |
 | `pnpm check:perf-core` | 4초 | 분석 코어 성능 표본(첫 분석, 편집 후 재분석, 정의·hover 조회) |
 | `pnpm check:oracle` | 3초 | 활성·비활성 줄 판단과 매크로를 펼친 글을 Unity 전처리 정답 데이터와 대조한다. 글이 다르면 사례를 알리고, Unity의 원시 출력(`tools/oracle/unity-project/OracleOutput/raw`)이 이 컴퓨터에 있으면 처음 다른 자리도 보여 준다 |
@@ -96,6 +99,7 @@ updated: 2026-12-26
 | ShaderLab 오라클 프로브(`tools/checks/oracle/shaderlab/probes/`) | `pnpm oracle:shaderlab --unity <Unity.exe>` → `pnpm test:core` | 약 1분 |
 | 페이지·레이아웃·SEO(`apps/site/src/pages/`, `apps/site/src/components/`, `apps/site/src/lib/`) | `pnpm build` → `pnpm check:site` | 약 50초 |
 | VS Code 확장·언어 서버(`apps/vscode/`, `libs/language-server/`) | `pnpm typecheck` → 고친 기능의 시험만(`pnpm verify:vscode dashboard`), 커밋 전에 한 번 `pnpm verify:vscode` | 전체는 약 2분 10초 |
+| AI에게 주는 도구(`apps/cli/`, 서버의 `src/offline/`) | `pnpm typecheck` → `pnpm test:cli`. 실수 모음을 고쳤으면 `pnpm oracle:mistakes --unity <Unity.exe>` | 약 25초 |
 | Unity 패키지(`unity-bridge/`) | `pnpm check:unity-bridge --unity <Unity.exe>` | Unity를 띄운다 |
 | 검사 도구만(`tools/checks/`) | 고친 검사 자체 | 그 검사의 시간 |
 | 문서만 | 없음 | — |
@@ -114,7 +118,9 @@ pnpm verify
 6. `check:runtime`
 7. `build`
 8. `check:site`
-9. `verify:vscode`
+9. `test:cli`
+10. `build:cli`
+11. `verify:vscode`
 
 `verify`에 들어 있지 않은 `typecheck`(사이트 타입은 `check:site`의 astro check가 본다), `check:oracle`, `check:environment-oracle`, `check:unity-defines`, `check:core-preprocess`, `check:host-bridge`, `check:keywords`, `check:perf-core`는 해당 영역을 고쳤을 때만 돌린다(§5).
 
@@ -125,6 +131,7 @@ pnpm verify
 | 개발 서버 | `pnpm dev` (색인이 낡았으면 먼저 만든다) |
 | 사이트 빌드 | `pnpm build` (Node 버전 확인 → 색인 확인 → `dist/` 비우기 → `apps/site`에서 astro build. 결과는 저장소 루트의 `dist/`) |
 | 빌드 결과 미리 보기 | `pnpm preview` |
+| 플러그인 묶기 | `pnpm build:cli` (`apps/cli/dist/plugin/`. `claude --plugin-dir`로 불러온다) |
 | 배포 전 | `pnpm verify` 통과 확인 |
 | 배포 | `main`에서 `pnpm release:index` → `release/index-v6` 커밋 → `production`에 머지 → push (`docs/guides/DEPLOYMENT.md`) |
 | 색인을 처음부터 다시 만들기 | `node tools/ensure-index.mjs --force` (또는 `pnpm build:index`) |

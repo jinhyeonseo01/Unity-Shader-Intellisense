@@ -24,6 +24,7 @@
 | [architecture/SYMBOLS_AND_SEO.md](architecture/SYMBOLS_AND_SEO.md) | 심볼 검색, 진입 페이지, 검색 노출 |
 | [architecture/SITE_COUNTER.md](architecture/SITE_COUNTER.md) | Cloudflare Pages + D1 방문자 카운터 |
 | [architecture/VSCODE_EXTENSION.md](architecture/VSCODE_EXTENSION.md) | VS Code 확장, 언어 서버, Unity 패키지 |
+| [architecture/AI_TOOLS.md](architecture/AI_TOOLS.md) | AI에게 주는 도구: 명령, 훅, MCP 서버, 플러그인 |
 | [architecture/VSCODE_DECISIONS.md](architecture/VSCODE_DECISIONS.md) | 확장의 지원 범위, 정한 것과 이유, 하지 않을 것, 지킬 기준 |
 | [guides/DEPLOYMENT.md](guides/DEPLOYMENT.md) | 브랜치, 사이트 배포, 확장 릴리스 |
 | [guides/VERIFICATION_COMMANDS.md](guides/VERIFICATION_COMMANDS.md) | 검증·빌드 명령(상황별 조합) |

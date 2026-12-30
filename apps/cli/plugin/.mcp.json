@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "shaderis": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/shaderis.cjs", "mcp"]
+    }
+  }
+}
