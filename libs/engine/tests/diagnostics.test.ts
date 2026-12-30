@@ -72,6 +72,17 @@ test("a name used as what it is not, and a member that an object does not have",
   fixedBy(inFunction("return _Map.Sampel(s, c.xy);", prelude), "HLSL_UNKNOWN_MEMBER", "_Map.Sample(s, c.xy)");
 });
 
+test("what cannot be written to, and an intrinsic with other arguments", () => {
+  const said = (body: string, prelude = "") => diagnosticsOf(inFunction(body, prelude)).filter(({ severity }) => severity === "error").map(({ code, message }) => `${code}: ${formatMessage(message)}`);
+  assert.deepEqual(said("k = 2;", "static const float k = 1;"), ["HLSL_NOT_ASSIGNABLE: 'k' is constant and cannot be written to."]);
+  assert.deepEqual(said("c.xx = 2;"), ["HLSL_NOT_ASSIGNABLE: 'xx' repeats a component and cannot be written to."]);
+  assert.deepEqual(said("b[0].x = 2;", "StructuredBuffer<float4> b;"), ["HLSL_NOT_ASSIGNABLE: The elements of a 'StructuredBuffer<float4>' are read-only."]);
+  assert.deepEqual(said("Set(c.x + 1);", "void Set(out float x) { x = 1; }"), ["HLSL_NOT_ASSIGNABLE: This is a value, not a variable that can be written to."]);
+  assert.deepEqual(said("c = lerp(c, 1);"), ["HLSL_NO_OVERLOAD: 'lerp' does not take (float4, int). It is T lerp(T x, T y, T s)."]);
+  // A function of the same name is one more overload.
+  assert.deepEqual(said("c = abs(c);", "struct S { float a; }; float abs(S s) { return s.a; }"), []);
+});
+
 test("f(1, 2) with only f(float3): no overload, the candidate as a related location", () => {
   const list = diagnosticsOf(inFunction("f(1, 2);", "float f(float3 v) { return v.x; }"));
   assert.deepEqual(codes(list), ["HLSL_NO_OVERLOAD"]);

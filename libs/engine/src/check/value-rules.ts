@@ -8,6 +8,7 @@ import { objectIndexType } from "../types/builtins";
 import { castable, componentCount, conversionCost, takesBranches, takesOperand, takesOperands } from "../types/conversion";
 import { isNumeric, T, typeToString, type Type } from "../types/type";
 import type { Finding, Report, Unit } from "./finding";
+import type { Writable } from "./target-rules";
 
 // What a swizzle or a cast can follow without parentheses.
 const POSTFIX_KINDS: ReadonlySet<Expr["kind"]> = new Set<Expr["kind"]>(["Ident", "Literal", "Member", "Call", "Index", "Constructor"]);
@@ -21,7 +22,7 @@ export type ValueRules = {
   condition(value: Expr): void;
 };
 
-export function valueRules({ bound: { structs } }: Unit, report: Report): ValueRules {
+export function valueRules({ bound: { structs } }: Unit, report: Report, writable: Writable): ValueRules {
   const add = (code: string, { first, last }: Expr, text: Finding["message"], extra: Partial<Finding> = {}) => report({ code, first, last, message: text, ...extra });
   /** Writes `after` behind the value, with parentheses around it where they are needed. */
   const following = (value: Expr, before: string, after: string): Finding["fixes"] => {
@@ -128,12 +129,14 @@ export function valueRules({ bound: { structs } }: Unit, report: Report): ValueR
           construct(expr);
           return;
         case "Unary":
+          if ((expr.op === "++" || expr.op === "--") && !writable(expr.operand)) return;
           operand(expr, expr.op, expr.operand);
           return;
         case "Binary":
           operands(expr, expr.op, typeOf(expr.left), typeOf(expr.right));
           return;
         case "Assign": {
+          if (!writable(expr.target, expr.op !== "=")) return;
           const target = typeOf(expr.target);
           const operator = expr.op.slice(0, -1);
           if (!operator) convert(expr.value, target);

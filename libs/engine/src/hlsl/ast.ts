@@ -64,9 +64,9 @@ export type Stmt =
   | (Span & { kind: "Jump"; keyword: "break" | "continue" | "discard" })
   | (Span & { kind: "Empty" });
 
-// Set by the binder: the type of the value, and the whole number (0 or 1 for a
-// bool) that the expression always has.
-export type Expr = { valueType?: Type; constant?: number } & (
+// Set by the binder: the type of the value, the whole number (0 or 1 for a bool)
+// that the expression always has, and the symbol a name or a member stands for.
+export type Expr = { valueType?: Type; constant?: number; symbolId?: string } & (
   | (Span & { kind: "Ident"; name: string; token: number })
   | (Span & { kind: "Literal"; text: string; literalKind: "number" | "string" | "bool" })
   | (Span & { kind: "Unary"; op: string; operand: Expr; postfix: boolean })

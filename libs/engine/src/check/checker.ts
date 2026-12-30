@@ -4,10 +4,12 @@
 // is what both of Unity's compilers reject (tests/hlsl-rules.unity.json), and an
 // unknown type or name is never one.
 
-import type { Decl, Declarator, FunctionDecl, Stmt, StructDecl } from "../hlsl/ast";
+import type { Decl, Declarator, Expr, FunctionDecl, Span, Stmt, StructDecl } from "../hlsl/ast";
 import { message } from "../text/message";
-import { typeToString } from "../types/type";
+import { typeToString, type Type } from "../types/type";
 import type { Finding, Report, Unit } from "./finding";
+import { callRules } from "./call-rules";
+import { targetRules } from "./target-rules";
 import { valueRules } from "./value-rules";
 import { eachExpression, eachStatement } from "./walk";
 
@@ -15,16 +17,37 @@ import { eachExpression, eachStatement } from "./walk";
 export function checkDeclarations(unit: Unit, decls: readonly Decl[]): Finding[] {
   const findings: Finding[] = [];
   const report: Report = (finding) => findings.push(finding);
-  const values = valueRules(unit, report);
+  const writable = targetRules(unit, report);
+  const values = valueRules(unit, report, writable);
+  const call = callRules(unit, report, writable);
   const typeAt = (token: number) => unit.bound.tokenTypes.get(token);
-  const expression = (expr: Parameters<typeof eachExpression>[0]) => eachExpression(expr, values.expression);
+  // Code that did not parse has been read as something else, up to the token after it.
+  const errors = unit.ast.errors.map(({ token }) => token).sort((a, b) => a - b);
+  const parsed = ({ first, last }: Span): boolean => {
+    let [low, high] = [0, errors.length];
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (errors[middle] < first) low = middle + 1;
+      else high = middle;
+    }
+    return !(errors[low] <= last + 1);
+  };
+  const expression = (expr: Expr | null) => {
+    if (expr && parsed(expr)) eachExpression(expr, (inner) => (inner.kind === "Call" ? call(inner) : values.expression(inner)));
+  };
+  const convert = (value: Expr | null, to: Type | undefined) => {
+    if (value && to && parsed(value)) values.convert(value, to);
+  };
+  const condition = (value: Expr | null) => {
+    expression(value);
+    if (value && parsed(value)) values.condition(value);
+  };
 
   const declarators = (list: readonly Declarator[]) => {
     for (const { nameToken, arrayDims, init } of list) {
       arrayDims.forEach(expression);
       expression(init);
-      const type = typeAt(nameToken);
-      if (init && type) values.convert(init, type);
+      convert(init, typeAt(nameToken));
     }
   };
 
@@ -37,25 +60,22 @@ export function checkDeclarations(unit: Unit, decls: readonly Decl[]): Finding[]
         expression(stmt.expr);
         return;
       case "If": case "While": case "DoWhile":
-        expression(stmt.cond);
-        values.condition(stmt.cond);
+        condition(stmt.cond);
         return;
       case "For":
-        expression(stmt.cond);
+        condition(stmt.cond);
         expression(stmt.step);
-        if (stmt.cond) values.condition(stmt.cond);
         return;
       case "Switch":
-        expression(stmt.value);
-        values.condition(stmt.value);
+        condition(stmt.value);
         return;
       case "Return": {
         expression(stmt.value);
         const type = typeAt(fn.nameToken);
-        if (!type) return;
+        if (!type || !parsed(stmt)) return;
         if (type.k === "void" ? stmt.value && !["void", "unknown"].includes(stmt.value.valueType?.k ?? "unknown") : !stmt.value) {
           report({ code: "HLSL_RETURN", first: stmt.first, last: stmt.last, message: message(stmt.value ? "hlsl.returnInVoid" : "hlsl.returnEmpty", { name: fn.name, type: typeToString(type) }) });
-        } else if (stmt.value) values.convert(stmt.value, type);
+        } else convert(stmt.value, type);
         return;
       }
     }
@@ -64,8 +84,7 @@ export function checkDeclarations(unit: Unit, decls: readonly Decl[]): Finding[]
   const declareFunction = (fn: FunctionDecl) => {
     for (const { nameToken, init } of fn.params) {
       expression(init);
-      const type = nameToken === null ? undefined : typeAt(nameToken);
-      if (init && type) values.convert(init, type);
+      convert(init, nameToken === null ? undefined : typeAt(nameToken));
     }
     eachStatement(fn.body, (stmt) => statement(stmt, fn));
   };

@@ -419,8 +419,9 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
     }
   }
 
-  function* collectArgs(source: TokenSource, macro: MacroDefinition): Generator<void, { args: PPToken[][]; rparen: PPToken } | null> {
+  function* collectArgs(source: TokenSource, macro: MacroDefinition): Generator<void, { args: PPToken[][]; commas: PPToken[]; rparen: PPToken } | null> {
     const args: PPToken[][] = [[]];
+    const commas: PPToken[] = [];
     let depth = 0;
     for (;;) {
       const next = source.next();
@@ -430,19 +431,35 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
       else if (t.text === ")" && t.kind === "punct") {
         if (depth === 0) {
           const paramCount = macro.params?.length ?? 0;
-          if (paramCount === 0 && args.length === 1 && args[0].length === 0) return { args: [], rparen: t };
-          return { args, rparen: t };
+          if (paramCount === 0 && args.length === 1 && args[0].length === 0) return { args: [], commas, rparen: t };
+          return { args, commas, rparen: t };
         }
         depth -= 1;
       } else if (t.text === "," && t.kind === "punct" && depth === 0) {
         const paramCount = macro.params?.length ?? 0;
         if (!(macro.variadic && args.length > paramCount)) {
           args.push([]);
+          commas.push(t);
           continue;
         }
       }
       args[args.length - 1].push(t);
     }
+  };
+
+  /** The arguments in expanded tokens. */
+  const argumentsIn = (tokens: PPToken[]): PPToken[][] => {
+    const args: PPToken[][] = [[]];
+    let depth = 0;
+    for (const t of tokens) {
+      if (t.kind === "punct" && t.text === "," && depth === 0) {
+        args.push([]);
+        continue;
+      }
+      if (t.kind === "punct") depth += Number(t.text === "(") - Number(t.text === ")");
+      args[args.length - 1].push(t);
+    }
+    return args;
   };
 
   // Dropped arguments. Every argument of a
@@ -650,6 +667,14 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         return t;
       }
       recordMacroUse(t, macro, ifExpression);
+      const [given, expected] = [collected.args.length, macro.params.length];
+      if (t.expansion) {
+        // Unity expands the arguments of a name that a macro gave before it counts them:
+        // `ALIAS(uv SLICE)` has two where SLICE is `, slice`.
+        if (given < expected) collected.args = argumentsIn(expandAll(collected.args.flatMap((arg, i) => (i ? [collected.commas[i - 1], ...arg] : arg)), ifExpression));
+      } else if (macro.variadic ? given < expected : given !== expected) {
+        diag(t.fileId, t.start, t.end, message("pp.macroArguments", { name: t.text, expected, given }), "error");
+      }
       if (!ifExpression) addDropCandidates(t, macro, collected.args);
       const hs = unionSets(intersectSets(t.hideSet, collected.rparen.hideSet), new Set([t.text]));
       pushExpansion(source, t, substitute(macro, collected.args, hs, expansion, t.leadingSpace, originOf(t)));

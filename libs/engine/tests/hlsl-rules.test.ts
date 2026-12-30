@@ -8,10 +8,13 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { LanguageService } from "../src/language-service/language-service";
 import { formatMessage } from "../src/text/message";
-import { RULE_CASES, rulePass, ruleShader, ruleTables } from "../../../tools/oracle/hlsl-rules/cases.mjs";
+import { intrinsicSignatures, methodSignatures } from "../src/types/builtin-signatures";
+import { parseNumericTypeName, T } from "../src/types/type";
+import { METHOD_OBJECTS, RULE_CASES, rulePass, ruleShader, ruleTables } from "../../../tools/oracle/hlsl-rules/cases.mjs";
 
 type Verdict = { fxc: string; dxc: string };
-const unity: { cases: Record<string, Verdict>; tables: Record<string, string> } = JSON.parse(readFileSync(new URL("./hlsl-rules.unity.json", import.meta.url), "utf8"));
+type Overloads = { fxc: number[]; dxc: boolean };
+const unity: { cases: Record<string, Verdict>; tables: Record<string, string>; intrinsics: Record<string, Overloads>; methods: Record<string, Overloads> } = JSON.parse(readFileSync(new URL("./hlsl-rules.unity.json", import.meta.url), "utf8"));
 
 const service = new LanguageService({
   fetchSource: async () => null, exists: () => false, declarations: () => null, packageContext: async () => null, ready: async () => undefined,
@@ -52,5 +55,23 @@ test("what one of Unity's compilers converts and computes has no error", () => {
 
 test("what both compilers refuse to convert or compute has a line", () => {
   const missed = entries.flatMap(([name], i) => (unity.tables[name] === "FD" && !refusals(byEntry.get(i) ?? []).length ? [name] : []));
-  assert.deepEqual(missed.filter((name) => !/^(?:out|word) /.test(name)), []);
+  assert.deepEqual(missed.filter((name) => !/^word /.test(name)), []);
+});
+
+const arities = (signatures: ReadonlyArray<{ params: string[] }>) =>
+  [...new Set(signatures.map(({ params }) => params.length))].sort((a, b) => a - b);
+
+test("intrinsics and methods take as many arguments as Unity's compilers say", () => {
+  // FXC does not have some; DXC does not say how many the others take.
+  const intrinsics = Object.entries(unity.intrinsics).filter(([, { fxc }]) => fxc.length).map(([name, { fxc }]) => [name, fxc]);
+  assert.deepEqual(intrinsics.map(([name]) => [name, arities(intrinsicSignatures(name as string))]), intrinsics);
+  const methods = Object.entries(unity.methods).map(([name, { fxc }]) => [name, fxc]);
+  const objects = new Map(METHOD_OBJECTS.map((name: string) => {
+    const [, object, element] = /^(\w+)(?:<(\w+)>)?$/.exec(name)!;
+    return [name, T.object(object, element ? [parseNumericTypeName(element)!] : [])] as const;
+  }));
+  assert.deepEqual(methods.map(([name]) => {
+    const [object, method] = (name as string).split(" ");
+    return [name, arities(methodSignatures(objects.get(object)!, method))];
+  }), methods);
 });

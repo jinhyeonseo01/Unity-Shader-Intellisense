@@ -12,6 +12,9 @@
 - A function that is called and never returns its value is an error, as it is in Unity.
 - More of HLSL is read as Unity's compilers read it, without a line under valid code: `class` and `interface`, a struct with a base, a struct inside a struct, `this`, `S::member`, methods and fields used before their declaration, `enum`, `using`, a `typedef` of several names, array casts, and the variable of a `for` after the loop. Go to definition and completion know these names too.
 - Errors for what both of Unity's compilers refuse to convert or compute: a value that does not fit its variable, parameter or return type, a cast between types of another shape, an initializer with too few or too many values, an operator on a texture or a struct, a vector as a condition (with quick fixes for `any` and `all`), an index into something without elements. `float3(x)` with one number is one too, with a quick fix that writes `(float3)(x)`.
+- Errors for a write to what cannot be written: a constant, a result, `a.xx`, an element of a read-only buffer or texture, also through an `out` parameter. The arguments of intrinsics and of the methods of textures and buffers are checked too, as in `lerp(a, b)`.
+- A macro called with too few or too many arguments is an error, as it is in Unity.
+- A function named like an intrinsic no longer hides it for calls that only the intrinsic takes.
 - A function, a type or a constant buffer used as a value is an error, and so is a misspelled method of a texture or a buffer, with a quick fix.
 
 ## 1.2.2

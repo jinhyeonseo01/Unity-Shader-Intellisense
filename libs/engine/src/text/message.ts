@@ -5,6 +5,7 @@
 export const MESSAGES = {
   // Preprocessor
   "pp.unterminatedMacro": "unterminated invocation of macro '{name}'",
+  "pp.macroArguments": "Macro '{name}' takes {expected} arguments; {given} given.",
   "pp.unterminatedConditional": "unterminated conditional directive",
   "pp.withoutIf": "#{directive} without #if",
   "pp.afterElse": "#{directive} after #else",
@@ -58,6 +59,11 @@ export const MESSAGES = {
   "hlsl.bufferAsValue": "'{name}' is a constant buffer. Its members are named directly.",
   "hlsl.notAFunction": "'{name}' is a '{type}', not a function.",
   "hlsl.declaredHere": "'{name}' is declared here.",
+  "hlsl.assignConstant": "'{name}' is constant and cannot be written to.",
+  "hlsl.assignRepeated": "'{name}' repeats a component and cannot be written to.",
+  "hlsl.assignReadOnly": "The elements of a '{type}' are read-only.",
+  "hlsl.assignValue": "This is a value, not a variable that can be written to.",
+  "hlsl.noSignature": "'{name}' does not take ({args}). It is {signature}.",
   "hlsl.noOverload": "No overload of '{name}' takes ({args}).",
   "hlsl.candidate": "Candidate: {signature}",
   "hlsl.swizzle": "'{name}' is not a swizzle of {type}.",

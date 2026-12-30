@@ -2,6 +2,7 @@ import type { MessageKey } from "@clerin/shader-engine/text/message";
 
 export const KO: Record<MessageKey, string> = {
   "pp.unterminatedMacro": "매크로 '{name}' 호출의 괄호가 닫히지 않았습니다.",
+  "pp.macroArguments": "매크로 '{name}'에는 인자가 {expected}개 필요한데 {given}개를 넘겼습니다.",
   "pp.unterminatedConditional": "조건 지시문이 #endif로 닫히지 않았습니다.",
   "pp.withoutIf": "#if 없이 #{directive}을(를) 썼습니다.",
   "pp.afterElse": "#else 뒤에 #{directive}이(가) 있습니다.",
@@ -53,6 +54,11 @@ export const KO: Record<MessageKey, string> = {
   "hlsl.bufferAsValue": "'{name}'은(는) 상수 버퍼입니다. 멤버는 버퍼 이름 없이 바로 씁니다.",
   "hlsl.notAFunction": "'{name}'은(는) 함수가 아니라 '{type}'입니다.",
   "hlsl.declaredHere": "'{name}'은(는) 여기에 선언되어 있습니다.",
+  "hlsl.assignConstant": "'{name}'은(는) 상수라서 값을 쓸 수 없습니다.",
+  "hlsl.assignRepeated": "'{name}'은(는) 같은 성분이 겹쳐서 값을 쓸 수 없습니다.",
+  "hlsl.assignReadOnly": "'{type}'의 요소는 읽기만 할 수 있습니다.",
+  "hlsl.assignValue": "변수가 아니라 값이라서 여기에 쓸 수 없습니다.",
+  "hlsl.noSignature": "'{name}'은(는) ({args})을(를) 받지 않습니다. 형식은 {signature}입니다.",
   "hlsl.noOverload": "'{name}'에는 ({args})을(를) 받는 오버로드가 없습니다.",
   "hlsl.candidate": "후보: {signature}",
   "hlsl.swizzle": "'{name}'은(는) {type}에 쓸 수 있는 스위즐이 아닙니다.",

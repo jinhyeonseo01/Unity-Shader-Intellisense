@@ -9,10 +9,12 @@
 //   floatN     a vector of N (1–4) components; floatNxM a matrix
 //   other      the type itself (`float2`, `SamplerState`, ...)
 
-import { typeToString, type Type } from "./type";
+import { conversionCost, takesOutput, type Structs } from "./conversion";
+import { dims, isNumeric, OBJECT_TYPE_RE, parseNumericTypeName, T, typeToString, type Type } from "./type";
 import { dxrIntrinsics, rayQueryMethods } from "./dxr";
 
-export type BuiltinSignature = { head: string; params: string[] };
+/** `element`: the type that a parameter names, where that is one of the program (`Append(S value)`). */
+export type BuiltinSignature = { head: string; params: string[]; element?: Type };
 
 function parse(text: string): BuiltinSignature {
   const open = text.indexOf("(");
@@ -144,6 +146,39 @@ define("WaveReadLaneAt", "T WaveReadLaneAt(T expr, uint laneIndex)");
 define("QuadReadAcrossX QuadReadAcrossY QuadReadAcrossDiagonal", "T $(T localValue)");
 define("QuadReadLaneAt", "T QuadReadLaneAt(T sourceValue, uint quadLaneID)");
 
+export const isOutput = (param: string): boolean => /^(?:in)?out /.test(param);
+
+/** The type in a parameter: `uint` of `out uint width`. */
+const typeOfParam = (param: string): string => param.replace(/^(?:in|out|inout)\s+/, "").split(/\s+/)[0];
+
+/** Whether the compilers take an argument of type `arg` for `param`. */
+function takes(param: string, arg: Type, structs: Structs, element: Type = T.unknown): boolean {
+  const type = typeOfParam(param);
+  if (arg.k === "unknown") return true;
+  if (type === "T") return isNumeric(arg);
+  if (/^[a-z]+[NM]$/.test(type)) return isNumeric(arg) && arg.k !== "matrix";
+  if (/^[a-z]+[NM]x[NMP]$/.test(type)) return isNumeric(arg) && arg.k !== "vector";
+  const known = parseNumericTypeName(type) ?? (type === "string" ? T.string : OBJECT_TYPE_RE.test(type) ? T.object(type) : element);
+  return isOutput(param) ? (isNumeric(arg) || !isNumeric(known)) && takesOutput(known, arg) : conversionCost(arg, known, structs) !== Infinity;
+}
+
+/** Whether each `out T` has no more components than a `T` that is given: `sincos(float2, out float4, ...)`. */
+function outputsFit(params: readonly string[], args: readonly Type[]): boolean {
+  const size = (i: number) => dims(args[i]);
+  const isT = (i: number) => typeOfParam(params[i]) === "T";
+  const given = params.findIndex((param, i) => isT(i) && !isOutput(param));
+  const most = given < 0 ? null : size(given);
+  return !most || params.every((param, i) => !isT(i) || !isOutput(param) || (size(i)?.rows ?? 0) <= most.rows && (size(i)?.cols ?? 0) <= most.cols || args[given].k === "scalar");
+}
+
+/** Whether a call with these arguments compiles. */
+export function fitsSignature({ params, element }: BuiltinSignature, args: readonly Type[], structs: Structs): boolean {
+  const variadic = params[params.length - 1] === "...";
+  const named = variadic ? params.slice(0, -1) : params;
+  return (variadic ? args.length >= named.length : args.length === named.length)
+    && named.every((param, i) => takes(param, args[i], structs, element)) && outputsFit(named, args);
+}
+
 export function intrinsicSignatures(name: string, rayTracing = false): BuiltinSignature[] {
   const dxr = rayTracing && dxrIntrinsics.get(name);
   return INTRINSICS.get(name) ?? (dxr ? [dxr.signature] : []);
@@ -223,7 +258,7 @@ function textureMethods(shape: TextureShape, elem: string, base: string, method:
   return [];
 }
 
-function bufferMethods(name: string, elem: string, method: string): BuiltinSignature[] {
+function bufferMethods(name: string, elem: string, method: string, element: Type | undefined): BuiltinSignature[] {
   const rw = /^(RW|RasterizerOrdered)/.test(name);
   if (/ByteAddressBuffer$/.test(name)) {
     const load = /^Load([234]?)$/.exec(method);
@@ -243,7 +278,7 @@ function bufferMethods(name: string, elem: string, method: string): BuiltinSigna
       return /StructuredBuffer$/.test(name)
         ? [{ head: "void GetDimensions", params: ["out uint numStructs", "out uint stride"] }]
         : [{ head: "void GetDimensions", params: ["out uint dim"] }];
-    case "Append": return name === "AppendStructuredBuffer" ? [{ head: "void Append", params: [`${elem} value`] }] : [];
+    case "Append": return name === "AppendStructuredBuffer" ? [{ head: "void Append", params: [`${elem} value`], element }] : [];
     case "Consume": return name === "ConsumeStructuredBuffer" ? [{ head: `${elem} Consume`, params: [] }] : [];
     case "IncrementCounter": case "DecrementCounter":
       return /^RWStructuredBuffer$/.test(name) ? [{ head: `uint ${method}`, params: [] }] : [];
@@ -293,7 +328,7 @@ export function methodSignatures(object: Type, method: string): BuiltinSignature
   const elem = elemType ? typeToString(elemType) : "float4";
   const base = elemType && (elemType.k === "scalar" || elemType.k === "vector") ? elemType.base : "float";
   const plain = object.name.replace(/^(RW|RasterizerOrdered)/, "");
-  if (/Buffer$/.test(object.name)) return bufferMethods(object.name, elem, method);
+  if (/Buffer$/.test(object.name)) return bufferMethods(object.name, elem, method, elemType);
   if (object.name !== plain) {
     // RW textures: Load and GetDimensions (no mip levels).
     const load = RW_LOAD[plain];

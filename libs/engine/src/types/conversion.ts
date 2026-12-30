@@ -58,6 +58,14 @@ export function conversionCost(from: Type, to: Type, structs: Structs = NO_STRUC
   return CONVERSION.none;
 }
 
+/** Whether a variable of type `arg` can receive what an `out` or `inout` parameter of type `param` gives. */
+export function takesOutput(param: Type, arg: Type): boolean {
+  if (!isNumeric(param) || !isNumeric(arg) || arg.k === "scalar") return true;
+  // One compiler gives a scalar of another kind to a whole vector.
+  if (param.k === "scalar") return param.base !== arg.base;
+  return withBase(param, arg.base) === arg || shapeKept(param, arg) === true;
+}
+
 /** The components of a vector, or of a matrix with one row or one column. */
 function lengthOf(type: Numeric): number | null {
   const { rows, cols } = dims(type)!;
@@ -85,8 +93,6 @@ function sameObject(from: ObjectType, to: ObjectType): boolean {
       && (from.name === "sampler" || to.name === "sampler" || (from.name === "SamplerState" && /^sampler\w/.test(to.name)));
   }
   const [a, b] = [elementOf(from), elementOf(to)];
-  // How precise a `half` is depends on the platform.
-  if (isNumeric(a) && isNumeric(b)) return partOf(a) === partOf(b) && withBase(a, "float") === withBase(b, "float");
   return a === b || isOpaque(a) || isOpaque(b) || (a.k === "struct" && b.k === "struct" && a.name === b.name);
 }
 

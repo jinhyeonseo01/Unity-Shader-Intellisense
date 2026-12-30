@@ -2,6 +2,7 @@ import type { MessageKey } from "@clerin/shader-engine/text/message";
 
 export const ZH_CN: Record<MessageKey, string> = {
   "pp.unterminatedMacro": "宏“{name}”的调用没有闭合括号。",
+  "pp.macroArguments": "宏“{name}”需要 {expected} 个参数，但提供了 {given} 个。",
   "pp.unterminatedConditional": "条件指令没有以 #endif 结束。",
   "pp.withoutIf": "#{directive} 前面没有 #if。",
   "pp.afterElse": "#{directive} 出现在 #else 之后。",
@@ -53,6 +54,11 @@ export const ZH_CN: Record<MessageKey, string> = {
   "hlsl.bufferAsValue": "“{name}”是常量缓冲区，其成员直接按名称使用。",
   "hlsl.notAFunction": "“{name}”是“{type}”，不是函数。",
   "hlsl.declaredHere": "“{name}”在此处声明。",
+  "hlsl.assignConstant": "“{name}”是常量，不能写入。",
+  "hlsl.assignRepeated": "“{name}”重复了分量，不能写入。",
+  "hlsl.assignReadOnly": "“{type}”的元素是只读的。",
+  "hlsl.assignValue": "这是一个值，不是可以写入的变量。",
+  "hlsl.noSignature": "“{name}”不接受 ({args})。其形式为 {signature}。",
   "hlsl.noOverload": "“{name}”没有接受 ({args}) 的重载。",
   "hlsl.candidate": "候选：{signature}",
   "hlsl.swizzle": "“{name}”不是 {type} 可用的分量重组（swizzle）。",
