@@ -104,6 +104,8 @@ ShaderLab 속성 참조 완성은 CST에 기록된 명령과 인자 범위를 �
 
 **진단**(`language-service/diagnostics.ts`): 한 파일의 진단을 단위들의 결과에서 모은다(`.shader`의 여러 Pass가 함께 컴파일하는 코드는 한 번). 코드: `HLSL_UNKNOWN_TYPE`·`HLSL_CONSTRUCTOR_ARITY`·`HLSL_NO_OVERLOAD`·`HLSL_SWIZZLE_RANGE`·`HLSL_UNKNOWN_MEMBER`·`HLSL_CSHARP_HABIT`·`HLSL_ENTRY_NOT_FOUND`(error), `HLSL_IMPLICIT_TRUNCATION`·`HLSL_UNRESOLVED`·`HLSL_UNUSED_LOCAL`·`HLSL_PARSE`(warning), 전처리기 문제는 `PP_DIRECTIVE`. 바인더의 `issues`·해석 못 한 이름·파스 오류에서 만들고, 이미 설명한 토큰의 파스 오류는 빼서 한 실수에 진단 하나가 되게 한다. 진단은 관련 위치(`related`, 오버로드 후보)와 수정(`fixes`, 문서 안의 텍스트 편집)을 가질 수 있다: 비슷한 이름(`similar-names.ts`), 빠진 성분 `, 0`, 잘림을 드러내는 스위즐(`.xyz`, 연산 결과면 괄호를 먼저), C# 습관. C# 습관 표(`csharp-habits.ts`)는 Unity C# 타입(`Vector3` → `float3`, `Color` → `half4` ...)과 멤버(`Mathf.Lerp` → `lerp`, `Vector3.Dot` → `dot`, `Time.time` → `_Time.y` ...)의 HLSL 표기다. 수정은 전개되지 않은, 이 파일의 토큰에만 낸다. 매크로 인자에 적은 모르는 이름은 진단이 매크로 이름에 붙지만 수정은 인자를 고친다.
 
+GLSL과 옛 Cg의 이름은 이름표(`dialect-names.ts`)에서 먼저 찾고, 표에 있으면 비슷한 이름은 찾지 않는다: `mix` → `lerp`, `vec3` → `float3`, `fixed4` → `half4`. 뜻이 같은 것만 권한다. `mod`(음수에서 `fmod`와 다르다)와 `mat4`(열 순서로 쓴다)는 표에 있지만 권하는 것이 없다. 선언된 이름은 진단 자체가 없으므로 Built-in 셰이더의 `fixed4`에는 해당하지 않는다.
+
 비슷한 이름은 편집 거리(글자 하나를 넣기, 빼기, 바꾸기, 이웃한 둘을 맞바꾸기)로 찾아 가장 가까운 것만 3개까지 준다. 모르는 이름의 후보는 그 자리에서 보이는 지역 변수, 이 파일의 전역, include한 이름, 매크로 순이다. 호출이면 함수와 내장 함수만, 아니면 값만 본다. 다섯 글자까지는 거리 1, 두 글자까지는 대소문자만 허용한다. 모르는 이름이 한 단위에 20개를 넘으면 오타가 아니라 빠진 include이므로 더 찾지 않는다. ShaderLab의 모르는 명령, 값, 속성 타입은 파서가 그 자리에 올 수 있는 말(`ShaderLabError.allowed`)을 오류에 함께 적고, 그중 비슷한 것을 준다.
 
 - `HLSL_ENTRY_NOT_FOUND`: `#pragma vertex X`나 `#pragma kernel X`가 적은 함수가 그 프로그램에 없다. 확실할 때만 낸다. 찾지 못한 include가 있거나, X가 꺼진 분기나 매크로 본문처럼 이 프로그램이 읽은 파일 어딘가에 적혀 있으면 내지 않는다. 다른 Pass의 줄에만 있으면 낸다. 헤더에 적힌 진입 pragma는 보지 않는다. 비슷한 이름의 함수가 있으면 고치는 편집을 준다.

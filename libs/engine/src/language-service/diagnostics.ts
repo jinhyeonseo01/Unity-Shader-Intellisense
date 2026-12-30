@@ -14,6 +14,7 @@ import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
 import { intrinsicNames } from "../types/builtins";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
+import { dialectNames } from "./dialect-names";
 import { isWholeFileProgram } from "../unit/package-units";
 import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
@@ -115,8 +116,8 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
           add("HLSL_CSHARP_HABIT", "error", range, message("hlsl.csharpType", { name: issue.name, hlsl: hlslType }), editable(issue.token) ? replace(message("fix.write", { text: hlslType }), range, hlslType) : {});
           return;
         }
-        const similar = editable(issue.token) ? similarNames(issue.name, typeNamesOf(services)) : [];
-        add("HLSL_UNKNOWN_TYPE", "error", range, message("hlsl.unknownType", { name: issue.name }), rewrite(range, similar));
+        const names = editable(issue.token) ? dialectNames(issue.name) ?? similarNames(issue.name, typeNamesOf(services)) : [];
+        add("HLSL_UNKNOWN_TYPE", "error", range, message("hlsl.unknownType", { name: issue.name }), rewrite(range, names));
         return;
       }
       case "constructorArity": {
@@ -250,7 +251,10 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   function namesMeant(i: number): Pick<Diagnostic, "fixes"> {
     const { text: name, expansion, start, end, fileId: at } = tokens[i];
     // A macro's argument is written after the macro's name; what its body names is written before.
-    if (at !== fileId || (expansion && start < expansion.end) || misspelled >= MISSPELLED_LIMIT) return {};
+    if (at !== fileId || (expansion && start < expansion.end)) return {};
+    const dialect = dialectNames(name);
+    if (dialect) return rewrite({ start, end }, dialect);
+    if (misspelled >= MISSPELLED_LIMIT) return {};
     misspelled += 1;
     const called = tokens[i + 1]?.text === "(";
     const visible = visibleSymbols(bound, i - 1).filter(({ kind }) => (called ? kind === "function" : kind === "variable" || kind === "parameter" || kind === "field"));

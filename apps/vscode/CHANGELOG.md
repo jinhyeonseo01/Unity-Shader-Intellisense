@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A missing include is found for `Light l = GetMainLight();` too, where the name's type is not known either, and for a type by itself.
+- Names of GLSL and of the older Cg get what HLSL writes for them: `mix` is `lerp`, `vec3` is `float3`, `fixed4` is `half4`. Before, `mix` was taken for a misspelled `max`.
 
 ## 1.2.2
 
