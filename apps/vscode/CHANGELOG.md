@@ -7,6 +7,8 @@
 - A property that HLSL reads without a variable for it is said to lack the variable, with a quick fix that declares it: in `UnityPerMaterial`, or before it for a texture and its sampler. Before, the header of the terrain was offered for `_MainTex`.
 - No header of a package is offered for a variable that shaders declare themselves. The headers of the project still are.
 - The header offered for a name is the one that URP's shaders share: `SampleSceneNormals` comes with `DeclareNormalsTexture.hlsl`, not with a header of screen space reflections. Deprecated headers, and those that bring the material of another shader, are not offered.
+- `UnityObjectToClipPos`, `UnityObjectToWorldNormal` and `UnityObjectToWorldDir` in a URP shader come with a quick fix that writes the function of the Core package.
+- Where no overload fits, the current functions are listed before the deprecated ones. A member that a struct does not have leads to the struct.
 
 ## 1.2.2
 

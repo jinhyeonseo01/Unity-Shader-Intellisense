@@ -9,5 +9,16 @@ const DIALECT_NAMES: ReadonlyMap<string, readonly string[]> = new Map(Object.ent
   mod: [], mat2: [], mat3: [], mat4: [],
 }));
 
+/**
+ * Functions of the Built-in render pipeline (UnityCG.cginc) and the ones of
+ * the Core package that compute the same. Not the view direction, which URP
+ * takes from the camera's projection too.
+ */
+export const BUILT_IN_FUNCTIONS: ReadonlyMap<string, string> = new Map(Object.entries({
+  UnityObjectToClipPos: "TransformObjectToHClip",
+  UnityObjectToWorldNormal: "TransformObjectToWorldNormal",
+  UnityObjectToWorldDir: "TransformObjectToWorldDir",
+}));
+
 /** What HLSL writes for a name that nothing declares; undefined for a name of no other language, which may be misspelled. */
 export const dialectNames = (name: string): readonly string[] | undefined => DIALECT_NAMES.get(name);

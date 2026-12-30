@@ -7,14 +7,14 @@ import { tokenLocation, visibleSymbols, type BindIssue, type BoundSymbol } from 
 import type { ParseError } from "../hlsl/ast";
 import type { PragmaRecord } from "../preprocess/preprocessor";
 import { unitLineFilter } from "../services/file-view";
-import type { UnitServices } from "../services/services";
+import { declarationRank, type UnitServices } from "../services/services";
 import { isShaderFile, parseShaderLab, type PropertyDecl } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
 import { intrinsicNames } from "../types/builtins";
 import { CSHARP_MEMBERS, CSHARP_TYPES } from "./csharp-habits";
-import { dialectNames } from "./dialect-names";
+import { BUILT_IN_FUNCTIONS, dialectNames } from "./dialect-names";
 import { isWholeFileProgram } from "../unit/package-units";
 import { shaderLineOwners } from "../unit/unity-pass-unit";
 import { unitShader } from "./cursor-profile";
@@ -147,13 +147,8 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         const range = rangeOf(issue.token);
         if (!range) return;
         const args = issue.args.map((t) => (t.k === "unknown" ? "?" : typeToString(t))).join(", ");
-        const related = issue.candidates.flatMap((id) => {
-          const s = bound.symbols.get(id);
-          const name = s && services.nameLocation(s.declToken);
-          const at = name && services.unit.result.files.get(name.fileId);
-          if (!s || !name || !at) return [];
-          return [{ fileId: name.fileId, ...diagnosticSpan(at, name), message: message("hlsl.candidate", { signature: `${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` }) }];
-        });
+        const related = issue.candidates.flatMap((id) => bound.symbols.get(id) ?? []).sort((a, b) => declarationRank(a) - declarationRank(b))
+          .flatMap((s) => declaredAt(s, message("hlsl.candidate", { signature: `${typeToString(s.type)} ${s.name}(${s.params?.labels.join(", ") ?? ""})` })));
         add("HLSL_NO_OVERLOAD", "error", range, message("hlsl.noOverload", { name: issue.name, args }), related.length ? { related } : {});
         return;
       }
@@ -172,8 +167,9 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
           return;
         }
         const fields = [...bound.symbols.values()].filter(({ kind, container }) => kind === "field" && container === issue.struct.id);
+        const similar = similarNames(issue.name, fields.map((field) => field.name));
         add("HLSL_UNKNOWN_MEMBER", "error", range, message("hlsl.unknownMember", names),
-          editable(issue.token) ? rewrite(range, similarNames(issue.name, fields.map((field) => field.name))) : {});
+          !similar.length ? { related: declaredAt(issue.struct, message("hlsl.structHere", { type: issue.struct.name })) } : editable(issue.token) ? rewrite(range, similar) : {});
         return;
       }
       case "truncation": {
@@ -188,6 +184,12 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
         return;
       }
     }
+  }
+
+  function declaredAt({ declToken }: BoundSymbol, text: Message): RelatedLocation[] {
+    const name = services.nameLocation(declToken);
+    const at = services.unit.result.files.get(name.fileId);
+    return at ? [{ fileId: name.fileId, ...diagnosticSpan(at, name), message: text }] : [];
   }
 
   /**
@@ -266,6 +268,11 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     if (at !== fileId || (expansion && start < expansion.end)) return {};
     const dialect = dialectNames(name);
     if (dialect) return rewrite({ start, end }, dialect);
+    const core = BUILT_IN_FUNCTIONS.get(name);
+    if (core && file && bound.globals.get(core)?.some(({ kind }) => kind === "function")) {
+      const position = fourComponents(i + 1);
+      return { fixes: [{ title: message("fix.write", { text: core }), edits: [edit({ start, end }, core), ...(position ? [edit(position, ".xyz")] : [])] }] };
+    }
     if (misspelled >= MISSPELLED_LIMIT) return {};
     misspelled += 1;
     const called = tokens[i + 1]?.text === "(";
@@ -275,6 +282,15 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     const macros = [...services.unit.macros.symbols.values()].filter(({ functionLike }) => functionLike === called);
     const names = [...near, ...visible, ...macros].map((symbol) => symbol.name).concat(called ? intrinsicNames(services.unit.rayTracing) : []);
     return rewrite({ start, end }, similarNames(name, names, name.length <= 2 ? 0 : name.length <= 5 ? 1 : 2));
+  }
+
+  /** The end of a call's only argument, where that is a variable or a member with four components. */
+  function fourComponents(open: number): Range | null {
+    let last = open + 1;
+    while (tokens[last + 1]?.text === "." && tokens[last + 2]?.kind === "identifier") last += 2;
+    const type = bound.tokenTypes.get(last);
+    const at = tokens[open]?.text === "(" && tokens[last + 1]?.text === ")" && type?.k === "vector" && type.n === 4 && editable(last) ? rangeOf(last) : null;
+    return at && { start: at.end, end: at.end };
   }
 
   // `_Map_ST`, which `TRANSFORM_TEX(uv, _Map)` writes, for the texture property `_Map`.

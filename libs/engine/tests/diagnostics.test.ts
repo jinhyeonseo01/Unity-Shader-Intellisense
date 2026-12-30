@@ -59,6 +59,18 @@ test("f(1, 2) with only f(float3): no overload, the candidate as a related locat
   assert.deepEqual(list[0].related?.map((r) => [r.line, formatMessage(r.message)]), [[1, "Candidate: float f(float3 v)"]]);
 });
 
+test("candidates that are not deprecated come first", () => {
+  const files = new Map([
+    [FILE, '#include "A.deprecated.hlsl"\n#include "A.hlsl"\nfloat g() { return f(1, 2, 3); }\n'],
+    ["A.deprecated.hlsl", "float f(float a) { return a; }\n"],
+    ["A.hlsl", "float f(float a, float b) { return a; }\n"],
+  ].map(([id, text]) => [id, new SourceFile(id, text)]));
+  const result = preprocess({ segments: [{ file: files.get(FILE)! }], resolveInclude: (path) => path, loadFile: (id) => files.get(id) ?? null });
+  const out: Diagnostic[] = [];
+  addUnitDiagnostics(UnitServices.analyze(result), FILE, out, new Set());
+  assert.deepEqual(out[0].related?.map(({ fileId }) => fileId), ["A.hlsl", "A.deprecated.hlsl"]);
+});
+
 test("float3 d = c (float4): truncation warning, fixed by a swizzle", () => {
   const text = inFunction("float3 d = c;");
   assert.deepEqual(diagnosticsOf(text).map((d) => [d.code, d.severity]), [["HLSL_IMPLICIT_TRUNCATION", "warning"]]);
@@ -78,6 +90,9 @@ test("v.uvv: a member its struct does not declare, fixed by a similar one", () =
   const text = inFunction("V v = (V)0;\n    float2 a = v.uvv.xy;", struct);
   assert.deepEqual(diagnosticsOf(text).map((d) => [d.code, d.severity, formatMessage(d.message)]), [["HLSL_UNKNOWN_MEMBER", "error", "'V' has no member 'uvv'."]]);
   fixedBy(text, "HLSL_UNKNOWN_MEMBER", "v.uv.xy");
+  // With no similar member, the struct is where the right one is read.
+  const other = diagnosticsOf(inFunction("V v = (V)0;\n    float a = v.worldNormal;", struct));
+  assert.deepEqual(other.map(({ fixes, related }) => [fixes, related?.map((at) => [at.line, formatMessage(at.message)])]), [[undefined, [[1, "'V' is declared here."]]]]);
   assert.deepEqual(diagnosticsOf(inFunction("V v[2];\n    float2 a = v[1].uv + v[0].size();", struct)), []);
 });
 
@@ -132,6 +147,14 @@ test("names of GLSL and Cg offer what HLSL writes, not a name spelled alike", ()
   assert.deepEqual(offered(inFunction("fixed4 v = mix(1);", "#define fixed4 float4\nfloat mix(float x) { return x; }")), []);
   assert.deepEqual(offered(inFunction("float x = mod(c.x, 2);")), [["HLSL_UNRESOLVED"]]);
   assert.deepEqual(offered(inFunction("mat4 m = 0;")), [["HLSL_UNKNOWN_TYPE"]]);
+});
+
+test("a Built-in function offers the one of the Core package where the program has it", () => {
+  const core = "float4 TransformObjectToHClip(float3 p) { return 0; }\nfloat3 TransformObjectToWorldNormal(float3 n) { return n; }";
+  fixedBy(inFunction("float4 p = UnityObjectToClipPos(c);", core), "HLSL_UNRESOLVED", "TransformObjectToHClip(c.xyz)");
+  fixedBy(inFunction("V v = (V)0;\n    float4 p = UnityObjectToClipPos(v.vertex);", `struct V { float4 vertex; };\n${core}`), "HLSL_UNRESOLVED", "TransformObjectToHClip(v.vertex.xyz)");
+  fixedBy(inFunction("float3 n = UnityObjectToWorldNormal(c.xyz);", core), "HLSL_UNRESOLVED", "TransformObjectToWorldNormal(c.xyz)");
+  assert.deepEqual(diagnosticsOf(inFunction("float4 p = UnityObjectToClipPos(c);")).map(({ code, fixes }) => [code, fixes]), [["HLSL_UNRESOLVED", undefined]]);
 });
 
 test("valid code has no diagnostics", () => {
