@@ -11,6 +11,7 @@
     "./index-client/index-client": "./src/index-client/index-client.ts",
     "./language-service/completion": "./src/language-service/completion.ts",
     "./language-service/diagnostics": "./src/language-service/diagnostics.ts",
+    "./language-service/dialect-names": "./src/language-service/dialect-names.ts",
     "./language-service/document-symbols": "./src/language-service/document-symbols.ts",
     "./language-service/format": "./src/language-service/format.ts",
     "./language-service/include-trace": "./src/language-service/include-trace.ts",

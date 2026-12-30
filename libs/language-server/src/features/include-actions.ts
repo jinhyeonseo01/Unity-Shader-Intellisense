@@ -7,7 +7,8 @@ import { enginePosition } from "./positions";
 export async function includeActions(analyses: ProjectAnalyses, context: DocumentContext, uri: string, version: number,
   diagnostics: readonly Diagnostic[], signal: AbortSignal, current: () => boolean,
 ): Promise<CodeAction[]> {
-  const missing = diagnostics.filter((diagnostic) => diagnostic.code === "HLSL_NOT_INCLUDED" && diagnostic.source === "unity-shader").slice(0, 6);
+  // The variable of a property can also be in a header the project's shaders share.
+  const missing = diagnostics.filter(({ code, source }) => (code === "HLSL_NOT_INCLUDED" || code === "SL_MISSING_VARIABLE") && source === "unity-shader").slice(0, 6);
   if (!missing.length) return [];
   const suggestions = await analyses.suggestIncludes(context, {
     positions: missing.map((item) => enginePosition(item.range.start)), completion: false,

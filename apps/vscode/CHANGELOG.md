@@ -4,6 +4,8 @@
 
 - A missing include is found for `Light l = GetMainLight();` too, where the name's type is not known either, and for a type by itself.
 - Names of GLSL and of the older Cg get what HLSL writes for them: `mix` is `lerp`, `vec3` is `float3`, `fixed4` is `half4`. Before, `mix` was taken for a misspelled `max`.
+- A property that HLSL reads without a variable for it is said to lack the variable, with a quick fix that declares it: in `UnityPerMaterial`, or before it for a texture and its sampler. Before, the header of the terrain was offered for `_MainTex`.
+- No header of a package is offered for a variable that shaders declare themselves. The headers of the project still are.
 
 ## 1.2.2
 

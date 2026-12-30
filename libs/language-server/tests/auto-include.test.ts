@@ -17,6 +17,10 @@ const lighting = `Packages/${urp}/ShaderLibrary/Lighting.hlsl`;
 const core = `Packages/${urp}/ShaderLibrary/Core.hlsl`;
 const realtime = `Packages/${urp}/ShaderLibrary/RealtimeLights.hlsl`;
 const current = () => true;
+const repo = path.resolve(fileURLToPath(import.meta.url), "../../../..");
+const urpPackages = [urp, "com.unity.render-pipelines.core", "com.unity.render-pipelines.universal-config"].map((name) => ({
+  name, version: `file:${name}`, source: "local" as const, path: path.join(repo, "Packages", name), readOnly: true,
+}));
 const shader = (body: string) => [
   'Shader "Test/UsesLighting" { SubShader { Pass {',
   "    HLSLPROGRAM",
@@ -65,11 +69,7 @@ test("a cancelled include catalog never publishes partial rows and a finished on
 });
 
 test("URP GetMainLight really binds after the public lighting include edit", async (t) => {
-  const repo = path.resolve(fileURLToPath(import.meta.url), "../../../..");
-  const packages = [urp, "com.unity.render-pipelines.core", "com.unity.render-pipelines.universal-config"].map((name) => ({
-    name, version: `file:${name}`, source: "local", path: path.join(repo, "Packages", name), readOnly: true,
-  }));
-  const project = testProject(t, {}, packages, "d3d12");
+  const project = testProject(t, {}, urpPackages, "d3d12");
   const text = shader("float4 frag() : SV_Target { return GetMainLight().distanceAttenuation; }");
   const { request, profile, host } = await prepare(project, [
     `Packages/${urp}/Shaders/Lit.shader`,
@@ -104,6 +104,21 @@ test("URP GetMainLight really binds after the public lighting include edit", asy
   assert.equal(await headerOf("hclip", "TransformObjectToHClip", expression), core);
   assert.equal(await headerOf("sampletex", "SAMPLE_TEXTURE2D", expression), core);
   assert.equal(await headerOf("unity", "UNITY_VERTEX_INPUT_INSTANCE_ID", member), core);
+});
+
+test("a variable that a shader declares itself gets a header of the project, never one of a package's shader", async (t) => {
+  const shared = "Assets/SharedInput.hlsl";
+  const project = testProject(t, { [`Project/${shared}`]: "float4 _Shared;" }, urpPackages, "d3d12");
+  const { request } = await prepare(project, [shared, `Packages/${urp}/Shaders/Terrain/TerrainLit.shader`], "");
+  const headersOf = async (read: string, properties = "", completion = false) => (await request(read, completion,
+    shader(`#include "${core}"\nfloat4 frag() : SV_Target { return ${read}(sampler_LinearClamp, 0); }`).replace("SubShader", `Properties { ${properties} } SubShader`)))
+    .map(({ name, headers }) => `${name} ${headers.at(-1)}`);
+  const map = '_MainTex ("a", 2D) = "white" {}';
+  // The terrain's own header declares both, and both would bind.
+  for (const properties of ["", map]) assert.deepEqual(await headersOf("_MainTex.Sample", properties), []);
+  assert.deepEqual(await headersOf("_Control.Sample"), []);
+  assert.ok(!(await headersOf("_MainT", "", true)).some((found) => found.startsWith("_MainTex ")));
+  assert.deepEqual(await headersOf("_Shared + float4", '_Shared ("a", Color) = (1, 1, 1, 1)'), [`_Shared ${shared}`]);
 });
 
 test("each letter of a word goes on with other headers and keeps what the earlier ones found", async (t) => {

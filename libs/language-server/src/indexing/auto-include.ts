@@ -1,7 +1,10 @@
 import { setImmediate } from "node:timers/promises";
 import { includeEditSite, includedDeclaration, isUndeclared, keepsIncludeBehavior, offeredDeclarations, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
+import { dialectNames } from "@clerin/shader-engine/language-service/dialect-names";
 import { completionsAt, nameFit } from "@clerin/shader-engine/language-service/completion";
 import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { TEXTURE_HELPERS } from "@clerin/shader-engine/shaderlab/material-properties";
+import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { Position } from "@clerin/shader-engine/text/source-file";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { isShaderHeader, type UnityProject } from "../protocol";
@@ -139,6 +142,28 @@ export function trialSourceChanged(root: string, fileId: string): void {
   if (sources?.project.root === root) sources.diskChanged(fileId);
 }
 
+/**
+ * The declarations of a name whose header can be what is missing. Unity's own
+ * headers are not, for the variables a shader declares itself: of its
+ * properties, and those a package's shader has in its own header, such as the
+ * `_MainTex` of the terrain. Nor for what HLSL writes otherwise.
+ */
+function declarationsOf(file: SourceFile, known: ReadonlyMap<string, readonly IncludeDeclaration[]>, readOnly: (fileId: string) => boolean) {
+  const properties = isShaderFile(file.fileId) ? parseShaderLab(file).properties : [];
+  const own = new Set(properties.flatMap(({ name }) => [name, `sampler${name}`, ...TEXTURE_HELPERS.map((end) => name + end)]));
+  const found = new Map<string, readonly IncludeDeclaration[]>();
+  return (name: string): readonly IncludeDeclaration[] => {
+    let rows = found.get(name);
+    if (!rows) {
+      const ofShader = own.has(name) || dialectNames(name) !== undefined;
+      rows = (known.get(name) ?? []).filter(({ fileId, kind }) => !readOnly(fileId) ||
+        !(ofShader || (kind === "variable" && fileId.startsWith("Packages/") && !publicLibrary(fileId))));
+      found.set(name, rows);
+    }
+    return rows;
+  };
+}
+
 /** Trials share their sources, so they run one after another. */
 export function autoInclude(index: ProjectIndex, project: UnityProject, platform: NodeJS.Platform, query: AutoIncludeQuery,
   current: () => boolean,
@@ -170,6 +195,7 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
   const file = new SourceFile(fileId, overlay);
   const known = await includeCatalog(index, current);
   if (!known || !current()) return [];
+  const declarations = declarationsOf(file, known, (id) => files.readOnly(id));
   let trials = 0;
   const answers: IncludeSuggestion[] = [];
   for (const at of query.positions) {
@@ -179,8 +205,8 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     const original = file.text.slice(site.start, site.end);
     const fits = query.completion ? [...known.keys()].flatMap((name) => {
       const fit = nameFit(name, site.prefix);
-      return fit === null ? [] : [{ name, fit }];
-    }) : known.has(original) ? [{ name: original, fit: 0 }] : [];
+      return fit === null || !declarations(name).length ? [] : [{ name, fit }];
+    }) : declarations(original).length ? [{ name: original, fit: 0 }] : [];
     if (!fits.length) continue;
     const options = { keywords: [...profile.keywords], pass: site.pass ?? undefined, cancelled: () => !current() };
     const base = (await analyzer.analyze(fileId, at.line, options))?.services;
@@ -191,9 +217,9 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     const visible = new Set(query.completion ? completionsAt(base, fileId, at.line, at.col).map(({ label }) => label) : []);
     const included = new Set([...pp.files.keys(), ...pp.includes.flatMap((edge) => edge.targetFileId ? [edge.targetFileId] : [])]);
     // Few headers are tried, so those that the project's passes read most go first.
-    const readers = (name: string) => Math.max(...known.get(name)!.map((declared) => index.includedBy.get(declared.fileId)?.size ?? 0));
+    const readers = (name: string) => Math.max(...declarations(name).map((declared) => index.includedBy.get(declared.fileId)?.size ?? 0));
     const typed = site.prefix.toLowerCase();
-    const names = fits.filter(({ name }) => !visible.has(name) && !known.get(name)!.some((declared) => included.has(declared.fileId)))
+    const names = fits.filter(({ name }) => !visible.has(name) && !declarations(name).some((declared) => included.has(declared.fileId)))
       .map((entry) => ({ ...entry, whole: entry.name.toLowerCase() === typed, readers: readers(entry.name) }))
       .sort((a, b) => Number(b.whole) - Number(a.whole) || a.fit - b.fit || b.readers - a.readers || a.name.length - b.name.length || a.name.localeCompare(b.name));
     const around = JSON.stringify([file.text.slice(0, site.start), file.text.slice(site.end), profile]);
@@ -207,12 +233,12 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
       if (!trial || !edited || headers.some((id) => !trial.unit.result.files.has(id)) || !keepsIncludeBehavior(base, trial, fileId, site, text.length)) return null;
       const start = site.start + text.length;
       if (query.completion) return offeredDeclarations(trial, edited, start);
-      const bound = includedDeclaration(trial, edited, start, original, known.get(original)!);
+      const bound = includedDeclaration(trial, edited, start, original, declarations(original));
       return new Map(bound ? [[original, [bound]]] : []);
     };
     const edits = new Map<string[][], { headers: string[]; text: string }[]>();
     const editsFor = (name: string) => {
-      const plans = entryPlans(index, known.get(name)!);
+      const plans = entryPlans(index, declarations(name));
       const ready = edits.get(plans) ?? plans.flatMap((plan) => {
         const headers = plan.filter((id) => !included.has(id));
         if (!headers.length || headers.at(-1) !== plan.at(-1) || headers.some((id) => /[\r\n"\\]/.test(id))) return [];
@@ -223,7 +249,7 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     };
     const boundBy = (text: string, name: string) => {
       const offered = tried.get(text)?.get(name);
-      return known.get(name)!.find(({ fileId: declared, kind }) => offered?.some((one) => one.fileId === declared && one.kind === kind));
+      return declarations(name).find(({ fileId: declared, kind }) => offered?.some((one) => one.fileId === declared && one.kind === kind));
     };
     // The likeliest edit that was not refused: a later one that is known to work must not take the place of one not tried yet.
     const editOf = (name: string) => {

@@ -8,7 +8,7 @@ import type { ParseError } from "../hlsl/ast";
 import type { PragmaRecord } from "../preprocess/preprocessor";
 import { unitLineFilter } from "../services/file-view";
 import type { UnitServices } from "../services/services";
-import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
+import { isShaderFile, parseShaderLab, type PropertyDecl } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
 import { message, type Message } from "../text/message";
 import { typeToString } from "../types/type";
@@ -42,6 +42,18 @@ type Range = { start: number; end: number };
 // Looking for the name that was meant goes through every name in sight. More
 // unknown names than this are a missing include, not misspellings.
 const MISSPELLED_LIMIT = 20;
+
+// The variable for each type of property, URP's way: colors as `half4`.
+const MATERIAL_TYPES: Readonly<Record<string, string | undefined>> = {
+  Float: "float", Range: "float", Int: "float", Integer: "int", Color: "half4", Vector: "float4",
+};
+const TEXTURE_TYPES: Readonly<Record<string, { macro: string; type: string; combined?: string } | undefined>> = {
+  "2D": { macro: "TEXTURE2D", type: "Texture2D", combined: "sampler2D" },
+  "3D": { macro: "TEXTURE3D", type: "Texture3D", combined: "sampler3D" },
+  Cube: { macro: "TEXTURECUBE", type: "TextureCube", combined: "samplerCUBE" },
+  "2DArray": { macro: "TEXTURE2D_ARRAY", type: "Texture2DArray" },
+  CubeArray: { macro: "TEXTURECUBE_ARRAY", type: "TextureCubeArray" },
+};
 
 /**
  * Adds the diagnostics of `fileId` in one unit to `out`. `seen` is shared
@@ -244,7 +256,7 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
       add("HLSL_CSHARP_HABIT", "error", range, message("hlsl.csharpType", { name: t.text, hlsl: hlslType }), editable(i) ? replace(message("fix.write", { text: hlslType }), range, hlslType) : {});
       return;
     }
-    if (missingScaleOffset(t.text, range)) return;
+    if (missingScaleOffset(i, range) || missingVariable(i, range)) return;
     add("HLSL_UNRESOLVED", "warning", range, message("hlsl.unresolved", { name: t.text }), namesMeant(i));
   }
 
@@ -266,22 +278,59 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
   }
 
   // `_Map_ST`, which `TRANSFORM_TEX(uv, _Map)` writes, for the texture property `_Map`.
-  function missingScaleOffset(name: string, range: Range): boolean {
+  function missingScaleOffset(i: number, range: Range): boolean {
+    const name = tokens[i].text;
     const texture = name.endsWith("_ST") ? name.slice(0, -"_ST".length) : "";
-    const shader = texture ? unitShader(services) : null;
-    const property = shader && parseShaderLab(shader).properties.find((candidate) => candidate.name === texture);
-    if (property?.default?.kind !== "texture" || services.unit.result.includes.some(({ targetFileId }) => targetFileId === null)) return false;
-    const buffer = services.unit.ast.decls.find((decl) => decl.kind === "CBufferDecl" && decl.name === "UnityPerMaterial");
-    const end = buffer && rangeOf(buffer.last);
-    const fixes: DiagnosticFix[] = [];
-    if (file && end) {
-      const line = file.lineOf(end.start);
-      const indent = file.lineText(line).match(/^\s*/)![0];
-      const at = { line, col: 1, endLine: line, endCol: 1 };
-      fixes.push({ title: message("fix.declareScaleOffset", { name }), edits: [{ ...at, text: `${indent}    float4 ${name};\n` }] });
-    }
-    add("SL_MISSING_ST", "error", range, message("sl.missingScaleOffset", { name, texture }), fixes.length ? { fixes } : {});
+    if (!texture || materialProperty(texture)?.property.default?.kind !== "texture") return false;
+    add("SL_MISSING_ST", "error", range, message("sl.missingScaleOffset", { name, texture }), declaredBeside(i, name, [`float4 ${name};`], true));
     return true;
+  }
+
+  // `_Amount` or `sampler_Map` of the properties `_Amount` and `_Map`, with no variable for them.
+  function missingVariable(i: number, range: Range): boolean {
+    const name = tokens[i].text;
+    const found = materialProperty(name) ?? materialProperty(name.replace(/^sampler/, ""));
+    if (!found || services.unit.ast.errors.length || tokens[i + 1]?.text === "(") return false;
+    const { property, shader } = found;
+    if (property.name !== name && property.default?.kind !== "texture") return false;
+    const number = MATERIAL_TYPES[property.type];
+    const lines = number ? [`${number} ${name};`] : textureDeclarations(property);
+    add("SL_MISSING_VARIABLE", "error", range, message(property.name === name ? "sl.missingVariable" : "sl.missingSampler", { name, texture: property.name }), {
+      related: [{ fileId: shader.fileId, ...diagnosticSpan(shader, { start: property.nameStart, end: property.nameEnd }), message: message("sl.propertyHere") }],
+      ...declaredBeside(i, name, lines, number !== undefined),
+    });
+    return true;
+  }
+
+  /** The property of the unit's shader, unless an include that was not found can declare its variable. */
+  function materialProperty(name: string) {
+    const shader = unitShader(services);
+    const property = shader && parseShaderLab(shader).properties.find((candidate) => candidate.name === name);
+    return property && services.unit.result.includes.every(({ targetFileId }) => targetFileId !== null) ? { property, shader } : null;
+  }
+
+  /** What the unit lacks of the property's texture and sampler, written as the shader samples it. */
+  function textureDeclarations({ name, type }: PropertyDecl): string[] {
+    const forms = TEXTURE_TYPES[type];
+    if (!forms) return [];
+    const missing = bound.unresolved.filter((i) => [name, `sampler${name}`].includes(tokens[i].text));
+    if (missing.some((i) => tokens[i - 1]?.text === "(" && /^tex(?:2D|3D|CUBE)/.test(tokens[i - 2]?.text))) return forms.combined ? [`${forms.combined} ${name};`] : [];
+    const macros = [...services.unit.macros.symbols.values()];
+    const written = (macro: string, type: string, variable: string) => (macros.some((symbol) => symbol.name === macro) ? `${macro}(${variable});` : `${type} ${variable};`);
+    const lacks = (variable: string) => missing.some((i) => tokens[i].text === variable);
+    return [...(lacks(name) ? [written(forms.macro, forms.type, name)] : []),
+      ...(lacks(`sampler${name}`) ? [written("SAMPLER", "SamplerState", `sampler${name}`)] : [])];
+  }
+
+  /** A fix that writes the declarations at the end of UnityPerMaterial or before it, where that is in this file and above the use. */
+  function declaredBeside(i: number, name: string, lines: readonly string[], inside: boolean): Pick<Diagnostic, "fixes"> {
+    const buffer = services.unit.ast.decls.find((decl) => decl.kind === "CBufferDecl" && decl.name === "UnityPerMaterial");
+    const place = buffer && buffer.last < i ? rangeOf(inside ? buffer.last : buffer.first) : null;
+    if (!file || !place || !lines.length) return {};
+    const line = file.lineOf(place.start);
+    const indent = file.lineText(line).match(/^\s*/)![0] + (inside ? "    " : "");
+    const at = { line, col: 1, endLine: line, endCol: 1 };
+    return { fixes: [{ title: message(inside ? "fix.declareInBuffer" : "fix.declareVariable", { name }), edits: [{ ...at, text: lines.map((text) => `${indent}${text}\n`).join("") }] }] };
   }
 }
 

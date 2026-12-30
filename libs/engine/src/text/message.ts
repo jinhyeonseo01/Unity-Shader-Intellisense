@@ -123,7 +123,8 @@ export const MESSAGES = {
   "fix.remove": "Remove '{name}'",
   "fix.fillComponent": "Fill the missing component with 0",
   "fix.fillComponents": "Fill the missing components with 0",
-  "fix.declareScaleOffset": "Declare '{name}' in UnityPerMaterial",
+  "fix.declareInBuffer": "Declare '{name}' in UnityPerMaterial",
+  "fix.declareVariable": "Declare '{name}'",
   "fix.copyBuffer": "Write the UnityPerMaterial of the pass {pass}",
   "fix.declareKeyword": "Declare {keywords} in the pass {pass}",
   // ShaderLab
@@ -162,6 +163,8 @@ export const MESSAGES = {
   "sl.propertyReadsGray": "The {property} property '{name}' does not reach a variable of type {type}, which samples a gray texture.",
   "sl.propertyHere": "The property is here.",
   "sl.variableHere": "The variable is here.",
+  "sl.missingVariable": "'{name}' is in Properties, but this program declares no variable for it.",
+  "sl.missingSampler": "'{name}', the sampler of the texture '{texture}', is not declared.",
   "sl.missingScaleOffset": "'{name}', the tiling and offset of the texture '{texture}', is not declared.",
   "sl.batcherOutside": "The SRP Batcher cannot draw this shader: the material property '{name}' is not in UnityPerMaterial.",
   "sl.batcherNoProperty": "The SRP Batcher cannot draw this shader: '{name}' is in UnityPerMaterial, and Properties does not have it.",

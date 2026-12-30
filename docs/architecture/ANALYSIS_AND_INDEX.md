@@ -117,6 +117,7 @@ GLSL과 옛 Cg의 이름은 이름표(`dialect-names.ts`)에서 먼저 찾고, �
 - 이동: Properties의 이름 → 모든 Pass의 HLSL 선언, HLSL 선언 → Properties, `Cull [_Cull]` 같은 참조 → Properties. HLSL에서 쓴 자리는 HLSL 선언으로 간다. 호버는 반대편 선언을 함께 준다(`linked`).
 - `SL_PROPERTY_TYPE`(warning): 변수가 속성 값을 받지 못한다. Float·Range·Int·Integer는 스칼라만, Color·Vector는 벡터만 받고 나머지는 0을 읽는다. 성분 수와 int·half 차이는 상관없다. 텍스처의 종류가 다르거나 숫자 속성을 텍스처로 읽으면 회색이 나온다.
 - `SL_MISSING_ST`(error): 텍스처 속성의 `_X_ST`를 쓰는데 선언이 없다. Unity도 오류로 끝난다.
+- `SL_MISSING_VARIABLE`(error): HLSL이 속성의 이름(텍스처면 `sampler_X`도)을 쓰는데 선언이 없다. 쓰지 않는 함수에서 읽어도 Unity는 오류로 끝난다. 수정은 속성의 타입에 맞는 선언을 넣는다. 값은 `UnityPerMaterial`의 끝에, 텍스처는 그 앞에 쓰고, `tex2D`로 읽으면 `sampler2D`로 선언한다. 버퍼가 이 파일의 쓰는 자리 위에 없으면 수정이 없다. 찾지 못한 include나 파스 오류가 있으면 `HLSL_UNRESOLVED`로 둔다.
 - `SL_SRP_BATCHER`(info): SRP Batcher가 그리지 못한다. 렌더 파이프라인 패키지를 include하는 Pass만 본다. 진입 함수에서 닿는 코드가 읽는 이름만 따진다: `UnityPerMaterial` 밖의 머티리얼 값, 버퍼 안에 있지만 Properties에 없는 이름, 같은 SubShader의 Pass마다 크기(16바이트 단위)나 자리가 다른 버퍼. 멤버의 순서만 다르거나 half와 float가 섞인 것은 Unity도 받아들인다. 그림은 그대로이고 묶어 그리기만 안 되므로 심각도는 정보다.
 - `SL_TOGGLE_KEYWORD`(warning): `[Toggle]`·`[KeywordEnum]`이 켜는 키워드를 어느 Pass도 선언하지 않는다. HLSL이나 렌더 상태가 그 숫자를 읽으면, `UsePass`가 있거나 include를 다 찾지 못했으면 말하지 않는다.
 - 보지 않는 것: 지금 키워드로 꺼진 코드의 버퍼 멤버(저장할 때의 변형 검사는 `.shader`의 Pass 하나씩이라 Pass 사이 비교가 없다), `UsePass`로 빌린 Pass의 버퍼.
