@@ -163,7 +163,7 @@ function callTypes(services: UnitServices, fileId: string, offset: number) {
     valueTypeAt: (t: Token) => services.valueTypeAt(t.fileId, t.start),
     typeOfName,
     fieldType: (struct: Type, name: string) => (struct.k === "struct"
-      ? symbols.find((s) => s.kind === "field" && s.container === struct.symbolId && s.name === name)?.type ?? null
+      ? services.unit.bound.structs.get(struct.symbolId)?.fields.get(name)?.type ?? null
       : null),
   };
   return { symbols, typeOfName, typesOf: (args: Token[][]) => args.map((arg) => argumentType(arg, context)) };

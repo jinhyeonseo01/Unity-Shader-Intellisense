@@ -367,6 +367,25 @@ function markedCompletion(ls: LanguageService, fileId: string, marked: string, v
   return ls.completion(fileId, { line, col }, noProfile);
 }
 
+test("the members of a struct include those of its bases", async () => {
+  const { service: ls } = service();
+  const id = "Assets/Derived.hlsl";
+  const source = "struct A { float2 first; float Area() { return 1; } };\nstruct B : A { float second; };\n"
+    + "struct C : B { float3 third; float Area() { return 2; } float Sum() { return second; } };\n"
+    + "float Pick(float a, int b) { return a; }\nfloat Pick(float2 a, int b) { return b; }\n";
+  const members = await markedCompletion(ls, id, source + "float Use(C c) { return c.|; }\n");
+  assert.deepEqual(members.map(({ label }) => label).sort(), ["Area", "Sum", "first", "second", "third"]);
+  assert.deepEqual((await markedCompletion(ls, id, source.replace("return second", "return this.f|irst"), 2)).map(({ label }) => label), ["first"]);
+  assert.ok((await markedCompletion(ls, id, source.replace("return second", "return fir|"), 3)).some(({ label }) => label === "first"));
+
+  // The type of an inherited field picks the overload.
+  const call = source + "float Use(C c) { return Pick(c.first, 0); }\n";
+  ls.setDocument(id, call, 4);
+  const position = at(call, 6, "Pick(");
+  const help = await ls.signatureHelp(id, { ...position, col: position.col + "Pick(c.first, ".length }, noProfile);
+  assert.match(help!.signatures[help!.activeSignature].label, /float2 a/);
+});
+
 test("semantic and pragma proposals use declarations and replace only the active argument", async () => {
   const { service: ls } = service();
   const id = "Assets/Scope.hlsl";

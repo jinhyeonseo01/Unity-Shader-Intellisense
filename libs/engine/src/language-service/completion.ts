@@ -251,11 +251,9 @@ function functionDetail(s: BoundSymbol): string {
 
 function addMembers(services: UnitServices, type: Type, add: Add): void {
   if (type.k === "struct") {
-    for (const s of services.unit.bound.symbols.values()) {
-      if (s.container !== type.symbolId) continue;
-      if (s.kind === "field") add(s.name, "field", typeToString(s.type), RANK.member, { symbol: s });
-      else if (s.kind === "function") add(s.name, "method", functionDetail(s), RANK.method, { symbol: s });
-    }
+    const members = services.unit.bound.structs.get(type.symbolId);
+    for (const s of members?.fields.values() ?? []) add(s.name, "field", typeToString(s.type), RANK.member, { symbol: s });
+    for (const s of members?.methods ?? []) add(s.name, "method", functionDetail(s), RANK.method, { symbol: s });
   } else if (type.k === "vector" || type.k === "scalar") {
     const n = type.k === "vector" ? type.n : 1;
     for (const set of ["xyzw", "rgba"]) for (let k = 0; k < n; k += 1) add(set[k], "field", type.base, RANK.member);
