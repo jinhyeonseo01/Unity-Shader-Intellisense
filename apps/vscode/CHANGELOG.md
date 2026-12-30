@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A missing include is found for `Light l = GetMainLight();` too, where the name's type is not known either, and for a type by itself.
+
 ## 1.2.2
 
 - A shader file opened by itself, without its folder, is analyzed too: with the Unity project it is in, or else with the packages of an installed Unity editor. Without an editor it is read as plain HLSL. Search in the whole project still needs its folder.

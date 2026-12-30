@@ -1,5 +1,5 @@
 import { setImmediate } from "node:timers/promises";
-import { includeEditSite, includedDeclaration, keepsIncludeBehavior, offeredDeclarations, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
+import { includeEditSite, includedDeclaration, isUndeclared, keepsIncludeBehavior, offeredDeclarations, type IncludeDeclaration } from "@clerin/shader-engine/language-service/include-trial";
 import { completionsAt, nameFit } from "@clerin/shader-engine/language-service/completion";
 import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import type { Position } from "@clerin/shader-engine/text/source-file";
@@ -187,7 +187,7 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     if (!base || !current()) continue;
     const pp = base.unit.result;
     const written = pp.tokens.findIndex((token) => token.fileId === fileId && token.start === site.start && !token.expansion);
-    if (written < 0 || (!query.completion && !base.unit.bound.unresolved.includes(written))) continue;
+    if (written < 0 || (!query.completion && !isUndeclared(base, written))) continue;
     const visible = new Set(query.completion ? completionsAt(base, fileId, at.line, at.col).map(({ label }) => label) : []);
     const included = new Set([...pp.files.keys(), ...pp.includes.flatMap((edge) => edge.targetFileId ? [edge.targetFileId] : [])]);
     // Few headers are tried, so those that the project's passes read most go first.

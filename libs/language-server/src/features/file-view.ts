@@ -45,6 +45,9 @@ export function unresolvedSeverity(value: unknown): UnresolvedSeverity {
 const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol });
 const tokenRange = (token: SemanticToken): Range => lspSpan({ line: token.line, col: token.col, endLine: token.line, endCol: token.col + token.length });
 
+/** What a missing include can explain. */
+export const NOT_DECLARED: ReadonlySet<string> = new Set(["HLSL_UNRESOLVED", "HLSL_UNKNOWN_TYPE"]);
+
 // What a header without its shader reports for every name and macro the shader declares before it.
 const NEED_SHADER = new Set(["HLSL_UNKNOWN_TYPE", "HLSL_UNRESOLVED", "HLSL_PARSE"]);
 
@@ -66,7 +69,7 @@ export function documentDiagnostics(context: DocumentContext, view: FileViewAnsw
     const severity = (uncertain && found.code.startsWith("HLSL_")) || (needsShader && unopened) ? null
       : alone && isMissingPackage(found) ? DiagnosticSeverity.Information : weakened(severityOf(found, unresolved), needsShader);
     if (severity === null) return [];
-    const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
+    const include = NOT_DECLARED.has(found.code) ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;
     const related = relatedInformation(context, found);
     return [{

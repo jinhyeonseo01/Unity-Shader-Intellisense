@@ -8,7 +8,7 @@ import path from "node:path";
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
-import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
+import { documentDiagnostics, inactiveCode, inactiveDiagnostics, NOT_DECLARED, type UnresolvedSeverity } from "./features/file-view";
 import { documentKeywords } from "./features/keywords";
 import { diagnosticKey } from "./indexing/variant-check";
 import { csharpNameDiagnostics } from "./features/csharp-names";
@@ -207,7 +207,7 @@ export class DocumentViews {
     // Carry those readers into the retry even when this view cannot be sent.
     if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     const view = found?.view ?? null;
-    const names = unresolved === "off" ? [] : (view?.diagnostics ?? []).filter(({ code }) => code === "HLSL_UNRESOLVED").slice(0, 6);
+    const names = unresolved === "off" ? [] : (view?.diagnostics ?? []).filter(({ code }) => NOT_DECLARED.has(code)).slice(0, 6);
     const includes = found && names.length ? await analyses.suggestIncludes(found.context, {
       positions: names.map(({ line, col }) => ({ line, col })), completion: false,
     }, current) : [];

@@ -4,6 +4,7 @@ import type { Location } from "../preprocess/preprocessor";
 import type { UnitServices } from "../services/services";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { Position, SourceFile } from "../text/source-file";
+import type { Type } from "../types/type";
 import type { PassId } from "../unit/unity-pass-unit";
 import { completionsAt } from "./completion";
 import { codeNameAt } from "./source-structure";
@@ -54,6 +55,10 @@ export function includeEditSite(file: SourceFile, at: Position): IncludeEditSite
     start: word.start, end: word.end, prefix: file.text.slice(word.start, offset) };
 }
 
+/** Whether nothing in the unit declares what the token names: a type or anything else. */
+export const isUndeclared = ({ unit: { bound } }: UnitServices, token: number): boolean =>
+  bound.unresolved.includes(token) || bound.issues.some((issue) => issue.kind === "unknownType" && issue.token === token);
+
 export type IncludeDeclaration = { fileId: string; kind: string };
 
 /** The declaration that a name written at `offset` is really bound to. */
@@ -80,9 +85,10 @@ export function offeredDeclarations(services: UnitServices, file: SourceFile, of
   return offered;
 }
 
-/** Existing expanded tokens, bindings and errors must survive an insertion. */
+/** Existing expanded tokens, bindings and errors must survive an insertion. Only a type that was unknown may become known. */
 export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, fileId: string, site: IncludeEditSite, insertionLength: number,
 ): boolean {
+  type Binding = { symbol: string; types: Type[] };
   const existing = before.unit.result.files;
   const translated = (at: Location, trial: boolean): number | undefined => {
     if (at.fileId !== fileId) return at.start;
@@ -107,12 +113,12 @@ export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, 
         tokens.push(`${location}:${token.text}`);
       }
     }
-    const bindings = new Map<number, string>();
+    const bindings = new Map<number, Binding>();
     for (const occurrence of bound.occurrences) {
       const position = stableTokens.get(occurrence.token);
       const symbol = bound.symbols.get(occurrence.symbolId);
       if (position === undefined || !symbol) continue;
-      bindings.set(position, `${key(symbol.location)}:${symbol.kind}:${symbol.type.key}:${symbol.params?.types.map((type) => type.key).join(",") ?? ""}`);
+      bindings.set(position, { symbol: `${key(symbol.location)}:${symbol.kind}`, types: [symbol.type, ...symbol.params?.types ?? []] });
     }
     const issue = (token: number, kind: string) => {
       const value = result.tokens[token];
@@ -133,9 +139,11 @@ export function keepsIncludeBehavior(before: UnitServices, after: UnitServices, 
     }
     return { tokens, bindings, facts };
   };
+  const keeps = (was: Binding, is: Binding | undefined) => was.symbol === is?.symbol && was.types.length === is.types.length &&
+    was.types.every((type, i) => type.k === "unknown" || type.key === is.types[i].key);
   const old = evidence(before, false);
   const updated = evidence(after, true);
   return old.tokens.length === updated.tokens.length && old.tokens.every((token, i) => token === updated.tokens[i]) &&
-    [...old.bindings].every(([key, binding]) => updated.bindings.get(key) === binding) &&
+    [...old.bindings].every(([key, binding]) => keeps(binding, updated.bindings.get(key))) &&
     [...updated.facts].every((fact) => old.facts.has(fact));
 }

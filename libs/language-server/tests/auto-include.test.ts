@@ -87,6 +87,9 @@ test("URP GetMainLight really binds after the public lighting include edit", asy
   const found = await service.definition(fileId, source.positionOf(source.text.indexOf("GetMainLight")), profile);
   assert.equal(found[0]?.fileId, realtime);
   assert.deepEqual(await request("GetMainLight", false, edited), []);
+  // The include also gives a type to what was declared with an unknown one.
+  const typedLight = shader("float4 frag() : SV_Target { Light l = GetMainLight(); return l.distanceAttenuation; }");
+  for (const word of ["Light l", "GetMainLight"]) assert.equal((await request(word, false, typedLight))[0]?.headers.at(-1), lighting, word);
   // Letter by letter, as an editor asks: each letter tries a few headers and keeps what the earlier ones found.
   const headerOf = async (word: string, name: string, body: (typed: string) => string) => {
     let found: Awaited<ReturnType<typeof request>> = [];
