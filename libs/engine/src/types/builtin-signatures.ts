@@ -241,7 +241,7 @@ function bufferMethods(name: string, elem: string, method: string): BuiltinSigna
 }
 
 // Every method name the tables know; `methodNames` keeps those a type has.
-const METHOD_NAMES = [
+export const METHOD_NAMES = [
   "Sample", "SampleBias", "SampleLevel", "SampleGrad", "SampleCmp", "SampleCmpLevelZero", "Load",
   "Gather", "GatherRed", "GatherGreen", "GatherBlue", "GatherAlpha", "GetDimensions", "GetSamplePosition",
   "CalculateLevelOfDetail", "CalculateLevelOfDetailUnclamped",

@@ -14,6 +14,7 @@ export type TypeRef = Span & {
 };
 
 export type Declarator = Span & {
+  owner: string | null; // `S` of `static float S::k = 1;`
   name: string;
   nameToken: number;
   arrayDims: Array<Expr | null>;
@@ -23,26 +24,34 @@ export type Declarator = Span & {
 };
 
 export type VarDecl = Span & { kind: "VarDecl"; modifiers: string[]; type: TypeRef; declarators: Declarator[] };
-export type StructDecl = Span & { kind: "StructDecl"; name: string | null; nameToken: number | null; fields: VarDecl[]; methods: FunctionDecl[]; trailing: Declarator[] };
+// `struct`, `class` and `interface`. `nested`: the structs declared inside, whose `trailing` names are fields too.
+export type StructDecl = Span & {
+  kind: "StructDecl"; name: string | null; nameToken: number | null; bases: TypeRef[];
+  body: boolean; // false: only `struct S;`
+  fields: VarDecl[]; methods: FunctionDecl[]; nested: StructDecl[]; trailing: Declarator[];
+};
 export type CBufferDecl = Span & { kind: "CBufferDecl"; keyword: "cbuffer" | "tbuffer"; name: string; nameToken: number; register: string | null; members: Array<VarDecl | StructDecl> };
-export type TypedefDecl = Span & { kind: "TypedefDecl"; type: TypeRef; name: string; nameToken: number };
+// `typedef float A, B[2];`, `typedef struct { ... } S;` and `using A = float;`.
+export type TypedefDecl = Span & { kind: "TypedefDecl"; type: TypeRef | StructDecl; declarators: Declarator[] };
+export type EnumDecl = Span & { kind: "EnumDecl"; name: string | null; nameToken: number | null; members: Array<{ name: string; nameToken: number; value: Expr | null }> };
 export type Param = Span & { modifiers: string[]; type: TypeRef; name: string | null; nameToken: number | null; semantic: string | null; init: Expr | null; arrayDims: Array<Expr | null> };
 export type FunctionDecl = Span & {
   kind: "FunctionDecl";
   modifiers: string[];
   returnType: TypeRef;
+  owner: string | null; // `S` of a method defined outside its struct: `float S::f() { ... }`
   name: string;
   nameToken: number;
   params: Param[];
   semantic: string | null;
   body: Block | null;
 };
-export type Decl = VarDecl | StructDecl | CBufferDecl | TypedefDecl | FunctionDecl;
+export type Decl = VarDecl | StructDecl | CBufferDecl | TypedefDecl | EnumDecl | FunctionDecl;
 
 export type Block = Span & { kind: "Block"; statements: Stmt[] };
 export type Stmt =
   | Block
-  | (Span & { kind: "DeclStmt"; decl: VarDecl | StructDecl | TypedefDecl })
+  | (Span & { kind: "DeclStmt"; decl: VarDecl | StructDecl | TypedefDecl | EnumDecl })
   | (Span & { kind: "ExprStmt"; expr: Expr })
   | (Span & { kind: "If"; cond: Expr; then: Stmt; else: Stmt | null })
   | (Span & { kind: "For"; init: Stmt | null; cond: Expr | null; step: Expr | null; body: Stmt })
@@ -67,7 +76,7 @@ export type Expr =
   // missing (`name` is then empty: code being typed, `a.` before completion).
   | (Span & { kind: "Member"; object: Expr; name: string; token: number; dotToken: number })
   | (Span & { kind: "Index"; object: Expr; index: Expr })
-  | (Span & { kind: "Cast"; type: TypeRef; operand: Expr })
+  | (Span & { kind: "Cast"; type: TypeRef; arrayDims: Array<Expr | null>; operand: Expr })
   | (Span & { kind: "InitList"; items: Expr[] })
   | (Span & { kind: "Comma"; items: Expr[] })
   | (Span & { kind: "Error" });

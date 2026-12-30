@@ -7,18 +7,22 @@ import type { PPToken } from "../preprocess/preprocessor";
 import { message, type Message } from "../text/message";
 import { DXR_TYPES } from "../types/type";
 import type {
-  Block, CBufferDecl, Decl, Declarator, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
+  Block, CBufferDecl, Decl, Declarator, EnumDecl, Expr, FunctionDecl, Param, ParseError, Span, Stmt,
   SemanticSite, StructDecl, TranslationUnitAst, TypedefDecl, TypeRef, VarDecl,
 } from "./ast";
 
 const SCALAR_RE = /^(bool|int|uint|dword|half|float|double|min16float|min10float|min16int|min12int|min16uint|int16_t|uint16_t|int32_t|uint32_t|int64_t|uint64_t|float16_t|float32_t|float64_t)([1-4](x[1-4])?)?$/;
-const OBJECT_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(Array)?|Texture2DMS(Array)?|Buffer|StructuredBuffer|ByteAddressBuffer|Texture2DMSArray)|AppendStructuredBuffer|ConsumeStructuredBuffer|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|sampler_state|texture|Texture|ConstantBuffer|RaytracingAccelerationStructure|FeedbackTexture2D(Array)?|InputPatch|OutputPatch|PointStream|LineStream|TriangleStream|vector|matrix|string|void)$/;
+const OBJECT_RE = /^((RW|RasterizerOrdered)?(Texture(1D|2D|3D|Cube)(Array)?|Texture2DMS(Array)?|Buffer|StructuredBuffer|ByteAddressBuffer|Texture2DMSArray)|AppendStructuredBuffer|ConsumeStructuredBuffer|SamplerState|SamplerComparisonState|sampler|sampler1D|sampler2D|sampler3D|samplerCUBE|texture(1D|2D|3D|CUBE)?|Texture|ConstantBuffer|RaytracingAccelerationStructure|FeedbackTexture2D(Array)?|InputPatch|OutputPatch|PointStream|LineStream|TriangleStream|vector|matrix|string|void)$/;
 
 const MODIFIERS = new Set([
   "in", "out", "inout", "uniform", "static", "const", "extern", "volatile", "precise", "shared", "groupshared",
   "nointerpolation", "linear", "centroid", "noperspective", "sample", "row_major", "column_major", "inline",
   "snorm", "unorm", "point", "line", "triangle", "lineadj", "triangleadj", "globallycoherent", "export",
 ]);
+
+const STRUCT_WORDS = new Set(["struct", "class", "interface"]);
+// Effect files' passes, which Unity's compilers read over.
+const EFFECT_BLOCKS = new Set(["technique", "technique10", "technique11", "fxgroup"]);
 
 const BINARY_PRECEDENCE: Record<string, number> = {
   "||": 1, "&&": 2, "|": 3, "^": 4, "&": 5, "==": 6, "!=": 6,
@@ -35,6 +39,11 @@ const RESERVED_WORDS = new Set([
   "return", "if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue", "discard",
   "struct", "typedef", "cbuffer", "tbuffer", "static", "const", "uniform", "in", "out", "inout", "true", "false",
 ]);
+
+function splitQualifiedName(qualified: string): { owner: string | null; name: string } {
+  const at = qualified.lastIndexOf("::");
+  return at < 0 ? { owner: null, name: qualified } : { owner: qualified.slice(0, at), name: qualified.slice(at + 2) };
+}
 
 export function isBuiltinTypeName(name: string): boolean {
   return SCALAR_RE.test(name) || OBJECT_RE.test(name) || DXR_TYPES.includes(name);
@@ -104,7 +113,8 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     if (!t || t.expansion || !t.atLineStart || t.leadingSpace) return false;
     let j = i;
     while (MODIFIERS.has(read(j)?.text ?? "")) j += 1;
-    if (["struct", "cbuffer", "tbuffer"].includes(read(j)?.text ?? "")) return read(j + 1)?.kind === "identifier" && read(j + 2)?.text === "{";
+    const word = read(j)?.text ?? "";
+    if (STRUCT_WORDS.has(word) || word === "cbuffer" || word === "tbuffer") return read(j + 1)?.kind === "identifier" && /^[{:]$/.test(read(j + 2)?.text ?? "");
     // Not a statement: `return saturate(c);`, `else if (c)`.
     const names = (token: PPToken | undefined) => token?.kind === "identifier" && !RESERVED_WORDS.has(token.text);
     return names(read(j)) && names(read(j + 1)) && read(j + 2)?.text === "(";
@@ -178,6 +188,20 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     }
   };
 
+  /** Skips `{ ... }` with what it holds. */
+  const skipBraces = () => {
+    let depth = 0;
+    do {
+      if (at("{")) depth += 1;
+      else if (at("}")) depth -= 1;
+      pos += 1;
+    } while (!eof() && depth > 0);
+  };
+
+  /** `struct S {`, `struct S : Base {`, `struct {` and `struct S;`, not `struct S s;`. */
+  const atStructDefinition = (): boolean => STRUCT_WORDS.has(peek()?.text ?? "")
+    && (at("{", 1) || (peek(1)?.kind === "identifier" && /^[{:;]$/.test(peek(2)?.text ?? "")));
+
   const skipAttributes = () => {
     while (at("[") && (peek(1)?.kind === "identifier") && !isTypeName(peek(1)?.text)) {
       let depth = 0;
@@ -194,6 +218,10 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     const first = pos;
     const t = peek();
     if (!t || t.kind !== "identifier") return null;
+    if (t.text === "unsigned" && at("int", 1)) {
+      pos += 2;
+      return { kind: "TypeRef", name: "uint", nameToken: pos - 1, templateArgs: [], first, last: pos - 1 };
+    }
     if (t.text === "struct" || t.text === "class") pos += 1; // elaborated `struct X` use
     const nameTok = peek();
     if (!nameTok || nameTok.kind !== "identifier") return null;
@@ -248,7 +276,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     if (i > offset && atDeclarationLine(pos + i)) return false;
     const t = peek(i);
     if (!t || t.kind !== "identifier") return false;
-    if (t.text === "struct") return true;
+    if (t.text === "struct" || t.text === "class" || (t.text === "unsigned" && peek(i + 1)?.text === "int")) return true;
     if (isTypeName(t.text)) return true;
     // `N::T` (HLSL 2021): namespaces are flattened, so the last name decides.
     let last = t.text;
@@ -305,8 +333,8 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       error(message("hlsl.expectedName"));
       return null;
     }
-    pos += 1;
-    const d: Declarator = { name: nameTok.text, nameToken: pos - 1, arrayDims: parseArrayDims(), semantic: null, register: null, init: null, first, last: first };
+    const { owner, name } = splitQualifiedName(readQualifiedName());
+    const d: Declarator = { owner, name, nameToken: pos - 1, arrayDims: parseArrayDims(), semantic: null, register: null, init: null, first, last: first };
     parseSemanticTail(d, field ? "field" : undefined);
     if (at("<")) {
       // annotations `<...>` (legacy effect syntax): skip
@@ -319,7 +347,10 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     }
     if (at("=")) {
       pos += 1;
-      d.init = at("{") ? parseInitList() : parseAssignment();
+      if (at("sampler_state") && at("{", 1)) {
+        pos += 1;
+        skipBraces();
+      } else d.init = at("{") ? parseInitList() : parseAssignment();
     }
     d.last = pos - 1;
     return d;
@@ -335,7 +366,8 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return out;
   };
 
-  const parseStruct = (first: number): StructDecl => {
+  /** A struct without what follows its `}`. */
+  const parseStructBody = (first: number): StructDecl => {
     pos += 1; // struct
     let name: string | null = null;
     let nameToken: number | null = null;
@@ -345,50 +377,130 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       typeNames.add(name);
       pos += 1;
     }
+    const bases: TypeRef[] = [];
+    if (at(":")) {
+      do {
+        pos += 1;
+        const base = parseType();
+        if (base) bases.push(base);
+        else error(message("hlsl.expectedName"));
+      } while (at(","));
+    }
     const fields: VarDecl[] = [];
     const methods: FunctionDecl[] = [];
-    if (at("{")) {
+    const nested: StructDecl[] = [];
+    const body = at("{");
+    if (body) {
       pos += 1;
       while (!eof() && !at("}") && !atDeclarationLine()) {
         const before = pos;
-        // fields and (HLSL 2021) member functions share the top-level grammar
+        // Fields and member functions share the top-level grammar.
         const member = parseTopLevel(true);
         if (member?.kind === "VarDecl") fields.push(member);
         else if (member?.kind === "FunctionDecl") methods.push(member);
+        else if (member?.kind === "StructDecl") nested.push(member);
         if (pos === before) pos += 1;
       }
       expect("}");
     }
-    const trailing: Declarator[] = [];
+    return { kind: "StructDecl", name, nameToken, bases, body, fields, methods, nested, trailing: [], ...span(first) };
+  };
+
+  const parseStruct = (first: number): StructDecl => {
+    const struct = parseStructBody(first);
     while (peek()?.kind === "identifier" && !atDeclarationLine()) {
       const d = parseDeclarator();
-      if (d) trailing.push(d);
+      if (d) struct.trailing.push(d);
       if (at(",")) pos += 1;
       else break;
     }
     if (at(";")) pos += 1;
-    return { kind: "StructDecl", name, nameToken, fields, methods, trailing, ...span(first) };
+    return { ...struct, ...span(first) };
   };
 
-  function parseVarDecl(first: number, modifiers: string[], field = false): VarDecl | null {
-    if (at("struct") && (at("{", 1) || at("{", 2))) {
-      // struct definition used as a member type is rare; treat as nested struct decl
-      parseStruct(pos);
+  // `typedef const float A, B[2];`
+  const parseTypedef = (first: number): TypedefDecl | null => {
+    pos += 1;
+    parseModifiers();
+    const type = atStructDefinition() ? parseStructBody(pos) : parseType();
+    if (!type || peek()?.kind !== "identifier") {
+      error(message("hlsl.malformedTypedef"));
+      recover();
       return null;
     }
+    const declarators = parseDeclarators();
+    if (!declarators) return null;
+    for (const { name } of declarators) typeNames.add(name);
+    expect(";");
+    return { kind: "TypedefDecl", type, declarators, ...span(first) };
+  };
+
+  // `using A = float3;`
+  const parseUsing = (first: number): TypedefDecl | null => {
+    pos += 1;
+    const nameToken = pos;
+    const name = peek()!.text;
+    pos += 2;
     const type = parseType();
-    if (!type) return null;
+    if (!type) {
+      error(message("hlsl.malformedTypedef"));
+      recover();
+      return null;
+    }
+    typeNames.add(name);
+    expect(";");
+    const declarator: Declarator = { owner: null, name, nameToken, arrayDims: [], semantic: null, register: null, init: null, first: nameToken, last: nameToken };
+    return { kind: "TypedefDecl", type, declarators: [declarator], ...span(first) };
+  };
+
+  // `enum E { A, B = 2 };`, also `enum class E : uint { ... };`
+  const parseEnum = (first: number): EnumDecl => {
+    pos += 1;
+    if (at("class") || at("struct")) pos += 1;
+    const decl: EnumDecl = { kind: "EnumDecl", name: null, nameToken: null, members: [], first, last: first };
+    if (peek()?.kind === "identifier") {
+      decl.name = peek()!.text;
+      decl.nameToken = pos;
+      typeNames.add(decl.name);
+      pos += 1;
+    }
+    if (at(":")) {
+      pos += 1;
+      parseType();
+    }
+    expect("{");
+    while (peek()?.kind === "identifier" && !atDeclarationLine()) {
+      const nameToken = pos;
+      pos += 1;
+      const value = at("=") ? (pos += 1, parseTernary()) : null;
+      decl.members.push({ name: tokens[nameToken].text, nameToken, value });
+      if (at(",")) pos += 1;
+      else break;
+    }
+    expect("}");
+    expect(";");
+    decl.last = pos - 1;
+    return decl;
+  };
+
+  const parseDeclarators = (field = false): Declarator[] | null => {
     const declarators: Declarator[] = [];
     for (;;) {
       const d = parseDeclarator(field);
       if (!d) return null;
       declarators.push(d);
-      if (at(",")) {
-        pos += 1;
-        continue;
-      }
-      break;
+      if (!at(",")) return declarators;
+      pos += 1;
     }
+  };
+
+  function parseVarDecl(first: number, modifiers: string[], field = false): VarDecl | null {
+    const type = parseType();
+    if (!type) return null;
+    const declarators = parseDeclarators(field);
+    if (!declarators) return null;
+    // `SamplerState s { Filter = MIN_MAG_MIP_LINEAR; };`
+    if (/^sampler/i.test(type.name) && at("{")) skipBraces();
     // Without its `;` (code being typed) the declaration still declares its
     // names; the next statement starts where it stopped.
     expect(";");
@@ -449,7 +561,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       const modifiers = parseModifiers();
       // `struct { ... } name[N];` members (UnityInstancing.hlsl's per-draw
       // buffers under INSTANCING_ON)
-      if (at("struct") && (at("{", 1) || at("{", 2))) {
+      if (atStructDefinition()) {
         decl.members.push(parseStruct(pos));
         continue;
       }
@@ -465,6 +577,9 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
     return decl;
   };
 
+  const atUsing = () => at("using") && peek(1)?.kind === "identifier" && at("=", 2);
+  const atEnum = () => at("enum") && (at("{", 1) || peek(1)?.kind === "identifier");
+
   // ---- top level ----
   const parseTopLevel = (field = false): Decl | null => {
     const first = pos;
@@ -475,21 +590,15 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       pos += 1;
       return null;
     }
-    if (t.text === "struct" && (peek(1)?.kind === "identifier" || at("{", 1)) && (at("{", 2) || at("{", 1) || at(";", 2))) return parseStruct(first);
+    if (atStructDefinition()) return parseStruct(first);
     if (t.text === "cbuffer" || t.text === "tbuffer") return parseCBuffer(first);
-    if (t.text === "typedef") {
-      pos += 1;
-      const type = parseType();
-      const nameTok = peek();
-      if (!type || !nameTok || nameTok.kind !== "identifier") {
-        error(message("hlsl.malformedTypedef"));
-        recover();
-        return null;
-      }
-      pos += 1;
-      typeNames.add(nameTok.text);
-      expect(";");
-      return { kind: "TypedefDecl", type, name: nameTok.text, nameToken: pos - 2, ...span(first) } as TypedefDecl;
+    if (t.text === "typedef") return parseTypedef(first);
+    if (atUsing()) return parseUsing(first);
+    if (atEnum()) return parseEnum(first);
+    if (EFFECT_BLOCKS.has(t.text) && (at("{", 1) || at("{", 2))) {
+      while (!at("{")) pos += 1;
+      skipBraces();
+      return null;
     }
     const modifiers = parseModifiers();
     const typeStart = pos;
@@ -537,7 +646,7 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       if (at("{")) body = parseBlock();
       else expect(";");
       return {
-        kind: "FunctionDecl", modifiers, returnType: type, name: qualifiedName, nameToken: nameIndex,
+        kind: "FunctionDecl", modifiers, returnType: type, ...splitQualifiedName(qualifiedName), nameToken: nameIndex,
         params, semantic: holder.semantic, body, ...span(first),
       } as FunctionDecl;
     }
@@ -657,12 +766,11 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
   function parseDeclOrExprStatement(): Stmt | null {
     const first = pos;
     if (atDeclarationLine()) return null;
-    if (at("struct") && (at("{", 2) || at("{", 1))) {
-      return { kind: "DeclStmt", decl: parseStruct(first), ...span(first) };
-    }
-    if (at("typedef")) {
-      const decl = parseTopLevel();
-      return decl ? { kind: "DeclStmt", decl: decl as TypedefDecl, ...span(first) } : null;
+    if (atStructDefinition()) return { kind: "DeclStmt", decl: parseStruct(first), ...span(first) };
+    if (atEnum()) return { kind: "DeclStmt", decl: parseEnum(first), ...span(first) };
+    if (at("typedef") || atUsing()) {
+      const decl = at("typedef") ? parseTypedef(first) : parseUsing(first);
+      return decl ? { kind: "DeclStmt", decl, ...span(first) } : null;
     }
     // Declaration: [modifiers] Type name ...   (but `Type(` is a constructor expression)
     if (startsType()) {
@@ -761,12 +869,13 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       pos += 1;
       parseModifiers();
       const type = parseType();
+      const arrayDims = type ? parseArrayDims() : []; // `(float[3])0`
       if (type && at(")")) {
         pos += 1;
         const next = peek();
         if (next && !(next.kind === "punct" && [")", ";", ",", "]", "}", "?", ":", "=", "==", "!=", "<", ">", "<=", ">=", "&&", "||", "*", "/", "%", "&", "|", "^"].includes(next.text))) {
           const operand = parseUnary();
-          return { kind: "Cast", type, operand, ...span(first) };
+          return { kind: "Cast", type, arrayDims, operand, ...span(first) };
         }
       }
       pos = save;
@@ -803,6 +912,10 @@ export function parseHlsl(tokens: PPToken[], initialTypeNames: Iterable<string> 
       return inner;
     }
     if (t.text === "{") return parseInitList();
+    if (t.text === "::" && peek(1)?.kind === "identifier") {
+      pos += 1; // `::name`, of the file scope
+      return parsePrimary();
+    }
     if (t.kind === "identifier") {
       if (isTypeName(t.text) && (at("(", 1) || at("<", 1))) {
         const type = parseType()!;

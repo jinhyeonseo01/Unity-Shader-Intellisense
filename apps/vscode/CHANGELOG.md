@@ -10,6 +10,7 @@
 - `UnityObjectToClipPos`, `UnityObjectToWorldNormal` and `UnityObjectToWorldDir` in a URP shader come with a quick fix that writes the function of the Core package.
 - Where no overload fits, the current functions are listed before the deprecated ones. A member that a struct does not have leads to the struct.
 - A function that is called and never returns its value is an error, as it is in Unity.
+- More of HLSL is read as Unity's compilers read it, without a line under valid code: `class` and `interface`, a struct with a base, a struct inside a struct, `this`, `S::member`, methods and fields used before their declaration, `enum`, `using`, a `typedef` of several names, array casts, and the variable of a `for` after the loop. Go to definition and completion know these names too.
 
 ## 1.2.2
 

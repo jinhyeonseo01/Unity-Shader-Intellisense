@@ -1,7 +1,8 @@
 // Builtin HLSL intrinsics, object methods and swizzles, expressed as
 // return-type rules over argument types (data, not heuristics).
 
-import { T, baseOf, commonType, isNumeric, withBase, type Type } from "./type";
+import { commonType } from "./conversion";
+import { T, baseOf, isNumeric, withBase, type Type } from "./type";
 import { dxrIntrinsics, rayQueryMethods } from "./dxr";
 
 type Rule = (args: Type[]) => Type;

@@ -10,7 +10,8 @@ import { lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
 import type { SourceFile } from "../text/source-file";
 import type { BoundSymbol } from "../bind/binder";
-import { conversionCost, isNumeric, parseNumericTypeName, typeToString, type Type } from "../types/type";
+import { conversionCost } from "../types/conversion";
+import { isNumeric, parseNumericTypeName, typeToString, type Type } from "../types/type";
 import { builtinFacts } from "../types/builtin-docs";
 import { intrinsicSignatures, methodSignatures, type BuiltinSignature } from "../types/builtin-signatures";
 import { argumentType } from "./argument-type";
@@ -202,12 +203,12 @@ export function signatureHelp(services: UnitServices, fileId: string, offset: nu
   }
 
   const fits = (s: BoundSymbol) => s.params!.types.length > activeParameter
-    && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k]) < Infinity);
+    && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k], services.unit.bound.structs) < Infinity);
   if (services.unit.rayTracing && !overloads.some(fits)) {
     const builtin = builtinHelp(call.name, intrinsicSignatures(call.name, true), null, argTypes, activeParameter);
     if (builtin) return builtin;
   }
-  const exact = overloads.findIndex((s) => fits(s) && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k]) === 0));
+  const exact = overloads.findIndex((s) => fits(s) && argTypes.every((t, k) => !t || conversionCost(t, s.params!.types[k], services.unit.bound.structs) === 0));
   const activeSignature = exact >= 0 ? exact : Math.max(0, overloads.findIndex(fits));
   return { signatures: overloads.map((s) => functionSignature(services, s)), activeSignature, activeParameter };
 }
