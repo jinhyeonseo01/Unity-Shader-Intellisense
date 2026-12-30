@@ -106,6 +106,24 @@ test("URP GetMainLight really binds after the public lighting include edit", asy
   assert.equal(await headerOf("unity", "UNITY_VERTEX_INPUT_INSTANCE_ID", member), core);
 });
 
+test("the header offered is the one that shaders share, not one that also brings the name", async (t) => {
+  const project = testProject(t, {}, urpPackages, "d3d12");
+  const { request } = await prepare(project, ["Lit", "SimpleLit", "Utils/ScreenSpaceAmbientOcclusion", "Utils/ComputeScreenSpaceReflection"]
+    .map((name) => `Packages/${urp}/Shaders/${name}.shader`), "");
+  const map = "TEXTURE2D_ARGS(_Map, sampler_LinearClamp)";
+  for (const [name, args, header] of [
+    ["SampleSceneNormals", "0", "DeclareNormalsTexture"], ["SampleSceneDepth", "0", "DeclareDepthTexture"],
+    ["UniversalFragmentPBR", "(InputData)0, (SurfaceData)0", "Lighting"], ["LightingLambert", "0, 0, 0", "Lighting"],
+  ]) {
+    const [found] = await request(name, false, shader(`#include "${core}"\nTexture2D _Map;\nfloat4 frag() : SV_Target { ${name}(${args}); return 0; }`));
+    assert.equal(found?.headers.at(-1), `Packages/${urp}/ShaderLibrary/${header}.hlsl`, name);
+  }
+  // LitInput.hlsl brings this one, and Lit's material with it. Without Core.hlsl's macros the code cannot be checked, so no other header with a `Light` is tried.
+  const none = async (word: string, body: string) => assert.deepEqual(await request(word, false, shader(body)), [], word);
+  await none("SampleNormal", `#include "${core}"\nTexture2D _Map;\nfloat4 frag() : SV_Target { SampleNormal(0, ${map}); return 0; }`);
+  await none("Light l", "TEXTURE2D(_Map);\nfloat4 frag() : SV_Target { Light l = GetMainLight(); return SAMPLE_TEXTURE2D(_Map, sampler_Map, 0); }");
+});
+
 test("a variable that a shader declares itself gets a header of the project, never one of a package's shader", async (t) => {
   const shared = "Assets/SharedInput.hlsl";
   const project = testProject(t, { [`Project/${shared}`]: "float4 _Shared;" }, urpPackages, "d3d12");

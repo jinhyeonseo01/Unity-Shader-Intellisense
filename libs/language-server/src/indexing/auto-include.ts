@@ -3,6 +3,7 @@ import { includeEditSite, includedDeclaration, isUndeclared, keepsIncludeBehavio
 import { dialectNames } from "@clerin/shader-engine/language-service/dialect-names";
 import { completionsAt, nameFit } from "@clerin/shader-engine/language-service/completion";
 import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
+import { isDeprecatedFile } from "@clerin/shader-engine/preprocess/include-resolver";
 import { TEXTURE_HELPERS } from "@clerin/shader-engine/shaderlab/material-properties";
 import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { Position } from "@clerin/shader-engine/text/source-file";
@@ -64,17 +65,17 @@ export async function includeCatalog(index: ProjectIndex, current: () => boolean
 const plansOf = new WeakMap<ProjectIndex, Map<string, string[][]>>();
 
 /** The headers to include for a name of the `declarations`, the likeliest first. Names of the same files share them. */
-function entryPlans(index: ProjectIndex, declarations: readonly IncludeDeclaration[]): string[][] {
+function entryPlans(index: ProjectIndex, declarations: readonly IncludeDeclaration[], materialHeaders: ReadonlySet<string>): string[][] {
   const known = plansOf.get(index) ?? new Map<string, string[][]>();
   plansOf.set(index, known);
   const origins = new Set(declarations.map(({ fileId }) => fileId));
   const key = [...origins].sort().join("\n");
-  const plans = known.get(key) ?? findPlans(index, origins);
+  const plans = known.get(key) ?? findPlans(index, origins, materialHeaders);
   known.set(key, plans);
   return plans;
 }
 
-function findPlans(index: ProjectIndex, origins: ReadonlySet<string>): string[][] {
+function findPlans(index: ProjectIndex, origins: ReadonlySet<string>, materialHeaders: ReadonlySet<string>): string[][] {
   // By pass, not by shader: a header of one special pass must not weigh as much as one that every pass reads.
   type Users = Set<ProjectIndex["units"][number]>;
   const entries = new Map<string, { users: Users; earlier: Map<string, Users> }>();
@@ -106,15 +107,27 @@ function findPlans(index: ProjectIndex, origins: ReadonlySet<string>): string[][
       earlier.add(targetFileId);
     }
   }
+  const usersOf = (header: string) => [...entries.get(header)?.users ?? []];
+  // A public header that one shader alone enters is that shader's: SSAO.hlsl also brings the normals texture. The header with the declaration goes before it.
+  const place = (header: string) => {
+    if (!publicLibrary(header)) return entries.has(header) ? 3 : 4;
+    if (new Set(usersOf(header).map(({ fileId }) => fileId)).size > 1) return 0;
+    return origins.has(header) ? 1 : 2;
+  };
+  // Of two headers that about as many passes read, the one with the declaration.
+  const weight = (header: string) => usersOf(header).length * (origins.has(header) ? 2 : 1);
   const plans: string[][] = [];
-  const ranked = [...entries].sort(([a, x], [b, y]) => Number(publicLibrary(b)) - Number(publicLibrary(a)) ||
-    y.users.size - x.users.size || (index.files.get(a)?.length ?? 0) - (index.files.get(b)?.length ?? 0) || a.localeCompare(b));
-  for (const [header, fact] of ranked) {
+  // Never a deprecated header, or one that brings the UnityPerMaterial of another shader.
+  const offered = [...new Set([...entries.keys(), ...origins])].filter((header) => !isDeprecatedFile(header) && (origins.has(header) || !materialHeaders.has(header)));
+  // Where the likeliest kind of header is refused, a less likely one that works would be a guess. The project's own headers are no guess.
+  const best = Math.min(...offered.map(place));
+  const ranked = offered.filter((header) => place(header) === best || !packageOf(header)).sort((a, b) => place(a) - place(b) || weight(b) - weight(a) ||
+    (index.files.get(a)?.length ?? 0) - (index.files.get(b)?.length ?? 0) || a.localeCompare(b));
+  for (const header of ranked) {
     plans.push([header]);
-    const previous = [...fact.earlier].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b))[0]?.[0];
+    const previous = [...entries.get(header)?.earlier ?? []].sort(([a, x], [b, y]) => y.size - x.size || a.localeCompare(b))[0]?.[0];
     if (previous) plans.push([previous, header]);
   }
-  for (const origin of origins) if (!entries.has(origin)) plans.push([origin]);
   return plans;
 }
 
@@ -196,6 +209,7 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
   const known = await includeCatalog(index, current);
   if (!known || !current()) return [];
   const declarations = declarationsOf(file, known, (id) => files.readOnly(id));
+  const materialHeaders = new Set(known.get("UnityPerMaterial")?.map(({ fileId: id }) => id));
   let trials = 0;
   const answers: IncludeSuggestion[] = [];
   for (const at of query.positions) {
@@ -238,7 +252,7 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     };
     const edits = new Map<string[][], { headers: string[]; text: string }[]>();
     const editsFor = (name: string) => {
-      const plans = entryPlans(index, declarations(name));
+      const plans = entryPlans(index, declarations(name), materialHeaders);
       const ready = edits.get(plans) ?? plans.flatMap((plan) => {
         const headers = plan.filter((id) => !included.has(id));
         if (!headers.length || headers.at(-1) !== plan.at(-1) || headers.some((id) => /[\r\n"\\]/.test(id))) return [];
