@@ -10,7 +10,8 @@ import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { SourceFile } from "../text/source-file";
 import { HEADS, lineColumns } from "./indentation";
 
-export type FormatOptions = { tabSize: number; insertSpaces: boolean };
+/** `maxEmptyLines`: how many empty lines in a row are kept. */
+export type FormatOptions = { tabSize: number; insertSpaces: boolean; maxEmptyLines: number };
 /** Replaces the text from `start` to `end`, offsets of the file. */
 export type FormatEdit = { start: number; end: number; text: string };
 
@@ -67,7 +68,7 @@ export function applyEdits(text: string, edits: readonly FormatEdit[]): string {
 }
 
 /** A generated file's text in the layout formatting gives it. */
-export const formattedText = (file: SourceFile): string => applyEdits(file.text, formatEdits(file, { tabSize: 4, insertSpaces: true }) ?? []);
+export const formattedText = (file: SourceFile): string => applyEdits(file.text, formatEdits(file, { tabSize: 4, insertSpaces: true, maxEmptyLines: 1 }) ?? []);
 
 /** What the compiler reads of the file: every token, with the places where whitespace means something. */
 function meaning(file: SourceFile): string {
@@ -102,7 +103,7 @@ export function formatEdits(file: SourceFile, options: FormatOptions): FormatEdi
     const trimmed = content.trimEnd();
     if (!trimmed) {
       empty = follows[line - 1] ? 0 : empty + 1;
-      if (empty > 1) edits.push({ start, end: end + 1, text: "" });
+      if (empty > options.maxEmptyLines) edits.push({ start, end: end + 1, text: "" });
       else change(start, end, "");
       continue;
     }

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { applyEdits, formatEdits, type FormatOptions } from "../src/language-service/format";
 import { SourceFile } from "../src/text/source-file";
 
-const SPACES: FormatOptions = { tabSize: 4, insertSpaces: true };
+const SPACES: FormatOptions = { tabSize: 4, insertSpaces: true, maxEmptyLines: 1 };
 
 function format(text: string, fileId = "Assets/A.hlsl", options = SPACES): string {
   const file = new SourceFile(fileId, text);
@@ -15,6 +15,15 @@ function format(text: string, fileId = "Assets/A.hlsl", options = SPACES): strin
   assert.deepEqual(formatEdits(new SourceFile(fileId, result), options), [], `formatting twice changes it again:\n${result}`);
   return result;
 }
+
+test("keeps as many empty lines in a row as asked, and those of a comment and a macro", () => {
+  const text = "float a;\n\n  \n\nfloat b;\n\nfloat c;\n/* 1\n\n\n\n2 */\n#define M 1 \\\n\n\nfloat d;\n";
+  const kept = (maxEmptyLines: number) => format(text, "Assets/A.hlsl", { ...SPACES, maxEmptyLines });
+  const comment = "/* 1\n\n\n\n2 */\n#define M 1 \\\n\n";
+  assert.equal(kept(0), `float a;\nfloat b;\nfloat c;\n${comment}float d;\n`);
+  assert.equal(kept(1), `float a;\n\nfloat b;\n\nfloat c;\n${comment}\nfloat d;\n`);
+  assert.equal(kept(2), `float a;\n\n\nfloat b;\n\nfloat c;\n${comment}\nfloat d;\n`);
+});
 
 test("indents a shader and its program by their blocks", () => {
   assert.equal(format(`Shader "A" {
@@ -211,7 +220,7 @@ x();
 });
 
 test("writes tabs where the editor does, and reads them at its width", () => {
-  assert.equal(format("void f()\n{\n    a();\n\tb(1,\n\t  2);\n}", undefined, { tabSize: 4, insertSpaces: false }), "void f()\n{\n\ta();\n\tb(1,\n\t  2);\n}\n");
+  assert.equal(format("void f()\n{\n    a();\n\tb(1,\n\t  2);\n}", undefined, { ...SPACES, tabSize: 4, insertSpaces: false }), "void f()\n{\n\ta();\n\tb(1,\n\t  2);\n}\n");
 });
 
 test("leaves a backslash with a space after it, which joins no lines", () => {

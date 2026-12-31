@@ -142,7 +142,7 @@ async function projectReferences(index: ProjectIndex, project: UnityProject, pla
   });
   const locations = new Map<string, FileLocation>();
   const unreadable = index.unreadableFiles.length > 0;
-  const scope = new ReferenceScope(index, target.name, (id) => !files.readOnly(id));
+  const scope = new ReferenceScope(index, [target.name], (id) => !files.readOnly(id));
   // A declaration Unity generates has no file a unit could include.
   const generated = !index.files.has(target.fileId);
   const walks = scope.units.filter((unit) => unit.open || (unit.sites.size > 0 && (generated || unit.files.has(target.fileId))))

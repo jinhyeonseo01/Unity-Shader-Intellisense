@@ -7,7 +7,7 @@ import { headerNeeds, undeclaredNames } from "@clerin/shader-engine/language-ser
 import { dialectNames } from "@clerin/shader-engine/language-service/dialect-names";
 import { completionsAt, nameFit, nameKindsAt } from "@clerin/shader-engine/language-service/completion";
 import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
-import { TEXTURE_HELPERS } from "@clerin/shader-engine/shaderlab/material-properties";
+import { textureVariables } from "@clerin/shader-engine/shaderlab/material-properties";
 import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { Position } from "@clerin/shader-engine/text/source-file";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
@@ -122,7 +122,7 @@ export function trialSourceChanged(root: string, fileId: string): void {
  */
 function declarationsOf(file: SourceFile, known: ReadonlyMap<string, readonly IncludeDeclaration[]>, readOnly: (fileId: string) => boolean) {
   const properties = isShaderFile(file.fileId) ? parseShaderLab(file).properties : [];
-  const own = new Set(properties.flatMap(({ name }) => [name, `sampler${name}`, ...TEXTURE_HELPERS.map((end) => name + end)]));
+  const own = new Set(properties.flatMap(({ name }) => [name, ...textureVariables(name)]));
   const found = new Map<string, readonly IncludeDeclaration[]>();
   return (name: string): readonly IncludeDeclaration[] => {
     let rows = found.get(name);

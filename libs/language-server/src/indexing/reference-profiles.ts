@@ -19,46 +19,48 @@ export type ReferenceUnit = {
   files: ReadonlySet<string>;
   /** An include here is a macro or leads to a file the index did not read: `files` can miss some. */
   open: boolean;
-  /** Where these files write the name. */
+  /** Where these files write the names. */
   sites: ReadonlySet<string>;
 };
 
-/** Where a project writes a name, and which units and keywords can matter for it. */
+/** Where a project writes some names, and which units and keywords can matter for them. */
 export class ReferenceScope {
   readonly spellings = new Map<string, Location[]>();
   readonly units: readonly ReferenceUnit[];
   private readonly index: ProjectIndex;
+  private readonly names: readonly string[];
   private readonly editable: (fileId: string) => boolean;
   private readonly sources = new Map<string, SourceFile>();
-  // Lines that write the name or a macro that expands to it. Null: too many such macros to follow.
+  // Lines that write a name or a macro that expands to it. Null: too many such macros to follow.
   private readonly lines: ReadonlyMap<string, ReadonlySet<number>> | null;
-  // Macros that can make the name by pasting tokens, and those that expand to one of them.
+  // Macros that can make a name by pasting tokens, and those that expand to one of them.
   private readonly makers: ReadonlySet<string>;
   private readonly makerLines = new Map<string, ReadonlySet<number>>();
 
-  constructor(index: ProjectIndex, name: string, editable: (fileId: string) => boolean) {
+  constructor(index: ProjectIndex, names: readonly string[], editable: (fileId: string) => boolean) {
     this.index = index;
+    this.names = names;
     this.editable = editable;
     const { inventory, sources } = index.observations;
     for (const id of new Set([...inventory.keys(), ...sources.keys()])) {
       const file = this.source(id);
-      if (file) this.inspect(file, name);
+      if (file) this.inspect(file);
     }
     const users = this.macroUsers();
-    this.lines = this.linesOf(name, users);
-    this.makers = this.makersOf(name, users);
+    this.lines = this.linesOf(users);
+    this.makers = this.makersOf(users);
     this.units = index.units.map((unit) => this.reach(unit));
   }
 
-  inspect(file: SourceFile, name: string): void {
+  inspect(file: SourceFile): void {
     if (this.spellings.has(file.fileId)) return;
-    const sites = renameSpellings(file, name);
+    const sites = renameSpellings(file, this.names);
     if (sites.length) this.spellings.set(file.fileId, sites);
   }
 
   /**
    * The names that can decide whether the unit compiles a line that writes
-   * the searched name, or in an editable file one that can make it by pasting
+   * a searched name, or in an editable file one that can make it by pasting
    * tokens. `overloads`: also those that can decide which overload a call
    * picks. Null: any name can.
    */
@@ -130,25 +132,25 @@ export class ReferenceScope {
     return macros;
   }
 
-  private makersOf(name: string, macros: ReadonlyMap<string, ReadonlySet<string>>): Set<string> {
+  private makersOf(macros: ReadonlyMap<string, ReadonlySet<string>>): Set<string> {
     const makers = new Set<string>();
     for (const id of this.index.files.keys()) {
       const file = this.source(id);
-      for (const [macro, made] of file ? lineConditions(file).pasted : []) if (made.some((pattern) => pattern.test(name))) makers.add(macro);
+      for (const [macro, made] of file ? lineConditions(file).pasted : []) if (made.some((pattern) => this.names.some((name) => pattern.test(name)))) makers.add(macro);
     }
     for (const maker of makers) for (const macro of macros.get(maker) ?? []) makers.add(macro);
     return makers;
   }
 
-  private linesOf(name: string, macros: ReadonlyMap<string, ReadonlySet<string>>): Map<string, Set<number>> | null {
-    const written = new Set([name]);
+  private linesOf(macros: ReadonlyMap<string, ReadonlySet<string>>): Map<string, Set<number>> | null {
+    const written = new Set(this.names);
     for (const used of written) for (const macro of macros.get(used) ?? []) written.add(macro);
     if (written.size > MAX_ALIASES) return null;
     const lines = new Map<string, Set<number>>();
     for (const id of this.index.files.keys()) {
       const file = this.source(id);
       if (!file) continue;
-      for (const spelling of written) for (const { start } of renameSpellings(file, spelling)) {
+      for (const spelling of written) for (const { start } of renameSpellings(file, [spelling])) {
         const found = lines.get(id) ?? new Set<number>();
         found.add(file.lineOf(start));
         lines.set(id, found);

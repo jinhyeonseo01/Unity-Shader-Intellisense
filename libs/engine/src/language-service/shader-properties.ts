@@ -9,7 +9,7 @@ import type { CBufferDecl } from "../hlsl/ast";
 import type { Location } from "../preprocess/preprocessor";
 import { parseKeywordGroups } from "../profile/build-profile";
 import type { ReferenceTarget, UnitServices } from "../services/services";
-import { propertySites, TEXTURE_HELPERS } from "../shaderlab/material-properties";
+import { propertySites, TEXTURE_HELPERS, textureVariables } from "../shaderlab/material-properties";
 import { propertyKeywords } from "../shaderlab/property-keywords";
 import { parseShaderLab, type PassNode, type PropertyDecl, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 import { message, type Message } from "../text/message";
@@ -29,6 +29,10 @@ export function uniformNamed({ unit }: UnitServices, name: string): BoundSymbol 
     && decl.declarators.some(({ nameToken }) => nameToken === symbol.declToken));
   return isStatic ? null : symbol;
 }
+
+/** The names of the other variables that stay with this one only while they have its name: a texture's. */
+export const tiedNames = ({ name, type }: BoundSymbol): string[] =>
+  type.k === "object" && Object.hasOwn(TEXTURE_DIMENSIONS, type.name) ? textureVariables(name) : [];
 
 /** Where the shader's ShaderLab writes the property that sets the target, for a unit that has the variable. */
 export function propertyReferences(services: UnitServices, target: ReferenceTarget, includeDeclaration: boolean): Location[] {

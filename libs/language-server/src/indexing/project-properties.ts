@@ -2,6 +2,7 @@
 // outside shader code holds a property by its name. Unity keeps those names
 // in materials, animations and C# strings, where a rename would lose them.
 import type { ReferenceTarget } from "@clerin/shader-engine/language-service/language-service";
+import type { ProjectRenameTarget } from "@clerin/shader-engine/language-service/rename";
 import { propertySites, type PropertySite } from "@clerin/shader-engine/shaderlab/material-properties";
 import { isShaderFile, parseShaderLab, type ShaderDocument } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
@@ -31,14 +32,15 @@ const isValueHolder = (id: string) => /\.(?:anim|playable|prefab|unity|asset)$/i
 export const MAX_HOLDER_BYTES = 1 << 30;
 
 /**
- * A file outside shader code that names the property: its path, or the empty
- * string when the project is too large to be sure there is none.
+ * A file outside shader code that names the property, or a variable Unity
+ * ties to it (`tied`), which animations and C# can set too: its path, or the
+ * empty string when the project is too large to be sure there is none.
  */
-export async function outsidePropertyUse(index: ProjectIndex, files: ProjectFiles, name: string, shaders: readonly PropertyShader[],
+export async function outsidePropertyUse(index: ProjectIndex, files: ProjectFiles, { name, tied = [] }: Pick<ProjectRenameTarget, "name" | "tied">, shaders: readonly PropertyShader[],
   current: () => boolean, maxBytes = MAX_HOLDER_BYTES,
 ): Promise<string | null> {
   const { assets, inventory } = index.observations;
-  for (const [id, text] of assets) if (isCSharpFile(id) && text?.includes(`"${name}"`)) return id;
+  for (const [id, text] of assets) if (isCSharpFile(id) && [name, ...tied].some((held) => text?.includes(`"${held}"`))) return id;
   if (!shaders.length) return null;
 
   const saved = new RegExp(`^\\s*- ${name}:`, "m");
@@ -56,7 +58,7 @@ export async function outsidePropertyUse(index: ProjectIndex, files: ProjectFile
       sub.passes.some(({ usePass }) => passes.some((shader) => usePass?.toLowerCase().startsWith(shader))))) return id;
   }
 
-  const animated = new RegExp(`\\bmaterial\\.${name}\\b`);
+  const animated = new RegExp(`\\bmaterial\\.(?:${[name, ...tied].join("|")})\\b`);
   let left = maxBytes;
   for (const id of (await files.sourceFileIds(current, true, isValueHolder)).filter((id) => !files.readOnly(id))) {
     if (!current()) return "";

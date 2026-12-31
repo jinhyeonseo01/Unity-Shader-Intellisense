@@ -3,7 +3,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { TextDocument } from "vscode-languageserver-textdocument";
-import type { MarkupContent } from "vscode-languageserver/node";
+import type { MarkupContent, TextEdit } from "vscode-languageserver/node";
 import { prepareRename, renameAcrossFiles } from "../src/features/editing";
 import { documentDiagnostics } from "../src/features/file-view";
 import { hover } from "../src/features/hover";
@@ -81,6 +81,56 @@ test("a rename changes the property and the variable in every shader", async (t)
     const changed = edit!.documentChanges!.flatMap((change) => ("edits" in change ? change.edits.map(({ range }) => place({ uri: change.textDocument.uri, range })) : []));
     assert.deepEqual(changed.sort(), ["Input.hlsl:1", "Main.shader:14", "Main.shader:3", "Other.shader:12", "Other.shader:3"].sort(), part);
   }
+});
+
+const TEXTURE = '_MainTex ("Texture", 2D) = "white" {}';
+const textureShader = (...passes: { code: string[]; color: string }[]) => ['Shader "Test/Main" {', "Properties {", TEXTURE, "}", "SubShader {",
+  ...passes.flatMap(({ code, color }) => ["Pass {", "HLSLPROGRAM", "#pragma vertex vert", "#pragma fragment frag", ...code,
+    "float4 vert() : SV_POSITION { return 0; }", `float4 frag(float2 uv : TEXCOORD0) : SV_Target { return ${color}; }`, "ENDHLSL", "}"]),
+  "} }"].join("\n");
+const MACROS = ["#define TEXTURE2D(name) Texture2D name", "#define SAMPLER(name) SamplerState name", "#define SAMPLE_TEXTURE2D(map, state, uv) map.Sample(state, uv)",
+  "#define TRANSFORM_TEX(uv, name) (uv.xy * name##_ST.xy + name##_ST.zw)"];
+const urpPass = {
+  code: [...MACROS, "TEXTURE2D(_MainTex);", "SAMPLER(sampler_MainTex);", "float4 _MainTex_ST;"],
+  color: "SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(uv, _MainTex))",
+};
+const cgPass = { code: ["sampler2D _MainTex;", "float4 _MainTex_ST, _MainTex_TexelSize;"], color: "tex2D(_MainTex, uv * _MainTex_ST.xy + _MainTex_TexelSize.xy)" };
+
+test("a texture is renamed with what Unity finds by its name, in every pass", async (t) => {
+  for (const passes of [[urpPass], [cgPass], [urpPass, cgPass]]) {
+    const text = textureShader(...passes);
+    for (const part of ["_MainTex (", passes[0] === urpPass ? "_MainTex);" : "_MainTex;"]) {
+      const { rename } = await editor(t, { [MAIN]: text });
+      const change = (await rename(part, "_BaseMap"))!.documentChanges![0];
+      assert.ok("edits" in change);
+      const renamed = TextDocument.applyEdits(TextDocument.create("", "", 1, text), change.edits as TextEdit[]);
+      assert.equal(renamed, text.replaceAll("_MainTex", "_BaseMap"));
+    }
+  }
+});
+
+test("a texture is not renamed while one of its variables would stay behind", async (t) => {
+  const text = textureShader(urpPass);
+  const cases: { extra: Record<string, string>; held: RegExp }[] = [
+    { extra: { "Assets/Use.cs": 'class Use { void F(UnityEngine.Material m) { m.SetVector("_MainTex_ST", default); } }' }, held: /Assets\/Use\.cs uses/ },
+    { extra: { "Assets/Scroll.anim": "%YAML 1.1\n--- !u!74 &7400000\nAnimationClip:\n  m_FloatCurves:\n  - attribute: material._MainTex_ST.z\n" }, held: /Assets\/Scroll\.anim uses/ },
+    { extra: { [MAIN]: text.replace(TEXTURE, `${TEXTURE}\n_MainTex_ST ("Tiling", Vector) = (1,1,0,0)`) }, held: /could be confirmed/ },
+    { extra: { [MAIN]: text.replace("TRANSFORM_TEX(uv, _MainTex)", "uv * TILING").replace("TEXTURE2D(_MainTex)", "#define TILING _MainTex_ST.xy\nTEXTURE2D(_MainTex)") }, held: /could be confirmed/ },
+    { extra: { [MAIN]: text.replace("TEXTURE2D(_MainTex)", "float4 _BaseMap_ST;\nTEXTURE2D(_MainTex)") }, held: /is already a name/ },
+  ];
+  await Promise.all(cases.map(async ({ extra, held }) => {
+    const { rename } = await editor(t, { [MAIN]: text, ...extra });
+    await assert.rejects(rename("_MainTex (", "_BaseMap"), held);
+  }));
+});
+
+test("a property renames the variable each pass declares for itself", async (t) => {
+  const passes = ["_Rim", "_Rim * 2"].map((color) => ({ code: ["float _Rim;"], color }));
+  const text = textureShader(...passes).replace(TEXTURE, '_Rim ("Rim", Float) = 0');
+  const { rename } = await editor(t, { [MAIN]: text });
+  const change = (await rename("_Rim (", "_Edge"))!.documentChanges![0];
+  assert.ok("edits" in change);
+  assert.equal(TextDocument.applyEdits(TextDocument.create("", "", 1, text), change.edits as TextEdit[]), text.replaceAll("_Rim", "_Edge"));
 });
 
 test("a rename that something outside shader code would not follow says what holds it", async (t) => {
