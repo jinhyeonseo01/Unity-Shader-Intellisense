@@ -88,4 +88,4 @@ The maintainer reviews pull requests against `main` and squash-merges them. Your
 
 ## License
 
-By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE), like the rest of the project's own code (Section 5 of the license). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+By contributing, you agree that your contribution is licensed under the [Apache License 2.0](LICENSE), like the rest of the project's own code (Section 5 of the license).
