@@ -43,6 +43,7 @@
 | **다른 Unity 버전에서의 심볼 설명**: 정의가 크게 달라진 이름은 설명을 숨긴다 | URP의 다음 마이너 버전이 나와 정의를 비교할 수 있을 때 |
 | **키워드 실측의 빈 곳**: `pnpm oracle:rendering-keywords`는 Direct3D 11만 잰다. 다른 플랫폼, XR, GPU Resident Drawer의 규칙은 C#만 읽었다 | 그 규칙이 틀렸다는 보고가 있거나 고칠 때 |
 | **열린 장면에서 가져오기**: 버튼을 누르면 Unity에 열린 장면의 포그와 조명을 렌더링 환경의 미리보기 값으로 넣는다. 자세한 것은 표 아래 | 브리지를 쓰는 사람에게 필요한지 정할 때 |
+| **DXC 본격 지원**: 프로젝트가 DXC로 컴파일하기로 한 것을 읽어 분석에 넣는다. 저장되는 자리와 바뀌는 define은 쟀다. 자세한 것은 표 아래 | Unity가 DXC 지원을 넓힌다고 알릴 때: DX12의 기본 컴파일러가 DXC로 바뀌거나, Windows의 DX12 밖에서도 고를 수 있거나, 새 Shader Model의 pragma가 나올 때. DXC를 켠 프로젝트에서 틀린다는 보고가 있을 때도 |
 | **브리지의 OpenUPM 배포** | 쓰는 사람이 늘거나 Git URL 설치가 너무 느릴 때. 저장소 하위 폴더의 패키지를 받는지 확인 필요 |
 
 #### 열린 장면에서 가져오기
@@ -54,6 +55,29 @@
 - 브리지는 장면의 값만 보내고 키워드는 규칙으로 계산한다.
 - 처음에 가져올 것: 포그 모드, 혼합 조명 방식, 광원의 그림자·부드러운 그림자·쿠키, 추가광이 보이는지(켜진 추가광이 있으면 보이는 것으로 친다). Volume 값은 카메라 위치와 여러 Volume이 섞인 결과이고 URP의 C# 타입이 필요하므로 가져오지 않는다. SSAO, 화면 공간 반사, 볼륨 포그는 Volume Profile을 골라 볼 수 있다.
 - 확인 필요: 이 값들을 Unity의 공개 API로 읽을 수 있는지(시험하지 않았다), 장면을 여러 개 열었을 때 어느 장면의 값을 쓸지.
+
+#### DXC 본격 지원
+
+기준을 FXC에서 DXC로 바꾸는 일이 아니다. Unity가 그 Pass에 쓰는 컴파일러를 따른다. DXC는 DX11을 지원하지 않아, DX11도 지원하는 게임은 두 컴파일러로 빌드한다.
+
+지금 되는 것: 진단은 FXC와 DXC가 모두 거절하는 코드만 오류로 본다. `#pragma use_dxc`와 `#pragma require`가 바꾸는 define, DXC만 아는 문법과 내장 함수도 안다.
+
+Unity의 상태(2026-12-31): 6.6부터 [DX12에서 DXC를 공식 지원한다](https://discussions.unity.com/t/directx-shader-compiler-support-for-dx12/1738167). Windows의 DX12만 되고 다른 플랫폼은 예정이다. 7000.0 베타 문서에서도 [DX12의 기본은 FXC다](https://docs.unity.com/en-us/engine/7000.0/manual/unity-editor/editor-settings-reference/comp-manager-group/class-graphics-settings). 기본을 바꾸거나 FXC를 없앤다는 일정은 찾지 못했다.
+
+잰 것(2026-12-31, 6000.7.1f1, 빈 프로젝트의 배치 실행):
+
+- 고른 컴파일러는 텍스트로 저장된다. `m_ShaderBuildSettings.compilerSettings`에 `graphicsAPI: 18`(Direct3D 12)과 `compilerToolchainOverride`(0 기본, 1 FXC, 2 DXC)가 있다. 활성 빌드 프로필에 Graphics Settings가 있으면 그 프로필 에셋(`BuildProfileGraphicsSettings`)에, 없으면 `ProjectSettings/GraphicsSettings.asset`에 쓴다. Unity의 화면에서는 빌드 프로필에서만 고칠 수 있다.
+- DXC로 두면 `#pragma use_dxc`를 쓴 것과 같다. 비교한 define 이름 247개 가운데 Direct3D 12에서 `UNITY_COMPILER_DXC` 하나만 늘고, Direct3D 11은 그대로다. `#pragma never_use_dxc`가 있는 Pass는 FXC로 남는다. 에디터에서 하는 컴파일(`CompileVariant`)에도 적용된다.
+- `##`는 바꿀 것이 없다. Unity가 전처리한 결과는 DXC로 컴파일하는 Pass에서도 인자를 먼저 펼친 뒤 붙인다. `preprocessor.ts`의 주석은 DXC가 다르다고 하는데, Unity를 거치면 차이가 없으므로 그때 고친다.
+
+할 일:
+
+1. `rendering-settings.ts`가 이미 읽는 `GraphicsSettings.asset`에서 고른 컴파일러를 읽어 분석 프로필에 넣는다. 엔진에서는 `#pragma never_use_dxc`가 없는 Pass에 `use_dxc`의 define을 준다. 엔진은 아직 `never_use_dxc`를 읽지 않는다.
+2. 활성 빌드 프로필을 알아낸다. 그 GUID는 바이너리 파일 `Library/EditorUserBuildSettings.asset`에 들어 있고, 브리지는 공개 API `BuildProfile.GetActiveBuildProfile()`로 알 수 있다. 확인 필요: 바이너리 파일을 믿고 읽을 수 있는지. 어려우면 브리지가 없을 때 사용자가 고르는 설정을 둔다.
+3. Unity가 기본을 바꾼 버전부터 분석의 기본도 바꾼다. Unity 버전으로 고른다.
+4. DXC가 되는 플랫폼이 늘면 플랫폼마다 define을 다시 잰다. 이번에는 Vulkan의 전처리 결과를 얻지 못했다.
+
+같은 `m_ShaderBuildSettings`에는 모든 셰이더에 넣는 상수(`defines`)와 키워드 선언을 바꾸는 설정(`keywordDeclarationOverrides`)도 있고, 분석은 이것도 읽지 않는다. 무엇이 바뀌는지는 재지 않았다. DXC와 상관없이 먼저 할 수 있다.
 
 ## 2. 사람 작업
 

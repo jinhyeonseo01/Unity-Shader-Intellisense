@@ -10,7 +10,7 @@ The convenience of [ShaderlabVSCode](https://assetstore.unity.com/packages/tools
 
 It knows your project's Unity version, packages, URP assets and materials, so the difference of a single pass or a single keyword does not get past it. Its errors follow what Unity's own two compilers, FXC and DXC, accept.
 
-<img width="1466" height="781" alt="Animation155" src="https://github.com/user-attachments/assets/ca006807-5fb1-498b-bf7d-532f5ae7ce10" />
+<img src="https://github.com/user-attachments/assets/ca006807-5fb1-498b-bf7d-532f5ae7ce10" alt="A short tour in Visual Studio Code: the include graph, shader code with its inactive lines dimmed, and the shader panel" width="100%" />
 
 [Web version](https://uslearn.clerindev.com/) · [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [Report a bug](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
@@ -417,25 +417,22 @@ It does not match text patterns. It builds the syntax tree of the whole pass, wi
 | **Incremental analysis** | After an edit, preprocessing goes on from an `#include` before it, and declarations that did not change are not parsed again. The forward pass of Lit takes about 20 ms after an edit, and 300 ms the first time, on a desktop PC |
 | **An engine without native code** | Plain TypeScript with no dependencies. There is no compiler or SDK to install, and the project index and the variant checks run in a thread of their own while you type |
 
-### One engine, two products
+### One engine, three products
 
 ```mermaid
 flowchart LR
-  P["Your Unity project"] --> LS
-  U["Unity editor<br/>(optional package)"] -.-> LS
-  subgraph EXT["🧩 VS Code extension"]
-    LS["Language server"] <--> VS["Editor, shader panel,<br/>dashboard"]
-    LS <--> IW["Background worker<br/>project index, variant checks"]
-  end
-  S["Unity's shader source"] --> G["Index generator"]
-  subgraph WEB["🌐 Web version"]
-    IDX["Prebuilt index"] --> M["Editor in the browser"]
-    WW["Web Worker<br/>other keywords, your files"] <--> M
-  end
-  G --> IDX
+  P["Your Unity project"] --> E
+  S["Unity's shader source"] --> E
+  E["⚙️ <b>Shared analysis engine</b><br/>libs/engine"]
+  E --> SV["Language server<br/>project index,<br/>variant checks"]
+  E --> WR["Index generator,<br/>Web Worker"]
+  U["Unity editor<br/>(optional package)"] -.-> SV
+  SV --> X["🧩 VS Code extension"]
+  SV --> A["🤖 AI tools<br/>Claude Code, MCP"]
+  WR --> W["🌐 Web version"]
 ```
 
-The language server, its background worker, the index generator and the Web Worker all run the same engine (`libs/engine`), so the same code under the same settings follows the same rules everywhere.
+All three run the same engine (`libs/engine`), so the same code under the same settings follows the same rules everywhere. The extension and the AI tools also share the code of the language server; the AI tools use it without an editor. The web version reads an index made ahead of time, and a Web Worker analyzes other keywords and your own files in the browser.
 
 ### Checked against Unity
 
