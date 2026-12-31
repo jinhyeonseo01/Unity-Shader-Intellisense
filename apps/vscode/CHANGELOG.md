@@ -1,14 +1,24 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 - A missing include is found for `Light l = GetMainLight();` too, where the name's type is not known either, and for a type by itself.
 - Names of GLSL and of the older Cg get what HLSL writes for them: `mix` is `lerp`, `vec3` is `float3`, `fixed4` is `half4`. Before, `mix` was taken for a misspelled `max`.
 - A property that HLSL reads without a variable for it is said to lack the variable, with a quick fix that declares it: in `UnityPerMaterial`, or before it for a texture and its sampler. Before, the header of the terrain was offered for `_MainTex`.
 - No header of a package is offered for a variable that shaders declare themselves. The headers of the project still are.
 - The header offered for a name is the one that URP's shaders share: `SampleSceneNormals` comes with `DeclareNormalsTexture.hlsl`, not with a header of screen space reflections. Deprecated headers, and those that bring the material of another shader, are not offered.
+- A header that needs another one before it, as `Lighting.hlsl` needs `Core.hlsl`, is told at the line that includes it, with a quick fix that includes the other.
+- A name comes with the header that shaders include for it: `PackNormalWSToTexture` with `PackNormalsTexture.hlsl`, and `Vert` of a full screen pass with `Blit.hlsl`.
+- `SV_DepthLessEqual` and `SV_DepthGreaterEqual` with a position that is not `centroid` or `sample` is an error, with a quick fix. So is a position that is `nointerpolation`.
 - `UnityObjectToClipPos`, `UnityObjectToWorldNormal` and `UnityObjectToWorldDir` in a URP shader come with a quick fix that writes the function of the Core package.
 - Where no overload fits, the current functions are listed before the deprecated ones. A member that a struct does not have leads to the struct.
+- An error of Unity goes as soon as an edit in another line solves it, as an added include does for a name. Before, it stayed until Unity had compiled the saved file.
+- An error that Unity has inside a header of a package is shown at the include of the shader that causes it, no longer in the header, which other shaders use without an error.
+- A name whose include is missing has one message, no longer one of the analyzer and one of Unity.
+- The functions that only DXC has are known, with hover, signatures and completion: `WaveActiveAllEqual`, `WaveMatch`, `WaveMultiPrefixSum`, `QuadAny`, `QuadAll`, `IsHelperLane`, `asfloat16`, `and`, `or`, `dot4add_u8packed`, `GetAttributeAtVertex` and more.
+- Completion offers the modifiers of a field or a parameter, as `linear noperspective centroid`, without those that do not go with what is written. The modifiers of the interpolation have a hover.
+- The parameters of a function that has a body get types and `in`, `out` and `inout`, as those of a function being written do.
+- System semantics (`SV_Position`) have a slightly different color from the others (`TEXCOORD0`).
 - A function that is called and never returns its value is an error, as it is in Unity.
 - More of HLSL is read as Unity's compilers read it, without a line under valid code: `class` and `interface`, a struct with a base, a struct inside a struct, `this`, `S::member`, methods and fields used before their declaration, `enum`, `using`, a `typedef` of several names, array casts, and the variable of a `for` after the loop. Go to definition and completion know these names too, with the members that a struct has from its base.
 - Errors for what both of Unity's compilers refuse to convert or compute: a value that does not fit its variable, parameter or return type, a cast between types of another shape, an initializer with too few or too many values, an operator on a texture or a struct, a vector as a condition (with quick fixes for `any` and `all`), an index into something without elements. `float3(x)` with one number is one too, with a quick fix that writes `(float3)(x)`.

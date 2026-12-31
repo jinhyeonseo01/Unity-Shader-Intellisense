@@ -130,6 +130,28 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 以上功能都不需要运行 Unity。一个可选的、仅用于编辑器的包会补充只有运行中的编辑器才知道的内容：选中的材质、尚未保存的设置，以及 Unity 着色器编译器的错误。安装方法见[快速开始](#快速开始)。
 
+### AI 工具
+
+Claude Code、Codex、Cursor 等 AI 工具在编写着色器时可以查询同一套分析，得到符合当前项目的答案，而不是凭记忆作答：
+
+- 某个名称在已安装的 URP 版本中的签名和 `#include`
+- 每个 Pass 和内核的问题，包括只在其他关键字下出现的问题
+- 属性和关键字在着色器、C# 和材质中的使用位置
+- 新着色器的模板，以及装有 Unity 包并打开 Unity 时编译器给出的结果
+
+在 Claude Code 中这样安装：
+
+```text
+/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin install shader-intellisense@clerin
+```
+
+安装后，每次编辑着色器都会检查，结束工作前还会检查所有改动过的着色器。
+
+其他工具可将它注册为 MCP 服务器：[设置方法](../../apps/cli/plugin/README.md)（英文）。
+
+需要 Node.js 22 或更高版本，不装 VS Code 扩展也能用。着色器能否编译仍以 Unity 为准。
+
 ## 与其他工具对比
 
 | | 本扩展 | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Unity Shader](https://marketplace.visualstudio.com/items?itemName=ashiqi.UnityShader) | [ShaderLabFormatter](https://marketplace.visualstudio.com/items?itemName=LiteFeel.shaderlabformatter) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |

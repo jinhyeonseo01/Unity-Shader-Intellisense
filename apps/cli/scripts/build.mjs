@@ -11,6 +11,7 @@ const appDir = fileURLToPath(new URL("..", import.meta.url));
 const plugin = path.join(appDir, "dist", "plugin");
 rmSync(plugin, { recursive: true, force: true });
 cpSync(path.join(appDir, "plugin"), plugin, { recursive: true });
+cpSync(path.join(appDir, "../../LICENSE"), path.join(plugin, "LICENSE"));
 await esbuild.build({
   absWorkingDir: appDir,
   bundle: true,

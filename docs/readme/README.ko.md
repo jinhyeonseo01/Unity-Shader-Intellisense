@@ -130,6 +130,28 @@ Unity를 기다리지 않고 입력하는 동안 오류를 봅니다. 기준은 
 
 위의 기능은 모두 Unity가 꺼져 있어도 됩니다. 선택으로 넣는 에디터 전용 패키지는 실행 중인 에디터만 아는 것을 더합니다. 선택한 머티리얼, 아직 저장하지 않은 설정, Unity 셰이더 컴파일러의 오류입니다. 설치 방법은 [퀵 스타트](#퀵-스타트)에 있습니다.
 
+### AI 도구
+
+Claude Code, Codex, Cursor 같은 AI 도구가 셰이더를 쓰면서 같은 분석기에 물어볼 수 있습니다. 기억이 아니라 지금 프로젝트에 맞는 답을 받습니다.
+
+- 설치된 URP 버전에서 그 이름의 시그니처와 `#include`
+- 모든 Pass와 커널의 문제, 다른 키워드에서만 나는 문제까지
+- 프로퍼티와 키워드가 셰이더, C#, 머티리얼에서 쓰인 곳
+- 새 셰이더의 템플릿, 그리고 Unity 패키지를 넣고 Unity를 켜 두었을 때 컴파일러의 결과
+
+Claude Code에서는 이렇게 설치합니다.
+
+```text
+/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin install shader-intellisense@clerin
+```
+
+설치하면 셰이더를 고칠 때마다, 그리고 작업을 끝내기 전에 바뀐 셰이더를 모두 검사합니다.
+
+다른 도구에는 MCP 서버로 등록합니다: [설정 방법](../../apps/cli/plugin/README.md).
+
+Node.js 22 이상이 필요하고, VS Code 확장이 없어도 됩니다. 셰이더가 컴파일되는지는 여전히 Unity가 정합니다.
+
 ## 다른 도구와 비교
 
 | | 이 확장 | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Unity Shader](https://marketplace.visualstudio.com/items?itemName=ashiqi.UnityShader) | [ShaderLabFormatter](https://marketplace.visualstudio.com/items?itemName=LiteFeel.shaderlabformatter) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |

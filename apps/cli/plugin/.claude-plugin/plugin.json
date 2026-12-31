@@ -2,7 +2,7 @@
   "name": "shader-intellisense",
   "displayName": "Shader IntelliSense for Unity",
   "description": "Checks Unity shaders as they are written: errors in every pass and kernel, the functions and includes of the project's own URP version, keywords, uses and renames, and what Unity's compiler says.",
-  "version": "0.1.0",
+  "version": "1.3.0",
   "author": {
     "name": "Clerin",
     "url": "https://github.com/jinhyeonseo01/Unity-Shader-Intellisense"

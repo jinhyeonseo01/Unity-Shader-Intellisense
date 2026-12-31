@@ -121,6 +121,28 @@ The state of your project, Unity's main shaders by topic, the graph, the symbols
 
 Everything above works without Unity running. An optional, editor-only package adds what only the running editor knows: the material you selected, settings you have not saved, and the errors of Unity's own shader compiler. [Quick Start](#quick-start) says how to install it.
 
+### AI Tools
+
+Let Claude Code, Codex, Cursor and other AI tools ask the same analysis while they write shaders. They get the answer for your project, not one from memory:
+
+- the signature and the `#include` of a name in the URP version you have
+- the problems of every pass and kernel, also those of other keywords
+- the uses of a property or a keyword in shaders, C# and materials
+- a template to start from, and what Unity's compiler says while Unity is open with the package
+
+In Claude Code:
+
+```text
+/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin install shader-intellisense@clerin
+```
+
+It then also checks a shader after each edit, and all changed ones before the work ends.
+
+Other tools take it as an MCP server: [how to set it up](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/blob/main/apps/cli/plugin/README.md).
+
+It needs Node.js 22 or later, and works without the VS Code extension. Whether a shader compiles is still for Unity to say.
+
 ## If you come from ShaderlabVSCode or Rider
 
 | What you know | What it is here |

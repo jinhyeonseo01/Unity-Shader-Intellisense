@@ -1,11 +1,13 @@
-# Releases the VS Code extension: a pushed tag vscode-vX.Y.Z builds the VSIX and
-# puts it in a GitHub Release with the tag's message as its notes, then publishes
-# the same file to the VS Code Marketplace and Open VSX. Run by hand it only
-# builds, and keeps the VSIX with the run for a few days.
+# Releases the VS Code extension and the plugin for AI tools: a pushed tag
+# vscode-vX.Y.Z builds the VSIX and the plugin and puts them in a GitHub Release
+# with the tag's message as its notes, then publishes the same VSIX to the
+# VS Code Marketplace and Open VSX. Run by hand it only builds, and keeps the
+# files with the run for a few days.
 #
 # It is kept light on purpose. The tests run on the maintainer's machine before
 # the tag (pnpm verify:vscode); here only what decides whether the release is
-# right is checked: the versions, the commit and the files in the VSIX.
+# right is checked: the versions, the commit, the files in the VSIX and that the
+# packed plugin starts.
 name: Release VS Code extension
 
 on:
@@ -31,6 +33,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
+            apps/cli
             apps/vscode
             libs
             unity-bridge
@@ -39,11 +42,13 @@ jobs:
         id: version
         run: |
           version=$(jq -r .version apps/vscode/package.json)
-          bridge=$(jq -r .version unity-bridge/package.json)
-          if [[ "$version" != "$bridge" ]]; then
-            echo "::error::apps/vscode is $version but unity-bridge is $bridge"
-            exit 1
-          fi
+          for manifest in unity-bridge/package.json apps/cli/plugin/.claude-plugin/plugin.json; do
+            other=$(jq -r .version "$manifest")
+            if [[ "$version" != "$other" ]]; then
+              echo "::error::apps/vscode is $version but $manifest is $other"
+              exit 1
+            fi
+          done
           if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "vscode-v$version" ]]; then
             echo "::error::The tag is $GITHUB_REF_NAME but the packages are $version"
             exit 1
@@ -83,6 +88,13 @@ jobs:
           \`\`\`
           $GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git?path=/unity-bridge#$GITHUB_REF_NAME
           \`\`\`
+
+          - **AI tools** (optional): in Claude Code run the two commands below. For other tools, download the plugin's \`.zip\` and follow the README in it. Needs Node.js 22 or later.
+
+          \`\`\`
+          /plugin marketplace add $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/marketplace.json
+          /plugin install shader-intellisense@clerin
+          \`\`\`
           NOTES
           } > "$RUNNER_TEMP/notes.md"
 
@@ -94,16 +106,41 @@ jobs:
       - name: Build and pack
         run: |
           corepack enable
-          pnpm install --frozen-lockfile --filter shader-intellisense-for-unity...
+          pnpm install --frozen-lockfile --filter shader-intellisense-for-unity... --filter @clerin/shader-cli...
           node apps/vscode/scripts/build.mjs
           node apps/vscode/scripts/package.mjs
+          node apps/cli/scripts/build.mjs
 
-      - name: Keep the VSIX of a trial run
+      # The list names this release's zip by its address and hash, and users add
+      # the list of the latest release, so nobody has to clone the repository.
+      - name: Pack the plugin and write its list
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir "$RUNNER_TEMP/plugin"
+          zip="$RUNNER_TEMP/plugin/shader-intellisense-plugin-$VERSION.zip"
+          (cd apps/cli/dist/plugin && zip -qrX "$zip" .)
+          jq --arg sha256 "$(sha256sum "$zip" | cut -d ' ' -f 1)" \
+            --arg url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/vscode-v$VERSION/$(basename "$zip")" \
+            '{
+              name: "clerin",
+              description: "Tools for Unity shaders",
+              owner: .author,
+              plugins: [{ name, displayName, description, homepage, source: { source: "archive", url: $url, sha256: $sha256 } }]
+            }' apps/cli/plugin/.claude-plugin/plugin.json > "$RUNNER_TEMP/plugin/marketplace.json"
+
+          # The command runs by itself only if the zip kept that it is a program.
+          unzip -q "$zip" -d "$RUNNER_TEMP/unpacked"
+          [[ "$("$RUNNER_TEMP/unpacked/bin/shaderis" --version)" == "$VERSION" ]]
+
+      - name: Keep the files of a trial run
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v7
         with:
-          name: vsix
-          path: apps/vscode/out/*.vsix
+          name: release-files
+          path: |
+            apps/vscode/out/*.vsix
+            ${{ runner.temp }}/plugin/*
           if-no-files-found: error
           retention-days: 3
 
@@ -117,6 +154,8 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             "apps/vscode/out/shader-intellisense-for-unity-$VERSION.vsix" \
+            "$RUNNER_TEMP/plugin/shader-intellisense-plugin-$VERSION.zip" \
+            "$RUNNER_TEMP/plugin/marketplace.json" \
             --verify-tag --latest \
             --title "Shader IntelliSense for Unity $VERSION: $(cat "$RUNNER_TEMP/summary.txt")" \
             --notes-file "$RUNNER_TEMP/notes.md"
