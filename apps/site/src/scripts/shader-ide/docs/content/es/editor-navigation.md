@@ -21,7 +21,7 @@ Un nombre dentro del cuerpo de un `#define` se resuelve donde se expande la macr
 
 ## Ayuda de parámetros
 
-Mientras escribes una llamada en un espacio de trabajo, un cuadro sobre el cursor muestra los parámetros, con el que estás escribiendo resaltado y el comentario de encima de la declaración. Cubre tus funciones, las macros con parámetros (`SAMPLE_TEXTURE2D`: todas las definiciones de los archivos incluidos, empezando por la vigente) y las funciones intrínsecas de HLSL y los métodos de textura (`lerp`, `tex.Sample`). Si hay varias sobrecargas, `↑` / `↓` las recorren; el cuadro empieza por la que encaja con los argumentos ya escritos. Se abre con `(` y `,`, y `Ctrl(Cmd)+Shift+Space` lo vuelve a abrir. (`Alt+↑` / `Alt+↓` mueven la línea, como en el resto del editor.)
+Mientras escribes una llamada en un espacio de trabajo, un cuadro sobre el cursor muestra los parámetros, con el que estás escribiendo resaltado, la misma descripción que al pasar el cursor y el comentario de encima de la declaración. Cubre tus funciones, las macros con parámetros (`SAMPLE_TEXTURE2D`: todas las definiciones de los archivos incluidos, empezando por la vigente) y las funciones intrínsecas de HLSL y los métodos de textura (`lerp`, `tex.Sample`). Si hay varias sobrecargas, `↑` / `↓` las recorren; el cuadro empieza por la que encaja con los argumentos ya escritos. Se abre con `(` y `,`, y `Ctrl(Cmd)+Shift+Space` lo vuelve a abrir. (`Alt+↑` / `Alt+↓` mueven la línea, como en el resto del editor.)
 
 ## Ir a la definición
 

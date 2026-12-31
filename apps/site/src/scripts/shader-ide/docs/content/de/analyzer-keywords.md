@@ -39,6 +39,7 @@ Ein `.hlsl`-Header kennt seine Schlüsselwörter nicht von selbst: Sie werden im
 - **Shader**: der Shader, der diesen Header verwendet. Anfangs ist es der, in dem der Index den Header analysiert. `LitForwardPass.hlsl` etwa bekommt `Lit.shader`.
 - **Pass**: die Passes dieses Shaders, die diese Datei einbinden, mit Namen und LightMode-Tag. **Automatisch** ist der Pass, den der Index verwendet: zuerst ein Forward-Pass, sonst der mit den wenigsten Dateien (`Automatisch: ForwardLit (UniversalForward)`). Wählen Sie einen anderen Pass, um die Datei stattdessen darin zu analysieren.
 - Eine `.shader`-Datei hat eigene Passes, ihr Shader ist also die Datei selbst. Sie wird in jedem Pass analysiert, und das eigene Programm eines Passes erscheint so, wie dieser Pass es kompiliert. Code, den mehrere Passes teilen, etwa `HLSLINCLUDE`, kann in jedem anders kompiliert werden; **Pass** wählt, wie er erscheint: Abblendung, Symbolfarben, Hover und Gehe zu Definition folgen diesem Pass. **Automatisch** ist der Forward-Pass (sonst der erste Pass).
+- Eine `.compute`-Datei hat Kernel statt Passes. Unity kompiliert sie für jeden Kernel, mit den Makros hinter seinem Namen in `#pragma kernel`. **Pass** listet deshalb die Kernel auf und wählt, für welchen die Datei erscheint. **Automatisch** ist der erste Kernel.
 - Ein Header, den kein Shader-Pass einbindet, und eine Workspace-Datei werden für sich analysiert.
 
 ## Rendering-Umgebung

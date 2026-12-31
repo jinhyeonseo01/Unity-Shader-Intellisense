@@ -7,7 +7,8 @@ import { preprocess } from "../src/preprocess/preprocessor";
 import { UnitServices } from "../src/services/services";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
-import { completionsAt, nameFit } from "../src/language-service/completion";
+import { USUAL_MODIFIERS } from "../src/hlsl/modifiers";
+import { completionsAt, describeCompletion, nameFit } from "../src/language-service/completion";
 
 const FILE = "c.hlsl";
 
@@ -97,12 +98,12 @@ CURSOR`;
 const typed = (code: string) => labels(TYPES.replace("CURSOR", code));
 
 test("type positions offer type names only", () => {
-  for (const code of ["void F(|", "void F(float a, |", "static |", "void F(in |", "StructuredBuffer<|"]) {
+  for (const code of ["void F(|", "void F(|) { }", "float4 F(| a, float b) : SV_Target { return a; }", "void F(float a, |", "static |", "void F(in |", "StructuredBuffer<|"]) {
     const list = typed(code);
     has(list, "float3", "half4x4", "Texture2D", "Light2", "Color3", "real3");
     lacks(list, "gValue", "Helper", "saturate", "LIGHT_COUNT");
   }
-  has(typed("void F(|"), "in", "out", "inout");
+  for (const code of ["void F(|", "void F(|) { }", "void F(float a, | b) { }"]) has(typed(code), "in", "out", "inout");
   // A declaration's name is new: nothing to offer.
   assert.deepEqual(typed("float4 |"), []);
   assert.deepEqual(typed("Light2 l|"), []);
@@ -120,6 +121,36 @@ test("declaration and statement starts", () => {
   lacks(inExpression, "return");
 });
 
+test("modifiers are offered where compilers take them, without those that do not go with what is written", () => {
+  const all = Object.values(USUAL_MODIFIERS).flat();
+  const offered = (code: string) => typed(code).filter((name) => all.includes(name)).sort();
+  const interpolation = ["centroid", "linear", "nointerpolation", "noperspective", "sample"];
+  const field = [...interpolation, "column_major", "precise", "row_major"].sort();
+  for (const code of ["struct V { | };", "struct V { float a : A; | float4 p : SV_POSITION; };", "struct V : Light2 { struct In { float a; }; | };", "class V { float F() { return 1; } | };"]) assert.deepEqual(offered(code), field, code);
+  lacks(typed("struct V { | };"), "cbuffer", "in", "uniform", "static");
+  assert.deepEqual(offered("struct V { linear | };"), ["centroid", "column_major", "noperspective", "precise", "row_major", "sample"]);
+  assert.deepEqual(offered("struct V { linear noperspective cen| float4 p : SV_POSITION; };"), ["centroid"]);
+  assert.deepEqual(offered("struct V { linear noperspective centroid | float4 p : SV_POSITION; };"), ["column_major", "precise", "row_major"]);
+  assert.deepEqual(offered("struct V { nointerpolation | };"), ["column_major", "precise", "row_major"]);
+  for (const code of ["Light2 F(|)", "Light2 F(|) { return (Light2)0; }"]) assert.deepEqual(offered(code), [...interpolation, "const", "in", "inout", "out", "precise", "uniform"].sort());
+  assert.deepEqual(offered("Light2 F(float a, in |)"), [...interpolation, "const", "precise", "uniform"].sort());
+  // A function's result, a block of constants and a body have no interpolation.
+  for (const code of ["|", "static |", "cbuffer B { | };", "void F() { | }", "void F() { static | }", "StructuredBuffer<|"]) lacks(typed(code), ...interpolation);
+  has(typed("cbuffer B { | };"), "row_major");
+  assert.deepEqual(offered("void F() { static | }"), ["const", "precise"]);
+
+  const { services, line, col } = unitAt("struct V { | };");
+  assert.match(describeCompletion(services, FILE, line, col, "centroid")!.info.doc!, /MSAA/);
+});
+
+test("both of Unity's compilers take every modifier that is offered", () => {
+  const { sweeps }: { sweeps: Record<string, string> } = JSON.parse(fs.readFileSync(new URL("hlsl-rules.unity.json", import.meta.url), "utf8"));
+  // The local variable that was measured is `const` without a value.
+  const taken = (word: string, place: string) => ["float4", "float4x4", "RWTexture2D<float4>"].some((type) => sweeps[`modifier ${word} ${place} ${type}`] === "ok") || (word === "const" && place === "local")
+    || (place === "global" && (word === "groupshared" || sweeps[`modifier ${word} function float4`] === "ok"));
+  for (const [place, offered] of Object.entries(USUAL_MODIFIERS)) assert.deepEqual(offered.filter((word) => !taken(word, place)), [], place);
+});
+
 test("the nearest names sort first", () => {
   const { services, line, col } = unitAt(TYPES.replace("CURSOR", "void F(float p) { float local = 0; float x = | }"));
   const rank = new Map(completionsAt(services, FILE, line, col).map((c) => [c.label, c.sortText]));
@@ -129,27 +160,51 @@ test("the nearest names sort first", () => {
   assert.ok(rank.get("float3")! < rank.get("saturate")!);
 });
 
-test("member completion on a URP call: GetMainLight().", async () => {
+/** The unit of a file that uses URP's sources, and the place of its `|`. */
+async function urpUnitAt(source: string) {
   const fetchSource = async (fileId: string) => {
     const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
     if (!root) return null;
     const abs = path.join(process.cwd(), DIRS[root], fileId.slice(root.length + 1));
     return fs.existsSync(abs) ? fs.readFileSync(abs, "utf8") : null;
   };
-  const source = `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
-half4 frag() : SV_Target {
-  half3 c = GetMainLight().|
-  return half4(c, 1);
-}`;
   const offset = source.indexOf("|");
   const text = source.slice(0, offset) + source.slice(offset + 1);
   const analyzer = new WorkspaceAnalyzer({ fetchSource });
   analyzer.setDocument("<WS>/F.hlsl", text);
-  const analyzed = await analyzer.analyze("<WS>/F.hlsl", 3);
+  const { line, col } = new SourceFile("<WS>/F.hlsl", text).positionOf(offset);
+  const analyzed = await analyzer.analyze("<WS>/F.hlsl", line);
   assert.ok(analyzed);
-  const list = completionsAt(analyzed!.services, "<WS>/F.hlsl", 3, source.split("\n")[2].indexOf("|") + 1).map((c) => c.label);
+  return { services: analyzed.services, line, col };
+}
+
+const urpFragment = (statement: string) => `#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+half4 frag() : SV_Target {
+  ${statement}
+  return half4(c, 1);
+}`;
+
+test("member completion on a URP call: GetMainLight().", async () => {
+  const { services, line, col } = await urpUnitAt(urpFragment("half3 c = GetMainLight().|"));
+  const list = completionsAt(services, "<WS>/F.hlsl", line, col).map((c) => c.label);
   has(list, "color", "direction", "distanceAttenuation", "shadowAttenuation", "layerMask");
   lacks(list, "GetMainLight");
+});
+
+test("a function of URP is listed by a definition that is not deprecated", async () => {
+  const { services, line, col } = await urpUnitAt(urpFragment("half3 c = |0;"));
+  const listed = new Map(completionsAt(services, "<WS>/F.hlsl", line, col).map((item) => [item.label, item.detail]));
+  // Their *.deprecated.hlsl come first, with prototypes of the new functions and definitions of the old ones.
+  for (const [name, detail, file] of [
+    ["GetMainLight", "Light()", "RealtimeLights.hlsl"],
+    ["GetAdditionalLight", "Light(uint i, float3 positionWS)", "RealtimeLights.hlsl"],
+    ["TransformWorldToShadowCoord", "float4(float3 positionWS, bool isSurfaceTypeTransparent)", "Shadows.hlsl"],
+  ]) {
+    assert.equal(listed.get(name), detail);
+    const { info } = describeCompletion(services, "<WS>/F.hlsl", line, col, name)!;
+    assert.equal(info.location?.fileId.split("/").at(-1), file);
+    assert.equal(info.overloads![info.overloadIndex!].title, info.title);
+  }
 });
 
 test("a name fits a typed word best as it is written, then in any case, then from a later word on", () => {
@@ -162,4 +217,30 @@ test("a name fits a typed word best as it is written, then in any case, then fro
   assert.deepEqual(fits("sample_t", "SAMPLE_TEXTURE2D", "SampleTexture"), [1, null]);
   // Two letters begin a word of too many names.
   assert.deepEqual(fits("li", "Light", "GetMainLight"), [1, null]);
+});
+
+test("a name of the list is described as its declaration, and only one that has a declaration", () => {
+  const source = `struct Light { half3 color; };
+// The light of the sun.
+Light Sun(float a) { return (Light)0; }
+Light Sun(float2 a) { return (Light)0; }
+#define TINT half3
+Texture2D _Map;
+float4 F() {
+  |
+}`;
+  const { services, line, col } = unitAt(source);
+  const about = (name: string) => describeCompletion(services, FILE, line, col, name)?.info;
+  assert.deepEqual([about("Sun")?.title, about("Sun")?.doc, about("Sun")?.overloads?.length], ["Light Sun(float a)", "The light of the sun.", 2]);
+  assert.equal(about("TINT")?.title, "#define TINT half3");
+  assert.equal(about("Light")?.kind, "struct");
+  assert.match(about("saturate")!.title, / saturate\(/);
+  for (const name of ["return", "float4", "Missing"]) assert.equal(about(name), undefined);
+  const flagged = new Set(completionsAt(services, FILE, line, col).filter(({ described }) => described).map(({ label }) => label));
+  assert.deepEqual(["Sun", "TINT", "saturate", "float4", "return"].map((name) => flagged.has(name)), [true, true, true, false, false]);
+
+  const member = unitAt(source.replace("|", "_Map.|"));
+  assert.match(describeCompletion(member.services, FILE, member.line, member.col, "Sample")!.info.title, /^float4 Sample\(/);
+  const field = unitAt(source.replace("|", "Sun(1).|"));
+  assert.equal(describeCompletion(field.services, FILE, field.line, field.col, "color")?.info.title, "half3 color");
 });

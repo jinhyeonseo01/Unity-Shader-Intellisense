@@ -1,13 +1,14 @@
 // The hover of the words the languages have themselves: ShaderLab commands,
-// tags and values, property attributes, #pragma directives, semantics and
+// tags and values, property attributes, #pragma directives, modifiers, semantics and
 // HLSL attributes. What each does is a sentence in
 // data/builtin-descriptions.json, under a key that says what kind of word it is.
+import { MODIFIERS } from "../hlsl/modifiers";
 import type { Token } from "../lexer/tokens";
 import type { HoverInfo } from "../services/services";
 import type { ShaderDocument, ShaderLabCommandNode } from "../shaderlab/shaderlab-parser";
 import { shaderLabValues, SHADERLAB_PAGES } from "../shaderlab/shaderlab-tables";
 import type { SourceFile } from "../text/source-file";
-import { attributePage, builtinDescription, describedNames, SEMANTICS_PAGE } from "../types/builtin-docs";
+import { attributePage, builtinDescription, describedNames, INTERPOLATION_PAGE, SEMANTICS_PAGE } from "../types/builtin-docs";
 import { UNITY_SHORTCUT_PRAGMA_KEYWORDS } from "../unit/unity-pass-unit";
 import { sourceTokens } from "./source-structure";
 
@@ -107,12 +108,18 @@ function isSemantic(tokens: readonly Token[], at: number): boolean {
   return true;
 }
 
-/** For a word that no declaration names: a semantic, or an attribute before a function, a loop or a branch. */
+/** A modifier that is described. */
+export const modifierHover = (name: string): LanguageHover | null => described(`modifier ${name}`, name, "modifier", { page: INTERPOLATION_PAGE });
+
+/** For a word that no declaration names: a modifier, a semantic, or an attribute before a function, a loop or a branch. */
 export function hlslWordHover(file: SourceFile, offset: number): LanguageHover | null {
   const tokens = sourceTokens(file);
   const at = tokens.findIndex(({ start, end }) => start <= offset && offset < end);
   if (tokens[at]?.kind !== "identifier") return null;
   const { text } = tokens[at];
+  // What it modifies follows: `sample` can be a name too.
+  const modifier = tokens[at + 1]?.kind === "identifier" && MODIFIERS.has(text) ? modifierHover(text) : null;
+  if (modifier) return modifier;
   const semantic = SEMANTICS.get(text.replace(/\d+$/, "").toUpperCase());
   if (semantic && isSemantic(tokens, at)) return described(`semantic ${semantic}`, text, "semantic", { page: SEMANTICS_PAGE });
   if (tokens[at - 1]?.text !== "[" || !/^[\](]$/.test(tokens[at + 1]?.text ?? "") || tokens[at - 2]?.kind === "identifier" || tokens[at - 2]?.text === "]" && tokens[at - 3]?.kind === "number") return null;

@@ -42,6 +42,7 @@ const projection = {
   instancingOptions: fixture.instancingOptions,
   settingDefaults: fixture.settingDefaults,
   platforms: Object.fromEntries(Object.entries(fixture.platforms).map(([id, p]) => [id, { source: p.source, base: p.base, builtinConstants: p.builtinConstants, targets: p.targets, settings: p.settings, pragmas: p.pragmas }])),
+  wholeFilePrograms: fixture.wholeFilePrograms,
 };
 if (JSON.stringify(projection) !== JSON.stringify(UNITY_MEASURED_DEFINES)) {
   failures.push("unity-defines.generated.ts differs from tools/checks/oracle/unity-defines.json; rerun node tools/oracle/summarize-define-probe.mjs");

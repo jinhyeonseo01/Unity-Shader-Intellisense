@@ -251,7 +251,7 @@ test("a CGPROGRAM pass gets Unity's implicit CGIncludes; an HLSLPROGRAM pass doe
 });
 
 test("a .cginc analyzed alone gets the CGPROGRAM prologue; other files do not", async () => {
-  const { standaloneSegments } = await import("../src/unit/unity-pass-unit");
+  const { standaloneSegments } = await import("../src/unit/file-unit");
   const sources: Record<string, string> = {
     "<BUILTIN>/UnityCG.cginc": "fixed4 c;\n",
     "Packages/com.unity.render-pipelines.universal/A.hlsl": "fixed4 c;\n",
@@ -580,6 +580,18 @@ ENDHLSL
   // An undeclared keyword stays off; the Shader Graph defines are defined by name.
   assert.equal(words(["SHADERGRAPH_PREVIEW", "UNDECLARED_KEYWORD"]), "preview");
   assert.equal(words(["SHADERGRAPH_PREVIEW", "SHADERGRAPH_PREVIEW_MAIN"]), "preview main");
+});
+
+test("the arguments of a macro are counted as written, or expanded where another macro gave its name", () => {
+  const macros = "#define SLICE , 2\n#define P(a, b, c) (a * b - c)\n#define Q(a, b) P(a, b, 1)\n#define ALIAS Q\n#define NONE() 3\n#define ONE(a) [a]\n#define SOME(a, ...) a __VA_ARGS__\n";
+  const said = (line: string) => {
+    const result = run({ "a.hlsl": macros + line }, "a.hlsl");
+    return [outText(result), result.diagnostics.map((d) => `${d.severity}: ${formatMessage(d.message)}`)];
+  };
+  assert.deepEqual(said("ALIAS(uv SLICE)"), ["( uv * 2 - 1 )", []]);
+  assert.deepEqual(said("Q(uv SLICE)")[1], ["error: Macro 'Q' takes 2 arguments; 1 given."]);
+  assert.deepEqual(said("ONE(1, 2)")[1], ["error: Macro 'ONE' takes 1 arguments; 2 given."]);
+  assert.deepEqual(said("NONE() ONE() SOME(1) SOME(1, 2, 3)"), ["3 [ ] 1 1 2 , 3", []]);
 });
 
 test("package and built-in file ids are package files; project files and analysis hosts are not", () => {

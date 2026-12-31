@@ -9,8 +9,10 @@ import { parseKeywordGroups, type KeywordGroup } from "@clerin/shader-engine/pro
 import { programStages, variantStages } from "@clerin/shader-engine/profile/variant-count";
 import { layeredKeywords } from "@clerin/shader-engine/profile/keyword-layers";
 import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isProgram, isWholeFileProgram } from "@clerin/shader-engine/unit/file-kind";
+import { wholeFilePasses } from "@clerin/shader-engine/unit/file-unit";
 import { shaderViewPass } from "@clerin/shader-engine/unit/package-units";
-import { effectiveKeywords, splitProfileKeywords, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { effectiveKeywords, passKey, splitProfileKeywords, type PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { BuiltPass } from "../project/build-variants";
 import type { UnityProject, VariantCombination, VariantCount, VariantGroup, VariantLimit, VariantPass } from "../protocol";
 import type { IndexedHost, ProjectIndex } from "./project-index";
@@ -172,8 +174,7 @@ class UnitCombinations {
     const { keywords } = splitProfileKeywords(tokens, this.unit.passName);
     const keywordGroups = [...this.groups?.values() ?? []];
     const declared = new Set(keywordGroups.flatMap(({ options }) => options));
-    const program = this.unit.pass || /\.(?:raytrace|urtshader)$/i.test(this.unit.shader);
-    const on = program ? effectiveKeywords({ keywordGroups }, keywords) : keywords;
+    const on = isProgram(this.unit.shader) ? effectiveKeywords({ keywordGroups }, keywords) : keywords;
     return new Set([...on].filter((keyword) => keyword !== "_" && declared.has(keyword)).sort());
   }
 
@@ -327,11 +328,16 @@ async function variantUnits(trials: VariantAnalyses, { fileId, hosts, tokens }: 
   const add = async (shader: string, wanted: PassId | null) => {
     const own = tokens.get(shader);
     if (!own) return;
+    const file = await trials.sources.analyzer.sourceFile(shader);
     if (!isShaderFile(shader)) {
-      units.push(new UnitCombinations({ shader, pass: null, passName: null, buildName: null, label: null, line: null }, own));
+      const passes = !file ? [] : isWholeFileProgram(shader) ? wholeFilePasses(file) : [null];
+      const kernels = file ? shaderViewPass(file, null).choices : [];
+      for (const pass of wanted ? passes.filter((each) => each && passKey(each) === passKey(wanted)) : passes) {
+        const kernel = pass && kernels.find((choice) => passKey(choice) === passKey(pass));
+        units.push(new UnitCombinations({ shader, pass, passName: null, buildName: null, label: kernel?.label ?? null, line: kernel?.lines[0] ?? null }, own));
+      }
       return;
     }
-    const file = await trials.sources.analyzer.sourceFile(shader);
     const choices = file ? shaderViewPass(file, null).choices : [];
     const named = file && parseShaderLab(file).name;
     for (const { subShader, pass, passName, label, lines } of choices) {

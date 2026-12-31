@@ -1,5 +1,6 @@
 import catalog from "../../data/unity-language-catalog.json" with { type: "json" };
 import type { BoundSymbol } from "../bind/binder";
+import { ENTRY_PRAGMAS } from "../check/entries";
 import { isBuiltinTypeName } from "../hlsl/parser";
 import { fileTokens } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
@@ -13,7 +14,7 @@ import { intrinsicNames } from "../types/builtins";
 import { lineIsInactive, macroSources } from "./cursor-profile";
 import { heldByMacro, uncompiledUses } from "./local-uses";
 import { uniformNamed } from "./shader-properties";
-import { codeTokens, directLocation, ENTRY_PRAGMAS, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
+import { codeTokens, directLocation, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
 
 const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),
@@ -93,7 +94,7 @@ export const renameLocationKey = ({ fileId, start }: Location): string => JSON.s
  * the same spellings in place.
  */
 export function dependsOnShaderStage({ unit }: UnitServices): boolean {
-  return !!unit.pass && [...unit.result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
+  return !!unit.program && isShaderFile(unit.program.fileId) && [...unit.result.files.values()].some((file) => file.text.includes("SHADER_STAGE_") &&
     sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")));
 }
 
@@ -251,11 +252,11 @@ export function keepsRenameBindings(before: UnitServices, after: UnitServices, e
   const beforeBindings = binding(before);
   const afterBindings = binding(after);
   const unresolved = new Set(old.bound.unresolved);
-  const issues = new Set(old.bound.issues.map((issue) => `${issue.kind}:${"token" in issue ? issue.token : issue.first}`));
+  const issues = new Set(old.bound.issues.map((issue) => `${issue.kind}:${issue.token}`));
   const calls = new Map(old.bound.calls.map(({ token, ambiguous }) => [token, ambiguous]));
   return beforeBindings.size === afterBindings.size && [...beforeBindings].every((site) => afterBindings.has(site)) &&
     next.bound.unresolved.every((token) => unresolved.has(token)) &&
-    next.bound.issues.every((issue) => issues.has(`${issue.kind}:${"token" in issue ? issue.token : issue.first}`)) &&
+    next.bound.issues.every((issue) => issues.has(`${issue.kind}:${issue.token}`)) &&
     next.bound.calls.every(({ token, ambiguous }) => !ambiguous || calls.get(token) === true);
 }
 

@@ -4903,6 +4903,52 @@
       ]
     }
   },
+  "wholeFilePrograms": {
+    "compute": {
+      "defines": {
+        "SHADER_REQUIRE_DERIVATIVES": null,
+        "SHADER_REQUIRE_INTERPOLATORS10": null,
+        "SHADER_STAGE_COMPUTE": "1",
+        "SHADER_TARGET": null,
+        "UNITY_INSTANCED_LIGHTMAPSTS": null,
+        "UNITY_INSTANCED_LOD_FADE": null,
+        "UNITY_INSTANCED_RENDERER_BOUNDS": null,
+        "UNITY_INSTANCED_SH": null
+      },
+      "platforms": {
+        "d3d11": {
+          "SHADER_AVAILABLE_MSAATEX": null
+        }
+      }
+    },
+    "raytracing": {
+      "defines": {
+        "SHADER_AVAILABLE_WAVEBASIC": "1",
+        "SHADER_REQUIRE_DERIVATIVES": null,
+        "SHADER_REQUIRE_INTERPOLATORS10": null,
+        "SHADER_STAGE_RAY_TRACING": "1",
+        "SHADER_STAGE_RAYTRACING": "1",
+        "SHADER_TARGET": null,
+        "UNITY_COMPILER_DXC": "1",
+        "UNITY_ENABLE_DETAIL_NORMALMAP": null,
+        "UNITY_ENABLE_REFLECTION_BUFFERS": null,
+        "UNITY_INSTANCED_LIGHTMAPSTS": null,
+        "UNITY_INSTANCED_LOD_FADE": null,
+        "UNITY_INSTANCED_RENDERER_BOUNDS": null,
+        "UNITY_INSTANCED_SH": null,
+        "UNITY_LIGHT_PROBE_PROXY_VOLUME": null,
+        "UNITY_LIGHTMAP_DLDR_ENCODING": null,
+        "UNITY_LIGHTMAP_FULL_HDR": null,
+        "UNITY_LIGHTMAP_RGBM_ENCODING": null,
+        "UNITY_PBS_USE_BRDF1": null,
+        "UNITY_RAY_TRACING_GLOBAL_RESOURCES": "1",
+        "UNITY_SPECCUBE_BLENDING": null,
+        "UNITY_SPECCUBE_BOX_PROJECTION": null,
+        "UNITY_USE_DITHER_MASK_FOR_ALPHABLENDED_SHADOWS": null
+      },
+      "platforms": {}
+    }
+  },
   "samples": [
     {
       "platform": "d3d11",

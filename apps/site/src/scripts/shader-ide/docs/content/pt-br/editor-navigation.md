@@ -21,7 +21,7 @@ Um nome dentro do corpo de um `#define` é resolvido onde a macro é expandida. 
 
 ## Ajuda de parâmetros
 
-Enquanto você digita uma chamada num espaço de trabalho, uma caixa acima do cursor mostra os parâmetros, com o que está sendo digitado em destaque e o comentário de cima da declaração. Ela cobre suas funções, macros com parâmetros (`SAMPLE_TEXTURE2D`: todas as definições dos arquivos incluídos, começando pela que está em vigor) e as funções intrínsecas do HLSL e métodos de textura (`lerp`, `tex.Sample`). Com várias sobrecargas, `↑` / `↓` passam por elas; a caixa começa pela que combina com os argumentos já digitados. Ela abre com `(` e `,`, e `Ctrl(Cmd)+Shift+Space` abre de novo. (`Alt+↑` / `Alt+↓` movem a linha, como no resto do editor.)
+Enquanto você digita uma chamada num espaço de trabalho, uma caixa acima do cursor mostra os parâmetros, com o que está sendo digitado em destaque, a mesma descrição exibida ao passar o mouse e o comentário de cima da declaração. Ela cobre suas funções, macros com parâmetros (`SAMPLE_TEXTURE2D`: todas as definições dos arquivos incluídos, começando pela que está em vigor) e as funções intrínsecas do HLSL e métodos de textura (`lerp`, `tex.Sample`). Com várias sobrecargas, `↑` / `↓` passam por elas; a caixa começa pela que combina com os argumentos já digitados. Ela abre com `(` e `,`, e `Ctrl(Cmd)+Shift+Space` abre de novo. (`Alt+↑` / `Alt+↓` movem a linha, como no resto do editor.)
 
 ## Ir para a definição
 

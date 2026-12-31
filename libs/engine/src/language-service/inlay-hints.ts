@@ -2,7 +2,8 @@
 // type a macro such as `real3` stands for under the profile.
 import type { UnitServices } from "../services/services";
 import type { SourceFile } from "../text/source-file";
-import { OBJECT_TYPE_RE, parseNumericTypeName } from "../types/type";
+import { isObjectName } from "../types/objects";
+import { isNumericTypeName } from "../types/type";
 import { sourceTokens } from "./source-structure";
 
 /** 1-based; the hint belongs after the character before `col`. */
@@ -44,7 +45,7 @@ export function macroTypeHints({ unit: { result } }: UnitServices, file: SourceF
     else made.set(expansion.start, { end: expansion.end, texts: [text] });
   }
   return [...made.values()].flatMap(({ end, texts }) => {
-    if (texts.length !== 1 || !(parseNumericTypeName(texts[0]) || OBJECT_TYPE_RE.test(texts[0]))) return [];
+    if (texts.length !== 1 || !(isNumericTypeName(texts[0]) || isObjectName(texts[0]))) return [];
     const { line, col } = file.positionOf(end);
     return wanted(line) ? [{ line, col, text: texts[0] }] : [];
   });

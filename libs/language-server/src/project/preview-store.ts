@@ -6,6 +6,7 @@ import { environmentFieldAccepts, withSetting, type SettingValue } from "@clerin
 import { withoutSelection, withSelection } from "@clerin/shader-engine/profile/keyword-layers";
 import { URP_PRESET_IDS } from "@clerin/shader-engine/profile/urp-presets";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
+import { isProgram } from "@clerin/shader-engine/unit/file-kind";
 import { UNITY_PLATFORM_IDS } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type {
   DroppedMaterial, EnvironmentChange, HostPass, KeywordSelection, MaterialContext, MaterialSlot, PreviewChange, PreviewState, ProjectPreview, ShaderPreview,
@@ -75,7 +76,7 @@ function environmentOf(value: unknown): EnvironmentChange {
 }
 
 function hostOf(value: unknown): HostPass | null {
-  if (!isRecord(value) || !isShaderId(value.shader)) return null;
+  if (!isRecord(value) || !isFileId(value.shader) || !isProgram(value.shader)) return null;
   const { shader, subShader, pass, name, assumed } = value;
   return Number.isInteger(subShader) && Number.isInteger(pass) && (name === null || typeof name === "string")
     ? { shader, subShader: subShader as number, pass: pass as number, name, ...(assumed === true ? { assumed } : {}) } : null;

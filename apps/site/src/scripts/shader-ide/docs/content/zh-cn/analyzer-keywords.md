@@ -39,6 +39,7 @@ Unity 着色器会针对每一种关键字组合分别编译。像 `#pragma mult
 - **着色器**：使用此头文件的着色器。初始为索引分析此头文件时用的着色器。例如 `LitForwardPass.hlsl` 对应 `Lit.shader`。
 - **Pass**：该着色器中 include 此文件的 Pass，按名称和 LightMode 标签列出。**自动**是索引使用的 Pass：优先 Forward Pass，否则选文件最少的 Pass（`自动: ForwardLit (UniversalForward)`）。选择其他 Pass 即在该 Pass 中分析此文件。
 - `.shader` 文件有自己的 Pass，因此它的着色器就是文件本身。 它会在每个 Pass 中分析，各 Pass 自己的程序按该 Pass 的编译结果显示。 `HLSLINCLUDE` 等多个 Pass 共用的代码在各 Pass 中可能编译不同，因此用 **Pass** 选择按哪个 Pass 显示：弱化、符号颜色、悬停和转到定义都跟随该 Pass。 **自动**是 Forward Pass（没有则为第一个 Pass）。
+- `.compute` 文件没有 Pass，而有内核。 Unity 会用 `#pragma kernel` 中名称后面的宏为每个内核分别编译，因此 **Pass** 列出内核，用来选择按哪个内核显示。 **自动**是第一个内核。
 - 没有任何着色器 Pass include 的头文件和工作区文件会单独分析。
 
 ## 渲染环境

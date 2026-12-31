@@ -77,7 +77,7 @@ export function createTemporaryProject(tag, unity) {
  * `Assets/<folder>`, and gives the report OracleOutput/<report>.json. The folder
  * and Unity's change to the settings asset are gone afterwards.
  */
-export function runInOracleProject(tag, unity, { folder, method, report, write }) {
+export function runInOracleProject(tag, unity, { folder, method, report, write, options = ["-nographics"] }) {
   const project = path.join(repoRoot, ORACLE_PROJECT);
   const checkDir = path.join(project, "Assets", folder);
   const reportPath = path.join(project, "OracleOutput", `${report}.json`);
@@ -90,7 +90,7 @@ export function runInOracleProject(tag, unity, { folder, method, report, write }
   fs.mkdirSync(checkDir, { recursive: true });
   console.log(`[${tag}] ${write(checkDir)}; running Unity (a few minutes)`);
   fs.rmSync(reportPath, { force: true });
-  const status = runMethod(unity, project, method, logPath, ["-nographics", "-quit"]);
+  const status = runMethod(unity, project, method, logPath, [...options, "-quit"]);
   removeFolder();
   spawnSync("git", ["checkout", "--", `${ORACLE_PROJECT}/Assets/UniversalRenderPipelineGlobalSettings.asset`], { cwd: repoRoot, stdio: "inherit" });
   if (status !== 0 || !fs.existsSync(reportPath)) fail(tag, status, path.relative(repoRoot, logPath));

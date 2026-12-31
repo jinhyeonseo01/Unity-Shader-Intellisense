@@ -3,7 +3,7 @@
 // makes text from the values it is given and changes nothing.
 import { l10n } from "vscode";
 import {
-  isShaderHeader, keywordsOf, type EnvironmentForm, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
+  hasPassChoice, isComputeShader, isShaderHeader, keywordsOf, type EnvironmentForm, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type PassKeywordGroup, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { attribute, button, CONTROL_STYLE, link, optionHtml, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
@@ -289,9 +289,9 @@ export function panelHtml(panel: Panel): string {
 
 function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, { dims, problems, indexes }: Panel): string {
   const { file, shader, pass, host, project } = context;
-  // Only a pass is chosen: a program without passes hosts a header as a whole.
-  const choosable = live && (shader === null || previewedShader(context) !== null) && (host !== null || shader === null || /\.shader$/i.test(file));
-  const about = host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen")
+  // A pass or a kernel is chosen: a ray tracing shader hosts a header as a whole.
+  const choosable = live && (shader === null || hasPassChoice(shader)) && (host !== null || shader === null || hasPassChoice(file));
+  const about = isComputeShader(file) ? l10n.t("Kernel") : host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen")
     : host === "assumed" ? l10n.t("Pass, assumed to include this file")
     : host === "entered" ? l10n.t("Pass, of the shader you came from") : host === "auto" ? l10n.t("Pass, picked automatically")
     : l10n.t("Pass, picked automatically: the chosen one no longer includes this file");
@@ -489,15 +489,16 @@ function materialHtml(sections: MaterialSection[], context: ShaderContext, live:
 }
 
 function projectHtml(project: UnityProject, status: IndexStatus | undefined, connection: UnityConnection["state"] | undefined): string {
-  const { root, editorVersion, editorPath, packages, rendering, standalone, indexEnabled } = project;
+  const { root, editorVersion, editorPath, packages, rendering, standalone, unopened, indexEnabled } = project;
   const versions = versionsText({ root, editorVersion, editorFound: editorPath !== null, urpVersion: urpVersion(packages), standalone: standalone !== undefined });
   const warnings = projectWarnings(editorVersion, editorPath !== null, standalone ? null : rendering.notice, standalone !== undefined);
   const warned = warnings.map((text) => (text.includes("unityShader.editorPath")
     ? `<button class="link warn" data-action="setting" data-key="unityShader.editorPath">⚠ ${h(text)}</button>` : `<small class="warn">⚠ ${h(text)}</small>`)).join("");
   const about = standalone
-    ? `<small title="${h(l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials."))}">${h(l10n.t("folder outside a Unity project"))}: ${h(l10n.t("No index and no materials"))}</small>${link("pickUnityVersion", `${versions} · ${
+    ? `<small title="${h(l10n.t("Open the folder of a Unity project to search all of its files and use its settings and materials."))}">${h(unopened ? l10n.t("file outside a Unity project") : l10n.t("folder outside a Unity project"))}: ${h(l10n.t("No index and no materials"))}</small>${link("pickUnityVersion", `${versions} · ${
       standalone.unityVersion === "auto" ? editorPath ? l10n.t("the newest one installed") : l10n.t("no supported Unity editor found")
         : standalone.unityVersion === "none" || editorPath ? l10n.t("chosen") : l10n.t("chosen, not installed")}`, { key: root, title: l10n.t("Choose Unity version") })}`
+    : unopened ? `<small>${h(versions)}</small><small>${h(l10n.t("No index: open the project to search all of its files"))}</small>`
     : `<small>${h(versions)}</small>${indexHtml(root, indexEnabled === false, status)}${connectionHtml(connection)}`;
   return `<div class="project" data-project="${h(root)}"><span title="${h([root, editorPath].filter(Boolean).join("\n"))}">${h(projectName(root))}</span>${about}${warned}</div>`;
 }

@@ -11,7 +11,7 @@ import { HOVER_GO_TO_DEFINITION_COMMAND_ID } from "./constants";
 import { getViewerText } from "../i18n";
 import { inactiveSpanAt, SEMANTIC_LEGEND, type InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { hoverAt, outlineOf, workspaceCompletions, workspaceSignatureHelp, type CoreHover } from "./index-v6-bridge"; // definition/references: strict-navigation-controller
-import { hoverDescription } from "./hover-descriptions";
+import { nameDescription } from "./name-descriptions";
 import { HOVER_CODE_LANGUAGE, setHoverCodeTypes } from "../language/monaco-languages";
 
 // A source comment shown as markdown: its punctuation literal, its line breaks kept.
@@ -108,7 +108,7 @@ export function createMonacoProviderRegistry(
           const fileId = tryGetModelFileId(model);
           if (!fileId) return null;
           const indexedHover = await hoverAt(fileId, String(model?.getValue?.() ?? ""), position.lineNumber, position.column);
-          const said = indexedHover && await hoverDescription(indexedHover, state.locale);
+          const said = indexedHover && await nameDescription(indexedHover, indexedHover.location?.fileId ?? null, state.locale);
           // An argument that does not survive the macro's expansion in the current
           // view's profile, with the definition in effect.
           const applied = state.fileViewByFileId.get(fileId);
@@ -189,16 +189,17 @@ export function createMonacoProviderRegistry(
           // Workspace files: overloads of the enclosing call from the new core.
           const core = await workspaceSignatureHelp(fileId, String(model?.getValue?.() ?? ""), position.lineNumber, position.column);
           if (core) {
+            const about = await Promise.all(core.signatures.map((sig) => nameDescription(sig, sig.fileId, state.locale)));
             return {
               value: {
-                signatures: core.signatures.map((sig) => ({
+                signatures: core.signatures.map((sig, index) => ({
                   label: sig.label,
                   parameters: sig.parameters.map((p) => ({ label: p })),
-                  // The comment above it; where it is declared, and a macro definition the
-                  // profile skips says so; a builtin says what it is (how to read `T`/`floatN`).
+                  // What it is, as the hover says it; where a macro is defined, and one that the
+                  // profile skips says so; a builtin says how to read `T`/`floatN`.
                   documentation: {
                     value: [
-                      ...(sig.doc ? [commentMarkdown(sig.doc)] : []),
+                      aboutMarkdown(about[index]),
                       ...(sig.source ? [`\`${sig.source.fileId}:${sig.source.line}\``] : []),
                       ...(sig.source && !sig.source.inEffect ? [getViewerText(state.locale, "signature.notInEffect")] : []),
                       ...(sig.builtin
@@ -206,7 +207,7 @@ export function createMonacoProviderRegistry(
                           ? getViewerText(state.locale, "signature.method", { type: sig.builtin.object })
                           : getViewerText(state.locale, "signature.intrinsic")]
                         : []),
-                    ].join("\n\n"),
+                    ].filter(Boolean).join("\n\n"),
                   },
                 })),
                 activeSignature: core.activeSignature,

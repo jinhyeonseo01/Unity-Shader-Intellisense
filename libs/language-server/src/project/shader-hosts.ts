@@ -3,7 +3,8 @@
 import type { LanguageService, QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { BUILTIN_INCLUDE_ROOT } from "@clerin/shader-engine/preprocess/include-resolver";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
-import { isWholeFileProgram, type AnalysisHost } from "@clerin/shader-engine/unit/package-units";
+import type { AnalysisHost } from "@clerin/shader-engine/unit/package-units";
+import { isProgram } from "@clerin/shader-engine/unit/file-kind";
 import type { IndexedHost } from "../indexing/project-index";
 import { isShaderHeader, type HostChoices, type HostPass, type HostSource, type ShaderPass } from "../protocol";
 import { graphOfShader, type GraphShaders } from "./graph-shaders";
@@ -11,10 +12,8 @@ import type { EnteredPass, PreviewStore } from "./preview-store";
 import type { ProjectIndexing } from "./project-indexing";
 import type { ShaderProfiles } from "./shader-profiles";
 
-/** Whether Unity compiles the file itself, so that a header can be analyzed in it. */
-export const isProgram = (fileId: string) => isShaderFile(fileId) || isWholeFileProgram(fileId);
 /** Whether a file can be analyzed in a program that includes it. */
-export const canUseHost = (fileId: string) => !/\.(?:shader|urtshader|raytrace)$/i.test(fileId);
+export const canUseHost = (fileId: string) => !isProgram(fileId);
 /** Whether a file can be analyzed as if a pass that does not include it did. The preview holds no built-in file. */
 const canAssumeHost = (fileId: string) => isShaderHeader(fileId) && !fileId.startsWith(`${BUILTIN_INCLUDE_ROOT}/`);
 export const sameHost = (a: IndexedHost, b: IndexedHost | null | undefined) =>
@@ -46,7 +45,7 @@ export class ShaderHosts {
   }
 
   /**
-   * A .shader's own pass when the user chose one. For a header the pass the
+   * A .shader's own pass, or a compute shader's own kernel, when the user chose one. For a header the pass the
    * user chose, while it includes the header or is assumed to, else the one the header was
    * entered from, else one the last snapshot found (also while a change is
    * being indexed), else one of the programs that are open, previewed, or
@@ -75,12 +74,12 @@ export class ShaderHosts {
     return { host: await service.autoHost(fileId, await this.graphShaders(fileId), this.keywordsOf, current), source };
   }
 
-  /** The passes a header can be analyzed in, or a .shader's own, and the one in use. */
+  /** The passes and kernels a header can be analyzed in, or a program's own, and the one in use. */
   async choices(fileId: string, profile: QueryProfile, source: HostSource, current: () => boolean): Promise<Omit<HostChoices, "revision"> | null> {
     const { service, profiles, index, open } = this.input;
     const { host } = profile;
     const choices: HostChoices["choices"] = [];
-    if (isShaderFile(fileId)) {
+    if (!canUseHost(fileId)) {
       for (const { subShader, pass, passName, label } of await service.programPasses(fileId)) {
         choices.push({ shader: fileId, subShader, pass, name: passName, label, line: null });
       }
@@ -88,7 +87,6 @@ export class ShaderHosts {
       const at = choices.findIndex(({ subShader, pass }) => subShader === active?.subShader && pass === active?.pass);
       return { choices, active: at < 0 ? null : at, auto: source !== "chosen", assumable: false };
     }
-    if (!canUseHost(fileId)) return { choices, active: null, auto: true, assumable: false };
     const indexed = isShaderHeader(fileId) ? await index.hosts(fileId) : null;
     // The index's order first: the shaders of its first candidates.
     const candidates = new Set([...(host ? [host.shader] : []), ...(indexed?.candidates ?? []).map(({ shader }) => shader),
@@ -137,8 +135,7 @@ export class ShaderHosts {
   /** The shader and pass a line of a file is shown in, for a header that is entered from there. */
   async passShown(fileId: string, line: number, profile: QueryProfile): Promise<EnteredPass | null> {
     const { service } = this.input;
-    const host = isShaderFile(fileId) ? { shader: fileId, pass: await service.passAt(fileId, line + 1, profile) }
-      : isWholeFileProgram(fileId) ? { shader: fileId, pass: null } : profile.host;
+    const host = isProgram(fileId) ? { shader: fileId, pass: await service.passAt(fileId, line + 1, profile) } : profile.host;
     if (!host?.pass) return host && { shader: host.shader, pass: null, name: null };
     const { shader, pass: { subShader, pass } } = host;
     const name = (await service.programPasses(shader)).find((choice) => choice.subShader === subShader && choice.pass === pass)?.passName ?? null;

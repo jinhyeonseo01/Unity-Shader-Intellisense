@@ -5,20 +5,21 @@
 // and where they are on disk, the includes that found no file, its outline and
 // its diagnostics. Plain English lines, like a log.
 import { formatMessage } from "@clerin/shader-engine/text/message";
-import type { ProjectPlatform, ProjectRendering, UnityProject } from "../protocol";
+import type { ProjectPlatform, ProjectRendering } from "../protocol";
 import { unmeasuredVersions } from "../project/urp-source";
 import type { ProjectAnalyses } from "../project/project-analyses";
 
-export async function debugDump(analyses: ProjectAnalyses, projects: UnityProject[], uri: string): Promise<string> {
+export async function debugDump(analyses: ProjectAnalyses, uri: string): Promise<string> {
   const lines = [`Document: ${uri}`, `Server: Node ${process.version}, ${process.platform} ${process.arch}`, ""];
   const context = await analyses.documentContext(uri);
   if (!context) {
-    lines.push("No Unity project holds this document.", `Projects (${projects.length}):`, ...projects.map((project) => `  ${project.root}`));
+    const projects = analyses.unityProjects();
+    lines.push(analyses.leaves(uri) ? "Left to other extensions: it is not Unity's, and unityShader.onlyUnityFiles is on." : "No Unity project holds this document.", `Projects (${projects.length}):`, ...projects.map((project) => `  ${project.root}`));
     return lines.join("\n");
   }
   const { project, profiles, files, service, fileId, profile } = context;
   lines.push(
-    `${project.standalone ? "Folder outside a Unity project" : "Project"}: ${project.root}`,
+    `${project.standalone ? "Folder outside a Unity project" : "Project"}${project.unopened ? ", not in the workspace" : ""}: ${project.root}`,
     `  Editor: ${project.editorVersion ?? "no version"} at ${project.editorPath ?? "no install found"}`,
     `  Packages: ${project.packages === null ? "no readable packages-lock.json" : project.packages.length}`,
     ...(project.packages ?? []).map((unityPackage) =>

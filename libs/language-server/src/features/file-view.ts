@@ -10,23 +10,20 @@ import type { FileViewAnswer } from "@clerin/shader-engine/language-service/lang
 import type { InactiveSpan } from "@clerin/shader-engine/services/file-view";
 import { SEMANTIC_TOKEN_MODIFIERS, type SemanticToken } from "@clerin/shader-engine/services/semantic-tokens";
 import { message, type Message } from "@clerin/shader-engine/text/message";
+import { isComputeShader } from "@clerin/shader-engine/unit/file-kind";
 import { messageText } from "../messages";
 import type { VariantFinding } from "../indexing/variant-check";
 import { isShaderHeader, type FileViewParams, type VariantProblem } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
 import type { IncludeSuggestion } from "../indexing/auto-include";
+import { NEED_SHADER, NOT_DECLARED, SET_BY_USER, SOURCE, VARIANT_SOURCE } from "./diagnostic-codes";
 import { fileUri, lspRange, lspSpan } from "./positions";
-
-/** The name editors show beside these diagnostics. */
-export const SOURCE = "unity-shader";
-/** The name beside those that are not in what the document is shown under. */
-const VARIANT_SOURCE = "unity-shader variant";
 
 const SEVERITIES = { error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information };
 
 const DISABLED = 1 << SEMANTIC_TOKEN_MODIFIERS.indexOf("disabled");
 
-/** How `HLSL_UNRESOLVED` is reported, as the setting `unityShader.diagnostics.unresolved` says; `off` drops it. */
+/** How a name that nothing declares is reported, as the setting `unityShader.diagnostics.unresolved` says; `off` drops it. */
 export type UnresolvedSeverity = "error" | "warning" | "information" | "hint" | "off";
 
 const UNRESOLVED_SEVERITIES: Record<UnresolvedSeverity, DiagnosticSeverity | null> = {
@@ -45,23 +42,27 @@ export function unresolvedSeverity(value: unknown): UnresolvedSeverity {
 const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol });
 const tokenRange = (token: SemanticToken): Range => lspSpan({ line: token.line, col: token.col, endLine: token.line, endCol: token.col + token.length });
 
-// What a header without its shader reports for every name and macro the shader declares before it.
-const NEED_SHADER = new Set(["HLSL_UNKNOWN_TYPE", "HLSL_UNRESOLVED", "HLSL_PARSE"]);
-
-/** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. */
+/** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. `incomplete`: an include of its analysis was not found. */
 export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity,
-  includes: readonly IncludeSuggestion[] = [],
+  includes: readonly IncludeSuggestion[] = [], incomplete = false,
 ): Diagnostic[] {
   if (!view?.diagnostics || context.files.readOnly(context.fileId)) return [];
-  // Without Unity's packages their names and macros are unknown, so nothing the
-  // HLSL parser or binder finds is certain.
-  const alone = context.project.standalone !== undefined && !context.project.packages;
+  const { standalone, unopened, packages } = context.project;
+  // Without Unity's packages, or a header that only another engine or build
+  // finds, their names and macros are unknown, so nothing the HLSL parser or
+  // binder finds is certain.
+  const alone = standalone !== undefined && !packages;
+  const uncertain = alone || (incomplete && (standalone !== undefined || unopened === true));
   const hostless = isShaderHeader(context.fileId) && !context.profile.host;
   return view.diagnostics.flatMap((found) => {
-    const severity = !alone ? weakened(severityOf(found, unresolved), hostless && NEED_SHADER.has(found.code)) : found.code.startsWith("HLSL_") ? null
-      : isMissingPackage(found) ? DiagnosticSeverity.Information : severityOf(found, unresolved);
+    const ofCode = found.code.startsWith("HLSL_");
+    // No index of an unopened project can find the shader that would tell.
+    const untold = hostless && unopened && NEED_SHADER.has(found.code);
+    // The macros and overloads of a shader that includes the header can change what any of its code means.
+    const severity = (uncertain && ofCode) || untold ? null
+      : alone && isMissingPackage(found) ? DiagnosticSeverity.Information : weakened(severityOf(found, unresolved), hostless && ofCode);
     if (severity === null) return [];
-    const include = found.code === "HLSL_UNRESOLVED" ? includes.find((item) => item.line === found.line &&
+    const include = NOT_DECLARED.has(found.code) ? includes.find((item) => item.line === found.line &&
       item.startCol === found.col && item.endCol === found.endCol) : undefined;
     const related = relatedInformation(context, found);
     return [{
@@ -85,7 +86,7 @@ const isMissingPackage = ({ message: { key, args } }: EngineDiagnostic) =>
   key === "pp.includeNotFound" && /^Packages\/|\.cginc$/i.test(String(args?.path));
 
 const severityOf = ({ code, severity }: EngineDiagnostic, unresolved: UnresolvedSeverity) =>
-  code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[severity];
+  severity === "warning" && SET_BY_USER.has(code) ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[severity];
 
 function relatedInformation({ files }: DocumentContext, { related = [] }: EngineDiagnostic): DiagnosticRelatedInformation[] {
   return related.flatMap((at) => {
@@ -104,12 +105,13 @@ export function variantDiagnostic(context: DocumentContext, { found, shader, pas
   };
   const keywords = changes.map(({ keyword, on }) => (on ? keyword : `!${keyword}`)).join(", ");
   const passName = pass === null ? shader : `${pass} (${shader})`;
-  const seen = !changes.length ? message("variant.pass", { pass: passName })
+  const kernel = isComputeShader(shader);
+  const seen = !changes.length ? (kernel ? message("variant.kernel", { kernel: passName }) : message("variant.pass", { pass: passName }))
     : material ? message("variant.material", { keywords, material }) : message("variant.keywords", { keywords });
   const related = [
     ...relatedInformation(context, found),
     ...changes.flatMap(({ keyword, pragma }) => (pragma ? at(pragma.fileId, pragma.line, message("variant.declared", { keyword })) : [])),
-    ...(line === null ? [] : at(shader, line, message("variant.host", { pass: passName }))),
+    ...(line === null ? [] : at(shader, line, kernel ? message("variant.kernelHost", { kernel: passName }) : message("variant.host", { pass: passName }))),
   ];
   return {
     range: lspSpan(found), severity, code: found.code, source: VARIANT_SOURCE,

@@ -1,3 +1,4 @@
+import { isComputeShader } from "@clerin/shader-engine/unit/file-kind";
 import { isAnalysisBridgeSettingsEmpty } from "./analysis-bridge-settings";
 import type { AnalysisBridgeResolvedState, RuntimeState } from "./runtime-state-types";
 import type { HighlightPreprocessUiCallbacks } from "./highlight-preprocess-ui-types";
@@ -49,7 +50,8 @@ function buildBridgeSummaryText(
     return text(state, "layout.highlightSettings.analyzer.summary.unavailable");
   }
   if (resolved.ownPasses) {
-    return text(state, "layout.highlightSettings.analyzer.summary.ownPasses", { program: passLabel(resolved, resolved.activePass) });
+    const kernel = resolved.hostShaderFileId && isComputeShader(resolved.hostShaderFileId);
+    return text(state, `layout.highlightSettings.analyzer.summary.${kernel ? "kernel" : "ownPasses"}`, { program: passLabel(resolved, resolved.activePass) });
   }
   const host = resolved.hostShaderDisplayPath || resolved.hostShaderFileId || "";
   if (!resolved.activePass) {
@@ -80,7 +82,7 @@ export function renderAnalysisBridgeControls(
     (resolved?.applicable ? resolved.hostCandidates : []).map((option) => ({ value: option.fileId, label: option.displayPath })),
     resolved?.hostShaderFileId || "",
   );
-  // A .shader's host is itself.
+  // The host of a .shader or a compute shader is itself.
   hostSelectEl.disabled = disabled || !!resolved?.ownPasses;
 
   // The first entry follows the auto pass; a stored pass that no longer

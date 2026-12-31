@@ -7,7 +7,8 @@
 // keyword is compiled too. An error fails, and so does a warning that names something
 // deprecated (a URP header that only warns and forwards to its *.deprecated.hlsl), so a
 // template keeps to the current API. Compute and ray tracing shaders have no variants to
-// choose here: what their import reports fails. The result goes to
+// choose here: what Unity says when each kernel is asked for fails, or the import of a
+// ray tracing shader. The result goes to
 // OracleOutput/template-compile.json.
 
 using System;
@@ -51,6 +52,16 @@ public static class TemplateCompile
     static bool Fails(ShaderMessage message) =>
         message.severity == ShaderCompilerMessageSeverity.Error
         || message.message.IndexOf("deprecated", StringComparison.OrdinalIgnoreCase) >= 0;
+
+    // Unity compiles a kernel when it is first asked about, and tells of its errors only then.
+    static void CompileKernels(ComputeShader compute, IEnumerable<string> lines)
+    {
+        foreach (var name in lines.Where(line => line.StartsWith("#pragma kernel ")).Select(line => line.Split(' ')[2]).Distinct().Where(compute.HasKernel))
+        {
+            try { compute.GetKernelThreadGroupSizes(compute.FindKernel(name), out _, out _, out _); }
+            catch (Exception) { /* It does not compile: the messages say why. */ }
+        }
+    }
 
     public static void Run()
     {
@@ -105,6 +116,7 @@ public static class TemplateCompile
             foreach (var program in programs)
             {
                 report.compiled += 1;
+                if (program is ComputeShader asked) CompileKernels(asked, File.ReadLines(path));
                 var messages = program is ComputeShader compute ? ShaderUtil.GetComputeShaderMessages(compute) : ShaderUtil.GetRayTracingShaderMessages((RayTracingShader)program);
                 foreach (var message in messages.Where(Fails)) report.importErrors.Add($"{path}: {message.message} ({message.file}:{message.line})");
             }

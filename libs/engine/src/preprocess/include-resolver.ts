@@ -43,6 +43,9 @@ export function fileIdRoot(id: string): string {
   return first === "Packages" && second ? `Packages/${second}` : first;
 }
 
+/** One of Unity's files of what is only kept for old shaders (`RealtimeLights.deprecated.hlsl`). */
+export const isDeprecatedFile = (id: string): boolean => id.includes(".deprecated.");
+
 export function normalizePath(value: string): string {
   const parts: string[] = [];
   for (const part of value.replace(/\\/g, "/").split("/")) {

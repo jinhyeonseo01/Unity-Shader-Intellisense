@@ -1,0 +1,27 @@
+{
+  "description": "Makes the index when a conversation starts, checks a shader after each edit, and checks all changed ones under their keywords before the work ends",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/shaderis.cjs", "hook"], "async": true }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/shaderis.cjs", "hook"], "timeout": 60, "statusMessage": "Checking the shader" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/shaderis.cjs", "hook"], "timeout": 180, "statusMessage": "Checking the changed shaders" }
+        ]
+      }
+    ]
+  }
+}

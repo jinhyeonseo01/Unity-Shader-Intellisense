@@ -6,7 +6,7 @@ import {
 } from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
 import {
-  keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST, SHADER_PASSES_REQUEST, VOLUME_PROFILES_REQUEST,
+  isComputeShader, keywordsOf, ENVIRONMENT_REQUEST, HOST_CHOICES_REQUEST, PROJECT_INDEX_REQUEST, PROJECT_SHADER_MATERIALS_REQUEST, SHADER_PASSES_REQUEST, VOLUME_PROFILES_REQUEST,
   type EnvironmentForm, type EnvironmentParams, type EnvironmentValue, type HostChoices, type HostChoicesParams, type HostPass, type KeywordGroupContext, type KeywordSelection, type MaterialSlot,
   type ProjectIndexParams, type ProjectShaderMaterials, type ProjectShaderMaterialsParams, type ShaderContext, type ShaderPass, type ShaderPassesParams, type VolumeProfilesParams,
 } from "@clerin/shader-language-server/protocol";
@@ -133,7 +133,8 @@ export class PreviewCommands implements Disposable {
         description: assumed ? `${fileName(context.shader!)} › ${context.pass ?? l10n.t("No pass")}` : "",
       }] : []),
     ];
-    const picked = await pick(items, l10n.t("The pass {0} is analyzed in", fileName(context.file)), (at) => at === (auto ? AUTOMATIC : assumed ? ASSUMED : active));
+    const title = isComputeShader(context.file) ? l10n.t("The kernel {0} is read as", fileName(context.file)) : l10n.t("The pass {0} is analyzed in", fileName(context.file));
+    const picked = await pick(items, title, (at) => at === (auto ? AUTOMATIC : assumed ? ASSUMED : active));
     if (picked === undefined) return;
     const host = picked === AUTOMATIC ? null : picked === ASSUMED ? await this.pickAssumedPass(context) : hostPass(choices[picked]);
     if (host === undefined) return;
@@ -193,7 +194,7 @@ export class PreviewCommands implements Disposable {
     await this.preview.change(environmentChange(projectRoot, chosen, picked));
   }
 
-  /** Whose packages a folder outside a Unity project is analyzed with. A setting keeps it, so that others who open the folder get the same. */
+  /** Whose packages a folder outside a Unity project is analyzed with. A setting of the folder keeps it, so that others who open the folder get the same. */
   private async pickUnityVersion(projectRoot = this.model.active?.project.root): Promise<void> {
     const folders = (this.model.projects ?? []).filter(({ standalone }) => standalone);
     const root = projectRoot ?? (folders.length === 1 ? folders[0].root : undefined);
@@ -211,7 +212,7 @@ export class PreviewCommands implements Disposable {
     ], l10n.t("The Unity version whose packages {0} uses", projectName(folder.root)), (value) => value === unityVersion);
     if (picked === undefined || picked === unityVersion) return;
     await workspace.getConfiguration("unityShader", Uri.file(folder.root))
-      .update("standalone.unityVersion", picked === "auto" ? undefined : picked, ConfigurationTarget.WorkspaceFolder);
+      .update("standalone.unityVersion", picked === "auto" ? undefined : picked, folder.unopened ? ConfigurationTarget.Global : ConfigurationTarget.WorkspaceFolder);
   }
 
   private async pickMaterial(): Promise<void> {

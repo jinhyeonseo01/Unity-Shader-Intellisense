@@ -167,5 +167,6 @@ test("a change on disk to a file a shader reads reaches its diagnostics", async 
   } finally {
     await writeText(colorsHeader(), colors);
   }
-  await waitFor(problems(featuresShader()), (list) => list.length === 0, "the shader finds Grayscale again");
+  // Line 11 stays: the ShadowCaster pass includes Features.hlsl without the FEATURE_SCALE that it needs.
+  await waitFor(problems(featuresShader()), (list) => list.join() === "HLSL_HEADER_NEEDS 11", "the shader finds Grayscale again");
 });

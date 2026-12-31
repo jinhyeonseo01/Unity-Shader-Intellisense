@@ -39,6 +39,7 @@ Um cabeçalho `.hlsl` não conhece suas palavras-chave sozinho: quem as declara 
 - **Shader**: o shader que usa este cabeçalho. Começa como aquele em que o índice analisa o cabeçalho. `LitForwardPass.hlsl`, por exemplo, fica com `Lit.shader`.
 - **Passe**: os passes desse shader que incluem este arquivo, por nome e tag LightMode. **Automático** é o passe que o índice usa: primeiro um passe Forward; se não houver, o que tem menos arquivos (`Automático: ForwardLit (UniversalForward)`). Escolha outro passe para analisar o arquivo nele.
 - Um arquivo `.shader` tem seus próprios passes, então o shader é o próprio arquivo. Ele é analisado em cada passe, e o programa próprio de cada passe aparece conforme esse passe o compila. O código que vários passes compartilham, como `HLSLINCLUDE`, pode compilar de forma diferente em cada um, então **Passe** escolhe como ele aparece: o esmaecimento, as cores dos símbolos, o hover e ir para a definição seguem esse passe. **Automático** é o passe Forward (senão, o primeiro passe).
+- Um arquivo `.compute` tem kernels em vez de passes. A Unity o compila para cada um, com as macros que vêm depois do nome em `#pragma kernel`, então **Passe** lista os kernels e escolhe conforme qual deles o arquivo aparece. **Automático** é o primeiro kernel.
 - Um cabeçalho que nenhum passe de shader inclui, e um arquivo do espaço de trabalho, é analisado sozinho.
 
 ## Ambiente de renderização

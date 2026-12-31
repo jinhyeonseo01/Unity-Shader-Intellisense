@@ -39,6 +39,7 @@ Unity 셰이더는 같은 소스가 키워드 조합마다 다르게 컴파일�
 - **셰이더**: 이 헤더를 쓰는 셰이더. 처음에는 색인이 이 헤더를 분석하는 셰이더입니다. 예를 들어 `LitForwardPass.hlsl`은 `Lit.shader`.
 - **Pass**: 그 셰이더에서 이 파일을 include하는 Pass들이 이름과 LightMode 태그로 나옵니다. **자동**은 색인이 쓰는 Pass로, Forward Pass가 먼저이고 없으면 파일 수가 가장 적은 Pass입니다(`자동: ForwardLit (UniversalForward)`). 다른 Pass를 고르면 그 Pass에서 분석합니다.
 - `.shader` 파일은 자기 Pass가 있으므로 셰이더는 그 파일 자신입니다. 모든 Pass에서 분석하며, 각 Pass의 프로그램은 그 Pass가 컴파일하는 대로 보입니다. `HLSLINCLUDE`처럼 여러 Pass가 함께 쓰는 코드는 Pass마다 다르게 컴파일될 수 있어, **Pass**에서 어느 Pass 기준으로 볼지 고릅니다. 흐림, 기호 색, 마우스 오버, 정의로 이동이 모두 그 Pass를 따릅니다. **자동**은 Forward Pass(없으면 첫 Pass)입니다.
+- `.compute` 파일에는 Pass 대신 커널이 있습니다. Unity는 `#pragma kernel`에서 커널 이름 뒤에 적은 매크로로 커널마다 따로 컴파일합니다. 그래서 **Pass**에 커널이 나오고, 어느 커널 기준으로 볼지 고릅니다. **자동**은 첫 커널입니다.
 - 어떤 셰이더 Pass도 include하지 않는 헤더와 워크스페이스 파일은 혼자 분석됩니다.
 
 ## 렌더링 환경

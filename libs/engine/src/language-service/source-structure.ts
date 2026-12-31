@@ -1,4 +1,6 @@
 import type { BoundSymbol } from "../bind/binder";
+import { entriesOf } from "../check/entries";
+import { functionsOf } from "../hlsl/walk";
 import type { FunctionDecl } from "../hlsl/ast";
 import { fileTokens, lex } from "../lexer/lexer";
 import type { Token } from "../lexer/tokens";
@@ -6,9 +8,6 @@ import type { Location } from "../preprocess/preprocessor";
 import { defineNameOffsets, type UnitServices } from "../services/services";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
-
-/** The pragmas that name a function Unity compiles for a stage. */
-export const ENTRY_PRAGMAS = new Set(["vertex", "fragment", "hull", "domain", "geometry", "kernel"]);
 
 /** The tokens the file writes as HLSL, in every branch. */
 export function sourceTokens(file: SourceFile): readonly Token[] {
@@ -35,13 +34,41 @@ export function codeNameAt(tokens: readonly Token[], offset: number): number {
 }
 
 export function functionDeclarations(services: UnitServices): FunctionDecl[] {
-  return services.unit.ast.decls.flatMap((decl) =>
-    decl.kind === "FunctionDecl" ? [decl] : decl.kind === "StructDecl" ? decl.methods : []);
+  return functionsOf(services.unit.ast.decls);
 }
 
 export function directLocation(services: UnitServices, index: number): Location | null {
   const token = services.unit.result.tokens[index];
   return token && !token.expansion ? { fileId: token.fileId, start: token.start, end: token.end } : null;
+}
+
+/** The functions that code from the entry points on calls, and the ids of the variables it reads. */
+export function reached(services: UnitServices): { functions: ReadonlySet<BoundSymbol>; reads: ReadonlySet<string> } {
+  const { bound } = services.unit;
+  const bodies = new Map(functionDeclarations(services).filter(({ body }) => body).map((fn) => [fn.nameToken, fn]));
+  const occurrences = [...bound.occurrences].sort((a, b) => a.token - b.token);
+  const firstFrom = (token: number) => {
+    let low = 0;
+    for (let high = occurrences.length; low < high;) {
+      const middle = (low + high) >> 1;
+      if (occurrences[middle].token < token) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  };
+  const functions = new Set(entriesOf(services.unit).map(({ symbol }) => symbol));
+  const reads = new Set<string>();
+  // A Set visits what is added while it is iterated.
+  for (const { declToken } of functions) {
+    const body = bodies.get(declToken);
+    if (!body) continue;
+    for (let i = firstFrom(body.first); i < occurrences.length && occurrences[i].token <= body.last; i++) {
+      const symbol = bound.symbols.get(occurrences[i].symbolId);
+      if (symbol?.kind === "function") functions.add(symbol);
+      else if (symbol?.kind === "variable" && occurrences[i].role !== "decl") reads.add(symbol.id);
+    }
+  }
+  return { functions, reads };
 }
 
 /** Whether any `#define` of these macros, in a branch taken or not, names `name` in its body. */

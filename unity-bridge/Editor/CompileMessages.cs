@@ -41,7 +41,7 @@ namespace Clerin.ShaderIntelliSense
             public string[] platforms;
         }
 
-        /// <summary>The bytes the lines of the messages are of.</summary>
+        /// <summary>The bytes that were compiled: of the files the messages are about, and of their shaders.</summary>
         [Serializable]
         class Source
         {
@@ -93,7 +93,8 @@ namespace Clerin.ShaderIntelliSense
             foreach (var shader in Resources.FindObjectsOfTypeAll<ComputeShader>()) Collect(shader);
             foreach (var shader in Resources.FindObjectsOfTypeAll<RayTracingShader>()) Collect(shader);
             var messages = ByShader.OrderBy(entry => entry.Key, StringComparer.Ordinal).SelectMany(entry => entry.Value).Take(Limit).ToArray();
-            var files = messages.Select(message => message.file).Where(CompiledFiles.IsAsset).Distinct();
+            // An error in a header can be the fault of the shader, and is gone when that is another.
+            var files = messages.SelectMany(message => new[] { message.file, message.shader }).Where(CompiledFiles.IsAsset).Distinct();
             return new Messages { messages = messages, sources = files.Select(file => new Source { file = file, sha256 = CompiledFiles.Hash(file) }).ToArray() };
         }
 

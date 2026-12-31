@@ -41,6 +41,7 @@ import { EditorKeywords } from "./editor-keywords";
 import { FileViews } from "./file-views";
 import { fileIcons } from "./file-icons";
 import { FilesView } from "./files-view";
+import { FileFinder } from "./find-file";
 import { SHOW_SYMBOL, SymbolFinder } from "./find-symbol";
 import { GRAPH_SCRIPT, graphTabs } from "./graph-tabs";
 import { dimInactiveCode, dimsInactiveCode, InactiveCode } from "./inactive-code";
@@ -141,6 +142,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
   const graphShaders = new GraphShaders(languageClient, context.workspaceState);
   const unityWelcome = new UnityWelcome(model, dashboard, context.workspaceState);
   const symbolFinder = new SymbolFinder(languageClient, model);
+  const fileFinder = new FileFinder(filesView);
   const newShader = new NewShader(languageClient, model);
   const variantReports = new VariantReports(languageClient, model, SHADER_DOCUMENTS, tabIcon);
   context.subscriptions.push(
@@ -163,6 +165,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     graphShaders,
     unityWelcome,
     symbolFinder,
+    fileFinder,
     variantReports,
     new PreviewCommands(languageClient, model, preview),
     new PreprocessedDocuments(languageClient, SHADER_DOCUMENTS),
@@ -248,6 +251,7 @@ export async function activate(context: ExtensionContext): Promise<void> {
     commands.registerCommand("unityShader.graphTabs", (index?: number, message?: PageMessage) => graphs.shown(index, message)),
     commands.registerCommand("unityShader.symbolTabs", (index?: number, message?: PageMessage) => symbols.shown(index, message)),
     commands.registerCommand("unityShader.symbolFinder", (query?: string) => symbolFinder.shown(query)),
+    commands.registerCommand("unityShader.fileFinder", (query?: string) => fileFinder.shown(query)),
   );
   await languageClient.start();
 }

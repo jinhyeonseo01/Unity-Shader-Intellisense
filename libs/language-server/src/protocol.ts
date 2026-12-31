@@ -179,6 +179,8 @@ export type ShaderContext = {
     urpVersion: string | null;
     /** Whether it is a folder outside a Unity project (`StandaloneFolder`). */
     standalone: boolean;
+    /** Whether no folder of the workspace leads to it (`UnityProject.unopened`). */
+    unopened: boolean;
     /** The versions whose rules from settings to keywords were not measured. */
     unmeasured: UnmeasuredVersion[];
   };
@@ -449,7 +451,7 @@ export type ProjectPreview = {
   root: string;
   environment?: EnvironmentChange;
   shaders: Record<string, ShaderPreview>;
-  /** The host pass chosen for a header; for a .shader, the pass its shared code shows as. */
+  /** The host pass chosen for a header; for a .shader, the pass its shared code shows as; for a compute shader, the kernel it is read as. */
   hosts: Record<string, HostPass>;
   /** The values given to names that a file's conditions test. They count only while that file is shown. */
   defines: Record<string, Record<string, string>>;
@@ -486,6 +488,7 @@ export type PreviewChange =
   /** Every keyword, environment and condition value of the workspace; materials stay. */
   | { kind: "resetAll" };
 
+export { hasPassChoice, isComputeShader } from "@clerin/shader-engine/unit/file-kind";
 /** Whether shaders include the file, which is not compiled alone. */
 export const isShaderHeader = (fileId: string): boolean => /\.(?:hlsl|hlsli|hlslinc|cginc)$/i.test(fileId);
 
@@ -566,7 +569,7 @@ export const HOST_CHOICES_REQUEST = "unityShader/hostChoices";
 export type HostChoicesParams = { uri: string };
 export type HostChoices = {
   revision: number;
-  /** In a .shader: its own passes. `label`: the pass as the pass list shows it; `line`: the first include that leads to the header, in the shader (0-based). */
+  /** In a .shader: its own passes; in a compute shader: its kernels. `label`: the pass as the pass list shows it; `line`: the first include that leads to the header, in the shader (0-based). */
   choices: (HostPass & { label: string; line: number | null })[];
   /** The pass in use, as an index of `choices`; null when the header is analyzed alone. */
   active: number | null;
@@ -580,16 +583,7 @@ export type HostChoices = {
 export const SHADER_PASSES_REQUEST = "unityShader/shaderPasses";
 export type ShaderPassesParams = { projectRoot: string; shader: string };
 
-/**
- * Request: the Unity project on disk that holds a file of no project or folder
- * of the workspace. Null when the file is in none, or the project is open.
- */
-export const CLOSED_PROJECT_REQUEST = "unityShader/closedProject";
-
-export type ClosedProjectParams = { uri: string };
-export type ClosedProject = Pick<UnityProject, "root" | "editorVersion">;
-
-/** Request: the Unity projects in the workspace folders, each once. */
+/** Request: the Unity projects in the workspace folders, each once, then those read for open files outside of them (`UnityProject.unopened`). */
 export const PROJECTS_REQUEST = "unityShader/projects";
 
 /**
@@ -952,6 +946,8 @@ export type UnityProject = {
   formatGenerated?: boolean;
   /** Set for a workspace folder that is in no Unity project; `root` is then the folder itself. */
   standalone?: StandaloneFolder;
+  /** Set for one that no folder of the workspace leads to. It is read for the open files in it, has no index, and goes with the last of them. */
+  unopened?: true;
 };
 
 export type StandaloneFolder = {
@@ -961,6 +957,8 @@ export type StandaloneFolder = {
   installed: string[];
   /** What the ids of its files start with: `Assets`, or `Packages/<name>` for a folder that is a Unity package. */
   fileRoot: string;
+  /** Whether its .hlsl files that are not Unity's are left to other extensions (`unityShader.onlyUnityFiles`). */
+  onlyUnityFiles?: true;
 };
 
 export type UnityPackage = {

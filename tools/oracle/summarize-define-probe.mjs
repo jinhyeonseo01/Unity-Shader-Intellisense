@@ -7,6 +7,7 @@
 //   node tools/oracle/summarize-define-probe.mjs
 //
 // Input : tools/oracle/unity-project/OracleOutput/{define-probe.json, injected-scan.json}
+//         libs/engine/tests/programs.unity.json (programs-oracle.mjs), for compute and ray tracing shaders
 
 import fs from "node:fs";
 import path from "node:path";
@@ -15,6 +16,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const outDir = path.join(repoRoot, "tools", "oracle", "unity-project", "OracleOutput");
 const fixturePath = path.join(repoRoot, "tools", "checks", "oracle", "unity-defines.json");
+const programsPath = path.join(repoRoot, "libs", "engine", "tests", "programs.unity.json");
 const generatedPath = path.join(repoRoot, "libs", "engine", "src", "unit", "unity-defines.generated.ts");
 
 // Defines a project or player setting switches (one change at a time in the probe).
@@ -201,6 +203,40 @@ function diff(a, b) {
   const out = {};
   for (const n of new Set([...Object.keys(a), ...Object.keys(b)])) if (a[n] !== b[n]) out[n] = n in b ? b[n] : null;
   return sorted(out);
+}
+
+// What a compute or a ray tracing shader has other than a pass of target 4.5
+// (null: what it lacks), on every platform it was measured on and on some.
+const WHOLE_FILE_TARGET = "45";
+const PROGRAM_PLATFORMS = { d3d11: "d3d11", d3d12: "d3d12", vulkan: "vulkan-windows" };
+function wholeFilePrograms(platforms, { macros }) {
+  return Object.fromEntries(["compute", "raytracing"].map((stage) => {
+    const diffs = Object.entries(PROGRAM_PLATFORMS).flatMap(([api, id]) => {
+      const found = macros[`${stage} ${api} default`];
+      if (!found) return [];
+      const defines = { ...found };
+      delete defines.UNITY_VERSION;
+      const { base, targets, settings } = platforms[id];
+      const pass = { ...base, ...targets[WHOLE_FILE_TARGET] };
+      const lacking = {};
+      for (const [group, { names }] of Object.entries(SETTING_GROUPS)) {
+        // The project's own settings are not a difference; a setting that gives nothing here is.
+        const possible = Object.values(settings[group]).map((option) => Object.keys(option ?? {}));
+        const seen = names.filter((name) => name in defines);
+        if (!possible.some((option) => option.join() === seen.join())) for (const name of names) lacking[name] = null;
+        else for (const name of seen) delete defines[name];
+      }
+      // Only the names: a value of more than one word cannot be read back.
+      const same = (name) => name in defines && name in pass;
+      const changed = diff(Object.fromEntries(Object.entries(pass).filter(([name]) => !same(name))), Object.fromEntries(Object.entries(defines).filter(([name]) => !same(name))));
+      return [[id, { ...changed, ...lacking }]];
+    });
+    const shared = Object.fromEntries(Object.entries(diffs[0][1]).filter(([name, value]) => diffs.every(([, changed]) => changed[name] === value)));
+    return [stage, {
+      defines: sorted(shared),
+      platforms: Object.fromEntries(diffs.map(([id, changed]) => [id, sorted(Object.fromEntries(Object.entries(changed).filter(([name]) => !(name in shared))))]).filter(([, rest]) => Object.keys(rest).length)),
+    }];
+  }));
 }
 
 function main() {
@@ -447,6 +483,7 @@ function main() {
     }
   }
 
+  const programs = wholeFilePrograms(platforms, JSON.parse(fs.readFileSync(programsPath, "utf8")));
   const fixture = {
     schema: 1,
     unityVersion: probe.unityVersion,
@@ -469,6 +506,7 @@ function main() {
     settingDefaults: Object.fromEntries(Object.entries(SETTING_GROUPS).map(([g, s]) => [g, s.default])),
     unmeasuredPlatforms: unmeasured.sort(),
     platforms: sorted(platforms),
+    wholeFilePrograms: programs,
     samples,
     compileNames: [...compileNames].sort(),
     compiledSamples,
@@ -494,6 +532,7 @@ function main() {
       instancingOptions,
       settingDefaults: fixture.settingDefaults,
       platforms: Object.fromEntries(Object.entries(platforms).sort(([a], [b]) => a.localeCompare(b)).map(([id, p]) => [id, { source: p.source, base: p.base, builtinConstants: p.builtinConstants, targets: p.targets, settings: p.settings, pragmas: p.pragmas }])),
+      wholeFilePrograms: programs,
     }, null, 2)} as const;`,
     "",
   ].join("\n");

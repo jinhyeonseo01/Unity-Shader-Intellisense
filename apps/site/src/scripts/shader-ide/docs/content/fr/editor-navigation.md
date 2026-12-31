@@ -21,7 +21,7 @@ Un nom dans le corps d'un `#define` est résolu là où la macro est développé
 
 ## Aide sur les paramètres
 
-Pendant que vous tapez un appel dans un espace de travail, une boîte au-dessus du curseur affiche les paramètres, celui que vous tapez mis en évidence, avec le commentaire au-dessus de la déclaration. Elle couvre vos fonctions, les macros avec paramètres (`SAMPLE_TEXTURE2D` : toutes les définitions des fichiers inclus, en commençant par celle en vigueur) ainsi que les fonctions intrinsèques HLSL et les méthodes de texture (`lerp`, `tex.Sample`). S'il y a plusieurs surcharges, `↑` / `↓` les parcourent ; la boîte commence par celle qui convient aux arguments déjà tapés. Elle s'ouvre sur `(` et `,`, et `Ctrl(Cmd)+Shift+Space` la rouvre. (`Alt+↑` / `Alt+↓` déplacent la ligne, comme ailleurs dans l'éditeur.)
+Pendant que vous tapez un appel dans un espace de travail, une boîte au-dessus du curseur affiche les paramètres, celui que vous tapez mis en évidence, avec la même description qu'au survol et le commentaire au-dessus de la déclaration. Elle couvre vos fonctions, les macros avec paramètres (`SAMPLE_TEXTURE2D` : toutes les définitions des fichiers inclus, en commençant par celle en vigueur) ainsi que les fonctions intrinsèques HLSL et les méthodes de texture (`lerp`, `tex.Sample`). S'il y a plusieurs surcharges, `↑` / `↓` les parcourent ; la boîte commence par celle qui convient aux arguments déjà tapés. Elle s'ouvre sur `(` et `,`, et `Ctrl(Cmd)+Shift+Space` la rouvre. (`Alt+↑` / `Alt+↓` déplacent la ligne, comme ailleurs dans l'éditeur.)
 
 ## Aller à la définition
 

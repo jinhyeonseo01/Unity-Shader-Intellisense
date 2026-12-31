@@ -79,6 +79,7 @@ test("the settings page and VS Code's settings show each other's changes, where 
   const row = ({ html }: Shown, label: string) => html.split(/<div class="row[^>]*>/).find((part) => part.includes(`<strong>${label}</strong>`)) ?? "";
   const endif = "Condition after #endif";
   await waitForDashboard((now) => row(now, endif).includes("default") && row(now, endif).includes(" checked"), "the default is shown");
+  assert.ok((await dashboard()).html.includes('data-key="setting:onlyUnityFiles"'));
   try {
     await set("setting:inlayHints.endif", false);
     await waitForDashboard((now) => row(now, endif).includes("set for the user") && !row(now, endif).includes(" checked"), "the change is shown");

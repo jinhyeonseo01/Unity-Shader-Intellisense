@@ -2,12 +2,13 @@ import { CodeActionKind, type CodeAction, type Diagnostic } from "vscode-languag
 import { message } from "@clerin/shader-engine/text/message";
 import { messageText } from "../messages";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
+import { SOLVED_BY_INCLUDE, SOURCE } from "./diagnostic-codes";
 import { enginePosition } from "./positions";
 
 export async function includeActions(analyses: ProjectAnalyses, context: DocumentContext, uri: string, version: number,
   diagnostics: readonly Diagnostic[], signal: AbortSignal, current: () => boolean,
 ): Promise<CodeAction[]> {
-  const missing = diagnostics.filter((diagnostic) => diagnostic.code === "HLSL_NOT_INCLUDED" && diagnostic.source === "unity-shader").slice(0, 6);
+  const missing = diagnostics.filter(({ code, source }) => SOLVED_BY_INCLUDE.has(code) && source === SOURCE).slice(0, 6);
   if (!missing.length) return [];
   const suggestions = await analyses.suggestIncludes(context, {
     positions: missing.map((item) => enginePosition(item.range.start)), completion: false,

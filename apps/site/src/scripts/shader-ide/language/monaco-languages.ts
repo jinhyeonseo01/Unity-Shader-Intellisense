@@ -29,6 +29,7 @@ const VSC_DARK_PLUS = {
   number: "B5CEA8",
   comment: "6A9955",
   constant: "569CD6",
+  systemSemantic: "4FC1FF",
 };
 
 const DEFAULT_THEME_OPTIONS: Required<ShaderThemeOptions> = {
@@ -207,7 +208,7 @@ export function createShaderTokenProvider(
         [new RegExp(String.raw`\b(?:${HLSL_SAMPLER_TYPES.join("|")})\b`), "type"],
         [
           /(:\s*)([A-Za-z_][A-Za-z0-9_]*)/,
-          ["delimiter", { cases: { "@semantics": "identifier.semantic", "@default": "identifier" } }],
+          ["delimiter", { cases: { "~[sS][vV]_\\w+": "identifier.semantic.system", "@semantics": "identifier.semantic", "@default": "identifier" } }],
         ],
         [/[:;,.]/, "delimiter"],
         [new RegExp(String.raw`\b${UNITY_MACRO_NAME}\b`), "identifier.macro"],
@@ -315,6 +316,7 @@ export function registerShaderLanguages(
       { token: "identifier.function", foreground: VSC_DARK_PLUS.function },
       { token: "identifier.attribute", foreground: VSC_DARK_PLUS.variable },
       { token: "identifier.semantic", foreground: VSC_DARK_PLUS.variable },
+      { token: "identifier.semantic.system", foreground: VSC_DARK_PLUS.systemSemantic },
       { token: "identifier.macro", foreground: VSC_DARK_PLUS.keyword },
       { token: "string", foreground: VSC_DARK_PLUS.string },
       { token: "string.include", foreground: VSC_DARK_PLUS.string },

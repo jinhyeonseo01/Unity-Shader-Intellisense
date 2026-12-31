@@ -60,10 +60,16 @@ export type IncludeRecord = {
 };
 
 // `honored`: the pragma is in a translation-unit segment or reached only through
-// #include_with_pragmas (Unity ignores pragmas in plainly #included files).
+// #include_with_pragmas (Unity ignores pragmas in plainly #included files), and
+// Unity takes it in this kind of program (PreprocessInput.honorsPragma).
 // `otherPlatform`: the pragma sits in a branch skipped here but taken with
 // another platform's defines (PreprocessInput.otherPlatforms).
 export type PragmaRecord = { fileId: string; line: number; text: string; honored: boolean; otherPlatform?: boolean };
+
+/** A pragma as records have it: what follows `#pragma`, without comments. */
+export function pragmaText(args: readonly Token[]): string {
+  return args.map((t) => (t.leadingSpace ? ` ${t.text}` : t.text)).join("").trim();
+}
 
 // An argument of a function-like macro call written in source that does not
 // reach the output: the macro's body does not use it, or a macro the body
@@ -87,6 +93,9 @@ export type PreprocessInput = {
   // set swapped in for this platform's platform macros. Only pragmas are
   // taken from such branches (marked `otherPlatform`).
   otherPlatforms?: { isPlatformMacro: (name: string) => boolean; defineSets: readonly Readonly<Record<string, string>>[] };
+  // Of the pragmas in the places where Unity reads them, those it takes in
+  // this kind of program (`PragmaRecord.honored`). Default: all.
+  honorsPragma?: (text: string) => boolean;
   incremental?: { cache: PreprocessPrefixCache; probeInclude: PreprocessInput["resolveInclude"] };
 };
 
@@ -419,8 +428,9 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
     }
   }
 
-  function* collectArgs(source: TokenSource, macro: MacroDefinition): Generator<void, { args: PPToken[][]; rparen: PPToken } | null> {
+  function* collectArgs(source: TokenSource, macro: MacroDefinition): Generator<void, { args: PPToken[][]; commas: PPToken[]; rparen: PPToken } | null> {
     const args: PPToken[][] = [[]];
+    const commas: PPToken[] = [];
     let depth = 0;
     for (;;) {
       const next = source.next();
@@ -430,19 +440,35 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
       else if (t.text === ")" && t.kind === "punct") {
         if (depth === 0) {
           const paramCount = macro.params?.length ?? 0;
-          if (paramCount === 0 && args.length === 1 && args[0].length === 0) return { args: [], rparen: t };
-          return { args, rparen: t };
+          if (paramCount === 0 && args.length === 1 && args[0].length === 0) return { args: [], commas, rparen: t };
+          return { args, commas, rparen: t };
         }
         depth -= 1;
       } else if (t.text === "," && t.kind === "punct" && depth === 0) {
         const paramCount = macro.params?.length ?? 0;
         if (!(macro.variadic && args.length > paramCount)) {
           args.push([]);
+          commas.push(t);
           continue;
         }
       }
       args[args.length - 1].push(t);
     }
+  };
+
+  /** The arguments in expanded tokens. */
+  const argumentsIn = (tokens: PPToken[]): PPToken[][] => {
+    const args: PPToken[][] = [[]];
+    let depth = 0;
+    for (const t of tokens) {
+      if (t.kind === "punct" && t.text === "," && depth === 0) {
+        args.push([]);
+        continue;
+      }
+      if (t.kind === "punct") depth += Number(t.text === "(") - Number(t.text === ")");
+      args[args.length - 1].push(t);
+    }
+    return args;
   };
 
   // Dropped arguments. Every argument of a
@@ -650,6 +676,14 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         return t;
       }
       recordMacroUse(t, macro, ifExpression);
+      const [given, expected] = [collected.args.length, macro.params.length];
+      if (t.expansion) {
+        // Unity expands the arguments of a name that a macro gave before it counts them:
+        // `ALIAS(uv SLICE)` has two where SLICE is `, slice`.
+        if (given < expected) collected.args = argumentsIn(expandAll(collected.args.flatMap((arg, i) => (i ? [collected.commas[i - 1], ...arg] : arg)), ifExpression));
+      } else if (macro.variadic ? given < expected : given !== expected) {
+        diag(t.fileId, t.start, t.end, message("pp.macroArguments", { name: t.text, expected, given }), "error");
+      }
       if (!ifExpression) addDropCandidates(t, macro, collected.args);
       const hs = unionSets(intersectSets(t.hideSet, collected.rparen.hideSet), new Set([t.text]));
       pushExpansion(source, t, substitute(macro, collected.args, hs, expansion, t.leadingSpace, originOf(t)));
@@ -828,7 +862,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
     if (!active) {
       const frame = ctx.frames[ctx.frames.length - 1];
       if (name === "pragma" && frame?.alt?.some(Boolean)) {
-        result.pragmas.push({ fileId: ctx.file.fileId, line, text: pragmaText(args), honored: ctx.pragmasHonored, otherPlatform: true });
+        result.pragmas.push({ ...pragmaRecord(ctx, line, args), otherPlatform: true });
       }
       return;
     }
@@ -851,7 +885,7 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
         includeFile(ctx, hash, args, line, name === "include_with_pragmas");
         return;
       case "pragma": {
-        result.pragmas.push({ fileId: ctx.file.fileId, line, text: pragmaText(args), honored: ctx.pragmasHonored });
+        result.pragmas.push(pragmaRecord(ctx, line, args));
         if (args[0]?.text === "once") pragmaOnceFiles.add(ctx.file.fileId);
         return;
       }
@@ -867,8 +901,9 @@ export function* preprocessSteps(input: PreprocessInput, interruptible = true): 
     }
   }
 
-  function pragmaText(args: Token[]): string {
-    return args.map((t) => (t.leadingSpace ? ` ${t.text}` : t.text)).join("").trim();
+  function pragmaRecord(ctx: Context, line: number, args: Token[]): PragmaRecord {
+    const text = pragmaText(args);
+    return { fileId: ctx.file.fileId, line, text, honored: ctx.pragmasHonored && (input.honorsPragma?.(text) ?? true) };
   }
 
   // Per other platform, whether a branch is active there (null without otherPlatforms).

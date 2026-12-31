@@ -348,6 +348,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.analyzer.summary.noFile": "開啟檔案即可查看它以什麼分析。",
   "layout.highlightSettings.analyzer.summary.shaderlab": ".shader 檔案在它自己的 Pass 中分析。",
   "layout.highlightSettings.analyzer.summary.ownPasses": "各 Pass 共用的程式碼（HLSLINCLUDE）依 {program} 的編譯結果顯示。",
+  "layout.highlightSettings.analyzer.summary.kernel": "此運算著色器依 Unity 為核心 {program} 編譯的方式讀取。",
   "layout.highlightSettings.analyzer.summary.unsupported": "只有 .hlsl、.hlsli、.cginc 檔案在著色器的 Pass 中分析。",
   "layout.highlightSettings.analyzer.summary.unavailable": "此檔案無法在著色器的 Pass 中分析。",
   "layout.highlightSettings.analyzer.summary.standalone": "此檔案不在著色器 Pass 中分析，因此沒有宿主。",

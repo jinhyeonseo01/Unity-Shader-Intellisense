@@ -237,6 +237,7 @@ export class Dashboard implements Disposable {
       setting("inlayHints.macroTypes", l10n.t("Actual type of a macro type"), l10n.t("half3 or float3 after real3")),
       setting("diagnostics.variants", l10n.t("Check other keyword combinations"), l10n.t("for errors that the shown keywords hide"),
         [["onSave", l10n.t("On save")], ["background", l10n.t("On save and while idle")], ["off", l10n.t("Off")]]),
+      setting("onlyUnityFiles", l10n.t("Leave HLSL files that are not Unity's alone"), l10n.t("for use beside another HLSL extension")),
       { ...cache, choices: sizes.map((size) => [size, bytesText(size * 1024 ** 2)]) },
       { ...setting("editorPath", l10n.t("Unity editor"), l10n.t("found by the version of the project")), folder: true },
     ];
