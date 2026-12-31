@@ -758,7 +758,10 @@ connection.onDocumentFormatting(async ({ textDocument, options }) => documentFor
 connection.onDocumentRangeFormatting(async ({ textDocument, options, range }) => documentFormatting(await unitysDocument(textDocument.uri), options, range));
 connection.onCompletionResolve((item, token) => {
   const uri = completionUri(item);
-  return uri === null ? item : whereAnalyzed(uri, token, (context, current) => resolveCompletion(context, item, current), item);
+  return uri === null ? item : answerSearch(token, async (built, signal, current) => {
+    const context = await built.documentContext(uri, current);
+    return context && current() ? resolveCompletion(built, context, item, current, signal) : item;
+  });
 });
 connection.languages.inlayHint.on(aboutDocument(async (context, { textDocument: { uri }, range }, current) => inlayHints(context, range,
   capabilities.workspace?.configuration ? await connection.workspace.getConfiguration({ scopeUri: uri, section: "unityShader.inlayHints" }) : undefined, current), []));

@@ -13,13 +13,14 @@
 //
 // The first run builds the index and keeps it in the system's temporary folder
 // for the next ones (--fresh builds it again). Exits with 1 when a p95 is over
-// its limit in milliseconds. A name that needs an include has a longer one: a
-// header is tried for it, and a shorter time would leave names out of the list.
+// its limit in milliseconds. A list with names that need an include has a longer
+// one: headers of packages are tried for it. "picked" is the include of the
+// name that is accepted, which the editor adds when it is there.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { projectCompletion } from "../../libs/language-server/src/features/completion.ts";
+import { projectCompletion, resolveCompletion } from "../../libs/language-server/src/features/completion.ts";
 import { IndexWorker } from "../../libs/language-server/src/indexing/index-worker-client.ts";
 import { ProjectAnalyses } from "../../libs/language-server/src/project/project-analyses.ts";
 import { readUnityProject } from "../../libs/language-server/src/project/unity-project.ts";
@@ -73,14 +74,21 @@ const analyses = new ProjectAnalyses([project], process.platform, undefined, {
 });
 const signal = new AbortController().signal;
 const always = () => true;
+// As VS Code: the list has names whose include is tried once one is picked.
+const supports = { resolveSupport: { properties: ["additionalTextEdits"] } };
 
 async function ask(kind, condition) {
   const { name, ...position } = ASKED[kind];
   const started = performance.now();
   const context = await analyses.documentContext(shader);
-  const { items } = await projectCompletion(analyses, context, position, text.split("\n")[position.line].slice(0, position.character), always, signal);
-  if (!items.some(({ label }) => label === name)) missing += 1;
+  const { items } = await projectCompletion(analyses, context, position, text.split("\n")[position.line].slice(0, position.character), always, signal, undefined, supports);
   add(`${condition} ${kind}`, performance.now() - started);
+  const item = items.find(({ label }) => label === name);
+  if (!item) missing += 1;
+  if (!item?.data?.include) return;
+  const picked = performance.now();
+  if (!(await resolveCompletion(analyses, context, item, always, signal)).additionalTextEdits) missing += 1;
+  add(`${condition} picked`, performance.now() - picked);
 }
 
 /** How long a search that has nothing to look for waits for the worker. */

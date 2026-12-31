@@ -152,18 +152,20 @@ test("verified include completions and quick fixes use the correct program and c
     await writeText(uri, shader("ExactAutoIncludeD"));
     const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri));
     const document = editor.document;
+    const position = at(document, "ExactAutoIncludeD", 0, "ExactAutoIncludeD".length);
     const getCompletion = async () => {
-      const position = at(document, "ExactAutoIncludeD", 0, "ExactAutoIncludeD".length);
       const { items } = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", uri, position);
       return items.find((item) => nameOf(item) === "ExactAutoIncludeDemo") ?? null;
     };
-    const completion = await waitFor(getCompletion, (item) => !!item?.additionalTextEdits?.length, "the project offers an include edit");
-    assert.equal(completion?.additionalTextEdits?.[0].newText.trim(), include);
-    assert.ok(completion?.range instanceof vscode.Range);
-    assert.ok(await editor.edit((edit) => {
-      edit.replace(completion.range as vscode.Range, "ExactAutoIncludeDemo");
-      for (const extra of completion.additionalTextEdits ?? []) edit.replace(extra.range, extra.newText);
-    }));
+    const completion = await waitFor(getCompletion, (item) => item !== null, "the project offers the name");
+    assert.equal(completion?.additionalTextEdits, undefined, "the include is tried for the name that is picked");
+    // The editor asks for the include of the one it accepts, and adds it once it is there.
+    editor.selection = new vscode.Selection(position, position);
+    await vscode.commands.executeCommand("editor.action.triggerSuggest");
+    await waitFor(async () => {
+      await vscode.commands.executeCommand("acceptSelectedSuggestion");
+      return document.getText();
+    }, (text) => text.includes(include) && text.includes("ExactAutoIncludeDemo()"), "accepting the name adds its include");
     assert.deepEqual(await definitions(document, at(document, "ExactAutoIncludeDemo()")), [`${header.fsPath}:1`]);
     assert.equal(document.getText().split(include).length, 2);
     assert.ok(document.getText().indexOf(include) < document.getText().indexOf("float frag"));

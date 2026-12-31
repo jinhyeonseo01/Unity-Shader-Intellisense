@@ -365,7 +365,7 @@ export class ProjectAnalyses<T = unknown> {
   }
 
   async suggestIncludes({ project, files, fileId, service, profile }: DocumentContext,
-    query: Pick<AutoIncludeQuery, "positions" | "completion">, current: () => boolean, signal?: AbortSignal,
+    query: Pick<AutoIncludeQuery, "positions" | "completion" | "untried" | "picked">, current: () => boolean, signal?: AbortSignal,
   ): Promise<IncludeSuggestion[]> {
     const runner = this.indexing?.runner;
     const index = this.projectAtRoot(project.root)?.index;

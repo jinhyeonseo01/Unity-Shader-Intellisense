@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- Completion has the names of your own headers, and of a package's public ones, from the first letters on, before they are included. The include is found for the name that you pick. Before, a name was in the list only once its header had been tried, and those of URP went first: `InitializeSurface` of your own header was missing at `Initialize`.
+- Your own names go before those of packages among the names that need an include, and only names that can stand at the cursor are listed.
+- The README has the address of the plugin for AI tools that Claude Code can install from.
+
 ## 1.3.0
 
 - A missing include is found for `Light l = GetMainLight();` too, where the name's type is not known either, and for a type by itself.

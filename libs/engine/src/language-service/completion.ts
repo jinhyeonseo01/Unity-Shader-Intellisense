@@ -84,10 +84,24 @@ export function describeCompletion(services: UnitServices, fileId: string, line:
   return info && { info };
 }
 
-function candidatesAt(services: UnitServices, fileId: string, line: number, col: number): Candidates {
-  const out: Candidates = new Map();
+/** The kinds of declared names that the list has in a context. Where a type is written it also has the macros that stand for one. */
+const NAME_KINDS: Record<Context, readonly string[]> = {
+  member: [], name: [],
+  type: ["struct", "typedef"], parameter: ["struct", "typedef"],
+  declaration: ["struct", "typedef", "macro"],
+  statement: ["function", "variable", "struct", "typedef", "macro"], expression: ["function", "variable", "struct", "typedef", "macro"],
+};
+
+/** The kinds of names that completion offers at a position, for names that the code does not know yet. */
+export function nameKindsAt(services: UnitServices, fileId: string, line: number, col: number): readonly string[] {
+  const place = placeAt(services, fileId, line, col);
+  return place ? NAME_KINDS[place.context] : [];
+}
+
+/** The word before a position, and what can be written there. */
+function placeAt(services: UnitServices, fileId: string, line: number, col: number) {
   const file = services.unit.result.files.get(fileId);
-  if (!file) return out;
+  if (!file) return null;
   const word = /[A-Za-z_][A-Za-z0-9_]*$/.exec(file.lineText(line).slice(0, Math.max(0, col - 1)))?.[0] ?? "";
   const wordStart = file.offsetOf({ line, col }) - word.length;
   const tokens = services.unit.result.tokens;
@@ -103,14 +117,22 @@ function candidatesAt(services: UnitServices, fileId: string, line: number, col:
   const between = withoutComments(file.text.slice(inFile ? location.end : 0, wordStart));
   const adjacent = inFile && !between.trim();
   const lastChar = between.trimEnd().at(-1) ?? "";
+  const context: Context = !adjacent
+    ? (lastChar === "." ? "member" : "expression")
+    : contextOf(services, before, types);
+  return { word, before, visible, types, adjacent, context };
+}
+
+function candidatesAt(services: UnitServices, fileId: string, line: number, col: number): Candidates {
+  const out: Candidates = new Map();
+  const place = placeAt(services, fileId, line, col);
+  if (!place) return out;
+  const { word, before, visible, types, adjacent, context } = place;
 
   const add: Add = (label, kind, detail, sortText, named) => {
     if (!out.has(label) && matches(label, word)) out.set(label, { item: { label, kind, detail, sortText }, named });
   };
 
-  const context: Context = !adjacent
-    ? (lastChar === "." ? "member" : "expression")
-    : contextOf(services, before, types);
   if (context === "member") {
     const objectType = adjacent ? services.unit.bound.memberObjects.get(before) : undefined;
     if (objectType) addMembers(services, objectType, add);

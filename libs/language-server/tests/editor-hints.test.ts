@@ -91,7 +91,7 @@ test("completion offers a name that is off with its condition, and its keywords 
   assert.equal(item.labelDetails?.description, "#if defined(_ADDITIONAL_LIGHTS)");
   assert.equal(completionUri(item), uri);
   assert.equal(completionUri(items.find(({ label }) => label === "AdditionalLightShadow")!), null);
-  const { documentation } = await resolveCompletion(context, item, () => true);
+  const { documentation } = await resolveCompletion(analyses, context, item, () => true, new AbortController().signal);
   assert.match((documentation as MarkupContent).value, /`\+_ADDITIONAL_LIGHTS`[^]*Lighting\.hlsl:2/);
 });
 
@@ -103,7 +103,7 @@ test("a name of the completion list says what its hover says, once it is looked 
   assert.deepEqual(itemDefaults?.data, { uri, position: at });
   const looked = async (name: string) => {
     const item = items.find(({ label }) => label === name)!;
-    const resolved = await resolveCompletion(context, { ...item, data: itemDefaults!.data }, () => true);
+    const resolved = await resolveCompletion(analyses, context, { ...item, data: itemDefaults!.data }, () => true, new AbortController().signal);
     return { listed: item.detail, title: resolved.detail, text: (resolved.documentation as MarkupContent | undefined)?.value };
   };
   for (const name of ["AdditionalLightShadow", "AdditionalLightRealtimeShadow", "ASU2"]) {
