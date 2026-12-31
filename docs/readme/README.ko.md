@@ -142,7 +142,7 @@ Claude Code, Codex, Cursor 같은 AI 도구가 셰이더를 쓰면서 같은 분
 Claude Code에서는 이렇게 설치합니다.
 
 ```text
-/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin marketplace add https://uslearn.clerindev.com/plugin/marketplace.json
 /plugin install shader-intellisense@clerin
 ```
 

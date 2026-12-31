@@ -1,5 +1,5 @@
 # Cloudflare Pages redirects (copied to the site root by Astro).
-# Only URLs that search engines already list get a 301; other old paths are dropped.
+# Of old paths, only URLs that search engines already list get a 301; the others are dropped.
 # Code pages of the old book site (/generated/<version>/code/...), found in search results.
 /generated/:version/code/URP/* /urp/:splat 301
 /generated/:version/code/CORE/* /core/:splat 301
@@ -7,3 +7,6 @@
 # English pages land on the same page at its new address.
 /en /  301
 /en/* /:splat 301
+# The list that Claude Code installs the plugin for AI tools from. It takes every
+# address on github.com for a repository to clone, so it cannot be given that of the release.
+/plugin/marketplace.json https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json 302

@@ -142,7 +142,7 @@ Claude Code、Codex、Cursor などの AI ツールが、シェーダーを書�
 Claude Code では次のようにインストールします。
 
 ```text
-/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin marketplace add https://uslearn.clerindev.com/plugin/marketplace.json
 /plugin install shader-intellisense@clerin
 ```
 

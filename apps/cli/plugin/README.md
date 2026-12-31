@@ -9,7 +9,7 @@ It needs [Node.js](https://nodejs.org/) 22 or later. The VS Code extension is no
 In Claude Code:
 
 ```text
-/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin marketplace add https://uslearn.clerindev.com/plugin/marketplace.json
 /plugin install shader-intellisense@clerin
 ```
 
