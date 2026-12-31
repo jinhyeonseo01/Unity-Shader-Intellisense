@@ -754,8 +754,13 @@ connection.onCompletion(({ textDocument, position, context: request }, token) =>
 }));
 // These read the text alone, so they ask first whether the file is Unity's.
 const unitysDocument = async (uri: string) => (await currentAnalyses()).leaves(uri) ? undefined : documents.get(uri);
-connection.onDocumentFormatting(async ({ textDocument, options }) => documentFormatting(await unitysDocument(textDocument.uri), options));
-connection.onDocumentRangeFormatting(async ({ textDocument, options, range }) => documentFormatting(await unitysDocument(textDocument.uri), options, range));
+// Asked for with each request, so that a change of it needs no notification, which reads the projects again.
+async function maxEmptyLines(scopeUri: string): Promise<number> {
+  const value: unknown = capabilities.workspace?.configuration ? await connection.workspace.getConfiguration({ scopeUri, section: "unityShader.format.maxEmptyLines" }) : null;
+  return value === 0 || value === 2 ? value : 1;
+}
+connection.onDocumentFormatting(async ({ textDocument: { uri }, options }) => documentFormatting(await unitysDocument(uri), options, await maxEmptyLines(uri)));
+connection.onDocumentRangeFormatting(async ({ textDocument: { uri }, options, range }) => documentFormatting(await unitysDocument(uri), options, await maxEmptyLines(uri), range));
 connection.onCompletionResolve((item, token) => {
   const uri = completionUri(item);
   return uri === null ? item : answerSearch(token, async (built, signal, current) => {

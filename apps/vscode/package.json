@@ -169,6 +169,14 @@
           "scope": "resource",
           "markdownDescription": "%unityShader.format.generatedCode.description%"
         },
+        "unityShader.format.maxEmptyLines": {
+          "type": "integer",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 2,
+          "scope": "resource",
+          "markdownDescription": "%unityShader.format.maxEmptyLines.description%"
+        },
         "unityShader.inactiveCode.enabled": {
           "type": "boolean",
           "default": true,
