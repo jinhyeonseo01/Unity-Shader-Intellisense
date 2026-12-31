@@ -6,6 +6,7 @@ import type { PreprocessResult } from "@clerin/shader-engine/preprocess/preproce
 import { macroDeclarationTable, scanMacroDeclarations, scanMacroDeclarationsCooperatively, type MacroDeclarationTable } from "@clerin/shader-engine/profile/macro-declarations";
 import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import type { SourceFile } from "@clerin/shader-engine/text/source-file";
+import { wholeFilePasses } from "@clerin/shader-engine/unit/file-unit";
 import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { normalizedSource } from "../project/project-files";
@@ -267,7 +268,7 @@ export async function buildProjectIndex(input: IndexInput): Promise<ProjectIndex
     if (isShaderHeader(file.fileId)) continue;
     if (done % 16 === 0 && host.yieldAnalysis) await host.yieldAnalysis();
     if (!isShaderFile(file.fileId)) {
-      await analyze(file, null, true);
+      for (const pass of wholeFilePasses(file)) await analyze(file, pass, true);
       advance();
       continue;
     }

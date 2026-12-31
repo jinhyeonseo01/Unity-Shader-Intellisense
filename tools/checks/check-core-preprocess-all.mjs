@@ -11,9 +11,9 @@ import { formatMessage } from "../../libs/engine/src/text/message.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const core = (rel) => import(pathToFileURL(path.join(repoRoot, "libs", "engine", "src", rel)).href);
-const { preprocess } = await core("preprocess/preprocessor.ts");
 const { parseShaderLab } = await core("shaderlab/shaderlab-parser.ts");
-const { preprocessUnityPass, standaloneInput } = await core("unit/unity-pass-unit.ts");
+const { preprocessUnityPass } = await core("unit/unity-pass-unit.ts");
+const { preprocessFile } = await core("unit/file-unit.ts");
 const { parseHlsl } = await core("hlsl/parser.ts");
 const { bindUnit } = await core("bind/binder.ts");
 const bindStats = { units: 0, refs: 0, unresolved: 0, calls: 0, callsResolved: 0, intrinsic: 0, ambiguous: 0, callsUnresolved: 0, unresolvedNames: new Map() };
@@ -90,7 +90,7 @@ for (const fileId of fileIds.sort()) {
     }));
     continue;
   }
-  const result = preprocess(standaloneInput({ file, resolveInclude, loadFile: load }));
+  const result = preprocessFile({ file, resolveInclude, loadFile: load }).result;
   units += 1;
   record(fileId, "", result.diagnostics);
   parseUnit(fileId, result.tokens);

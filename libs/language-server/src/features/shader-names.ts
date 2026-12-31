@@ -4,6 +4,7 @@ import { messageText } from "../messages";
 import { isDeclaration } from "../indexing/shader-links";
 import type { ProjectAnalyses } from "../project/project-analyses";
 import type { IndexScope } from "../project/project-indexing";
+import { SOURCE } from "./diagnostic-codes";
 import { captureEditBuffers, versionedProjectEdit, type RenameDocuments } from "./editing";
 import { fileUri, lspLocations, lspRange } from "./positions";
 
@@ -33,7 +34,7 @@ export async function shaderNameDiagnostics(analyses: ProjectAnalyses, context: 
   const answer = await analyses.searchIndex(scope, { kind: "shaderName", fileId, action: "diagnostics", unity }, scope.signal);
   if (!current() || scope.signal.aborted || answer?.kind !== "shaderName") return [];
   return (answer.diagnostics ?? []).map(({ at, code, value }) => ({
-    range: lspRange(at), code, severity: DiagnosticSeverity.Information, source: "unity-shader",
+    range: lspRange(at), code, severity: DiagnosticSeverity.Information, source: SOURCE,
     message: messageText(message("shaderName.notFound", { name: value })),
   }));
 }

@@ -19,7 +19,11 @@
 //     `require` and `instancing_options` add the defines Unity adds for them
 
 import { fileTokens } from "../lexer/lexer";
+import { preprocessSteps, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
+import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 import { SourceFile } from "../text/source-file";
+import { finishSteps } from "./analysis-steps";
+import { kernelPragma, uniqueKernels, type Kernel } from "./kernels";
 import { UNITY_MEASURED_DEFINES } from "./unity-defines.generated";
 
 // Unity emits `static const int KEYWORD = 0|1;` in front of the program for
@@ -37,9 +41,6 @@ function dynamicBranchSegment(builtinConstants: readonly string[], dynamicKeywor
   ];
   return lines.length > 0 ? { file: new SourceFile(UNITY_GENERATED_FILE_ID, lines.map((l) => `${l}\n`).join("")) } : null;
 }
-import { preprocessSteps, type PreprocessInput, type PreprocessResult, type Segment } from "../preprocess/preprocessor";
-import { finishSteps } from "./analysis-steps";
-import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 
 // Defines Unity injects, from tools/oracle (DefineProbe.cs, DefineProbeExtra.cs
 // -> summarize-define-probe.mjs). Nothing below is
@@ -51,6 +52,7 @@ import { parseShaderLab, type ProgramBlock, type ShaderDocument } from "../shade
 //               set for the target, identity names from Unity's manual and the
 //               package sources, the rest from the closest measured platform
 type DefineMap = Readonly<Record<string, string>>;
+type ChangedDefines = Readonly<Record<string, string | null>>;
 export type UnityPlatformSource = "preprocess" | "compile" | "inferred";
 type MeasuredPlatform = {
   source: UnityPlatformSource;
@@ -71,6 +73,8 @@ type MeasuredData = {
   instancingOptions: Readonly<Record<string, Readonly<Record<string, string | null>> | null>>;
   settingDefaults: Readonly<Record<string, string>>;
   platforms: Readonly<Record<string, MeasuredPlatform>>;
+  /** What a program without passes has other than a pass of target 4.5; null: what it lacks. */
+  wholeFilePrograms: Readonly<Record<WholeFileStage, { defines: ChangedDefines; platforms: Readonly<Record<string, ChangedDefines>> }>>;
 };
 const MEASURED = UNITY_MEASURED_DEFINES as unknown as MeasuredData;
 
@@ -99,7 +103,9 @@ export function resolveUnityPlatform(id: UnityPlatformId | undefined): string {
   return MEASURED.platforms[resolved] ? resolved : DEFAULT_UNITY_PLATFORM;
 }
 
-export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" | "compute" | "raytracing";
+/** What Unity compiles without a pass: a kernel of a compute shader, or a ray tracing shader. */
+export type WholeFileStage = "compute" | "raytracing";
+export type UnityStage = "vertex" | "fragment" | "hull" | "domain" | "geometry" | WholeFileStage;
 
 // The editor the defines were measured with, which is the editor the package
 // sources come from (Packages/UNITY_PACKAGE_SOURCE.json; `pnpm check:unity-defines`
@@ -241,7 +247,8 @@ export const SHADER_TARGET_DEFINES: ReadonlySet<string> = new Set(["SHADER_TARGE
 const MEASURED_DEFINES: ReadonlySet<string> = new Set([
   ...Object.values(MEASURED.platforms).flatMap(({ base, targets, pragmas, builtinConstants }) => [
     ...Object.keys(base), ...builtinConstants, ...[...Object.values(targets), ...Object.values(pragmas)].flatMap((defines) => Object.keys(defines ?? {}))]),
-  ...Object.values(MEASURED.stageDefines).flat(), ...UNITY_SETTING_DEFINES, "SHADER_TARGET", "UNITY_VERSION",
+  ...Object.values(MEASURED.stageDefines).flat(), ...Object.values(MEASURED.wholeFilePrograms).flatMap(({ defines }) => Object.keys(defines)),
+  ...UNITY_SETTING_DEFINES, "SHADER_TARGET", "UNITY_VERSION",
 ]);
 /** Whether the platform, the stage, the target or a setting decides the macro, so that no code or keyword does. */
 export const isUnityDefine = (name: string): boolean =>
@@ -289,12 +296,24 @@ export function unityPredefines(options: { platform?: UnityPlatformId; stage?: U
     ...MEASURED.previousPlatformDefines[version]?.[id],
     ...settingDefines(platform, options.settings),
     ...targetDefines(platform, shaderTarget),
-    ...Object.fromEntries((stage === "compute" ? ["SHADER_STAGE_COMPUTE"]
-      : stage === "raytracing" ? ["SHADER_STAGE_RAY_TRACING"] : MEASURED.stageDefines[stage] ?? [])
-      .map((name) => [name, "1"])),
+    ...Object.fromEntries((stage === "raytracing" ? ["SHADER_STAGE_RAY_TRACING"] : MEASURED.stageDefines[stage] ?? []).map((name) => [name, "1"])),
     SHADER_TARGET: String(shaderTarget),
     UNITY_VERSION: unityVersionDefine(version),
   };
+}
+
+/** The same for a program without passes, which has no shader target. */
+export function wholeFilePredefines({ platform, stage, ...options }: { platform?: UnityPlatformId; stage: WholeFileStage; settings?: UnitySettings; editorVersion?: string }): Record<string, string> {
+  const { defines, platforms } = MEASURED.wholeFilePrograms[stage];
+  return changeDefines(unityPredefines({ platform, stage, shaderTarget: 45, ...options }), { ...defines, ...platforms[resolveUnityPlatform(platform)] });
+}
+
+function changeDefines(defines: Record<string, string>, changes: ChangedDefines): Record<string, string> {
+  for (const [name, value] of Object.entries(changes)) {
+    if (value === null) delete defines[name];
+    else defines[name] = value;
+  }
+  return defines;
 }
 
 /** Built-in defines that are off become `static const int NAME = 0;` in front of the program. */
@@ -304,7 +323,7 @@ export function unityBuiltinConstants(platformId: UnityPlatformId | undefined, d
 }
 
 /** Defines a pragma adds on a platform (use_dxc, enable_cbuffer, require ...); null when the platform rejects it. */
-function pragmaDefines(platformId: UnityPlatformId | undefined, pragma: string): Readonly<Record<string, string | null>> | null {
+function pragmaDefines(platformId: UnityPlatformId | undefined, pragma: string): ChangedDefines | null {
   return MEASURED.platforms[resolveUnityPlatform(platformId)].pragmas[pragma] ?? null;
 }
 
@@ -330,45 +349,12 @@ export type PassUnitInput = {
 // `#pragma instancing_options` are predefined (readPragmaFacts) rather than
 // emitted between them.
 export const CG_PROLOGUE_FILE_ID = "<unity>/CGProgramPrologue.hlsl";
-const CG_PROLOGUE = new SourceFile(CG_PROLOGUE_FILE_ID, [
+export const CG_PROLOGUE = new SourceFile(CG_PROLOGUE_FILE_ID, [
   '#include "HLSLSupport.cginc"',
   '#include "UnityShaderVariables.cginc"',
   '#include "UnityShaderUtilities.cginc"',
   "",
 ].join("\n"));
-
-/**
- * Segments of a file analyzed on its own (no .shader pass). A `.cginc` is CG
- * code that Unity only compiles inside a CGPROGRAM, so it gets the same
- * prologue as a CG pass; other files are analyzed alone. Shared by the index
- * generator and WorkspaceAnalyzer so both see the same unit.
- */
-export function standaloneSegments(file: SourceFile): Segment[] {
-  return file.fileId.toLowerCase().endsWith(".cginc") ? [{ file: CG_PROLOGUE }, { file }] : [{ file }];
-}
-
-/** Predefined macros for a file analyzed alone (no pass): the platform, the fragment stage, target 4.5. */
-export function standaloneDefines(platform: UnityPlatformId = DEFAULT_UNITY_PLATFORM, settings?: UnitySettings, editorVersion?: string): Record<string, string> {
-  return unityPredefines({ platform, stage: "fragment", shaderTarget: 45, settings, editorVersion });
-}
-
-/** Inputs for an ordinary standalone source in either a snapshot or an editor. */
-export function standaloneInput({
-  file, platform, settings, editorVersion, keywords = [], defines, ...hooks
-}: Omit<PreprocessInput, "segments" | "predefined"> & {
-  file: SourceFile;
-  platform?: UnityPlatformId;
-  settings?: UnitySettings;
-  editorVersion?: string;
-  keywords?: readonly string[];
-  defines?: Readonly<Record<string, string>>;
-}): PreprocessInput {
-  return {
-    ...hooks,
-    segments: standaloneSegments(file),
-    predefined: { ...standaloneDefines(platform, settings, editorVersion), ...Object.fromEntries(keywords.map((k) => [k, "1"])), ...defines },
-  };
-}
 
 export function passSegments(file: SourceFile, structure: ShaderDocument, subShaderIndex: number, passIndex: number, assumedInclude?: string): Segment[] | null {
   const sub = structure.subShaders[subShaderIndex];
@@ -420,10 +406,10 @@ function passBlocks(structure: ShaderDocument, sub: ShaderDocument["subShaders"]
   return [...structure.includes, ...sub.includes, ...pass.includes, ...(pass.program ? [pass.program] : [])];
 }
 
-/** A pass of a .shader, by SubShader and pass index. */
+/** One of the programs of a file: a pass of a .shader, by SubShader and pass index, or a kernel of a compute shader (`kernelPass`). */
 export type PassId = { subShader: number; pass: number };
 
-/** A pass of a .shader as one string, `subShader.pass`. */
+/** A pass or a kernel as one string, `subShader.pass`. */
 export const passKey = (pass: PassId): string => `${pass.subShader}.${pass.pass}`;
 
 /**
@@ -486,6 +472,8 @@ export type PragmaFacts = {
   keywordGroups: Array<{ options: string[] }>;
   /** Defines added (value) or removed (null) by use_dxc, enable_cbuffer, require and instancing_options. */
   pragmaDefines: Record<string, string | null>;
+  /** The kernels of a compute shader. */
+  kernels: Kernel[];
 };
 
 // Unity collects a pass's pragmas once for every platform: a pragma in a
@@ -502,6 +490,12 @@ const PRAGMA_SCAN_PLATFORMS = {
     .filter((p) => p.source !== "inferred")
     .map((p) => Object.fromEntries(Object.entries(p.base).filter(([name]) => PLATFORM_MACRO.test(name) && name !== "SHADER_API_MOBILE"))),
 };
+
+/** Whether a program without passes takes the pragma: it ignores most of those that declare keywords (measured, tests/programs.unity.json). */
+function wholeFilePragma(text: string): boolean {
+  const [directive] = text.split(/\s+/, 1);
+  return /^(?:multi_compile|dynamic_branch)(?:_local)?$/.test(directive) || !(declaresKeywords(directive) || UNITY_SHORTCUT_PRAGMA_KEYWORDS[directive]);
+}
 
 // Stage-specific keyword pragmas: `multi_compile_vertex`, `shader_feature_local_fragment` ...
 const STAGE_PRAGMA_SUFFIX = /_(vertex|fragment|hull|domain|geometry|raytracing)$/;
@@ -537,7 +531,7 @@ export function readPragmaFacts(result: PreprocessResult, enabled: ReadonlySet<s
   const dynamicKeywords = new Set<string>();
   const stageKeywords = new Map<string, Set<UnityStage>>();
   const allStageKeywords = new Set<string>();
-  const facts: PragmaFacts = { shaderTarget: 0, declaredKeywords, dynamicKeywords, stageKeywords, keywordGroups: [], pragmaDefines: {} };
+  const facts: PragmaFacts = { shaderTarget: 0, declaredKeywords, dynamicKeywords, stageKeywords, keywordGroups: [], pragmaDefines: {}, kernels: [] };
   const applyPragma = (key: string) => Object.assign(facts.pragmaDefines, pragmaDefines(platform, key) ?? {});
   for (const pragma of result.pragmas) {
     if (!pragma.honored) continue;
@@ -559,6 +553,11 @@ export function readPragmaFacts(result: PreprocessResult, enabled: ReadonlySet<s
         const key = REQUIRE_PRAGMAS[cap.toLowerCase()] ?? (/^wave/i.test(cap) ? REQUIRE_PRAGMAS.wavebasic : undefined);
         if (key) applyPragma(key);
       }
+      continue;
+    }
+    if (directive === "kernel") {
+      const kernel = kernelPragma(pragma.text);
+      if (kernel) facts.kernels.push({ ...kernel, line: pragma.line });
       continue;
     }
     if (directive === "instancing_options") {
@@ -595,6 +594,7 @@ export function readPragmaFacts(result: PreprocessResult, enabled: ReadonlySet<s
     if (minimum && (declaredKeywords.has(keyword) || IMPLICIT_KEYWORD_SET.has(keyword))) shaderTarget = Math.max(shaderTarget || 25, minimum);
   }
   facts.shaderTarget = shaderTarget || 25;
+  facts.kernels = uniqueKernels(facts.kernels);
   return facts;
 }
 
@@ -640,18 +640,19 @@ export function* preprocessUnityPassSteps(input: PassUnitInput, interruptible = 
   return yield* preprocessUnityProgramSteps({ ...input, segments, extraDefines: { ...lightModeDefines(lightMode), ...input.extraDefines } }, interruptible);
 }
 
-type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex" | "assumedInclude"> & {
-  segments: Segment[];
-  minimumTarget?: number;
-};
+type ProgramUnitInput = Omit<PassUnitInput, "file" | "structure" | "subShaderIndex" | "passIndex" | "assumedInclude"> & { segments: Segment[] }
+  // `kernel`: the name of the one to compile, the first when there is no such kernel.
+  & ({ wholeFile?: false; kernel?: undefined } | { wholeFile: true; stage: WholeFileStage; kernel?: string });
 
-/** A Unity shader program assembled from source segments with their own coordinates. */
+/** A Unity shader program assembled from source segments with their own coordinates. `kernel`: the one it is compiled for. */
 export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interruptible = true):
-  Generator<void, { result: PreprocessResult; facts: PragmaFacts }> {
-  const { segments, minimumTarget = 25 } = input;
+  Generator<void, { result: PreprocessResult; facts: PragmaFacts; kernel: Kernel | null }> {
+  const { segments, platform, settings, editorVersion } = input;
+  const readFacts = (enabled: ReadonlySet<string>) => readPragmaFacts(result, enabled, platform);
+  const kernelIn = ({ kernels }: PragmaFacts) => (input.stage === "compute" ? kernels.find(({ name }) => name === input.kernel) ?? kernels[0] : undefined) ?? null;
   const base = (shaderTarget: number): Record<string, string> => ({
-    ...unityPredefines({ platform: input.platform, stage: input.stage, shaderTarget: Math.max(shaderTarget, minimumTarget),
-      settings: input.settings, editorVersion: input.editorVersion }),
+    ...(input.wholeFile ? wholeFilePredefines({ platform, stage: input.stage, settings, editorVersion })
+      : unityPredefines({ platform, stage: input.stage, shaderTarget, settings, editorVersion })),
     ...Object.fromEntries(input.keywords.filter((k) => NAMED_DEFINE_SET.has(k)).map((k) => [k, "1"])),
     ...(input.extraDefines ?? {}),
   });
@@ -662,6 +663,7 @@ export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interrupti
     resolveInclude: input.resolveInclude,
     loadFile: input.loadFile,
     otherPlatforms: PRAGMA_SCAN_PLATFORMS,
+    honorsPragma: input.wholeFile ? wholeFilePragma : undefined,
     incremental: input.incremental,
   }, interruptible);
 
@@ -671,11 +673,8 @@ export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interrupti
   const derive = (facts: PragmaFacts): Record<string, string> => {
     const predefined: Record<string, string> = base(facts.shaderTarget);
     // Only DXC compiles ray tracing (measured with Unity).
-    const compiler = input.stage === "raytracing" ? pragmaDefines(input.platform, "use_dxc") : null;
-    for (const [define, value] of Object.entries({ ...compiler, ...facts.pragmaDefines })) {
-      if (value === null) delete predefined[define];
-      else predefined[define] = value;
-    }
+    const compiler = input.stage === "raytracing" ? pragmaDefines(platform, "use_dxc") : null;
+    changeDefines(predefined, { ...compiler, ...facts.pragmaDefines, ...kernelIn(facts)?.macros });
     for (const keyword of facts.declaredKeywords) {
       const stages = facts.stageKeywords.get(keyword);
       if (stages && !stages.has(input.stage)) continue;
@@ -694,19 +693,19 @@ export function* preprocessUnityProgramSteps(input: ProgramUnitInput, interrupti
   const enabledIn = (defines: Record<string, string>, wanted: Iterable<string>) => new Set([...wanted].filter((k) => defines[k] === "1"));
   let predefined: Record<string, string> = base(25);
   let result = yield* run(predefined);
-  let facts = readPragmaFacts(result, enabledIn(predefined, input.keywords), input.platform);
+  let facts = readFacts(enabledIn(predefined, input.keywords));
   for (let iteration = 0; iteration < 3; iteration += 1) {
     const next = derive(facts);
     const wanted = effectiveKeywords(facts, input.keywords);
     const definedKeywords = new Set(Object.keys(next).filter((k) => wanted.has(k)));
     const constantKeywords = [...facts.declaredKeywords, ...facts.dynamicKeywords].filter((k) => !definedKeywords.has(k));
-    const nextGenerated = dynamicBranchSegment(unityBuiltinConstants(input.platform, next), new Set(constantKeywords), new Set(input.keywords));
+    const nextGenerated = dynamicBranchSegment(unityBuiltinConstants(platform, next), new Set(constantKeywords), new Set(input.keywords));
     const generatedChanged = (nextGenerated?.file.text ?? "") !== (generated?.file.text ?? "");
     if (signature(next) === signature(predefined) && !generatedChanged) break;
     generated = nextGenerated;
     predefined = next;
     result = yield* run(predefined);
-    facts = readPragmaFacts(result, enabledIn(predefined, effectiveKeywords(facts, input.keywords)), input.platform);
+    facts = readFacts(enabledIn(predefined, effectiveKeywords(facts, input.keywords)));
   }
-  return { result, facts };
+  return { result, facts, kernel: kernelIn(facts) };
 }

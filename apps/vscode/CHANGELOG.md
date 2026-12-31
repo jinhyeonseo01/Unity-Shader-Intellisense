@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.3.0
+
+- A missing include is found for `Light l = GetMainLight();` too, where the name's type is not known either, and for a type by itself.
+- Names of GLSL and of the older Cg get what HLSL writes for them: `mix` is `lerp`, `vec3` is `float3`, `fixed4` is `half4`. Before, `mix` was taken for a misspelled `max`.
+- A property that HLSL reads without a variable for it is said to lack the variable, with a quick fix that declares it: in `UnityPerMaterial`, or before it for a texture and its sampler. Before, the header of the terrain was offered for `_MainTex`.
+- No header of a package is offered for a variable that shaders declare themselves. The headers of the project still are.
+- The header offered for a name is the one that URP's shaders share: `SampleSceneNormals` comes with `DeclareNormalsTexture.hlsl`, not with a header of screen space reflections. Deprecated headers, and those that bring the material of another shader, are not offered.
+- A header that needs another one before it, as `Lighting.hlsl` needs `Core.hlsl`, is told at the line that includes it, with a quick fix that includes the other.
+- A name comes with the header that shaders include for it: `PackNormalWSToTexture` with `PackNormalsTexture.hlsl`, and `Vert` of a full screen pass with `Blit.hlsl`.
+- `SV_DepthLessEqual` and `SV_DepthGreaterEqual` with a position that is not `centroid` or `sample` is an error, with a quick fix. So is a position that is `nointerpolation`.
+- `UnityObjectToClipPos`, `UnityObjectToWorldNormal` and `UnityObjectToWorldDir` in a URP shader come with a quick fix that writes the function of the Core package.
+- Where no overload fits, the current functions are listed before the deprecated ones. A member that a struct does not have leads to the struct.
+- An error of Unity goes as soon as an edit in another line solves it, as an added include does for a name. Before, it stayed until Unity had compiled the saved file.
+- An error that Unity has inside a header of a package is shown at the include of the shader that causes it, no longer in the header, which other shaders use without an error.
+- A name whose include is missing has one message, no longer one of the analyzer and one of Unity.
+- The functions that only DXC has are known, with hover, signatures and completion: `WaveActiveAllEqual`, `WaveMatch`, `WaveMultiPrefixSum`, `QuadAny`, `QuadAll`, `IsHelperLane`, `asfloat16`, `and`, `or`, `dot4add_u8packed`, `GetAttributeAtVertex` and more.
+- Completion offers the modifiers of a field or a parameter, as `linear noperspective centroid`, without those that do not go with what is written. The modifiers of the interpolation have a hover.
+- The parameters of a function that has a body get types and `in`, `out` and `inout`, as those of a function being written do.
+- System semantics (`SV_Position`) have a slightly different color from the others (`TEXCOORD0`).
+- A function that is called and never returns its value is an error, as it is in Unity.
+- More of HLSL is read as Unity's compilers read it, without a line under valid code: `class` and `interface`, a struct with a base, a struct inside a struct, `this`, `S::member`, methods and fields used before their declaration, `enum`, `using`, a `typedef` of several names, array casts, and the variable of a `for` after the loop. Go to definition and completion know these names too, with the members that a struct has from its base.
+- Errors for what both of Unity's compilers refuse to convert or compute: a value that does not fit its variable, parameter or return type, a cast between types of another shape, an initializer with too few or too many values, an operator on a texture or a struct, a vector as a condition (with quick fixes for `any` and `all`), an index into something without elements. `float3(x)` with one number is one too, with a quick fix that writes `(float3)(x)`.
+- Errors for a write to what cannot be written: a constant, a result, `a.xx`, an element of a read-only buffer or texture, also through an `out` parameter. The arguments of intrinsics and of the methods of textures and buffers are checked too, as in `lerp(a, b)`.
+- A macro called with too few or too many arguments is an error, as it is in Unity.
+- A function named like an intrinsic no longer hides it for calls that only the intrinsic takes.
+- Syntax errors in a pass whose headers are all found are errors, no longer warnings, and more is found: a word of HLSL as a name, `1f`, a missing `;` after a struct, a comma at the end of the arguments.
+- Errors for declarations that both of Unity's compilers refuse: a name declared twice, or used before its declaration or after its block has ended, the size of an array that is not a constant, a field with a default value, `StructuredBuffer` without its type.
+- Errors for code that a pass runs and Unity does not compile: an index out of range, `break` and `continue` where there is nothing to leave, the same `case` twice, recursion, a function without a body, `clip`, `ddx` or `Sample` in the vertex function, a missing semantic. Code that no entry function runs is left alone, as the compilers leave it.
+- A compute shader is read as Unity compiles it for a kernel: with the macros of that stage and those after the kernel's name in `#pragma kernel`. The first kernel is shown, and the shader panel picks another. The check on saving reads the other kernels, and go to references finds their code.
+- Compute and ray tracing shaders get the errors that passes do, and more for how a kernel or a ray tracing function is declared: `[numthreads]`, its parameters and semantics, a result it returns.
+- Errors for semantics that a stage does not have: `SV_Target9`, `SV_VertexID` in the fragment function, `TEXCOORD8` of a mesh, `SV_Position` that is not `float4`, two outputs with one semantic, and a position that the vertex function does not write in full.
+- Errors for how geometry, hull and domain functions are declared: `[maxvertexcount]`, the primitive and its number of vertices, `[domain]`, `[partitioning]` and the others, and the number of tessellation factors.
+- Errors for a function in a stage that does not have it, as `TraceRay` in an any hit function or a group barrier outside a compute shader.
+- Errors for registers, modifiers and element types that both compilers refuse: `RWTexture2D` in `t0`, `packoffset` across a register, `static uniform`, `row_major float3`, `Texture2D<float4x4>`.
+- Errors for `InterlockedAdd` on a local variable or a `float`, a sample offset that is not constant or out of range, `Sample` on a texture of whole numbers, and `[unroll]` on a loop whose length an input decides.
+- A `cbuffer` in a `cbuffer`, `unsigned int3`, `(void)x`, `buffer.Load<S>(0)` and `StructuredBuffer<row_major float4x4>` are read without a line. The type in `InputPatch<V, 3>` and `TriangleStream<V>` leads to its struct, and the elements of a patch have their members.
+- `vector<float, N>` and `matrix<float, N, N>` have the size of the constant `N`, and one whose size is not a constant is an error. An object type that is misspelled, as `RWTexure2D`, is an unknown type.
+- A function in a namespace is found by its full name, or by its last name inside that namespace.
+- A function, a type or a constant buffer used as a value is an error, and so is a misspelled method of a texture or a buffer, with a quick fix.
+
 ## 1.2.2
 
 - A shader file opened by itself, without its folder, is analyzed too: with the Unity project it is in, or else with the packages of an installed Unity editor. Without an editor it is read as plain HLSL. Search in the whole project still needs its folder.

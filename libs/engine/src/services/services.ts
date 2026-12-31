@@ -12,6 +12,7 @@ import { bindBodyNames, bindMacros, bindUnit, tokenLocation, visibleSymbols, typ
 import type { MacroDeclarationTable } from "../profile/macro-declarations";
 import { parseHlsl, takeParsedPrefix } from "../hlsl/parser";
 import { finishCooperatively, finishSteps } from "../unit/analysis-steps";
+import type { PassId, UnityStage } from "../unit/unity-pass-unit";
 import { typeToString, type Type } from "../types/type";
 import { docCommentAbove } from "../text/doc-comment";
 
@@ -45,8 +46,16 @@ export type AnalyzedUnit = {
   macros: ReturnType<typeof bindMacros>;
   bodyNames: BodyNameOccurrence[]; // names of replacement lists the unit never expands
   rayTracing: boolean;
-  pass: { subShader: number; pass: number } | null; // the .shader pass this unit compiles; null for a file alone
+  program: UnitProgram | null; // null for a header read alone
 };
+
+/**
+ * What Unity compiles as a unit. `fileId`: the .shader, or the file that is a
+ * program by itself. `pass`: the pass or the kernel; null for a program that
+ * has neither. `stage`: the one the code is read as. `kernels`: those of a
+ * compute shader that compile the same code.
+ */
+export type UnitProgram = { fileId: string; pass: PassId | null; stage: UnityStage; kernels: readonly string[] };
 
 // `bodySymbolId`: a name in a body the unit never expands (bindBodyNames).
 type Entry = { start: number; end: number; token?: number; macroSymbolId?: string | null; off?: boolean; bodySymbolId?: string };
@@ -142,19 +151,19 @@ export class UnitServices {
   }
 
   /** `declarations`: the package sources' macro declaration sites (macro-declarations.ts). */
-  static analyze(result: PreprocessResult, declarations?: MacroDeclarationTable | null, pass: AnalyzedUnit["pass"] = null): UnitServices {
-    return finishSteps(UnitServices.analyzeSteps(result, declarations, pass));
+  static analyze(result: PreprocessResult, declarations?: MacroDeclarationTable | null, program: UnitProgram | null = null): UnitServices {
+    return finishSteps(UnitServices.analyzeSteps(result, declarations, program));
   }
 
   static async analyzeCooperatively(
-    result: PreprocessResult, declarations: MacroDeclarationTable | null, pass: AnalyzedUnit["pass"],
+    result: PreprocessResult, declarations: MacroDeclarationTable | null, program: UnitProgram | null,
     yieldAnalysis: () => Promise<void>, cancelled: () => boolean,
   ): Promise<UnitServices | null> {
-    return finishCooperatively(UnitServices.analyzeSteps(result, declarations, pass), yieldAnalysis, cancelled);
+    return finishCooperatively(UnitServices.analyzeSteps(result, declarations, program), yieldAnalysis, cancelled);
   }
 
   private static *analyzeSteps(
-    result: PreprocessResult, declarations: MacroDeclarationTable | null | undefined, pass: AnalyzedUnit["pass"],
+    result: PreprocessResult, declarations: MacroDeclarationTable | null | undefined, program: UnitProgram | null,
   ): Generator<void, UnitServices> {
     yield;
     const ast = parseHlsl(result.tokens, [], takePreprocessPrefix(result));
@@ -163,7 +172,7 @@ export class UnitServices {
     const bound = bindUnit(ast, result.tokens, takeParsedPrefix(ast), rayTracing);
     yield;
     const macros = bindMacros(result, declarations);
-    return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), rayTracing, pass });
+    return new UnitServices({ result, ast, bound, macros, bodyNames: bindBodyNames(result, bound, macros), rayTracing, program });
   }
 
   /** Whether the symbol is named anywhere but in its declaration. */

@@ -39,7 +39,8 @@ export const WATCHERS: FileSystemWatcher[] = [
 /** Whether a change to the file itself matters. */
 export const isWatchedFile = (uriOrPath: string) => isProjectIndexFile(uriOrPath) || isAsset(uriOrPath) || isProjectFile(uriOrPath);
 
-async function filesBelow(folder: string): Promise<string[]> {
+/** The files in the folder, and in those in it, whose change matters. */
+export async function filesBelow(folder: string): Promise<string[]> {
   const files: string[] = [];
   const pending = [folder];
   while (pending.length) {

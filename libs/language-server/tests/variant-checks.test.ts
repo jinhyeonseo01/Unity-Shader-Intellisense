@@ -279,7 +279,7 @@ test("a report tells the numbers of each pass and which combination has a proble
 
   // What Unity says comes with the same result, whose numbers it leaves alone.
   assert.deepEqual(pass.unity, []);
-  ide.said.push({ uri: ide.uriOf(SHADER), range: { start: { line: 9, character: 0 }, end: { line: 9, character: 1 } }, message: {
+  ide.said.push({ fileId: SHADER, uri: ide.uriOf(SHADER), range: { start: { line: 9, character: 0 }, end: { line: 9, character: 1 } }, message: {
     shader: SHADER, file: SHADER, line: 10, severity: "Error", message: "wrong", platforms: ["D3D12"],
     variants: ["Compiling Subshader: 0, Pass: Main, Fragment program with _A _B", "Compiling Subshader: 0, Pass: Else, Fragment program with _A _B"],
   } });

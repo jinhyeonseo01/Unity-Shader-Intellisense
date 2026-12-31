@@ -118,6 +118,43 @@ test("a fix leaves nothing to say", async () => {
   }
 });
 
+test("a property without its variable gets the declaration, not only an unknown name", async () => {
+  const shader = (property: string, read: string, declare = "") => `Shader "A" { Properties { ${property} } SubShader { Pass {
+    HLSLPROGRAM
+    #pragma vertex Vertex
+    #pragma fragment Fragment
+    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+    CBUFFER_START(UnityPerMaterial)
+    CBUFFER_END
+    ${declare}
+    float4 Vertex(float4 p : POSITION) : SV_POSITION { return TransformObjectToHClip(p.xyz); }
+    float4 Fragment() : SV_Target { return ${read}; }
+    ENDHLSL
+  } } }`;
+  const map = '_Map ("a", 2D) = "white" {}';
+  for (const [property, read, added] of [
+    ['_Rim ("a", Range(0, 1)) = 1', "_Rim", "        float _Rim;\n    CBUFFER_END"],
+    ['_Count ("a", Integer) = 1', "_Count", "        int _Count;\n    CBUFFER_END"],
+    ['_Tint ("a", Color) = (1, 1, 1, 1)', "_Tint", "        half4 _Tint;\n    CBUFFER_END"],
+    [map, "SAMPLE_TEXTURE2D(_Map, sampler_Map, float2(0, 0))", "    TEXTURE2D(_Map);\n    SAMPLER(sampler_Map);\n    CBUFFER_START"],
+    [map, "_Map.Sample(sampler_LinearClamp, float2(0, 0))", "    TEXTURE2D(_Map);\n    CBUFFER_START"],
+    [map, "tex2D(_Map, float2(0, 0))", "    sampler2D _Map;\n    CBUFFER_START"],
+  ]) {
+    const text = shader(property, read);
+    const found = await diagnosticsOf(text);
+    assert.deepEqual([...new Set(found.map(({ code, severity }) => `${code} ${severity}`))], ["SL_MISSING_VARIABLE error"], read);
+    assert.deepEqual(found[0].related?.map(({ fileId, line }) => [fileId, line]), [[FILE, 1]]);
+    const fixed = applied(text, found[0].fixes![0].edits);
+    assert.ok(fixed.includes(added), fixed);
+    assert.deepEqual(described(await diagnosticsOf(fixed)), [], read);
+  }
+  // The buffer of another file, or an include that was not found, leaves no sure place or no sure problem.
+  const [alone] = await diagnosticsOf(shader('_Rim ("a", Float) = 1', "_Rim").replace(/ +CBUFFER_\w+.*\n/g, ""));
+  assert.deepEqual([alone.code, alone.fixes], ["SL_MISSING_VARIABLE", undefined]);
+  const unsure = await diagnosticsOf(shader('_Rim ("a", Float) = 1', "_Rim", '#include "Missing.hlsl"'));
+  assert.ok(unsure.some(({ code }) => code === "HLSL_UNRESOLVED") && !unsure.some(({ code }) => code === "SL_MISSING_VARIABLE"));
+});
+
 test("a buffer is not copied over one that reads what the first lacks", async () => {
   const [found] = await diagnosticsOf(batcher("SecondAddsMember"));
   assert.equal(found.code, "SL_SRP_BATCHER");

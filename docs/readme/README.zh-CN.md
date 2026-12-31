@@ -8,7 +8,7 @@
 
 **着色器真正的代码，要到预处理之后才会显现。** Shader IntelliSense for Unity 会完全按照 Unity 的编译方式展开 `#include`、`#if` 和宏。打开一个关键字，它启用的代码立刻变亮；把鼠标放在宏上，就能看到它实际变成什么；整个 Pass 的预处理结果就在源码旁边，逐行对应。
 
-它了解你项目的 Unity 版本、包、URP 资产和材质，一个 Pass、一个关键字的差别都不会放过。
+它了解你项目的 Unity 版本、包、URP 资产和材质，一个 Pass、一个关键字的差别都不会放过。错误以 Unity 的两个编译器 FXC 和 DXC 是否接受为准。
 
 [网页版](https://uslearn.clerindev.com/zh-cn/) · [讨论](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [报告缺陷](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
@@ -79,9 +79,20 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 ### 错误检查
 
-标出错误和潜在缺陷：未知的名称、没有重载能接受的调用、被悄悄截断的向量、与 HLSL 变量不匹配的属性。拼错的名称、未使用的变量，以及 `Vector3`、`Mathf.Lerp` 这类 C# 习惯可以用快速修复改正。
+无需等待 Unity，输入时就能看到错误。判断的依据是 Unity 的两个编译器 FXC 和 DXC 是否拒绝：只要其中一个接受，就不会标为错误。
+
+- **名称和类型**：未知的名称、没有重载能接受的调用、不匹配的值、被悄悄截断的向量、对只读对象的写入
+- **声明**：重复声明或在作用域之外使用的名称，不能搭配的寄存器、修饰符和元素类型
+- **着色器阶段**：顶点函数中的 `clip`、`SV_Target9`、缺少的语义、会执行的代码中越界的索引，以及几何、外壳和域函数的声明
+- **Unity**：与 HLSL 变量不匹配或没有对应变量的属性
+
+其中许多可以用快速修复改正：拼错的名称、未使用的变量、`Vector3` 和 `Mathf.Lerp` 这类 C# 习惯、`mix`、`vec3`、`fixed4` 等 GLSL 和旧版 Cg 的名称，以及属性缺少的变量声明。
 
 <img src="../../apps/vscode/images/diagnostics.webp" alt="提示 Mathf.Lerp 是 C# 写法、HLSL 写作 lerp 的诊断及其快速修复" width="100%" />
+
+### 计算与光线追踪
+
+`.compute`、`.raytrace` 和 `.urtshader` 文件会连同 Unity 加入的宏，作为一个完整的程序来分析。内核可以像 Pass 一样在面板中选择，每个内核都使用自己 `#pragma kernel` 行中的宏。`[numthreads]`、有效负载、语义以及该阶段没有的函数也会检查。
 
 ### 格式化
 
@@ -119,6 +130,28 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 以上功能都不需要运行 Unity。一个可选的、仅用于编辑器的包会补充只有运行中的编辑器才知道的内容：选中的材质、尚未保存的设置，以及 Unity 着色器编译器的错误。安装方法见[快速开始](#快速开始)。
 
+### AI 工具
+
+Claude Code、Codex、Cursor 等 AI 工具在编写着色器时可以查询同一套分析，得到符合当前项目的答案，而不是凭记忆作答：
+
+- 某个名称在已安装的 URP 版本中的签名和 `#include`
+- 每个 Pass 和内核的问题，包括只在其他关键字下出现的问题
+- 属性和关键字在着色器、C# 和材质中的使用位置
+- 新着色器的模板，以及装有 Unity 包并打开 Unity 时编译器给出的结果
+
+在 Claude Code 中这样安装：
+
+```text
+/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin install shader-intellisense@clerin
+```
+
+安装后，每次编辑着色器都会检查，结束工作前还会检查所有改动过的着色器。
+
+其他工具可将它注册为 MCP 服务器：[设置方法](../../apps/cli/plugin/README.md)（英文）。
+
+需要 Node.js 22 或更高版本，不装 VS Code 扩展也能用。着色器能否编译仍以 Unity 为准。
+
 ## 与其他工具对比
 
 | | 本扩展 | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Unity Shader](https://marketplace.visualstudio.com/items?itemName=ashiqi.UnityShader) | [ShaderLabFormatter](https://marketplace.visualstudio.com/items?itemName=LiteFeel.shaderlabformatter) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
@@ -134,13 +167,18 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 | **从项目的 URP 设置和材质读取关键字** | ✅ | — | — | — | — |
 | **整个 Pass 的预处理结果** | ✅ | — | — | — | — |
 | **找出只在其他关键字组合中出现的错误** | ✅ | — | — | — | — |
+| **光线追踪着色器 (`.raytrace`、`.urtshader`)** | ✅ | — | — | — | — |
+| **按着色器阶段检查错误 (如顶点函数中的 `clip`)** | ✅ | — | — | — | — |
+| **与 Unity 的 FXC、DXC 编译器对照过的错误检查** | ✅ | — | — | — | — |
+| **改正 GLSL、Cg 和 C# 名称的快速修复** | ✅ | — | — | — | — |
 | **项目的 include 图** | ✅ | — | — | — | — |
 | C# 字符串中的着色器、属性和关键字名称 | ✅ | — | — | — | 部分 |
+| 计算着色器 (`.compute`) | ✅ | ✅ | 补全、语法高亮 | — | ✅ |
 | 移动端性能提示 | — | — | ✅ | — | — |
 | 着色器单步调试 | — | — | — | — | ✅ (Windows) |
 | 价格 | 免费、开源 | 免费，更多功能需付费 | 免费、开源 | 免费、开源 | 付费，非商业用途免费 |
 
-根据各工具截至 2026 年 12 月 29 日的官方文档整理。**付费**表示仅付费版提供，`—` 表示其文档未提及。如有错误或变化，请[提交 issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues)。
+根据 2026 年 12 月 29 日和 31 日查阅的各工具官方文档整理。**付费**表示仅付费版提供，`—` 表示其文档未提及。如有错误或变化，请[提交 issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues)。
 
 ## 如果你用过 ShaderlabVSCode 或 Rider
 
@@ -152,6 +190,7 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 | 开启关键字 | 从项目的 URP 设置和材质开始。预览不会改动项目，并且可以保存、分享和重置 |
 | 未激活代码变灰 | 每个被跳过的分支都会说明由哪些关键字开启，在其中仍然可以悬停、补全和转到定义 |
 | 预处理后的代码 | 宏的展开在悬停中显示，整个 Pass 的结果与源码逐行对应 |
+| 编辑器中的错误提示 | 还会检查类型、寄存器、语义以及各着色器阶段允许的内容，并以 Unity 的编译器是否接受为准 |
 | （以前没有） | 只在其他关键字组合中出现的错误，会连同那个组合一起报告 |
 
 ## 网页版
@@ -281,6 +320,7 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 - Shader Graph：在 Unity 中打开已安装 Unity 包的项目时，会显示 Unity 由图生成的代码；否则只显示图的属性、关键字和函数。
 - HDRP 文件支持转到定义、悬停和补全，但没有渲染环境。
 - 不展开表面着色器。
+- 并不能找出 Unity 编译器的所有错误：例如多个资源占用同一个寄存器，或整个程序的上限。最终以 Unity 为准。
 - 格式化只改动空白：不移动大括号、不拆分长行、不对齐代码。
 - 问题消息有英语、韩语和简体中文，其他显示语言下为英语。扩展的其余部分支持 10 种语言。
 - 网页版中的包文件是只读的；开启多个关键字时，当前文件以外的引用是近似结果。
@@ -333,7 +373,8 @@ flowchart TB
   PRE --> PARSE["③ 语法解析<br/>包括正在输入的代码"]
   PARSE --> BIND["④ 解析名称和类型<br/>作用域、重载、成员"]
   BIND --> A["悬停、补全、<br/>导航"]
-  BIND --> B["错误和<br/>快速修复"]
+  BIND --> RULES["⑤ 检查规则<br/>转换、寄存器、<br/>着色器阶段"]
+  RULES --> B["错误和<br/>快速修复"]
   PRE --> C["变暗的代码、<br/>预处理结果"]
 ```
 
@@ -341,8 +382,24 @@ flowchart TB
 2. **预处理。** 每个标记（token）都记得自己来自哪个文件、哪个位置和哪个宏。因此预处理结果能与源码逐行对应，也能穿过宏进行导航。
 3. **语法解析。** 解析器能容忍错误，没写完的一行不会影响文件的其余部分。
 4. **解析名称和类型。** 名称按 HLSL 的作用域查找，重载按参数类型选择，而不是靠文字匹配。
+5. **检查规则。** 名称和类型都已知的代码，仍然可能无法编译。转换、声明、寄存器、语义和着色器阶段的规则，都来自 Unity 的编译器实际接受的内容。
 
 头文件会在引入它的 Pass 中读取。要换一个 Pass，请使用 **选择宿主 Pass...**。
+
+### 分析有多深
+
+URP Lit 着色器的 Forward Pass 经过预处理后，是来自 102 个文件的约 72,000 个标记。不只是屏幕上的文件，全部内容都会被解析，并确定其中的名称和类型。
+
+| 层次 | 分析所了解的内容 | 能告诉你什么 |
+|---|---|---|
+| **预处理** | 在这个 Pass、平台和关键字组合下的每一个 `#include`、`#if` 和宏 | 哪些行会编译，宏会变成什么 |
+| **语法** | Unity 的两个编译器都能读的 HLSL，包括继承、方法和命名空间 | 缺少的 `;`，即使下一行还没写完 |
+| **名称和类型** | 作用域、重载、成员以及每个表达式的类型 | 调用选中的重载、不匹配的值、对只读缓冲区的写入 |
+| **阶段** | Unity 为各阶段编译的函数，以及它们能到达的代码 | 顶点函数中的 `clip`、该阶段没有的语义 |
+| **流程** | 一定会执行的代码、常量，以及到达输出的值 | 越界的索引、递归、没有写全的位置输出 |
+| **变体** | 开启其他关键字的同一个 Pass | 只在 `_ADDITIONAL_LIGHTS` 下出现的错误 |
+
+无法确定时，它不会猜测，而是保持沉默：不会因为未知的类型、无法判断的条件或找不到的 include，就把用到它们的代码标为错误。
 
 ### 一个引擎，两个产品
 
@@ -370,8 +427,10 @@ define 的值来自在 Unity 中的实测，分析结果会与记录下来的 Un
 
 - **激活和未激活的行**：在 URP Lit 着色器的 500 多个记录用例中（涵盖不同平台、URP 设置和关键字）全部一致。
 - **展开后的代码**：在 Lit、Simple Lit、Complex Lit、Unlit 和 Terrain Lit 的约 50 个记录用例中，除空白和指令外全部一致。
+- **错误**：在 Unity 6000.7.1f1 中用 FXC 和 DXC 编译了约 10,000 段小的 HLSL 代码（光线追踪只用 DXC）。能编译的 3,900 段没有一段被标为错误；被拒绝的 6,100 段中，除约 80 段外都会报告。这 80 段连同原因都列在测试中。
+- **Unity 自己的着色器**：URP 和 Core 的 Pass 与计算着色器都不会出现错误，这是逐个开启关键字、分析 2,000 多次的结果。
 
-这只涵盖已记录的用例，并非所有着色器。如果发现差异，请[告诉我们](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)。
+这只涵盖已记录的用例，规则也是根据这些用例编写的，并非所有着色器。如果发现差异，请[告诉我们](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose)。
 
 ## 参与贡献
 

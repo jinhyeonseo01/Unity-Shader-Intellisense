@@ -5,13 +5,12 @@ import { renameLocationKey } from "@clerin/shader-engine/language-service/rename
 import { graphFunctionProblems, graphsUsing, type GraphFunctionProblem } from "./graph-links";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { rankHosts, type HostPass } from "@clerin/shader-engine/unit/host-bridge";
-import { isWholeFileProgram } from "@clerin/shader-engine/unit/package-units";
-import type { PassId } from "@clerin/shader-engine/unit/unity-pass-unit";
+import { isWholeFileProgram } from "@clerin/shader-engine/unit/file-kind";
 import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer";
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, ProjectShaderMaterialsParams, UnityProject } from "../protocol";
 import { unitKey, type IndexedHost, type ProjectIndex } from "./project-index";
-import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
+import { autoInclude, includeSetOf, type AutoIncludeQuery, type IncludeSet, type IncludeSuggestion } from "./auto-include";
 import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 import { projectRename, type ProjectRename, type ProjectRenameQuery } from "./project-rename";
 import { propertyShaders } from "./project-properties";
@@ -21,10 +20,12 @@ import { keywordRename, type KeywordRename, type KeywordRenameQuery } from "./ke
 import { nameUsesQuery, type NameUsesQuery, type NameUsesResult } from "./name-uses";
 import { csharpNameQuery, type CSharpNameQuery, type CSharpNameResult } from "./csharp-name-query";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
+import { symbolHelp, type SymbolHelp, type SymbolHelpQuery } from "./symbol-help";
 import { symbolQuery, type SymbolQuery, type SymbolQueryResult } from "./symbol-search";
 
 export type IndexQuery =
   | AutoIncludeQuery
+  | { kind: "includeSet"; name: string }
   | ProjectRenameQuery
   | ShaderNameQuery
   | CSharpNameQuery
@@ -32,6 +33,7 @@ export type IndexQuery =
   | KeywordRenameQuery
   | VariantQuery
   | SymbolQuery
+  | SymbolHelpQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
   | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shader">)
   | { kind: "symbols"; name: string }
@@ -55,10 +57,12 @@ export type IndexQueryResult =
   | NameUsesResult
   | { kind: "keywordRename"; found: KeywordRename }
   | SymbolQueryResult
+  | SymbolHelp
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
   | { kind: "variants"; report: VariantResult | null }
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
+  | { kind: "includeSet"; set: IncludeSet | null }
   | ({ kind: "rename" } & ProjectRename)
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
   | { kind: "includes"; files: IndexedIncludes[] }
@@ -69,15 +73,14 @@ export type IndexQueryResult =
 function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolean): IndexQueryResult {
   const units = index.includedBy.get(fileId);
   const hosts: HostPass[] = [];
-  const programs: string[] = [];
+  // The first kernel of each.
+  const programs = new Map<string, IndexedHost>();
   if (units?.size) {
     for (const unit of index.units) {
       if (!current()) break;
       if (!units.has(unitKey(unit.fileId, unit.pass)) || !unit.files.has(fileId)) continue;
-      if (!unit.pass) {
-        if (isWholeFileProgram(unit.fileId)) programs.push(unit.fileId);
-        continue;
-      }
+      if (isWholeFileProgram(unit.fileId) && !programs.has(unit.fileId)) programs.set(unit.fileId, { shader: unit.fileId, pass: unit.pass });
+      if (!unit.pass || !isShaderFile(unit.fileId)) continue;
       hosts.push({ shaderFileId: unit.fileId, subShaderIndex: unit.pass.subShader, passIndex: unit.pass.pass,
         passName: unit.passName, fileCount: unit.files.size - 1 });
     }
@@ -85,7 +88,7 @@ function indexedHosts(index: ProjectIndex, fileId: string, current: () => boolea
   // The passes first: only a .shader has a material and keywords to preview.
   const candidates: IndexedHost[] = [
     ...rankHosts(hosts).map((host) => ({ shader: host.shaderFileId, pass: { subShader: host.subShaderIndex, pass: host.passIndex } })),
-    ...programs.sort().map((shader) => ({ shader, pass: null })),
+    ...[...programs.values()].sort((a, b) => (a.shader < b.shader ? -1 : 1)),
   ];
   const found = new Set(candidates.map(({ shader }) => shader));
   const readers = reaching(index, fileId);
@@ -210,6 +213,8 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
     ({ fileId, includes: includes.map(({ line, literal, targetFileId }) => [line, literal, targetFileId]) })) };
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
   if (query.kind === "symbolSearch" || query.kind === "symbol") return symbolQuery(index, project, query);
+  if (query.kind === "symbolHelp") return symbolHelp(index, project, query);
+  if (query.kind === "includeSet") return { kind: "includeSet", set: await includeSetOf(index, project, platform, query.name, current) };
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
   if (query.kind === "rename") return { kind: "rename", ...await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);

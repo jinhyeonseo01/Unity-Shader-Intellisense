@@ -8,11 +8,12 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import { DocumentViews } from "../src/document-views";
 import { completion, projectCompletion, signatureHelp } from "../src/features/completion";
 import { documentSymbols } from "../src/features/document-symbols";
-import { documentDiagnostics, inactiveCode } from "../src/features/file-view";
+import { documentDiagnostics, inactiveCode, variantDiagnostic } from "../src/features/file-view";
 import { prepareRename } from "../src/features/editing";
 import { hover } from "../src/features/hover";
 import { definition } from "../src/features/navigation";
 import { documentKeywords, skippedBranchAt, skippedBranches } from "../src/features/keywords";
+import { projectReferences } from "../src/features/project-search";
 import { semanticTokens } from "../src/features/semantic-tokens";
 import { shaderContext } from "../src/features/shader-context";
 import type { IndexRunner } from "../src/indexing/index-job";
@@ -251,6 +252,40 @@ test("a header can be hosted by a pass that only the preview makes include it, o
   assert.deepEqual([(await context(lib)).pass, (await context(lib)).host], ["ForwardLit", "chosen-unavailable"]);
   preview.apply({ kind: "host", projectRoot: project.root, file: header, host: null });
   assert.equal((await context(lib)).host, "auto");
+});
+
+test("a compute shader is read as its first kernel or the one the user picks, and the check on saving reads the others", async (t) => {
+  const compute = "Assets/Two.compute";
+  const text = (first: string, second: string) => [first, second, '#include "Two.hlsl"', "RWStructuredBuffer<float> r;",
+    "#ifdef WIDE", "[numthreads(8, 1, 1)] void Wide(uint id : SV_GroupIndex) { r[id] = Used(1); r[id] = nothere; }",
+    "#else", "[numthreads(1, 1, 1)] void Narrow(uint id : SV_GroupIndex) { r[id] = 1; }", "#endif"].join("\n");
+  const [narrow, wide] = ["#pragma kernel Narrow", "#pragma kernel Wide WIDE"];
+  const project = testProject(t, { [`Project/${compute}`]: text(narrow, wide), "Project/Assets/Two.hlsl": "float Used(float x) { return x; }\n" });
+  const { preview, analyses, open, context } = server(t, [project], new IndexWorker(fileURLToPath(new URL("../src/indexing/index-worker.ts", import.meta.url))));
+  const uri = open(project, compute, text(narrow, wide));
+  const found = async () => (await analyses.documentView(uri))!.view!.diagnostics!.map(({ code, line }) => [code, line]);
+  assert.equal((await context(uri)).pass, "Narrow");
+  assert.deepEqual(await found(), []);
+  const { choices, active, auto } = (await analyses.hostChoices(uri))!;
+  assert.deepEqual([choices.map(({ label }) => label), active, auto], [["Narrow", "Wide"], 0, true]);
+
+  // What only the other kernel compiles is in the index and in the check.
+  const header = open(project, "Assets/Two.hlsl", "float Used(float x) { return x; }\n");
+  assert.ok(await analyses.projectIndex(project.root));
+  const { locations } = await projectReferences(analyses, header, { line: 0, character: 7 }, false, new AbortController().signal, () => true);
+  assert.deepEqual(locations.map(({ uri: at, range }) => [at, range.start.line]), [[uri, 5]]);
+  const documentContext = (await analyses.documentContext(uri))!;
+  const report = await analyses.checkVariants(documentContext, true, new AbortController().signal);
+  const [finding, ...rest] = report!.findings;
+  assert.deepEqual([finding.pass, finding.line, finding.found.code, rest], ["Wide", 2, "HLSL_UNRESOLVED", []]);
+  assert.match(String(variantDiagnostic(documentContext, finding, "warning")!.message), /nothere.* Seen in the kernel Wide \(Assets\/Two\.compute\)\.$/);
+
+  const { shader: host, subShader, pass, name } = choices[1];
+  preview.apply({ kind: "host", projectRoot: project.root, file: compute, host: { shader: host, subShader, pass, name } });
+  assert.deepEqual([(await context(uri)).pass, await found()], ["Wide", [["HLSL_UNRESOLVED", 6]]]);
+  // The kernel moved: its name finds it.
+  open(project, compute, text(wide, narrow));
+  assert.equal((await context(uri)).pass, "Wide");
 });
 
 test("a header can be analyzed as if a pass that does not include it did, until that pass includes it", async (t) => {

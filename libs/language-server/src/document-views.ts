@@ -8,14 +8,12 @@ import path from "node:path";
 import type { Diagnostic, PublishDiagnosticsParams } from "vscode-languageserver/node";
 import type { TextDocument } from "vscode-languageserver-textdocument";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
-import { documentDiagnostics, inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
+import { diagnosticsOf } from "./document-diagnostics";
+import { inactiveCode, inactiveDiagnostics, type UnresolvedSeverity } from "./features/file-view";
 import { documentKeywords } from "./features/keywords";
 import { diagnosticKey } from "./indexing/variant-check";
-import { csharpNameDiagnostics } from "./features/csharp-names";
-import { graphFunctionDiagnostics } from "./features/graph-functions";
 import { passSummaries } from "./features/pass-summaries";
-import { shaderNameDiagnostics } from "./features/shader-names";
-import { isCSharpFile, isUnityAssetInput } from "./project/project-files";
+import { isUnityAssetInput } from "./project/project-files";
 import { documentPath } from "./project/graph-shaders";
 import type { ProjectAnalyses } from "./project/project-analyses";
 import type { FileViewParams } from "./protocol";
@@ -200,38 +198,28 @@ export class DocumentViews {
     const document = this.documents.get(uri);
     if (!document) return [];
     const version = document.version;
+    const valid = () => current() && this.documents.get(uri)?.version === version;
     const unresolved = await this.options.unresolved(uri);
     if (!current()) return [];
     const found = await analyses.documentView(uri, current);
     // The view may have recorded new readers just before an edit arrived.
     // Carry those readers into the retry even when this view cannot be sent.
-    if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
+    const reaches = found?.reaches ?? [];
+    if (!valid()) return reaches;
+    const diagnostics = await diagnosticsOf(analyses, uri, found, unresolved, valid);
+    if (!diagnostics) return reaches;
     const view = found?.view ?? null;
-    const names = unresolved === "off" ? [] : (view?.diagnostics ?? []).filter(({ code }) => code === "HLSL_UNRESOLVED").slice(0, 6);
-    const includes = found && names.length ? await analyses.suggestIncludes(found.context, {
-      positions: names.map(({ line, col }) => ({ line, col })), completion: false,
-    }, current) : [];
-    if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
-    const diagnostics: Diagnostic[] = found ? documentDiagnostics(found.context, view, unresolved, includes, found.incomplete) : [];
-    if (found && unresolved !== "off") diagnostics.push(...await graphFunctionDiagnostics(analyses, found.context, current));
-    const namesContext = unresolved !== "off" ? analyses.nameContext(uri) : null;
-    const script = isCSharpFile(uri);
-    if (namesContext && (!script || namesContext.scope.csharp)) {
-      diagnostics.push(...await shaderNameDiagnostics(analyses, namesContext, current));
-      if (script) diagnostics.push(...await csharpNameDiagnostics(analyses, namesContext, current));
-    }
-    if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
     if (!isUnityAssetInput(uri)) {
       if (this.options.fileView) {
         const keywords = found && await documentKeywords(found.context, current);
         const passes = found && isShaderFile(uri) ? await passSummaries(found.context, current) : [];
-        if (!current() || this.documents.get(uri)?.version !== version) return found?.reaches ?? [];
+        if (!valid()) return reaches;
         this.sink.fileView({ uri, version, ...inactiveCode(view), keywords, passes });
       }
       else diagnostics.push(...inactiveDiagnostics(view, document));
     }
     this.published.set(uri, { version, diagnostics, shown: new Set(view?.diagnostics?.map(diagnosticKey)), unresolved });
     this.publish(uri);
-    return found?.reaches ?? [];
+    return reaches;
   }
 }

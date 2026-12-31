@@ -10,7 +10,8 @@
 import type { Token } from "../lexer/tokens";
 import { literalType } from "../bind/binder";
 import { intrinsicReturnType, methodReturnType, objectIndexType, swizzleType } from "../types/builtins";
-import { T, commonType, isNumeric, parseNumericTypeName, withBase, type Type } from "../types/type";
+import { commonType } from "../types/conversion";
+import { T, isNumeric, parseNumericTypeName, withBase, type Type } from "../types/type";
 
 export type ArgumentTypeContext = {
   rayTracing: boolean;

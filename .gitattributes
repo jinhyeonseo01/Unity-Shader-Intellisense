@@ -4,3 +4,6 @@
 # Generated index released for the Pages build: bytes as built, no text diffs
 # (every index version, so a release commit never normalizes line endings).
 release/index-v*/** -text -diff linguist-generated
+
+# A shell reads the first line of it with its line ending.
+apps/cli/plugin/bin/shaderis text eol=lf

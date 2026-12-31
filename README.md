@@ -8,7 +8,7 @@ The convenience of [ShaderlabVSCode](https://assetstore.unity.com/packages/tools
 
 **The real code of a shader only shows after preprocessing.** Shader IntelliSense for Unity resolves every `#include`, `#if` and macro the way Unity compiles them. Turn a keyword on, and the code it brings to life lights up. Hover a macro, and see what it really becomes. Open a whole pass preprocessed, beside its source and linked to it line by line.
 
-It knows your project's Unity version, packages, URP assets and materials, so the difference of a single pass or a single keyword does not get past it.
+It knows your project's Unity version, packages, URP assets and materials, so the difference of a single pass or a single keyword does not get past it. Its errors follow what Unity's own two compilers, FXC and DXC, accept.
 
 [Web version](https://uslearn.clerindev.com/) · [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [Report a bug](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
@@ -79,9 +79,20 @@ Finds the errors you do not see on screen. On save, the keyword combinations of 
 
 ### Linting
 
-Highlights errors and potential bugs: unknown names, calls that no overload takes, silently cut vectors, properties that do not match their HLSL variable. Misspelled names, unused variables and C# habits such as `Vector3` and `Mathf.Lerp` come with a quick fix.
+See errors as you type, without waiting for Unity. An error follows what Unity's two compilers, FXC and DXC, refuse: code that one of them accepts is not called an error.
+
+- **Names and types**: unknown names, calls that no overload takes, values that do not fit, silently cut vectors, writes to what is read-only
+- **Declarations**: a name declared twice or used out of its scope, registers, modifiers and element types that do not go together
+- **Stages**: `clip` in a vertex function, `SV_Target9`, a missing semantic, an index out of range in code that runs, and how geometry, hull and domain functions are declared
+- **Unity**: properties that do not match their HLSL variable, or have none
+
+Many come with a quick fix: misspelled names, unused variables, C# habits such as `Vector3` and `Mathf.Lerp`, GLSL and older Cg such as `mix`, `vec3` and `fixed4`, and a property's missing variable.
 
 <img src="apps/vscode/images/diagnostics.webp" alt="Mathf.Lerp is C#, HLSL writes lerp: a problem with its quick fix" width="100%" />
+
+### Compute and Ray Tracing
+
+`.compute`, `.raytrace` and `.urtshader` files are analyzed as whole programs, with the macros Unity gives them. Pick a kernel in the panel as you pick a pass: each is read with the macros of its own `#pragma kernel` line. `[numthreads]`, payloads, semantics and the functions a stage does not have are checked too.
 
 ### Formatting
 
@@ -119,6 +130,28 @@ The state of your project, Unity's main shaders by topic, the graph, the symbols
 
 Everything above works without Unity running. An optional, editor-only package adds what only the running editor knows: the material you selected, settings you have not saved, and the errors of Unity's own shader compiler. [Quick Start](#quick-start) says how to install it.
 
+### AI Tools
+
+Let Claude Code, Codex, Cursor and other AI tools ask the same analysis while they write shaders. They get the answer for your project, not one from memory:
+
+- the signature and the `#include` of a name in the URP version you have
+- the problems of every pass and kernel, also those of other keywords
+- the uses of a property or a keyword in shaders, C# and materials
+- a template to start from, and what Unity's compiler says while Unity is open with the package
+
+In Claude Code:
+
+```text
+/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin install shader-intellisense@clerin
+```
+
+It then also checks a shader after each edit, and all changed ones before the work ends.
+
+Other tools take it as an MCP server: [how to set it up](apps/cli/plugin/README.md).
+
+It needs Node.js 22 or later, and works without the VS Code extension. Whether a shader compiles is still for Unity to say.
+
 ## How It Compares
 
 | | This extension | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Unity Shader](https://marketplace.visualstudio.com/items?itemName=ashiqi.UnityShader) | [ShaderLabFormatter](https://marketplace.visualstudio.com/items?itemName=LiteFeel.shaderlabformatter) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |
@@ -134,13 +167,18 @@ Everything above works without Unity running. An optional, editor-only package a
 | **Keywords read from your project's URP settings and materials** | ✅ | — | — | — | — |
 | **Preprocessed output of a whole pass** | ✅ | — | — | — | — |
 | **Errors that only another keyword combination has** | ✅ | — | — | — | — |
+| **Ray tracing shaders (`.raytrace`, `.urtshader`)** | ✅ | — | — | — | — |
+| **Errors by shader stage, such as `clip` in a vertex function** | ✅ | — | — | — | — |
+| **Errors compared with Unity's FXC and DXC compilers** | ✅ | — | — | — | — |
+| **Quick fixes for names of GLSL, Cg and C#** | ✅ | — | — | — | — |
 | **Include graph of the project** | ✅ | — | — | — | — |
 | Shader, property and keyword names in C# strings | ✅ | — | — | — | Partly |
+| Compute shaders (`.compute`) | ✅ | ✅ | Completion, highlighting | — | ✅ |
 | Mobile performance hints | — | — | ✅ | — | — |
 | Step-through shader debugging | — | — | — | — | ✅ (Windows) |
 | Price | Free, open source | Free, paid for more | Free, open source | Free, open source | Paid, free for non-commercial use |
 
-As of December 29, 2026, from what each tool says in its own documentation. **Paid**: only in its paid version. `—`: its documentation does not mention it. If something is wrong or has changed, please [open an issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues).
+From what each tool says in its own documentation, read on December 29 and 31, 2026. **Paid**: only in its paid version. `—`: its documentation does not mention it. If something is wrong or has changed, please [open an issue](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues).
 
 ## If you come from ShaderlabVSCode or Rider
 
@@ -152,6 +190,7 @@ As of December 29, 2026, from what each tool says in its own documentation. **Pa
 | Turning keywords on | They start from your project's URP settings and materials. Previews never touch the project, and can be saved, shared and reset |
 | Inactive code is greyed out | Each skipped branch says which keywords turn it on, and hover, completion and go to definition keep working inside it |
 | Preprocessed code | A macro's expansion in its hover, and the output of the whole pass, linked line by line with the source |
+| Errors in the editor | They go on to types, registers, semantics and what each shader stage allows, and follow what Unity's own compilers accept |
 | (not there) | Errors that only another keyword combination has are reported with that combination |
 
 ## Web Version
@@ -281,6 +320,7 @@ If something does not look right, there are a few things you can check:
 - Shader Graph: the code Unity makes of a graph is shown while the project is open in Unity with the Unity package. Without it a graph shows its properties, keywords and functions.
 - HDRP files get definition, hover and completion, but no rendering environment.
 - Surface shaders are not expanded.
+- Not every error of Unity's compilers is found: two resources in one register, or the limits of a whole program, are not. Unity has the last word.
 - The formatter changes whitespace only: it does not move braces, break long lines or align code.
 - Problems are written in English, Korean and Simplified Chinese; with another display language, in English. The rest of the extension is in 10 languages.
 - In the web version, package files are read-only, and references outside the current file are an approximation when several keywords are on.
@@ -333,7 +373,8 @@ flowchart TB
   PRE --> PARSE["③ Parse<br/>also code you are still typing"]
   PARSE --> BIND["④ Resolve names and types<br/>scopes, overloads, members"]
   BIND --> A["Hover, completion,<br/>navigation"]
-  BIND --> B["Errors and<br/>quick fixes"]
+  BIND --> RULES["⑤ Check the rules<br/>conversions, registers,<br/>shader stages"]
+  RULES --> B["Errors and<br/>quick fixes"]
   PRE --> C["Dimmed code,<br/>preprocessed output"]
 ```
 
@@ -341,8 +382,24 @@ flowchart TB
 2. **Preprocess.** Every token remembers the file, the position and the macro it came from. That is how the preprocessed output is linked to its source line by line, and how navigation works through macros.
 3. **Parse.** The parser tolerates errors, so an unfinished line does not break the rest of the file.
 4. **Resolve names and types.** Names follow the scopes of HLSL, and overloads are chosen by argument types, not by matching text.
+5. **Check the rules.** Code whose names and types are all known can still fail to compile. The rules for conversions, declarations, registers, semantics and shader stages come from what Unity's compilers accept.
 
 A header is read inside a pass that includes it. Choose another one with **Choose Host Pass...**.
+
+### How deep it looks
+
+Preprocessed, the forward pass of URP's Lit shader is about 72,000 tokens from 102 files. All of them are parsed, and their names and types resolved, not only the file on the screen.
+
+| Layer | What the analysis knows | What it can tell you |
+|---|---|---|
+| **Preprocessing** | Every `#include`, `#if` and macro, under this pass, platform and set of keywords | Which lines compile, and what a macro becomes |
+| **Syntax** | The HLSL both of Unity's compilers read, with inheritance, methods and namespaces | A missing `;`, also while the next line is unfinished |
+| **Names and types** | Scopes, overloads, members and the type of each expression | The overload a call takes, a value that does not fit, a write to a read-only buffer |
+| **Stages** | The functions Unity compiles for a stage, and the code they reach | `clip` in a vertex function, a semantic the stage does not have |
+| **Flow** | Code that is sure to run, constants, and values that reach an output | An index out of range, recursion, a position that is not written in full |
+| **Variants** | The same pass under other keywords | An error that only `_ADDITIONAL_LIGHTS` has |
+
+Where it cannot be sure, it stays silent instead of guessing: a type it does not know, a condition it cannot decide or a missing include is no reason for an error on the code that uses it.
 
 ### One engine, two products
 
@@ -370,8 +427,10 @@ The values of the defines come from measurements in Unity, and the results are c
 
 - **Active and inactive lines**: they agree in all of more than 500 recorded cases of URP's Lit shader, over platforms, URP settings and keywords.
 - **Expanded code**: it agrees in all of about 50 recorded cases of Lit, Simple Lit, Complex Lit, Unlit and Terrain Lit, apart from whitespace and directives.
+- **Errors**: about 10,000 small pieces of HLSL were compiled in Unity 6000.7.1f1 with FXC and DXC, those for ray tracing with DXC alone. None of the 3,900 that compile is called an error, and of the 6,100 that are refused, all but about 80 are reported. The tests list those 80 with the reason.
+- **Unity's own shaders**: no pass or compute shader of URP and Core gets an error, in more than 2,000 analyses that turn on their keywords one by one.
 
-This covers the recorded cases, not every shader. If you find a difference, please [report it](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose).
+This covers the recorded cases, which the rules were written from, not every shader. If you find a difference, please [report it](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new/choose).
 
 ## Contributing
 

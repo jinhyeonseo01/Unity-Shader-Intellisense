@@ -16,7 +16,7 @@ export const HLSL_CONSTANTS = ["true", "false"];
 const SCALAR_BASES = ["bool", "int", "uint", "half", "float", "double", "real", "min16float", "min16int", "min16uint", "min10float", "snorm", "unorm"];
 export const HLSL_VECTOR_MATRIX_TYPE = `(?:${SCALAR_BASES.join("|")})(?:[2-4](?:x[2-4])?)`;
 
-export const HLSL_OTHER_TYPES = ["float16_t", "int16_t", "uint16_t", "int64_t", "uint64_t", "dword"];
+export const HLSL_OTHER_TYPES = ["float16_t", "int16_t", "uint16_t", "int64_t", "uint64_t", "int8_t4_packed", "uint8_t4_packed", "dword"];
 
 export const HLSL_RESOURCE_TYPE =
   "(?:Texture(?:1D|1DArray|2D|2DArray|2DMS|2DMSArray|3D|Cube|CubeArray)|RWTexture(?:1D|1DArray|2D|2DArray|3D)|Buffer|RWBuffer|ByteAddressBuffer|RWByteAddressBuffer|StructuredBuffer|RWStructuredBuffer|AppendStructuredBuffer|ConsumeStructuredBuffer|InputPatch|OutputPatch|PointStream|LineStream|TriangleStream|RasterizerOrderedTexture(?:1D|1DArray|2D|2DArray|3D)|RasterizerOrderedBuffer|RasterizerOrderedByteAddressBuffer|RasterizerOrderedStructuredBuffer)";

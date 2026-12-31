@@ -15,7 +15,10 @@
 //   7. build                  site build; its prebuild finds the index current
 //   8. check:site             astro check, SEO/indexability, IDE layout,
 //                             Cloudflare Pages limits (reads dist/)
-//   9. verify:vscode          VS Code extension: bundle, VSIX, e2e tests in
+//   9. test:cli               the command for AI tools and what it says to common
+//                             mistakes (apps/cli/tests)
+//  10. build:cli              bundles it into the plugin
+//  11. verify:vscode          VS Code extension: bundle, VSIX, e2e tests in
 //                             VS Code (tools/verify-vscode.mjs)
 //
 // The heavy steps (1, 4, 5) spread their analyses over CPU cores
@@ -36,6 +39,8 @@ runCommandSuite({
     pnpmScript("check:runtime"),
     pnpmScript("build"),
     pnpmScript("check:site"),
+    pnpmScript("test:cli"),
+    pnpmScript("build:cli"),
     pnpmScript("verify:vscode"),
   ],
 });

@@ -3,7 +3,7 @@
 // makes text from the values it is given and changes nothing.
 import { l10n } from "vscode";
 import {
-  isShaderHeader, keywordsOf, type EnvironmentForm, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
+  hasPassChoice, isComputeShader, isShaderHeader, keywordsOf, type EnvironmentForm, type IndexStatus, type KeywordCatalog, type KeywordGroupContext, type KeywordOwner,
   type KeywordSelection, type PassKeywordGroup, type ShaderContext, type UnityConnection, type UnityProject,
 } from "@clerin/shader-language-server/protocol";
 import { attribute, button, CONTROL_STYLE, link, optionHtml, options, STATUS_CLASSES, STATUS_ICONS, switchHtml } from "./controls";
@@ -289,9 +289,9 @@ export function panelHtml(panel: Panel): string {
 
 function aboutHtml({ context, live, status }: NonNullable<Panel["shader"]>, { dims, problems, indexes }: Panel): string {
   const { file, shader, pass, host, project } = context;
-  // Only a pass is chosen: a program without passes hosts a header as a whole.
-  const choosable = live && (shader === null || previewedShader(context) !== null) && (host !== null || shader === null || /\.shader$/i.test(file));
-  const about = host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen")
+  // A pass or a kernel is chosen: a ray tracing shader hosts a header as a whole.
+  const choosable = live && (shader === null || hasPassChoice(shader)) && (host !== null || shader === null || hasPassChoice(file));
+  const about = isComputeShader(file) ? l10n.t("Kernel") : host === null ? l10n.t("Pass at the cursor") : host === "chosen" ? l10n.t("Pass, chosen")
     : host === "assumed" ? l10n.t("Pass, assumed to include this file")
     : host === "entered" ? l10n.t("Pass, of the shader you came from") : host === "auto" ? l10n.t("Pass, picked automatically")
     : l10n.t("Pass, picked automatically: the chosen one no longer includes this file");

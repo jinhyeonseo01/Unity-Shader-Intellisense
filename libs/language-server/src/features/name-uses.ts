@@ -10,7 +10,7 @@ import { enginePosition, lspLocations, lspRange } from "./positions";
 const MAX_HOVER_DECLARATIONS = 5;
 
 async function ask(analyses: ProjectAnalyses, { scope, fileId }: { scope: IndexScope; fileId: string }, position: Position,
-  action: NameUsesQuery["action"], signal: AbortSignal, current: () => boolean,
+  action: Exclude<NameUsesQuery["action"], "named">, signal: AbortSignal, current: () => boolean,
 ) {
   if (!scope.signal || !current()) return null;
   const answer = await analyses.searchIndex(scope, { kind: "nameUses", action, fileId, ...enginePosition(position) }, signal);

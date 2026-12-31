@@ -13,13 +13,13 @@ import { propertySites, TEXTURE_HELPERS } from "../shaderlab/material-properties
 import { propertyKeywords } from "../shaderlab/property-keywords";
 import { parseShaderLab, type PassNode, type PropertyDecl, type ShaderDocument } from "../shaderlab/shaderlab-parser";
 import { message, type Message } from "../text/message";
+import { bytesInBuffer } from "../types/buffer-layout";
 import { typeToString, type Type } from "../types/type";
 import { unitShader } from "./cursor-profile";
 import { diagnosticSpan, type Diagnostic, type DiagnosticFix, type DiagnosticSeverity, type RelatedLocation } from "./diagnostics";
-import { functionDeclarations } from "./source-structure";
+import { reached } from "./source-structure";
 
 const MATERIAL_BUFFER = "UnityPerMaterial";
-const ENTRY_STAGES = new Set(["vertex", "fragment", "hull", "domain", "geometry"]);
 
 /** The variable a material or a script can set under this name in the unit. */
 export function uniformNamed({ unit }: UnitServices, name: string): BoundSymbol | null {
@@ -74,18 +74,6 @@ type PassFacts = {
   whole: boolean;
 };
 
-// Bytes of a value in a constant buffer; null where the rules are not modeled.
-function byteSize(type: Type): number | null {
-  if (type.k === "array") {
-    const element = byteSize(type.elem);
-    return element === null || type.size === null ? null : (type.size - 1) * Math.ceil(element / 16) * 16 + element;
-  }
-  if (type.k !== "scalar" && type.k !== "vector" && type.k !== "matrix") return null;
-  if (/64|double/.test(type.base)) return null;
-  if (type.k === "matrix") return (type.cols - 1) * 16 + type.rows * 4;
-  return type.k === "vector" ? type.n * 4 : 4;
-}
-
 /** The members with their places: a value does not cross a 16-byte register, and an array or a matrix starts one. */
 function materialBuffer({ unit: { ast, bound } }: UnitServices): MaterialBuffer | null {
   const decl = ast.decls.find((candidate) => candidate.kind === "CBufferDecl" && candidate.name === MATERIAL_BUFFER) as CBufferDecl | undefined;
@@ -94,9 +82,9 @@ function materialBuffer({ unit: { ast, bound } }: UnitServices): MaterialBuffer 
   let end = 0;
   for (const member of decl.members) {
     if (member.kind !== "VarDecl") return null;
-    for (const { name, nameToken, register } of member.declarators) {
+    for (const { name, nameToken, bindings } of member.declarators) {
       const symbol = bound.globals.get(name)?.find(({ declToken }) => declToken === nameToken);
-      const size = symbol && !register ? byteSize(symbol.type) : null;
+      const size = symbol && !bindings.length ? bytesInBuffer(symbol.type) : null;
       if (!symbol || size === null) return null;
       const aligned = symbol.type.k === "array" || symbol.type.k === "matrix" || end % 16 + size > 16;
       const offset = aligned ? Math.ceil(end / 16) * 16 : end;
@@ -107,47 +95,16 @@ function materialBuffer({ unit: { ast, bound } }: UnitServices): MaterialBuffer 
   return { decl, members, size: Math.ceil(end / 16) * 16 };
 }
 
-function reachedReads(services: UnitServices): Set<string> {
-  const { bound, result } = services.unit;
-  const bodies = new Map(functionDeclarations(services).filter(({ body }) => body).map((fn) => [fn.nameToken, fn]));
-  const occurrences = [...bound.occurrences].sort((a, b) => a.token - b.token);
-  const firstFrom = (token: number) => {
-    let low = 0;
-    for (let high = occurrences.length; low < high;) {
-      const middle = (low + high) >> 1;
-      if (occurrences[middle].token < token) low = middle + 1;
-      else high = middle;
-    }
-    return low;
-  };
-  const functions = new Set<BoundSymbol>();
-  for (const pragma of result.pragmas) {
-    const [stage, entry] = pragma.text.split(/\s+/, 2);
-    if (pragma.honored && ENTRY_STAGES.has(stage)) for (const symbol of bound.globals.get(entry) ?? []) functions.add(symbol);
-  }
-  const reads = new Set<string>();
-  // A Set visits what is added while it is iterated.
-  for (const { declToken } of functions) {
-    const body = bodies.get(declToken);
-    if (!body) continue;
-    for (let i = firstFrom(body.first); i < occurrences.length && occurrences[i].token <= body.last; i++) {
-      const symbol = bound.symbols.get(occurrences[i].symbolId);
-      if (symbol?.kind === "function") functions.add(symbol);
-      else if (symbol?.kind === "variable" && occurrences[i].role !== "decl") reads.add(symbol.id);
-    }
-  }
-  return reads;
-}
-
 const facts = new WeakMap<UnitServices, PassFacts | null>();
 
 function passFacts(services: UnitServices, doc: ShaderDocument): PassFacts | null {
   const { unit } = services;
   let known = facts.get(services);
   if (known === undefined) {
-    const pass = unit.pass && doc.subShaders[unit.pass.subShader]?.passes[unit.pass.pass];
+    const id = unitShader(services) && unit.program?.pass;
+    const pass = id && doc.subShaders[id.subShader]?.passes[id.pass];
     known = pass ? {
-      services, pass, subShader: unit.pass!.subShader, buffer: materialBuffer(services), reads: reachedReads(services),
+      services, pass, subShader: id!.subShader, buffer: materialBuffer(services), reads: reached(services).reads,
       whole: !unit.ast.errors.length && unit.result.includes.every(({ targetFileId }) => targetFileId !== null),
     } : null;
     facts.set(services, known);

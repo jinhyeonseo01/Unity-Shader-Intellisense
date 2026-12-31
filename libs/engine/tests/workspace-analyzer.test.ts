@@ -166,7 +166,7 @@ test("resumed passes match full analysis across source, header and profile chang
       resolveInclude,
       loadFile: (id) => disk.has(id) ? new SourceFile(id, disk.get(id)!) : null,
     })!;
-    const b = UnitServices.analyze(preprocessed.result, null, { subShader: 0, pass: 0 });
+    const b = UnitServices.analyze(preprocessed.result, null, { fileId, pass: { subShader: 0, pass: 0 }, stage: "fragment", kernels: [] });
     const { files, ...output } = a.unit.result;
     const { files: expectedFiles, ...expected } = b.unit.result;
     assert.deepEqual([...files].map(([id, file]) => [id, file.text]), [...expectedFiles].map(([id, file]) => [id, file.text]), "files " + i);

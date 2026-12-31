@@ -20,7 +20,7 @@ intrinsic("uint3", "DispatchRaysIndex DispatchRaysDimensions");
 intrinsic("uint", "PrimitiveIndex GeometryIndex InstanceIndex InstanceID HitKind RayFlags");
 intrinsic("float", "RayTMin RayTCurrent");
 intrinsic("float3", "WorldRayOrigin WorldRayDirection ObjectRayOrigin ObjectRayDirection");
-intrinsic("float3x4", "ObjectToWorld3x4 WorldToObject3x4");
+intrinsic("float3x4", "ObjectToWorld3x4 WorldToObject3x4 ObjectToWorld WorldToObject");
 intrinsic("float4x3", "ObjectToWorld4x3 WorldToObject4x3");
 intrinsic("void", "AcceptHitAndEndSearch IgnoreHit");
 functions.set("TraceRay", operation("TraceRay", "void", [

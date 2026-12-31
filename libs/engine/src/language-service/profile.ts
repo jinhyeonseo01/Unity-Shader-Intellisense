@@ -4,8 +4,8 @@
 // query's profile is exactly that one. Every other profile, and every
 // document, is analyzed.
 
-import { isShaderFile } from "../shaderlab/shaderlab-parser";
 import type { PassId } from "../unit/unity-pass-unit";
+import { isProgram } from "../unit/file-kind";
 import type { AnalysisHost, PackageContext } from "../unit/package-units";
 
 /** What the user selected for a file: keywords, and a host `.shader` (and one of its passes). */
@@ -22,12 +22,13 @@ const ANALYZED_CONTEXTS = new Set(["host", "own-passes", "standalone"]);
  * package file the index analyzed in no context (a .shader without program
  * passes) has only the index. The host setting matters only for a header
  * analyzed in a host pass, and only when it names another shader or a pass; a
- * .shader names itself as host with the pass its shared code shows as.
+ * .shader names itself as host with the pass its shared code shows as, and a
+ * compute shader with the kernel it is read as.
  */
 export function resolveProfile(fileId: string, input: ProfileInput, index: { context: PackageContext | null } | null): ResolvedProfile {
   const keywords = [...new Set(input.keywords)].sort();
-  // The index is built for a .shader's auto view pass, so only a chosen pass is a host.
-  const viewHost = isShaderFile(fileId) && input.hostShader === fileId && input.hostPass ? { shader: fileId, pass: input.hostPass } : null;
+  // The index is built for the auto pass of a .shader and the first kernel of a compute shader, so only a chosen one is a host.
+  const viewHost = isProgram(fileId) && input.hostShader === fileId && input.hostPass ? { shader: fileId, pass: input.hostPass } : null;
   if (index === null) return { keywords, host: viewHost, source: "analysis" };
   const context = index.context;
   if (!context || !ANALYZED_CONTEXTS.has(context.kind)) return { keywords, host: null, source: "index" };

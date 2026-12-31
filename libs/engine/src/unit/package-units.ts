@@ -9,7 +9,10 @@ import { SourceFile } from "../text/source-file";
 import { parseShaderLab } from "../shaderlab/shaderlab-parser";
 import { passListLabel, shaderStructureOutline } from "../shaderlab/shaderlab-outline";
 import type { UnitServices } from "../services/services";
+import { isWholeFileProgram } from "./file-kind";
+import { kernelPass, wholeFilePasses } from "./file-unit";
 import { defaultHost, type HostPass } from "./host-bridge";
+import { kernelsOf } from "./kernels";
 import { defaultViewPass, passKey, shaderLineOwners, viewPassOf, type PassId } from "./unity-pass-unit";
 import type { UnitFileLines, WorkspaceAnalyzer } from "./workspace-analyzer";
 import { addUsage, AnalysisCache, HOST_CACHE_BYTES, UNIT_CACHE_BYTES, type CacheUsage } from "./analysis-cache";
@@ -22,17 +25,16 @@ export type PackageContext = { kind: string; shader?: string; subShader?: number
  * Host pass a header is analyzed in instead of its index context (the viewer's
  * host setting): a `.shader` and one of its passes, or null for the pass the
  * index rule picks in that shader (`autoHostPass`). A program without passes
- * (`isWholeFileProgram`) hosts a header as a whole, with no pass. For a .shader itself
- * (`shader` is the file): the pass its shared code shows as (`shaderLineOwners`).
+ * (`isWholeFileProgram`) hosts a header with one of its kernels, or with null
+ * for the first one or for a program that has none. For the file itself
+ * (`shader` is the file): the pass a .shader's shared code shows as
+ * (`shaderLineOwners`), or the kernel a compute shader is read as.
  * `assumed`: the pass does not include the header, which is analyzed as if
  * it did (`passSegments`).
  */
 export type AnalysisHost = { shader: string; pass: PassId | null; assumed?: true };
 
-/** A source Unity compiles as one program, not as the passes of a .shader. */
-export const isWholeFileProgram = (fileId: string) => /\.(?:compute|raytrace|urtshader)$/i.test(fileId);
-
-/** A pass of a host `.shader` whose unit includes the header, as the pass selector lists it. */
+/** A pass or a kernel of a host whose unit includes the header, as the pass selector lists it. */
 export type HostPassChoice = PassId & { passName: string | null; label: string; fileCount: number; line: number | null };
 
 type PassRef = { subShader: number; pass: number; startLine: number; endLine: number };
@@ -164,7 +166,7 @@ export class PackageUnits {
   }
 
   analyze(fileId: string, keywords: readonly string[], pass?: PassId, current?: () => boolean, assumedInclude?: string): Promise<UnitServices | null> {
-    const key = `${fileId}|${pass ? `${pass.subShader}.${pass.pass}` : ""}|${keywords.join(",")}|${assumedInclude ?? ""}`;
+    const key = `${programKey(fileId, pass)}|${keywords.join(",")}|${assumedInclude ?? ""}`;
     return this.cache.get(key, fileId, async (dependencies, cancelled) => {
       const result = await this.analyzer.analyze(fileId, 1, { keywords: [...keywords], pass, assumedInclude, dependencies, cancelled });
       if (result) this.paths.set(result.services, dependencies);
@@ -188,7 +190,7 @@ export class PackageUnits {
   }
 
   private filesInPass(shader: string, pass: PassId | null, keywords: readonly string[], current: () => boolean): Promise<UnitFileLines | null> {
-    const key = `${shader}|${pass ? passKey(pass) : ""}|${keywords.join(",")}`;
+    const key = `${programKey(shader, pass)}|${keywords.join(",")}`;
     return this.passFiles.get(key, shader, (dependencies, cancelled) =>
       this.analyzer.unitFiles(shader, { keywords: [...keywords], pass: pass ?? undefined, dependencies, cancelled }), current);
   }
@@ -198,37 +200,36 @@ export class PackageUnits {
     current: () => boolean,
   ): Promise<boolean> {
     // A stale pass index must not fall through to another pass in the shader.
-    if (!isWholeFileProgram(shader) && !(await this.passes(shader)).some((candidate) => pass && passKey(candidate) === passKey(pass))) return false;
+    const passes = isWholeFileProgram(shader) ? pass && await this.kernels(shader) : await this.passes(shader);
+    if (passes && !passes.some((candidate) => pass && passKey(candidate) === passKey(pass))) return false;
     return (await this.filesInPass(shader, pass, keywords, current))?.has(fileId) ?? false;
   }
 
+  private async kernels(fileId: string): Promise<PassId[]> {
+    const file = await this.analyzer.sourceFile(fileId);
+    return file ? kernelsOf(file).map((_, i) => kernelPass(i)) : [];
+  }
+
   /**
-   * Passes of `shader` whose unit includes the header, in source order.
+   * Passes of `shader` whose unit includes the header, in source order; of a
+   * compute shader, the first kernel of each set of kernel macros.
    * The web viewer uses the index's default profile when it omits keywords.
    */
   async hostPasses(fileId: string, shader: string, current = keepAnalysis, keywords: readonly string[] = []): Promise<HostPassChoice[]> {
     const file = await this.analyzer.sourceFile(shader);
     if (!file) return [];
-    const structure = parseShaderLab(file);
-    const outline = new Map(shaderStructureOutline(file, structure).map((row) => [row.symbolId, row]));
+    const read = isWholeFileProgram(shader) ? new Set(wholeFilePasses(file).map((pass) => pass && passKey(pass))) : null;
     const choices: HostPassChoice[] = [];
-    for (const sub of structure.subShaders) {
-      for (const pass of sub.passes) {
-        if (!current()) return [];
-        if (!pass.program) continue;
-        const included = await this.filesInPass(shader, { subShader: sub.index, pass: pass.index }, keywords, current);
-        if (!included?.has(fileId)) continue;
-        const row = outline.get(`${shader}#pass:${sub.index}.${pass.index}`);
-        const name = row?.name ?? pass.name ?? `Pass ${pass.index}`;
-        choices.push({
-          subShader: sub.index,
-          pass: pass.index,
-          passName: pass.name,
-          label: passListLabel({ name, lightMode: pass.lightMode, subShader: sub.index }, structure.subShaders.length),
-          fileCount: [...included.keys()].filter((id) => id !== shader && !id.startsWith("<unity>")).length,
-          line: included.get(fileId) ?? null,
-        });
-      }
+    for (const { subShader, pass, passName, label } of shaderViewPass(file, null).choices) {
+      if (!current()) return [];
+      if (read && !read.has(passKey({ subShader, pass }))) continue;
+      const included = await this.filesInPass(shader, { subShader, pass }, keywords, current);
+      if (!included?.has(fileId)) continue;
+      choices.push({
+        subShader, pass, passName, label,
+        fileCount: [...included.keys()].filter((id) => id !== shader && !id.startsWith("<unity>")).length,
+        line: included.get(fileId) ?? null,
+      });
     }
     return choices;
   }
@@ -242,7 +243,7 @@ export class PackageUnits {
   }
 
   private async hostUnit(fileId: string, host: AnalysisHost, keywords: readonly string[], current: () => boolean): Promise<UnitServices | null> {
-    if (isWholeFileProgram(host.shader)) return this.analyze(host.shader, keywords, undefined, current);
+    if (isWholeFileProgram(host.shader)) return this.analyze(host.shader, keywords, host.pass ?? undefined, current);
     const { active } = await this.hostPass(fileId, host, current);
     return active ? this.analyze(host.shader, keywords, active, current) : null;
   }
@@ -262,7 +263,10 @@ export class PackageUnits {
     if (context.kind === "host" && context.shader !== undefined) {
       return done([await this.analyze(context.shader, keywords, { subShader: context.subShader ?? 0, pass: context.pass ?? 0 }, current)]);
     }
-    if (context.kind === "standalone") return done([await this.analyze(fileId, keywords, undefined, current)]);
+    if (context.kind === "standalone") {
+      const kernel = host?.shader === fileId ? host.pass : null;
+      return done([await this.analyze(fileId, keywords, kernel ?? undefined, current)]);
+    }
     if (context.kind === "own-passes") {
       let passes = await this.passes(fileId);
       const text = line !== undefined && passes.length > 0 ? await this.analyzer.sourceText(fileId) : null;
@@ -281,6 +285,10 @@ export class PackageUnits {
   }
 }
 
+/** The program as a cache key. A compute shader without a chosen kernel is read as its first one. */
+const programKey = (fileId: string, pass: PassId | null | undefined) =>
+  `${fileId}|${pass && !(isWholeFileProgram(fileId) && pass.pass === 0) ? passKey(pass) : ""}`;
+
 /**
  * The pass of a .shader that answers for `line`: its owner under the view
  * pass (`shaderLineOwners`); a line no pass compiles (ShaderLab) goes to the
@@ -292,16 +300,24 @@ export function lineOwner(file: SourceFile, line: number, view: PassId | null): 
   return shaderLineOwners(structure, view).get(line) ?? (fallback ? passKey(fallback) : null);
 }
 
-/** A pass of a .shader its shared code can show as, as the pass selector lists it. */
-/** `lines`: the first and last line of the pass block (1-based). */
+/**
+ * A pass of a .shader its shared code can show as, or a kernel of a compute shader, as the pass selector lists it.
+ * `lines`: the first and last line of the pass block (1-based), or the line of the kernel's pragma.
+ */
 export type ViewPassChoice = PassId & { passName: string | null; label: string; lines: [number, number] };
 
 /**
  * The passes of a .shader its shared code can show as (those with a
  * program), the auto pass (`defaultViewPass`) and the one in use: `view`
- * when it is one of them, else the auto pass.
+ * when it is one of them, else the auto pass. The same for the kernels of a
+ * compute shader, of which the first is the auto one.
  */
 export function shaderViewPass(file: SourceFile, view: PassId | null): { choices: ViewPassChoice[]; auto: PassId | null; active: PassId | null } {
+  if (isWholeFileProgram(file.fileId)) {
+    const kernels = kernelsOf(file).map(({ name, line }, i): ViewPassChoice => ({ ...kernelPass(i), passName: name, label: name, lines: [line, line] }));
+    const auto = kernels.length ? kernelPass(0) : null;
+    return { choices: kernels, auto, active: view && kernels.some((kernel) => passKey(kernel) === passKey(view)) ? view : auto };
+  }
   const structure = parseShaderLab(file);
   const outline = new Map(shaderStructureOutline(file, structure).map((row) => [row.symbolId, row]));
   const choices: ViewPassChoice[] = structure.subShaders.flatMap((sub) => sub.passes.filter((pass) => pass.program).map((pass) => {

@@ -6,6 +6,7 @@
 // shaders and turns that answer into the panel's state; the profile provider
 // (bootstrap.ts) sends the stored choice with every analysis request.
 
+import { hasPassChoice } from "@clerin/shader-engine/unit/file-kind";
 import {
   getVirtualFileById,
   isVirtualFileId,
@@ -102,15 +103,17 @@ export async function refreshAnalysisBridgeState(
   const currentFile = state.documentState.filesById.get(ownerFileId)
     || getVirtualFileById(state.virtualWorkspace, ownerFileId);
   if (!currentFile) return store(readOnly("missing"));
-  const ownPasses = (currentFile as { language?: string }).language === "shaderlab";
   const lowerPath = displayPathOf(state, ownerFileId).toLowerCase();
+  const shaderLab = (currentFile as { language?: string }).language === "shaderlab";
+  // The kernels of a compute shader are chosen like the passes of a .shader.
+  const ownPasses = hasPassChoice(lowerPath);
   if (!ownPasses && !ANALYSIS_BRIDGE_HLSL_EXTENSIONS.some((ext) => lowerPath.endsWith(ext))) return store(readOnly("unsupported"));
 
   const choice = await analysisHostChoice(ownerFileId);
-  if (choice === false) return store(readOnly(ownPasses ? "shaderlab" : "standalone"));
+  if (choice === false) return store(readOnly(shaderLab ? "shaderlab" : "standalone"));
   if (!choice) return store(readOnly("missing"));
   // The index host may be a built-in analysis host, which is not a listed file.
-  // A .shader lists only itself.
+  // A .shader or a compute shader lists only itself.
   const candidates = ownPasses
     ? [{ fileId: ownerFileId, displayPath: displayPathOf(state, ownerFileId) }]
     : hostCandidates.some((option) => option.fileId === choice.shader)

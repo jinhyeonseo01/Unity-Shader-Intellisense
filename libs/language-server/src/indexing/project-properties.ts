@@ -14,7 +14,7 @@ export type PropertyShader = { file: SourceFile; doc: ShaderDocument; sites: Pro
 export function propertyShaders(index: ProjectIndex, target: ReferenceTarget): PropertyShader[] {
   if (!target.property) return [];
   const { inventory, sources } = index.observations;
-  const shaders = new Set(index.units.filter((unit) => unit.pass && unit.files.has(target.fileId)).map(({ fileId }) => fileId));
+  const shaders = new Set(index.units.filter((unit) => isShaderFile(unit.fileId) && unit.files.has(target.fileId)).map(({ fileId }) => fileId));
   return [...shaders].flatMap((id) => {
     const text = sources.get(id) ?? inventory.get(id);
     if (!text?.includes(target.name)) return [];

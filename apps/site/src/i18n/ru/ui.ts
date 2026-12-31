@@ -159,6 +159,7 @@ export const VIEWER_TEXT: ViewerTextTable = {
   "layout.highlightSettings.analyzer.summary.noFile": "Откройте файл, чтобы увидеть, с чем он анализируется.",
   "layout.highlightSettings.analyzer.summary.shaderlab": "Файл .shader анализируется в своих собственных проходах.",
   "layout.highlightSettings.analyzer.summary.ownPasses": "Общий код проходов (HLSLINCLUDE) показан так, как его компилирует {program}.",
+  "layout.highlightSettings.analyzer.summary.kernel": "Этот вычислительный шейдер читается так, как Unity компилирует его для ядра {program}.",
   "layout.highlightSettings.analyzer.summary.unsupported": "В проходе шейдера анализируются только файлы .hlsl, .hlsli и .cginc.",
   "layout.highlightSettings.analyzer.summary.unavailable": "Этот файл нельзя проанализировать в проходе шейдера.",
   "layout.highlightSettings.analyzer.summary.standalone": "Этот файл анализируется не внутри прохода шейдера, поэтому хоста у него нет.",
