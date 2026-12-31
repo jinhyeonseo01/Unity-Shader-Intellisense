@@ -10,6 +10,8 @@
 
 プロジェクトの Unity バージョン、パッケージ、URP アセット、マテリアルまで把握し、Pass 1 つ、キーワード 1 つの違いも見逃しません。エラーは、Unity の 2 つのコンパイラー FXC と DXC が受け付けるかどうかを基準に示します。
 
+<img src="https://github.com/user-attachments/assets/ca006807-5fb1-498b-bf7d-532f5ae7ce10" alt="VS Code での操作例: include グラフ、無効な行が暗く表示されたシェーダーコード、シェーダーパネル" width="100%" />
+
 [Web 版](https://uslearn.clerindev.com/ja/) · [ディスカッション](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [バグを報告](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
 ## クイックスタート
@@ -415,25 +417,22 @@ URP の Lit シェーダーの Forward Pass は、プリプロセスすると 10
 | **差分だけの再解析** | 編集すると、その前にある `#include` からプリプロセスを再開し、変わっていない宣言は解析し直しません。Lit の Forward Pass は、デスクトップ PC で初回が約 300 ms、編集後は約 20 ms です |
 | **ネイティブコードのないエンジン** | 依存パッケージのない純粋な TypeScript です。コンパイラーや SDK のインストールは不要で、プロジェクトのインデックスとバリアントのチェックは、入力を妨げないよう別のスレッドで動きます |
 
-### 1 つのエンジン、2 つの製品
+### 1 つのエンジン、3 つの製品
 
 ```mermaid
 flowchart LR
-  P["自分の Unity プロジェクト"] --> LS
-  U["Unity エディター<br/>(任意のパッケージ)"] -.-> LS
-  subgraph EXT["🧩 VS Code 拡張機能"]
-    LS["言語サーバー"] <--> VS["エディター、<br/>シェーダーパネル、<br/>ダッシュボード"]
-    LS <--> IW["バックグラウンドワーカー<br/>インデックス、<br/>バリアントのチェック"]
-  end
-  S["Unity のシェーダーソース"] --> G["インデックス生成"]
-  subgraph WEB["🌐 Web 版"]
-    IDX["作成済みのインデックス"] --> M["ブラウザーのエディター"]
-    WW["Web Worker<br/>別のキーワード、<br/>自分のファイル"] <--> M
-  end
-  G --> IDX
+  P["自分の<br/>Unity プロジェクト"] --> E
+  S["Unity の<br/>シェーダーソース"] --> E
+  E["⚙️ <b>共通の解析エンジン</b><br/>libs/engine"]
+  E --> SV["言語サーバー<br/>インデックス、<br/>バリアントのチェック"]
+  E --> WR["インデックス生成、<br/>Web Worker"]
+  U["Unity エディター<br/>(任意のパッケージ)"] -.-> SV
+  SV --> X["🧩 VS Code 拡張機能"]
+  SV --> A["🤖 AI ツール<br/>Claude Code、MCP"]
+  WR --> W["🌐 Web 版"]
 ```
 
-言語サーバーとそのワーカー、インデックス生成、Web Worker は、すべて同じエンジン(`libs/engine`)で動きます。同じコードと同じ設定なら、どこでも同じ規則で解析されます。
+3 つとも同じエンジン(`libs/engine`)で動きます。同じコードと同じ設定なら、どこでも同じ規則で解析されます。拡張機能と AI ツールは言語サーバーのコードも共有し、AI ツールはそれをエディターなしで使います。Web 版は作成済みのインデックスを読み、別のキーワードと自分のファイルはブラウザーの Web Worker が解析します。
 
 ### Unity との照合
 

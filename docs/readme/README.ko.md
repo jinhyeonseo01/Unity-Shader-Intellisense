@@ -10,6 +10,8 @@
 
 내 프로젝트의 Unity 버전, 패키지, URP 에셋, 머티리얼까지 파악해 Pass 하나, 키워드 하나의 차이도 놓치지 않습니다. 오류는 Unity의 두 컴파일러, FXC와 DXC가 받는 것을 기준으로 알려 줍니다.
 
+<img src="https://github.com/user-attachments/assets/ca006807-5fb1-498b-bf7d-532f5ae7ce10" alt="VS Code에서 둘러보기: include 그래프, 꺼진 줄이 흐려진 셰이더 코드, 셰이더 패널" width="100%" />
+
 [웹 버전](https://uslearn.clerindev.com/ko/) · [토론](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [버그 신고](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
 ## 퀵 스타트
@@ -415,25 +417,22 @@ URP Lit 셰이더의 Forward Pass는 전처리하면 파일 102개에서 온 토
 | **바뀐 곳만 다시 하는 분석** | 편집하면 그 앞의 `#include`부터 전처리를 이어 가고, 바뀌지 않은 선언은 다시 파싱하지 않습니다. Lit의 Forward Pass는 데스크톱 PC에서 처음에 약 300ms, 편집한 뒤에는 약 20ms가 걸립니다 |
 | **네이티브 코드가 없는 엔진** | 의존하는 패키지가 없는 순수 TypeScript입니다. 컴파일러나 SDK를 설치할 필요가 없고, 프로젝트 색인과 변형 검사는 입력을 방해하지 않게 별도 스레드에서 돕니다 |
 
-### 엔진 하나, 제품 둘
+### 엔진 하나, 제품 셋
 
 ```mermaid
 flowchart LR
-  P["내 Unity 프로젝트"] --> LS
-  U["Unity 에디터<br/>(선택 패키지)"] -.-> LS
-  subgraph EXT["🧩 VS Code 확장"]
-    LS["언어 서버"] <--> VS["편집기, 셰이더 패널,<br/>대시보드"]
-    LS <--> IW["백그라운드 작업 스레드<br/>프로젝트 색인, 변형 검사"]
-  end
-  S["Unity 셰이더 소스"] --> G["색인 생성기"]
-  subgraph WEB["🌐 웹 버전"]
-    IDX["미리 만든 색인"] --> M["브라우저의 편집기"]
-    WW["Web Worker<br/>다른 키워드, 내 파일"] <--> M
-  end
-  G --> IDX
+  P["내 Unity 프로젝트"] --> E
+  S["Unity 셰이더 소스"] --> E
+  E["⚙️ <b>공용 분석 엔진</b><br/>libs/engine"]
+  E --> SV["언어 서버<br/>프로젝트 색인,<br/>변형 검사"]
+  E --> WR["색인 생성기,<br/>Web Worker"]
+  U["Unity 에디터<br/>(선택 패키지)"] -.-> SV
+  SV --> X["🧩 VS Code 확장"]
+  SV --> A["🤖 AI 도구<br/>Claude Code, MCP"]
+  WR --> W["🌐 웹 버전"]
 ```
 
-언어 서버와 그 작업 스레드, 색인 생성기, Web Worker가 모두 같은 엔진(`libs/engine`)을 돌립니다. 그래서 같은 코드와 같은 설정이면 어디서나 같은 규칙으로 분석합니다.
+셋 모두 같은 엔진(`libs/engine`)을 돌립니다. 그래서 같은 코드와 같은 설정이면 어디서나 같은 규칙으로 분석합니다. 확장과 AI 도구는 언어 서버의 코드도 함께 쓰고, AI 도구는 이것을 편집기 없이 씁니다. 웹 버전은 미리 만든 색인을 읽고, 다른 키워드와 내 파일은 브라우저의 Web Worker가 분석합니다.
 
 ### Unity와 대조
 

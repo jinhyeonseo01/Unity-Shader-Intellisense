@@ -10,6 +10,8 @@
 
 它了解你项目的 Unity 版本、包、URP 资产和材质，一个 Pass、一个关键字的差别都不会放过。错误以 Unity 的两个编译器 FXC 和 DXC 是否接受为准。
 
+<img src="https://github.com/user-attachments/assets/ca006807-5fb1-498b-bf7d-532f5ae7ce10" alt="在 VS Code 中的演示：include 图、未启用的行变暗的着色器代码，以及着色器面板" width="100%" />
+
 [网页版](https://uslearn.clerindev.com/zh-cn/) · [讨论](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [报告缺陷](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
 ## 快速开始
@@ -415,25 +417,22 @@ URP Lit 着色器的 Forward Pass 经过预处理后，是来自 102 个文件�
 | **增量分析** | 编辑之后，预处理从该处之前的某个 `#include` 继续，没有变化的声明不会重新解析。在台式机上，Lit 的 Forward Pass 首次分析约 300 毫秒，编辑后约 20 毫秒 |
 | **没有原生代码的引擎** | 纯 TypeScript，没有依赖包。无需安装编译器或 SDK，项目索引和变体检查在单独的线程中运行，不妨碍输入 |
 
-### 一个引擎，两个产品
+### 一个引擎，三个产品
 
 ```mermaid
 flowchart LR
-  P["你的 Unity 项目"] --> LS
-  U["Unity 编辑器<br/>（可选的包）"] -.-> LS
-  subgraph EXT["🧩 VS Code 扩展"]
-    LS["语言服务器"] <--> VS["编辑器、着色器面板、<br/>仪表板"]
-    LS <--> IW["后台工作线程<br/>项目索引、变体检查"]
-  end
-  S["Unity 着色器源码"] --> G["索引生成器"]
-  subgraph WEB["🌐 网页版"]
-    IDX["预先生成的索引"] --> M["浏览器中的编辑器"]
-    WW["Web Worker<br/>其他关键字、你的文件"] <--> M
-  end
-  G --> IDX
+  P["你的 Unity 项目"] --> E
+  S["Unity 着色器源码"] --> E
+  E["⚙️ <b>共用的分析引擎</b><br/>libs/engine"]
+  E --> SV["语言服务器<br/>项目索引、<br/>变体检查"]
+  E --> WR["索引生成器、<br/>Web Worker"]
+  U["Unity 编辑器<br/>（可选的包）"] -.-> SV
+  SV --> X["🧩 VS Code 扩展"]
+  SV --> A["🤖 AI 工具<br/>Claude Code、MCP"]
+  WR --> W["🌐 网页版"]
 ```
 
-语言服务器及其工作线程、索引生成器和 Web Worker 都运行同一个引擎（`libs/engine`），因此同样的代码在同样的设置下，在任何地方都遵循同样的规则。
+三者都运行同一个引擎（`libs/engine`），因此同样的代码在同样的设置下，在任何地方都遵循同样的规则。扩展和 AI 工具还共用语言服务器的代码，AI 工具无需编辑器即可使用它。网页版读取预先生成的索引，其他关键字和你的文件由浏览器中的 Web Worker 分析。
 
 ### 与 Unity 对照
 
