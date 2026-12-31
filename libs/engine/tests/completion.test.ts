@@ -8,7 +8,7 @@ import { UnitServices } from "../src/services/services";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
 import { USUAL_MODIFIERS } from "../src/hlsl/modifiers";
-import { completionsAt, describeCompletion, nameFit } from "../src/language-service/completion";
+import { completionsAt, describeCompletion, nameFit, nameKindsAt } from "../src/language-service/completion";
 
 const FILE = "c.hlsl";
 
@@ -243,4 +243,14 @@ float4 F() {
   assert.match(describeCompletion(member.services, FILE, member.line, member.col, "Sample")!.info.title, /^float4 Sample\(/);
   const field = unitAt(source.replace("|", "Sun(1).|"));
   assert.equal(describeCompletion(field.services, FILE, field.line, field.col, "color")?.info.title, "half3 color");
+});
+
+test("the kinds of names that a place takes are those that the list has there", () => {
+  const declared = "struct S { float m; }; typedef float T; float V; float F() { return 1; }\n#define M 1\ncbuffer B { float inB; };\n";
+  const kindOf = { S: "struct", T: "typedef", V: "variable", F: "function", M: "macro", B: "cbuffer" };
+  for (const place of ["float4 frag() { | }", "float4 frag() { return |; }", "float4 frag() { const | }", "void f(|) {}", "|", "float |", "float4 frag() { S s; s.| }"]) {
+    const { services, line, col } = unitAt(declared + place);
+    const listed = new Set(completionsAt(services, FILE, line, col).map(({ label }) => label));
+    assert.deepEqual([...nameKindsAt(services, FILE, line, col)].sort(), Object.entries(kindOf).filter(([name]) => listed.has(name)).map(([, kind]) => kind).sort(), place);
+  }
 });

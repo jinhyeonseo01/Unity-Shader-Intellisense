@@ -11,6 +11,9 @@ import {
   type Position,
   type SignatureHelp,
 } from "vscode-languageserver/node";
+import { message } from "@clerin/shader-engine/text/message";
+import type { IncludeSuggestion } from "../indexing/auto-include";
+import { messageText } from "../messages";
 import type { DocumentContext, ProjectAnalyses } from "../project/project-analyses";
 import { aboutName, described } from "./hover";
 import { declaredAt } from "./markdown";
@@ -37,7 +40,7 @@ const KINDS: Record<string, CompletionItemKind> = {
 export const COMPLETION_TRIGGERS = [".", "#", ":", "[", '"', "<", "/"];
 
 /** What the client can show of an item, and take once for a whole list. */
-export type CompletionSupport = Pick<NonNullable<CompletionClientCapabilities["completionItem"]>, "snippetSupport" | "labelDetailsSupport">
+export type CompletionSupport = Pick<NonNullable<CompletionClientCapabilities["completionItem"]>, "snippetSupport" | "labelDetailsSupport" | "resolveSupport">
   & { itemDefaults?: string[] };
 
 /**
@@ -89,34 +92,46 @@ export async function projectCompletion(analyses: ProjectAnalyses, context: Docu
     !context.files.readOnly(context.fileId) && !/^\s*#/.test(linePrefix);
   const word = /[A-Za-z_][A-Za-z0-9_]*$/.exec(linePrefix);
   const member = !!word && /(?:\.|::)\s*$/.test(linePrefix.slice(0, word.index));
-  // The index worker tries includes on its own thread while this one reads the names in scope.
+  const uri = fileUri(context.files, context.fileId);
+  // An editor that takes no edit with the item it asks for again gets only names whose include was tried.
+  const untried = uri !== null && !!supports.resolveSupport?.properties.includes("additionalTextEdits");
+  // The index worker looks for includes on its own thread while this one reads the names in scope.
   const [{ items, itemDefaults }, suggestions] = await Promise.all([
     completion(context, position, current, trigger, supports),
     enabled && !member && word && word[0].length >= 2
-      ? analyses.suggestIncludes(context, { positions: [enginePosition(position)], completion: true }, current, signal) : [],
+      ? analyses.suggestIncludes(context, { positions: [enginePosition(position)], completion: true, untried }, current, signal) : [],
   ]);
   const names = !trigger && !member && word && word[0].length >= 2 && !/^\s*#/.test(linePrefix);
   if (names && current()) items.push(...await skippedItems(context, position, word[0], items, current));
   if (!enabled || member || !current()) return { items, itemDefaults, isIncomplete: false };
   const inScope = new Set(items.map(({ label }) => label));
-  for (const suggestion of suggestions) {
+  for (const [place, suggestion] of suggestions.entries()) {
     if (inScope.has(suggestion.name)) continue;
-    const { name, kind, line, startCol, endCol, insert, headers, text } = suggestion;
-    const point = { line: insert.line - 1, character: insert.col - 1 };
+    const { name, kind, line, startCol, endCol, headers, tried } = suggestion;
     items.push({
       label: name,
       kind: KINDS[kind] ?? CompletionItemKind.Text,
       labelDetails: { description: `+ include ${headers.map((header) => header.split("/").at(-1)).join(", ")}` },
-      sortText: `9${name}`,
+      // The search has the likeliest names first.
+      sortText: `9${String(place).padStart(3, "0")}`,
       textEdit: { range: { start: { line: line - 1, character: startCol - 1 }, end: { line: line - 1, character: endCol - 1 } }, newText: name },
-      additionalTextEdits: [{ range: { start: point, end: point }, newText: text }],
+      ...(tried ? includeEdit(suggestion) : { data: { uri: uri!, position, include: true } satisfies LookedUp }),
     });
   }
   return { items, itemDefaults, isIncomplete: true };
 }
 
-/** What `resolveCompletion` looks up again: the completion's place and, for a name that a condition skips, its declaration. */
-type LookedUp = { uri: string; position: Position; declared?: { fileId: string; line: number } };
+function includeEdit({ insert, text }: IncludeSuggestion): Pick<CompletionItem, "additionalTextEdits"> {
+  const point = { line: insert.line - 1, character: insert.col - 1 };
+  return { additionalTextEdits: [{ range: { start: point, end: point }, newText: text }] };
+}
+
+/**
+ * What `resolveCompletion` looks up again: the completion's place and, for a
+ * name that a condition skips, its declaration. `include`: a name of a header
+ * whose include is still to be tried.
+ */
+type LookedUp = { uri: string; position: Position; declared?: { fileId: string; line: number }; include?: true };
 
 /** Names the program reads but its conditions skip, each with the condition. */
 async function skippedItems(context: DocumentContext, position: Position, prefix: string, inScope: readonly CompletionItem[], current: () => boolean): Promise<CompletionItem[]> {
@@ -131,10 +146,19 @@ async function skippedItems(context: DocumentContext, position: Position, prefix
 /** The document an item that needs more is for; null for one that is complete. */
 export const completionUri = ({ data }: CompletionItem): string | null => (data as LookedUp | undefined)?.uri ?? null;
 
-/** Adds what a hover says of the name, or for one that is off where it is and the keywords that turn it on, which take trials. */
-export async function resolveCompletion(context: DocumentContext, item: CompletionItem, current: () => boolean): Promise<CompletionItem> {
-  const { position, declared } = item.data as LookedUp;
+/**
+ * Adds what a hover says of the name. For one that is off: where it is and the
+ * keywords that turn it on. For one that needs an include: the edit that adds
+ * it. The last two take trials.
+ */
+export async function resolveCompletion(analyses: ProjectAnalyses, context: DocumentContext, item: CompletionItem, current: () => boolean, signal: AbortSignal): Promise<CompletionItem> {
+  const { position, declared, include } = item.data as LookedUp;
   const documented = (parts: string[]) => ({ documentation: { kind: MarkupKind.Markdown, value: parts.join("\n\n") } });
+  if (include) {
+    const [found] = await analyses.suggestIncludes(context, { positions: [enginePosition(position)], completion: true, picked: item.label }, current, signal);
+    if (found) return { ...item, detail: found.text.trim(), ...includeEdit(found) };
+    return current() ? { ...item, ...documented([messageText(message("completion.noInclude", { name: item.label }))]) } : item;
+  }
   if (!declared) {
     const answer = await context.service.describeCompletion(context.fileId, enginePosition(position), item.label, context.profile, current);
     return answer ? { ...item, detail: answer.title, ...documented(described(context, answer)) } : item;

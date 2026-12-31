@@ -259,6 +259,7 @@ export const MESSAGES = {
   // Quick fixes
   "fix.write": "Write '{text}'",
   "fix.addInclude": "Add {includes}",
+  "completion.noInclude": "No include is added: the ones that declare '{name}' change other code here or are missing something themselves.",
   "fix.addWords": "Add '{words}' to '{name}'",
   "fix.removeNew": "Remove 'new'",
   "fix.remove": "Remove '{name}'",

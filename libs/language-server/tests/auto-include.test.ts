@@ -38,13 +38,13 @@ async function prepare(project: ReturnType<typeof testProject>, inventory: strin
     editorVersion: project.editorVersion ?? undefined, keywordsFor: (file) => projectKeywords(project, file.fileId), current,
   });
   assert.ok(index);
-  const request = async (word: string, completion: boolean, text = buffer) => {
+  const request = async (word: string, completion: boolean, text = buffer, list: { untried?: boolean; picked?: string } = {}) => {
     const file = new SourceFile(fileId, text);
     const offset = file.text.indexOf(word);
     assert.ok(offset >= 0);
     return autoInclude(index, project, process.platform, {
       kind: "autoInclude", fileId, positions: [file.positionOf(offset + (completion ? word.length : 0))],
-      profile, openDocuments: new Map([[fileId, text]]), completion, currentIndex: false,
+      profile, openDocuments: new Map([[fileId, text]]), completion, ...list, currentIndex: false,
     }, current);
   };
   return { profile, host, request, index };
@@ -233,4 +233,31 @@ test("include trials keep their sources and read a changed file again", async (t
   fs.writeFileSync(path.join(project.root, ...header.split("/")), "float OtherValue;");
   trialSourceChanged(project.root, header);
   assert.deepEqual(await found("SharedVal"), []);
+});
+
+test("a completion list has the names of the project's own headers at once, and an include for the one that is picked", async (t) => {
+  const own = "Assets/MyInput.hlsl";
+  const clash = "Assets/Clash.hlsl";
+  const project = testProject(t, {
+    [`Project/${own}`]: "struct InitializeOutput { float3 color; };\nvoid InitializeSurface(float2 uv, out InitializeOutput o) { o = (InitializeOutput)0; }",
+    [`Project/${clash}`]: "#define Existing 9\nfloat InitializeClash() { return 1; }",
+  }, urpPackages, "d3d12");
+  const { request } = await prepare(project, [own, clash, `Packages/${urp}/Shaders/Lit.shader`], "");
+  const text = (typed: string) => shader(`#include "${core}"\nfloat Existing;\nfloat4 frag() : SV_Target { ${typed} return Existing; }`);
+  const list = await request("Initialize", true, text("Initialize"), { untried: true });
+  const names = list.map(({ name }) => name);
+  assert.deepEqual(names.slice(0, 3).sort(), ["InitializeClash", "InitializeOutput", "InitializeSurface"], "the project's own go first");
+  assert.ok(names.includes("InitializeBRDFData"), "then those of public headers");
+  assert.deepEqual(list.filter(({ name }) => names.slice(0, 3).includes(name)).map(({ tried }) => tried), [false, false, false]);
+  // The editor asks for the picked one with the word typed so far, or with the name already in its place.
+  for (const typed of ["Initialize", "InitializeSurface"]) {
+    const found = await request("Initialize", true, text(typed), { picked: "InitializeSurface" });
+    assert.deepEqual(found.map(({ name, headers, tried }) => [name, ...headers, tried]), [["InitializeSurface", own, true]], typed);
+  }
+  assert.deepEqual(await request("Initialize", true, text("Initialize"), { picked: "InitializeClash" }), []);
+  assert.ok(!(await request("Initialize", true, text("Initialize"), { untried: true })).some(({ name }) => name === "InitializeClash"), "a refused one is gone");
+  // Only types where a type is written, and nothing where a name is made up.
+  const kinds = async (typed: string) => new Set((await request("Initialize", true, text(typed), { untried: true })).filter(({ tried }) => !tried).map(({ kind }) => kind));
+  assert.deepEqual([...await kinds("const Initialize")], ["struct"]);
+  assert.deepEqual([...await kinds("float Initialize")], []);
 });

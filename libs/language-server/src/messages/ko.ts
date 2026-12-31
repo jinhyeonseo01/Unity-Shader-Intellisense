@@ -253,6 +253,7 @@ export const KO: Record<MessageKey, string> = {
   "urt.raygenHeader": "Unity Core의 {backend} 레이 생성 헤더를 읽지 못했습니다.",
   "fix.write": "'{text}'로 쓰기",
   "fix.addInclude": "{includes} 추가",
+  "completion.noInclude": "include를 넣지 않습니다. '{name}'을(를) 선언한 헤더를 여기에 넣으면 다른 코드가 달라지거나, 그 헤더에 필요한 것이 모자랍니다.",
   "fix.addWords": "'{name}'에 '{words}' 추가",
   "fix.removeNew": "'new' 지우기",
   "fix.remove": "'{name}' 지우기",

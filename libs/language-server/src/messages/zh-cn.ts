@@ -253,6 +253,7 @@ export const ZH_CN: Record<MessageKey, string> = {
   "urt.raygenHeader": "无法加载 Unity Core 的 {backend} 光线生成头文件。",
   "fix.write": "改为“{text}”",
   "fix.addInclude": "添加 {includes}",
+  "completion.noInclude": "不会添加 include：声明 '{name}' 的头文件在此处会改变其他代码，或者其自身缺少所需内容。",
   "fix.addWords": "为“{name}”添加“{words}”",
   "fix.removeNew": "删除“new”",
   "fix.remove": "删除“{name}”",

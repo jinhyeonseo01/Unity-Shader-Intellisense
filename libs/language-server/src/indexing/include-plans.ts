@@ -11,9 +11,10 @@ import type { ProjectIndex } from "./project-index";
 
 const catalogs = new WeakMap<ProjectIndex, Map<string, IncludeDeclaration[]>>();
 const packageOf = (id: string) => /^Packages\/[^/]+/.exec(id)?.[0];
-const publicLibrary = (id: string) => /^Packages\/[^/]+\/ShaderLibrary\//.test(id);
+/** Whether a package has the header for the shaders of others. */
+export const isPublicHeader = (id: string) => /^Packages\/[^/]+\/ShaderLibrary\//.test(id);
 /** Whether a package's shader declares it for itself, such as the `_MainTex` of the terrain. */
-export const isShadersVariable = ({ fileId, kind }: IncludeDeclaration) => kind === "variable" && fileId.startsWith("Packages/") && !publicLibrary(fileId);
+export const isShadersVariable = ({ fileId, kind }: IncludeDeclaration) => kind === "variable" && fileId.startsWith("Packages/") && !isPublicHeader(fileId);
 /** The headers that declare the material of a shader. */
 export const materialHeadersOf = (known: ReadonlyMap<string, readonly IncludeDeclaration[]>) => new Set(known.get("UnityPerMaterial")?.map(({ fileId }) => fileId));
 
@@ -46,7 +47,7 @@ const plansOf = new WeakMap<ProjectIndex, Map<string, string[][]>>();
 
 /** Whether a pass reads the header by its own choice: its shader or the shader's own headers include it. */
 const isEntry = (shader: string, { fromFileId, targetFileId, skippedByGuard }: IncludeRecord): boolean => targetFileId !== null && !skippedByGuard && isShaderHeader(targetFileId) &&
-  (fromFileId === shader || (publicLibrary(targetFileId) && !publicLibrary(fromFileId)));
+  (fromFileId === shader || (isPublicHeader(targetFileId) && !isPublicHeader(fromFileId)));
 
 const bases = new WeakMap<ProjectIndex, ReadonlySet<string>>();
 
@@ -100,7 +101,7 @@ function findPlans(index: ProjectIndex, origins: ReadonlySet<string>, materialHe
         const fact = entries.get(targetFileId) ?? { users: new Set(), earlier: new Map<string, Users>() };
         fact.users.add(unit);
         for (const header of earlier) {
-          if (header === targetFileId || routes.has(header) || !publicLibrary(header) || (packageOf(header) !== packageOf(targetFileId) && !base.has(header))) continue;
+          if (header === targetFileId || routes.has(header) || !isPublicHeader(header) || (packageOf(header) !== packageOf(targetFileId) && !base.has(header))) continue;
           const users = fact.earlier.get(header) ?? new Set();
           users.add(unit);
           fact.earlier.set(header, users);
@@ -114,7 +115,7 @@ function findPlans(index: ProjectIndex, origins: ReadonlySet<string>, materialHe
   // A public header that one shader alone enters is that shader's: SSAO.hlsl also brings the normals texture. The header with the declaration goes before it.
   const place = (header: string) => {
     // Blit.hlsl of the Core package lies in another folder, and the shaders of URP include it.
-    if (!publicLibrary(header) && !usersOf(header).some(({ fileId }) => packageOf(fileId) !== packageOf(header))) return entries.has(header) ? 3 : 4;
+    if (!isPublicHeader(header) && !usersOf(header).some(({ fileId }) => packageOf(fileId) !== packageOf(header))) return entries.has(header) ? 3 : 4;
     if (new Set(usersOf(header).map(({ fileId }) => fileId)).size > 1) return 0;
     return origins.has(header) ? 1 : 2;
   };

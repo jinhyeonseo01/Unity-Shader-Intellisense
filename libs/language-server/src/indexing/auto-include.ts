@@ -1,9 +1,11 @@
 // Includes to add to a file for the names it lacks. Each is tried: the file is
-// analyzed with the line in it before anyone is offered it.
+// analyzed with the line in it before anyone is given the edit. A completion
+// list does not wait for that: it has the names that the index knows, and the
+// one that is picked is tried.
 import { beforeIncludeSite, includeEditSite, includedDeclaration, includeEffect, offeredDeclarations, type IncludeDeclaration, type IncludeEditSite } from "@clerin/shader-engine/language-service/include-trial";
 import { headerNeeds, undeclaredNames } from "@clerin/shader-engine/language-service/undeclared-names";
 import { dialectNames } from "@clerin/shader-engine/language-service/dialect-names";
-import { completionsAt, nameFit } from "@clerin/shader-engine/language-service/completion";
+import { completionsAt, nameFit, nameKindsAt } from "@clerin/shader-engine/language-service/completion";
 import type { QueryProfile } from "@clerin/shader-engine/language-service/language-service";
 import { TEXTURE_HELPERS } from "@clerin/shader-engine/shaderlab/material-properties";
 import { isShaderFile, parseShaderLab } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
@@ -11,7 +13,7 @@ import type { Position } from "@clerin/shader-engine/text/source-file";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { isShaderHeader, type UnityProject } from "../protocol";
 import { projectKeywords } from "../project/project-keywords";
-import { entryPlans, includeCatalog, isShadersVariable, materialHeadersOf } from "./include-plans";
+import { entryPlans, includeCatalog, isPublicHeader, isShadersVariable, materialHeadersOf } from "./include-plans";
 import type { ProjectIndex } from "./project-index";
 import { TrialSources } from "./trial-sources";
 
@@ -22,6 +24,10 @@ export type AutoIncludeQuery = {
   profile: QueryProfile;
   openDocuments: ReadonlyMap<string, string>;
   completion: boolean;
+  /** Whether a completion list may have names whose include was not tried. One of them is asked for again as `picked`. */
+  untried?: boolean;
+  /** The one name of the completion list to find an include for. */
+  picked?: string;
   currentIndex: boolean;
 };
 
@@ -35,6 +41,8 @@ export type IncludeSuggestion = {
   insert: Position;
   text: string;
   headers: string[];
+  /** The code was analyzed with the include. Otherwise it is the likeliest one, and no edit to make yet. */
+  tried: boolean;
 };
 
 /**
@@ -190,7 +198,7 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
       if (!current()) return [];
       // The code of the header reads otherwise with the macros it lacked: only a new problem speaks against it.
       if (!trial || undeclaredNames(trial).some((undeclared) => undeclared.name === name) || includeEffect(base, trial, fileId, site, text.length).newProblem) continue;
-      return [{ name, kind: "header", line: at.line, startCol: at.col, endCol: at.col, insert: file.positionOf(site.insert), headers, text }];
+      return [{ name, kind: "header", line: at.line, startCol: at.col, endCol: at.col, insert: file.positionOf(site.insert), headers, text, tried: true }];
     }
     return [];
   };
@@ -198,10 +206,12 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
   const forWord = async (at: Position, site: IncludeEditSite): Promise<IncludeSuggestion[]> => {
     if (query.completion && site.prefix.length < 2) return [];
     const original = file.text.slice(site.start, site.end);
-    const fits = query.completion ? [...known.keys()].flatMap((name) => {
+    const { picked } = query;
+    const one = picked ?? (query.completion ? null : original);
+    const fits = one === null ? [...known.keys()].flatMap((name) => {
       const fit = nameFit(name, site.prefix);
       return fit === null || !declarations(name).length ? [] : [{ name, fit }];
-    }) : declarations(original).length ? [{ name: original, fit: 0 }] : [];
+    }) : declarations(one).length ? [{ name: one, fit: 0 }] : [];
     if (!fits.length) return [];
     const base = await analyzed(site, at.line);
     if (!base || !current()) return [];
@@ -209,13 +219,20 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
     const written = pp.tokens.findIndex((token) => token.fileId === fileId && token.start === site.start && !token.expansion);
     if (written < 0 || (!query.completion && !undeclaredNames(base).some(({ token }) => token === written))) return [];
     const visible = new Set(query.completion ? completionsAt(base, fileId, at.line, at.col).map(({ label }) => label) : []);
+    const kinds = query.completion ? nameKindsAt(base, fileId, at.line, at.col) : [];
+    if (query.completion && !kinds.length) return [];
     const included = new Set([...pp.files.keys(), ...pp.includes.flatMap((edge) => edge.targetFileId ? [edge.targetFileId] : [])]);
-    // Few headers are tried, so those that the project's passes read most go first.
+    const isOwn = (declared: IncludeDeclaration) => !files.readOnly(declared.fileId);
+    // A name of the project's own header or of a package's public one is no guess, so the list has it before its include is tried.
+    const sure = (name: string) => query.untried ? declarations(name).find((declared) => kinds.includes(declared.kind) && (isOwn(declared) || isPublicHeader(declared.fileId))) : undefined;
+    // The project's own names go first, then those that its passes read most.
     const readers = (name: string) => Math.max(...declarations(name).map((declared) => index.includedBy.get(declared.fileId)?.size ?? 0));
     const typed = site.prefix.toLowerCase();
-    const names = fits.filter(({ name }) => !visible.has(name) && !declarations(name).some((declared) => included.has(declared.fileId)))
-      .map((entry) => ({ ...entry, whole: entry.name.toLowerCase() === typed, readers: readers(entry.name) }))
-      .sort((a, b) => Number(b.whole) - Number(a.whole) || a.fit - b.fit || b.readers - a.readers || a.name.length - b.name.length || a.name.localeCompare(b.name));
+    // A macro may stand for a type, which only its definition shows.
+    const suits = (name: string) => !query.completion || declarations(name).some(({ kind }) => kind === "macro" || kinds.includes(kind));
+    const names = fits.filter(({ name }) => !visible.has(name) && suits(name) && !declarations(name).some((declared) => included.has(declared.fileId)))
+      .map((entry) => ({ ...entry, whole: entry.name.toLowerCase() === typed, own: declarations(entry.name).some(isOwn), readers: readers(entry.name) }))
+      .sort((a, b) => Number(b.whole) - Number(a.whole) || a.fit - b.fit || Number(b.own) - Number(a.own) || b.readers - a.readers || a.name.length - b.name.length || a.name.localeCompare(b.name));
     const around = JSON.stringify([file.text.slice(0, site.start), file.text.slice(site.end), profile]);
     if (query.completion && (typing?.fileId !== fileId || typing.around !== around)) typing = { fileId, around, tried: new Map() };
     const tried = query.completion ? typing!.tried : new Map<string, Offers>();
@@ -254,34 +271,38 @@ async function tryIncludes(index: ProjectIndex, project: UnityProject, platform:
       return null;
     };
     const works = (name: string) => [...tried.keys()].some((text) => boundBy(text, name)) && !!editOf(name)?.bound;
+    const listed = (name: string) => sure(name) !== undefined || works(name);
     const hasEnough = () => {
       let count = 0;
-      return names.some(({ name }) => works(name) && ++count >= ENOUGH_NAMES);
+      return names.some(({ name, whole }) => listed(name) && (whole || ++count >= ENOUGH_NAMES));
     };
-    let enough = hasEnough();
+    const refused = (name: string) => editsFor(name).filter(({ text }) => tried.get(text) === null).length;
     const started = performance.now();
-    const mayTry = () => query.completion ? trials === 0 || performance.now() - started < COMPLETION_TRIAL_MS : trials < MAX_TRIALS;
+    const mayTry = () => query.completion && picked === undefined ? trials === 0 || performance.now() - started < COMPLETION_TRIAL_MS : trials < MAX_TRIALS;
+    let enough = hasEnough();
+    // Finding the headers of a name takes time too, so only for the first ones that wait for a trial.
+    const waiting = names.filter(({ name }) => !listed(name)).slice(0, ENOUGH_NAMES);
+    while (current() && mayTry()) {
+      // A name that many headers declare must not keep the others from their first trial.
+      const [next] = waiting.filter(({ name, whole }) => (whole || !enough) && !works(name) && editOf(name))
+        .map((entry) => ({ ...entry, refused: entry.whole ? 0 : refused(entry.name) })).sort((a, b) => a.refused - b.refused);
+      if (!next) break;
+      const { headers, text } = editOf(next.name)!;
+      trials++;
+      const offers = await include(headers, text);
+      if (!current()) return [];
+      tried.set(text, offers);
+      if (offers) enough ||= hasEnough();
+    }
     const answers: IncludeSuggestion[] = [];
     let inner = 0;
-    for (const { name, fit, whole } of names) {
-      if (!current() || answers.length >= MAX_NAMES) break;
-      if (fit === 2 && inner >= MAX_INNER_NAMES) break;
-      // Finding the headers of a name takes time too, so only for one that they can still be tried for.
-      const open = () => (whole || !enough) && mayTry();
-      if (!open() && !works(name)) continue;
-      let edit = editOf(name);
-      while (edit && !edit.bound && open()) {
-        trials++;
-        const offers = await include(edit.headers, edit.text);
-        if (!current()) return answers;
-        tried.set(edit.text, offers);
-        if (offers) enough ||= hasEnough();
-        edit = editOf(name);
-      }
-      if (!edit?.bound) continue;
-      if (whole) enough = true;
-      answers.push({ name, kind: edit.bound.kind, line: at.line, startCol: file.positionOf(site.start).col,
-        endCol: file.positionOf(site.end).col, insert: file.positionOf(site.insert), headers: edit.headers, text: edit.text });
+    for (const { name, fit } of names) {
+      if (answers.length >= MAX_NAMES || (fit === 2 && inner >= MAX_INNER_NAMES)) break;
+      const edit = listed(name) ? editOf(name) : null;
+      const declared = edit?.bound ?? sure(name);
+      if (!edit || !declared) continue;
+      answers.push({ name, kind: declared.kind, line: at.line, startCol: file.positionOf(site.start).col, endCol: file.positionOf(site.end).col,
+        insert: file.positionOf(site.insert), headers: edit.headers, text: edit.text, tried: !!edit.bound });
       if (fit === 2) inner++;
     }
     return answers;
