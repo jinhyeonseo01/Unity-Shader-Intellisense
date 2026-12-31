@@ -10,6 +10,8 @@ The convenience of [ShaderlabVSCode](https://assetstore.unity.com/packages/tools
 
 It knows your project's Unity version, packages, URP assets and materials, so the difference of a single pass or a single keyword does not get past it. Its errors follow what Unity's own two compilers, FXC and DXC, accept.
 
+<img width="1466" height="781" alt="Animation155" src="https://github.com/user-attachments/assets/ca006807-5fb1-498b-bf7d-532f5ae7ce10" />
+
 [Web version](https://uslearn.clerindev.com/) · [Discussions](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/discussions) · [Report a bug](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/issues/new?template=bug_report.yml)
 
 ## Quick Start
