@@ -142,7 +142,7 @@ Claude Code、Codex、Cursor 等 AI 工具在编写着色器时可以查询同�
 在 Claude Code 中这样安装：
 
 ```text
-/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin marketplace add https://uslearn.clerindev.com/plugin/marketplace.json
 /plugin install shader-intellisense@clerin
 ```
 

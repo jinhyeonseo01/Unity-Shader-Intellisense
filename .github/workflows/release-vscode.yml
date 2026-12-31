@@ -92,7 +92,7 @@ jobs:
           - **AI tools** (optional): in Claude Code run the two commands below. For other tools, download the plugin's \`.zip\` and follow the README in it. Needs Node.js 22 or later.
 
           \`\`\`
-          /plugin marketplace add $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/marketplace.json
+          /plugin marketplace add https://uslearn.clerindev.com/plugin/marketplace.json
           /plugin install shader-intellisense@clerin
           \`\`\`
           NOTES
@@ -111,8 +111,9 @@ jobs:
           node apps/vscode/scripts/package.mjs
           node apps/cli/scripts/build.mjs
 
-      # The list names this release's zip by its address and hash, and users add
-      # the list of the latest release, so nobody has to clone the repository.
+      # The list names this release's zip by its address and hash, so nobody has
+      # to clone the repository. Users add it by an address of the site, which
+      # leads to that of the latest release (apps/site/public/_redirects).
       - name: Pack the plugin and write its list
         env:
           VERSION: ${{ steps.version.outputs.version }}
