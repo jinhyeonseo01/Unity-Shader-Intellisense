@@ -4,6 +4,10 @@
 
 - Completion has the names of your own headers, and of a package's public ones, from the first letters on, before they are included. The include is found for the name that you pick. Before, a name was in the list only once its header had been tried, and those of URP went first: `InitializeSurface` of your own header was missing at `Initialize`.
 - Your own names go before those of packages among the names that need an include, and only names that can stand at the cursor are listed.
+- Renaming a texture property also renames what Unity finds by its name: `sampler_MainTex`, `_MainTex_ST`, `_MainTex_TexelSize` and `_MainTex_HDR`. Before, they kept the old name. If C# or an animation uses one of them by name, nothing is renamed and the message says where it is used.
+- A texture declared with `TEXTURE2D(_MainTex)` or used in `TRANSFORM_TEX(uv, _MainTex)` can be renamed.
+- Renaming a property changes its variable in every pass of the shader, also where each pass declares its own.
+- `unityShader.format.maxEmptyLines` says how many empty lines in a row formatting keeps, from 0 to 2. It is 1, as before.
 - The README has the address of the plugin for AI tools that Claude Code can install from.
 
 ## 1.3.0

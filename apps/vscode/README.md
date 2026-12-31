@@ -87,11 +87,11 @@ Many come with a quick fix: misspelled names, unused variables, C# habits such a
 
 ### Formatting
 
-**Format Document** and **Format Selection** tidy indentation, the spaces around operators, line ends and runs of empty lines. Alignment, braces and macros stay as you wrote them. The preprocessed output opens formatted too.
+**Format Document** and **Format Selection** tidy indentation, the spaces around operators, line ends and runs of empty lines. Alignment, braces and macros stay as you wrote them. A setting says how many empty lines in a row stay. The preprocessed output opens formatted too.
 
 ### Navigation
 
-Go to definition, find references, rename and call hierarchy work through macros and into URP and Core. `UsePass`, `Fallback` and shader, property and keyword names in C# strings lead to their shader. Renaming a keyword also changes its materials and C# strings, after you have seen which.
+Go to definition, find references, rename and call hierarchy work through macros and into URP and Core. `UsePass`, `Fallback` and shader, property and keyword names in C# strings lead to their shader. Renaming a keyword also changes its materials and C# strings, after you have seen which. Renaming a texture also renames its sampler and its `_ST`, `_TexelSize` and `_HDR` variables.
 
 ### Include Graph
 
@@ -202,6 +202,11 @@ If something does not look right, there are a few things you can check:
 A header means nothing on its own, so the unit of analysis is **one pass, as Unity compiles it**: the pass is put together with the defines Unity injects, preprocessed, parsed, and its names and types are resolved. Then the code is checked against the rules for conversions, registers, semantics and shader stages.
 
 It looks at the whole pass, not only the file on the screen: preprocessed, the forward pass of URP's Lit shader is about 72,000 tokens from 102 files. Where it cannot be sure, it stays silent instead of guessing.
+
+- **A syntax tree, not text patterns.** `#include`, `#if` and macros are resolved first, so that `TEXTURE2D(_MainTex);` is the declaration it becomes. A parser written for Unity's HLSL then builds the tree of the pass, with the type of every expression.
+- **It follows the compiler.** Macros are joined as FXC joins them, and overloads are ranked by the conversions of their arguments.
+- **Edits are tried before they are made.** A rename is made in memory first, and the passes that read the name are analyzed again under the keywords that matter. If a name would mean something else, nothing changes.
+- **Fast after each key.** Only what an edit can change is analyzed again: about 20 ms for that pass on a desktop PC. The project index and the variant checks run in a thread of their own.
 
 The results are compared with recorded output of Unity's own preprocessor, and the errors with what FXC and DXC say in Unity about 10,000 small pieces of HLSL: none of those that compile is called an error. [More, with diagrams](https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/blob/main/README.md#how-it-works)
 

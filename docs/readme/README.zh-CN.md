@@ -96,11 +96,11 @@ VSCodium、Cursor 等其他版本可从 [Open VSX](https://open-vsx.org/extensio
 
 ### 格式化
 
-**格式化文档**和**格式化选定内容**会整理缩进、运算符两侧的空格、行尾和连续空行。对齐、大括号和宏保持原样。预处理结果打开时也已格式化。
+**格式化文档**和**格式化选定内容**会整理缩进、运算符两侧的空格、行尾和连续空行。对齐、大括号和宏保持原样。最多保留几个连续空行可以在设置中指定。预处理结果打开时也已格式化。
 
 ### 代码导航
 
-转到定义、查找引用、重命名和调用层次结构可以穿过宏，一直进入 URP 和 Core。`UsePass`、`Fallback` 以及 C# 字符串中的着色器、属性和关键字名称也能跳转到对应的着色器。重命名关键字时，会先显示将要更改的位置，并同时修改材质和 C# 字符串。
+转到定义、查找引用、重命名和调用层次结构可以穿过宏，一直进入 URP 和 Core。`UsePass`、`Fallback` 以及 C# 字符串中的着色器、属性和关键字名称也能跳转到对应的着色器。重命名关键字时，会先显示将要更改的位置，并同时修改材质和 C# 字符串。重命名纹理时，它的采样器以及 `_ST`、`_TexelSize`、`_HDR` 变量也会一起改名。
 
 ### Include 图
 
@@ -294,6 +294,7 @@ Claude Code、Codex、Cursor 等 AI 工具在编写着色器时可以查询同�
 | `unityShader.inlayHints.macroTypes` | `real3` 之类的宏所代表的类型 | `false` |
 | `unityShader.format.enabled` | 用**格式化文档**和**格式化选定内容**整理着色器文件 | `true` |
 | `unityShader.format.generatedCode` | 将预处理结果和 Shader Graph 的代码格式化后显示 | `true` |
+| `unityShader.format.maxEmptyLines` | 格式化时最多保留的连续空行数（0 到 2） | `1` |
 | `unityShader.csharp.enabled` | C# 字符串中的着色器、关键字和属性名称 | `true` |
 | `unityShader.unifiedRayTracingBackend` | `.urtshader` 文件的读取方式：`compute` 或 `hardware` | `compute` |
 | `unityShader.standalone.unityVersion` | Unity 项目之外的文件夹和文件所用的 Unity 版本 | `auto` |
@@ -400,6 +401,19 @@ URP Lit 着色器的 Forward Pass 经过预处理后，是来自 102 个文件�
 | **变体** | 开启其他关键字的同一个 Pass | 只在 `_ADDITIONAL_LIGHTS` 下出现的错误 |
 
 无法确定时，它不会猜测，而是保持沉默：不会因为未知的类型、无法判断的条件或找不到的 include，就把用到它们的代码标为错误。
+
+### 为什么准确
+
+它不是靠匹配文字，而是为整个 Pass 建立语法树，求出每个表达式的类型，再据此回答。
+
+| 技术 | 作用 |
+|---|---|
+| **宏展开之后的语法树** | Unity 的着色器用宏来声明。只看写下的文字，`TEXTURE2D(_MainTex);` 和 `CBUFFER_START(UnityPerMaterial)` 并没有说明声明了什么。因此先处理 `#include`、`#if` 和宏，再由专为 Unity 的 HLSL 编写的解析器，用编译器实际得到的代码建立语法树 |
+| **遵循 FXC 的预处理器** | Unity 在 Direct3D 上默认使用的 FXC 与标准 C 不同，会先展开 `##` 两侧再拼接。这个预处理器也这样做，所以 URP 用宏拼出的名称与 Unity 中一致 |
+| **按转换代价选择重载** | 对调用的每个参数，从完全匹配到向量被截断依次排序，像编译器一样选出最合适的重载。转到定义会到达那一个函数，而不是所有同名函数 |
+| **先试后改** | 重命名会先在内存中进行。读到该名称的 Pass 会在相关的关键字下重新分析，并逐一比较所有名称。只要有一个含义会改变，就什么也不改。格式化也同样逐个比较标记 |
+| **增量分析** | 编辑之后，预处理从该处之前的某个 `#include` 继续，没有变化的声明不会重新解析。在台式机上，Lit 的 Forward Pass 首次分析约 300 毫秒，编辑后约 20 毫秒 |
+| **没有原生代码的引擎** | 纯 TypeScript，没有依赖包。无需安装编译器或 SDK，项目索引和变体检查在单独的线程中运行，不妨碍输入 |
 
 ### 一个引擎，两个产品
 

@@ -96,11 +96,11 @@ Many come with a quick fix: misspelled names, unused variables, C# habits such a
 
 ### Formatting
 
-**Format Document** and **Format Selection** tidy indentation, the spaces around operators, line ends and runs of empty lines. Alignment, braces and macros stay as you wrote them. The preprocessed output opens formatted too.
+**Format Document** and **Format Selection** tidy indentation, the spaces around operators, line ends and runs of empty lines. Alignment, braces and macros stay as you wrote them. A setting says how many empty lines in a row stay. The preprocessed output opens formatted too.
 
 ### Navigation
 
-Go to definition, find references, rename and call hierarchy work through macros and into URP and Core. `UsePass`, `Fallback` and shader, property and keyword names in C# strings lead to their shader. Renaming a keyword also changes its materials and C# strings, after you have seen which.
+Go to definition, find references, rename and call hierarchy work through macros and into URP and Core. `UsePass`, `Fallback` and shader, property and keyword names in C# strings lead to their shader. Renaming a keyword also changes its materials and C# strings, after you have seen which. Renaming a texture also renames its sampler and its `_ST`, `_TexelSize` and `_HDR` variables.
 
 ### Include Graph
 
@@ -294,6 +294,7 @@ The settings you are most likely to change are on the dashboard's **Settings** p
 | `unityShader.inlayHints.macroTypes` | The type a macro such as `real3` stands for | `false` |
 | `unityShader.format.enabled` | Format shader files with **Format Document** and **Format Selection** | `true` |
 | `unityShader.format.generatedCode` | Show the preprocessed output and the code of Shader Graphs formatted | `true` |
+| `unityShader.format.maxEmptyLines` | How many empty lines in a row formatting keeps, from 0 to 2 | `1` |
 | `unityShader.csharp.enabled` | Shader, keyword and property names in C# strings | `true` |
 | `unityShader.unifiedRayTracingBackend` | How `.urtshader` files are read: `compute` or `hardware` | `compute` |
 | `unityShader.standalone.unityVersion` | The Unity version for folders and files outside a Unity project | `auto` |
@@ -400,6 +401,19 @@ Preprocessed, the forward pass of URP's Lit shader is about 72,000 tokens from 1
 | **Variants** | The same pass under other keywords | An error that only `_ADDITIONAL_LIGHTS` has |
 
 Where it cannot be sure, it stays silent instead of guessing: a type it does not know, a condition it cannot decide or a missing include is no reason for an error on the code that uses it.
+
+### What makes it precise
+
+It does not match text patterns. It builds the syntax tree of the whole pass, with the type of every expression, and answers from that.
+
+| Technique | What it does |
+|---|---|
+| **A syntax tree after macro expansion** | Unity's shaders declare through macros. As written, `TEXTURE2D(_MainTex);` and `CBUFFER_START(UnityPerMaterial)` do not say what they declare. So `#include`, `#if` and macros are resolved first, and a parser written for Unity's HLSL builds the tree from what the compiler gets |
+| **A preprocessor that follows FXC** | FXC, Unity's default compiler for Direct3D, expands the operands of `##` before it joins them, unlike standard C. This preprocessor does the same, so names that URP puts together from macros are the names Unity gets |
+| **Overloads by conversion cost** | Every argument of a call is ranked from an exact match to a cut vector, and the best overload wins, as in a compiler. Go to definition leads to that one, not to every function of the name |
+| **Edits tried before they are made** | A rename is made in memory first. The passes that read the name are analyzed again, under the keywords that matter to it, and every name is compared. If one would mean something else, nothing changes. Formatting is compared token by token in the same way |
+| **Incremental analysis** | After an edit, preprocessing goes on from an `#include` before it, and declarations that did not change are not parsed again. The forward pass of Lit takes about 20 ms after an edit, and 300 ms the first time, on a desktop PC |
+| **An engine without native code** | Plain TypeScript with no dependencies. There is no compiler or SDK to install, and the project index and the variant checks run in a thread of their own while you type |
 
 ### One engine, two products
 
