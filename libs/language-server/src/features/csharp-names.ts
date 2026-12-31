@@ -3,6 +3,7 @@ import { message } from "@clerin/shader-engine/text/message";
 import { messageText } from "../messages";
 import type { ProjectAnalyses } from "../project/project-analyses";
 import type { IndexScope } from "../project/project-indexing";
+import { SOURCE } from "./diagnostic-codes";
 import { lspRange } from "./positions";
 
 type Context = { scope: IndexScope; fileId: string };
@@ -33,7 +34,7 @@ export async function csharpNameDiagnostics(analyses: ProjectAnalyses, { scope, 
   const answer = await analyses.searchIndex(scope, { kind: "csharpNames", action: "diagnostics", fileId }, scope.signal);
   if (!current() || scope.signal.aborted || answer?.kind !== "csharpNames") return [];
   return (answer.missing ?? []).map(({ at, kind, name, shader }) => ({
-    range: lspRange(at), severity: DiagnosticSeverity.Warning, source: "unity-shader",
+    range: lspRange(at), severity: DiagnosticSeverity.Warning, source: SOURCE,
     code: kind === "property" ? "CS_PROPERTY_NOT_FOUND" : "CS_KEYWORD_NOT_FOUND",
     message: messageText(kind === "property" ? message("csharp.noProperty", { shader, name }) : message("csharp.noKeyword", { shader, name })),
   }));

@@ -19,6 +19,9 @@ node_modules/
 /apps/vscode/LICENSE
 /apps/vscode/.vscode-test/
 
+# The command line and its plugin, bundled
+/apps/cli/dist/
+
 # Temp folders of the fixture checks (tools/_lib/run-ts-fixture-check.mjs)
 /apps/site/.tmp-*/
 

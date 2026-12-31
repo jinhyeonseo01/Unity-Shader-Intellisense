@@ -77,6 +77,9 @@ function table(index: ProjectIndex, project: UnityProject): Row[] {
   return all;
 }
 
+/** Every name the project's shader files declare. */
+export const symbolNames = (index: ProjectIndex, project: UnityProject): ReadonlySet<string> => new Set(table(index, project).map(({ name }) => name));
+
 /** Names first: the same, then those that start with the words, then those that have them. */
 function nameRank({ name, lower }: Row, query: string, words: readonly string[]): number {
   if (name === query) return 0;

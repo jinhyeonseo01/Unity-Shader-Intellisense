@@ -8,6 +8,7 @@ import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin
 import { UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { isProgram } from "@clerin/shader-engine/unit/file-kind";
+import type { ViewPassChoice } from "@clerin/shader-engine/unit/package-units";
 import { withDefines } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { IndexedHost } from "../indexing/project-index";
@@ -53,6 +54,9 @@ type Located<T> = Project<T> & { fileId: string };
 export type DocumentContext = Pick<Located<unknown>, "project" | "files" | "service" | "profiles" | "hosts" | "fileId"> & {
   profile: QueryProfile; hostSource: HostSource; revision: number;
 };
+
+/** What a file was found to be in one context. `incomplete`: an include it reads, or one of theirs, was not found. */
+export type AnalyzedView = { context: DocumentContext; view: FileViewAnswer | null; incomplete: boolean };
 
 // Keep other paths tried separate: only files actually read can gain a host.
 type Reads = { service: LanguageService; fileId: string; files: Set<string>; candidates: Set<string> };
@@ -458,6 +462,13 @@ export class ProjectAnalyses<T = unknown> {
     return { project, files, service, profiles, hosts, fileId: shader, profile: { keywords: profiles.keywords(shader), host }, hostSource: "chosen", revision: this.preview.revision };
   }
 
+  /** The line (1-based) of the shader whose include brings the file into the pass, as `isPass` tells it; without one, into the shader's program. */
+  async lineBringing(root: string, shader: string, isPass: ((pass: ViewPassChoice) => boolean) | null, keywords: readonly string[], target: string): Promise<number | null> {
+    const service = this.projectAtRoot(root)?.service;
+    const pass = isPass && (await service?.programPasses(shader))?.find(isPass);
+    return !service || pass === undefined ? null : service.lineBringing({ shader, pass }, keywords, target);
+  }
+
   /** The passes a header can be analyzed in, or a .shader's own, and the one in use. */
   async hostChoices(uri: string, current = () => true): Promise<Omit<HostChoices, "revision"> | null> {
     const [located] = this.locate(uri);
@@ -546,9 +557,9 @@ export class ProjectAnalyses<T = unknown> {
    * `reachedBy`. `reaches`: the other open documents it reads and its last
    * analysis did not, since the pass it ran in may now host them; none after
    * a first analysis, since opening a document reaches the headers it can
-   * host. `incomplete`: an include it reads, or one of theirs, was not found. Null: the document is in no project.
+   * host. Null: the document is in no project.
    */
-  async documentView(uri: string, current = () => true): Promise<{ context: DocumentContext; view: FileViewAnswer | null; incomplete: boolean; reaches: string[] } | null> {
+  async documentView(uri: string, current = () => true): Promise<(AnalyzedView & { reaches: string[] }) | null> {
     const context = await this.documentContext(uri, current);
     if (!context || !current()) return null;
     const answer = await context.service.fileViewWithDependencies(context.fileId, context.profile, current);

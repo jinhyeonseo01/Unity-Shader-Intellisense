@@ -11,7 +11,7 @@ define("CallShader", "raygeneration miss closesthit callable");
 define("ReportHit", "intersection");
 define("IgnoreHit AcceptHitAndEndSearch", "anyhit");
 define("WorldRayOrigin WorldRayDirection RayTMin RayTCurrent RayFlags", "miss closesthit anyhit intersection");
-define("ObjectRayOrigin ObjectRayDirection PrimitiveIndex InstanceIndex InstanceID HitKind ObjectToWorld3x4 ObjectToWorld4x3 WorldToObject3x4 WorldToObject4x3", "closesthit anyhit intersection");
+define("ObjectRayOrigin ObjectRayDirection PrimitiveIndex InstanceIndex InstanceID HitKind ObjectToWorld3x4 ObjectToWorld4x3 WorldToObject3x4 WorldToObject4x3 ObjectToWorld WorldToObject", "closesthit anyhit intersection");
 
 /** The stage as its users call it. */
 export const stageTitle = (stage: string): string => (stage === "kernel" ? "compute" : stage);

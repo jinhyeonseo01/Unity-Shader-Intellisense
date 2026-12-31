@@ -5,7 +5,8 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { SourceFile } from "@clerin/shader-engine/text/source-file";
 import { LanguageService } from "@clerin/shader-engine/language-service/language-service";
-import { autoInclude, includeCatalog, trialSourceChanged } from "../src/indexing/auto-include";
+import { autoInclude, includeSetOf, trialSourceChanged } from "../src/indexing/auto-include";
+import { includeCatalog } from "../src/indexing/include-plans";
 import { buildProjectIndex } from "../src/indexing/project-index";
 import { diskProjectHost, ProjectFiles } from "../src/project/project-files";
 import { projectKeywords } from "../src/project/project-keywords";
@@ -46,7 +47,7 @@ async function prepare(project: ReturnType<typeof testProject>, inventory: strin
       profile, openDocuments: new Map([[fileId, text]]), completion, currentIndex: false,
     }, current);
   };
-  return { profile, host, request };
+  return { profile, host, request, index };
 }
 
 test("a cancelled include catalog never publishes partial rows and a finished one is reused", async (t) => {
@@ -122,6 +123,38 @@ test("the header offered is the one that shaders share, not one that also brings
   const none = async (word: string, body: string) => assert.deepEqual(await request(word, false, shader(body)), [], word);
   await none("SampleNormal", `#include "${core}"\nTexture2D _Map;\nfloat4 frag() : SV_Target { SampleNormal(0, ${map}); return 0; }`);
   await none("Light l", "TEXTURE2D(_Map);\nfloat4 frag() : SV_Target { Light l = GetMainLight(); return SAMPLE_TEXTURE2D(_Map, sampler_Map, 0); }");
+});
+
+test("the headers told for a name are those that a pass without other code reads", async (t) => {
+  const needs = "Assets/Needs.hlsl";
+  const project = testProject(t, { [`Project/${needs}`]: "V Doubled(V v) { return v; }" }, urpPackages, "d3d12");
+  const { index } = await prepare(project, [needs, ...["Lit", "SimpleLit", "Utils/CopyDepth", "Utils/CoreBlit", "Utils/ScreenSpaceAmbientOcclusion"].map((name) => `Packages/${urp}/Shaders/${name}.shader`)], "");
+  const told = async (name: string) => {
+    const set = await includeSetOf(index, project, process.platform, name, current);
+    return set && [set.verified, ...set.headers.map((id) => path.posix.basename(id, ".hlsl")), ...set.needs];
+  };
+  for (const [name, ...headers] of [
+    ["TransformObjectToHClip", "Core"], ["GetMainLight", "Core", "Lighting"], ["UniversalFragmentPBR", "Core", "Lighting"],
+    // GBufferOutput.hlsl brings it to more passes, for what else it has.
+    ["PackNormalWSToTexture", "Core", "PackNormalsTexture"], ["SampleSceneDepth", "DeclareDepthTexture"], ["Vert", "Core", "Blit"],
+  ]) assert.deepEqual(await told(name), [true, ...headers], name);
+  assert.deepEqual(await told("Doubled"), [false, "Needs", "V"]);
+  assert.equal(await told("NoSuchName"), null);
+});
+
+test("what an included header needs is included before it", async (t) => {
+  const project = testProject(t, {}, urpPackages, "d3d12");
+  const text = shader(`#pragma vertex vert\n#pragma fragment frag\n#include "${lighting}"\nfloat4 vert(float4 p : POSITION) : SV_POSITION { return p; }\nfloat4 frag() : SV_Target { return GetMainLight().distanceAttenuation; }`);
+  const { request, profile, host } = await prepare(project, [`Packages/${urp}/Shaders/Lit.shader`], text);
+  const [found, ...others] = await request(`"${lighting}"`, false);
+  assert.deepEqual([found?.headers, found?.text, others], [[core], `    #include "${core}"\n`, []]);
+  const service = new LanguageService({ ...host, declarations: () => null, packageContext: async () => null, ready: async () => undefined });
+  const needs = async (version: number, source: string) => {
+    service.setDocument(fileId, source, version);
+    return (await service.fileView(fileId, profile))!.diagnostics!.filter(({ code }) => code === "HLSL_HEADER_NEEDS").length;
+  };
+  const at = new SourceFile(fileId, text).offsetOf(found.insert);
+  assert.deepEqual([await needs(1, text), await needs(2, text.slice(0, at) + found.text + text.slice(at))], [1, 0]);
 });
 
 test("a variable that a shader declares itself gets a header of the project, never one of a package's shader", async (t) => {

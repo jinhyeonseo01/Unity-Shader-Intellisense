@@ -26,6 +26,9 @@ type CachedPackage = { folder: string; version: unknown; unpacked: number };
 /** A package the project has, by its name. */
 export const packageOf = ({ packages }: UnityProject, name: string) => packages?.find((unityPackage) => unityPackage.name === name);
 
+/** Those that Unity has yet to put on disk, by their names. */
+export const packagesNotOnDisk = ({ packages }: UnityProject): string[] => (packages ?? []).flatMap(({ name, path: folder }) => (folder === null ? [name] : []));
+
 /** The packages of the project's lock, in its order; null when there is no readable lock. */
 export function readPackages(projectRoot: string, editor: string | null, platform: NodeJS.Platform): UnityPackage[] | null {
   const packagesFolder = path.join(projectRoot, "Packages");

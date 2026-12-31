@@ -12,7 +12,7 @@ import type { Entry } from "./entries";
 import { tokenSpan, type Unit } from "./finding";
 import type { Frame, LiveCode, LiveReport } from "./live-code";
 
-const ATOMIC = /^Interlocked(?:Add|And|Max|Min|Or|Xor|Exchange|CompareExchange|CompareStore)$/;
+const ATOMIC = /^Interlocked(?:Add|And|Max|Min|Or|Xor|Exchange|CompareExchange|CompareStore|CompareExchangeFloatBitwise|CompareStoreFloatBitwise)$/;
 // One of the compilers exchanges a float.
 const COMPUTES = /^Interlocked(?:Add|And|Max|Min|Or|Xor)$/;
 const FILTERS = /^Sample(?:Level|Bias|Grad|Cmp|CmpLevelZero)?$/;

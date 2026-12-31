@@ -130,6 +130,28 @@ Unity を待たずに、入力中にエラーがわかります。基準は Unit
 
 ここまでの機能は、Unity を起動していなくてもすべて使えます。任意で追加するエディター専用パッケージは、実行中のエディターだけが知っていることを加えます。選択中のマテリアル、まだ保存していない設定、Unity のシェーダーコンパイラーのエラーです。インストール方法は[クイックスタート](#クイックスタート)にあります。
 
+### AI ツール
+
+Claude Code、Codex、Cursor などの AI ツールが、シェーダーを書きながら同じ解析に問い合わせられます。記憶ではなく、いまのプロジェクトに合った答えが返ります。
+
+- インストール済みの URP のバージョンでの、名前のシグネチャと `#include`
+- すべてのパスとカーネルの問題。ほかのキーワードでだけ起きる問題も含みます
+- プロパティとキーワードがシェーダー、C#、マテリアルで使われている場所
+- 新しいシェーダーのテンプレートと、Unity パッケージを入れて Unity を開いているときのコンパイラーの結果
+
+Claude Code では次のようにインストールします。
+
+```text
+/plugin marketplace add https://github.com/jinhyeonseo01/Unity-Shader-Intellisense/releases/latest/download/marketplace.json
+/plugin install shader-intellisense@clerin
+```
+
+インストールすると、シェーダーを編集するたびに、また作業を終える前に変更したシェーダーをすべて検査します。
+
+ほかのツールには MCP サーバーとして登録します: [設定方法](../../apps/cli/plugin/README.md)(英語)。
+
+Node.js 22 以降が必要です。VS Code 拡張機能がなくても使えます。シェーダーがコンパイルできるかどうかは、これまでどおり Unity が決めます。
+
 ## 他のツールとの比較
 
 | | この拡張機能 | [Omni Shader Tools](https://marketplace.visualstudio.com/items?itemName=amlovey.amlovey-omnishader-vsc) | [Unity Shader](https://marketplace.visualstudio.com/items?itemName=ashiqi.UnityShader) | [ShaderLabFormatter](https://marketplace.visualstudio.com/items?itemName=LiteFeel.shaderlabformatter) | [JetBrains Rider](https://www.jetbrains.com/help/rider/Enabling-shader-keywords.html) |

@@ -32,8 +32,10 @@ const said = (diagnostics: Diagnostics) => diagnostics.map(({ code, message }) =
 /** What says that the code does not compile. A name nothing declares is a warning, whose level is a setting. */
 const refusals = (diagnostics: Diagnostics) => diagnostics.filter(({ code, severity }) => severity === "error" || code === "HLSL_PARSE" || code === "HLSL_UNRESOLVED");
 
-const cases = await Promise.all(Object.entries(RULE_CASES).map(async ([name, source]) =>
-  ({ name, verdict: unity.cases[name], refused: refusals(await diagnosticsOf(name, ruleShader(name, [rulePass(source)]))) })));
+const cases = await Promise.all(Object.entries(RULE_CASES).map(async ([name, source]) => {
+  const all = await diagnosticsOf(name, ruleShader(name, [rulePass(source)]));
+  return { name, verdict: unity.cases[name], all, refused: refusals(all) };
+}));
 
 test("code that one of Unity's compilers takes has no error", () => {
   const wrong = cases.map((item) => ({ ...item, refused: item.verdict.fxc || item.verdict.dxc ? item.refused.filter(({ severity }) => severity === "error") : item.refused }))
@@ -88,8 +90,15 @@ const GAPS: Record<string, string> = {
   enumFromInt: "the values of an enum",
   enumIncrement: "the values of an enum",
   enumUniformValue: "the values of an enum",
+  dxcQuadVector: "a vector where a function takes one condition",
   usingMissing: "a namespace that is not there",
 };
+
+test("what only DXC has is known, with the types it gives", () => {
+  const known = cases.filter(({ name, verdict }) => /^dxc[A-Z]/.test(name) && !verdict.dxc);
+  assert.ok(known.length > 10);
+  assert.deepEqual(known.filter(({ all }) => all.length).map(({ name, all }) => `${name}: ${said(all)}`), []);
+});
 
 test("code that both compilers reject has a line, but for the known gaps", () => {
   const missed = cases.filter(({ verdict, refused }) => verdict.fxc && verdict.dxc && !refused.length).map(({ name }) => name);

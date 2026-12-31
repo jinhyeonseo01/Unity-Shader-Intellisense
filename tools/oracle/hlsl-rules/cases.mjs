@@ -9,6 +9,28 @@
  * @type {Record<string, [string, string, Record<string, any>?]>}
  */
 export const RULE_CASES = {
+  // --- functions that only DXC has. `require`: the features that bring their shader model
+  dxcHelperLane: ["", "bool helper = IsHelperLane(); return helper;"],
+  dxcQuadVote: ["", "bool any = QuadAny(i.uv.x > 0) && QuadAll(i.uv.y > 0); return any;"],
+  dxcAllEqual: ["", "bool2 same = WaveActiveAllEqual(i.uv); return same.y;"],
+  dxcMatch: ["", "uint4 mask = WaveMatch(i.uv); return mask.w;", { require: "WaveMultiPrefix" }],
+  dxcMultiPrefix: ["", "float2 sum = WaveMultiPrefixSum(i.uv, uint4(1, 0, 0, 0)) + WaveMultiPrefixProduct(i.uv, uint4(1, 0, 0, 0)); uint count = WaveMultiPrefixCountBits(i.uv.x > 0, uint4(1, 0, 0, 0)); return sum.y + count;", { require: "WaveMultiPrefix" }],
+  dxcMultiPrefixBits: ["", "uint2 v = (uint2)i.uv; uint4 mask = 1; uint2 bits = WaveMultiPrefixBitAnd(v, mask) | WaveMultiPrefixBitOr(v, mask) | WaveMultiPrefixBitXor(v, mask); return bits.y;", { require: "WaveMultiPrefix" }],
+  dxcAddUint64: ["", "uint2 sum = AddUint64((uint2)i.uv, uint2(1, 0)); uint4 two = AddUint64(uint4(sum, sum), 1); return two.w;"],
+  dxcAndOr: ["", "bool2 inside = and(i.uv > 0, i.uv < 1); return or(inside, false).x;"],
+  dxcNormal: ["", "bool2 normal = isnormal(i.uv); return normal.y;"],
+  dxcDot4: ["", "int s = dot4add_i8packed((uint)i.uv.x, 1, 2); uint u = dot4add_u8packed((uint)i.uv.x, 1, 2); return s + u;", { require: "WaveMultiPrefix" }],
+  dxcDot2: ["", "float sum = dot2add((half2)i.uv, (half2)i.uv, 1.0); return sum;", { require: "Native16Bit WaveMultiPrefix" }],
+  dxcPacked: ["", "uint8_t4_packed u = pack_u8((uint4)i.uv.x); int8_t4_packed s = pack_clamp_s8((int4)i.uv.x); uint4 a = unpack_u8u32(u); int4 b = unpack_s8s32(s); uint word = pack_clamp_u8(b) + (uint)pack_s8(b); return a.w + b.w + word;", { require: "Int64BufferAtomics" }],
+  dxcPacked16: ["", "int16_t4 a = unpack_s8s16(1u); uint16_t4 b = unpack_u8u16(1u); return a.w + b.w;", { require: "Native16Bit Int64BufferAtomics" }],
+  dxcBits16: ["", "uint16_t2 u = asuint16((float16_t2)i.uv); int16_t2 s = asint16(u); float16_t2 f = asfloat16(s); return f.y;", { require: "Native16Bit" }],
+  dxcAttribute: ["", "float2 corner = GetAttributeAtVertex(i.n, 1); return corner.y;", { require: "Barycentrics", struct: "float4 p : SV_POSITION; float2 uv : TEXCOORD0; nointerpolation float2 n : TEXCOORD1;" }],
+  dxcBarrier: ["", "Barrier(1, 0); return 1;", { require: "Native16Bit WaveMultiPrefix Int64BufferAtomics Int64GroupsharedAtomics Barycentrics" }],
+  dxcFloatAtomics: ["RWStructuredBuffer<float> b;", "float before; InterlockedCompareExchangeFloatBitwise(b[0], 1.0, 2.0, before); InterlockedCompareStoreFloatBitwise(b[1], 1.0, 2.0); return before;"],
+  dxcFloatAtomicLocal: ["", "float x = i.uv.x; InterlockedCompareStoreFloatBitwise(x, 1.0, 2.0); return x;"],
+  dxcMatchNoMask: ["", "return WaveMultiPrefixSum(i.uv.x);", { require: "WaveMultiPrefix" }],
+  dxcQuadVector: ["", "return QuadAny(i.uv > 0);"],
+
   // --- declarations
   redeclareLocal: ["", "float a = 1; float a = 2;"],
   redeclareLocalOtherType: ["", "float a = 1; float3 a = 2;"],
@@ -1513,6 +1535,28 @@ export const RULE_CASES = {
   textureArrayByVariable: ["Texture2D t[2];", "return t[(int)i.uv.x].Load(int3(0, 0, 0));"],
   textureArrayByUniform: ["Texture2D t[2]; int n;", "return t[n].Load(int3(0, 0, 0));"],
   textureArrayOut: ["Texture2D t[2];", "return t[2].Load(int3(0, 0, 0));"],
+  // --- a depth on one side of the position
+  depthSideReturned: ["", "return i.p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual" }],
+  depthSideInStruct: ["struct O { float4 c : SV_Target; float d : SV_DepthGreaterEqual; };", "O o; o.c = 1; o.d = i.p.z; return o;", { fragOut: "O", fragSem: "" }],
+  depthSideLowerCase: ["", "return i.p.z;", { fragOut: "float", fragSem: ": sv_depthlessequal" }],
+  depthSideInFunction: ["float depth(V v) { return v.p.z; }", "return depth(i);", { fragOut: "float", fragSem: ": SV_DepthLessEqual" }],
+  depthSideParameter: ["", "return p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "float4 p : SV_POSITION" }],
+  depthSideParameterCentroid: ["", "return p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "linear noperspective centroid float4 p : SV_POSITION" }],
+  depthSideNested: ["struct O { V v; };", "return i.v.p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "O i" }],
+  depthSideNestedCentroid: ["struct O { linear noperspective centroid V v; };", "return i.v.p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "O i" }],
+  depthSideStructCentroid: ["", "return i.p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "linear noperspective centroid V i" }],
+  depthSideReadInDeadCode: ["", "float unused = i.p.z; return i.uv.x;", { fragOut: "float", fragSem: ": SV_DepthLessEqual" }],
+  depthSideOnlyXy: ["", "return i.p.x;", { fragOut: "float", fragSem: ": SV_DepthLessEqual" }],
+  depthSideFrontFace: ["", "return face ? 1 : 0;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "V i, bool face : SV_IsFrontFace" }],
+  depthSideCopied: ["", "V j = i; return j.p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual" }],
+  depthSideCopiedOther: ["", "V j = i; return j.uv.x;", { fragOut: "float", fragSem: ": SV_DepthLessEqual" }],
+  depthSideSampleIndex: ["", "return i.p.z + s;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "V i, uint s : SV_SampleIndex" }],
+  depthSideSampleIndexUnread: ["", "return i.p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", fragParams: "V i, uint s : SV_SampleIndex" }],
+  depthSideOtherSample: ["", "return i.p.z + i.uv.x;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", struct: "float4 p : SV_POSITION; linear sample float2 uv : TEXCOORD0;" }],
+  depthSideOtherSampleUnread: ["", "return i.p.z;", { fragOut: "float", fragSem: ": SV_DepthLessEqual", struct: "float4 p : SV_POSITION; linear sample float2 uv : TEXCOORD0;" }],
+  positionFlat: ["", "return i.p.z;", { struct: "nointerpolation float4 p : SV_POSITION; float2 uv : TEXCOORD0;" }],
+  positionFlatUnread: ["", "return i.uv.x;", { struct: "nointerpolation float4 p : SV_POSITION; float2 uv : TEXCOORD0;" }],
+  positionFlatParameter: ["", "return p.z;", { fragParams: "nointerpolation float4 p : SV_POSITION" }],
   evaluateInput: ["", "return EvaluateAttributeCentroid(i.uv).x;"],
   evaluateLocal: ["", "float2 a = i.uv * 2; return EvaluateAttributeCentroid(a).x;"],
   evaluateVertex: ["", "return 1;", { vert: "p.x += EvaluateAttributeCentroid(p.x);" }],
@@ -1854,7 +1898,7 @@ export const RULE_STAGES = { geometry: "geo", hull: "hul", domain: "dom" };
 
 /** The pass of a case. The two compilers read the same lines. */
 export function rulePass([declarations, body, options = {}], dxc = false) {
-  const { vert = "", vertWhole, vertParams = "float4 p : POSITION", struct = "float4 p : SV_POSITION; float2 uv : TEXCOORD0;", noReturn } = options;
+  const { vert = "", vertWhole, vertParams = "float4 p : POSITION", struct = "float4 p : SV_POSITION; float2 uv : TEXCOORD0;", noReturn, require = "" } = options;
   const stages = Object.keys(RULE_STAGES).filter((stage) => options[stage]);
   const { fragOut = "float4", fragSem = options.fragOut ? "" : ": SV_Target", fragParams = "V i" } = options;
   return `    Pass {
@@ -1863,7 +1907,7 @@ HLSLPROGRAM
 #pragma vertex vert
 #pragma fragment frag
 ${stages.map((stage) => `#pragma ${stage} ${RULE_STAGES[stage]}\n`).join("")}${dxc ? "#pragma use_dxc" : ""}
-struct V { ${struct} };
+${require && `#pragma require ${require}\n`}struct V { ${struct} };
 ${declarations}
 ${vertWhole ?? `V vert(${vertParams}) { ${vert} V o = (V)0; o.p = p; return o; }`}
 ${stages.map((stage) => `${options[stage]}\n`).join("")}${fragOut} frag(${fragParams}) ${fragSem} { ${body}${noReturn || /\breturn\b/.test(body) ? "" : " return 1;"} }

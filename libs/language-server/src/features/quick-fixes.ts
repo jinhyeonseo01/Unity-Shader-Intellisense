@@ -1,7 +1,7 @@
 import { CodeActionKind, type CodeAction, type Diagnostic } from "vscode-languageserver/node";
 import { messageText } from "../messages";
 import type { DocumentContext } from "../project/project-analyses";
-import { SOURCE } from "./file-view";
+import { SOURCE } from "./diagnostic-codes";
 import { lspSpan } from "./positions";
 
 /** The edits the engine offers for the diagnostics shown, taken from the document as it is now. */

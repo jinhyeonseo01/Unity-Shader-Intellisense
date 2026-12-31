@@ -105,7 +105,7 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 
 ## 8. VS Code 확장 릴리스
 
-확장과 Unity 브리지는 사이트와 따로, 같은 버전과 같은 태그 `vscode-vX.Y.Z`로 낸다. 태그를 push하면 `.github/workflows/release-vscode.yml`이 VSIX를 만들어 GitHub Release에 올리고, 같은 파일을 VS Code Marketplace와 Open VSX에 게시한다. Release 목록의 Latest는 언제나 확장이다. 내려받을 파일이 있는 쪽이고, 사이트의 Release는 무엇이 바뀌었는지 알리는 글이다. 그래서 사이트의 Release는 `--latest=false`로 만든다.
+확장, Unity 브리지, AI 도구용 플러그인은 사이트와 따로, 같은 버전과 같은 태그 `vscode-vX.Y.Z`로 낸다. 태그를 push하면 `.github/workflows/release-vscode.yml`이 VSIX와 플러그인의 zip, 플러그인 목록(`marketplace.json`)을 만들어 GitHub Release에 올리고, 같은 VSIX를 VS Code Marketplace와 Open VSX에 게시한다. Release 목록의 Latest는 언제나 확장이다. 내려받을 파일이 있는 쪽이고, 사이트의 Release는 무엇이 바뀌었는지 알리는 글이다. 그래서 사이트의 Release는 `--latest=false`로 만든다.
 
 ### 8.1 버전을 올리는 기준
 
@@ -120,7 +120,7 @@ git checkout dev && git merge main   # main의 릴리스 커밋을 dev에 되돌
 ### 8.2 순서
 
 ```bash
-# apps/vscode/package.json과 unity-bridge/package.json의 version을 새 버전으로 고쳐 main에 커밋한 뒤
+# apps/vscode/package.json, unity-bridge/package.json, apps/cli/plugin/.claude-plugin/plugin.json의 version을 새 버전으로 고쳐 main에 커밋한 뒤
 git checkout main
 pnpm typecheck && pnpm verify:vscode       # 엔진이 바뀌었으면 pnpm test:core도
 git push origin main
@@ -129,9 +129,10 @@ git push origin vscode-vX.Y.Z
 ```
 
 - `--cleanup=whitespace`가 없으면 git이 `#`로 시작하는 제목 줄을 주석으로 보고 지운다.
-- 시험은 태그를 달기 전에 로컬에서 돌린다. 워크플로는 가볍게 두려고 시험을 돌리지 않고, 릴리스가 맞는지만 본다: 태그와 두 `package.json`의 버전이 같은지, 커밋이 `main`에 있는지, 태그에 메시지가 있는지, VSIX의 파일 목록과 번역이 맞는지(`apps/vscode/scripts/package.mjs`).
+- 시험은 태그를 달기 전에 로컬에서 돌린다. 워크플로는 가볍게 두려고 시험을 돌리지 않고, 릴리스가 맞는지만 본다: 태그와 세 파일의 버전이 같은지, 커밋이 `main`에 있는지, 태그에 메시지가 있는지, VSIX의 파일 목록과 번역이 맞는지(`apps/vscode/scripts/package.mjs`).
 - README의 브리지 주소는 `main`의 최신 커밋을 받는다. 그래서 브리지와 확장이 주고받는 형식(`BridgeFolder.cs`의 `Format`)을 바꾸는 변경은 그 확장을 릴리스할 때 `main`에 머지한다. 먼저 머지하면 새로 설치한 브리지가 나와 있는 확장과 맞지 않는다.
-- 태그 없이 VSIX만 만들어 보려면 Actions 화면에서 직접 실행한다. VSIX는 그 실행에 3일 동안 남는다.
+- 사용자는 플러그인 목록을 `releases/latest/download/marketplace.json`으로 등록한다. 그래서 Latest인 Release에는 언제나 이 파일이 있어야 한다. 목록은 그 Release의 zip을 주소와 SHA-256으로 가리키므로, 올린 zip을 바꾸지 않는다. Claude Code는 `localhost`의 zip을 받지 않아 설치는 릴리스 뒤에 확인한다(`CLAUDE_CONFIG_DIR`를 빈 폴더로 두면 자기 설정을 건드리지 않는다).
+- 태그 없이 파일만 만들어 보려면 Actions 화면에서 직접 실행한다. VSIX와 플러그인은 그 실행에 3일 동안 남는다.
 - Release가 생기기 전에 실패했으면 태그를 지우고 다시 단다. 생긴 뒤에는 태그를 옮기지 않고 PATCH를 올린다.
 - Marketplace나 Open VSX 게시만 실패했으면 Actions 화면에서 **Re-run failed jobs**로 그 작업만 다시 돌린다. 저장소에 토큰은 없다. [게시자 `clerin`](https://marketplace.visualstudio.com/manage/publishers/clerin)의 Trusted Publishing 정책과 [Open VSX 확장 설정](https://open-vsx.org/user-settings/extensions/clerin/shader-intellisense-for-unity)의 Trusted Publishers가 이 저장소의 `release-vscode.yml`을 이름으로 허용하므로, 파일 이름을 바꾸면 두 곳도 고친다.
 - Open VSX는 올린 파일을 검사한 뒤에 공개한다. 1.0.4는 30초쯤 걸렸다. 올라간 버전이 하나도 없으면 Trusted Publishers가 동작하지 않으므로 모든 버전을 지우지 않는다.

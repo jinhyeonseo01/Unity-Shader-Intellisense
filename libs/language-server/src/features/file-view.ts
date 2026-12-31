@@ -16,18 +16,14 @@ import type { VariantFinding } from "../indexing/variant-check";
 import { isShaderHeader, type FileViewParams, type VariantProblem } from "../protocol";
 import type { DocumentContext } from "../project/project-analyses";
 import type { IncludeSuggestion } from "../indexing/auto-include";
+import { NEED_SHADER, NOT_DECLARED, SET_BY_USER, SOURCE, VARIANT_SOURCE } from "./diagnostic-codes";
 import { fileUri, lspRange, lspSpan } from "./positions";
-
-/** The name editors show beside these diagnostics. */
-export const SOURCE = "unity-shader";
-/** The name beside those that are not in what the document is shown under. */
-const VARIANT_SOURCE = "unity-shader variant";
 
 const SEVERITIES = { error: DiagnosticSeverity.Error, warning: DiagnosticSeverity.Warning, info: DiagnosticSeverity.Information };
 
 const DISABLED = 1 << SEMANTIC_TOKEN_MODIFIERS.indexOf("disabled");
 
-/** How `HLSL_UNRESOLVED` is reported, as the setting `unityShader.diagnostics.unresolved` says; `off` drops it. */
+/** How a name that nothing declares is reported, as the setting `unityShader.diagnostics.unresolved` says; `off` drops it. */
 export type UnresolvedSeverity = "error" | "warning" | "information" | "hint" | "off";
 
 const UNRESOLVED_SEVERITIES: Record<UnresolvedSeverity, DiagnosticSeverity | null> = {
@@ -45,12 +41,6 @@ export function unresolvedSeverity(value: unknown): UnresolvedSeverity {
 
 const spanRange = (span: InactiveSpan): Range => lspSpan({ line: span.startLine, col: span.startCol, endLine: span.endLine, endCol: span.endCol });
 const tokenRange = (token: SemanticToken): Range => lspSpan({ line: token.line, col: token.col, endLine: token.line, endCol: token.col + token.length });
-
-/** What a missing include can explain. */
-export const NOT_DECLARED: ReadonlySet<string> = new Set(["HLSL_UNRESOLVED", "HLSL_UNKNOWN_TYPE"]);
-
-// What a header without its shader reports for every name and macro the shader declares before it.
-const NEED_SHADER = new Set(["HLSL_UNKNOWN_TYPE", "HLSL_UNRESOLVED", "HLSL_PARSE"]);
 
 /** The document's diagnostics; none for a file Unity keeps, which its user cannot fix. `incomplete`: an include of its analysis was not found. */
 export function documentDiagnostics(context: DocumentContext, view: FileViewAnswer | null, unresolved: UnresolvedSeverity,
@@ -96,7 +86,7 @@ const isMissingPackage = ({ message: { key, args } }: EngineDiagnostic) =>
   key === "pp.includeNotFound" && /^Packages\/|\.cginc$/i.test(String(args?.path));
 
 const severityOf = ({ code, severity }: EngineDiagnostic, unresolved: UnresolvedSeverity) =>
-  code === "HLSL_UNRESOLVED" ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[severity];
+  severity === "warning" && SET_BY_USER.has(code) ? UNRESOLVED_SEVERITIES[unresolved] : SEVERITIES[severity];
 
 function relatedInformation({ files }: DocumentContext, { related = [] }: EngineDiagnostic): DiagnosticRelatedInformation[] {
   return related.flatMap((at) => {

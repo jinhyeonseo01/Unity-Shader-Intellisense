@@ -10,7 +10,7 @@ import { WorkspaceAnalyzer } from "@clerin/shader-engine/unit/workspace-analyzer
 import { diskProjectHost, ProjectFiles } from "../project/project-files";
 import type { ProjectMaterialParams, ProjectMaterialResult, ProjectShaderMaterials, ProjectShaderMaterialsParams, UnityProject } from "../protocol";
 import { unitKey, type IndexedHost, type ProjectIndex } from "./project-index";
-import { autoInclude, type AutoIncludeQuery, type IncludeSuggestion } from "./auto-include";
+import { autoInclude, includeSetOf, type AutoIncludeQuery, type IncludeSet, type IncludeSuggestion } from "./auto-include";
 import { MAX_SEARCH_ANALYSES, ReferenceScope, UnitProfiles } from "./reference-profiles";
 import { projectRename, type ProjectRename, type ProjectRenameQuery } from "./project-rename";
 import { propertyShaders } from "./project-properties";
@@ -20,10 +20,12 @@ import { keywordRename, type KeywordRename, type KeywordRenameQuery } from "./ke
 import { nameUsesQuery, type NameUsesQuery, type NameUsesResult } from "./name-uses";
 import { csharpNameQuery, type CSharpNameQuery, type CSharpNameResult } from "./csharp-name-query";
 import { shaderNameQuery, type ShaderNameQuery, type ShaderNameResult } from "./shader-name-query";
+import { symbolHelp, type SymbolHelp, type SymbolHelpQuery } from "./symbol-help";
 import { symbolQuery, type SymbolQuery, type SymbolQueryResult } from "./symbol-search";
 
 export type IndexQuery =
   | AutoIncludeQuery
+  | { kind: "includeSet"; name: string }
   | ProjectRenameQuery
   | ShaderNameQuery
   | CSharpNameQuery
@@ -31,6 +33,7 @@ export type IndexQuery =
   | KeywordRenameQuery
   | VariantQuery
   | SymbolQuery
+  | SymbolHelpQuery
   | ({ kind: "material" } & Pick<ProjectMaterialParams, "guid" | "fileId">)
   | ({ kind: "shaderMaterials" } & Pick<ProjectShaderMaterialsParams, "shader">)
   | { kind: "symbols"; name: string }
@@ -54,10 +57,12 @@ export type IndexQueryResult =
   | NameUsesResult
   | { kind: "keywordRename"; found: KeywordRename }
   | SymbolQueryResult
+  | SymbolHelp
   | { kind: "material"; material: ProjectMaterialResult }
   | { kind: "shaderMaterials"; found: ProjectShaderMaterials }
   | { kind: "variants"; report: VariantResult | null }
   | { kind: "autoInclude"; suggestions: IncludeSuggestion[] }
+  | { kind: "includeSet"; set: IncludeSet | null }
   | ({ kind: "rename" } & ProjectRename)
   | { kind: "symbols"; symbols: IndexedSymbol[]; incomplete: boolean }
   | { kind: "includes"; files: IndexedIncludes[] }
@@ -208,6 +213,8 @@ export async function searchIndex(index: ProjectIndex, project: UnityProject, pl
     ({ fileId, includes: includes.map(({ line, literal, targetFileId }) => [line, literal, targetFileId]) })) };
   if (query.kind === "symbols") return workspaceSymbols(index, query.name, current);
   if (query.kind === "symbolSearch" || query.kind === "symbol") return symbolQuery(index, project, query);
+  if (query.kind === "symbolHelp") return symbolHelp(index, project, query);
+  if (query.kind === "includeSet") return { kind: "includeSet", set: await includeSetOf(index, project, platform, query.name, current) };
   if (query.kind === "autoInclude") return { kind: "autoInclude", suggestions: await autoInclude(index, project, platform, query, current) };
   if (query.kind === "rename") return { kind: "rename", ...await projectRename(index, project, platform, query, current) };
   if (query.kind === "shaderName") return shaderNameQuery(index, project, platform, query, current);

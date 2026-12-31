@@ -1,6 +1,6 @@
 import { fileTokens } from "../lexer/lexer";
 import { collectStaticIncludes, type StaticInclude } from "../index/static-includes";
-import { parseKeywordGroups } from "../profile/build-profile";
+import { parseKeywordGroups, type KeywordGroup } from "../profile/build-profile";
 import type { UnitServices } from "../services/services";
 import { isShaderFile, parseShaderLab } from "../shaderlab/shaderlab-parser";
 import type { SourceFile } from "../text/source-file";
@@ -179,6 +179,16 @@ export function unitPassName(services: UnitServices): string | null {
   const pass = services.unit.program?.pass;
   const shader = unitShader(services);
   return (pass && shader && parseShaderLab(shader).subShaders[pass.subShader]?.passes[pass.pass]?.name) || null;
+}
+
+/** The keyword groups that the unit declares, each once. */
+export function declaredGroups({ unit: { result } }: UnitServices): KeywordGroup[] {
+  const groups = new Map<string, KeywordGroup>();
+  for (const group of parseKeywordGroups(result.pragmas)) {
+    const key = group.options.join(" ");
+    if (group.options.some((option) => option !== "_") && !groups.has(key)) groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 /** The chosen keywords once the added ones are on: they take the place of what else their groups had on. */

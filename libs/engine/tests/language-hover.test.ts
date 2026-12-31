@@ -3,6 +3,7 @@ import { test } from "node:test";
 import catalog from "../data/unity-language-catalog.json" with { type: "json" };
 import { LanguageService } from "../src/language-service/language-service";
 import { PASS_TAGS, SHADERLAB_COMMANDS, SHADERLAB_PAGES, shaderLabValues, SUBSHADER_TAGS, type ShaderLabContext } from "../src/shaderlab/shaderlab-tables";
+import { INTERPOLATION_MODIFIERS } from "../src/hlsl/modifiers";
 import { builtinDescription } from "../src/types/builtin-docs";
 
 const SHADER = `Shader "Demo/Words" {
@@ -94,12 +95,19 @@ test("a header that nothing includes has the same words", async () => {
   assert.equal((await hover("SV_POSITION"))?.describedAs, "semantic SV_Position");
 });
 
+test("a modifier of the interpolation is described, and a name that is spelled like one is not", async () => {
+  const hover = hovers("Assets/Lib.hlsl", "struct V { linear noperspective centroid float4 at : SV_POSITION; sample float a : A; };\nfloat F(float sample) { return sample; }");
+  assert.deepEqual([(await hover("noperspective"))?.describedAs, (await hover("sample float a", "sample"))?.describedAs], ["modifier noperspective", "modifier sample"]);
+  assert.equal((await hover("return sample", "sample"))?.kind, "parameter");
+});
+
 test("every word that completion offers is described", () => {
   const missing = (keys: string[]) => keys.filter((key) => !builtinDescription(key));
   // Unity's reference and Microsoft's say nothing of these.
   const unknown = ["debug", "extended_structured_buffer_bindings", "multi_compile_shadowcollector"];
   assert.deepEqual(missing(catalog.keywords.pragmaDirectives.filter((name) => !unknown.includes(name))
     .map((name) => `#pragma ${name.replace(/_(?:vertex|fragment)$/, "_stage")}`)), []);
+  assert.deepEqual(missing(INTERPOLATION_MODIFIERS.map((name) => `modifier ${name}`)), []);
   assert.deepEqual(missing(catalog.keywords.hlsl.attributes.map((name) => `[${name}]`)), []);
   assert.deepEqual(missing(catalog.keywords.shaderlab.propertyAttributes.map((name) => `[${name}]`)), []);
   assert.deepEqual(missing([...Object.keys(SUBSHADER_TAGS), ...Object.keys(PASS_TAGS)].map((name) => `tag ${name}`)), []);

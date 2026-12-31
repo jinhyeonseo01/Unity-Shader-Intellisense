@@ -22,8 +22,8 @@ import { isRayStage, stageTitle, worksOnlyIn } from "./stage-rules";
 
 export function programRules(unit: Unit, entries: readonly Entry[], constant: Constant, report: Report): void {
   const { bound: { globals, structs, symbols } } = unit;
-  const at: LiveReport = (entry, code, { first, last }, text, related) => {
-    if (!live.isUnlike(entry, first)) report({ code, first, last, message: text, ...(related && { related: declaredHere(related.name, related.declToken) }) });
+  const at: LiveReport = (entry, code, { first, last }, text, related, more) => {
+    if (!live.isUnlike(entry, first)) report({ code, first, last, message: text, ...more, ...(related && { related: declaredHere(related.name, related.declToken) }) });
   };
 
   // Reported where the value reaches the output, which is known when all of the code has been followed.

@@ -95,7 +95,11 @@ export function hlslGrammar(): Grammar {
         ],
       },
       attributes: { match: `(?<![\\w\\])])(\\[)\\s*((?i:${words(hlsl.attributes)}))`, captures: { 2: { name: "entity.other.attribute-name.hlsl" } } },
-      semantics: { match: `(:)\\s*((?i:\\b(?:${semantics.map(escape).join("|")})\\d*\\b))`, captures: { 2: { name: "support.variable.semantic.hlsl" } } },
+      // What the pipeline reads or sets itself looks a little different from what the program names, as a constant does from a variable.
+      semantics: { patterns: [
+        { match: "(:)\\s*((?i:SV_)\\w+)", captures: { 2: { name: "variable.other.constant.semantic.system.hlsl" } } },
+        { match: `(:)\\s*((?i:\\b(?:${semantics.map(escape).join("|")})\\d*\\b))`, captures: { 2: { name: "support.variable.semantic.hlsl" } } },
+      ] },
       // The project's own types and the names declared with a type.
       declarations: {
         patterns: [

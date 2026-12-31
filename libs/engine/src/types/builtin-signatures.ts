@@ -1,6 +1,6 @@
 // Named signatures of the HLSL intrinsics and object methods, for signature
-// help. `builtins.ts` keeps the return-type rules; this is
-// what the editor shows while the arguments are typed.
+// help, which shows them while the arguments are typed. The type before the
+// name is what a call gives, unless `builtins.ts` has a rule for it.
 //
 // Facts (names, parameter names, overloads) follow Microsoft's HLSL
 // intrinsic and object method reference; no text is taken from it.
@@ -55,7 +55,8 @@ define("sign", "int sign(T x)");
 define("select", "T select(bool cond, T a, T b)");
 define("clip", "void clip(T x)");
 define("any all", "bool $(T x)");
-define("isnan isinf isfinite", "bool $(T x)");
+define("isnan isinf isfinite isnormal", "bool $(T x)");
+define("and or", "bool $(T x, T y)");
 define("noise", "float noise(floatN x)");
 
 // ---- vectors and matrices ----
@@ -87,11 +88,25 @@ define("firstbithigh firstbitlow", "int $(int value)");
 define("asfloat", "float asfloat(T x)");
 define("asint", "int asint(T x)");
 define("asuint", "uint asuint(T x)", "void asuint(double value, out uint lowbits, out uint highbits)");
+define("asfloat16", "float16_t asfloat16(T x)");
+define("asint16", "int16_t asint16(T x)");
+define("asuint16", "uint16_t asuint16(T x)");
 define("f16tof32", "float f16tof32(uint value)");
 define("f32tof16", "uint f32tof16(float value)");
 define("asdouble", "double asdouble(uint lowbits, uint highbits)", "double2 asdouble(uint2 lowbits, uint2 highbits)");
 define("D3DCOLORtoUBYTE4", "int4 D3DCOLORtoUBYTE4(float4 x)");
 define("msad4", "uint4 msad4(uint reference, uint2 source, uint4 accum)");
+define("AddUint64", "uint2 AddUint64(uint2 a, uint2 b)", "uint4 AddUint64(uint4 a, uint4 b)");
+define("dot2add", "float dot2add(half2 a, half2 b, float acc)");
+define("dot4add_i8packed", "int dot4add_i8packed(uint x, uint y, int acc)");
+define("dot4add_u8packed", "uint dot4add_u8packed(uint x, uint y, uint acc)");
+define("pack_s8 pack_clamp_s8", "int8_t4_packed $(int4 unpackedVal)");
+define("pack_u8", "uint8_t4_packed pack_u8(uint4 unpackedVal)");
+define("pack_clamp_u8", "uint8_t4_packed pack_clamp_u8(int4 unpackedVal)");
+define("unpack_s8s16", "int16_t4 unpack_s8s16(int8_t4_packed packedVal)");
+define("unpack_s8s32", "int4 unpack_s8s32(int8_t4_packed packedVal)");
+define("unpack_u8u16", "uint16_t4 unpack_u8u16(uint8_t4_packed packedVal)");
+define("unpack_u8u32", "uint4 unpack_u8u32(uint8_t4_packed packedVal)");
 
 // ---- legacy samplers (sampler2D and friends) ----
 define("tex2D", "float4 tex2D(sampler2D s, float2 t)", "float4 tex2D(sampler2D s, float2 t, float2 ddx, float2 ddy)");
@@ -111,9 +126,12 @@ define("texCUBEgrad", "float4 texCUBEgrad(samplerCUBE s, float3 t, float3 ddx, f
 define("EvaluateAttributeAtSample", "T EvaluateAttributeAtSample(T value, uint sampleindex)");
 define("EvaluateAttributeCentroid", "T EvaluateAttributeCentroid(T value)");
 define("EvaluateAttributeSnapped", "T EvaluateAttributeSnapped(T value, int2 offset)");
+define("GetAttributeAtVertex", "T GetAttributeAtVertex(T value, uint VertexID)");
+define("IsHelperLane", "bool IsHelperLane()");
 define("GetRenderTargetSampleCount", "uint GetRenderTargetSampleCount()");
 define("GetRenderTargetSamplePosition", "float2 GetRenderTargetSamplePosition(int index)");
 define("CheckAccessFullyMapped", "bool CheckAccessFullyMapped(uint status)");
+define("NonUniformResourceIndex", "T NonUniformResourceIndex(T index)");
 
 // ---- hull shader: tessellation factors ----
 define("ProcessTriTessFactorsAvg ProcessTriTessFactorsMax ProcessTriTessFactorsMin",
@@ -133,12 +151,19 @@ define("InterlockedAdd InterlockedMin InterlockedMax InterlockedOr InterlockedAn
 define("InterlockedExchange", "void InterlockedExchange(inout T dest, T value, out T original_value)");
 define("InterlockedCompareExchange", "void InterlockedCompareExchange(inout T dest, T compare_value, T value, out T original_value)");
 define("InterlockedCompareStore", "void InterlockedCompareStore(inout T dest, T compare_value, T value)");
+define("InterlockedCompareExchangeFloatBitwise", "void InterlockedCompareExchangeFloatBitwise(inout float dest, float compare_value, float value, out float original_value)");
+define("InterlockedCompareStoreFloatBitwise", "void InterlockedCompareStoreFloatBitwise(inout float dest, float compare_value, float value)");
 define("errorf printf", "void $(string format, ...)");
 
 // ---- wave and quad operations ----
 define("WaveGetLaneCount WaveGetLaneIndex", "uint $()");
 define("WaveIsFirstLane", "bool WaveIsFirstLane()");
 define("WaveActiveAnyTrue WaveActiveAllTrue", "bool $(bool expr)");
+define("WaveActiveAllEqual", "bool WaveActiveAllEqual(T expr)");
+define("WaveMatch", "uint4 WaveMatch(T value)");
+define("WaveMultiPrefixSum WaveMultiPrefixProduct WaveMultiPrefixBitAnd WaveMultiPrefixBitOr WaveMultiPrefixBitXor", "T $(T value, uint4 mask)");
+define("WaveMultiPrefixCountBits", "uint WaveMultiPrefixCountBits(bool bit, uint4 mask)");
+define("QuadAny QuadAll", "bool $(bool expr)");
 define("WaveActiveBallot", "uint4 WaveActiveBallot(bool expr)");
 define("WaveActiveCountBits WavePrefixCountBits", "uint $(bool bit)");
 define("WaveActiveSum WaveActiveProduct WaveActiveMin WaveActiveMax WaveActiveBitAnd WaveActiveBitOr WaveActiveBitXor WavePrefixSum WavePrefixProduct", "T $(T value)");
@@ -179,6 +204,9 @@ export function fitsSignature({ params, element }: BuiltinSignature, args: reado
   return (variadic ? args.length >= named.length : args.length === named.length)
     && named.every((param, i) => takes(param, args[i], structs, element)) && outputsFit(named, args);
 }
+
+/** Each intrinsic with the result and name of its first signature. */
+export const intrinsicHeads = (): [string, string][] => [...INTRINSICS].map(([name, [{ head }]]) => [name, head]);
 
 export function intrinsicSignatures(name: string, rayTracing = false): BuiltinSignature[] {
   const dxr = rayTracing && dxrIntrinsics.get(name);

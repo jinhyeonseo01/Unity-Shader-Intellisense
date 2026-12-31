@@ -12,6 +12,7 @@
 | [SYMBOLS_AND_SEO.md](SYMBOLS_AND_SEO.md) | Index 탭(심볼 검색), 파일·폴더·심볼 진입 페이지, 검색 노출 |
 | [SITE_COUNTER.md](SITE_COUNTER.md) | Cloudflare Pages Functions + D1 방문자 카운터 |
 | [VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) | VS Code 확장과 언어 서버: 프로세스와 메시지, Unity 프로젝트·에디터·패키지·렌더링 환경 읽기, 언어 기능과 화면, 묶기와 시험, Unity 패키지 |
+| [AI_TOOLS.md](AI_TOOLS.md) | AI에게 주는 도구: 명령 `shaderis`, 훅, MCP 서버, 플러그인 |
 | [VSCODE_DECISIONS.md](VSCODE_DECISIONS.md) | 확장을 왜 이렇게 만들었나: 지원 범위, 원칙, 정한 것과 이유, 하지 않을 것, 지킬 기준 |
 
 운영 절차는 `docs/guides/`(배포, 검증 명령, 패키지 갱신, 번역 용어집), 남은 일은 [`docs/BACKLOG.md`](../BACKLOG.md), 근거 조사는 `docs/reviews/`에 있다. 문서 목록과 로컬 실행은 [`docs/README.md`](../README.md). 저장소 첫 화면 `README.md`는 사용자용 소개(영어)이고, 번역이 `docs/readme/`(한국어, 일본어, 중국어 간체)에 있다. 기능이 바뀌면 네 파일을 함께 고친다.
@@ -55,6 +56,7 @@ pnpm 워크스페이스다. 앱은 `apps/`, 앱들이 함께 쓰는 라이브러
 | `apps/site/public/generated/v6/` | 개발·빌드용 색인(git에 없음, 입력이 바뀌면 다시 만든다) |
 | `libs/language-server/` | 언어 서버 패키지 `@clerin/shader-language-server`. VS Code 확장이나 다른 에디터가 띄우는 Node 프로세스다. `src/server.ts`(진입점: 연결, 열린 문서 동기화), `src/protocol.ts`(LSP 밖 메시지의 이름과 타입, 확장도 가져다 쓴다), `src/project/`(Unity 프로젝트·에디터·패키지·렌더링 환경 읽기), `tests/`(단위 테스트) |
 | `apps/vscode/` | VS Code 확장 "Shader IntelliSense for Unity". `src/extension.ts`(클라이언트: `hlsl`·`shaderlab` 파일에서 서버를 띄운다), `scripts/`(esbuild 번들, VSIX 묶기), `tests/e2e/`(VSIX를 설치한 VS Code에서 도는 시험), `fixtures/`(시험용 작은 Unity 프로젝트) |
+| `apps/cli/` | 명령 `shaderis`와 그것을 담은 Claude Code 플러그인(`@clerin/shader-cli`). 언어 서버의 `offline` 모듈로 프로젝트를 읽는다([AI_TOOLS.md](AI_TOOLS.md)) |
 | `unity-bridge/` | 사용자의 Unity 프로젝트에 설치하는 에디터 전용 패키지(C#). 셰이더를 VS Code로 열고, 에디터만 아는 값을 확장에 전한다. 검사는 `tools/unity-bridge/` |
 | `functions/` | Cloudflare Pages Functions(방문자 카운터) |
 | `tools/` | 색인 생성·배포(`build-index.mjs`, `ensure-index.mjs`, `release-index.mjs`), 검사(`checks/`), Unity 오라클(`oracle/`), 패키지 동기화, 스크린샷. `tools/_lib/`의 `package-source-files.mjs`·`package-lines.ts`는 저장소의 `Packages/`를 디스크에서 읽고, `unity-editor.mjs`는 오라클과 브리지 검사가 쓰는 Unity 실행을 맡는다 |
@@ -85,5 +87,5 @@ IDE 페이지들은 한 워크벤치(`IdeLayout.astro` + `mountShaderIde`)다. �
 
 ## 5. 검증과 배포
 
-- 검증: `pnpm verify`(약 6분, 9개 검사. 마지막이 VS Code 확장의 `verify:vscode`). 상황별 조합은 `docs/guides/VERIFICATION_COMMANDS.md`.
+- 검증: `pnpm verify`(약 6분, 11개 검사. 마지막이 VS Code 확장의 `verify:vscode`). 상황별 조합은 `docs/guides/VERIFICATION_COMMANDS.md`.
 - 브랜치와 배포: `dev`에서 작업 → 빌드되면 `main`에 머지(외부 PR도 `main`) → 배포할 때만 `production`. 절차는 `docs/guides/DEPLOYMENT.md`.
