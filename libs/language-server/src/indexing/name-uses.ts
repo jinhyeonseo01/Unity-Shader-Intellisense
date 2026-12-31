@@ -92,7 +92,7 @@ export function keywordDrawer(file: SourceFile, property: PropertyDecl, name: st
 
 /** Where the file writes the name for the property or the keyword: in HLSL, in any branch, and in ShaderLab. */
 export function nameSpellings(file: SourceFile, kind: NameTarget["kind"], name: string): { start: number; end: number }[] {
-  const code = renameSpellings(file, name).filter(({ start }) => file.text[start - 1] !== ".");
+  const code = renameSpellings(file, [name]).filter(({ start }) => file.text[start - 1] !== ".");
   if (!isShaderFile(file.fileId)) return code;
   const doc = parseShaderLab(file);
   const inShaderLab = kind === "property" ? propertySites(doc).filter((site) => site.name === name)

@@ -246,6 +246,15 @@ test("a project rename target at a call names its original global declaration", 
   assert.equal(call.target.declaration.fileId, LIB_ID);
 });
 
+test("a texture's rename target names what Unity finds by the texture's name, through the macros that declare it", async () => {
+  const { service: ls } = service();
+  const text = ["#define TEXTURE2D(name) Texture2D name", "TEXTURE2D(_MainTex);", "float4 _Color;", "float4 Test() { return _MainTex.Load(0) * _Color; }"].join("\n");
+  ls.setDocument(LIB_ID, text, 1);
+  const tied = async (line: number, word: string) => (await ls.projectRenameTarget(LIB_ID, at(text, line, word), noProfile))?.target.tied;
+  const ofTexture = ["sampler_MainTex", "_MainTex_ST", "_MainTex_TexelSize", "_MainTex_HDR"];
+  assert.deepEqual([await tied(2, "_MainTex"), await tied(4, "_MainTex"), await tied(4, "_Color")], [ofTexture, ofTexture, undefined]);
+});
+
 test("rename rejects an overload whose call can bind to a different declaration in another variant", async () => {
   const { service: ls } = service();
   const text = ['Shader "Test/ProfileRename" { SubShader { Pass {', "HLSLPROGRAM",

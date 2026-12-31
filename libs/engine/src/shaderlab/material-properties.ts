@@ -7,6 +7,9 @@ import type { PropertyDecl, ShaderDocument, ShaderLabCommandNode } from "./shade
 /** What Unity fills in for a texture property besides the texture, by the end of the variable's name. */
 export const TEXTURE_HELPERS = ["_ST", "_TexelSize", "_HDR"];
 
+/** The variables Unity ties to a texture by its name alone: its sampler and what it fills in for it. */
+export const textureVariables = (name: string): string[] => ["sampler" + name, ...TEXTURE_HELPERS.map((end) => name + end)];
+
 export type PropertySite = { name: string; start: number; end: number; declaration: PropertyDecl | null };
 
 /** Where the shader writes the names of properties, in source order. */

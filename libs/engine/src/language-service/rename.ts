@@ -13,8 +13,8 @@ import type { SourceFile } from "../text/source-file";
 import { intrinsicNames } from "../types/builtins";
 import { lineIsInactive, macroSources } from "./cursor-profile";
 import { heldByMacro, uncompiledUses } from "./local-uses";
-import { uniformNamed } from "./shader-properties";
-import { codeTokens, directLocation, functionDeclarations, functionKey, sourceTokens } from "./source-structure";
+import { tiedNames, uniformNamed } from "./shader-properties";
+import { codeTokens, directLocation, functionDeclarations, functionKey, sourceTokens, writtenLocation } from "./source-structure";
 
 const CONDITIONAL_DIRECTIVES = new Set(["if", "ifdef", "ifndef", "elif", "else"]);
 const RESERVED = new Set([...Object.values(catalog.keywords.hlsl).flat(), ...intrinsicNames(),
@@ -48,7 +48,12 @@ export function validRenameName(name: string): boolean {
   return /^[A-Za-z_]\w*$/.test(name) && !RESERVED.has(name) && !isBuiltinTypeName(name);
 }
 
-export type ProjectRenameTarget = ReferenceTarget & { declaration: Location; signature?: string };
+/** `tied`: the names of the variables that Unity finds by this one's name, and that change with it. */
+export type ProjectRenameTarget = ReferenceTarget & { declaration: Location; signature?: string; tied?: string[] };
+
+/** Every name the rename changes, with its new one. */
+export const renamedNames = ({ name, tied = [] }: ProjectRenameTarget, newName: string): Map<string, string> =>
+  new Map([name, ...tied].map((old) => [old, old.replace(name, () => newName)]));
 
 export function projectRenameSelection(unit: UnitServices, file: SourceFile, offset: number):
   { target: ProjectRenameTarget; selection: Location } | null {
@@ -60,7 +65,7 @@ export function projectRenameSelection(unit: UnitServices, file: SourceFile, off
   const binding = unit.boundNameAt(file.fileId, offset);
   const symbol = stage ? entrySymbol(unit, file, token, stage) : binding?.symbol;
   if (!symbol || symbol.container !== null || symbol.prototype || symbol.name !== token.text) return null;
-  const at = binding && directLocation(unit, binding.token);
+  const at = binding && writtenLocation(unit, binding.token);
   if (!stage && (!at || at.fileId !== file.fileId || at.start !== token.start)) return null;
   const target = renameTarget(unit, symbol);
   return target && { target, selection: { fileId: file.fileId, start: token.start, end: token.end } };
@@ -75,14 +80,15 @@ export function propertyRenameSelection(unit: UnitServices, file: SourceFile, { 
 }
 
 function renameTarget(unit: UnitServices, symbol: BoundSymbol): ProjectRenameTarget | null {
-  const declaration = directLocation(unit, symbol.declToken);
+  const declaration = writtenLocation(unit, symbol.declToken);
+  const tied = tiedNames(symbol);
   return declaration && { ...unit.boundReferenceTarget(symbol), declaration, signature: symbol.kind === "function" ? functionKey(symbol) : undefined,
-    ...(uniformNamed(unit, symbol.name) === symbol ? { property: true } : {}) };
+    ...(uniformNamed(unit, symbol.name) === symbol ? { property: true, ...(tied.length ? { tied } : {}) } : {}) };
 }
 
-export function renameSpellings(file: SourceFile, name: string): Location[] {
-  if (!file.text.includes(name)) return [];
-  return sourceTokens(file).filter((token) => token.kind === "identifier" && token.text === name)
+export function renameSpellings(file: SourceFile, names: readonly string[]): Location[] {
+  if (!names.some((name) => file.text.includes(name))) return [];
+  return sourceTokens(file).filter((token) => token.kind === "identifier" && names.includes(token.text))
     .map(({ start, end }) => ({ fileId: file.fileId, start, end }));
 }
 
@@ -98,13 +104,24 @@ export function dependsOnShaderStage({ unit }: UnitServices): boolean {
     sourceTokens(file).some((token) => token.kind === "identifier" && token.text.startsWith("SHADER_STAGE_")));
 }
 
-/** Keep editing positions distinct from navigation's projected macro locations. */
-export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarget):
+/**
+ * Keep editing positions distinct from navigation's projected macro locations.
+ * `ofProperty`: the unit's shader has the property being renamed, which sets
+ * the variable of that name in every pass, whichever file declares it there.
+ */
+export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarget, ofProperty: boolean):
   { changes: Location[]; other: Location[]; unresolved: Location[] } | null {
   const { bound, result, bodyNames, ast } = unit.unit;
   if (ast.errors.length || [...bound.symbols.values()].some((symbol) => symbol.prototype && functionKey(symbol) === target.signature)) return null;
+  const uniform = ofProperty ? uniformNamed(unit, target.name) : null;
   const owners = new Set([...bound.symbols.values()].filter((symbol) => symbol.name === target.name &&
-    unit.boundReferenceTarget(symbol).key === target.key).map(({ id }) => id));
+    (symbol === uniform || unit.boundReferenceTarget(symbol).key === target.key)).map(({ id }) => id));
+  const tied = target.tied ?? [];
+  if (owners.size) for (const name of tied) {
+    const symbol = uniformNamed(unit, name);
+    if (symbol) owners.add(symbol.id);
+  }
+  const names = new Set([target.name, ...tied]);
   if (bodyNames.some(({ symbolId }) => owners.has(symbolId))) return null;
   const uncertain = new Set(bound.calls.filter((call) => call.ambiguous).map(({ token }) => token));
   for (const issue of bound.issues) if (issue.kind === "noOverload") uncertain.add(issue.token);
@@ -114,11 +131,13 @@ export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarg
   const classified = new Set<number>();
   for (const occurrence of bound.occurrences) {
     const token = result.tokens[occurrence.token];
-    const at = directLocation(unit, occurrence.token);
+    const at = writtenLocation(unit, occurrence.token);
     if (owners.has(occurrence.symbolId)) {
-      if (!at || token.text !== target.name || uncertain.has(occurrence.token)) return null;
+      // `name##_ST` makes a tied name of the texture's: `keepsRenameBindings` sees whether it follows.
+      if (!at && token.expansion && tied.includes(token.text)) continue;
+      if (!at || !names.has(token.text) || uncertain.has(occurrence.token)) return null;
       changes.push(at);
-    } else if (at && token.text === target.name && !uncertain.has(occurrence.token)) {
+    } else if (at && names.has(token.text) && !uncertain.has(occurrence.token)) {
       other.push(at);
     } else {
       continue;
@@ -126,9 +145,16 @@ export function classifyRenameUnit(unit: UnitServices, target: ProjectRenameTarg
     classified.add(occurrence.token);
   }
   for (const [i, token] of result.tokens.entries()) {
-    if (token.text !== target.name || classified.has(i)) continue;
-    const at = directLocation(unit, i);
-    if (at) unresolved.push(at);
+    if (classified.has(i)) continue;
+    if (names.has(token.text)) {
+      const at = writtenLocation(unit, i);
+      if (at) unresolved.push(at);
+    }
+  }
+  // The argument of a macro that only pastes it: `TRANSFORM_TEX(uv, _MainTex)` compiles `_MainTex_ST`.
+  if (tied.length) for (const { fileId, start, end, text, expansion, origin } of result.tokens) {
+    if (!expansion || origin || !tied.includes(text) || result.files.get(fileId)?.text.slice(start, end) !== target.name) continue;
+    (owners.size ? changes : other).push({ fileId, start, end });
   }
   if (target.signature) for (const file of result.files.values()) {
     if (!file.text.includes(target.name)) continue;
@@ -208,7 +234,8 @@ export function overloadDependencies(unit: UnitServices, name: string): { names:
 }
 
 /** Both units run the same pass/profile, with an overlay for the proposed edit. */
-export function keepsRenameBindings(before: UnitServices, after: UnitServices, edits: ReadonlySet<string>, name: string): boolean {
+export function keepsRenameBindings(before: UnitServices, after: UnitServices, edits: ReadonlySet<string>, target: ProjectRenameTarget, name: string): boolean {
+  const names = renamedNames(target, name);
   const old = before.unit;
   const next = after.unit;
   if (next.ast.errors.length || old.result.tokens.length !== next.result.tokens.length ||
@@ -243,9 +270,11 @@ export function keepsRenameBindings(before: UnitServices, after: UnitServices, e
   }
   for (const [i, token] of old.result.tokens.entries()) {
     const other = next.result.tokens[i];
-    const at = directLocation(before, i);
-    const replacement = at && edits.has(renameLocationKey(at)) ? name : token.text;
-    if (other.text !== replacement || token.fileId !== other.fileId || !!token.expansion !== !!other.expansion) return false;
+    const at = writtenLocation(before, i);
+    const renamed = names.get(token.text) ?? token.text;
+    // A name that a macro pastes follows its argument, and has to: the bindings are compared below.
+    const kept = at ? other.text === (edits.has(renameLocationKey(at)) ? renamed : token.text) : other.text === token.text || (!!token.expansion && other.text === renamed);
+    if (!kept || token.fileId !== other.fileId || !!token.expansion !== !!other.expansion) return false;
   }
   const binding = (unit: UnitServices) => new Set(unit.unit.bound.occurrences.map(({ token, role, symbolId }) =>
     `${token}:${role}:${unit.unit.bound.symbols.get(symbolId)?.declToken}`));

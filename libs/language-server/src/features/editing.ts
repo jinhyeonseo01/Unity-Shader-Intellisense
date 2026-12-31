@@ -89,8 +89,8 @@ export async function renameAcrossFiles(analyses: ProjectAnalyses, shown: Docume
   if (result.heldBy) throw refuse(result.heldBy);
   if (!result.files?.length) return null;
   return versionedProjectEdit(analyses, scope, documents, open,
-    result.files.map(({ fileId, text, locations }) => ({ fileId, text,
-      edits: locations.map((span) => ({ range: lspSpan(span), newText: newName })) })), current);
+    result.files.map(({ fileId, text, edits }) => ({ fileId, text,
+      edits: edits.map(({ newText, ...span }) => ({ range: lspSpan(span), newText })) })), current);
 }
 
 export async function versionedProjectEdit(analyses: ProjectAnalyses, scope: IndexScope, documents: RenameDocuments,

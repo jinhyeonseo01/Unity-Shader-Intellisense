@@ -42,6 +42,15 @@ export function directLocation(services: UnitServices, index: number): Location 
   return token && !token.expansion ? { fileId: token.fileId, start: token.start, end: token.end } : null;
 }
 
+/** Where the source writes the token: by itself, or as the argument of a macro that puts it here unchanged. */
+export function writtenLocation(services: UnitServices, index: number): Location | null {
+  const { tokens, files } = services.unit.result;
+  const token = tokens[index];
+  if (!token?.expansion) return directLocation(services, index);
+  const { fileId, start, end } = token;
+  return !token.origin && files.get(fileId)?.text.slice(start, end) === token.text ? { fileId, start, end } : null;
+}
+
 /** The functions that code from the entry points on calls, and the ids of the variables it reads. */
 export function reached(services: UnitServices): { functions: ReadonlySet<BoundSymbol>; reads: ReadonlySet<string> } {
   const { bound } = services.unit;
