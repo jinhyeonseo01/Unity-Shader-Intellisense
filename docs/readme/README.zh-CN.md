@@ -368,13 +368,13 @@ flowchart TB
   subgraph IN["决定代码的因素"]
     direction TB
     SRC["着色器和头文件"]
-    KEY["关键字<br/>URP 资源、质量级别、<br/>材质、你的预览"]
-    ENV["Unity 版本、平台、<br/>着色器目标"]
+    KEY["关键字<br/>URP 资源、<br/>质量级别、<br/>材质、<br/>你的预览"]
+    ENV["Unity 版本、<br/>平台、<br/>着色器目标"]
   end
-  IN --> UNIT["① 组成 Pass<br/>HLSLINCLUDE + 程序 + Unity 的 define"]
-  UNIT --> PRE["② 预处理<br/>include、if、宏"]
-  PRE --> PARSE["③ 语法解析<br/>包括正在输入的代码"]
-  PARSE --> BIND["④ 解析名称和类型<br/>作用域、重载、成员"]
+  IN --> UNIT["① 组成 Pass<br/>HLSLINCLUDE +<br/>程序 +<br/>Unity 的 define"]
+  UNIT --> PRE["② 预处理<br/>include、if、<br/>宏"]
+  PRE --> PARSE["③ 语法解析<br/>包括正在<br/>输入的代码"]
+  PARSE --> BIND["④ 解析名称<br/>和类型<br/>作用域、重载、<br/>成员"]
   BIND --> A["悬停、补全、<br/>导航"]
   BIND --> RULES["⑤ 检查规则<br/>转换、寄存器、<br/>着色器阶段"]
   RULES --> B["错误和<br/>快速修复"]
@@ -421,14 +421,14 @@ URP Lit 着色器的 Forward Pass 经过预处理后，是来自 102 个文件�
 
 ```mermaid
 flowchart LR
-  P["你的 Unity 项目"] --> E
-  S["Unity 着色器源码"] --> E
-  E["⚙️ <b>共用的分析引擎</b><br/>libs/engine"]
+  P["你的<br/>Unity 项目"] --> E
+  S["Unity<br/>着色器源码"] --> E
+  E["⚙️ <b>共用的<br/>分析引擎</b><br/>libs/engine"]
   E --> SV["语言服务器<br/>项目索引、<br/>变体检查"]
   E --> WR["索引生成器、<br/>Web Worker"]
   U["Unity 编辑器<br/>（可选的包）"] -.-> SV
-  SV --> X["🧩 VS Code 扩展"]
-  SV --> A["🤖 AI 工具<br/>Claude Code、MCP"]
+  SV --> X["🧩 VS Code<br/>扩展"]
+  SV --> A["🤖 AI 工具<br/>Claude Code、<br/>MCP"]
   WR --> W["🌐 网页版"]
 ```
 

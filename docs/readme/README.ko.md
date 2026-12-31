@@ -368,13 +368,13 @@ flowchart TB
   subgraph IN["코드를 정하는 것"]
     direction TB
     SRC["셰이더와 헤더"]
-    KEY["키워드<br/>URP 에셋, 품질 레벨,<br/>머티리얼, 내 미리보기"]
-    ENV["Unity 버전, 플랫폼,<br/>셰이더 타깃"]
+    KEY["키워드<br/>URP 에셋,<br/>품질 레벨,<br/>머티리얼,<br/>내 미리보기"]
+    ENV["Unity 버전,<br/>플랫폼,<br/>셰이더 타깃"]
   end
-  IN --> UNIT["① Pass 만들기<br/>HLSLINCLUDE + 프로그램 + Unity의 define"]
-  UNIT --> PRE["② 전처리<br/>include, if, 매크로"]
-  PRE --> PARSE["③ 파싱<br/>아직 쓰는 중인 코드도"]
-  PARSE --> BIND["④ 이름과 타입 찾기<br/>스코프, 오버로드, 멤버"]
+  IN --> UNIT["① Pass 만들기<br/>HLSLINCLUDE +<br/>프로그램 +<br/>Unity의 define"]
+  UNIT --> PRE["② 전처리<br/>include, if,<br/>매크로"]
+  PRE --> PARSE["③ 파싱<br/>아직 쓰는<br/>중인 코드도"]
+  PARSE --> BIND["④ 이름과<br/>타입 찾기<br/>스코프,<br/>오버로드, 멤버"]
   BIND --> A["호버, 완성,<br/>탐색"]
   BIND --> RULES["⑤ 규칙 검사<br/>변환, 레지스터,<br/>셰이더 단계"]
   RULES --> B["오류와<br/>빠른 수정"]
@@ -421,14 +421,14 @@ URP Lit 셰이더의 Forward Pass는 전처리하면 파일 102개에서 온 토
 
 ```mermaid
 flowchart LR
-  P["내 Unity 프로젝트"] --> E
-  S["Unity 셰이더 소스"] --> E
-  E["⚙️ <b>공용 분석 엔진</b><br/>libs/engine"]
+  P["내 Unity<br/>프로젝트"] --> E
+  S["Unity<br/>셰이더 소스"] --> E
+  E["⚙️ <b>공용<br/>분석 엔진</b><br/>libs/engine"]
   E --> SV["언어 서버<br/>프로젝트 색인,<br/>변형 검사"]
   E --> WR["색인 생성기,<br/>Web Worker"]
   U["Unity 에디터<br/>(선택 패키지)"] -.-> SV
-  SV --> X["🧩 VS Code 확장"]
-  SV --> A["🤖 AI 도구<br/>Claude Code, MCP"]
+  SV --> X["🧩 VS Code<br/>확장"]
+  SV --> A["🤖 AI 도구<br/>Claude Code,<br/>MCP"]
   WR --> W["🌐 웹 버전"]
 ```
 

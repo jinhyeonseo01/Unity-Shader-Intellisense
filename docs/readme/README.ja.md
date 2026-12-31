@@ -367,18 +367,18 @@ Node.js 22 以降が必要です。VS Code 拡張機能がなくても使えま�
 flowchart TB
   subgraph IN["コードを決めるもの"]
     direction TB
-    SRC["シェーダーとヘッダー"]
-    KEY["キーワード<br/>URP アセット、<br/>品質レベル、<br/>マテリアル、<br/>自分のプレビュー"]
-    ENV["Unity バージョン、<br/>プラットフォーム、<br/>シェーダーターゲット"]
+    SRC["シェーダーと<br/>ヘッダー"]
+    KEY["キーワード<br/>URP アセット、<br/>品質レベル、<br/>マテリアル、<br/>自分の<br/>プレビュー"]
+    ENV["Unity<br/>バージョン、<br/>プラット<br/>フォーム、<br/>シェーダー<br/>ターゲット"]
   end
-  IN --> UNIT["① Pass を組み立てる<br/>HLSLINCLUDE +<br/>プログラム +<br/>Unity の define"]
-  UNIT --> PRE["② プリプロセス<br/>include、if、マクロ"]
-  PRE --> PARSE["③ 構文解析<br/>入力途中のコードも"]
-  PARSE --> BIND["④ 名前と型の解決<br/>スコープ、<br/>オーバーロード、<br/>メンバー"]
+  IN --> UNIT["① Pass を<br/>組み立てる<br/>HLSLINCLUDE +<br/>プログラム +<br/>Unity の define"]
+  UNIT --> PRE["② プリプロセス<br/>include、if、<br/>マクロ"]
+  PRE --> PARSE["③ 構文解析<br/>入力途中の<br/>コードも"]
+  PARSE --> BIND["④ 名前と型<br/>の解決<br/>スコープ、<br/>オーバー<br/>ロード、<br/>メンバー"]
   BIND --> A["ホバー、補完、<br/>ナビゲーション"]
-  BIND --> RULES["⑤ 規則のチェック<br/>変換、レジスター、<br/>シェーダーステージ"]
-  RULES --> B["エラーと<br/>クイックフィックス"]
-  PRE --> C["暗く表示するコード、<br/>プリプロセス結果"]
+  BIND --> RULES["⑤ 規則の<br/>チェック<br/>変換、<br/>レジスター、<br/>シェーダー<br/>ステージ"]
+  RULES --> B["エラーと<br/>クイック<br/>フィックス"]
+  PRE --> C["暗く表示する<br/>コード、<br/>プリプロセス<br/>結果"]
 ```
 
 1. **Pass を組み立てる。** ShaderLab を解析して Pass を見つけ、Unity が注入する define を加えます。
@@ -421,14 +421,14 @@ URP の Lit シェーダーの Forward Pass は、プリプロセスすると 10
 
 ```mermaid
 flowchart LR
-  P["自分の<br/>Unity プロジェクト"] --> E
-  S["Unity の<br/>シェーダーソース"] --> E
-  E["⚙️ <b>共通の解析エンジン</b><br/>libs/engine"]
-  E --> SV["言語サーバー<br/>インデックス、<br/>バリアントのチェック"]
-  E --> WR["インデックス生成、<br/>Web Worker"]
-  U["Unity エディター<br/>(任意のパッケージ)"] -.-> SV
-  SV --> X["🧩 VS Code 拡張機能"]
-  SV --> A["🤖 AI ツール<br/>Claude Code、MCP"]
+  P["自分の Unity<br/>プロジェクト"] --> E
+  S["Unity の<br/>シェーダー<br/>ソース"] --> E
+  E["⚙️ <b>共通の<br/>解析エンジン</b><br/>libs/engine"]
+  E --> SV["言語サーバー<br/>インデックス、<br/>バリアントの<br/>チェック"]
+  E --> WR["インデックス<br/>生成、<br/>Web Worker"]
+  U["Unity<br/>エディター<br/>(任意の<br/>パッケージ)"] -.-> SV
+  SV --> X["🧩 VS Code<br/>拡張機能"]
+  SV --> A["🤖 AI ツール<br/>Claude Code、<br/>MCP"]
   WR --> W["🌐 Web 版"]
 ```
 
