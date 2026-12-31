@@ -5,8 +5,9 @@ import path from "node:path";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
 import { signatureHelp, type SignatureHelp } from "../src/services/signature-help";
-import { intrinsicNames } from "../src/types/builtins";
+import { intrinsicNames, intrinsicReturnType } from "../src/types/builtins";
 import { intrinsicSignatures } from "../src/types/builtin-signatures";
+import { T } from "../src/types/type";
 
 const fetchSource = async (fileId: string) => {
   const root = Object.keys(DIRS).find((r) => fileId.startsWith(`${r}/`));
@@ -145,9 +146,11 @@ test("signature help: URP API macros from the included package sources", async (
   assert.equal(level!.signatures[level!.activeSignature].label, "float4 SampleLevel(SamplerState s, float2 location, float lod)");
 });
 
-test("signature help: every intrinsic with a return-type rule has a named signature", () => {
+test("signature help: every intrinsic has a named signature, and a call of it a type", () => {
   const missing = intrinsicNames().filter((n) => intrinsicSignatures(n).length === 0);
   assert.deepEqual(missing, []);
+  const args = Array.from({ length: 3 }, () => T.scalar("float"));
+  assert.deepEqual(intrinsicNames().filter((n) => intrinsicReturnType(n, args) === T.unknown), []);
 });
 
 test("intrinsics: the legacy 1D/3D/cube samplers, attribute evaluation and tessellation factors are known", () => {

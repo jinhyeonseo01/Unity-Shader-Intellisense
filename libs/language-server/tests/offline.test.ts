@@ -51,6 +51,12 @@ test("a fix is verified only when the problem goes and none comes", async (t) =>
   assert.equal((await project.check("Assets/Own.shader"))!.findings.length, 2);
 });
 
+test("a file that is no shader and no C# is not checked", async (t) => {
+  const project = await opened(t, { "Own.shader": shader("float4 frag() : SV_Target { return 1; }"), "Own.shader.meta": "guid: 1\n", "Notes.txt": "float4 x\n" });
+  assert.deepEqual((await project.check("Assets/Own.shader"))!.findings, []);
+  for (const file of ["Assets/Own.shader.meta", "Assets/Notes.txt"]) assert.equal(await project.check(file), null);
+});
+
 test("a name leads to its definition, its uses and the edits of a rename", async (t) => {
   const project = await opened(t, {
     "Own.shader": shader('#pragma shader_feature_local _EDGE_ON\n#include "Lib.hlsl"\nfloat _Fade;\nfloat4 frag() : SV_Target {\n#ifdef _EDGE_ON\nreturn Scaled(_Fade);\n#endif\nreturn 0; }', '_Fade("Fade", Float) = 1'),
@@ -59,7 +65,7 @@ test("a name leads to its definition, its uses and the edits of a rename", async
   });
   const symbol = (await project.symbol("Pair"))!;
   assert.deepEqual(symbol.definitions.map(({ file, line, code }) => [file, line, code]), [["Assets/Lib.hlsl", 1, "struct Pair\n{\n    float a; // first\n};"]]);
-  assert.deepEqual(symbol.includes, [["Assets/Lib.hlsl"]]);
+  assert.deepEqual(symbol.include, { headers: ["Assets/Lib.hlsl"], needs: [], verified: true });
   assert.deepEqual((await project.symbol("ScaledTwice"))!.similar.map(({ title }) => title), ["float Scaled(float x)"]);
   assert.deepEqual((await project.symbol("vec3"))!.instead.map(({ title }) => title), ["float3"]);
   const places = (list: { file: string; line: number }[]) => list.map(({ file, line }) => `${file}:${line}`);
@@ -89,6 +95,14 @@ test("a line tells the keywords it needs and its function with them, and other k
   const others = await project.checkCombinations("Assets/Own.shader");
   assert.deepEqual(others.findings.map(({ code, under }) => [code, under?.changed]), [["HLSL_UNRESOLVED", ["_B"]]]);
   assert.deepEqual((await project.variants("Assets/Own.shader"))!.passes.map(({ stages }) => stages.map(({ variants }) => variants)), [["3", "3"]]);
+});
+
+test("each pass has its own keywords, those that are on and those that multiply its variants", async (t) => {
+  const pass = (name: string, pragma: string) => `Pass {\nName "${name}"\nHLSLPROGRAM\n#pragma vertex vert\n#pragma fragment frag\n${pragma}\nfloat4 vert() : SV_POSITION { return 0; }\nfloat4 frag() : SV_Target { return 0; }\nENDHLSL\n}`;
+  const project = await opened(t, { "Two.shader": `Shader "Test/Two" { SubShader {\n${pass("First", "#pragma multi_compile _A _B")}\n${pass("Second", "#pragma multi_compile _C _D _E")}\n} }` });
+  assert.deepEqual((await project.variants("Assets/Two.shader"))!.passes.map(({ pass: name, groups }) => [name, groups.map(({ options, declared }) => [options, declared.line])]),
+    [["First", [[["_A", "_B"], 7]]], ["Second", [[["_C", "_D", "_E"], 17]]]]);
+  assert.deepEqual((await project.check("Assets/Two.shader"))!.analyzed.map(({ pass: name, keywords }) => [name, keywords]), [["First", ["_A"]], ["Second", ["_C"]]]);
 });
 
 test("the files are read again after a change, and other settings ask for a new project", async (t) => {

@@ -60,7 +60,8 @@ export async function describeSymbol(opened: OpenedProject, name: string): Promi
   if (!scope?.signal) return null;
   const lines = new Lines(opened);
   const help = await opened.analyses.searchIndex(scope, { kind: "symbolHelp", name }, NEVER);
-  const { includes, instead, similar } = help?.kind === "symbolHelp" ? help : { includes: [], instead: [], similar: [] };
+  const { instead, similar } = help?.kind === "symbolHelp" ? help : { instead: [], similar: [] };
+  const included = await opened.analyses.searchIndex(scope, { kind: "includeSet", name }, NEVER);
   const firstOf = async (names: readonly string[]) => (await Promise.all(names.map(async (other): Promise<SymbolDefinition[]> => {
     const [first] = await definitionsOf(opened, scope, other);
     const language = first ? null : describeBuiltin(other, undefined, true);
@@ -69,7 +70,7 @@ export async function describeSymbol(opened: OpenedProject, name: string): Promi
   }))).flat();
   const builtin = describeBuiltin(name, undefined, true);
   return {
-    name, includes,
+    name, include: included?.kind === "includeSet" ? included.set : null,
     definitions: (await definitionsOf(opened, scope, name)).map((found) => toDefinition(opened, lines, found)),
     builtin: builtin && { titles: builtin.overloads?.map(({ title }) => title) ?? [builtin.title], about: builtin.doc ?? null, page: builtin.page ?? null },
     instead: await firstOf(instead), similar: builtin ? [] : await firstOf(similar),

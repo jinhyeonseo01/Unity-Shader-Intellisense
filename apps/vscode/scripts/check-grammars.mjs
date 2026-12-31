@@ -76,7 +76,7 @@ const SAMPLE = [
   "        {",
   "            HLSLPROGRAM",
   "            #pragma vertex vert",
-  "            float4 vert() : SV_POSITION { return 0; }",
+  "            float4 vert(float2 uv : TEXCOORD0) : SV_POSITION { return 0; }",
   "            ENDHLSL",
   "        }",
   "    }",
@@ -113,7 +113,8 @@ const EXPECTED = [
   ["vertex", "keyword.control.directive.pragma.hlsl"],
   ["float4", "support.type.hlsl"],
   ["float4", "meta.embedded.block.hlsl"],
-  ["SV_POSITION", "support.variable.semantic.hlsl"],
+  ["SV_POSITION", "variable.other.constant.semantic.system.hlsl"],
+  ["TEXCOORD0", "support.variable.semantic.hlsl"],
 ];
 
 const HLSL_SAMPLE = [

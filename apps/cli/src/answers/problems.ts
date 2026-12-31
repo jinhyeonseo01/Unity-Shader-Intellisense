@@ -118,13 +118,14 @@ export function tellProblems(state: ProjectState, checks: readonly FileCheck[], 
   const found = counts.filter(([, number]) => number).map(([what, number]) => plural(number, what)).join(", ");
   const named = files.length > 1 || problems.some(({ file }) => file !== files[0]);
   const { shown, omitted } = fitting(problems.map((problem) => problemText(problem, named)));
+  const gaps = fitting(gapLines(notChecked), 700);
   const succeeded = compiled?.filter((each) => each.succeeded).length ?? 0;
   const outcome = analyzed.length || compiled?.length ? found || "no problems found" : "not checked";
   const text = lines(
     `${files.length === 1 ? files[0] : plural(files.length, "file")}: ${answer.status === "incomplete" && analyzed.length ? "incomplete, " : ""}${files.length ? outcome : "nothing to check"}`,
     shown, omitted > 0 && `${plural(omitted, "more problem")} (--json gives all)`,
     compiled && compiled.length > 0 && `Unity compiled ${succeeded} of ${plural(compiled.length, "combination")}${compiled.length && compiled.length <= MAX_READS ? `: ${compiled.map(({ pass, keywords, succeeded: ok }) => `${pass ?? "program"}${keywords.length ? ` with ${keywords.join(" ")}` : ""}${ok ? "" : " FAILED"}`).join("; ")}` : ""}`,
-    readsText(analyzed, files.length), fitting(gapLines(notChecked), 700).shown, notChecked.length > 0 && fitting(gapLines(notChecked), 700).omitted > 0 && "Not checked: more (--json gives all)",
+    readsText(analyzed, files.length), gaps.shown, gaps.omitted > 0 && "Not checked: more (--json gives all)",
     next && `Next: ${next}`,
   );
   return { answer, text };

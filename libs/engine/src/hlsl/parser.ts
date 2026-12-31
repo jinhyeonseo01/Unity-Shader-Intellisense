@@ -5,6 +5,7 @@
 
 import type { PPToken } from "../preprocess/preprocessor";
 import { message, type Message } from "../text/message";
+import { MODIFIERS } from "./modifiers";
 import { isObjectName } from "../types/objects";
 import { isNumericTypeName } from "../types/type";
 import type {
@@ -22,12 +23,6 @@ const OTHER_TYPES = new Set([
 const ELEMENT_MODIFIERS = new Set(["unorm", "snorm", "row_major", "column_major"]);
 /** From which argument on the brackets of a type hold values: `vector<float, 3>`. */
 const FIRST_VALUE: Partial<Record<string, number>> = { vector: 1, matrix: 1, Texture2DMS: 1, Texture2DMSArray: 1, InputPatch: 1, OutputPatch: 1, RayQuery: 0 };
-
-const MODIFIERS = new Set([
-  "in", "out", "inout", "uniform", "static", "const", "extern", "volatile", "precise", "shared", "groupshared",
-  "nointerpolation", "linear", "centroid", "noperspective", "sample", "row_major", "column_major", "inline",
-  "snorm", "unorm", "point", "line", "triangle", "lineadj", "triangleadj", "globallycoherent", "export",
-]);
 
 const STRUCT_WORDS = new Set(["struct", "class", "interface"]);
 // Effect files' passes, which Unity's compilers read over.

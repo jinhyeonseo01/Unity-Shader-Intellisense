@@ -34,6 +34,11 @@ const MODIFIED_PLACES = {
   function: (word, type) => [`${type} other; ${word} ${type} f() { return other; }`, "return 1;"],
 };
 
+// How the position is interpolated where the fragment stage writes a depth on one side of it.
+const DEPTHS = ["SV_Depth", "SV_DepthGreaterEqual", "SV_DepthLessEqual"];
+const INTERPOLATIONS = ["", "linear", "noperspective", "centroid", "sample", "nointerpolation", "linear noperspective", "linear centroid", "linear sample", "noperspective centroid", "noperspective sample", "linear noperspective centroid", "linear noperspective sample"];
+const POSITION_USES = { read: ["V i", "i.p.z"], unread: ["V i", "i.uv.x"], absent: ["float2 uv : TEXCOORD0", "uv.x"] };
+
 const ATTRIBUTES = ["unroll", "unroll(4)", "unroll(0)", "unroll(-1)", "unroll(1.5)", "unroll(n)", "loop", "loop(1)", "branch", "branch(1)", "flatten", "fastopt", "allow_uav_condition",
   "forcecase", "call", "numthreads(1, 1, 1)", "earlydepthstencil", "maxvertexcount(3)", "domain(\"tri\")", "noinline"];
 const ATTRIBUTE_PLACES = {
@@ -53,6 +58,10 @@ export function ruleSweeps() {
   for (const value of STAGE_VALUES) for (const type of VALUE_TYPES) semantics(value, type);
   for (const value of MORE_VALUES) for (const type of MORE_TYPES) semantics(value, type);
   for (const [type, names] of Object.entries(MORE_NAMES)) for (const value of names.split(/\s+/)) semantics(value, type);
+  for (const depth of DEPTHS) for (const words of INTERPOLATIONS) for (const [use, [params, value]] of Object.entries(POSITION_USES)) {
+    sweeps[`depth ${depth} ${use} ${words}`.trimEnd()] = ["", `x = ${value};`,
+      { struct: `${words} float4 p : SV_POSITION; float2 uv : TEXCOORD0;`, fragOut: "void", fragSem: "", fragParams: `${params}, out float x : ${depth}`, noReturn: 1 }];
+  }
   // An input that nothing reads, in a struct.
   for (const value of [...STAGE_VALUES, "BINORMAL", "COLOR1", "TEXCOORD8", "FOO", "SV_VertexID1"]) for (const type of ["float4", "int", "uint", "double"]) {
     sweeps[`semantic ${value} vertexUnread ${type}`] = [`struct A { float4 p : TANGENT; ${type} x : ${value}; };`, "return 1;", { vertParams: "float4 p : POSITION1, A a" }];

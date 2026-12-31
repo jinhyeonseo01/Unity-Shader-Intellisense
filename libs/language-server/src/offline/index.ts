@@ -7,7 +7,7 @@ import { isProgram } from "@clerin/shader-engine/unit/file-kind";
 import { isSourceFile } from "../project/project-files";
 import { URP_PACKAGE } from "../project/rendering-settings";
 import { BRIDGE_PACKAGE } from "../project/unity-bridge";
-import { packageOf } from "../project/unity-packages";
+import { packageOf, packagesNotOnDisk } from "../project/unity-packages";
 import { findUnityProjects } from "../project/unity-project";
 import { isShaderHeader } from "../protocol";
 import { checkFile, isCheckedFile, programsWith } from "./checks";
@@ -15,11 +15,12 @@ import { checkCombinations, compileFile, countVariants } from "./combinations";
 import { lineContext } from "./line-context";
 import { describeSymbol, findUses, planRename } from "./names";
 import { OpenedProject, type OpenOptions } from "./opened-project";
-import type { CompileAnswer, ContextAnswer, FileCheck, ProjectState, RenameAnswer, SymbolAnswer, UsesAnswer, VariantsAnswer } from "./types";
+import { createFromTemplate, templateFiles, templateKinds } from "./templates";
+import type { CompileAnswer, ContextAnswer, CreatedFiles, FileCheck, ProjectState, RenameAnswer, SymbolAnswer, TemplateKind, UsesAnswer, VariantsAnswer } from "./types";
 
 export type * from "./types";
 export type { OpenOptions };
-export { BRIDGE_PACKAGE, isCheckedFile, isProgram, isShaderFile, isShaderHeader, isSourceFile };
+export { BRIDGE_PACKAGE, isCheckedFile, isProgram, isShaderFile, isShaderHeader, isSourceFile, templateFiles, templateKinds };
 
 /** The Unity project a file or folder is in, or else those in the folder. */
 export const projectsAt = (at: string): string[] => findUnityProjects([path.resolve(at)]);
@@ -45,7 +46,7 @@ export class OfflineProject {
     const { project, index, unity } = this.opened;
     return {
       root: project.root, unity: project.editorVersion, urp: packageOf(project, URP_PACKAGE)?.version ?? null, editor: project.editorPath,
-      platform: project.rendering.platform.id, missingPackages: (project.packages ?? []).flatMap(({ name, path: folder }) => (folder === null ? [name] : [])),
+      platform: project.rendering.platform.id, missingPackages: packagesNotOnDisk(project),
       index, bridge: unity.state(project.root),
     };
   }
@@ -62,8 +63,8 @@ export class OfflineProject {
 
   /** A path on disk as an id of the project (`Assets/…`, `Packages/…`); an id stays what it is. */
   fileId(file: string): string | null {
-    if (/^(?:Assets|Packages)\//.test(file) && this.opened.text(file) !== null) return file;
-    return this.opened.fileIdOf(path.resolve(file));
+    const id = this.opened.fileIdOf(this.opened.locate(file));
+    return id !== null && this.opened.text(id) !== null ? id : this.opened.fileIdOf(path.resolve(file));
   }
 
   /** The shader files that the project's user can change. */
@@ -98,6 +99,11 @@ export class OfflineProject {
 
   symbol(name: string): Promise<SymbolAnswer | null> {
     return describeSymbol(this.opened, name);
+  }
+
+  /** The one question that writes: new files, never over others. */
+  create(kind: TemplateKind, file: string): CreatedFiles {
+    return createFromTemplate(this.opened, kind, file);
   }
 
   uses(name: string, within: string | null = null): Promise<UsesAnswer | null> {

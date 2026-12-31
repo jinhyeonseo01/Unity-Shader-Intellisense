@@ -26,6 +26,8 @@ function intern<T extends Type>(t: T): T {
 }
 
 const BASE_ALIASES: Record<string, ScalarBase> = { dword: "uint", int32_t: "int", uint32_t: "uint", float32_t: "float" };
+/** Four numbers in one of 32 bits, which have no vectors of their own. */
+const PACKED_NAMES = /^u?int8_t4_packed$/;
 
 export const T = {
   scalar: (base: ScalarBase) => intern({ k: "scalar", key: base, base }),
@@ -48,10 +50,9 @@ export function normalizeBase(name: string): ScalarBase {
   return (BASE_ALIASES[name] ?? name) as ScalarBase;
 }
 
-export const isNumericTypeName = (name: string): boolean => SCALAR_NAMES.test(name);
-
 // Builtin numeric type names: float, half3, float4x4, uint2 ...
 export function parseNumericTypeName(name: string): Type | null {
+  if (PACKED_NAMES.test(name)) return T.scalar("uint");
   const m = SCALAR_NAMES.exec(name);
   if (!m) return null;
   const base = normalizeBase(m[1]);
@@ -59,6 +60,7 @@ export function parseNumericTypeName(name: string): Type | null {
   if (m[2]) return T.vector(base, Number(m[2]));
   return T.scalar(base);
 }
+export const isNumericTypeName = (name: string): boolean => parseNumericTypeName(name) !== null;
 
 // How precise each float is, from the least on.
 const FLOAT_RANK: Partial<Record<ScalarBase, number>> = { min10float: 0, min16float: 1, half: 2, float16_t: 2, float: 3, double: 4, float64_t: 4 };

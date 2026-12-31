@@ -117,7 +117,11 @@ export const MISTAKES = {
   },
   "LightingWithoutCore.shader": {
     text: shader({ include: LIGHTING_ALONE, fragment: "return half4(GetMainLight().color, 1);" }),
-    compiles: false, says: [], misses: "a header of a package that needs another before it",
+    compiles: false, says: [["error", "HLSL_HEADER_NEEDS", "Lighting.hlsl", "ShaderLibrary/Core.hlsl"]],
+  },
+  "DepthOnOneSide.shader": {
+    text: shader({ functions: "half4 Shade(Varyings input, out float depth : SV_DepthLessEqual) : SV_Target { depth = input.positionCS.z; return _BaseColor; }" }).replace("#pragma fragment frag", "#pragma fragment Shade"),
+    compiles: false, says: [["error", "HLSL_INTERPOLATION", "positionCS : SV_POSITION", "Add 'linear noperspective centroid'"]],
   },
   "OneRegister.shader": {
     text: shader({ functions: "Texture2D _A : register(t3); Texture2D _B : register(t3);", fragment: "return _A.Load(int3(0, 0, 0)) + _B.Load(int3(0, 0, 0));" }),

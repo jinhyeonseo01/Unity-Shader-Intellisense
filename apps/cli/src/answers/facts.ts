@@ -21,13 +21,14 @@ export function tellStatus(state: ProjectState): Told<StatusTold> {
   const { unity: _, urp: __, ...rest } = state;
   const { root, unity, urp, editor, platform, missingPackages, index, bridge } = state;
   const notChecked = [
-    ...missingPackages.map((name) => ({ what: `what includes ${name}`, why: "the package is not on disk. Unity puts it there when it opens the project" })),
     ...(editor ? [] : [{ what: "Unity's own includes, such as UnityCG.cginc", why: `Unity ${unity ?? ""} was not found on this computer` }]),
     ...(index.state === "ready" ? [] : [{ what: "names, includes and other keywords", why: index.error ?? `the project index is ${index.state}` }]),
   ];
   return { answer: { ...base(state, unanswered(true, notChecked), notChecked), ...rest }, text: lines(
     `${root}: Unity ${unity ?? "unknown"}, URP ${urp ?? "not installed"}, compiled for ${platform}`,
-    `Index: ${index.state}`, `Bridge to Unity: ${BRIDGE[bridge]}`, gapLines(notChecked),
+    `Index: ${index.state}`, `Bridge to Unity: ${BRIDGE[bridge]}`,
+    // Most have no shader code. A check says it of a file that includes one of them.
+    missingPackages.length > 0 && `Not on disk: ${missingPackages.join(", ")}`, gapLines(notChecked),
   ) };
 }
 

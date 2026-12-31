@@ -11,7 +11,7 @@ import type { Message } from "../text/message";
 import type { Type } from "../types/type";
 import { writesOf, type Call } from "./calls";
 import type { Entry } from "./entries";
-import type { Unit } from "./finding";
+import type { Finding, Unit } from "./finding";
 
 /** A function as calls from an entry reach it. Calls whose arguments vary alike share one. */
 export type Frame = {
@@ -25,7 +25,7 @@ export type Frame = {
 
 export type Around = { loop: boolean; switch: boolean };
 /** Reports what an entry runs or declares, unless its stage may not read the code as it is here. */
-export type LiveReport = (entry: Entry, code: string, place: Span, text: Message, related?: BoundSymbol) => void;
+export type LiveReport = (entry: Entry, code: string, place: Span, text: Message, related?: BoundSymbol, more?: Pick<Finding, "severity" | "fixes">) => void;
 export type Visitor = {
   expression: (expr: Expr, frame: Frame) => void;
   statement: (stmt: Stmt, frame: Frame, around: Around) => void;

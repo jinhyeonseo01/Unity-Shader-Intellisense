@@ -9,7 +9,7 @@ import { entriesOf, ENTRY_PRAGMAS } from "../check/entries";
 import type { Finding } from "../check/finding";
 import { hiddenDeclaration } from "../check/scope-rules";
 import type { ParseError, Span } from "../hlsl/ast";
-import type { PragmaRecord } from "../preprocess/preprocessor";
+import type { IncludeRecord, PragmaRecord } from "../preprocess/preprocessor";
 import { lineOwnership } from "../services/file-view";
 import { declarationRank, type UnitServices } from "../services/services";
 import { parseShaderLab, type PropertyDecl } from "../shaderlab/shaderlab-parser";
@@ -23,6 +23,7 @@ import { BUILT_IN_FUNCTIONS, dialectNames } from "./dialect-names";
 import { unitShader } from "./cursor-profile";
 import { similarNames } from "./similar-names";
 import { bodyMentions, directLocation, functionDeclarations, reached, sourceTokens } from "./source-structure";
+import { headerNeeds } from "./undeclared-names";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 export type TextEdit = { line: number; col: number; endLine: number; endCol: number; text: string };
@@ -101,11 +102,25 @@ export function addUnitDiagnostics(services: UnitServices, fileId: string, out: 
     declarations: services.unit.ast.decls.filter(isShown), entries: program ? entriesOf(services.unit) : null,
   })) findingDiagnostic(finding);
   for (const i of bound.unresolved) unresolvedDiagnostic(i);
+  if (program) includeDiagnostics();
   for (const pragma of services.unit.result.pragmas) entryDiagnostic(pragma);
   missingReturns();
   for (const d of services.unit.result.diagnostics) {
     if (d.fileId !== fileId) continue;
     add("PP_DIRECTIVE", d.severity === "error" ? "error" : "warning", { start: d.start, end: Math.max(d.start + 1, d.end) }, d.message);
+  }
+
+  /**
+   * What an included file uses and nothing declares, at the line that includes
+   * it: the header alone is fine, and what has to come before it is written
+   * here. The first name of each include tells; the others follow from it.
+   */
+  function includeDiagnostics() {
+    if (!file) return;
+    for (const [include, [{ token, name, type }]] of headerNeeds(services, fileId)) {
+      add("HLSL_HEADER_NEEDS", type ? "error" : "warning", includeRange(file, include), message("hlsl.headerNeeds", { header: include.literal.replace(/^.*[\\/]/, ""), name }),
+        { related: locationOf(token, message("hlsl.usedHere", { name })) });
+    }
   }
 
   function parseDiagnostic(e: ParseError) {
@@ -424,6 +439,14 @@ export function diagnosticSpan(file: SourceFile, range: Range): { line: number; 
   const a = file.positionOf(range.start);
   const b = file.positionOf(range.end);
   return { line: a.line, col: a.col, endLine: b.line, endCol: b.col };
+}
+
+/** Where an include names its file, or its whole line where a macro does. */
+function includeRange(file: SourceFile, { line, literal }: IncludeRecord): Range {
+  const text = file.lineText(line);
+  const at = text.indexOf(literal);
+  const start = file.lineStartOffset(line) + (at > 0 ? at - 1 : text.search(/\S/));
+  return { start, end: at > 0 ? start + literal.length + 2 : file.lineStartOffset(line) + text.trimEnd().length };
 }
 
 const BUILTIN_TYPES = ["bool", "int", "uint", "half", "float", "double"].flatMap((s) => [s, `${s}2`, `${s}3`, `${s}4`, `${s}2x2`, `${s}3x3`, `${s}4x4`])

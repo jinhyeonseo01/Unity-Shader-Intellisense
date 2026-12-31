@@ -7,6 +7,7 @@ import { preprocess } from "../src/preprocess/preprocessor";
 import { UnitServices } from "../src/services/services";
 import { WorkspaceAnalyzer } from "../src/unit/workspace-analyzer";
 import { PACKAGE_SOURCE_DIRS as DIRS } from "../src/preprocess/include-resolver";
+import { USUAL_MODIFIERS } from "../src/hlsl/modifiers";
 import { completionsAt, describeCompletion, nameFit } from "../src/language-service/completion";
 
 const FILE = "c.hlsl";
@@ -97,12 +98,12 @@ CURSOR`;
 const typed = (code: string) => labels(TYPES.replace("CURSOR", code));
 
 test("type positions offer type names only", () => {
-  for (const code of ["void F(|", "void F(float a, |", "static |", "void F(in |", "StructuredBuffer<|"]) {
+  for (const code of ["void F(|", "void F(|) { }", "float4 F(| a, float b) : SV_Target { return a; }", "void F(float a, |", "static |", "void F(in |", "StructuredBuffer<|"]) {
     const list = typed(code);
     has(list, "float3", "half4x4", "Texture2D", "Light2", "Color3", "real3");
     lacks(list, "gValue", "Helper", "saturate", "LIGHT_COUNT");
   }
-  has(typed("void F(|"), "in", "out", "inout");
+  for (const code of ["void F(|", "void F(|) { }", "void F(float a, | b) { }"]) has(typed(code), "in", "out", "inout");
   // A declaration's name is new: nothing to offer.
   assert.deepEqual(typed("float4 |"), []);
   assert.deepEqual(typed("Light2 l|"), []);
@@ -118,6 +119,36 @@ test("declaration and statement starts", () => {
   const inExpression = typed("void F(float p) { float local = |; }");
   has(inExpression, "local", "p", "gValue", "Helper", "saturate", "float3", "true");
   lacks(inExpression, "return");
+});
+
+test("modifiers are offered where compilers take them, without those that do not go with what is written", () => {
+  const all = Object.values(USUAL_MODIFIERS).flat();
+  const offered = (code: string) => typed(code).filter((name) => all.includes(name)).sort();
+  const interpolation = ["centroid", "linear", "nointerpolation", "noperspective", "sample"];
+  const field = [...interpolation, "column_major", "precise", "row_major"].sort();
+  for (const code of ["struct V { | };", "struct V { float a : A; | float4 p : SV_POSITION; };", "struct V : Light2 { struct In { float a; }; | };", "class V { float F() { return 1; } | };"]) assert.deepEqual(offered(code), field, code);
+  lacks(typed("struct V { | };"), "cbuffer", "in", "uniform", "static");
+  assert.deepEqual(offered("struct V { linear | };"), ["centroid", "column_major", "noperspective", "precise", "row_major", "sample"]);
+  assert.deepEqual(offered("struct V { linear noperspective cen| float4 p : SV_POSITION; };"), ["centroid"]);
+  assert.deepEqual(offered("struct V { linear noperspective centroid | float4 p : SV_POSITION; };"), ["column_major", "precise", "row_major"]);
+  assert.deepEqual(offered("struct V { nointerpolation | };"), ["column_major", "precise", "row_major"]);
+  for (const code of ["Light2 F(|)", "Light2 F(|) { return (Light2)0; }"]) assert.deepEqual(offered(code), [...interpolation, "const", "in", "inout", "out", "precise", "uniform"].sort());
+  assert.deepEqual(offered("Light2 F(float a, in |)"), [...interpolation, "const", "precise", "uniform"].sort());
+  // A function's result, a block of constants and a body have no interpolation.
+  for (const code of ["|", "static |", "cbuffer B { | };", "void F() { | }", "void F() { static | }", "StructuredBuffer<|"]) lacks(typed(code), ...interpolation);
+  has(typed("cbuffer B { | };"), "row_major");
+  assert.deepEqual(offered("void F() { static | }"), ["const", "precise"]);
+
+  const { services, line, col } = unitAt("struct V { | };");
+  assert.match(describeCompletion(services, FILE, line, col, "centroid")!.info.doc!, /MSAA/);
+});
+
+test("both of Unity's compilers take every modifier that is offered", () => {
+  const { sweeps }: { sweeps: Record<string, string> } = JSON.parse(fs.readFileSync(new URL("hlsl-rules.unity.json", import.meta.url), "utf8"));
+  // The local variable that was measured is `const` without a value.
+  const taken = (word: string, place: string) => ["float4", "float4x4", "RWTexture2D<float4>"].some((type) => sweeps[`modifier ${word} ${place} ${type}`] === "ok") || (word === "const" && place === "local")
+    || (place === "global" && (word === "groupshared" || sweeps[`modifier ${word} function float4`] === "ok"));
+  for (const [place, offered] of Object.entries(USUAL_MODIFIERS)) assert.deepEqual(offered.filter((word) => !taken(word, place)), [], place);
 });
 
 test("the nearest names sort first", () => {

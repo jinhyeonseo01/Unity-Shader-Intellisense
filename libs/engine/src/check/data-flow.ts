@@ -27,15 +27,20 @@ export class DataFlow {
     this.code = code;
   }
 
-  /** Whether the value of `expr` reaches the output of the frame's entry. */
-  reachesOutput(expr: Expr, frame: Frame, through: Through | null = null): boolean {
+  /** Whether the value of `expr` reaches the output of the frame's entry. `part`: of a struct, the fields that lead to what is asked about. */
+  reachesOutput(expr: Expr, frame: Frame, through: Through | null = null, part: readonly string[] = []): boolean {
     if (this.following.has(expr)) return false;
     this.following.add(expr);
     try {
-      return this.reaches(expr, frame, through);
+      return this.reaches(expr, frame, through, part);
     } finally {
       this.following.delete(expr);
     }
+  }
+
+  /** Whether what an entry is given in the part of its parameter reaches its output. */
+  inputReachesOutput(symbol: BoundSymbol, part: readonly string[], frame: Frame): boolean {
+    return this.survives({ symbol, path: part }, frame.fn.body!.first, frame, null);
   }
 
   /** The components that the function writes of one part of a variable. Null: all of them, or nobody knows which. */
@@ -57,18 +62,20 @@ export class DataFlow {
     return whole ? null : parts;
   }
 
-  private reaches(expr: Expr, frame: Frame, through: Through | null): boolean {
+  private reaches(expr: Expr, frame: Frame, through: Through | null, part: readonly string[]): boolean {
     const holder = this.factsOf(frame.fn).holders.get(expr);
     if (!holder) return false;
-    const onward = () => this.reachesOutput(holder as Expr, frame, through);
+    const onward = (rest: readonly string[] = []) => this.reachesOutput(holder as Expr, frame, through, rest);
     if (!("kind" in holder)) {
       const symbol = this.code.declared(holder);
-      return symbol !== undefined && this.survives({ symbol, path: [] }, holder.last, frame, through);
+      return symbol !== undefined && this.survives({ symbol, path: part }, holder.last, frame, through);
     }
+    // Only these keep a struct as it is.
+    if (part.some(isField) && !["Return", "Assign", "Member", "Ternary", "Comma", "Call"].includes(holder.kind)) return false;
     switch (holder.kind) {
       case "Return":
-        if (through) return this.reachesOutput(through.call, through.frame, through.through);
-        return frame.callers.length ? frame.callers.some((caller) => this.reachesOutput(caller.call, caller.frame)) : true;
+        if (through) return this.reachesOutput(through.call, through.frame, through.through, part);
+        return frame.callers.length ? frame.callers.some((caller) => this.reachesOutput(caller.call, caller.frame, null, part)) : true;
       case "If":
         return [holder.then, holder.else].some((branch) => branch && this.decides(branch, frame, through));
       case "Assign": {
@@ -76,9 +83,12 @@ export class DataFlow {
         if (expr === holder.target && holder.op === "=") return false;
         if (this.isStored(holder.target)) return true;
         const place = this.placeOf(holder.target);
-        return place !== null && this.survives(place, holder.last, frame, through);
+        return place !== null && this.survives({ symbol: place.symbol, path: [...place.path, ...part] }, holder.last, frame, through);
       }
-      case "Unary": case "Cast": case "Constructor": case "Member": case "Index": case "InitList":
+      case "Member":
+        // Another field of the struct is not the part.
+        return overlap(memberPath(holder), part) && onward(part.slice(1));
+      case "Unary": case "Cast": case "Constructor": case "Index": case "InitList":
         return onward();
       case "Binary": {
         const other = expr === holder.left ? holder.right : holder.left;
@@ -88,19 +98,19 @@ export class DataFlow {
         return !(a && b && a.symbol === b.symbol) && onward();
       }
       case "Ternary":
-        return this.code.varies(holder.cond, frame) && onward();
+        return this.code.varies(holder.cond, frame) && onward(part);
       case "Comma":
-        return holder.items.at(-1) === expr && onward();
+        return holder.items.at(-1) === expr && onward(part);
       case "Call": {
         const at = holder.args.indexOf(expr);
         if (at >= 0 && this.stores(holder)) return true;
         const callee = frame.calls.get(holder);
         if (callee && at >= 0) {
           const symbol = this.code.declared(callee.fn.params[at]);
-          return symbol !== undefined && this.survives({ symbol, path: [] }, callee.fn.body!.first, callee, { frame, call: holder, through });
+          return symbol !== undefined && this.survives({ symbol, path: part }, callee.fn.body!.first, callee, { frame, call: holder, through });
         }
         // `lerp(a, b, 0)` drops one of them.
-        return holder.callee.kind === "Ident" && holder.callee.symbolId === undefined
+        return holder.callee.kind === "Ident" && holder.callee.symbolId === undefined && !part.some(isField)
           && holder.args.every((arg) => arg === expr || this.code.varies(arg, frame) || holder.args.length === 1) && onward();
       }
       default:
@@ -115,7 +125,7 @@ export class DataFlow {
     const { reads, writes } = this.factsOf(frame.fn);
     const same = (other: Place) => other.symbol === symbol && overlap(other.path, path);
     if (writes.some((write) => write.from > last && same(write.place))) return false;
-    if (reads.some(({ place: read, expr }) => expr.first > last && same(read) && frame.live.has(expr) && this.reachesOutput(expr, frame, through))) return true;
+    if (reads.some(({ place: read, expr }) => expr.first > last && same(read) && frame.live.has(expr) && this.reachesOutput(expr, frame, through, path.slice(read.path.length)))) return true;
     const at = frame.fn.params.findIndex((param) => this.code.declared(param) === symbol && isOutput(param));
     if (at < 0) return false;
     if (!frame.callers.length) return true;
@@ -160,7 +170,7 @@ export class DataFlow {
     if (expr.kind !== "Member") return null;
     const object = this.placeOf(expr.object, around);
     if (!object) return null;
-    return { symbol: object.symbol, path: [...object.path, expr.symbolId === undefined ? `~${expr.name.replace(/[xyzwrgba]/g, (letter) => String(componentIndex(letter)))}` : expr.name] };
+    return { symbol: object.symbol, path: [...object.path, ...memberPath(expr)] };
   }
 
   private factsOf(fn: FunctionDecl): Facts {
@@ -191,6 +201,11 @@ export class DataFlow {
     return facts;
   }
 }
+
+/** A member as a part of a place: the name of a field, or `~` and the numbers of the components. */
+const memberPath = ({ name, symbolId }: Extract<Expr, { kind: "Member" }>): string[] =>
+  [symbolId === undefined ? `~${name.replace(/[xyzwrgba]/g, (letter) => String(componentIndex(letter)))}` : name];
+const isField = (part: string): boolean => !part.startsWith("~");
 
 /** Whether a write to one of the places changes the other. */
 function overlap(a: readonly string[], b: readonly string[]): boolean {

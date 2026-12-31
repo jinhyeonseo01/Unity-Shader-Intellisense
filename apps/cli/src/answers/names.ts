@@ -10,6 +10,7 @@ type RenameTold = Answer & Pick<RenameAnswer, "name" | "newName" | "kind" | "com
 
 const MAX_DEFINITIONS = 6;
 const MAX_SIMILAR = 5;
+const MAX_NEEDS = 6;
 
 // A function of the language is in no file.
 const definitionOf = ({ file, path, line, column, ...rest }: SymbolDefinition): Definition => ({ ...rest, ...(file ? shortPlace({ file, path, line, column }) : {}) });
@@ -29,27 +30,27 @@ function definitionsText(definitions: readonly Definition[]): string[] {
   ));
 }
 
-/** The likeliest header. Another set can say what it needs before it in a file that does not have that. */
-function includeText([first, ...others]: readonly string[][]): string | null {
-  if (!first) return null;
-  const header = first.at(-1)!;
-  const before = [first, ...others].filter((set) => set.at(-1) === header).sort((a, b) => b.length - a.length)[0].slice(0, -1);
-  return `To use it: #include "${header}"${before.length ? ` after ${before.map((other) => `"${other}"`).join(" and ")}` : ""}`;
+/** The lines as a pass writes them, in their order. */
+function includeText({ headers, needs, verified }: NonNullable<SymbolAnswer["include"]>): string {
+  const left = needs.length - MAX_NEEDS;
+  const why = needs.length ? `Declare what it uses before it: ${needs.slice(0, MAX_NEEDS).join(", ")}${left > 0 ? ` and ${left} more` : ""}`
+    : !verified && "Not known to work alone: the name may need a keyword or other code before it";
+  return lines("To use it:", headers.map((header) => `  #include "${header}"`), why && `  ${why}`);
 }
 
 export function tellSymbol(state: ProjectState, name: string, found: SymbolAnswer | null): Told<SymbolTold> {
   if (!found) return { answer: base(state, "incomplete", [NO_INDEX]), text: gapLines([NO_INDEX])[0] };
-  const { definitions, builtin, includes } = found;
+  const { definitions, builtin, include } = found;
   const [defined, instead, similar] = [definitions, found.instead, found.similar].map((list) => list.map(definitionOf));
   const known = definitions.length > 0 || builtin !== null;
-  const answer = { ...base(state, unanswered(known, []), []), name, builtin, includes, definitions: defined, instead, similar };
+  const answer = { ...base(state, unanswered(known, []), []), name, builtin, include, definitions: defined, instead, similar };
   const { shown, omitted } = fitting(definitionsText(defined.slice(0, MAX_DEFINITIONS)), 1600);
   const left = omitted + Math.max(0, defined.length - MAX_DEFINITIONS);
   return { answer, text: lines(
     !known && `${name}: not in this project (URP ${state.urp ?? "not installed"}) and not in HLSL`,
     builtin && lines(`${builtin.titles.slice(0, MAX_DEFINITIONS).join("\n")} (HLSL)`, builtin.about && indent(builtin.about), builtin.page && `  ${builtin.page}`),
     shown, left > 0 && `${plural(left, "more definition")} (--json gives all)`,
-    includeText(includes),
+    include && includeText(include),
     instead.length > 0 && lines("Here it is written:", instead.map(briefly)),
     !known && similar.length > 0 && lines("Similar names:", similar.slice(0, MAX_SIMILAR).map(briefly)),
   ) };

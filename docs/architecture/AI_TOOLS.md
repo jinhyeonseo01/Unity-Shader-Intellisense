@@ -25,10 +25,11 @@
 
 | 명령 | 답 |
 |---|---|
-| `status` | 프로젝트, Unity와 URP의 버전, 색인과 브리지의 상태, 할 수 없는 것 |
+| `status` | 프로젝트, Unity와 URP의 버전, 색인과 브리지의 상태, 할 수 없는 것. 디스크에 없는 패키지는 이름만 한 줄로 적는다. 대부분 셰이더와 상관이 없다 |
 | `check <파일…>`, `--changed`, `--all`, `--variants` | 문제와 읽은 범위, 확인된 고침 |
 | `compile <.shader>` | 켜진 Unity가 컴파일한 결과와 그 조합 |
-| `symbol <이름>` | 시그니처, 설명, 넣을 헤더, 디스크 위치. 없으면 비슷한 이름 |
+| `symbol <이름>` | 시그니처, 설명, 넣어 본 include 줄, 디스크 위치. 없으면 비슷한 이름 |
+| `template [종류] [--to 파일]` | 새 셰이더의 종류, 그 코드, 또는 만든 파일. 확장의 "New Shader"와 같은 템플릿이다 |
 | `context <파일:줄>` | Pass, 켜진 키워드와 이유, 전처리한 함수 |
 | `uses <이름>`, `rename <이름> <새 이름>` | 셰이더, C# 문자열, 머티리얼의 자리. 파일은 고치지 않는다 |
 | `variants <.shader>` | Pass와 스테이지마다 변형의 수, 수를 키우는 키워드 |
@@ -40,6 +41,16 @@
 - 헤더는 그것을 쓰는 셰이더 안에서 읽는다. 많으면 8개까지다. 쓰는 셰이더가 없으면 혼자 읽고 `incomplete`로 답한다.
 - `--changed`는 git이 다르다고 하는 파일이다. 바뀐 헤더를 쓰는 셰이더도 20개까지 본다.
 - `--variants`는 색인 작업 스레드의 변형 검사([VSCODE_EXTENSION.md](VSCODE_EXTENSION.md) §4.9)를 부른다.
+
+- 파일이 디스크에 없는 패키지를 include하면 그 패키지를 `notChecked`에 적는다.
+
+### `symbol`이 권하는 include
+
+후보 묶음(`include-plans.ts`의 `entryPlans`)을 앞에서부터 빈 Pass에 넣어 분석한다. 이름이 선언되고, 모르는 이름과 파스 오류가 없는 첫 묶음을 답한다(`includeSetOf`). 그래서 `Lighting.hlsl`은 `Core.hlsl`과 함께 나온다. 되는 묶음이 없으면 모자란 이름이 가장 적은 것을 `needs`와 함께 준다. 묶음 하나에 0.03~0.2초가 든다.
+
+### `template`
+
+새 셰이더를 쓰는 AI는 URP의 `Lit.shader`와 Pass 헤더를 통째로 읽었다(시험 과제 셋에서 16만~24만 자). 답은 템플릿 하나면 되고 2만 자가 안 된다. 파일로 만들 수 있게 한 것은 AI가 그 코드를 다시 적는 데 읽는 것보다 더 많은 비용이 들기 때문이다. 이 명령만 파일을 쓴다. 새 파일만 만들고, 있는 파일이 하나라도 있으면 아무것도 쓰지 않는다. MCP에서는 `readOnlyHint`가 `false`다. `pnpm oracle:templates`가 모든 템플릿을 Unity로 컴파일해 본다.
 
 ### 고침과 후보
 
@@ -81,7 +92,7 @@
 
 ## 6. MCP
 
-표준 입출력에 JSON-RPC를 한 줄씩 주고받는다(`mcp.ts`). 쓰는 부분이 작아(`initialize`, `tools/list`, `tools/call`, `ping`, 취소) SDK를 의존에 더하지 않고 직접 쓴다. 도구는 명령의 표에서 나오고 이름이 같으며, 모든 도구가 읽기만 한다. 프로젝트를 하나만 열어 두므로 부른 순서대로 하나씩 답한다. 인자가 틀리면 오류가 아니라 `isError`인 답을 준다. 그래야 모델이 읽고 고쳐 부른다.
+표준 입출력에 JSON-RPC를 한 줄씩 주고받는다(`mcp.ts`). 쓰는 부분이 작아(`initialize`, `tools/list`, `tools/call`, `ping`, 취소) SDK를 의존에 더하지 않고 직접 쓴다. 도구는 명령의 표에서 나오고 이름이 같으며, `template` 말고는 읽기만 한다. 프로젝트를 하나만 열어 두므로 부른 순서대로 하나씩 답한다. 인자가 틀리면 오류가 아니라 `isError`인 답을 준다. 그래야 모델이 읽고 고쳐 부른다.
 
 ## 7. 스킬에 적는 것
 
@@ -89,6 +100,6 @@
 
 ## 8. 묶기와 시험
 
-- `pnpm build:cli`(`scripts/build.mjs`)가 `plugin/`을 `dist/plugin/`에 복사하고 `shaderis.cjs`와 색인 작업 스레드를 넣는다. 로컬에서는 `claude --plugin-dir apps/cli/dist/plugin`으로 불러오고 `claude plugin validate apps/cli/dist/plugin`으로 형식을 본다. Node.js가 필요하다.
+- `pnpm build:cli`(`scripts/build.mjs`)가 `plugin/`을 `dist/plugin/`에 복사하고 `shaderis.cjs`와 색인 작업 스레드를 넣는다. 배포는 확장의 릴리스와 함께 한다([DEPLOYMENT.md](../guides/DEPLOYMENT.md) §8). 로컬에서는 `claude --plugin-dir apps/cli/dist/plugin`으로 불러오고 `claude plugin validate apps/cli/dist/plugin`으로 형식을 본다. Node.js가 필요하다.
 - `pnpm test:cli`가 답의 모양, 인자, 훅, MCP, 실수 모음을 본다. 문 안쪽은 `libs/language-server/tests/offline.test.ts`가 본다.
 - **실수 모음**(`tests/mistakes/cases.mjs`): 프로젝트가 있어야 드러나는 실수와, 문제가 나오면 안 되는 맞는 파일이다. 파일마다 `check`의 답과 Unity가 컴파일하는지를 적고, 못 잡는 것은 `misses`에 적는다. `pnpm oracle:mistakes --unity <Unity.exe>`가 Unity에 물어 기대가 사실인지 본다. HLSL 규칙은 엔진의 오라클이 지키므로 여기 넣지 않는다. AI가 실제로 틀린 사례가 나오면 더한다.

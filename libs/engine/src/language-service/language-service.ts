@@ -41,7 +41,7 @@ import { addShaderStructure, addTopLevelSymbols, sortedRows, type OutlineRow } f
 import type { ProjectHost } from "../project/project-host";
 import {
   branchAt, branchCondition, branchKeywords, conditionNameAt, conditionalBranches, definitionExcerpt, directiveOutline, hasBody, lineIsInactive, macroDefinitions, macroSources,
-  enclosing, skippedIncludes, undefinedNames, unitPassName, unitShader, withKeywords,
+  declaredGroups, enclosing, skippedIncludes, undefinedNames, unitPassName, unitShader, withKeywords,
   type Branch, type MacroDefinition, type ReachableFile,
 } from "./cursor-profile";
 import { conditionNames, otherValues, type ConditionName } from "./condition-names";
@@ -53,6 +53,7 @@ import { callHierarchy } from "./call-hierarchy";
 import { entryFunctionAt, projectRenameSelection, propertyRenameSelection, renameLocations, type ProjectRenameTarget } from "./rename";
 import { addPropertyDiagnostics, propertyReferences, uniformNamed } from "./shader-properties";
 import { includeTrace, type IncludeTrace } from "./include-trace";
+import { includeBringing } from "./undeclared-names";
 import { locationIn, type FileLocation, type FileSpan } from "./locations";
 import { preprocessedText, type Preprocessed } from "./preprocessed";
 import { similarNames } from "./similar-names";
@@ -797,13 +798,7 @@ export class LanguageService {
   async passKeywords(fileId: string, line: number, profile: QueryProfile, current?: () => boolean):
     Promise<{ passName: string | null; groups: KeywordGroup[] } | null> {
     const unit = await this.unitAt(fileId, line, profile, current);
-    if (!unit) return null;
-    const groups = new Map<string, KeywordGroup>();
-    for (const group of parseKeywordGroups(unit.unit.result.pragmas)) {
-      const key = group.options.join(" ");
-      if (group.options.some((option) => option !== "_") && !groups.has(key)) groups.set(key, group);
-    }
-    return { passName: unitPassName(unit), groups: [...groups.values()] };
+    return unit && { passName: unitPassName(unit), groups: declaredGroups(unit) };
   }
 
   /** What the program that answers for `line` includes. */
@@ -817,6 +812,13 @@ export class LanguageService {
     await this.host.ready();
     const unit = current() ? await this.packageUnits.analyze(shader, normalized(keywords), pass ?? undefined, current) : null;
     return unit && current() ? includeTrace(unit, this.includeResolver()) : null;
+  }
+
+  /** The line (1-based) of the program's own file whose include brings the file into the program. */
+  async lineBringing({ shader, pass }: AnalysisHost, keywords: readonly string[], target: string): Promise<number | null> {
+    await this.host.ready();
+    const unit = await this.packageUnits.analyze(shader, normalized(keywords), pass ?? undefined);
+    return unit ? includeBringing(unit, shader, target)?.line ?? null : null;
   }
 
   /** Where the program that answers for `line` declares the name, in any file it reads. */
@@ -849,16 +851,17 @@ export class LanguageService {
     };
   }
 
-  /** How many variants the pragmas of each pass of a .shader allow, by stage, and the pragmas whose variants are not counted. */
+  /** How many variants the pragmas of each pass of a .shader allow, by stage, the groups that make them and the pragmas whose variants are not counted. */
   async passVariants(fileId: string, profile: QueryProfile, current = () => true):
-    Promise<{ pass: PassId; stages: { stage: string; count: bigint }[]; uncounted: string[] }[]> {
+    Promise<{ pass: PassId; passName: string | null; stages: { stage: string; count: bigint }[]; groups: KeywordGroup[]; uncounted: string[] }[]> {
     const units = isShaderFile(fileId) ? await this.unitsOf(fileId, profile, current) : null;
-    return (units ?? []).flatMap(({ unit: { program, result } }) => {
+    return (units ?? []).flatMap((unit) => {
+      const { program, result } = unit.unit;
       const pass = program?.pass;
       if (!pass) return [];
       const { stages, uncounted } = programStages(result.pragmas);
       const counted = variantStages(parseKeywordGroups(result.pragmas), [...new Set(stages)], []);
-      return [{ pass, stages: counted.map(({ stage, declared }) => ({ stage, count: declared })), uncounted }];
+      return [{ pass, passName: unitPassName(unit), stages: counted.map(({ stage, declared }) => ({ stage, count: declared })), groups: declaredGroups(unit), uncounted }];
     });
   }
 

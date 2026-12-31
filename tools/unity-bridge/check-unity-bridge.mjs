@@ -18,7 +18,7 @@ import { readUnityProject } from "../../libs/language-server/src/project/unity-p
 import { BRIDGE_PACKAGE, UnityBridge } from "../../libs/language-server/src/project/unity-bridge.ts";
 import { readProjectRendering, readQualityLevel } from "../../libs/language-server/src/project/rendering-settings.ts";
 import { readPackages } from "../../libs/language-server/src/project/unity-packages.ts";
-import { messagesOfPass } from "../../libs/language-server/src/unity-messages.ts";
+import { messagesOfPass } from "../../libs/language-server/src/unity-variants.ts";
 import { unityExecutable } from "../_lib/unity-editor.mjs";
 import { createProject, repoRoot, UnitySession, until } from "./unity-session.mjs";
 
@@ -155,7 +155,7 @@ async function checkCompileMessages() {
   check("an error tells the variants that have it", inHeader?.variants, variants);
   // The report of a variant check reads this text of Unity, which starts with either stage.
   const pass = { shader: "Assets/Broken 폴더/H.shader", id: { subShader: 0, pass: 0 }, name: null, groups: [], combinations: [{ keywords: [] }] };
-  check("the variants name the pass", messagesOfPass(pass, [{ uri: "", range: { start: {} }, message: inHeader }]).flatMap((message) => message.variants.map(({ keywords, combination }) => [keywords, combination])),
+  check("the variants name the pass", messagesOfPass(pass, [{ fileId: "", uri: "", range: { start: {} }, message: inHeader }]).flatMap((message) => message.variants.map(({ keywords, combination }) => [keywords, combination])),
     variants.map(() => [[], 0]));
   check("an error comes once", at("Bad.hlsl").filter(({ message }) => message === inHeader?.message).length, 1);
   check("the compiled text is told", told().sources.find(({ file }) => file === "Assets/Broken 폴더/Bad.hlsl")?.sha256, createHash("sha256").update(broken).digest("hex"));
@@ -163,6 +163,7 @@ async function checkCompileMessages() {
   const ofPackage = () => told().messages.find(({ shader }) => shader === "Assets/Broken 폴더/P.shader")?.file;
   check("an error in a package is told of its asset", (await until(ofPackage))?.startsWith("Packages/com.unity.render-pipelines.core/ShaderLibrary/") || ofPackage(), true);
   check("the text of the package is told", told().sources.some(({ file, sha256 }) => file === ofPackage() && sha256.length === 64), true);
+  check("the text of its shader is told", told().sources.some(({ file, sha256 }) => file === "Assets/Broken 폴더/P.shader" && sha256.length === 64), true);
   check("an error of ShaderLab is told", await until(() => at("Lab.shader").map(({ line, severity }) => [line, severity])[0]), [3, "Error"]);
 
   fs.writeFileSync(header, broken.replace("missingInHeader", "1"));

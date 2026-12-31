@@ -11,6 +11,7 @@
 | 모바일: 스크롤 뒤 자판이 열림 | 드래그로 스크롤하고 손을 떼면 자판이 열린다. 고쳤고 기기 확인만 남았다 | 2026-12-10 |
 | Unity 7.0 지원 | URP 규칙은 UNITY_PACKAGE_UPDATE.md §4의 순서로 더한다. Built-in 렌더링과 표면 셰이더의 지원이 꺼진 에디터의 진단, 템플릿, 문서는 따로 계획한다([베타 릴리스 노트](https://unity.com/releases/editor/beta/7000.0.0b2)). 이 차이는 URP가 아니라 Unity 버전으로 고른다 | 2026-12-27 |
 | 확장: 문법 검사의 토큰화기 버전 | 최소 VS Code 1.106에는 `vscode-textmate` 9.2.1이 들어 있는데 문법 검사는 1.91의 9.0.0으로 돈다. `apps/vscode/package.json`에서 올리고 `pnpm verify:vscode`를 돌린다. `vscode-oniguruma`는 1.7.0으로 같다 | 2026-12-26 |
+| 확장: 파일 이름이 없는 Unity의 오류 | `Program 'frag', error X8000: …`처럼 컴파일 뒤에 나는 오류는 파일 이름 없이 온다(`file: ""`). 자리를 모른다고 보고 출력 채널에만 적는다. 메시지에 셰이더와 Pass가 있으니 `lineBringing`처럼 그 Pass에서 찾아(진입 함수의 이름) 셰이더에 보일 수 있다. 줄 번호가 무엇의 줄인지 먼저 Unity로 잰다 | 2026-12-31 |
 
 ### 작업 상세
 

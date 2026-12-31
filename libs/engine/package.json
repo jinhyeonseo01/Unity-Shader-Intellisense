@@ -22,6 +22,7 @@
     "./language-service/profile": "./src/language-service/profile.ts",
     "./language-service/rename": "./src/language-service/rename.ts",
     "./language-service/similar-names": "./src/language-service/similar-names.ts",
+    "./language-service/undeclared-names": "./src/language-service/undeclared-names.ts",
     "./lexer/lexer": "./src/lexer/lexer.ts",
     "./lexer/tokens": "./src/lexer/tokens.ts",
     "./preprocess/include-resolver": "./src/preprocess/include-resolver.ts",

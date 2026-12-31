@@ -11,10 +11,13 @@ import { dims, elementOf, isNumeric, typeToString, type ScalarBase, type Type } 
 import type { DataFlow } from "./data-flow";
 import type { Entry } from "./entries";
 import { tokenSpan, type Unit } from "./finding";
+import { interpolationRules } from "./interpolation-rules";
 import type { Frame, LiveCode, LiveReport } from "./live-code";
 
+/** Where a value is: in which parameter, through which fields, and what is written before those and itself. */
+type Within = { parameter?: BoundSymbol; path: readonly string[]; words: readonly string[] };
 /** One value that a stage reads or writes: a parameter, a field or a result. `semantic` is in upper case, `written` as it is in the code. `count`: how many semantics in a row it covers, `elements` of them for the elements of an array. */
-type Value = { token: number; name: string; semantic: string; written: string; index: number; count: number; elements: number; type: Type; field?: BoundSymbol; modifiers: readonly string[] };
+export type Value = { token: number; name: string; semantic: string; written: string; index: number; count: number; elements: number; type: Type; field?: BoundSymbol; modifiers: readonly string[]; within: Within };
 type Direction = "vertexInput" | "vertexOutput" | "fragmentInput" | "fragmentOutput";
 /** `types`: those that a compiler takes, where that is not every one. `last`: the highest number after the name. */
 type Accepted = { types?: RegExp; last?: number };
@@ -69,7 +72,9 @@ function registersOf(type: Type, rowMajor: boolean): number {
   return type.k === "matrix" ? (rowMajor ? Math.min(type.rows, type.cols) : type.cols) : 1;
 }
 
-export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, live: LiveCode, flow: DataFlow, at: LiveReport): (entry: Entry, frame: Frame) => void {
+export function semanticRules(unit: Unit, live: LiveCode, flow: DataFlow, at: LiveReport): (entry: Entry, frame: Frame) => void {
+  const { tokens, bound: { structs, tokenTypes } } = unit;
+  const positionInterpolated = interpolationRules(unit, flow, at);
   const fieldsOf = (type: Type): BoundSymbol[] => {
     const struct = type.k === "struct" ? structs.get(type.symbolId) : undefined;
     return struct ? ownFields(struct) : [];
@@ -112,11 +117,12 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
   };
 
   /** Adds the values in one of the type. The semantic of a struct numbers its fields. */
-  const collect = (type: Type | undefined, semantic: string | null | undefined, token: number, name: string, modifiers: readonly string[], values: Value[], field?: BoundSymbol): void => {
+  const collect = (type: Type | undefined, semantic: string | null | undefined, token: number, name: string, modifiers: readonly string[], values: Value[], { parameter, path, words }: Within, field?: BoundSymbol): void => {
     if (!type) return;
     const given = semantic ? split(semantic) : null;
+    const within = { parameter, path, words: [...words, ...modifiers] };
     if (type.k !== "struct") {
-      if (given && isNumeric(elementOf(type))) values.push({ ...given, token, name, type: elementOf(type), count: registersOf(type, modifiers.includes("row_major")), elements: type.k === "array" ? type.size ?? 1 : 1, field, modifiers });
+      if (given && isNumeric(elementOf(type))) values.push({ ...given, token, name, type: elementOf(type), count: registersOf(type, modifiers.includes("row_major")), elements: type.k === "array" ? type.size ?? 1 : 1, field, modifiers, within });
       return;
     }
     let index = given?.index ?? 0;
@@ -124,7 +130,7 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
       // What the struct is in is shown where the struct is in another file.
       const near = tokens[inner.declToken].fileId === tokens[token].fileId ? inner.declToken : token;
       const before = values.length;
-      collect(inner.type, given ? `${given.written}${index}` : inner.semantic, near, inner.name, inner.modifiers ?? [], values, inner);
+      collect(inner.type, given ? `${given.written}${index}` : inner.semantic, near, inner.name, inner.modifiers ?? [], values, { ...within, path: [...path, inner.name] }, inner);
       index += values.slice(before).reduce((sum, { count }) => sum + count, 0);
     }
   };
@@ -217,19 +223,21 @@ export function semanticRules({ tokens, bound: { structs, tokenTypes } }: Unit, 
     const inputs: Value[] = [];
     const outputs: Value[] = [];
     const result = tokenTypes.get(fn.nameToken);
-    if (!live.hasUnlikeFields(entry, result)) collect(result, fn.semantic, fn.nameToken, fn.name, fn.modifiers, outputs);
+    if (!live.hasUnlikeFields(entry, result)) collect(result, fn.semantic, fn.nameToken, fn.name, fn.modifiers, outputs, { path: [], words: [] });
     for (const param of fn.params) {
       const { name, nameToken, semantic, modifiers } = param;
       if (name === null || nameToken === null) continue;
       const type = tokenTypes.get(nameToken);
       if (live.hasUnlikeFields(entry, type)) continue;
-      if (isInput(modifiers)) collect(type, semantic, nameToken, name, modifiers, inputs);
-      if (isOutput(param)) collect(type, semantic, nameToken, name, modifiers, outputs);
+      const within = { parameter: live.declared(param), path: [], words: [] };
+      if (isInput(modifiers)) collect(type, semantic, nameToken, name, modifiers, inputs, within);
+      if (isOutput(param)) collect(type, semantic, nameToken, name, modifiers, outputs, within);
     }
     inStage(entry, `${entry.stage}Input`, inputs);
     inStage(entry, `${entry.stage}Output`, outputs);
     shared(entry, inputs, true);
     shared(entry, outputs, false);
     unset(entry, frame);
+    if (entry.stage === "fragment") positionInterpolated(entry, frame, inputs, outputs);
   };
 }

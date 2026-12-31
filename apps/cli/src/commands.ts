@@ -1,11 +1,13 @@
 // Every command once: `--help`, the arguments of the command line and the
 // tools for AI are all made of this table.
 import { existsSync } from "node:fs";
-import { isShaderFile, type OfflineProject } from "@clerin/shader-language-server/offline";
+import path from "node:path";
+import { isShaderFile, templateKinds, type OfflineProject } from "@clerin/shader-language-server/offline";
 import { notOfProject, type Told } from "./answers/answer";
 import { tellContext, tellStatus, tellVariants } from "./answers/facts";
 import { tellRename, tellSymbol, tellUses } from "./answers/names";
 import { tellProblems } from "./answers/problems";
+import { tellCreated, tellKinds, tellTemplate } from "./answers/templates";
 import { changedFiles } from "./changed-files";
 import { checkFiles } from "./checking";
 import { UsageError } from "./session";
@@ -14,7 +16,8 @@ type Value = string | number | boolean | string[];
 export type Input = Record<string, Value | undefined>;
 /** `positional`: given by its place on the command line. `files`: any number of paths; `file`: a path. */
 export type Parameter = { name: string; type: "file" | "files" | "text" | "number" | "flag"; about: string; positional?: true; required?: true };
-export type Command = { name: string; summary: string; details?: string; parameters: Parameter[]; run(project: OfflineProject, input: Input): Promise<Told> };
+/** `writes`: it can make files. The others only read. */
+export type Command = { name: string; summary: string; details?: string; parameters: Parameter[]; writes?: true; run(project: OfflineProject, input: Input): Promise<Told> };
 
 const COMPILE_SECONDS = 60;
 const NO_GIT = { what: "the changed files", why: "git does not know the project's folder. Name the files, or use --all" };
@@ -84,6 +87,22 @@ export const COMMANDS: Command[] = [
     run: async (project, input) => tellSymbol(project.state(), text(input, "name"), await project.symbol(text(input, "name"))),
   },
   {
+    name: "template",
+    summary: "Start a new shader from one that compiles and has the passes of the pipeline",
+    details: "Without a kind, tells the kinds. With one, gives its code, or writes it to a new file.",
+    parameters: [{ name: "kind", type: "text", positional: true, about: "one of the kinds, as shader-urp-lit" },
+      { name: "to", type: "file", about: "the file to make, as Assets/Snow.shader. One that is there is never written over" }],
+    writes: true,
+    async run(project, input) {
+      const [name, to] = [input.kind, input.to] as (string | undefined)[];
+      if (name === undefined && to !== undefined) throw new UsageError("template needs a kind for the file");
+      if (name === undefined) return tellKinds(project.state());
+      const kind = templateKinds().find(({ id }) => id === name);
+      if (!kind) throw new UsageError(`There is no kind '${name}'. They are: ${templateKinds().map(({ id }) => id).join(", ")}`);
+      return to === undefined ? tellTemplate(project.state(), kind) : tellCreated(project.state(), kind, project.create(kind, to));
+    },
+  },
+  {
     name: "context",
     summary: "Tell what a line of a shader file is compiled as",
     details: "The pass, the keywords that are on and why, those the line needs, and the function around it after the preprocessor, with its macros written out.",
@@ -129,5 +148,6 @@ export function pathIn({ parameters }: Command, input: Input): string {
   const paths = parameters.flatMap(({ name, type }) => (type === "file" || type === "files" ? input[name] as string | string[] | undefined ?? [] : []));
   if (typeof input.at === "string") paths.push(placeIn(input.at)?.file ?? input.at);
   // An id such as `Assets/A.shader` is a path only in the folder of the project.
-  return paths.find((file) => existsSync(file)) ?? process.cwd();
+  // Of a file that is yet to be made, the folder.
+  return paths.flatMap((file) => [file, path.dirname(file)]).find((file) => existsSync(file)) ?? process.cwd();
 }

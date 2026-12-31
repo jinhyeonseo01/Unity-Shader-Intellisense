@@ -1,5 +1,7 @@
 // What a program without an editor is told of a project. Lines and columns
 // count from 1, as other tools for files do, and texts are English.
+import type { ShaderTemplateId } from "@clerin/shader-engine/shaderlab/shader-template-list";
+import type { IncludeSet } from "../indexing/auto-include";
 import type { IndexStatus, UnityConnection } from "../protocol";
 
 /** `path`: the file on disk, null for one that is not. A package's file is not at the place its id says. */
@@ -46,12 +48,18 @@ export type SymbolAnswer = {
   definitions: SymbolDefinition[];
   /** A function of the language, with its page. */
   builtin: { titles: string[]; about: string | null; page: string | null } | null;
-  /** The headers to include for it, the likeliest set first. */
-  includes: string[][];
+  /** What to include for it. Null for what no header brings. */
+  include: IncludeSet | null;
   /** What HLSL or the Core package writes for a name of another language or pipeline. */
   instead: SymbolDefinition[];
   similar: SymbolDefinition[];
 };
+
+/** `passes`: the names of those the shader has. */
+export type TemplateKind = { id: ShaderTemplateId; extension: string; group: "urp" | "builtin" | "rayTracing" | "other"; about: string; passes: string[] };
+export type TemplateFile = { fileName: string; source: string };
+/** `created`: the files, as ids of the project. `why`: what was in the way, and then nothing was written. */
+export type CreatedFiles = { created: string[]; why: string | null };
 
 export type NameUse = Place & { text: string; declaration: boolean; sure: boolean };
 export type UsesAnswer = { name: string; kind: string | null; uses: NameUse[]; notChecked: Gap[] };

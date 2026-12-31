@@ -3,8 +3,8 @@
 // makes of them.
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { isProgram, isUnifiedRayTracingShader } from "@clerin/shader-engine/unit/file-kind";
+import { passKey } from "@clerin/shader-engine/unit/unity-pass-unit";
 import { variantProblem } from "../features/file-view";
-import { groupContext } from "../features/keywords";
 import { messageText } from "../messages";
 import type { CheckedPass, VariantResult } from "../indexing/variant-check";
 import { isShaderHeader, type UnityRefusal, type VariantCombination } from "../protocol";
@@ -55,16 +55,14 @@ export async function countVariants(opened: OpenedProject, fileId: string): Prom
   return opened.withContext(fileId, async (context) => {
     const { service, profile } = context;
     const counted = await service.passVariants(fileId, profile);
-    const passes = await Promise.all((await service.programPasses(fileId)).map(async ({ subShader, pass, label, lines }): Promise<PassVariants> => {
-      const found = counted.find((each) => each.pass.subShader === subShader && each.pass.pass === pass);
-      const declared = await service.passKeywords(fileId, lines[0], profile);
-      const groups = (declared?.groups ?? []).map(groupContext(context, fileId, declared!.passName));
+    const passes = (await service.programPasses(fileId)).map(({ subShader, pass, label, lines }): PassVariants => {
+      const found = counted.find((each) => passKey(each.pass) === passKey({ subShader, pass }));
       return {
         pass: label, line: lines[0], uncounted: found?.uncounted ?? [],
         stages: (found?.stages ?? []).map(({ stage, count }) => ({ stage, variants: String(count) })),
-        groups: groups.map(({ directive, options, declared: at }) => ({ directive, options, declared: opened.place(at.fileId, at.line + 1, 1) })).sort((a, b) => b.options.length - a.options.length),
+        groups: (found?.groups ?? []).map(({ directive, options, fileId: at, line }) => ({ directive, options, declared: opened.place(at, line, 1) })).sort((a, b) => b.options.length - a.options.length),
       };
-    }));
+    });
     return { file: fileId, passes, notChecked: [] };
   });
 }

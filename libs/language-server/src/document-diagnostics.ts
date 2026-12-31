@@ -5,7 +5,8 @@
 import type { Diagnostic } from "vscode-languageserver/node";
 import type { IncludeSuggestion } from "./indexing/auto-include";
 import { csharpNameDiagnostics } from "./features/csharp-names";
-import { documentDiagnostics, NOT_DECLARED, type UnresolvedSeverity } from "./features/file-view";
+import { NOT_DECLARED } from "./features/diagnostic-codes";
+import { documentDiagnostics, type UnresolvedSeverity } from "./features/file-view";
 import { graphFunctionDiagnostics } from "./features/graph-functions";
 import { shaderNameDiagnostics } from "./features/shader-names";
 import { isCSharpFile } from "./project/project-files";

@@ -238,6 +238,50 @@ test("a syntax error is an error in a pass whose headers are all found", async (
   assert.deepEqual(diagnosticsOf(broken).map(({ code, severity }) => [code, severity]), [["HLSL_PARSE", "warning"]]);
 });
 
+test("what an included header needs is told at the line that includes it", async () => {
+  const files: Record<string, string> = {
+    "Assets/Needs.hlsl": "V f(V v) { return v; }\nfloat g() { return SCALE * other; }",
+    "Assets/Outer.hlsl": '#include "Assets/Needs.hlsl"',
+    "Assets/Types.hlsl": "struct V { float a; };\n#define SCALE 2\nfloat other;",
+    "Assets/Names.hlsl": "float n() { return SCALE; }",
+  };
+  const service = new LanguageService({ fetchSource: async (id) => files[id] ?? null, exists: (id) => id in files, declarations: () => null, packageContext: async () => null, ready: async () => undefined });
+  const said = async (...lines: string[]) => {
+    service.setDocument("Assets/Own.shader", `Shader "Own" { SubShader { Pass { HLSLPROGRAM\n#pragma vertex vert\n#pragma fragment frag\n${lines.join("\n")}\nfloat4 vert(float4 p : POSITION) : SV_POSITION { return p; }\n${FRAG}\nENDHLSL\n} } }`, ++version);
+    return ((await service.fileView("Assets/Own.shader", { keywords: [], host: null }))!.diagnostics ?? []).map(({ code, severity, message, line, col, endCol, related }) =>
+      [`${severity} ${code}`, formatMessage(message), line - 3, col, endCol, ...(related ?? []).map((place) => `${place.fileId}:${place.line}`)]);
+  };
+  const needs = (header: string, line: number) => ["error HLSL_HEADER_NEEDS", `'${header}' uses 'V', which nothing before this line declares.`, line, 10, 12 + `Assets/${header}`.length, "Assets/Needs.hlsl:1"];
+  assert.deepEqual(await said('#include "Assets/Needs.hlsl"'), [needs("Needs.hlsl", 1)]);
+  // Through another header, and too late.
+  assert.deepEqual(await said("float x;", '#include "Assets/Outer.hlsl"', '#include "Assets/Types.hlsl"'), [needs("Outer.hlsl", 2)]);
+  assert.deepEqual(await said('#include "Assets/Types.hlsl"', '#include "Assets/Outer.hlsl"'), []);
+  assert.deepEqual((await said('#include "Assets/Names.hlsl"')).map(([code]) => code), ["warning HLSL_HEADER_NEEDS"]);
+  // What a header that was not found declares is not known.
+  assert.ok(!(await said('#include "Assets/None.hlsl"', '#include "Assets/Needs.hlsl"')).some(([code]) => /HEADER_NEEDS/.test(String(code))));
+});
+
+test("a depth on one side of the position tells how the position is interpolated", async () => {
+  const pass = (body: string, words = "", stage = "") => `Shader "Side" { SubShader { Pass { HLSLPROGRAM\n#pragma vertex vert\n#pragma fragment frag\nstruct V { ${words} float4 p : SV_POSITION; float2 uv : TEXCOORD0; };\nstruct W { V v; float x : TEXCOORD1; };\n${stage}\nW vert(float4 p : POSITION) { W o; o.v.p = p; o.v.uv = p.xy; o.x = 1; return o; }\nfloat frag(W i) : SV_DepthGreaterEqual { ${body} }\nENDHLSL\n} } }`;
+  const said = async (...args: Parameters<typeof pass>) => {
+    passes.setDocument("Assets/Side.shader", pass(...args), ++version);
+    return (await passes.fileView("Assets/Side.shader", { keywords: [], host: null }))!.diagnostics!.filter(({ code }) => code === "HLSL_INTERPOLATION").map(({ severity, fixes }) => [severity, ...(fixes ?? []).flatMap(({ edits }) => edits.map(({ text }) => text))]);
+  };
+  const read = ["error", "linear noperspective centroid "];
+  const unread = ["warning", "linear noperspective centroid "];
+  // Through copies and calls, by the field that is read.
+  assert.deepEqual(await said("W a = i; V b = a.v; return b.p.z;"), [read]);
+  assert.deepEqual(await said("W a = i; V b = a.v; return b.uv.x;"), [unread]);
+  const calls = "V part(W w) { return w.v; } float depth(V v) { return v.p.w; } float other(V v) { return v.uv.y; }";
+  assert.deepEqual([await said("return depth(part(i));", "", calls), await said("return other(part(i));", "", calls), await said("return part(i).uv.x;", "", calls)], [[read], [unread], [unread]]);
+  assert.deepEqual([await said("return i.v.p.z;", "linear"), await said("return i.v.p.z;", "sample")], [[["error", "noperspective centroid "]], []]);
+  // The words belong to the position alone. Where its struct is in a header, none are offered for the whole parameter.
+  passes.setDocument("Assets/Side.hlsl", "struct S { float4 p : SV_POSITION; float2 uv : TEXCOORD0; };", ++version);
+  const shared = pass("return i.p.z;").replace("struct V", '#include "Side.hlsl"\nstruct V').replace("frag(W i)", "frag(S i)");
+  passes.setDocument("Assets/Side.shader", shared, ++version);
+  assert.deepEqual((await passes.fileView("Assets/Side.shader", { keywords: [], host: null }))!.diagnostics!.map(({ code, fixes }) => [code, fixes]), [["HLSL_INTERPOLATION", undefined]]);
+});
+
 test("a namespace, and a declaration in a condition", async () => {
   const space = "namespace N { float f() { return 1; } float g() { return f(); } }";
   assert.deepEqual(await saidOfPass(`${space}\nfloat h() { return N::g(); }\n${FRAG}`), []);

@@ -35,7 +35,7 @@ export type UnityEnvironment = { graphicsApi: number; quality: number; assets: {
  * the first variants with the message.
  */
 export type CompileMessage = { shader: string; file: string; line: number; severity: "Error" | "Warning"; message: string; variants: string[]; platforms: string[] };
-/** `sources`: the files the messages are about, with the hash of the bytes that were compiled. */
+/** `sources`: the files the messages are about and their shaders, with the hash of the bytes that were compiled. */
 export type CompileMessages = { messages: CompileMessage[]; sources: { file: string; sha256: string }[] };
 
 /** A material selected in Unity. `shader`: its asset. `keywords`: those it has in memory; `unsaved`: its file has others. */

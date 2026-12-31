@@ -28,7 +28,7 @@ const TYPES: Record<Parameter["type"], object> = {
   file: { type: "string" }, files: { type: "array", items: { type: "string" } }, text: { type: "string" }, number: { type: "number" }, flag: { type: "boolean" },
 };
 
-function toolOf({ name, summary, details, parameters }: Command): object {
+function toolOf({ name, summary, details, parameters, writes }: Command): object {
   const project = { type: "string", description: "the folder of the Unity project; else the one around the file or the server's folder" };
   return {
     name, description: `${summary}.${details ? ` ${details}` : ""}`,
@@ -37,7 +37,7 @@ function toolOf({ name, summary, details, parameters }: Command): object {
       properties: { ...Object.fromEntries(parameters.map((parameter) => [parameter.name, { ...TYPES[parameter.type], description: parameter.about }])), project },
       required: parameters.filter(({ required }) => required).map((parameter) => parameter.name),
     },
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: !writes, ...(writes && { destructiveHint: false }), openWorldHint: false },
   };
 }
 

@@ -52,7 +52,7 @@ export class OpenedProject {
     this.project = project;
     this.options = options;
     this.unity = new UnityBridge(process.platform, { changed: () => undefined, connected: () => undefined });
-    this.messages = new UnityMessages(process.platform, (root) => this.unity.compileMessages(root), { changed: () => undefined, log: () => undefined });
+    this.messages = new UnityMessages(process.platform, (root) => this.unity.compileMessages(root), (...asked) => this.analyses.lineBringing(...asked), { changed: () => undefined, log: () => undefined });
     this.analyses = new ProjectAnalyses([project], process.platform, undefined, {
       runner: new IndexWorker(options.worker, options.cacheDirectory),
       status: ({ state, done, total, error }) => {
@@ -100,6 +100,11 @@ export class OpenedProject {
   /** The file id of a path on disk; null for one outside the project. */
   fileIdOf(file: string): string | null {
     return this.files.fileIdOf(file);
+  }
+
+  /** Where a path or an id of the project is on disk, be it there or not. */
+  locate(file: string): string {
+    return (/^(?:Assets|Packages)[\\/]/.test(file) ? this.files.pathOf(file.replaceAll("\\", "/")) : null) ?? path.resolve(file);
   }
 
   uriOf(fileId: string): string {

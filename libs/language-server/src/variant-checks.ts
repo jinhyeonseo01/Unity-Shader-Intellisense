@@ -14,7 +14,8 @@ import type { DocumentContext, ProjectAnalyses } from "./project/project-analyse
 import type { UnityAnswer, UnityVariantRequest } from "./project/unity-bridge";
 import type { CompiledStage, CompileVariantParams, UnityRefusal, VariantCheck, VariantDiagnosticData, VariantReport } from "./protocol";
 import { compileInUnity } from "./unity-compile";
-import { messagesOfPass, type CompiledMessage } from "./unity-messages";
+import type { CompiledMessage } from "./unity-messages";
+import { messagesOfPass } from "./unity-variants";
 
 /** The setting `unityShader.diagnostics.variants`. */
 export type VariantSetting = "off" | "onSave" | "background";

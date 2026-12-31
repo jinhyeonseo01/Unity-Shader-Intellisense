@@ -8,6 +8,7 @@ import { LanguageService, type FileViewAnswer, type QueryProfile } from "@clerin
 import { UNDECLARED_KEYWORDS } from "@clerin/shader-engine/profile/keyword-catalog";
 import { isShaderFile } from "@clerin/shader-engine/shaderlab/shaderlab-parser";
 import { isProgram } from "@clerin/shader-engine/unit/file-kind";
+import type { ViewPassChoice } from "@clerin/shader-engine/unit/package-units";
 import { withDefines } from "@clerin/shader-engine/unit/unity-pass-unit";
 import type { IndexQuery, IndexQueryResult } from "../indexing/index-search";
 import type { IndexedHost } from "../indexing/project-index";
@@ -459,6 +460,13 @@ export class ProjectAnalyses<T = unknown> {
     const host = pass && await hosts.passNow(pass);
     if (pass && !host) return null;
     return { project, files, service, profiles, hosts, fileId: shader, profile: { keywords: profiles.keywords(shader), host }, hostSource: "chosen", revision: this.preview.revision };
+  }
+
+  /** The line (1-based) of the shader whose include brings the file into the pass, as `isPass` tells it; without one, into the shader's program. */
+  async lineBringing(root: string, shader: string, isPass: ((pass: ViewPassChoice) => boolean) | null, keywords: readonly string[], target: string): Promise<number | null> {
+    const service = this.projectAtRoot(root)?.service;
+    const pass = isPass && (await service?.programPasses(shader))?.find(isPass);
+    return !service || pass === undefined ? null : service.lineBringing({ shader, pass }, keywords, target);
   }
 
   /** The passes a header can be analyzed in, or a .shader's own, and the one in use. */

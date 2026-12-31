@@ -2,6 +2,7 @@
 // speak of commands that there are.
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 import type { Finding, ProjectState } from "@clerin/shader-language-server/offline";
 import { EXIT_CODES } from "../src/answers/answer";
@@ -10,7 +11,8 @@ import { TEXT_LIMIT } from "../src/answers/text";
 import { commandNamed, help, readArguments } from "../src/arguments";
 import { COMMANDS } from "../src/commands";
 import { defaultCache, UsageError } from "../src/session";
-import { BAD, smallProject } from "./small-project";
+import { fixtureTree, unityProject } from "../../../libs/language-server/tests/fixture-tree";
+import { BAD, GOOD, LIB, smallProject } from "./small-project";
 import { testSession } from "./urp-project";
 
 const read = (name: string, ...args: string[]) => readArguments(commandNamed(name), args);
@@ -55,6 +57,18 @@ test("an answer tells the same problem once, the worst first, and what was not c
   assert.ok(many.text.length < TEXT_LIMIT * 1.5);
 });
 
+test("a package that is not on disk matters only to a file that includes it", async (t) => {
+  const lock = JSON.stringify({ dependencies: Object.fromEntries(["com.test.shaders", "com.test.tools"].map((name) => [name, { version: "1.0.0", depth: 0, source: "registry", dependencies: {} }])) });
+  const root = fixtureTree(t, { ...unityProject(""), "Packages/packages-lock.json": lock, "Assets/Lib.hlsl": LIB, "Assets/Good.shader": GOOD,
+    "Assets/Needs.shader": GOOD.replace('#include "Lib.hlsl"', '#include "Lib.hlsl"\n            #include "Packages/com.test.shaders/A.hlsl"') });
+  const project = await testSession(t, root).indexed(root);
+  const status = await commandNamed("status").run(project, {});
+  assert.match(status.text, /Not on disk: com\.test\.shaders, com\.test\.tools/);
+  assert.ok(!status.answer.notChecked.some(({ what }) => what.includes("com.test")));
+  const gaps = async (file: string) => (await commandNamed("check").run(project, { files: [file] })).answer.notChecked.map(({ what }) => what);
+  assert.deepEqual([await gaps("Assets/Good.shader"), await gaps("Assets/Needs.shader")], [[], ["what Assets/Needs.shader includes from com.test.shaders"]]);
+});
+
 test("the commands answer about a project, and say what they cannot", async (t) => {
   const root = smallProject(t, { "Bad.shader": BAD });
   const project = await testSession(t, root).indexed(root);
@@ -76,6 +90,25 @@ test("the commands answer about a project, and say what they cannot", async (t) 
   assert.deepEqual([(await run("check", "--changed")).status, (await run("compile", "Assets/Bad.shader")).status], ["incomplete", "incomplete"]);
   await assert.rejects(run("check"), UsageError);
   await assert.rejects(run("context", "Assets/Bad.shader"), UsageError);
+});
+
+test("a template is listed, shown and written, but never over a file", async (t) => {
+  const root = smallProject(t, {});
+  const project = await testSession(t, root).indexed(root);
+  const template = (...args: string[]) => commandNamed("template").run(project, read("template", ...args).input);
+  // The project has no URP.
+  assert.match((await template()).text, /shader-builtin-diffuse \(\.shader\): .*\[FORWARD, FORWARD_DELTA, SHADOWCASTER\]/);
+  assert.doesNotMatch((await template()).text, /shader-urp-lit/);
+  assert.match((await template("compute-rwtexture-kernel")).text, /#pragma kernel/);
+  const made = await template("compute-rwtexture-kernel", "--to", "Assets/New/Fill.compute");
+  assert.deepEqual([made.answer.status, made.text.split("\n")[0], fs.existsSync(path.join(root, "Assets/New/Fill.compute"))], ["clean", "Written: Assets/New/Fill.compute", true]);
+  assert.equal((await commandNamed("check").run(project, { files: ["Assets/New/Fill.compute"] })).answer.status, "clean");
+  for (const [to, why] of [["Assets/New/Fill.compute", /there already/], ["Assets/New/Fill.shader", /ends in \.compute/], ["Library/Fill.compute", /not in a folder of the project/]] as const) {
+    const refused = await template("compute-rwtexture-kernel", "--to", to === "Library/Fill.compute" ? path.join(root, to) : to);
+    assert.equal(refused.answer.status, "problems");
+    assert.match(refused.text, why);
+  }
+  await assert.rejects(template("lit"), UsageError);
 });
 
 test("the index is kept where the system keeps caches", () => {

@@ -232,7 +232,7 @@ const unity = new UnityBridge(process.platform, {
     if (reportsUnityConnection) void connection.sendNotification(UNITY_CONNECTION_NOTIFICATION, state);
   },
 });
-const unityMessages = new UnityMessages(process.platform, (projectRoot) => unity.compileMessages(projectRoot), {
+const unityMessages = new UnityMessages(process.platform, (projectRoot) => unity.compileMessages(projectRoot), async (...asked) => (await currentAnalyses()).lineBringing(...asked), {
   changed: (uris) => {
     void views?.foundElsewhere(uris);
     variantChecks.unityChanged();
