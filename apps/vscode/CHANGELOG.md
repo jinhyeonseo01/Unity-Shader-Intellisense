@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2
+
+- Hover has a short description for 748 more of Unity's functions, macros, structs and variables, 2,984 in all, in English and Korean: the time variables such as `_Time`, the matrices of the Built-in pipeline, lights and cookies, the pass functions of URP and the Standard shader, 2D lights, color conversion and sampling.
+- Variables that URP declares but never sets, such as `_ViewMatrix` and `_InvProjMatrix`, say so, with the name to use instead.
+- The README has a short tour of the extension.
+
 ## 1.3.1
 
 - Completion has the names of your own headers, and of a package's public ones, from the first letters on, before they are included. The include is found for the name that you pick. Before, a name was in the list only once its header had been tried, and those of URP went first: `InitializeSurface` of your own header was missing at `Initialize`.
